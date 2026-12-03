@@ -130,10 +130,10 @@ public partial class UiShots
                 inspector.Show(outpost);
                 await Frames(3);
                 await Shot("w4_06_outpost_rule");
-                inspector.Recruit.Open(_host, outpost);
-                await Frames(3);
+                _root.Assignments?.Focus(outpost);
+                await Seconds(0.3);
                 await Shot("w4_07_recruit_post");
-                inspector.Recruit.Hide();
+                _root.Assignments?.Close();
             }
 
             // The healer walks to the wounded; the residents window says what it does.

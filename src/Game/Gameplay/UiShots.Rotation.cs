@@ -163,7 +163,8 @@ public partial class UiShots
                 for (x = start.X - ring; x <= start.X + ring; x++)
                 {
                     if (Math.Max(Math.Abs(x - start.X), Math.Abs(y - start.Y)) == ring && Math.Abs(x - hero.TileX) + Math.Abs(y - hero.TileY) > 8
-                        && Construction.CheckPlacement(sim, def.Id, x, y, 0, EntityId.None).IsOk && Construction.CheckPlacement(sim, def.Id, x, y, 1, EntityId.None).IsOk)
+                        && IsFreeGround(Construction.CheckPlacement(sim, def.Id, x, y, 0, EntityId.None))
+                        && IsFreeGround(Construction.CheckPlacement(sim, def.Id, x, y, 1, EntityId.None)))
                     {
                         return true;
                     }
@@ -174,6 +175,11 @@ public partial class UiShots
         x = y = 0;
         return false;
     }
+
+    // The ground is free when the only refusals are about the town, not the tiles: the rows above already reached the era's limit of
+    // storages (wave 3, MOT-003), and a barracks or a gate may lack its requirements; the preview then shows red, which is fine here.
+    private static bool IsFreeGround(PlacementResult result) =>
+        result.IsOk || result.Reason is BuildResult.EraLimit or BuildResult.NotEnoughMaterials or BuildResult.RequirementNotMet;
 
     // The build menu's details of a non-square building before and after Rotate.
     private async Task MenuShots()

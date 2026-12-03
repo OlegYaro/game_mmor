@@ -27,6 +27,9 @@ public partial class SmokeTest : Node
     /// <summary>Marker the smoke script looks for in the log.</summary>
     public const string OkMarker = "SMOKE_OK";
 
+    /// <summary>Printed instead of <see cref="OkMarker"/> when only some of the checks ran (<c>SMOKE_ONLY</c>); no full pass.</summary>
+    public const string PartialMarker = "SMOKE_PARTIAL";
+
     /// <summary>Printed (with the reason) when a check fails.</summary>
     public const string FailMarker = "SMOKE_FAIL";
 
@@ -46,6 +49,7 @@ public partial class SmokeTest : Node
 
     private int _frames;
     private bool _throwOnPurpose;
+    private bool _partial;
 
     public override void _Ready()
     {
@@ -76,7 +80,8 @@ public partial class SmokeTest : Node
             return;
         }
 
-        GD.Print(OkMarker);
+        // A partial run (SMOKE_ONLY) never prints the marker that stands for a full pass.
+        GD.Print(_partial ? PartialMarker : OkMarker);
         GetTree().Quit(0);
         SetProcess(false);
     }
@@ -143,15 +148,16 @@ public partial class SmokeTest : Node
 
         if (OS.GetEnvironment("SMOKE_ONLY") == "ui")
         {
-            // A quick run of the interface checks alone (readability and clicks) while they are being fixed.
-            return NewbieClicksSmoke.Check(this, seed) ?? UiReadabilitySmoke.Check(this, seed);
+            // A quick run of the interface checks alone (readability and clicks) while they are being fixed: reported as partial.
+            _partial = true;
+            return NewbieClicksSmoke.Check(this, seed) ?? UiReadabilitySmoke.Check(this, seed) ?? MenuSmoke.Check(this, seed);
         }
 
         return CheckWorld(content, seed, saveDir) ?? CheckConsole(content, seed, saveDir) ?? CheckSeedText() ?? CheckSlots(content, seed) ?? CheckLargeMap(seed)
             ?? WorldRenderSmoke.Check(this, content, seed) ?? RiverRenderSmoke.Check(this, content, seed) ?? AtmosphereSmoke.Check(this, content, seed) ?? BuildingUiSmoke.Check(this, seed) ?? ResidentSmoke.Check(this, seed) ?? CombatSmoke.Check(this, seed) ?? RaidSmoke.Check(this, seed) ?? MilitiaSmoke.Check(this, seed) ?? CommandSmoke.Check(this, seed)
             ?? WindowsUiSmoke.Check(this) ?? ProductionSmoke.Check(this) ?? UiRootSmoke.Check(this, seed) ?? TravelSmoke.Check(this) ?? AudioSmoke.Check(this) ?? LifeSmoke.Check(this, seed)
             ?? CinemaSmoke.Check(this, seed) ?? GoalSmoke.Check(this, seed) ?? LairSmoke.Check(this, seed) ?? ChiefSmoke.Check(this, seed) ?? PartySmoke.Check(this, seed) ?? SiegeSmoke.Check(this, seed) ?? CampaignSmoke.Check(this, seed) ?? PacifySmoke.Check(this, seed)
-            ?? BattleModeSmoke.Check(this, seed) ?? BattleModeSmoke.CheckAssault(this, seed) ?? NewbieClicksSmoke.Check(this, seed) ?? UiReadabilitySmoke.Check(this, seed);
+            ?? BattleModeSmoke.Check(this, seed) ?? BattleModeSmoke.CheckAssault(this, seed) ?? NewbieClicksSmoke.Check(this, seed) ?? UiReadabilitySmoke.Check(this, seed) ?? MenuSmoke.Check(this, seed);
     }
 
     // A small new game (world + fog) survives a save and load through user:// with the same hashes.

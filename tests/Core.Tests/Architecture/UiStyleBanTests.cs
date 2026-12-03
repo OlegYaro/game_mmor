@@ -22,8 +22,16 @@ public sealed partial class UiStyleBanTests
     private static readonly string[] _rebuilt =
     [
         "src/Game/Ui/Hud.cs", "src/Game/Ui/ToggleWindow.cs", "src/Game/Ui/SettingsPanel.cs", "src/Game/Ui/UiKit.cs",
-        "src/Game/Ui/InspectorPanel.Work.cs", "src/Game/Ui/ProductionWindow.cs",
+        "src/Game/Ui/InspectorPanel.Work.cs", "src/Game/Ui/InspectorPanel.cs", "src/Game/Ui/WorkshopUi.cs",
         "src/Game/Ui/StorageWindow.cs", "src/Game/Ui/StockLimitList.cs", "src/Game/Ui/StockHoldCell.cs", "src/Game/Ui/StockRow.cs",
+
+        // UI v2 wave 7: the menus.
+        "src/Game/Ui/NewGamePanel.cs", "src/Game/Ui/SlotListPanel.cs", "src/Game/Ui/CreditsPanel.cs", "src/Game/Ui/TravelScreen.cs",
+        "src/Game/Ui/ResourceIcon.cs", "src/Game/Ui/DevConsolePanel.cs", "src/Game/Menu/MenuKit.cs", "src/Game/Menu/MainMenu.cs",
+        "src/Game/Menu/PauseMenu.cs", "src/Game/Menu/LoadingScreen.cs", "src/Game/Menu/StylePreview.cs",
+
+        // UI v2 wave 8: the last one-off styles left the list.
+        "src/Game/Ui/FloatingText.cs", "src/Game/Ui/LetterCard.cs", "src/Game/Ui/RaidPanel.cs",
     ];
 
     private static string AllowPath => Path.Combine(TestPaths.Root, "tests", "Core.Tests", "Architecture", "UiStyleBan.allow.txt");

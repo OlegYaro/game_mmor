@@ -449,6 +449,9 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
     // Wave 5b-2: a campaign counts the fighters it would take (the archers of the towers stay home), and a camp standing on the map is
     // judged by the garrison the player sees there, not by the points left in its record (AS1: after a plunder the camp stayed on the map
     // with a whole garrison, its record said «weak», and the bot stormed it again and again).
+    // Night 25.11 (_blockers «Night 25.11: subjugate/ladder»): the siege engines of the campaign (wave 4a: they are among its default fighters)
+    // are no soldiers that outnumber the garrison — counted as 30 points each, the ram, mantlets and ballista home from a campaign sent
+    // ladder_engines on 6 campaigns on seed 4004 where ladder_no_engines with the same soldiers made 1 (P10 measured the bot's eagerness).
     private bool CampWeakEnough(BotContext bot)
     {
         if (!_o.WaitForAWeakCamp || !TryNearestCamp(bot, SparesStronghold, out Core.Factions.SettlementRecord camp))
@@ -456,7 +459,8 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             return true;
         }
 
-        int fighters = _o.Campaign == CampaignTactic.None ? bot.Soldiers() : Core.Raids.CampaignRules.DefaultFighters(bot.Sim).Count;
+        int fighters = _o.Campaign == CampaignTactic.None ? bot.Soldiers()
+            : Core.Raids.CampaignRules.DefaultFighters(bot.Sim).Count(f => !Core.Siege.SiegeWorks.IsEngine(bot.Sim, f));
         long garrison = camp.State == Core.Factions.SettlementState.Active
             ? Core.Factions.SettlementMaterializer.GarrisonOf(bot.Sim, bot.World, camp).Sum(f => (long)bot.Content.Get<UnitDef>(bot.World.Combatants.Get(f).Unit).Power)
             : camp.Garrison;

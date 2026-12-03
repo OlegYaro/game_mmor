@@ -253,8 +253,7 @@ internal static class WorkshopRules
     /// <summary>
     /// The component of a workshop whose construction just completed (buffered: played back after the construction
     /// system); nothing for a building without craft work or one that already has its component (an upgrade, a move).
-    /// Iteration 2 (В5, ONB-010): it starts with «держать N» of its data (<see cref="WorkDef.KeepDefault"/>), without one it has
-    /// no order.
+    /// Iteration 2 (В5, ONB-010): it starts with «держать N» (<see cref="StartingKeep"/>).
     /// </summary>
     public static void OnCompleted(Simulation sim, GameWorld world, EntityId entity, BuildingDef def)
     {
@@ -263,8 +262,11 @@ internal static class WorkshopRules
             return;
         }
 
-        int keep = def.Levels[0].Work?.KeepDefault ?? 0;
-        sim.Buffer.Add(entity, new Workshop(ItemId(sim.Content, recipe.Id), 0, 0, BufferFor(sim.Content, recipe), keep));
+        int keep = WorkshopKeepState.StartingKeep(sim, def);
+        Workshop shop = keep == Workshop.Unlimited
+            ? new Workshop(ItemId(sim.Content, recipe.Id), Workshop.Unlimited, Workshop.Unlimited, BufferFor(sim.Content, recipe))
+            : new Workshop(ItemId(sim.Content, recipe.Id), 0, 0, BufferFor(sim.Content, recipe), keep);
+        sim.Buffer.Add(entity, shop);
     }
 
     /// <summary>

@@ -12,6 +12,7 @@ $limit = if ($env:UI_SHOTS_TIMEOUT) { [int]$env:UI_SHOTS_TIMEOUT } else { 180 }
 $seed = if ($env:UI_SHOTS_SEED) { $env:UI_SHOTS_SEED } else { '12345' }
 $size = if ($env:UI_SHOTS_SIZE) { $env:UI_SHOTS_SIZE } else { '256' }
 $scene = if ($env:UI_SHOTS_SCENE) { $env:UI_SHOTS_SCENE } else { 'ui' }
+$theme = if ($env:UI_SHOTS_THEME) { $env:UI_SHOTS_THEME } else { 'crystal' }
 $logDir = Join-Path $T 'logs'
 New-Item -ItemType Directory -Force -Path $logDir, $OutDir | Out-Null
 $log = Join-Path $logDir 'ui-shots.log'
@@ -42,7 +43,7 @@ function Start-Limited([string[]]$GodotArgs, [string]$StdOut) {
 $null = Start-Limited @('--headless', '--path', 'src/Game', '--import') (Join-Path $logDir 'import.out')
 Write-Host "ui-shots: run (window $Resolution, limit ${limit}s)"
 $code = Start-Limited @('--path', 'src/Game', '--resolution', $Resolution, '--log-file', $log, '--',
-    '--autostart', "--seed=$seed", "--size=$size", "--ui-shots=$OutDir", "--ui-shots-scene=$scene") $out
+    '--autostart', "--seed=$seed", "--size=$size", "--ui-shots=$OutDir", "--ui-shots-scene=$scene", "--ui-theme=$theme") $out
 
 Get-Content $out | Where-Object { $_ -match '^UI_SHOTS' }
 if (Select-String -Path $log, $out -Pattern 'ERROR:|UNHANDLED_EXCEPTION' -Quiet) {

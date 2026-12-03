@@ -116,7 +116,7 @@ public static class PacifySmoke
             return "pacify: no banner is drawn over the subjugated camp";
         }
 
-        var factions = root.GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
+        FactionsPane factions = root.Factions!;
         factions.Open();
         if (!FactionIds.TryOfRace(host.Content, "orc", out byte orc) || !FactionIds.TryOfRace(host.Content, "human", out byte human))
         {
@@ -253,10 +253,10 @@ public static class PacifySmoke
         return null;
     }
 
-    private static Button? FindButton(FactionsWindow window, string name) => window.DeedButtons.FirstOrDefault(b => b.Name == name);
+    private static Button? FindButton(FactionsPane window, string name) => window.DeedButtons.FirstOrDefault(b => b.Name == name);
 
     // The window's visible words must hold no raw key or placeholder; returns the offending text, or null.
-    private static string? Text(FactionsWindow window)
+    private static string? Text(FactionsPane window)
     {
         string all = window.DetailsText + "\n" + window.DeedsText + "\n" + string.Join('\n', window.DeedButtons.Select(b => b.Text + " " + b.TooltipText));
         return all.Contains("ui.", StringComparison.Ordinal) || all.Contains("relation.", StringComparison.Ordinal) || all.Contains("{", StringComparison.Ordinal)

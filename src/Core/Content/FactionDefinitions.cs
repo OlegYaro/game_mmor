@@ -167,7 +167,7 @@ public sealed record AllyHelpDef(
     [property: RegularExpression(ContentId.Pattern)] string Unit) : IContentSection;
 
 /// <summary>
-/// The console's test raid (<c>raidtest [n] [side] [ram]</c>, 24.10.2026, P-68): <see cref="Count"/> fighters by default,
+/// The console's test raid (<c>raidtest [n] [side] [ram] [catapult[=N]]</c>, 24.10.2026, P-68): <see cref="Count"/> fighters by default,
 /// <see cref="ArcherPermille"/> of them archers, appear <see cref="DistanceTiles"/> from the settlement center
 /// <see cref="WarningTicks"/> after the warning and the alarm (25.10.2026, P-91; no gathering or march) and storm it.
 /// </summary>
@@ -177,6 +177,8 @@ public sealed record AllyHelpDef(
 /// <param name="Warrior">Unit of the melee fighters.</param>
 /// <param name="Archer">Unit of the archers.</param>
 /// <param name="Ram">Unit added by the console's <c>ram</c>.</param>
+/// <param name="Catapult">Unit added by the console's <c>catapult</c>.</param>
+/// <param name="MaxCatapults">Most catapults one test raid may bring.</param>
 /// <param name="WarningTicks">Ticks from the warning (and the alarm) to the fighters' appearing; 0: at once.</param>
 public sealed record TestRaidDef(
     [property: Range(1, 100)] [property: Description("Fighters of a test raid when the console names no number.")] int Count,
@@ -185,6 +187,8 @@ public sealed record TestRaidDef(
     [property: RegularExpression(ContentId.Pattern)] string Warrior,
     [property: RegularExpression(ContentId.Pattern)] string Archer,
     [property: RegularExpression(ContentId.Pattern)] string Ram,
+    [property: RegularExpression(ContentId.Pattern)] string Catapult,
+    [property: Range(0, 16)] [property: Description("Most catapults one test raid may bring (the console's catapult=N).")] int MaxCatapults,
     [property: Range(0, 9000)] [property: Description("Ticks from the warning and the alarm to the test raid's appearing (0: at once).")] int WarningTicks) : IContentSection;
 
 /// <summary>

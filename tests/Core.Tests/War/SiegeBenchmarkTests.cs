@@ -9,7 +9,9 @@ namespace Core.Tests.War;
 /// NFR-02 for the siege (slice C4, ADR 0014 «Бюджет производительности», siege-walls.md «Производительность»): 60 defenders
 /// against 60 raiders at a palisade with a gate and 4 ladders on a 512² map keep the average tick within 4 ms and the
 /// 99th percentile within 8 ms in Release (Debug only gets a sanity bound). Excluded with <c>--filter "Category!=Benchmark"</c>.
+/// Runs alone, after the parallel tests (<see cref="TickBudgetBenchmarkGroup"/>).
 /// </summary>
+[Collection(TickBudgetBenchmarkGroup.Name)]
 public sealed class SiegeBenchmarkTests(ITestOutputHelper output)
 {
     private const int Ticks = 1500;
@@ -135,4 +137,15 @@ public sealed class SiegeBenchmarkTests(ITestOutputHelper output)
         Assert.InRange(average, 0.0, MaxAverageMilliseconds);
         Assert.InRange(p99, 0.0, MaxP99Milliseconds);
     }
+}
+
+/// <summary>
+/// Non-parallel collection of the war's tick-percentile benchmarks (the sieges, the campaign): the 99th percentile of a few hundred
+/// ticks is the 4th to 15th worst tick, and the other benchmarks of the category (the 2048² worlds, the horde, the residents)
+/// running beside it stall it with their collections and their threads — 9 to 11 ms where it measures 2 to 3 ms alone (night 25.11).
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class TickBudgetBenchmarkGroup
+{
+    public const string Name = "Tick budget benchmarks";
 }

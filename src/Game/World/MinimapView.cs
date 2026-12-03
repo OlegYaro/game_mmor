@@ -5,6 +5,7 @@ using Core.Geometry;
 using Core.Sim;
 using Core.WorldGen;
 using Game.Sim;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.World;
@@ -114,6 +115,7 @@ public partial class MinimapView : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
+        TooltipText = ExpandHintKey;
         TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         ClipContents = true;
         _frameLayer = new CameraFrameLayer(this);
@@ -325,6 +327,8 @@ public partial class MinimapView : Control
     {
         if (_window is not null)
         {
+            // UI v2 wave 5: the hub's panes (the army, the factions) outlive the window; they go back to their parking first.
+            _window.ReleaseParts();
             _window.QueueFree();
             _window = null;
             ExpandedChanged?.Invoke(false);
@@ -336,9 +340,43 @@ public partial class MinimapView : Control
             return;
         }
 
+        // UI v2 wave 5: the hub stands under the interface root (its scale, the hub frame's place), not clipped by the minimap's slot.
         _window = new MapWindow(this) { Name = "MapWindow" };
-        AddChild(_window);
+        ((Node?)UiRoot.Of(this) ?? this).AddChild(_window);
         ExpandedChanged?.Invoke(true);
+    }
+
+    /// <summary>
+    /// The panes of the hub «Мир и войско» that live outside the window (UI v2 wave 5): the window adopts them while open and gives them
+    /// back to <see cref="WorldHubParts.Parking"/> when it closes. Null: the window shows the map and the dossier only.
+    /// </summary>
+    public WorldHubParts? Parts { get; set; }
+
+    /// <summary>The tab the hub opens on (<see cref="MapWindow.MapTab"/>, <see cref="MapWindow.FactionsTab"/>, <see cref="MapWindow.ArmyTab"/>).</summary>
+    public int HubTab { get; set; }
+
+    /// <summary>Raised when the hub's tab changed (the router follows it).</summary>
+    public event Action<int>? HubTabChanged;
+
+    /// <summary>Opens the hub (when closed) on <paramref name="tab"/>.</summary>
+    public void OpenHub(int tab)
+    {
+        HubTab = tab;
+        if (_window is null)
+        {
+            ToggleExpanded();
+        }
+        else
+        {
+            _window.ShowTab(tab);
+        }
+    }
+
+    /// <summary>The window tells its tab changed.</summary>
+    internal void TellTab(int tab)
+    {
+        HubTab = tab;
+        HubTabChanged?.Invoke(tab);
     }
 
     /// <summary>Centres the camera on a world point (the big map's click).</summary>
@@ -401,14 +439,29 @@ public partial class MinimapView : Control
         DrawRect(new Rect2(Vector2.Zero, Size), _frame with { A = 0.5f }, filled: false, width: 1f);
         if (Simulation?.World is not null)
         {
-            // The way to the big map, small in the corner.
-            Font font = ThemeDB.FallbackFont;
-            string hint = Tr(ExpandHintKey);
-            var at = new Vector2(Padding, Padding + 12);
-            DrawStringOutline(font, at, hint, HorizontalAlignment.Left, -1, 13, 3, new Color(0, 0, 0, 0.8f));
-            DrawString(font, at, hint, HorizontalAlignment.Left, -1, 13, new Color(1, 1, 1, 0.75f));
+            // UI v2 wave 8 (01_town): the caps label «ОКРЕСТНОСТИ» with the key cap M in the corner, in the HUD's caps type over a
+            // dark outline; «Карта: клик или M» is the tooltip.
+            Font font = Ui.UiTheme.FontOf(Tok.Label) ?? ThemeDB.FallbackFont;
+            int size = Tok.Label.Size;
+            string title = Tr(TitleKey).ToUpperInvariant();
+            float ascent = font.GetAscent(size);
+            var at = new Vector2(Padding + Tok.SpaceXs, Padding + Tok.SpaceXs + ascent);
+            DrawStringOutline(font, at, title, HorizontalAlignment.Left, -1, size, Tok.SpaceXs, Tok.LineDark with { A = 0.85f });
+            DrawString(font, at, title, HorizontalAlignment.Left, -1, size, Tok.HudMuted);
+            float width = font.GetStringSize(title, HorizontalAlignment.Left, -1, size).X;
+            int side = Tok.KeyCapSize;
+            var cap = new Rect2(at.X + width + Tok.SpaceS, at.Y - ascent + ((font.GetHeight(size) - side) / 2), side, side);
+            HudDraw.Round(this, cap, HudDraw.Hud.KeyBg, radius: 2);
+            HudDraw.Ring(this, cap, HudDraw.Hud.KeyLine, radius: 2);
+            if (Ui.UiTheme.FontOf(Tok.KeyCap) is { } keyFont)
+            {
+                HudDraw.CenteredText(this, keyFont, Tok.KeyCap.Size, "M", cap, HudDraw.Hud.KeyText);
+            }
         }
     }
+
+    /// <summary>Key of the minimap's caps label («Окрестности»).</summary>
+    public const string TitleKey = "ui.map.minimap_title";
 
     /// <summary>
     /// Draws the map onto <paramref name="canvas"/> (during its draw) with <paramref name="layout"/>: the fog-coloured texture,
@@ -788,7 +841,7 @@ public partial class MinimapView : Control
         // Iteration 2 (В11): the name stands on a parchment plate with a brass edge, so it reads over any ground and the fog.
         Rect2 plate = box.Grow(2f);
         canvas.DrawRect(plate, Ui.Kit.Tok.SurfacePaper with { A = 0.92f });
-        canvas.DrawRect(plate, Ui.Kit.Tok.LineBrass, filled: false, width: 1f);
+        canvas.DrawRect(plate, Ui.Kit.Tok.LineHair, filled: false, width: 1f);
         canvas.DrawString(font, pos, text, HorizontalAlignment.Left, -1, FontSize, Ui.Kit.Tok.TextPaper);
         return true;
     }

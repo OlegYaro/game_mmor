@@ -34,7 +34,7 @@ public sealed class KeysDataTests
         Assert.Empty(Keys.Duplicates());
         JsonObject root = JsonNode.Parse(File.ReadAllText(DataPath))!.AsObject();
         JsonArray keys = root["keys"]!.AsArray();
-        keys.Add(new JsonObject { ["context"] = "battle", ["key"] = "H", ["when"] = "selection", ["action"] = "chronicle", ["owner"] = "ChronicleWindow" });
+        keys.Add(new JsonObject { ["context"] = "battle", ["key"] = "H", ["when"] = "selection", ["action"] = "chronicle", ["owner"] = "HubKeys" });
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => KeysFile.Parse(root.ToJsonString()));
         Assert.Contains("Battle H Selection", error.Message, StringComparison.Ordinal);
 
@@ -83,7 +83,7 @@ public sealed class KeysDataTests
         KeysFile keys = Keys;
         IReadOnlySet<string> battle = keys.ActionsOf(KeyContext.Battle);
         foreach (string city in new[] { "trade", "chronicle", "build_menu", "rotate", "release", "follow", "camera_hero", "hero_up", "hero_left", "hero_down", "hero_right",
-            "residents", "storage", "factions", "hero", "production", "world_map" })
+            "residents", "assignments", "storage", "factions", "hero", "world_map" })
         {
             Assert.DoesNotContain(city, battle);
         }
@@ -115,7 +115,18 @@ public sealed class KeysDataTests
 
         Assert.Equal("army", keys.ActionOf(KeyContext.City, "V", selection: false));
         Assert.DoesNotContain("army", keys.ActionsOf(KeyContext.Battle));
-        Assert.Equal("trade", keys.ActionOf(KeyContext.City, "T", selection: true));
+
+        // UI v2 wave 6 (FINAL-SPEC §5.7, the ring of orders): with a selection the city takes Q, X, T and Y as the ring's orders too; without
+        // one T is still the trade's, Q, X and Y mean nothing.
+        foreach ((string key, string action) in new[] { ("Q", "attack"), ("X", "retreat"), ("T", "take_wall"), ("Y", "tower"), ("Z", "order_ring") })
+        {
+            Assert.Equal(action, keys.ActionOf(KeyContext.City, key, selection: true));
+        }
+
+        Assert.Equal("trade", keys.ActionOf(KeyContext.City, "T", selection: false));
+        Assert.Null(keys.ActionOf(KeyContext.City, "Q", selection: false));
+        Assert.Null(keys.ActionOf(KeyContext.City, "Y", selection: false));
+        Assert.Equal("tower", keys.ActionOf(KeyContext.Battle, "Y", selection: true));
     }
 
     private static string Changed(Action<JsonObject> change)

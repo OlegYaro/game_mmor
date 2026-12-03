@@ -496,6 +496,19 @@ public static class CommandSmoke
             return $"command: the right click on badge 2 did not just ask (asked {strip.DisbandAsked}, squad 2 has {mode.GroupSize(2)})";
         }
 
+        // A rebuild of the banners while the question is open (in a fight the squads' health changes every few ticks; here the
+        // locale, also in the signature) leaves the question alone and does not count it as a banner (night check 01.12.2026).
+        string locale = TranslationServer.GetLocale();
+        TranslationServer.SetLocale(locale.StartsWith("ru", StringComparison.Ordinal) ? "en" : "ru");
+        strip.Refresh();
+        TranslationServer.SetLocale(locale);
+        strip.Refresh();
+        int questions = strip.GetChildren().OfType<ConfirmationDialog>().Count(d => !d.IsQueuedForDeletion());
+        if (questions != 1 || strip.DisbandAsked != 2 || strip.BadgeCount != 2)
+        {
+            return $"command: rebuilding the banners closed the disband question ({questions} open, asked {strip.DisbandAsked}, {strip.BadgeCount} banners)";
+        }
+
         strip.ConfirmDisband();
         strip.Refresh();
         if (mode.GroupSize(2) != 0 || strip.BadgeCount != 1 || !OnlySquadCommands(sim, pending, 2))

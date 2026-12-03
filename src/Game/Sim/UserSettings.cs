@@ -1,5 +1,6 @@
 using Game.Cinema;
 using Game.Sound;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Sim;
@@ -7,7 +8,8 @@ namespace Game.Sim;
 /// <summary>
 /// Player settings in <c>user://settings.cfg</c> (ConfigFile): language, the volumes (master and the music, ambience, effects
 /// and interface buses, ADR 0017), the effects quality (ADR 0016), the cinema (level, pause at a raid letter, instant text;
-/// ADR 0019, defaults from <c>data/ui/cinema.json</c>) and the shown layers of the big map. Loaded and applied at start.
+/// ADR 0019, defaults from <c>data/ui/cinema.json</c>), the interface style and the build menu (UI v2 wave 1) and the shown layers
+/// of the big map. Loaded and applied at start.
 /// Failures never throw: defaults are used and the problem is logged as a warning.
 /// </summary>
 public static class UserSettings
@@ -33,6 +35,9 @@ public static class UserSettings
     private const string ScrollZoomsKey = "trackpad_scroll_zooms";
     private const string UiScaleKey = "ui_scale";
     private const string ColorPresetKey = "color_preset";
+    private const string UiThemeKey = "ui_theme";
+    private const string BuildMenuKey = "build_menu";
+    private const string PlatesKey = "plates_for_all";
     private const string MapSection = "map";
     private const string MapLayerPrefix = "layer_";
 
@@ -41,6 +46,9 @@ public static class UserSettings
     // Volume of each bus (0 to 1), in the order of AudioBusKind; the music a little lower so the signals stand out.
     private static readonly float[] _busDefaults = [0.7f, 0.8f, 0.8f, 0.8f];
     private static readonly float[] _busVolumes = [.. _busDefaults];
+
+    /// <summary>The volume a bus starts at (the settings' «Сбросить вкладку», UI v2 wave 7).</summary>
+    public static float DefaultBusVolume(AudioBusKind bus) => _busDefaults[(int)bus];
 
     /// <summary>Current language code.</summary>
     public static string Language { get; private set; } = DefaultLanguage;
@@ -173,6 +181,67 @@ public static class UserSettings
         }
     }
 
+    private static UiStyleId? _uiTheme;
+
+    /// <summary>
+    /// «Стиль интерфейса» (UI v2 wave 1, FINAL-SPEC §1): «Хрусталь и золото» or «Пергамент и чернила»; the default of
+    /// <c>data/ui/theme.json</c> (crystal) until the player picks one. Stored as its id (<see cref="UiPrefs.Id(UiStyleId)"/>).
+    /// </summary>
+    public static UiStyleId UiTheme => _uiTheme ?? ThemeConfig.Shared.DefaultStyle;
+
+    /// <summary>Raised after <see cref="UiTheme"/> changed (the interface switches at once, without a restart).</summary>
+    public static event Action? UiThemeChanged;
+
+    /// <summary>Chooses the interface style, tells the interface and saves.</summary>
+    public static void SetUiTheme(UiStyleId style)
+    {
+        if (!Enum.IsDefined(style) || (_uiTheme is not null && style == UiTheme))
+        {
+            return;
+        }
+
+        _uiTheme = style;
+        UiThemeChanged?.Invoke();
+        Save();
+    }
+
+    /// <summary>«Меню стройки» (FINAL-SPEC §1, §5.9): the shelf at the bottom (the default) or the ring at the cursor.</summary>
+    public static BuildMenuMode BuildMenu { get; private set; } = BuildMenuMode.Shelf;
+
+    /// <summary>Raised after <see cref="BuildMenu"/> changed.</summary>
+    public static event Action? BuildMenuChanged;
+
+    /// <summary>Chooses the build menu, tells the game and saves.</summary>
+    public static void SetBuildMenu(BuildMenuMode mode)
+    {
+        if (Enum.IsDefined(mode) && mode != BuildMenu)
+        {
+            BuildMenu = mode;
+            BuildMenuChanged?.Invoke();
+            Save();
+        }
+    }
+
+    /// <summary>
+    /// «Плашки жителей у всех» (UI v2 wave 6, CONTROLS §4.3): every resident carries its plate on the map; off (the default) only those
+    /// who need a look do (soldiers, the hurt, the idle, the selected and the pointed one).
+    /// </summary>
+    public static bool PlatesForAll { get; private set; }
+
+    /// <summary>Raised after <see cref="PlatesForAll"/> changed.</summary>
+    public static event Action? PlatesChanged;
+
+    /// <summary>Turns «Плашки жителей у всех» on or off and saves.</summary>
+    public static void SetPlatesForAll(bool on)
+    {
+        if (PlatesForAll != on)
+        {
+            PlatesForAll = on;
+            PlatesChanged?.Invoke();
+            Save();
+        }
+    }
+
     /// <summary>The volume (0 to 1) of a bus: music, ambience, effects or interface.</summary>
     public static float BusVolume(AudioBusKind bus) => _busVolumes[(int)bus];
 
@@ -213,6 +282,12 @@ public static class UserSettings
             TrackpadScrollZooms = config.GetValue(Section, ScrollZoomsKey, false).AsBool();
             UiScale = Math.Max(0, config.GetValue(Section, UiScaleKey, 0).AsInt32());
             ColorPreset = config.GetValue(Section, ColorPresetKey, string.Empty).AsString();
+            // A style the player never chose is absent: the data's default stays in charge of it.
+            _uiTheme = config.HasSectionKey(Section, UiThemeKey)
+                ? UiPrefs.StyleOr(config.GetValue(Section, UiThemeKey, string.Empty).AsString(), ThemeConfig.Shared.DefaultStyle)
+                : null;
+            BuildMenu = UiPrefs.BuildMenuOr(config.GetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenuMode.Shelf)).AsString());
+            PlatesForAll = config.GetValue(Section, PlatesKey, false).AsBool();
             foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
             {
                 float value = config.GetValue(Section, BusKey(bus), _busDefaults[(int)bus]).AsSingle();
@@ -300,6 +375,13 @@ public static class UserSettings
         config.SetValue(Section, ScrollZoomsKey, TrackpadScrollZooms);
         config.SetValue(Section, UiScaleKey, UiScale);
         config.SetValue(Section, ColorPresetKey, ColorPreset);
+        config.SetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenu));
+        config.SetValue(Section, PlatesKey, PlatesForAll);
+        if (_uiTheme is { } style)
+        {
+            config.SetValue(Section, UiThemeKey, UiPrefs.Id(style));
+        }
+
         foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
         {
             config.SetValue(Section, BusKey(bus), _busVolumes[(int)bus]);

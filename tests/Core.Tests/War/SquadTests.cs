@@ -119,6 +119,7 @@ public sealed class SquadTests
         Assert.True(Squads.TryGet(world, guards[0], out SquadRecord squad));
         Assert.Equal((6, 600, MoraleState.Steady), (squad.Members.Count, squad.Morale, squad.State));
         int share = MoraleRules.LossPenalty / 6;
+        Dictionary<EntityId, CombatOrder> posts = guards.ToDictionary(g => g, g => world.CombatOrders.Get(g));
 
         // The leader falls: its share and the leader's own; below steady the squad wavers.
         CombatRules.Damage(sim, squad.Leader, 10_000, EntityId.None);
@@ -147,8 +148,122 @@ public sealed class SquadTests
         int rally = Squads.RallyTile(sim, world, squad);
         Assert.InRange(AgentMovement.Distance(TileOf(sim, squad.Leader).X, TileOf(sim, squad.Leader).Y, rally % world.Size, rally / world.Size), 0,
             MoraleRules.RallyReachTiles);
-        Assert.All(squad.Members.Where(m => CombatRules.IsAlive(sim, m)),
-            m => Assert.Equal((CombatOrderKind.Hold, CombatStance.Hold), (world.CombatOrders.Get(m).Kind, world.CombatOrders.Get(m).Stance)));
+
+        // 25.11.2026 (ADR 0034 «Возврат на пост»): the posts are kept and wait while the squad holds where it rallied; with nobody at its
+        // posts it goes back to them at its next judgement (wavering below steadyMin) and the posts pull it back.
+        List<EntityId> living = [.. squad.Members.Where(m => CombatRules.IsAlive(sim, m))];
+        Assert.All(living, m => Assert.Equal(posts[m], world.CombatOrders.Get(m)));
+        Assert.All(living, m => Assert.True(Core.Combat.Morale.Waits(world, m, world.CombatOrders.Get(m))));
+        int id = squad.Id;
+        StepUntil(sim, () => Squads.TryGetById(world, id, out SquadRecord s) && s.State != MoraleState.Rallying, MoraleRules.RecalcTicks + 1);
+        Assert.True(Squads.TryGetById(world, id, out squad));
+        Assert.Equal(squad.Morale >= MoraleRules.SteadyMin ? MoraleState.Steady : MoraleState.Wavering, squad.State);
+        Assert.All(living, m => Assert.False(Core.Combat.Morale.Waits(world, m, world.CombatOrders.Get(m))));
+        StepUntil(sim, () => living.All(m => TileOf(sim, m) == (posts[m].Tile % world.Size, posts[m].Tile / world.Size)), 600);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-COMBAT")]
+    [Trait("Req", "FR-WAR-05")]
+    public void ARalliedSquadHoldsWhileItsPostsAreOutnumberedAndGoesBackOnceTheOddsAllow()
+    {
+        // 25.11.2026 (W3B4-5, W5F1-3): a rallied squad of the player used to hold where it rallied for good — the garrison gave up the town
+        // and the field stands ended in a stand-off at 6000 ticks. It holds while the enemy at its posts outnumbers it (returnOddsPermille,
+        // the 6-against-10 of scenario 8 stays out of the fight) and goes back once the odds there allow.
+        Simulation sim = NewSiege();
+        GameWorld world = sim.World!;
+        (int x, int y) = FlatArea(sim, 8, 4, level: false);
+        List<EntityId> guards = [.. Enumerable.Range(0, 4).Select(i => Posted(sim, x + 2 + i, y))];
+        sim.Step(sim.Content.Combat.ThinkIntervalTicks);
+        Assert.True(Squads.TryGet(world, guards[0], out SquadRecord squad));
+        int id = squad.Id;
+        Dictionary<EntityId, CombatOrder> posts = guards.ToDictionary(g => g, g => world.CombatOrders.Get(g));
+        Break(sim, guards[0]);
+
+        // Seven orc warriors take the posts and hold there (7 × 30 against 4 × 30: above returnOddsPermille 1500).
+        List<EntityId> orcs = [];
+        for (int i = 0; i < 7; i++)
+        {
+            (int ox, int oy) = PassableNear(sim, x + 1 + i, y + 2);
+            EntityId orc = Spawn(sim, "orc_warrior", Orc, ox, oy);
+            Assert.True(CombatRules.SetOrder(sim, orc, new CombatOrder(CombatOrderKind.Hold, Tile(sim, ox, oy), EntityId.None, CombatStance.Hold, sim.Tick)));
+            orcs.Add(orc);
+        }
+
+        StepUntil(sim, () => world.CombatEvents.Any(e => e.Kind == CombatEventKind.SquadRallied), 3000);
+        sim.Step(10 * MoraleRules.RecalcTicks);
+        Assert.True(Squads.TryGetById(world, id, out squad));
+        Assert.Equal(MoraleState.Rallying, squad.State);
+        Assert.All(guards, g => Assert.Equal(posts[g], world.CombatOrders.Get(g)));
+        Assert.All(guards, g => Assert.True(Core.Combat.Morale.Waits(world, g, world.CombatOrders.Get(g))));
+        int rally = Squads.RallyTile(sim, world, squad);
+        Assert.All(guards, g => Assert.InRange(AgentMovement.Distance(TileOf(sim, g).X, TileOf(sim, g).Y, rally % world.Size, rally / world.Size), 0,
+            MoraleRules.RallyReachTiles + CombatRules.SeparationRings));
+
+        // Recovered morale alone does not take it back while its posts are outnumbered: it stays rallying, holding.
+        int index = world.Combat.SquadIndexOf(guards[0]);
+        world.Combat.SquadsList[index] = world.Combat.SquadsList[index] with { Morale = MoraleRules.SteadyMin + 100 };
+        Core.Combat.Morale.Judge(sim, world, index, Core.Combat.Morale.CauseLosses);
+        sim.Step(2 * MoraleRules.RecalcTicks);
+        Assert.True(Squads.TryGetById(world, id, out squad));
+        Assert.Equal(MoraleState.Rallying, squad.State);
+
+        // An order the player gives since the rally is carried out at once; the others' posts still wait.
+        var move = new CombatOrder(CombatOrderKind.Move, rally, EntityId.None, CombatStance.Hold, sim.Tick, ByPlayer: true);
+        Assert.True(CombatRules.SetOrder(sim, guards[3], move));
+        Assert.False(Core.Combat.Morale.Waits(world, guards[3], world.CombatOrders.Get(guards[3])));
+        Assert.True(Core.Combat.Morale.Waits(world, guards[0], world.CombatOrders.Get(guards[0])));
+
+        // Four of the orcs fall: three against four, the squad goes back to its posts and stands.
+        foreach (EntityId orc in orcs.Take(4))
+        {
+            CombatRules.Damage(sim, orc, 10_000, EntityId.None);
+        }
+
+        StepUntil(sim, () => Squads.TryGetById(world, id, out SquadRecord s) && s.State != MoraleState.Rallying, MoraleRules.RecalcTicks + 1);
+        Assert.True(Squads.TryGetById(world, id, out squad));
+        Assert.Equal(MoraleState.Steady, squad.State);
+        Assert.False(Core.Combat.Morale.Waits(world, guards[0], world.CombatOrders.Get(guards[0])));
+        Assert.Contains(sim.Log.GetEvents(), e => e.Category == CombatRules.LogCategory && e.Render().Contains("goes back to its posts", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-COMBAT")]
+    public void ABrokenSquadCorneredAtItsRallyPointRalliesWithAnEnemyNear()
+    {
+        // 25.11.2026 (W5F1-3, the test raid): the guards fled to their barracks, the orcs held the posts five tiles off and their archers shot the
+        // fleeing — who never fought back and never rallied, «no enemy near» — one by one. At its rally point the squad now rallies after its
+        // time and cornerTicks more even with an enemy near.
+        Simulation sim = NewSiege();
+        GameWorld world = sim.World!;
+        (int x, int y) = FlatArea(sim, 8, 4, level: false);
+        List<EntityId> guards = [.. Enumerable.Range(0, 4).Select(i => Posted(sim, x + 2 + i, y))];
+        sim.Step(sim.Content.Combat.ThinkIntervalTicks);
+        Assert.True(Squads.TryGet(world, guards[0], out SquadRecord squad));
+        int rally = Squads.RallyTile(sim, world, squad);
+        Break(sim, guards[0]);
+        long routed = sim.Tick;
+
+        // An orc holds three tiles from the rally point: within oddsRadiusTiles of the squad there.
+        (int ox, int oy) = PassableNear(sim, (rally % world.Size) + 3, rally / world.Size);
+        EntityId orc = Spawn(sim, "orc_warrior", Orc, ox, oy);
+        Assert.True(CombatRules.SetOrder(sim, orc, new CombatOrder(CombatOrderKind.Hold, Tile(sim, ox, oy), EntityId.None, CombatStance.Hold, sim.Tick)));
+
+        StepUntil(sim, () => world.CombatEvents.Any(e => e.Kind == CombatEventKind.SquadRallied), 3000);
+        Assert.True(sim.Tick - routed >= MoraleRules.RoutTicks + MoraleRules.CornerTicks);
+        Assert.True(CombatRules.IsAlive(sim, orc));
+        Assert.True(Squads.TryGet(world, guards[0], out squad));
+        Assert.Equal(MoraleState.Rallying, squad.State);
+        (int lx, int ly) = TileOf(sim, squad.Leader);
+        Assert.InRange(AgentMovement.Distance(lx, ly, ox, oy), 0, MoraleRules.OddsRadiusTiles); // the enemy was near: no quiet rally
+    }
+
+    [Fact]
+    [Trait("Req", "FR-COMBAT")]
+    public void TheReturnMoraleIsNoLowerThanTheRallyMorale()
+    {
+        Assert.Empty(MoraleRules.CheckConsistency());
+        Assert.Contains((MoraleRules with { ReturnMorale = MoraleRules.RallyMorale - 1 }).CheckConsistency(), p => p.Path == "returnMorale");
     }
 
     [Fact]

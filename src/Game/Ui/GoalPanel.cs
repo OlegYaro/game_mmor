@@ -12,11 +12,12 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The goals panel (wave 1a, docs/audit/03_plan.md §2.A; ONB-001, ONB-003, MOT-001, MOT-005, critic K1, K2; iteration 2, В14): at the top
-/// of the alert column two lines — «Сейчас» (the next step of the first minutes, then what the settlement lacks) and «Дальше» (the next
-/// era, the first army) — in a panel of 320 px; why and what it opens stand in the tooltip of a line. A click on a line or on «Подробнее»
-/// opens the details: the hints, the goal of the game with its milestone, the whole chain of the middle line (done, now, later) and under
-/// them the hidden rules in words: when the next wanderer comes and with what chance, when the orcs come. A goal done is ticked off (a quill
+/// The goals panel as the task ribbon (wave 1a, docs/audit/03_plan.md §2.A; ONB-001, ONB-003, MOT-001, MOT-005, critic K1, K2; iteration 2,
+/// В14; UI v2 wave 3, FINAL-SPEC §5.3 «Лента задачи», mockup 01): at the top right, 400 wide, one task — a small-caps label «Сейчас ·
+/// деревня» (the era), the count of the way ahead «3 из 12», the step now in the number type and twelve marks of the way, the done ones
+/// lit; why and what it opens stand in its tooltip. A click on the task opens the details under it: «Дальше» (the next era, the first
+/// army), the goal of the game with its milestone, the whole chain of the middle line (done, now, later) and under them the hidden rules
+/// in words: when the next wanderer comes and with what chance, when the orcs come. A goal done is ticked off (a quill
 /// tick, a bell for the bigger ones), stays a moment in green and fades; the next one fades in. Not a tutorial: nothing waits for the
 /// player, nothing is blocked, the panel folds to its title with one click. The logic is <see cref="GoalBoard"/> (Godot-free,
 /// tested); its memory is a small file next to the saves (<see cref="GoalBoard.FileName"/>), read on a load.
@@ -33,10 +34,10 @@ public partial class GoalPanel : PanelContainer
     private const double SaveEverySeconds = 5;
     private const float FadeSeconds = 0.35f;
 
-    // The compact panel is two cards wide (320), the details the width of a tooltip (420).
-    private static float CompactWidth => Tok.CardWidth * 2;
+    // The ribbon and its details are as wide as the satellites (400).
+    private static float CompactWidth => Hud.SatelliteWidth;
 
-    private static float DetailWidth => Tok.TooltipWidth;
+    private static float DetailWidth => Hud.SatelliteWidth;
 
     private readonly Line[] _lines = new Line[3];
     private readonly List<Label> _chainRows = [];
@@ -53,6 +54,12 @@ public partial class GoalPanel : PanelContainer
     private Button _fold = null!;
     private Label _arrival = null!;
     private Label _threat = null!;
+    private Label _growth = null!;
+    private Label _founding = null!;
+    private long _foundingLeft;
+    private Label _caps = null!;
+    private Label _count = null!;
+    private RibbonMarks _marks = null!;
     private double _sinceRefresh = RefreshSeconds;
     private double _sinceSave;
     private bool _languageDirty = true;
@@ -89,6 +96,12 @@ public partial class GoalPanel : PanelContainer
     /// <summary>The orcs' line as shown (smoke tests).</summary>
     public string ThreatText => _threat.Text;
 
+    /// <summary>The growth sheet as shown in the details (A1-34; smoke tests).</summary>
+    public string GrowthText => _growth.Text;
+
+    /// <summary>The founding's countdown under the task (PAC-37), empty once the founding is over (smoke tests).</summary>
+    public string FoundingText => _founding.Visible ? _founding.Text : string.Empty;
+
     /// <summary>The title of line <paramref name="horizon"/> as shown (empty while hidden).</summary>
     public string TitleOf(GoalHorizon horizon) => _lines[(int)horizon].Root.Visible ? _lines[(int)horizon].Title.Text : string.Empty;
 
@@ -118,44 +131,68 @@ public partial class GoalPanel : PanelContainer
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         AddChild(column);
 
+        // The head: «СЕЙЧАС · ДЕРЕВНЯ», the count of the way ahead, the fold.
         var header = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        Label title = UiTheme.Label("ui.goals.title", UiTheme.Title);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        header.AddChild(title);
+        _caps = UiTheme.Label("ui.goals.tag.short", UiTheme.CapsGold); // gold, as in the mockups (UI v2 wave 8)
+        _caps.Name = "Caps";
+        _caps.Uppercase = true;
+        _caps.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _caps.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _caps.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        header.AddChild(_caps);
+        _count = UiTheme.Label(string.Empty, UiTheme.Muted);
+        _count.Name = "Count";
+        _count.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _count.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        header.AddChild(_count);
         _fold = new Button { Text = "−", FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiTheme.FlatButton, TooltipText = "ui.goals.fold" };
-        _fold.CustomMinimumSize = new Vector2(Tok.ButtonCompactHeight, Tok.ButtonCompactHeight);
+        _fold.CustomMinimumSize = new Vector2(Tok.HudButton, Tok.HudButton);
+        _fold.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _fold.Pressed += ToggleFold;
         header.AddChild(_fold);
         column.AddChild(header);
 
-        _body = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _body = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         column.AddChild(_body);
         string[] tags = ["ui.goals.tag.short", "ui.goals.tag.medium", "ui.goals.tag.long"];
         for (int i = 0; i < _lines.Length; i++)
         {
-            _lines[i] = new Line(tags[i], inline: i != (int)GoalHorizon.Long);
+            _lines[i] = new Line(tags[i], inline: i == (int)GoalHorizon.Medium, main: i == (int)GoalHorizon.Short);
             _lines[i].Title.GuiInput += OnLineInput;
         }
 
+        // The task now, then the marks of the way.
         _body.AddChild(_lines[(int)GoalHorizon.Short].Root);
-        _body.AddChild(_lines[(int)GoalHorizon.Medium].Root);
 
-        // The details: the goal of the game, the chain of the middle line and the hidden rules in words.
+        // PAC-37: the founding's countdown under the task while it lasts (the hero gathers five times faster).
+        _founding = Small();
+        _founding.Name = "Founding";
+        _founding.Visible = false;
+        _body.AddChild(_founding);
+        _marks = new RibbonMarks { Name = "Marks" };
+        _body.AddChild(_marks);
+
+        // The details: the next step, the goal of the game, the chain of the middle line and the hidden rules in words.
         _more = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _more.AddChild(new HSeparator());
+        _more.AddChild(_lines[(int)GoalHorizon.Medium].Root);
         _more.AddChild(_lines[(int)GoalHorizon.Long].Root);
         _chain = new VBoxContainer { Name = "Chain", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         _chain.AddChild(new KitHeader("GoalChainHeader", "ui.goals.chain"));
         _more.AddChild(_chain);
         _more.AddChild(new HSeparator());
+        _growth = Small();
+        _growth.Name = "Growth";
         _arrival = Small();
         _threat = Small();
+        _more.AddChild(_growth);
         _more.AddChild(_arrival);
         _more.AddChild(_threat);
         _body.AddChild(_more);
 
         _details = new KitButton("GoalDetails", ButtonKind.Ghost, "ui.goals.more");
         _details.Pressed += ToggleDetails;
-        _body.AddChild(_details);
+        _more.AddChild(_details);
         ApplyDetail();
 
         // The panel comes in softly on the first frame of a game (the slide of the other panels' fade, ADR 0019).
@@ -179,6 +216,7 @@ public partial class GoalPanel : PanelContainer
         CustomMinimumSize = new Vector2(width, 0);
         _more.Visible = Detailed;
         _details.Text = Detailed ? "ui.goals.less" : "ui.goals.more";
+        TooltipText = Detailed ? string.Empty : "ui.goals.more";
         foreach (Line line in _lines)
         {
             line.Apply(width, Detailed);
@@ -283,6 +321,7 @@ public partial class GoalPanel : PanelContainer
 
         _saved = string.Empty;
         _chainKey = string.Empty;
+        _foundingLeft = FoundingClock.TicksLeft(sim); // a game loaded after the founding hears nothing of its end
         foreach (Line line in _lines)
         {
             line.Reset();
@@ -338,12 +377,124 @@ public partial class GoalPanel : PanelContainer
             _lines[h].Set(tag, title, hint, opens, def.Reactive);
         }
 
+        ShowHead(sim, board);
+        ShowFounding(sim);
         Apply(_arrival, SettlementText.Arrival(this, sim));
         Apply(_threat, SettlementText.Threat(this, sim));
         if (Detailed)
         {
             ShowChain(board);
         }
+    }
+
+    // PAC-37: «Основание: ещё 2 дн. 14 ч — вождь добывает ×5» under the task while the founding lasts; its end is said once in a toast
+    // (the rule is Core's, hero.json foundingDays and gatherPermille; nothing changes here).
+    private void ShowFounding(Simulation sim)
+    {
+        long left = FoundingClock.TicksLeft(sim);
+        if (left == 0)
+        {
+            if (_foundingLeft > 0)
+            {
+                _host?.ShowToast(BuildingText.Format(this, "ui.goals.founding.over", FoundingClock.Speedup(sim)));
+            }
+
+            _foundingLeft = 0;
+            _founding.Visible = false;
+            return;
+        }
+
+        _foundingLeft = left;
+        int ticksPerDay = sim.Calendar.TicksPerDay;
+        long days = left / ticksPerDay;
+        long hours = (left % ticksPerDay) * Core.Sim.Calendar.HoursPerDay / ticksPerDay;
+        string text = BuildingText.Format(this, "ui.goals.founding.left", days, hours, FoundingClock.Speedup(sim));
+        if (_founding.Text != text)
+        {
+            _founding.Text = text;
+        }
+
+        _founding.TooltipText = BuildingText.Format(this, "ui.goals.founding.tip", sim.Content.Hero.FoundingDays, FoundingClock.Speedup(sim));
+        _founding.ThemeTypeVariation = left < ticksPerDay / 4 ? UiTheme.WarnText : UiTheme.Muted; // the last six hours in amber
+        _founding.Visible = true;
+    }
+
+    // A1-34: the growth sheet — the next era, the center's level that opens it and every row of what it asks, with what it opens.
+    // It stands in the details and in the tooltip of the head («Сейчас · деревня»).
+    private string GrowthOf(Simulation sim)
+    {
+        if (GrowthSheet.Next(sim) is not { } outlook)
+        {
+            return Tr("ui.goals.growth.last");
+        }
+
+        ContentCatalog content = sim.Content;
+        var text = new StringBuilder(BuildingText.Format(this, "ui.goals.growth.head", Tr(BuildingText.EraKey(outlook.Era.Id)),
+            Tr(BuildingText.NameKey(outlook.Center)) + (outlook.Level > 1 ? " " + Roman(outlook.Level) : string.Empty)));
+        for (int i = 0; i < outlook.Rows.Count; i++)
+        {
+            GrowthRow row = outlook.Rows[i];
+            string name = row.Kind switch
+            {
+                GrowthRowKind.Residents => Tr("ui.goals.count.population"),
+                GrowthRowKind.Item => BuildingText.ItemName(this, content, row.Id),
+                GrowthRowKind.Building => Tr(BuildingText.NameKey(row.Id)),
+                GrowthRowKind.Specialist => Tr("profession." + row.Id + ".name"),
+                _ => Tr("ui.goals.count.herolevel"),
+            };
+            string value = row.Met
+                ? string.Create(CultureInfo.InvariantCulture, $"{row.Need} ✓")
+                : string.Create(CultureInfo.InvariantCulture, $"{row.Have}/{row.Need}");
+            text.Append(i == 0 ? " " : " · ").Append(name).Append(' ').Append(value);
+        }
+
+        if (outlook.Paid)
+        {
+            text.Append(" · ").Append(BuildingText.Format(this, "ui.goals.growth.paid", Tr(BuildingText.NameKey(outlook.Center))));
+        }
+
+        (IReadOnlyList<string> buildings, IReadOnlyList<(string Building, int Level)> upgrades) = MomentWatcher.Unlocks(content, outlook.Era.Id);
+        string names = buildings.Count == 0
+            ? BuildingText.Format(this, "ui.goals.only_upgrades", upgrades.Count)
+            : string.Join(", ", buildings.Select(b => Tr(BuildingText.NameKey(b))));
+        if (upgrades.Count > 0 && buildings.Count > 0)
+        {
+            names += BuildingText.Format(this, "ui.goals.and_upgrades", upgrades.Count);
+        }
+
+        return text.Append('\n').Append(BuildingText.Format(this, "ui.goals.growth.opens", names)).ToString();
+    }
+
+    // The ribbon's head: «Сейчас · деревня» and the way ahead as «3 из 12» with its marks.
+    private void ShowHead(Simulation sim, GoalBoard board)
+    {
+        string era = Tr("era." + Core.Buildings.Construction.CurrentEra(sim).Id + ".name");
+        string caps = Tr("ui.goals.tag.short") + " · " + era;
+        if (_caps.Text != caps)
+        {
+            _caps.Text = caps;
+        }
+
+        // A1-34: the way to the next era in the details and on the head's tooltip.
+        string growth = GrowthOf(sim);
+        if (_growth.Text != growth)
+        {
+            _growth.Text = growth;
+        }
+
+        _caps.MouseFilter = MouseFilterEnum.Stop;
+        _caps.TooltipText = growth;
+
+        // The plans of war (wave 1b) are no steps of the way: the count and the marks leave them out.
+        GoalDef[] steps = [.. board.Data.Of(GoalHorizon.Medium).Where(g => !g.Reactive && !GoalBoard.IsPlan(g))];
+        int done = steps.Count(g => board.IsDone(g.Id));
+        string count = BuildingText.Format(this, "ui.res.need.lack", done, steps.Length);
+        if (_count.Text != count)
+        {
+            _count.Text = count;
+        }
+
+        _marks.Set(done, steps.Length);
     }
 
     // The middle line as a chain: the steps done (✓), the one now (>) and the ones ahead (·), each with why in its tooltip.
@@ -380,8 +531,10 @@ public partial class GoalPanel : PanelContainer
             GoalDef step = steps[i];
             bool done = board.IsDone(step.Id);
             bool now = step.Id == current;
-            row.Text = (done ? "✓ " : now ? "> " : "· ") + Tr("goal." + step.Id + ".title");
-            row.TooltipText = Tr("goal." + step.Id + ".why");
+            bool plan = !done && !now && GoalBoard.IsPlan(step);
+            row.Text = (done ? "✓ " : now ? "> " : plan ? "◇ " : "· ") + Tr("goal." + step.Id + ".title")
+                + (plan ? Tr("ui.goals.plan") : string.Empty);
+            row.TooltipText = Tr("goal." + step.Id + ".why") + (plan ? "\n" + Tr("ui.goals.plan_tip") : string.Empty);
             row.ThemeTypeVariation = done ? UiTheme.GoodText : now ? UiTheme.Strong : UiTheme.Muted;
         }
     }
@@ -410,6 +563,7 @@ public partial class GoalPanel : PanelContainer
                 GoalConditionKind.Building => Tr(BuildingText.NameKey(c.Condition.Id!)) + (c.Condition.Level > 1 ? " " + Roman(c.Condition.Level) : string.Empty),
                 GoalConditionKind.Item => BuildingText.ItemName(this, content, c.Condition.Id!),
                 GoalConditionKind.Want or GoalConditionKind.Places => Tr("profession." + c.Condition.Id + ".plural"),
+                GoalConditionKind.Workers => BuildingText.Format(this, "ui.goals.count.workers_of", Tr(BuildingText.NameKey(c.Condition.Id!))),
                 _ => Tr("ui.goals.count." + c.Condition.Kind.ToString().ToLowerInvariant()),
             };
             string value = c.Met ? "✓" : c.Target == 1 ? Tr("ui.goals.missing") : string.Create(CultureInfo.InvariantCulture, $"{Math.Min(c.Current, c.Target)}/{c.Target}");
@@ -513,16 +667,24 @@ public partial class GoalPanel : PanelContainer
         private bool _hasPending;
 
         private readonly bool _inline;
+        private readonly bool _main;
         private bool _detailed;
 
+        // The title's variation at rest: the number type for the ribbon's task, the plain text for the others.
+        private static string Plain(bool main) => main ? UiTheme.Strong : string.Empty;
+
         // An inline line is "tag  title" on one row (the compact panel); the other stacks the tag over the title.
-        internal Line(string tagKey, bool inline)
+        internal Line(string tagKey, bool inline, bool main)
         {
             TagKey = tagKey;
             _inline = inline;
+            _main = main;
             Root = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
             Tag = UiTheme.Label(string.Empty, UiTheme.ListHeader);
-            Title = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Stop, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+
+            // The ribbon's task: its tag is the head's, the title in the number type.
+            Tag.Visible = !main;
+            Title = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Stop, SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = Plain(main) };
             Hint = new Label { ThemeTypeVariation = UiTheme.Muted, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
             if (inline)
             {
@@ -568,7 +730,7 @@ public partial class GoalPanel : PanelContainer
             _doneLeft = 0;
             _hasPending = false;
             Root.Modulate = Colors.White;
-            Title.ThemeTypeVariation = string.Empty;
+            Title.ThemeTypeVariation = Plain(_main);
         }
 
         // The goal's words; while a done goal is still shown in green, they wait for it to fade.
@@ -611,7 +773,7 @@ public partial class GoalPanel : PanelContainer
                 return;
             }
 
-            Title.ThemeTypeVariation = string.Empty;
+            Title.ThemeTypeVariation = Plain(_main);
             Root.Modulate = Colors.Transparent;
             if (_hasPending)
             {
@@ -635,8 +797,9 @@ public partial class GoalPanel : PanelContainer
             }
 
             Tag.Text = tag ?? string.Empty;
+            Tag.Visible = !_main;
             Title.Text = title;
-            Title.ThemeTypeVariation = warn ? UiTheme.WarnText : string.Empty;
+            Title.ThemeTypeVariation = warn ? UiTheme.WarnText : Plain(_main);
             string text = opens.Length == 0 ? hint : hint.Length == 0 ? opens : hint + "\n" + opens;
             Hint.Text = text;
             Hint.Visible = _detailed && text.Length > 0;

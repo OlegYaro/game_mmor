@@ -1,5 +1,6 @@
 using Core.Travel;
 using Game.Sim;
+using Game.Ui.Kit;
 using Game.World;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
@@ -53,15 +54,16 @@ public partial class TravelScreen : Control
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(center);
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(460, 0), MouseFilter = MouseFilterEnum.Stop };
+        // UI v2 wave 7: a window of the menus' family (the Kit window frame, the head with the map's icon), the theme's spacing.
+        var panel = new PanelContainer { ThemeTypeVariation = UiTheme.WindowPanel, CustomMinimumSize = new Vector2(Tok.WindowWidth(WindowClass.S), 0), MouseFilter = MouseFilterEnum.Stop };
         center.AddChild(panel);
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", UiTheme.SpaceM);
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn };
         panel.AddChild(column);
-        column.AddChild(UiTheme.Label("ui.travel.title", UiTheme.Title, HorizontalAlignment.Center));
+        column.AddChild(new Game.Menu.MenuIcon("win_map", Tok.IconL) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter });
+        column.AddChild(UiTheme.Label("ui.travel.title", UiTheme.WindowTitle, HorizontalAlignment.Center));
         _target = UiTheme.Label(string.Empty, null, HorizontalAlignment.Center);
         column.AddChild(_target);
-        _progress = new ProgressBar { MinValue = 0, MaxValue = 100, Step = 0.1, ShowPercentage = true, CustomMinimumSize = new Vector2(0, 24) };
+        _progress = new ProgressBar { MinValue = 0, MaxValue = 100, Step = 0.1, ShowPercentage = true, CustomMinimumSize = new Vector2(0, Tok.SpaceXl) };
         column.AddChild(_progress);
         _eta = UiTheme.Label(string.Empty, null, HorizontalAlignment.Center);
         column.AddChild(_eta);
@@ -70,13 +72,18 @@ public partial class TravelScreen : Control
         column.AddChild(hint);
         _paused = UiTheme.Label("ui.travel.paused", UiTheme.Muted, HorizontalAlignment.Center);
         column.AddChild(_paused);
-        _cancel = new Button { Text = "ui.travel.cancel", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        _cancel = new KitButton("TravelCancel", ButtonKind.Secondary, "ui.travel.cancel") { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         _cancel.Pressed += Cancel;
         column.AddChild(_cancel);
     }
 
-    // Opaque: the world behind is hidden (and the game root stops drawing it).
-    public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.04f, 0.05f, 0.07f, 1f));
+    // Opaque: the world behind is hidden (and the game root stops drawing it); the HUD's darkest tone, then the style's scrim.
+    public override void _Draw()
+    {
+        var all = new Rect2(Vector2.Zero, Size);
+        DrawRect(all, Tok.Of(ThemeConfig.Active.Colors.Hud.BgEnd) with { A = 1f });
+        DrawRect(all, Tok.Scrim);
+    }
 
     public override void _Process(double delta) => Sync();
 

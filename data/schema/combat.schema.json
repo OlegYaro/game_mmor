@@ -683,6 +683,24 @@
                 "maximum": 64,
                 "description": "Tiles from its rally tile within which a broken squad counts as arrived and may rally."
               },
+              "cornerTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Ticks after routTicks a broken squad at its rally point waits for the enemies near it to go before it rallies anyway."
+              },
+              "returnMorale": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale from which a rallied squad of the player may go back to its posts."
+              },
+              "returnOddsPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "The most enemy power at its post, in thousandths of the squad's and its friends' there, with which a rallied squad of the player goes back to its posts."
+              },
               "fleeSpeedPermille": {
                 "type": "integer",
                 "minimum": 1000,
@@ -845,6 +863,9 @@
               "routAgainBelow",
               "routTicks",
               "rallyReachTiles",
+              "cornerTicks",
+              "returnMorale",
+              "returnOddsPermille",
               "fleeSpeedPermille",
               "lossPenalty",
               "leaderPenalty",
@@ -1157,6 +1178,24 @@
                 "maximum": 64,
                 "description": "Tiles from its rally tile within which a broken squad counts as arrived and may rally."
               },
+              "cornerTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Ticks after routTicks a broken squad at its rally point waits for the enemies near it to go before it rallies anyway."
+              },
+              "returnMorale": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale from which a rallied squad of the player may go back to its posts."
+              },
+              "returnOddsPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "The most enemy power at its post, in thousandths of the squad's and its friends' there, with which a rallied squad of the player goes back to its posts."
+              },
               "fleeSpeedPermille": {
                 "type": "integer",
                 "minimum": 1000,
@@ -1296,6 +1335,9 @@
               "routAgainBelow",
               "routTicks",
               "rallyReachTiles",
+              "cornerTicks",
+              "returnMorale",
+              "returnOddsPermille",
               "fleeSpeedPermille",
               "lossPenalty",
               "leaderPenalty",

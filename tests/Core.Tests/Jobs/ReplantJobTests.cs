@@ -19,7 +19,7 @@ public sealed class ReplantJobTests
     [Trait("Req", "FR-NPC-06")]
     public void ALumberjackThatFelledATreePlantsBeforeItChopsTheNext()
     {
-        (Simulation sim, _) = NewSettlement();
+        (Simulation sim, _) = NewSettlement(OpenPlanting);
         GameWorld world = sim.World!;
         EntityId lumberjack = Spawn(sim, "lumberjack");
         StepUntil(sim, () => world.Tiles.FloraTiles > 0, 200_000);
@@ -39,8 +39,8 @@ public sealed class ReplantJobTests
     [Trait("Req", "NFR-04")]
     public void TwoRunsOfFellingAndReplantingOverThreeDaysGiveIdenticalHashes()
     {
-        (Simulation first, _) = NewSettlement();
-        (Simulation second, _) = NewSettlement();
+        (Simulation first, _) = NewSettlement(OpenPlanting);
+        (Simulation second, _) = NewSettlement(OpenPlanting);
         foreach (Simulation sim in new[] { first, second })
         {
             Spawn(sim, "lumberjack");

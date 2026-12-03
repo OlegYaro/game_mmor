@@ -41,8 +41,8 @@ ui.newgame.seed,Зерно мира (число или текст),World seed (n
 ui.newgame.random,Случайное,Random
 ui.newgame.difficulty,Сложность,Difficulty
 ui.newgame.map_size,Размер карты,Map size
-ui.newgame.size.1024,1024 x 1024 (меньше и быстрее),1024 x 1024 (smaller and faster)
-ui.newgame.size.2048,2048 x 2048,2048 x 2048
+ui.newgame.size.1024,1024 × 1024,1024 × 1024
+ui.newgame.size.2048,2048 × 2048,2048 × 2048
 ui.newgame.start,Начать,Start
 ui.newgame.generating,Создание мира...,Generating world...
 ui.difficulty.peaceful,Мирная,Peaceful
@@ -92,7 +92,7 @@ ui.credits.missing,Файл титров не найден,The credits file was 
 ui.credits.engine_license,Лицензия движка Godot,Godot Engine license
 credits.sounds_own,"Звуки, фоновые петли и слои тревоги (синтез)","Sounds, ambience loops and alarm layers (synthesized)"
 credits.author_project,"Проект game_mmor, генератор tools/SfxGen","The game_mmor project, generator tools/SfxGen"
-ui.pause.title,Меню паузы,Pause menu
+ui.pause.title,Пауза,Paused
 ui.pause.resume,Продолжить игру,Resume
 ui.pause.save,Сохранить игру,Save game
 ui.pause.load,Загрузить игру,Load game
@@ -299,7 +299,7 @@ ui.poi.toast.lost,Не поместилось и пропало: {0} ×{1},No ro
 ui.window.close,Закрыть,Close
 ui.window.residents_button,Жители (J),Residents (J)
 ui.window.storage_button,Склад (K),Storage (K)
-ui.residents.title,Жители,Residents
+ui.residents.title,Люди,People
 ui.residents.empty,В поселении пока нет жителей,There are no residents in the settlement yet
 ui.residents.col.name,Имя,Name
 ui.residents.col.profession,Профессия,Profession
@@ -313,11 +313,6 @@ ui.residents.job.farm,Поле,Farm
 ui.residents.job.craft,Ремесло,Craft
 ui.residents.job.mine,Рудник,Mine
 ui.residents.job.train,Учения,Training
-ui.residents.priority.tooltip,Приоритет работы: 1 - в первую очередь и далее до 4; 0 - не выполнять. Нажатие переключает на следующее значение,Work priority: 1 is done first up to 4; 0 means never. A click switches to the next value
-ui.residents.priority.craftsman_only,"Ремесленник работает только в мастерских: на сбор, поле и рудник не отлучается","A craftsman works in workshops only: never off to gathering, fields or mines"
-ui.residents.priority.soldier_only,"Солдат только учится, другой работы не берёт","A soldier only drills and takes no other work"
-ui.residents.priority.no_training,Учатся только солдаты,Only soldiers drill
-ui.residents.priority.farmer_only,Поле обрабатывают только фермеры,Only farmers work fields
 ui.residents.profession.tooltip,Сменить профессию (специалистов сменить нельзя),Change the profession (specialists cannot be changed)
 ui.residents.state.arriving,Идёт в поселение,Arriving
 ui.residents.state.idle,Ждёт работы: своё дело пока занято или не найдено рядом,Waiting for work: its own work is taken or not found nearby
@@ -779,7 +774,6 @@ ui.outpost.full.title,Аванпост полон,Outpost full
 ui.outpost.full.text,"Склад аванпоста полон ({0} стопок): шахтёры ждут вывоза. Руду вывезет конвой с охраной — солдат гарнизона или, без него, солдат казармы; без солдат вывоза нет.","The outpost's stock is full ({0} stacks): its miners wait for pickup. A convoy with an escort carries the ore away — a soldier of the garrison or, without one, a soldier of a barracks; without soldiers there is no convoy."
 ui.outpost.full.toast,"Аванпост полон: шахтёры ждут вывоза","Outpost full: the miners wait for pickup"
 ui.window.factions_button,Фракции (O),Factions (O)
-ui.factions.title,Фракции,Factions
 ui.factions.empty,Фракции ещё не определены,No factions yet
 ui.factions.race.human,Люди,Humans
 ui.factions.race.orc,Орки,Orcs
@@ -805,16 +799,12 @@ ui.factions.level.orc_camp,Лагерь,Camp
 ui.factions.level.orc_warcamp,Военный лагерь,War camp
 ui.factions.level.orc_stronghold,Твердыня,Stronghold
 ui.window.trade_button,Торговля (T),Trade (T)
-ui.trade.title,Торговля,Trade
 ui.trade.caravan,"Караван ({0}) стоит у склада, уйдёт через {1}. Ваше золото: {2}, золото каравана: {3}.","A caravan ({0}) stands at the storage and leaves in {1}. Your gold: {2}, the caravan's gold: {3}."
 ui.trade.town,"Рынок ({0}): пополняется на четверть через {1}. Ваше золото: {2}, золото рынка: {3}.","Market ({0}): a quarter comes back in {1}. Your gold: {2}, the market's gold: {3}."
-ui.trade.quantity,Количество:,Quantity:
 ui.trade.buy,Купить,Buy
 ui.trade.sell,Продать,Sell
 ui.trade.buy_row,"{0}: {1} зол.{5}, в продаже {2} — купить ×{3} = {4} зол.","{0}: {1} gold{5}, {2} for sale — buy ×{3} = {4} gold"
 ui.trade.sell_row,"{0}: {1} зол.{5}, у вас {2} — продать ×{3} = {4} зол.","{0}: {1} gold{5}, you have {2} — sell ×{3} = {4} gold"
-ui.trade.specialists,Специалисты,Specialists
-ui.trade.specialists.none,Специалистов для найма нет,No specialists to hire
 ui.trade.hire_button,Нанять: {0} — {1} зол.,Hire: {0} — {1} gold
 event.trade.arrived,"Пришёл караван ({0}): он стоит у склада, торговля — клавиша T",A caravan ({0}) has arrived and stands at the storage: press T to trade
 event.trade.left,Караван ушёл,The caravan has left
@@ -842,8 +832,6 @@ event.trade.refused.poach_limit,"Город и так недавно потер�
 event.trade.refused.no_housing,"В домах нет свободного места: постройте дом","No free place in the houses: build a house"
 event.trade.refused.poach_relation,"Отношения слишком плохи: с вами не станут говорить","The relation is too poor: they will not talk to you"
 event.trade.poached,"Переманен специалист: {0} за {1} зол. Отношения с городом ухудшились, в нём осталось {2}","Specialist poached: {0} for {1} gold. The relation with the town got worse; {2} left there"
-ui.trade.tab.goods,Товары,Goods
-ui.trade.tab.specialists,Специалисты,Specialists
 ui.trade.poach.title,Переманить из города,Poach from the town
 ui.trade.poach.hint,"Герой уговаривает специалиста переехать за золото. Каждый стоит {0} к отношениям; цена растёт на {1} % за каждого переманенного за {2} дн.; город не отдаёт последнего и не больше {3} за {4} дн., а потерянных восполняет по одному за {5} дн.","The hero talks a specialist into moving for gold. Each costs {0} relation; the price grows by {1}% per specialist poached in {2} days; a town never gives its last one nor more than {3} in {4} days, and gets one back every {5} days."
 ui.trade.poach.button,"Переманить: {0} — {1} зол. (в городе {2})","Poach: {0} — {1} gold ({2} in the town)"
@@ -924,7 +912,7 @@ ui.settings.cinema.letters,Только письма,Letters only
 ui.settings.cinema.off,Выкл.: только глашатай,Off: herald only
 ui.settings.cinema_tooltip,"Сцены на 2–4 секунды берут камеру и ставят паузу. Клик, Esc или пробел их пропускают.","Scenes take the camera for 2–4 seconds and pause the game. A click, Esc or Space skips them."
 ui.settings.raid_pause,Пауза при вести о набеге,Pause when a raid is announced
-ui.settings.instant_text,"Текст сразу, без печати по буквам","Show text at once, without typing"
+ui.settings.instant_text,Текст сразу,Text at once
 ui.settings.trackpad_zoom,Трекпад: прокрутка двумя пальцами — масштаб,Trackpad: two-finger scroll zooms
 ui.settings.trackpad_zoom_tooltip,"Щипок всегда меняет масштаб. Выключено: два пальца двигают карту, с Ctrl или Cmd — масштаб.","A pinch always zooms. Off: two fingers move the map, with Ctrl or Cmd they zoom."
 ui.kit.short,Не хватает: {0},Short by {0}
@@ -1109,16 +1097,16 @@ goal.need_room.title,Склады почти полны — нужен скла�
 goal.need_room.why,"Когда свободных ячеек не останется, жители встанут с грузом.","Once no stack is free, the residents stand still with their loads."
 goal.need_room.opens,"Что делать: ещё склад, склад II или продажа каравану","What to do: another storage, storage II or a sale to a caravan"
 goal.become_village.title,Станьте деревней,Become a village
-goal.become_village.why,"Нужны жители, слава вождя (уровень 2) и ратуша — она заменит костёр. Слава — за сундуки и руины, новых жителей, отбитые набеги.","You need residents, the chief's fame (level 2) and a town hall — it replaces the campfire. Fame comes from chests and ruins, newcomers and repelled raids."
+goal.become_village.why,"Нужны жители и ратуша — она заменит костёр. Ратуша просит дерево и камень: лесорубы и каменщики добывают их сами.","You need residents and a town hall — it replaces the campfire. The town hall asks for wood and stone: the lumberjacks and stonemasons bring them in by themselves."
 goal.become_village.opens,Откроет: {0},Opens: {0}
 goal.prepare_raid.title,Подготовьтесь к набегу орков,Get ready for the orcs' raid
-goal.prepare_raid.why,Орки придут за добычей. Бойцу нужно оружие (меч из кузницы или лук); нанимают в казарме кнопкой «+».,The orcs will come for loot. A fighter needs a weapon (a sword from the forge or a bow); recruit at the barracks with «+».
-goal.prepare_raid.opens,Откроет: оборону и свой поход на орков,Opens: the defence and your own march on the orcs
+goal.prepare_raid.why,"Поселение из пяти жителей орки уже замечают и придут за добычей. Двух бойцов хватит на первый набег. Бойцу нужно оружие (меч из кузницы или лук); нанимают в казарме кнопкой «+».","A settlement of five residents is noticed by the orcs, and they will come for loot. Two fighters hold the first raid. A fighter needs a weapon (a sword from the forge or a bow); recruit at the barracks with «+»."
+goal.prepare_raid.opens,"Откроет: оборону; свой поход — замысел на потом, когда войско вырастет","Opens: the defence; a march of your own is a plan for later, once the army has grown"
 goal.become_town.title,Станьте городом,Become a town
-goal.become_town.why,"Нужны жители, слава вождя (уровень 4) и ратуша II. Отныне вас зовут господином.","You need residents, the chief's fame (level 4) and town hall II. From then on you are called lord."
+goal.become_town.why,"Нужны жители, доски, блоки, золото и ратуша II. Отныне вас зовут господином.","You need residents, boards, blocks, gold and town hall II. From then on you are called lord."
 goal.become_town.opens,Откроет: {0},Opens: {0}
 goal.become_fortress.title,Станьте крепостью,Become a fortress
-goal.become_fortress.why,"Нужны жители, слава вождя (уровень 6) и замок — ратуша III. Замок держит свой гарнизон, крепость открывает казарму III.","You need residents, the chief's fame (level 6) and the castle — town hall III. The castle holds a garrison of its own, the fortress opens the barracks III."
+goal.become_fortress.why,"Нужны жители, доски, блоки, золото и замок — ратуша III. Замок держит свой гарнизон, крепость открывает казарму III.","You need residents, boards, blocks, gold and the castle — town hall III. The castle holds a garrison of its own, the fortress opens the barracks III."
 goal.become_fortress.opens,Откроет: {0},Opens: {0}
 goal.scout_camp.title,Разведайте лагерь орков,Scout an orc camp
 goal.scout_camp.why,"Лагерь виден, когда рядом герой, боец или следопыт. Разведка покажет гарнизон и стены.","A camp is seen when the hero, a fighter or a scout is near. Scouting shows its garrison and walls."
@@ -1127,7 +1115,7 @@ goal.build_siege_workshop.title,Постройте осадную мастерс
 goal.build_siege_workshop.why,"Против частокола и башен боевого лагеря нужны мантелеты и баллиста.","The palisade and towers of a war camp call for mantlets and a ballista."
 goal.build_siege_workshop.opens,"Откроет: мантелеты и баллисту для похода","Opens: mantlets and a ballista for the march"
 goal.take_warcamp.title,Возьмите боевой лагерь,Take a war camp
-goal.take_warcamp.why,"Разграбьте, сожгите или подчините лагерь второго уровня. Возьмите машины из мастерской.","Plunder, burn or subdue a camp of the second level. Take engines from the workshop."
+goal.take_warcamp.why,"Замысел для войска из шести бойцов и больше: разграбьте, сожгите или подчините лагерь второго уровня. Возьмите машины из мастерской.","A plan for an army of six fighters or more: plunder, burn or subdue a camp of the second level. Take engines from the workshop."
 goal.take_warcamp.opens,Откроет: его добычу и чертежи его машин,Opens: its loot and the blueprints of its engines
 goal.find_catapult_blueprint.title,Найдите чертёж катапульты,Find the catapult blueprint
 goal.find_catapult_blueprint.why,"Чертёж лежит в руинах, у взятого лагеря или у союзника-людей. Слух в таверне подскажет, где руины.","The blueprint lies in ruins, in a taken camp or with an allied human town. A rumour in the tavern tells where the ruins are."
@@ -1239,6 +1227,7 @@ ui.event.trade.want,{1} — теперь {2} (по «хочу»),{1} is a {2} no
 ui.event.trade.auto,{1} — теперь {2} (авто «хочу»),{1} is a {2} now (auto want)
 ui.event.trade.assigned,{1} — теперь {2} («+» у здания),{1} is a {2} now («+» at the building)
 ui.event.trade.released,{0} {1} — снова {2} («−» у здания),{0} {1} is a {2} again («−» at the building)
+ui.event.trade.staffed,"{1} — теперь {2} (мастерская взяла свободного работника, «−» вернёт)","{1} is a {2} now (the workshop took a free hand; «−» sends it back)"
 ui.picker.title,Кого поставить?,Whom to assign?
 ui.picker.ok,Поставить,Assign
 ui.picker.hint,"Свободных разнорабочих нет. «+» не забирает людей у других ремёсел молча — выберите сами (сверху те, чьё ремесло подходит, свободные и умелые):","No free laborer. «+» never takes people from another trade silently — pick one yourself (the fitting, free and skilled on top):"
@@ -1446,11 +1435,8 @@ ui.goals.count.camptaken,лагеря взяты,camps taken
 ui.goals.count.blueprint,чертёж,blueprint
 ui.goals.count.hordebeaten,Орда отбита,Horde beaten off
 ui.goals.count.strongholdtaken,твердыня взята,stronghold taken
-goal.need_fame.title,Нужна слава вождя — без неё ратушу не поставить,The chief needs fame — no town hall without it
-goal.need_fame.why,"Лагерь вырос до предела: дальше людей примет только деревня, а ратуше нужна слава вождя (уровень 2). Откройте сундук или руины, возьмите место силы, отбейте набег; каждый новый житель тоже прибавляет славы.","The camp has grown to its limit: only a village takes more people, and the town hall needs the chief's fame (level 2). Open a chest or ruins, take a place of power, repel a raid; each newcomer adds fame too."
-goal.need_fame.opens,"Что делать: отправьте героя к сундуку или руинам на карте (клик)","What to do: send the hero to a chest or ruins on the map (click)"
 ui.goals.arrival.era_cap,"Предел эпохи: {0} жителей — больше примет {1}","The era's limit: {0} residents — {1} will take more"
-ui.goals.arrival.era_cap_tip,"Эпоха «{0}» держит рост: новых жителей примет только «{1}» — её центр открывается славой вождя и числом жителей.","The era «{0}» holds the growth: only «{1}» takes newcomers — its center opens with the chief's fame and the residents."
+ui.goals.arrival.era_cap_tip,"Эпоха «{0}» держит рост: новых жителей примет только «{1}» — её центр открывается числом жителей, его строят из материалов и золота.","The era «{0}» holds the growth: only «{1}» takes newcomers — its center opens with the residents and is built of materials and gold."
 ui.goals.arrival.fame,"слава вождя: {0} (слава {1})","the chief's fame: {0} (fame {1})"
 ui.window.hero_button,Вождь (C),Chief (C)
 ui.window.hero_level,Вождь · ур. {0} (C),Chief · lv {0} (C)
@@ -1477,7 +1463,6 @@ ui.hero.talents,Таланты,Talents
 ui.hero.offer,"Новый уровень — выберите один талант из двух (ещё выборов: {0}). Таланты меняют то, как вы играете, а не только числа.","A new level — choose one talent of two (choices left: {0}). Talents change how you play, not only the numbers."
 ui.hero.offer_next,Следующий талант — на уровне {0}: нужно ещё {1} славы.,The next talent comes at level {0}: {1} more fame needed.
 ui.hero.offer_none,Все таланты этого пути выбраны.,Every talent of this way is chosen.
-ui.hero.talents_none,Талантов пока нет: первый — на уровне 2.,No talents yet: the first comes at level 2.
 ui.hero.branch.warlord,Полководец,Warlord
 ui.hero.branch.steward,Хозяин,Steward
 ui.hero.branch.wanderer,Странник,Wanderer
@@ -1627,9 +1612,6 @@ goal.party.become_king.reached,Вы — государь! Цель партии 
 goal.party.pacify_realm.title,Усмирить край,Pacify the realm
 goal.party.pacify_realm.desc,"Подружитесь с добрыми соседями и подчините орков: пусть каждый лагерь платит дань, а не горит.","Befriend the good neighbours and subdue the orcs: every camp pays tribute instead of burning."
 goal.party.pacify_realm.reached,Край усмирён! Цель партии достигнута — игра продолжается.,The realm is pacified! The goal of the game is reached — play on.
-goal.destroy_all_camps.title,Сожгите все лагеря орков,Burn every orc camp
-goal.destroy_all_camps.why,"Пока стоит хоть один лагерь, орки придут снова. Разведайте край: лагеря стоят в пустошах.","While one camp stands, the orcs will come again. Scout the land: the camps stand in the wastelands."
-goal.destroy_all_camps.opens,Это конец партии: орки покорены,This ends the game's goal: the orcs are conquered
 goal.befriend_realm.title,Подружитесь с людьми,Befriend the humans
 goal.befriend_realm.why,"Отношение хотя бы с одной доброй стороной — 50 и выше: торговля, дары, помощь в беде.","Reach a relation of 50 or more with at least one good faction: trade, gifts, help in need."
 goal.befriend_realm.opens,Откроет: поход на лагерь орков,Opens: the march on the orc camp
@@ -1640,13 +1622,13 @@ goal.pacify_all_camps.title,Усмирите все лагеря орков,Paci
 goal.pacify_all_camps.why,"Каждый лагерь должен платить дань или лежать в пепле, и хотя бы один — данник.","Every camp must pay tribute or lie in ashes, and at least one must pay."
 goal.pacify_all_camps.opens,Это конец партии: край усмирён,This ends the game's goal: the realm is pacified
 goal.king_village.title,Станьте деревней,Become a village
-goal.king_village.why,"Четыре жителя, слава вождя и ратуша — и вас назовут старостой.","Four residents, the chief's fame and a town hall — and they will call you headman."
+goal.king_village.why,"Четыре жителя и ратуша — и вас назовут старостой.","Four residents and a town hall — and they will call you headman."
 goal.king_village.opens,Титул: староста,Title: headman
 goal.king_town.title,Станьте городом,Become a town
-goal.king_town.why,"Ратуша II, шестнадцать жителей и слава вождя четвёртого уровня.","Town hall II, sixteen residents and the chief's fame of the fourth level."
+goal.king_town.why,"Ратуша II и шестнадцать жителей.","Town hall II and sixteen residents."
 goal.king_town.opens,Титул: господин,Title: lord
 goal.king_fortress.title,Станьте крепостью,Become a fortress
-goal.king_fortress.why,"Замок (ратуша III), сорок жителей и слава вождя шестого уровня.","A castle (town hall III), forty residents and the chief's fame of the sixth level."
+goal.king_fortress.why,"Замок (ратуша III) и сорок жителей.","A castle (town hall III) and forty residents."
 goal.king_fortress.opens,Это конец партии: вы — государь,This ends the game's goal: you are the sovereign
 ui.newgame.goal,Цель партии,Goal of the game
 ui.newgame.mode,Режим,Mode
@@ -1696,7 +1678,6 @@ ui.goals.arrival.edicts,указы вождя: {0},the chief's decrees: {0}
 goal.beat_raid.done,Набег орков отбит,An orc raid is beaten off
 goal.plunder_camp.done,Лагерь орков разграблен,An orc camp is plundered
 goal.destroy_camp.done,Лагерь орков сожжён,An orc camp is burnt
-goal.destroy_all_camps.done,Все лагеря орков сожжены,Every orc camp is burnt
 goal.beat_horde.done,Великая орда отбита,The Great Horde is beaten off
 goal.take_stronghold.done,Твердыня вождя взята,The chief's stronghold is taken
 goal.befriend_realm.done,Добрые соседи стали друзьями,A good neighbour became a friend
@@ -2144,15 +2125,10 @@ ui.campaign.hint.shooters,на стенах много стрелков — щи
 ui.campaign.hint.more_fighters,ещё бойцы,more fighters
 ui.campaign.food_need,Припасы: {0} еды на {1} дн.,Supplies: {0} food for {1} days
 ui.campaign.travel,"Путь: ≈ {0} ч игры ({1} мин на ×1)","Way: ≈ {0} h of game ({1} min at ×1)"
-ui.army.title,Войско,Army
 ui.army.help,"Отряды, сбор, поход и найм. «Собрать войско» откроет карту на лагере; «Штурм!» — у лагеря, дальше ведёт командир","Squads, muster, campaign and hiring. «Muster the army» opens the map on the camp; «Storm!» at the camp, then the commander leads"
 ui.army.summary,"Солдат: {0} · жалованье {1} зол./день · сила похода {2} · дома остаются: {3}","Soldiers: {0} · wages {1} gold/day · campaign strength {2} · staying home: {3}"
 ui.army.squads,Отряды,Squads
 ui.army.no_squads,"Отрядов нет: солдаты сами встают в отряд в казарме или в походе","No squads: soldiers form one by themselves at a barracks or on a campaign"
-ui.army.col.squad,Отряд,Squad
-ui.army.col.count,Бойцов,Fighters
-ui.army.col.morale,Мораль,Morale
-ui.army.col.where,Где,Where
 ui.army.where.home,дома,at home
 ui.army.where.posts,на посту,on posts
 ui.army.where.campaign,в походе,on campaign
@@ -2315,14 +2291,10 @@ goal.choose_charter.title,Выберите грамоту ратуши,Choose a 
 goal.choose_charter.why,"Ратуша города принимает одну грамоту: «Крепкие стены» или «Вольные дружины». Первая — бесплатно и сразу; выбор — в окне ратуши.","The town hall takes one charter: «Sturdy walls» or «Free companies». The first one is free and at once; choose it in the town hall's panel."
 goal.choose_charter.opens,Откроет: крепкие стены или дальние походы — на ваш выбор,Opens: sturdy walls or far campaigns — your choice
 ui.goals.count.charterchosen,грамота,charter
-ui.residents.tab.trades,Ремёсла,Trades
-ui.residents.tab.people,Люди,People
 ui.residents.help,"«Ремёсла»: сколько людей нужно в каждом ремесле («хочу»). «Люди»: кто чем занят и кто стоит без дела; профессию меняет поле в строке. Приоритеты работ спрятаны под «Тонкой настройкой».","«Trades»: how many people each trade should have («want»). «People»: who does what and who stands idle; the field in a row changes the profession. The work priorities are behind «Fine tuning»."
 ui.residents.filter.all,Все,All
 ui.residents.filter.homeless,Без дома,Homeless
 ui.residents.filter.idle,Стоят,Waiting
-ui.residents.fine,Тонкая настройка,Fine tuning
-ui.residents.fine.tooltip,"Приоритеты работ каждого жителя вместо колонок состояния, дома и здоровья","Each resident's work priorities instead of the state, home and health columns"
 ui.residents.want.auto.toggle,Авто,Auto
 ui.residents.want.release,Вернутся в разнорабочие: {0},{0} will go back to the laborers
 ui.residents.summary.homeless,Бездомных: {0},Homeless: {0}
@@ -2351,9 +2323,7 @@ ui.newgame.size.2048.desc,Широкие земли: больше места и 
 ui.newgame.party,Партия,The game
 ui.newgame.advanced,Дополнительно: зерно мира,More: the seed of the world
 ui.hero.tab.chief,Вождь,Chief
-ui.hero.tab.gear,Снаряжение,Gear
 ui.hero.tab.edicts,Указы,Decrees
-ui.hero.tab.party,Цель партии,Goal
 ui.hero.charter,Грамота ратуши,Town hall charter
 ui.hero.charter_none,"Грамота не выбрана. Выбрать её можно в ратуше: первая бесплатно и сразу.","No charter chosen. Take one in the town hall: the first is free and at once."
 ui.hero.goal_hint,"Цель можно сменить, пока не достигнута её первая веха.","The goal can be changed until its first milestone is reached."
@@ -2361,7 +2331,44 @@ ui.hero.goal_confirm,"Сменить цель на «{0}»? Это меняет 
 ui.goals.more,Подробнее,Details
 ui.goals.less,Свернуть подробности,Hide details
 ui.goals.chain,Путь вперёд,The way ahead
-ui.map.filters,Слои,Layers
+ui.goals.count.workers_of,работники ({0}),workers ({0})
+ui.goals.plan," — замысел, когда будете готовы"," — a plan, when you are ready"
+ui.goals.plan_tip,"Замысел: в ленте он появится сам, когда войско будет готово (казарма, бойцы). Хозяйство идёт первым.","A plan: it comes into the ribbon by itself once the army is ready (barracks, fighters). The economy comes first."
+ui.goals.growth.head,"Путь к эпохе «{0}» ({1}):","The way to the era «{0}» ({1}):"
+ui.goals.growth.paid,{0} строится,{0} is being built
+ui.goals.growth.opens,Откроет: {0},Opens: {0}
+ui.goals.growth.last,"Последняя эпоха: дальше растут только дома, мастерские и войско.","The last era: from here only the houses, the workshops and the army grow."
+ui.goals.founding.left,"Основание: ещё {0} дн. {1} ч — вождь добывает ×{2}","Founding: {0} d {1} h left — the chief gathers ×{2}"
+ui.goals.founding.tip,"Первые {0} дня — основание: вождь рубит и копает в {1} раз быстрее, чтобы поставить лагерь своими руками. Потом дерево и камень носят жители: лесорубы и каменщики появляются сами (окно «Жители»).","The first {0} days are the founding: the chief chops and digs {1} times faster to raise the camp by his own hands. After it the residents bring the wood and the stone: lumberjacks and stonemasons come by themselves (the residents window)."
+ui.goals.founding.over,"Основание завершено: вождь теперь добывает в {0} раз медленнее. Дерево и камень носят лесорубы и каменщики.","The founding is over: the chief now gathers {0} times slower. The lumberjacks and stonemasons bring the wood and the stone."
+goal.build_chapel.title,Постройте часовню,Build a chapel
+goal.build_chapel.why,"Город растёт не только домами: странники охотнее идут туда, где есть часовня (и таверна). Часовне нужны доски, блоки и золото.","A town grows by more than houses: wanderers come more readily where a chapel (and a tavern) stands. The chapel takes boards, blocks and gold."
+goal.build_chapel.opens,Откроет: больше странников — путь к крепости,Opens: more wanderers — the way to the fortress
+goal.houses_three.title,Улучшите три дома до III,Upgrade three houses to III
+goal.houses_three.why,"Крепости нужно сорок жителей, а город даёт не больше двадцати четырёх домов. Дом III — ещё место в каждом.","A fortress needs forty residents, and a town allows at most twenty-four houses. A house III adds a place in each."
+goal.houses_three.opens,Откроет: места для крепости,Opens: places for the fortress
+goal.raid_militia.title,Орки у стен — созовите ополчение,The orcs are at the walls — call the militia
+goal.raid_militia.why,"Двух бойцов на большой набег мало. Ополчение — до трети жителей с вилами у постов рядом с бойцами, на время боя; раненые уходят в укрытие.","Two fighters are too few for a big raid. The militia is up to a third of the villagers with pitchforks at the posts beside the fighters, for the fight; the wounded go to the shelters."
+goal.raid_militia.opens,Что делать: панель набега → «Ополчение»,What to do: the raid panel → «Militia»
+ui.goals.count.militia,ополчение,militia
+goal.staff_sawmill.title,Поставьте лесопилку с работником,Set up a sawmill with a worker
+goal.staff_sawmill.why,"Доски нужны ратуше II, складу II и домам III. Готовая мастерская сама берёт свободного разнорабочего; если людей мало — щёлкните по ней и нажмите «+».","Boards go into town hall II, storage II and houses III. A finished workshop takes a free laborer by itself; with few people click it and press «+»."
+goal.staff_sawmill.opens,Откроет: доски из дерева,Opens: boards out of wood
+goal.staff_stonecutter.title,Поставьте каменотёсную с работником,Set up a stonecutter with a worker
+goal.staff_stonecutter.why,"Каменные блоки нужны ратуше II и всему каменному. Камень несут каменщики, блоки тешет работник мастерской.","Stone blocks go into town hall II and everything of stone. The stonemasons bring the stone, the workshop's worker cuts the blocks."
+goal.staff_stonecutter.opens,Откроет: каменные блоки,Opens: stone blocks
+goal.bread_chain.title,"Наладьте хлеб: пшеница, мельница, пекарня","Make bread: wheat, a mill, a bakery"
+goal.bread_chain.why,"Поле пшеницы кормит мельницу, мельница — пекарню. Хлеб не портится зимой и кормит вдвое против овощей.","The wheat field feeds the mill, the mill feeds the bakery. Bread keeps through the winter and feeds twice as much as vegetables."
+goal.bread_chain.opens,Откроет: зимний запас и сытый рост деревни,Opens: a winter stock and a well-fed growth of the village
+goal.storage_two.title,Улучшите склад до II,Upgrade a storage to II
+goal.storage_two.why,"Город копит доски, блоки, хлеб и руду. Склад II держит больше, и жители не стоят с грузом.","A town stores boards, blocks, bread and ore. Storage II holds more, so the residents do not stand still with their loads."
+goal.storage_two.opens,Откроет: место для растущего хозяйства,Opens: room for a growing economy
+goal.houses_two.title,Улучшите три дома до II,Upgrade three houses to II
+goal.houses_two.why,"Дом II вмещает больше жителей, а эпоха даёт не так много домов. Дом → «Улучшить»: дерево и камень.","A house II holds more residents, and the era allows only so many houses. A house → «Upgrade»: wood and stone."
+goal.houses_two.opens,Откроет: места для новых жителей,Opens: places for new residents
+goal.iron_chain.title,"Наладьте железо: шахта и плавильня","Make iron: a mine and a smelter"
+goal.iron_chain.why,"Шахту ставят на рудную жилу (жила видна на карте; за границей земли сначала застава). Руду плавильня делает слитками: из них кузница куёт мечи и инструмент.","A mine stands on an ore vein (the map shows it; beyond your land an outpost goes first). The smelter turns the ore into ingots: the forge makes swords and tools of them."
+goal.iron_chain.opens,"Откроет: слитки для кузницы, ворот и мастерских III","Opens: ingots for the forge, the gates and the workshops III"
 ui.map.place.known.start,Здесь стоит ваше поселение.,Your settlement stands here.
 ui.map.place.known.humansites,Разведано: поселение людей.,Explored: a human settlement.
 ui.map.place.known.orcsites,Разведано: лагерь орков.,Explored: an orc camp.
@@ -2370,3 +2377,402 @@ ui.map.place.known.ruins,Разведано: руины ещё не вскрыт
 ui.map.place.known.lairs,Разведано: место силы.,Explored: a place of power.
 ui.map.place.distance,От героя: {0} кл.,From the hero: {0} tiles
 ui.map.place.distance_eta,"От героя: {0} кл., в пути около {1} ч {2} мин","From the hero: {0} tiles, about {1} h {2} min on the road"
+ui.window.production_button,Производство (P),Production (P)
+ui.window.chronicle_button,Летопись (H),Chronicle (H)
+ui.settings.ui_style,Стиль интерфейса,Interface style
+ui.settings.ui_style.crystal,Хрусталь и золото,Crystal and gold
+ui.settings.ui_style.parchment,Пергамент и чернила,Parchment and ink
+ui.settings.ui_style.tip,"Меняет только вид окон, полос и кнопок. Расположение, клавиши и числа одни и те же. Применяется сразу, без перезапуска.","Changes only the look of windows, bars and buttons. The layout, keys and numbers stay the same. Applies at once, no restart."
+ui.hud.date_line,"День {0} · {1}, {2}-й","Day {0} · {1}, day {2}"
+ui.hud.news,Вести,News
+ui.hud.news_tip,"Вести: что случилось, пока вы смотрели в другую сторону. Открывает летопись (H); число — новые вести.","News: what happened while you looked elsewhere. Opens the chronicle (H); the number counts the new ones."
+ui.hud.letters,Письма,Letters
+ui.hud.letters_tip,"Письма гонцов и советников. Каждое письмо записано в летопись (H); число — новые письма.","Letters of messengers and advisers. Each letter is written into the chronicle (H); the number counts the new ones."
+ui.hud.menu_tip,Меню (Esc),Menu (Esc)
+ui.hub.town,Город,Town
+ui.hub.people,Люди,People
+ui.hub.stock,Склад и торговля,Stock and trade
+ui.hub.world,Мир и войско,World and army
+ui.hub.chief,Вождь,Chief
+ui.hub.chief_level,ур. {0},lv {0}
+ui.hub.chief_talent,ждёт талант,a talent waits
+ui.hub.caravan_here,караван: {0} ч,caravan: {0} h
+ui.hub.market_here,торг на рынке,trading at a market
+ui.hub.page.build,Стройка,Build
+ui.hub.page.residents,Жители,Residents
+ui.hub.page.storage,Склад,Storage
+ui.hub.page.map,Карта,Map
+ui.hub.page.army,Войско,Army
+ui.hub.page.factions,Посольства,Embassies
+ui.hub.page.hero,Вождь,Chief
+ui.hub.page.chronicle,Летопись,Chronicle
+ui.res.percent,{0} %,{0} %
+ui.res.homeless_short,{0} без дома,{0} homeless
+ui.res.idle_short,{0} без дела,{0} idle
+ui.res.need.lack,{0} из {1},{0} of {1}
+ui.res.card.total,Итог,Net
+ui.res.card.ago,"{0} дн. назад: {1}","{0} d ago: {1}"
+ui.res.card.day,д. {0},d {0}
+ui.res.card.today,сегодня,today
+ui.res.card.lasts,хватит на {0} дн.,lasts {0} days
+ui.res.card.runs_out,кончится через {0} дн.,runs out in {0} days
+ui.res.card.per_day,{0} в день,{0} per day
+ui.res.card.no_trend,"тренд — после первого полного дня","the trend shows after the first full day"
+ui.res.card.stock,Запас,Stock
+ui.res.card.in,Приход,In
+ui.res.card.out,Расход,Out
+ui.res.card.people,"{0} жителей · мест в домах {1}","{0} residents · {1} places in houses"
+ui.res.card.storage,"занято {0} из {1} ячеек","{0} of {1} stacks used"
+ui.res.card.click_storage,Клик: открыть склад на группе «{0}»,Click: open the storage on «{0}»
+ui.res.card.click_residents,Клик: открыть «Жители»,Click: open «Residents»
+ui.command.squad_name,Отряд {0},Squad {0}
+ui.raid.look,Взглянуть,Look
+ui.raid.look_tip,"Показать на карте, откуда войдёт набег","Show on the map where the raid comes in"
+ui.confirm.cancel,Отмена,Cancel
+ui.hub.page.assign,Назначения,Assignments
+ui.card.level,уровень {0} из {1},level {0} of {1}
+ui.card.top_level,Наивысший уровень,Top level
+ui.card.more,"Ещё: перенести, снести","More: move, demolish"
+ui.card.upgrade_to,Улучшить до ур. {0},Upgrade to level {0}
+ui.card.seconds,{0} с,{0} s
+ui.card.seconds_left,осталось {0} с,{0} s left
+ui.card.chip,{0}: есть {1} из {2},{0}: {1} of {2}
+ui.card.short_of,{0} {1} (есть {2} из {3}),{0} {1} ({2} of {3} in store)
+ui.card.lose_workers,работники уйдут: {0},workers leave: {0}
+ui.card.demolish_question,Снести «{0}»? Назад не вернуть.,Demolish {0}? There is no way back.
+ui.card.fix,"Щёлкните — покажу, как исправить",Click to see how to fix it
+ui.card.order,Заказ,Order
+ui.card.ribbon.tip,"Сколько сделать: щелчок по делению, колесо ±1, «∞» — без конца","How many: click a slot, the wheel ±1, «∞» — endless"
+ui.card.mode.make.tip,Сделать N и остановиться (нажмите ещё раз — стоп),Make N and stop (press again to stop)
+ui.card.mode.keep.tip,"Держать на складе N: доделывать, когда запас меньше (нажмите ещё раз — стоп)",Keep N in store: make more when the stock falls (press again to stop)
+ui.card.mode.unlimited.tip,"Делать без конца, пока склад принимает (нажмите ещё раз — стоп)",Make endlessly while the storage takes it (press again to stop)
+ui.card.mode.make,Сделать {0},Make {0}
+ui.card.mode.make.detail,готово {0} из {1},{0} of {1} done
+ui.card.mode.keep,Держать на складе {0},Keep {0} in store
+ui.card.mode.keep.detail,"есть {0}, доделать {1}","{0} in store, {1} to make"
+ui.card.mode.unlimited,Бесконечно,Endlessly
+ui.card.mode.stop,Нет заказа,No order
+ui.card.mode.stop.detail,выберите число или ∞ — «{0}»,choose a number or ∞ — {0}
+ui.card.face.tip,Щелчок — «Назначения» на этом месте,Click — «Assignments» on this place
+ui.card.change,Сменить,Change
+ui.card.find,Найти,Find
+ui.card.change.tip,Открыть «Назначения» на этом месте: кто свободен и кого лучше поставить (J),Open «Assignments» on this place: who is free and whom to place (J)
+ui.card.hire,Нанять бойцов: {0},Hire fighters: {0}
+ui.card.hire_full,Гарнизон полон,The garrison is full
+ui.card.hire.tip,«Назначения»: выберите роль и жителя; солдат не распускают,«Assignments»: choose a role and a resident; soldiers are never disbanded
+ui.card.add.tip,Поставить свободного разнорабочего; если нет — выбрать в «Назначениях»,Place a free laborer; without one — choose in «Assignments»
+ui.card.remove.tip,Снять последнего поставленного: вернётся в разнорабочие,Take off the last one placed: back to the laborers
+ui.card.crew.workers,Работники · {0} из {1},Workers · {0} of {1}
+ui.card.crew.garrison,Гарнизон · {0} из {1},Garrison · {0} of {1}
+ui.card.crew.dwellers,Жильцы · {0} из {1},Dwellers · {0} of {1}
+ui.card.worker.skill,{0} · навык {1},{0} · skill {1}
+ui.card.slot.place,место,place
+ui.card.slot.free,свободно,free
+ui.card.state.constructing,Строится,Being built
+ui.card.state.upgrading,Улучшается,Upgrading
+ui.card.state.moving,Переносится,Being moved
+ui.card.state.active,Готово к делу,Ready
+ui.card.state.foreign,Чужое здание,A foreign building
+ui.card.state.working,Работают,Working
+ui.card.state.garrison,Гарнизон {0} из {1},Garrison {0} of {1}
+ui.card.state.dwellers,Жильцы {0} из {1},Dwellers {0} of {1}
+ui.card.state.day,днём на работе,at work by day
+ui.card.state.night,ночь: все дома,night: everyone home
+ui.card.state.making,Делает: {0},Making: {0}
+ui.assign.title,Назначения,Assignments
+ui.assign.filter.all,Все,All
+ui.assign.filter.idle,Стоят,Standing
+ui.assign.filter.workshops,Мастерские,Workshops
+ui.assign.filter.army,Армия,Army
+ui.assign.empty,"Мест работы пока нет: постройте поле, лесопилку или мастерскую.","No workplaces yet: build a field, a sawmill or a workshop."
+ui.assign.hint,"Тащите лицо на место · или место, затем лицо · карта сверху не закрыта","Drag a face onto a place · or a place, then a face · the map above stays open"
+ui.assign.caravan.tip,"Мастера, которых привёз караван: нанять за золото",The masters the caravan brought: hire for gold
+ui.assign.barracks.tip,Выбрать казарму со свободным местом и нанять бойца,Choose a barracks with a free place and hire a fighter
+ui.assign.foot.garrison,учения,drill
+ui.assign.slot.hire,найм,hire
+ui.assign.slot.here,сюда,here
+ui.assign.state.garrison,Гарнизон {0} из {1},Garrison {0} of {1}
+ui.assign.state.keep,держать {0},keep {0}
+ui.assign.state.unlimited,бесконечно,endlessly
+ui.assign.state.crew,мест {0} из {1},{0} of {1} places
+ui.assign.reason.no_order,Стоит: нет заказа,Stands: no order
+ui.assign.reason.no_workers,Стоит: нет работника,Stands: no worker
+ui.assign.reason.no_inputs,Ждёт: нет сырья,Waits: no inputs
+ui.assign.reason.no_input_item,Ждёт: {0},Waits: {0}
+ui.assign.reason.storage_full,Стоит: склад полон,Stands: storage full
+ui.assign.reason.vein_empty,Стоит: жила пуста,Stands: vein empty
+ui.assign.reason.limit_reached,Запас на лимите,Stock at its limit
+ui.assign.free_hands,свободно рук: {0},free hands: {0}
+ui.assign.side,Свободные и кому лучше,Free hands and who fits
+ui.assign.next,Ещё,Next
+ui.assign.next.tip,Следующий кандидат,The next candidate
+ui.assign.choose_place,"Выберите место на доске — здесь появится, кого лучше поставить и почему.",Choose a place on the board — here you will see whom to place and why.
+ui.assign.caravan.head,Караван · мастера,Caravan · masters
+ui.assign.caravan.none,Каравана с мастерами сейчас нет.,No caravan with masters now.
+ui.assign.free_head,Свободные руки · {0},Free hands · {0}
+ui.assign.candidates_head,Кого поставить · {0},Whom to place · {0}
+ui.assign.recruits_head,Кого нанять · {0},Whom to hire · {0}
+ui.assign.best_for,Лучший для: {0},Best for: {0}
+ui.assign.chip.busy,занят: {0},busy: {0}
+ui.assign.chip.skill,навык {0},skill {0}
+ui.assign.chip.change,сменит ремесло,changes trade
+ui.assign.chip.fight,бой {0},fight {0}
+ui.assign.chip.forever,навсегда: солдат не распускают,for good: soldiers are never disbanded
+ui.assign.chip.loses,там станет на одного меньше: {0},one hand less there: {0}
+ui.assign.chip.weapon,со склада уйдёт: {0},from the storage: {0}
+ui.assign.place,Поставить: {0},Place: {0}
+ui.assign.hire,Нанять: {0},Hire: {0}
+ui.assign.station,Поставить на пост: {0},Station: {0}
+ui.assign.station_ok,Поставить,Station
+ui.assign.hurt,ранен · {0} %,hurt · {0} %
+ui.assign.caravan,Нанять у каравана · мастеров: {0},Hire from the caravan · masters: {0}
+ui.assign.barracks,Найм в казарму · мест: {0},Hire into a barracks · places: {0}
+ui.assign.barracks.none,В казармах нет свободных мест,No free place in the barracks
+ui.assign.holding,{0} в руке — щёлкните место,{0} in hand — click a place
+ui.assign.cannot,{0} не может работать здесь: {1},{0} cannot work here: {1}
+ui.assign.done,{0} → {1},{0} → {1}
+ui.plate.fight,бой {0},fight {0}
+ui.card.worker.none,место свободно,the place is free
+ui.group.title,Бойцов: {0},Fighters: {0}
+ui.group.health,Здоровье,Health
+ui.group.strength,Сила боя {0},Fighting strength {0}
+ui.group.hold,Держать,Hold
+ui.group.follow,За героем,Follow
+ui.group.release,Отпустить,Release
+ui.group.shelter,Укрыть,Shelter
+ui.group.alarm,Тревога,Alarm
+ui.residents.assign,Назначения,Assignments
+ui.residents.assign.tip,Кого на какое место: все места работы и свободные руки,Who works where: every workplace and the free hands
+ui.residents.trades,Ремёсла · хочу N,Trades · want N
+ui.residents.order,Порядок работ,Order of work
+ui.residents.people,Жители,Residents
+ui.residents.count,{0} из {1},{0} of {1}
+ui.residents.preset.food,Сначала еда,Food first
+ui.residents.preset.food.tip,"Поле и ягоды — первым делом у всех, кто может их брать; разнорабочие собирают ягоды. Своё ремесло — следом. Нажать ещё раз — снова по ремеслу.",Fields and berries first for everybody who may take them; laborers forage. Their own trade next. Press again for the trades.
+ui.residents.preset.food.note,"Все сначала добывают еду, потом своё ремесло.","Everybody gets food first, then works the trade."
+ui.residents.preset.build,Строить,Build
+ui.residents.preset.build.tip,Дерево и камень — первым делом; разнорабочие остаются на стройке. Своё ремесло — следом. Нажать ещё раз — снова по ремеслу.,Wood and stone first; laborers stay on the building sites. Their own trade next. Press again for the trades.
+ui.residents.preset.build.note,"Все сначала рубят лес и ломают камень, разнорабочие строят.","Everybody chops and quarries first, laborers build."
+ui.residents.preset.defence,Оборона,Defence
+ui.residents.preset.defence.tip,Руда и камень — первым делом: на оружие и стены; разнорабочие остаются на стройке. Своё ремесло — следом. Нажать ещё раз — снова по ремеслу.,"Ore and stone first, for weapons and walls; laborers stay on the building sites. Their own trade next. Press again for the trades."
+ui.residents.preset.defence.note,Все сначала добывают руду и камень для оружия и стен.,"Everybody mines ore and quarries stone first, for weapons and walls."
+ui.residents.preset.trade,Каждый работает по своему ремеслу.,Everybody works the own trade.
+ui.residents.preset.custom,Порядок работ из старого сохранения; выберите один из трёх.,An order of work from an old save; choose one of the three.
+ui.assign.people,Жители,Residents
+ui.assign.people.tip,"Хаб «Люди»: ремёсла, порядок работ и все жители","The hub «People»: the trades, the order of work and every resident"
+ui.hero.tab.chronicle,Летопись,Chronicle
+ui.hero.goal,Цель партии,Party goal
+ui.hero.goal_step,· веха {0} из {1} · {2},· milestone {0} of {1} · {2}
+ui.hero.strength,Сила вождя,The chief's strength
+ui.hero.stat.attack,Атака,Attack
+ui.hero.stat.defense,Защита,Defence
+ui.hero.stat.health,Здоровье,Health
+ui.hero.stat.sight,Обзор,Sight
+ui.hero.stat.step,Шаг,Step
+ui.hero.recent,Летопись · последнее,Chronicle · latest
+ui.hero.recent.all,Вся летопись,The whole chronicle
+ui.hero.station.done,пройдено,passed
+ui.hero.station.progress,{0} из {1},{0} of {1}
+ui.hero.station.later,впереди,ahead
+ui.hero.edicts_count,в силе {0} из {1},in force {0} of {1}
+ui.hero.talent.take,Взять,Take
+ui.hero.talent.taken,✓ взят,✓ taken
+ui.hero.talents_later,Новый талант — на ур. {0} (слава {1}),A new talent at level {0} (fame {1})
+ui.chronicle.tab.news,Вести,News
+ui.chronicle.tab.letters,Письма,Letters
+ui.chronicle.letters.none,Писем пока не было.,No letters yet.
+ui.storage.hub.title,Склад и торговля,Stock and trade
+ui.storage.tab.masters,Мастера,Masters
+ui.storage.short_only,Только дефицит,Short only
+ui.storage.short_only.tip,"Показать только то, чего не хватает мастерским или еде",Show only what the workshops or the food lack
+ui.storage.thin,Где тонко,Running thin
+ui.storage.thin.line,{0} {1} · {2},{0} {1} · {2}
+ui.storage.basket.tip,Показать предметы этой группы,Show the items of this group
+ui.storage.basket.days,{0} дн.,{0} d.
+ui.storage.basket.title,{0} · предметов: {1},{0} · items: {1}
+ui.trade.banner.none,Каравана нет,No caravan
+ui.trade.banner.town,Рынок: {0},Market: {0}
+ui.trade.banner.caravan,Караван: {0} · у склада,Caravan: {0} · at the storage
+ui.trade.banner.refill,пополнится через,refills in
+ui.trade.banner.leaves,уходит через,leaves in
+ui.trade.gold.ours,Наше золото,Our gold
+ui.trade.gold.theirs,У каравана,The caravan has
+ui.trade.gold.market,У рынка,The market has
+ui.trade.masters.note,"Мастеров каравана нанимают в «Назначениях»: там видно, кому из жителей они нужны.","The caravan's masters are hired in «Assignments», where you see who needs them."
+ui.trade.masters.assign,Нанять у каравана,Hire from the caravan
+ui.trade.poach.no_partner,"Переманить мастера можно на рынке города людей, когда вождь стоит у него.",Masters are poached at a human town's market while the chief stands at it.
+ui.army.recruit_more,Набрать отряд,Raise a squad
+ui.army.squad.line,{0} · {1} · мораль: {2} · {3},{0} · {1} · morale: {2} · {3}
+ui.army.squads.title,Отряды · {0},Squads · {0}
+ui.world.title,Мир и войско,World and army
+ui.world.tab.map,Карта,Map
+ui.world.tab.factions,Посольства,Embassies
+ui.world.tab.army,Войско,Army
+ui.world.summary,Солдат {0} · жалованье {1} зол./день · сила похода {2},Soldiers {0} · wages {1} gold/day · campaign strength {2}
+ui.world.leader,Ведёт,Leads
+ui.world.leader.line,"Вождь · ур. {0} — атака {1}, защита {2}, здоровье {3}","Chief · level {0} — attack {1}, defence {2}, health {3}"
+ui.world.dossier,Досье цели,Target dossier
+ui.hero.station.now,сейчас,now
+ui.build.keys.category,раздел,category
+ui.build.keys.close,закрыть,close
+ui.build.keys.repeat,повтор,repeat
+ui.build.keys.lmb,ЛКМ,LMB
+ui.build.keys.rmb,ПКМ,RMB
+ui.build.keys.release,отпустить — построить,release to build
+ui.build.keys.rotate,повернуть,rotate
+ui.build.keys.one_more,ещё одну,one more
+ui.build.keys.cancel,отмена,cancel
+ui.build.tip.gives,Даёт,Gives
+ui.build.tip.needs,Нужно,Needs
+ui.build.tip.subtitle,{0} · {1} клетки · стройка {2} с,{0} · {1} tiles · builds in {2} s
+ui.build.tip.have,есть {0},have {0}
+ui.build.tip.footer,Построено: {0} · Клик: поставить,Built: {0} · Click: place
+ui.build.tip.footer_locked,Построено: {0} · Пока нельзя,Built: {0} · Not yet
+ui.build.group.hall,Откроется: Ратуша ур. {0},Opens with: Town hall lv. {0}
+ui.build.group.other,Пока закрыто: {0},Locked: {0}
+ui.build.group.unfold,зданий: {0} · развернуть ›,buildings: {0} · unfold ›
+ui.build.group.fold,зданий: {0} · свернуть ‹,buildings: {0} · fold ‹
+ui.build.ring.title,Стройка,Build
+ui.build.ring.hint,1–7 · Esc,1–7 · Esc
+build.hint.place_short,Клик: построить,Click: build
+build.hint.line_short,"Клик: поставить, тяните — линия","Click: place, drag: a line"
+build.hint.move_short,Клик: перенести сюда,Click: move here
+build.hint.refused,Нельзя: {0},Not here: {0}
+ui.ring.count,Бойцов: {0},Fighters: {0}
+ui.ring.now,сейчас:,now:
+ui.ring.now.none,без приказа,no order
+ui.ring.now.hold,держат,holding
+ui.ring.now.attack,атакуют,attacking
+ui.ring.now.follow,за героем,with the hero
+ui.ring.now.retreat,отходят,falling back
+ui.ring.now.move,идут,moving
+ui.ring.order.hold,Держать,Hold
+ui.ring.order.attack,Атака,Attack
+ui.ring.order.take_wall,На стену,Onto the wall
+ui.ring.order.tower,К башне,To the tower
+ui.ring.order.retreat,Отступить,Fall back
+ui.ring.order.flank,Обойти,Flank
+ui.ring.order.release,Отпустить,Release
+ui.ring.order.follow,За героем,Follow
+ui.ring.tip.hold,"Держать (H): встают, где стоят, и бьют тех, кто подойдёт.","Hold (H): they stand where they are and fight whoever comes."
+ui.ring.tip.attack,Атака (Q): отряд идёт на ближайший вражеский отряд.,Attack (Q): the squad goes at the nearest enemy squad.
+ui.ring.tip.take_wall,"На стену (T): займут ближайший участок стены. Лучники бьют со стены, мечники держат лестницы.","Onto the wall (T): they man the nearest stretch of wall. Archers shoot from it, swordsmen hold the ladders."
+ui.ring.tip.tower,"К башне (Y): поднимутся на ближайшую башню; кому не хватит места, встанут у подножия.","To the tower (Y): they go up the nearest tower; those without a place stand at its foot."
+ui.ring.tip.retreat,Отступить (X): отряд отходит к месту сбора; мораль немного падает.,Fall back (X): the squad falls back to the rally point; morale drops a little.
+ui.ring.tip.flank,Обойти (E): отряд обходит ближайший вражеский отряд и бьёт сбоку.,Flank (E): the squad goes round the nearest enemy squad and strikes from the side.
+ui.ring.tip.release,Отпустить (R): снимают приказ и возвращаются на пост или к работе.,Release (R): they drop the order and go back to their post or work.
+ui.ring.tip.follow,За героем (G): входят в отряд героя и идут за ним.,Follow (G): they join the hero's squad and walk behind the hero.
+ui.ring.refused.no_hero,Героя нет: идти не за кем,There is no hero to follow
+ui.ring.refused.no_tower,У поселения нет башни,The settlement has no tower
+ui.ring.target.wall,Стена · мест {0} из {1},Wall · {0} of {1} places
+ui.ring.target.tower,Башня · мест {0} из {1},Tower · {0} of {1} places
+ui.ring.target.hero,Герой,The hero
+ui.ring.hint.rmb_caps,ПКМ:,RMB:
+ui.ring.hint.rmb,по врагу — атака · по стене — на стену · по башне — к башне · по земле — идти,on an enemy: attack · on a wall: onto it · on a tower: up it · on the ground: go
+ui.ring.hint.open,или держать ПКМ — кольцо приказов · отпустить на приказе — выполнить ·,or hold RMB: the ring of orders · let go on an order: give it ·
+ui.ring.hint.esc,снять выбор,drop the selection
+ui.group.morale,Мораль,Morale
+ui.resident_card.now,Сейчас,Now
+ui.resident_card.home,Дом,Home
+ui.resident_card.health,Здоровье,Health
+ui.resident_card.fight,Бой,Fight
+ui.resident_card.fight.soldier,{0} · солдат,{0} · soldier
+ui.resident_card.fight.villager,{0} · мирный житель,{0} · civilian
+ui.resident_card.home_line,{0} · жильцов {1},{0} · {1} living there
+ui.resident_card.to_work,К месту работы,To the workplace
+ui.resident_card.to_work_named,К месту работы: {0},To the workplace: {0}
+ui.resident_card.change_tip,"Открыть «Назначения» на его месте работы: кто свободен и кого лучше поставить (J)","Open «Assignments» on its workplace: who is free and who fits best (J)"
+ui.resident_card.no_workplace,Без места работы,No workplace
+ui.settings.build_menu,Меню стройки,Build menu
+ui.settings.build_menu.shelf,Полка внизу,Shelf at the bottom
+ui.settings.build_menu.ring,Кольцо у курсора,Ring at the cursor
+ui.settings.plates_all,Плашки жителей у всех,Plates for every resident
+ui.settings.plates_all_tip,"Выключено: плашка только у солдат, раненых, простаивающих и выбранного. Включено: у каждого жителя.","Off: only soldiers, the hurt, the idle and the selected carry a plate. On: every resident does."
+ui.menu.game_title,Летопись рода,Chronicle of the Kin
+ui.menu.working_title,рабочее название,working title
+ui.menu.build_dev,Сборка разработки · Core {0} · Godot {1},Development build · Core {0} · Godot {1}
+ui.menu.build_release,Core {0} · Godot {1},Core {0} · Godot {1}
+ui.menu.last_save,Последнее сохранение,Last save
+ui.menu.close,Закрыть (Esc),Close (Esc)
+ui.newgame.sub,"Мир, правила и цель партии","The world, the rules and the goal of the game"
+ui.newgame.seed_hint,Число или текст. Одно зерно — один и тот же мир.,"A number or a text. One seed, one and the same world."
+ui.newgame.summary,Итог,Summary
+ui.newgame.summary_seed,зерно {0},seed {0}
+ui.newgame.seed_random,случайное,random
+ui.newgame.wait,Создание мира займёт несколько секунд,Making the world takes a few seconds
+ui.saves.title,Сохранения,Saves
+ui.saves.count,записей: {0},saves: {0}
+ui.saves.note_load,"Автосохранение пишется на рассвете каждого игрового дня, хранятся последние {0}. Ручных слотов: {1}.","The autosave is written at the dawn of every game day; the last {0} are kept. Manual slots: {1}."
+ui.saves.note_save,"Ручных слотов: {1}. Автосохранения пишутся сами, хранятся последние {0}.","Manual slots: {1}. Autosaves are written on their own; the last {0} are kept."
+ui.saves.none_chosen,Выберите запись в списке,Choose a save in the list
+ui.saves.fact.difficulty,Сложность,Difficulty
+ui.saves.fact.world,Мир,World
+ui.saves.fact.seed,Зерно,Seed
+ui.saves.fact.time,В игре,In the game
+ui.saves.fact.written,Записано,Written
+ui.saves.fact.file,Файл,File
+ui.saves.hint_save,Партия будет записана в этот пустой слот.,The game will be written into this empty slot.
+ui.saves.hint_overwrite,"В слоте уже есть запись: она будет заменена, но сначала спросим.","The slot holds a save: it will be replaced, after a question."
+ui.saves.hint_load,Игра начнётся с этого места.,The game starts from this point.
+ui.saves.hint_load_running,"Текущая партия будет заменена: всё после её последнего сохранения пропадёт.","The game running now is replaced: everything since its last save is lost."
+ui.saves.unreadable_reason,"Файл повреждён или записан другой версией: загрузить нельзя, только удалить.","The file is broken or from another version: it cannot be loaded, only deleted."
+ui.saves.when,"день {0}, {1}","day {0}, {1}"
+ui.saves.seed,зерно {0},seed {0}
+ui.saves.written,записано {0},written {0}
+ui.settings.tab.controls,Управление,Controls
+ui.settings.reset_tab,Сбросить вкладку,Reset the tab
+ui.settings.stored,"Применяется сразу, хранится в настройках, не в сохранении","Applies at once; kept in the settings, not in a save"
+ui.settings.done,Готово,Done
+ui.settings.section.world,Вид мира,Look of the world
+ui.settings.effects_hint,"Цвет, облака, тени, свечение, частицы, ветер, вода, туман. Ниже — быстрее.","Colour, clouds, shadows, glow, particles, wind, water, mist. Lower is faster."
+ui.settings.ui_style.crystal.desc,Тёмное стекло и золото · по умолчанию,Dark glass and gold · the default
+ui.settings.ui_style.parchment.desc,"Бумажные карточки, кожа и печати","Paper cards, leather and seals"
+ui.settings.build_menu.shelf.desc,Категории и плитки зданий по центру внизу,Categories and building tiles at the bottom centre
+ui.settings.build_menu.ring.desc,"B открывает кольцо категорий там, где мышь",B opens a ring of categories where the mouse is
+ui.settings.build_menu.tip,Клавиша B и цифры 1–7 работают в обоих видах.,The B key and the digits 1–7 work in both.
+ui.settings.section.screen,Экран,Screen
+ui.settings.ui_scale_hint,"Размер текста, кнопок и окон. Мир не меняется.","Size of the text, buttons and windows. The world stays as it is."
+ui.settings.raid_pause_hint,"Игра встанет, пока письмо открыто",The game stops while the letter is open
+ui.settings.instant_text_hint,Без печати по буквам,No typing letter by letter
+ui.settings.language_hint,F2 переключает язык в игре,F2 switches the language in the game
+ui.settings.keys_hint,Все клавиши игры — в подсказке «?» на верхней панели.,Every key of the game is in the «?» tooltip of the top bar.
+ui.credits.section.game,Игра,Game
+ui.credits.section.sounds,Звуки,Sounds
+ui.credits.section.music,Музыка,Music
+ui.credits.section.engine,Движок,Engine
+ui.credits.section.font,Шрифты,Fonts
+ui.credits.game_author,рабочее название · проект game_mmor,working title · project game_mmor
+ui.credits.thanks,"Спасибо, что играете.",Thank you for playing.
+ui.credits.roll,К титрам,Back to the credits
+ui.pause.stopped,Игра остановлена ·,The game is paused ·
+ui.pause.resume_hint,продолжить,to resume
+ui.pause.space_key,Пробел,Space
+ui.pause.plate,Пауза,Paused
+ui.pause.last_save,Последнее сохранение: {0} · {1},Last save: {0} · {1}
+ui.pause.no_save,Сохранений ещё нет,No saves yet
+ui.loading.new,Создание мира…,Making the world…
+ui.loading.save,Загрузка сохранения…,Loading the save…
+ui.loading.step.world,Мир по зерну,The world from the seed
+ui.loading.step.party,Цель партии,The goal
+ui.loading.step.read,Чтение файла,Reading the file
+ui.loading.step.scene,Сцена игры,The game scene
+ui.loading.step.view,Карта и жители,The map and the residents
+ui.loading.step.frame,Первый кадр,The first frame
+ui.loading.step_of,шаг {0} из {1},step {0} of {1}
+ui.loading.tip,Совет,Tip
+ui.loading.tip_of,{0} из {1},{0} of {1}
+ui.tip.1,"Лимит «держать N»: пока на складах столько или больше, добытчики не добывают, а помогают по хозяйству: стройка, разгрузка, поле.","The «keep N» limit: while the stores hold that much or more, the gatherers stop gathering and help about the place: building, unloading, the fields."
+ui.tip.2,"B открывает стройку, цифры 1–7 — её разделы. С Shift щелчок ставит ещё одно здание того же вида.","B opens building, the digits 1–7 its sections. With Shift a click places one more building of the kind."
+ui.tip.3,"J открывает «Назначения»: перетащите лицо жителя на место работы или щёлкните место, затем лицо.","J opens «Assignments»: drag a resident's face onto a workplace, or click the place and then the face."
+ui.tip.4,"Пробел ставит игру на паузу, клавиши [ и ] меняют скорость.","Space pauses the game, the [ and ] keys change the speed."
+ui.tip.5,"Выделите бойцов и нажмите Z или удержите правую кнопку мыши: откроется кольцо приказов.","Select fighters and press Z or hold the right mouse button: the ring of orders opens."
+ui.tip.6,"Наведите на «Улучшить» — в верхней панели подсветится, каких ресурсов хватает, а каких нет.","Hover «Upgrade»: the top bar lights up what is enough and what is missing."
+ui.tip.7,"Красная точка под жителем — он простаивает. Щелчок по ней ведёт к месту работы.","A red dot under a resident means they stand idle. A click on it leads to their workplace."
+ui.tip.8,"Автосохранение пишется на рассвете каждого игрового дня. Esc открывает меню, F5 — сохранение, F9 — загрузку.","The autosave is written at the dawn of every game day. Esc opens the menu, F5 saving, F9 loading."
+ui.tip.9,"K — склад, M — карта мира, C — вождь, H — летопись.","K is the storage, M the world map, C the chief, H the chronicle."
+ui.tip.10,"Стиль интерфейса — хрусталь или пергамент — меняется в «Настройки → Интерфейс» сразу, без перезапуска.","The interface style — crystal or parchment — changes in «Settings → Interface» at once, without a restart."
+ui.tip.11,"Одно зерно — один и тот же мир: поделитесь зерном, чтобы другой сыграл на той же земле.","One seed, one and the same world: share the seed and another player gets the same land."
+ui.tip.12,"F2 переключает язык игры между русским и английским.","F2 switches the language of the game between Russian and English."
+ui.raid.incoming_head,"Набег, направление: {0}","Raid from the {0}"
+ui.raid.countdown,через {0},in {0}
+ui.map.minimap_title,Окрестности,Surroundings

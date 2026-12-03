@@ -152,8 +152,9 @@ public sealed class RecipeContentTests
         Assert.Equal([new ItemAmountDef("wood", 25), new ItemAmountDef("stone", 5)], sawmillLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (sawmillLevel.BuildTicks, sawmillLevel.MoveTicks, sawmillLevel.Capacity, sawmillLevel.Storage));
         Assert.Empty(sawmillLevel.Requirements);
-        // The recipe gives the cycle, the inputs and the output; a new sawmill keeps 20 boards (iteration 2, В5).
-        Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100, KeepDefault: 20), sawmillLevel.Work);
+        // The recipe gives the cycle, the inputs and the output; a new sawmill keeps the boards' stock limit, it has no keep of its
+        // own (step 1 of the concept rework, CUT-02: one hold per good; iteration 2 kept 20).
+        Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100), sawmillLevel.Work);
         Assert.True(sawmillLevel.Work!.IsCraft);
 
         Assert.True(catalog.TryGet("stonecutter", out BuildingDef stonecutter));
@@ -163,7 +164,7 @@ public sealed class RecipeContentTests
         Assert.Equal([new ItemAmountDef("wood", 20), new ItemAmountDef("stone", 10)], stonecutterLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (stonecutterLevel.BuildTicks, stonecutterLevel.MoveTicks, stonecutterLevel.Capacity, stonecutterLevel.Storage));
         Assert.Equal([new RequirementDef("era", "village")], stonecutterLevel.Requirements); // wave 3 (MOT-003): the village opens it
-        Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100, KeepDefault: 20), stonecutterLevel.Work);
+        Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100), stonecutterLevel.Work);
 
         // Level 2 (village era, 23.10.2026): paid in boards; since 25.10.2026 still one worker, but half as fast again.
         BuildingLevelDef stonecutter2 = stonecutter.Levels[1];

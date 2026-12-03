@@ -207,15 +207,16 @@ public static class Squads
     }
 
     /// <summary>
-    /// True when the squad holds — by its order (<see cref="SquadOrderKind.Hold"/>) or its leader's hold with the stance «hold»: a charge
-    /// into it is no charge (03 §3.2 п. 6).
+    /// True when the squad holds — by its order (<see cref="SquadOrderKind.Hold"/>), its leader's hold with the stance «hold», or where it
+    /// rallied while its orders wait (<see cref="Morale.Waits"/>): a charge into it is no charge (03 §3.2 п. 6).
     /// </summary>
     public static bool Holds(GameWorld world, SquadRecord squad)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(squad);
         return squad.Order.Kind == SquadOrderKind.Hold
-            || (world.CombatOrders.TryGet(squad.Leader, out CombatOrder order) && order is { Kind: CombatOrderKind.Hold, Stance: CombatStance.Hold });
+            || (world.CombatOrders.TryGet(squad.Leader, out CombatOrder order)
+                && (order is { Kind: CombatOrderKind.Hold, Stance: CombatStance.Hold } || Morale.Waits(world, squad.Leader, order)));
     }
 
     /// <summary>

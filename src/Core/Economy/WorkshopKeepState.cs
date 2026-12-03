@@ -33,7 +33,7 @@ public sealed record SetWorkshopKeepCommandDto(int Index, int Generation, int Co
 /// while the main storages, their yards and the loads of the output on their way there hold fewer than the keep
 /// (<see cref="Stocked"/>), so the player never orders again after the soldiers took their swords. The keep stops a workshop
 /// together with the settlement's stock limit (<see cref="StockLimits.IsWanted"/>), like every order. A new workshop starts
-/// with the keep of its data (<see cref="WorkDef.KeepDefault"/>).
+/// with the keep of its data, or the settlement's hold of its product (<see cref="StartingKeep"/>).
 /// </summary>
 /// <remarks>
 /// <para>Save (ADR 0007, ADR 0028, format v24 without a bump): <see cref="Write"/> gives the entries of the workshops with a keep,
@@ -69,6 +69,37 @@ public static class WorkshopKeepState
         world.Workshops.Get(building) = workshop with { Ordered = 0, Remaining = 0, Keep = count };
         JobRules.WakeCrew(sim, world, building);
         Log(sim, LogLevel.Info, $"{building} keeps {count.ToString(System.Globalization.CultureInfo.InvariantCulture)} x {sim.Content.Get(workshop.Recipe).Id}");
+    }
+
+    /// <summary>
+    /// The «держать N» a new workshop of <paramref name="def"/> starts with: its data's own (<see cref="WorkDef.KeepDefault"/>);
+    /// without one (step 1 of the concept rework, CUT-02: one hold per good) the settlement's hold of its main recipe's product
+    /// now (<see cref="StockLimits"/>, an item limit), so the workshop never stops its product below the hold the storages keep
+    /// for the town hall; <see cref="Workshop.Unlimited"/> (an endless order) when that hold is "no limit"; 0 (no order) without
+    /// an item limit or a recipe.
+    /// </summary>
+    public static int StartingKeep(Simulation sim, BuildingDef def)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(def);
+        if (def.Levels[0].Work?.KeepDefault is { } keep)
+        {
+            return keep;
+        }
+
+        if (WorkshopRules.RecipeOf(sim.Content, def) is not { } recipe)
+        {
+            return 0;
+        }
+
+        int limit = StockLimits.IndexOf(sim.Content, WorkshopRules.OutputOf(sim.Content, recipe));
+        if (limit < 0 || sim.Content.Labor.StockLimits[limit].IsFoodDays)
+        {
+            return 0;
+        }
+
+        int hold = StockLimits.HoldOf(sim, limit);
+        return hold == LaborBalanceDef.Unlimited ? Workshop.Unlimited : hold;
     }
 
     /// <summary>

@@ -1,0 +1,204 @@
+# Индекс ассетов макетов
+
+Фоны 1920x1080 без интерфейса, иконки 64x64 (пиксель-арт, масштабировать с `image-rendering: pixelated`), спрайты зданий и существ в натуральном размере атласа (рисуйте с масштабом 2-4x).
+
+## Фоны
+
+- `bg_town.png`: живой посёлок (около 20 зданий, частокол, башня, 60 жителей), общий план, 1920x1080, без HUD (снимок Godot, сцена life).
+- `bg_early.png`: ранний лагерь: костёр, пятеро жителей и герой на пустом лугу (собран из тайлов и объектов атласа, 1920x1080).
+- `bg_battle.png`: схватка орков с жителями у посёлка, крупный план x4, без HUD (снимок Godot, сцена life).
+
+## Иконки `icons/<id>.png` (64x64, 101 шт.)
+
+- `item_wheat`: ресурс: пшеница
+- `item_berries`: ресурс: ягоды
+- `item_vegetable`: ресурс: овощи
+- `item_flour`: ресурс: мука
+- `item_bread`: ресурс: хлеб
+- `item_wood`: ресурс: дерево (брёвна)
+- `item_lumber`: ресурс: доски
+- `item_stone`: ресурс: камень
+- `item_stone_block`: ресурс: каменные блоки
+- `item_ore`: ресурс: руда
+- `item_ingot`: ресурс: слиток
+- `item_sword`: ресурс: меч
+- `item_bow`: ресурс: лук
+- `item_gold`: ресурс: золото
+- `group_food`: группа ресурсов в верхней панели: еда
+- `group_wood`: группа ресурсов в верхней панели: дерево (брёвна)
+- `group_stone`: группа ресурсов в верхней панели: камень
+- `group_metal`: группа ресурсов в верхней панели: металл
+- `group_weapon`: группа ресурсов в верхней панели: оружие
+- `group_money`: группа ресурсов в верхней панели: деньги
+- `group_storage`: группа ресурсов в верхней панели: склады
+- `group_residents`: группа ресурсов в верхней панели: жители
+- `prof_builder`: профессия жителя: строитель
+- `prof_lumberjack`: профессия жителя: лесоруб
+- `prof_stonemason`: профессия жителя: каменотёс
+- `prof_miner`: профессия жителя: шахтёр
+- `prof_farmer`: профессия жителя: земледелец
+- `prof_hunter`: профессия жителя: охотник
+- `prof_guard`: профессия жителя: стражник
+- `prof_archer`: профессия жителя: лучник
+- `prof_craftsman`: профессия жителя: ремесленник
+- `prof_blacksmith`: профессия жителя: кузнец
+- `prof_healer`: профессия жителя: лекарь
+- `prof_armorer`: профессия жителя: оружейник
+- `job_farm`: тип работы: земледелие
+- `job_craft`: тип работы: ремесло
+- `job_forage`: тип работы: собирательство
+- `job_chop`: тип работы: рубка леса
+- `job_quarry`: тип работы: каменоломня
+- `job_mine`: тип работы: шахта
+- `job_plant`: тип работы: посадка
+- `job_train`: тип работы: обучение
+- `cat_housing`: категория меню строительства: жильё
+- `cat_food`: категория меню строительства: еда
+- `cat_mining`: категория меню строительства: добыча
+- `cat_crafts`: категория меню строительства: ремёсла
+- `cat_military`: категория меню строительства: военное
+- `cat_defense`: категория меню строительства: оборона
+- `cat_other`: категория меню строительства: прочее
+- `win_build`: окно/кнопка окна: строительство
+- `win_stocks`: окно/кнопка окна: запасы
+- `win_residents`: окно/кнопка окна: жители
+- `win_production`: окно/кнопка окна: производство
+- `win_trade`: окно/кнопка окна: торговля
+- `win_map`: окно/кнопка окна: карта
+- `win_hero`: окно/кнопка окна: герой
+- `win_factions`: окно/кнопка окна: фракции
+- `win_chronicle`: окно/кнопка окна: хроника
+- `order_hold`: приказ отряду: держать позицию
+- `order_follow`: приказ отряду: следовать
+- `order_release`: приказ отряду: распустить
+- `order_shelter`: приказ отряду: укрыться
+- `order_alarm`: приказ отряду: тревога
+- `order_attack`: приказ отряду: атака
+- `order_retreat`: приказ отряду: отступление
+- `order_patrol`: приказ отряду: патруль
+- `order_rally`: приказ отряду: сбор
+- `order_march`: приказ отряду: поход
+- `state_lock`: состояние/статус: замок/закрыто
+- `state_alert`: состояние/статус: предупреждение
+- `state_check`: состояние/статус: галочка
+- `state_clock`: состояние/статус: часы/время
+- `state_worker`: состояние/статус: работник
+- `state_home`: состояние/статус: дом
+- `state_health`: состояние/статус: здоровье
+- `state_enter`: состояние/статус: вход
+- `state_exit`: состояние/статус: выход
+- `state_rise`: состояние/статус: рост
+- `state_fall`: состояние/статус: падение
+- `state_pause`: состояние/статус: пауза
+- `state_shield`: состояние/статус: щит
+- `state_sword`: состояние/статус: меч
+- `rel_ally`: отношение фракции: союзник
+- `rel_neutral`: отношение фракции: нейтрал
+- `layer_settlement`: слой карты: поселение
+- `layer_camp`: слой карты: лагерь
+- `layer_chest`: слой карты: сундук
+- `layer_ruins`: слой карты: руины
+- `layer_power`: слой карты: место силы
+- `layer_raid`: слой карты: набег
+- `layer_view`: слой карты: обзор
+- `bld_hall`: символ здания: ратуша
+- `bld_mill`: символ здания: мельница
+- `bld_tower`: символ здания: башня
+- `bld_wall`: символ здания: стена
+- `bld_tavern`: символ здания: таверна
+- `bld_chapel`: символ здания: часовня
+- `bld_well`: символ здания: колодец
+- `bld_siege`: символ здания: осада
+- `bld_lodge`: символ здания: домик разведчиков
+- `bld_stable`: символ здания: конюшня
+
+## Здания `buildings/<id>_l<уровень>.png` (угол s3, уровни 1-3)
+
+- `bakery_l1`: здание «bakery», уровень 1
+- `bakery_l2`: здание «bakery», уровень 2
+- `bakery_l3`: здание «bakery», уровень 3
+- `barracks_l1`: здание «казарма», уровень 1
+- `barracks_l2`: здание «казарма», уровень 2
+- `barracks_l3`: здание «казарма», уровень 3
+- `campfire_l1`: здание «костёр», уровень 1
+- `chapel_l1`: здание «chapel», уровень 1
+- `field_l1`: здание «field», уровень 1
+- `forge_l1`: здание «кузница», уровень 1
+- `forge_l2`: здание «кузница», уровень 2
+- `forge_l3`: здание «кузница», уровень 3
+- `gate_l1`: здание «ворота», уровень 1
+- `gate_l2`: здание «ворота», уровень 2
+- `house_l1`: здание «жилой дом», уровень 1
+- `house_l2`: здание «жилой дом», уровень 2
+- `house_l3`: здание «жилой дом», уровень 3
+- `human_hall_l1`: здание «human hall», уровень 1
+- `human_hall_l2`: здание «human hall», уровень 2
+- `human_hall_l3`: здание «human hall», уровень 3
+- `market_l1`: здание «market», уровень 1
+- `mill_l1`: здание «мельница», уровень 1
+- `mill_l2`: здание «мельница», уровень 2
+- `mill_l3`: здание «мельница», уровень 3
+- `mine_l1`: здание «mine», уровень 1
+- `orc_bonfire_l1`: здание «orc bonfire», уровень 1
+- `orc_hall_l1`: здание «orc hall», уровень 1
+- `orc_hut_l1`: здание «orc hut», уровень 1
+- `outpost_l1`: здание «outpost», уровень 1
+- `sawmill_l1`: здание «лесопилка», уровень 1
+- `sawmill_l2`: здание «лесопилка», уровень 2
+- `sawmill_l3`: здание «лесопилка», уровень 3
+- `scout_lodge_l1`: здание «scout lodge», уровень 1
+- `siege_workshop_l1`: здание «siege workshop», уровень 1
+- `smelter_l1`: здание «smelter», уровень 1
+- `smelter_l2`: здание «smelter», уровень 2
+- `smelter_l3`: здание «smelter», уровень 3
+- `stable_l1`: здание «stable», уровень 1
+- `stonecutter_l1`: здание «stonecutter», уровень 1
+- `stonecutter_l2`: здание «stonecutter», уровень 2
+- `stonecutter_l3`: здание «stonecutter», уровень 3
+- `storage_l1`: здание «склад», уровень 1
+- `storage_l2`: здание «склад», уровень 2
+- `storage_l3`: здание «склад», уровень 3
+- `tavern_l1`: здание «таверна», уровень 1
+- `tower_l1`: здание «башня», уровень 1
+- `tower_l2`: здание «башня», уровень 2
+- `town_hall_l1`: здание «town hall», уровень 1
+- `town_hall_l2`: здание «town hall», уровень 2
+- `town_hall_l3`: здание «town hall», уровень 3
+- `wall_l1`: здание «стена», уровень 1
+- `wall_l2`: здание «стена», уровень 2
+- `wall_stairs_l1`: здание «wall stairs», уровень 1
+- `well_l1`: здание «well», уровень 1
+- `wheat_field_l1`: здание «wheat field», уровень 1
+
+## Существа и объекты `creatures/<id>.png` (одно кадр, направление se)
+
+- `hero_idle_se`: hero_idle_se (32x32)
+- `resident_unemployed_idle_se`: resident_unemployed_idle_se (32x32)
+- `resident_farmer_idle_se`: resident_farmer_idle_se (32x32)
+- `resident_lumberjack_idle_se`: resident_lumberjack_idle_se (32x32)
+- `resident_miner_idle_se`: resident_miner_idle_se (32x32)
+- `resident_stonemason_idle_se`: resident_stonemason_idle_se (32x32)
+- `resident_builder_idle_se`: resident_builder_idle_se (32x32)
+- `resident_hunter_idle_se`: resident_hunter_idle_se (32x32)
+- `resident_guard_idle_se`: resident_guard_idle_se (32x32)
+- `resident_archer_idle_se`: resident_archer_idle_se (32x32)
+- `resident_craftsman_idle_se`: resident_craftsman_idle_se (32x32)
+- `enemy_orc_warrior_idle_se`: enemy_orc_warrior_idle_se (32x32)
+- `enemy_orc_archer_idle_se`: enemy_orc_archer_idle_se (32x32)
+- `enemy_orc_peon_idle_se`: enemy_orc_peon_idle_se (32x32)
+- `enemy_orc_rider_idle_se`: enemy_orc_rider_idle_se (32x32)
+- `enemy_wolf_idle_se`: enemy_wolf_idle_se (32x32)
+- `enemy_human_militia_idle_se`: enemy_human_militia_idle_se (32x32)
+- `own_ram_idle_se`: own_ram_idle_se (44x34)
+- `own_catapult_idle_se`: own_catapult_idle_se (44x34)
+- `animal_deer`: animal_deer (32x32)
+- `animal_hen_v0`: animal_hen_v0 (32x32)
+- `tree`: tree (32x32)
+- `rock`: rock (32x32)
+- `camp_fire`: camp_fire (32x32)
+- `camp_tent`: camp_tent_v0 (32x32)
+- `war_banner`: war_banner (32x32)
+- `berry_bush`: berry_bush (32x32)
+- `poi_chest`: poi_chest (32x32)
+- `poi_lair`: poi_lair (32x32)
+- `poi_ruins`: poi_ruins (32x32)

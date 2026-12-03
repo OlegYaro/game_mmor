@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-using System.IO.Compression;
 using System.Text.Json;
 using ArtGen;
 using Core.Tests.Content;
@@ -843,6 +841,7 @@ public sealed class AtlasTests
     [InlineData("objects")]
     [InlineData("buildings")]
     [InlineData("creatures")]
+    [InlineData("buildings_emit")]
     public void PngDecodesAndChunkCrcsAreValid(string atlas)
     {
         ArtOutput art = ArtGenerator.Generate();
@@ -851,43 +850,16 @@ public sealed class AtlasTests
             "tiles" => (art.TilesPng, art.Tiles),
             "objects" => (art.ObjectsPng, art.Objects),
             "creatures" => (art.CreaturesPng, art.Creatures),
+            "buildings_emit" => (art.BuildingsEmitPng, art.BuildingsEmit),
             _ => (art.BuildingsPng, art.Buildings),
         };
 
-        Assert.True(png.AsSpan(0, 8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }));
-        int pos = 8;
-        string order = string.Empty;
-        using MemoryStream idat = new();
-        while (pos < png.Length)
-        {
-            int len = (int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(pos));
-            string type = System.Text.Encoding.ASCII.GetString(png, pos + 4, 4);
-            uint crc = BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(pos + 8 + len));
-            Assert.Equal(crc, PngWriter.Crc32(png.AsSpan(pos + 4, 4 + len)));
-            if (type == "IHDR")
-            {
-                Assert.Equal((uint)canvas.Width, BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(pos + 8)));
-                Assert.Equal((uint)canvas.Height, BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(pos + 12)));
-                Assert.Equal(8, png[pos + 16]);
-                Assert.Equal(6, png[pos + 17]);
-            }
-            else if (type == "IDAT")
-            {
-                idat.Write(png, pos + 8, len);
-            }
-
-            order += type + ",";
-            pos += 12 + len;
-        }
-
-        Assert.Equal("IHDR,IDAT,IEND,", order);
-
-        // The standard library's inflater must read our zlib stream back to the exact pixels.
-        idat.Position = 0;
-        using ZLibStream z = new(idat, CompressionMode.Decompress);
-        using MemoryStream raw = new();
-        z.CopyTo(raw);
-        byte[] bytes = raw.ToArray();
+        // PngContent checks the signature, every chunk's CRC and the layout; the standard library's inflater must read our
+        // zlib stream back to the exact pixels.
+        PngContent content = PngContent.Read(png, atlas);
+        Assert.Equal((canvas.Width, canvas.Height, (byte)8, (byte)6, (byte)0), (content.Width, content.Height, content.BitDepth, content.ColourType, content.Interlace));
+        Assert.Equal("IHDR,IDAT,IEND", content.Chunks);
+        byte[] bytes = content.Data;
         int stride = (canvas.Width * 4) + 1;
         Assert.Equal(stride * canvas.Height, bytes.Length);
         for (int y = 0; y < canvas.Height; y++)
@@ -901,10 +873,12 @@ public sealed class AtlasTests
     public void CommittedArtEqualsRegeneratedArt()
     {
         ArtOutput art = ArtGenerator.Generate();
-        AssertFile(ArtGenerator.TilesPath, art.TilesPng);
-        AssertFile(ArtGenerator.ObjectsPath, art.ObjectsPng);
-        AssertFile(ArtGenerator.BuildingsPath, art.BuildingsPng);
-        AssertFile(ArtGenerator.CreaturesPath, art.CreaturesPng);
+        // The PNGs are compared by what they show (PngContent): their zlib bytes depend on the platform's zlib.
+        PngContent.AssertCommittedMatches(ArtGenerator.TilesPath, art.TilesPng);
+        PngContent.AssertCommittedMatches(ArtGenerator.ObjectsPath, art.ObjectsPng);
+        PngContent.AssertCommittedMatches(ArtGenerator.BuildingsPath, art.BuildingsPng);
+        PngContent.AssertCommittedMatches(ArtGenerator.BuildingsEmitPath, art.BuildingsEmitPng);
+        PngContent.AssertCommittedMatches(ArtGenerator.CreaturesPath, art.CreaturesPng);
         AssertFile(ArtGenerator.TablePath, new System.Text.UTF8Encoding(false).GetBytes(art.AtlasJson));
         AssertFile(ArtGenerator.SchemaPath, new System.Text.UTF8Encoding(false).GetBytes(art.SchemaJson));
     }

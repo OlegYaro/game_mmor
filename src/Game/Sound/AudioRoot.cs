@@ -144,14 +144,18 @@ public partial class AudioRoot : Node
         }
     }
 
-    // Every button of every screen clicks (the data maps "ui.click" to a sound).
+    // Every button of every screen clicks (the data maps "ui.click" to a sound). A button that moves to another parent (UI v2 wave 5: the
+    // panes a hub window adopts while open) enters the tree again: it keeps its one connection.
     private void OnNodeAdded(Node node)
     {
-        if (node is BaseButton button)
+        if (node is BaseButton button && !button.HasMeta(ClickMeta))
         {
+            button.SetMeta(ClickMeta, true);
             button.Pressed += OnButtonPressed;
         }
     }
+
+    private static readonly StringName ClickMeta = "audio_click";
 
     private void OnButtonPressed()
     {

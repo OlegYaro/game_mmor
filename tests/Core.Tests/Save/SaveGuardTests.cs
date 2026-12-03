@@ -654,6 +654,7 @@ public sealed class SaveGuardTests
         ["DevTestRaidCommand.Side"] = ["DevTestRaidCommandDto.side"],
         ["DevTestRaidCommand.Ram"] = ["DevTestRaidCommandDto.ram"],
         ["DevTestRaidCommand.Habit"] = ["DevTestRaidCommandDto.habit"],
+        ["DevTestRaidCommand.Catapults"] = ["DevTestRaidCommandDto.catapults"],
         ["SetWorkshopRecipeCommand.Kind"] = ["CommandDto.kind"],
         ["SetWorkshopRecipeCommand.Building"] = ["SetWorkshopRecipeCommandDto.index", "SetWorkshopRecipeCommandDto.generation"],
         ["SetWorkshopRecipeCommand.Recipe"] = ["SetWorkshopRecipeCommandDto.recipe"],

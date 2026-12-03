@@ -9,7 +9,9 @@ namespace Game.Ui.Kit;
 /// mipmaps of the frame atlas, and the interface scale — it multiplies its own scale by the step (<see cref="UiScale"/>) and
 /// divides its size by it, so the anchors of its children keep working on a smaller canvas (1280×720 at 125 % lays out on
 /// 1536×864). A root that is not <see cref="Scaled"/> keeps 100 %: for drawings tied to the world's screen positions (the army's
-/// order markers). The smoke check <c>UiRootSmoke</c> walks every layer: each visible control has its theme from a root.
+/// order markers). The interface style (UI v2 wave 1) needs nothing from the root but a redraw: <see cref="UiTheme.Shared"/> keeps its
+/// identity and is refilled on a switch. The smoke check <c>UiRootSmoke</c> walks every layer: each visible control has its theme
+/// from a root (or from <see cref="UiTheme.Hud"/> under it).
 /// </summary>
 public partial class UiRoot : Control
 {
@@ -66,10 +68,12 @@ public partial class UiRoot : Control
         Fit();
         GetViewport().SizeChanged += OnViewportSized;
         UiScale.Changed += Fit;
+        UiTheme.StyleChanged += OnStyleChanged;
     }
 
     public override void _ExitTree()
     {
+        UiTheme.StyleChanged -= OnStyleChanged;
         UiScale.Changed -= Fit;
         if (GetViewport() is { } viewport)
         {
@@ -91,6 +95,37 @@ public partial class UiRoot : Control
         Position = Vector2.Zero;
         Scale = new Vector2(factor, factor);
         Size = new Vector2(width, height);
+    }
+
+    // UI v2 wave 1: the style changed. The theme was refilled in place, so every themed control already follows; the drawings that
+    // read a token in their _Draw (bars, markers, the minimap's frame) are asked to draw again, and the layout is redone for the
+    // type sizes of the new style.
+    private void OnStyleChanged()
+    {
+        if (IsInsideTree())
+        {
+            // The theme's own change notice reaches the controls deferred; this frame already shows the new style.
+            PropagateNotification((int)NotificationThemeChanged);
+            Redraw(this);
+        }
+    }
+
+    private static void Redraw(Node node)
+    {
+        if (node is CanvasItem item)
+        {
+            item.QueueRedraw();
+        }
+
+        if (node is Container container)
+        {
+            container.QueueSort();
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            Redraw(child);
+        }
     }
 
     // A resized window can change «Auto»; the root follows the canvas either way.

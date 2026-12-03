@@ -234,15 +234,14 @@ public static class AtmosphereSmoke
         host.AddChild(panel);
         try
         {
-            OptionButton effects = panel.EffectsSelector;
-            if (effects.ItemCount != 3 || effects.Selected != (int)before || effects.GetItemText(2) != SettingsPanel.EffectsKeys[2])
+            Game.Ui.Kit.Segmented effects = panel.EffectsSelector;
+            if (effects.Count != 3 || effects.Selected != (int)before || SettingsPanel.EffectsKeys.Length != 3)
             {
-                return $"atmosphere: the settings offer {effects.ItemCount} effects choices, selected {effects.Selected}";
+                return $"atmosphere: the settings offer {effects.Count} effects choices, selected {effects.Selected}";
             }
 
             EffectsQuality other = before == EffectsQuality.Low ? EffectsQuality.Medium : EffectsQuality.Low;
-            effects.Select((int)other);
-            effects.EmitSignal(OptionButton.SignalName.ItemSelected, (long)other);
+            effects.Press((int)other);
             bool stored = UserSettings.Effects == other;
             UserSettings.SetEffects(before);
             return stored ? null : "atmosphere: choosing an effects quality did not store it";

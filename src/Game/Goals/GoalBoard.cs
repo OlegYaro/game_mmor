@@ -34,9 +34,11 @@ public readonly record struct GoalCompletion(string Id, GoalHorizon Horizon, boo
 
 /// <summary>
 /// The goals panel's logic (wave 1a, docs/audit/03_plan.md §2.A, ONB-001, MOT-001, MOT-005): three lines — the next step of the
-/// first minutes (then what the settlement lacks right now), the next era and the first army, and the goal of the game with its
+/// first minutes (then what the settlement lacks right now), the economy's way to the next era (wave 1b of the concept rework, A1-32:
+/// workshops, bread, iron, homes; the war comes as plans shown only when the army is ready), and the goal of the game with its
 /// milestone. A step done stays done for the game; a later step done first marks the earlier ones done (the player found his own
-/// way, nothing nags him); a reactive warning comes back whenever its condition fails again. Everything is read from the
+/// way, nothing nags him; on the middle line only a later era reached does, wave 1b); a reactive warning comes back whenever its
+/// condition fails again. Everything is read from the
 /// simulation (Core) and nothing is changed: the panel only shows it. The goal of the game is the party's goal of Core (wave 5b,
 /// <c>PartyRules</c>, ADR 0027: chosen at the start, its milestones and the victory are game state, saved with it); the done steps of
 /// the two other lines are written to a small file next to the saves (<see cref="ToJson"/>, <see cref="Load"/>; cut to the loaded tick
@@ -206,28 +208,53 @@ public sealed class GoalBoard
         _shown[h] = next.Id;
     }
 
-    // One line: the first step of the chain not done (a later step done marks the earlier ones done), then on the short line the
-    // first reactive warning whose condition fails. A goal shown last time and done now is reported once.
+    /// <summary>
+    /// True when <paramref name="goal"/> is a plan of the middle line (a step with a <c>when</c>, wave 1b of the concept rework, A1-32):
+    /// shown only while its <c>when</c> holds, done only by its own conditions.
+    /// </summary>
+    public static bool IsPlan(GoalDef goal)
+    {
+        ArgumentNullException.ThrowIfNull(goal);
+        return !goal.Reactive && goal.When is not null;
+    }
+
+    /// <summary>True when the plan <paramref name="goal"/> may be shown now (its <c>when</c> holds); always true for a plain step.</summary>
+    public static bool IsReady(Simulation sim, GoalDef goal) => !IsPlan(goal) || Applies(sim, goal);
+
+    // One line: the first step of the chain not done whose plan is ready (a later step done marks the earlier ones done, plans aside),
+    // then on the short line the first reactive warning whose condition fails. A goal shown last time and done now is reported once.
+    // Wave 1b of the concept rework: on the middle line only a later era reached sweeps the steps before it — a storage II or a house
+    // III built early (the warnings ask for them) ticks off neither the town nor the bread or the iron of the way; the first steps of
+    // the short line are swept by any later step, as before.
     private void Evaluate(Simulation sim, GoalHorizon horizon)
     {
         GoalDef[] chain = [.. Data.Of(horizon).Where(g => !g.Reactive)];
         bool laterDone = false;
+        bool laterEraDone = false;
+        string? eraReached = null;
         var states = new GoalState[chain.Length];
         for (int i = chain.Length - 1; i >= 0; i--)
         {
             states[i] = StateOf(sim, chain[i]);
-            if (!_done.ContainsKey(chain[i].Id) && (laterDone || states[i].Met))
+            bool plan = IsPlan(chain[i]);
+            bool era = !plan && chain[i].Conditions.Any(c => c.Kind == GoalConditionKind.Era);
+            bool marked = !plan && (horizon == GoalHorizon.Medium ? laterEraDone : laterDone);
+            if (!_done.ContainsKey(chain[i].Id) && (states[i].Met || marked))
             {
                 _done[chain[i].Id] = sim.Tick;
+
+                // Wave 1b: an era reached rings its bell even while the line still showed a step of the way before it.
+                eraReached ??= era && states[i].Met ? chain[i].Id : null;
             }
 
-            laterDone |= _done.ContainsKey(chain[i].Id);
+            laterDone |= !plan && _done.ContainsKey(chain[i].Id);
+            laterEraDone |= era && _done.ContainsKey(chain[i].Id);
         }
 
         GoalState? line = null;
         for (int i = 0; i < chain.Length && line is null; i++)
         {
-            if (!_done.ContainsKey(chain[i].Id))
+            if (!_done.ContainsKey(chain[i].Id) && IsReady(sim, chain[i]))
             {
                 line = states[i];
             }
@@ -251,6 +278,11 @@ public sealed class GoalBoard
         if (_primed && before is not null && before != line?.Def.Id && GoalDone(sim, before))
         {
             _completed.Add(new GoalCompletion(before, horizon, false));
+        }
+
+        if (_primed && eraReached is not null && eraReached != before)
+        {
+            _completed.Add(new GoalCompletion(eraReached, horizon, false));
         }
 
         _lines[h] = line;
@@ -372,11 +404,13 @@ public sealed class GoalBoard
                 (current, target, met) = (progress.Current, progress.Target, progress.Met);
                 break;
             case GoalConditionKind.Scouted:
-                current = world?.Factions.Intel.Records.Count(r => r.Observer == FactionIds.Player && r.Settlement != Building.PlayerSettlement) ?? 0;
+                // Only the war camps of the evil races: a human town looked at is no camp scouted.
+                current = world?.Factions.Intel.Records.Count(r => r.Observer == FactionIds.Player && r.Settlement != Building.PlayerSettlement
+                    && world.Factions.Settlements.Any(s => s.Id == r.Settlement && FactionIds.IsEvil(content, s.Faction))) ?? 0;
                 met = current >= target;
                 break;
             case GoalConditionKind.CampTaken:
-                current = world?.Factions.Settlements.Count(s => FactionIds.IsAi(content, s.Faction) && s.Level + 1 >= c.Level
+                current = world?.Factions.Settlements.Count(s => FactionIds.IsEvil(content, s.Faction) && s.Level + 1 >= c.Level
                     && (s.State is SettlementState.Plundered or SettlementState.Destroyed || s.IsSubjugated)) ?? 0;
                 met = current >= target;
                 break;
@@ -399,6 +433,14 @@ public sealed class GoalBoard
                 current = HordeRules.StrongholdTaken(sim) ? 1 : 0;
                 target = 1;
                 met = current >= target;
+                break;
+            case GoalConditionKind.Militia:
+                // Concept rework 1b: raiders fight at the settlement — the villagers with pitchforks beside the soldiers.
+                current = world?.Combat.Militia is null ? 0 : 1;
+                target = 1;
+                met = world is null || current >= target
+                    || !world.Factions.Parties.Any(p => p.Target == Building.PlayerSettlement && p.State == PartyState.Engaged)
+                    || Core.Raids.AlarmRules.QuoteMilitia(sim).Refusal is not null;
                 break;
             default:
                 throw new InvalidDataException($"Unknown goal condition {c.Kind}.");

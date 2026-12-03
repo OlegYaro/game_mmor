@@ -33,10 +33,24 @@ public abstract partial class KitWindow : ToggleWindow
     public HBoxContainer Footer { get; private set; } = null!;
 
     /// <inheritdoc/>
-    protected sealed override Vector2 WindowSize => new(Tok.WindowWidth(Class), Tok.WindowMaxHeight);
+    protected sealed override Vector2 WindowSize => new(Tok.WindowWidth(Class), Class == WindowClass.Hub ? Tok.HubMaxHeight : Tok.WindowMaxHeight);
 
     /// <inheritdoc/>
     protected sealed override bool ScrollsContent => false;
+
+    /// <inheritdoc/>
+    protected sealed override bool HubFrame => Class == WindowClass.Hub;
+
+    /// <summary>The key shown as a cap after the title (a hub's key, «K»), or null.</summary>
+    protected virtual string? HeadKey => null;
+
+    /// <summary>
+    /// Adds the controls a hub shows at the right of its head, before «?» and the cross («Только дефицит», a summary line); nothing by
+    /// default.
+    /// </summary>
+    protected virtual void BuildHeadExtras(HBoxContainer head)
+    {
+    }
 
     /// <summary>Raised with the index of the tab the player chose.</summary>
     public event Action<int>? TabChosen;
@@ -63,11 +77,18 @@ public abstract partial class KitWindow : ToggleWindow
 
         Label title = UiTheme.Label(TitleKey, UiTheme.WindowTitle);
         title.Name = "Title";
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        title.SizeFlagsHorizontal = Class == WindowClass.Hub ? SizeFlags.Fill : SizeFlags.ExpandFill;
+        title.VerticalAlignment = VerticalAlignment.Center;
         head.AddChild(title);
+        if (HeadKey is { } key)
+        {
+            // The hub's key after its title, as the dock shows it (FINAL-SPEC §5.4).
+            head.AddChild(new KeyCap("HeadKey", key) { SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        }
+
         if (TabKeys.Count > 0)
         {
-            Tabs = new KitTabBar("Tabs") { NumberKeys = true };
+            Tabs = new KitTabBar("Tabs") { NumberKeys = Class != WindowClass.Hub };
             for (int i = 0; i < TabKeys.Count; i++)
             {
                 Tabs.Add("Tab" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), TabKeys[i]);
@@ -75,6 +96,13 @@ public abstract partial class KitWindow : ToggleWindow
 
             Tabs.TabChosen += index => TabChosen?.Invoke(index);
             head.AddChild(Tabs);
+        }
+
+        if (Class == WindowClass.Hub)
+        {
+            // A hub's tabs follow its title; what it adds stands at the right, before «?» and the cross.
+            head.AddChild(new Control { Name = "HeadGap", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+            BuildHeadExtras(head);
         }
 
         if (HelpKey is { } help)

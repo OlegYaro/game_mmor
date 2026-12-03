@@ -9,7 +9,10 @@
       "treesPerSapling": 1,
       "maxOwedSaplings": 5,
       "plantRadius": 6,
-      "plantMinTreeDistance": 2
+      "plantMinTreeDistance": 2,
+      "plantEdgeTrees": 3,
+      "plantEdgeRadius": 3,
+      "plantBuildingDistance": 12
     }
   ]
 }

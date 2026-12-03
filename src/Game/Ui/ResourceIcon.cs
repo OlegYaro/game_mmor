@@ -71,7 +71,7 @@ public partial class ResourceIcon : Control
 
         // The group's picture from the icon atlas (a group the data does not know shows the residents' icon).
         string? icon = IconAtlas.GroupIcon(_group) ?? IconAtlas.GroupIcon("residents");
-        IconAtlas.Draw(this, icon, new Rect2(-Unit / 2, -Unit / 2, Unit, Unit), _faded ? new Color(1, 1, 1, 0.4f) : Colors.White);
+        IconAtlas.Draw(this, icon, new Rect2(-Unit / 2, -Unit / 2, Unit, Unit), _faded ? Colors.White with { A = 0.4f } : Colors.White);
         DrawBadge();
     }
 

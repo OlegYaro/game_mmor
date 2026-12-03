@@ -61,6 +61,13 @@ internal static class Stances
 
         if (world.CombatOrders.TryGet(entity, out CombatOrder order))
         {
+            // 25.11.2026 (ADR 0034 «Возврат на пост»): a member of a rallied squad of the player whose order waits holds where it rallied
+            // and fights what comes within reach, until the squad goes back to its posts (Morale.TryReturn).
+            if (Morale.Waits(world, entity, order))
+            {
+                return new Conduct(true, -1, reach, false, -1);
+            }
+
             Conduct ordered = OfOrder(sim, world, order, reach, sight, ownTile, balance);
 
             // Iteration 2 (Б7, 03 §3.2 п. 4): a member of a holding squad keeps its slot in the line: it fights within slotLeashTiles of it.

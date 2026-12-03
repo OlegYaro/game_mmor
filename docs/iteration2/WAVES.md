@@ -5,6 +5,8 @@
 ## Текущая волна
 Волны 4a, 4b и 5 слиты 24.11.2026 (ночной прогон, `NIGHT-REPORT.md`). Следующее: решения владельца по `_blockers.md`, этап 7 (критик по полному диффу итерации), закрытие красных Simulation.
 
+Ночь 25.11.2026: снято 2 красных Simulation (`GuardBalanceTests`), бенчмарки 39 из 39, Simulation 73 из 76, покрытие Core 94 %. Остались красными: поле `SiegeSimulationTests`, `SubjugateAllScenarioTests`, `LadderEnginesScenarioTests` (решения владельца: `_blockers.md`, «Ночь 25.11»).
+
 ## Журнал
 | Волна | Статус | Коммит | Заметки |
 |---|---|---|---|

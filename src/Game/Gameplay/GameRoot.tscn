@@ -9,11 +9,8 @@
 [ext_resource type="Script" path="res://Ui/BuildingMessages.cs" id="8_buildmsg"]
 [ext_resource type="Script" path="res://Ui/ResidentsWindow.cs" id="10_reswin"]
 [ext_resource type="Script" path="res://Ui/StorageWindow.cs" id="11_storewin"]
-[ext_resource type="Script" path="res://Ui/FactionsWindow.cs" id="12_facwin"]
-[ext_resource type="Script" path="res://Ui/TradeWindow.cs" id="13_tradewin"]
 [ext_resource type="Script" path="res://Ui/HeroWindow.cs" id="14_herowin"]
 [ext_resource type="Script" path="res://Ui/Kit/UiRoot.cs" id="15_uiroot"]
-[ext_resource type="Script" path="res://Ui/ProductionWindow.cs" id="16_prodwin"]
 
 [node name="GameRoot" type="Node"]
 script = ExtResource("1_root")
@@ -80,11 +77,11 @@ offset_bottom = 360.0
 grow_horizontal = 2
 script = ExtResource("3_console")
 
-[node name="BuildMenu" type="PanelContainer" parent="Ui/Root"]
+[node name="BuildMenu" type="Control" parent="Ui/Root"]
 layout_mode = 3
 script = ExtResource("6_buildmenu")
 
-[node name="InspectorPanel" type="PanelContainer" parent="Ui/Root"]
+[node name="InspectorPanel" type="Control" parent="Ui/Root"]
 layout_mode = 3
 script = ExtResource("7_inspector")
 
@@ -98,18 +95,6 @@ script = ExtResource("10_reswin")
 [node name="StorageWindow" type="PanelContainer" parent="Ui/Root"]
 layout_mode = 3
 script = ExtResource("11_storewin")
-
-[node name="ProductionWindow" type="PanelContainer" parent="Ui/Root"]
-layout_mode = 3
-script = ExtResource("16_prodwin")
-
-[node name="FactionsWindow" type="PanelContainer" parent="Ui/Root"]
-layout_mode = 3
-script = ExtResource("12_facwin")
-
-[node name="TradeWindow" type="PanelContainer" parent="Ui/Root"]
-layout_mode = 3
-script = ExtResource("13_tradewin")
 
 [node name="HeroWindow" type="PanelContainer" parent="Ui/Root"]
 layout_mode = 3

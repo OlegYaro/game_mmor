@@ -1,3 +1,4 @@
+using Core.Content;
 using Core.Sim;
 using Game.Cinema;
 using Game.Ui;
@@ -7,10 +8,11 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Gameplay;
 
 /// <summary>
-/// Iteration 2 wave 2 screenshots (<c>UI_SHOTS_SCENE=top</c>, В7 and В8): the top bar in one row with its chips, trends and window
-/// buttons; the news feed with its three levels and a repeat; the herald's strip beside the feed; a window that covers the feed,
-/// which folds into its counter; the window buttons' badges (the caravan's timer, the chief's «!»). Not a test: the pictures are
-/// looked at by a person (the checks are <c>TopBarSmoke</c>).
+/// The HUD's screenshots (<c>UI_SHOTS_SCENE=top</c>; iteration 2 wave 2, UI v2 wave 3, mockups 01 and 05): the top bar of 40 with its
+/// slots, changes and extras, the dock of the five hubs; the card of the food slot with the week's line; «чего не хватает» — a price
+/// lit in the bar; the dock with a hub open and its pages, the badges; the news feed bottom left with its three levels; the herald's
+/// strip; a window that covers the feed, which folds into its counter; the task ribbon left of the building card. Not a test: the
+/// pictures are looked at by a person (the checks are <c>TopBarSmoke</c>).
 /// </summary>
 public partial class UiShots
 {
@@ -23,13 +25,56 @@ public partial class UiShots
             Setup();
             CoreSimulation sim = _host.Simulation;
 
-            // Two game days of work, so that the trends of the chips are known.
-            sim.Step(2 * sim.Calendar.TicksPerDay);
+            // Two game days of work, so that the trends of the slots are known and the cards have a week to draw.
+            for (int day = 0; day < 4; day++)
+            {
+                sim.Step(sim.Calendar.TicksPerDay);
+                _root.Hud.Resources.RefreshNow();
+            }
+
+            // A caravan at the storage: its hours on «Склад и торговля».
+            _host.Send(new DevCaravanCommand());
+            sim.Step(2);
             _root.Hud.Resources.RefreshNow();
             await Frames(10);
             await Shot("top_01_bar");
 
-            // The three levels, a plain one repeated three times.
+            // The food slot's card (05_info).
+            _root.Hud.OpenCard(ItemUiGroups.Food);
+            await Seconds(0.8);
+            await Shot("top_02_card_food");
+            _root.Hud.HideCard();
+
+            // «Чего не хватает»: a price of wood (enough), stone and gold (not enough) under the pointer (01_town).
+            CostHighlight.Show(this, [new CostLine("wood", 25), new CostLine("stone", 400), new CostLine("gold", 60)]);
+            _root.Hud.Resources.RefreshNow();
+            await Frames(6);
+            await Shot("top_03_need");
+            CostHighlight.Clear(this);
+            _root.Hud.Resources.RefreshNow();
+
+            // A hub open: «Склад и торговля» lit, its pages beside the dock.
+            _root.Hubs.Open("storage");
+            _root.Hud.Dock.Refresh();
+            _root.Hud.Dock.Hover(Hub.People);
+            await Frames(6);
+            await Shot("top_04_hub_open");
+            _root.Hud.Dock.Hover(null);
+            _root.Hubs.CloseOpen();
+            _root.Hud.Dock.Refresh();
+
+            // The building card open on the right: the task ribbon steps left of it.
+            if (sim.World!.Buildings.Entities.Length > 0)
+            {
+                Core.Entities.EntityId building = sim.World.Buildings.Entities[0];
+                _root.Selection.Select(building);
+                await Frames(8);
+                await Shot("top_08_card_and_task");
+                _root.Selection.Clear();
+                await Frames(4);
+            }
+
+            // The three levels, a plain one repeated three times, bottom left.
             var toasts = _root.GetNode<ToastHost>("../Overlay/Root/Toasts");
             _host.ShowToast("ui.toast.saved");
             _host.ShowToast("ui.residents.toast.arrived");
@@ -38,9 +83,9 @@ public partial class UiShots
             _host.ShowToast("ui.residents.toast.food_shortage");
             _host.ShowToast("event.combat.hero_downed");
             await Frames(8);
-            await Shot("top_02_feed_levels");
+            await Shot("top_05_feed_levels");
 
-            // The herald's line (important) next to the feed.
+            // The herald's line (important) under the bar.
             if (_root.Director is { } director)
             {
                 director.Enabled = true;
@@ -48,7 +93,7 @@ public partial class UiShots
                 director.Herald.Clear();
                 director.Show(new Moment(MomentKind.CaravanSetOut, sim.Tick) { Faction = "human", AtTick = sim.Tick + (3 * sim.Calendar.TicksPerDay / Calendar.HoursPerDay) });
                 await Seconds(2.6);
-                await Shot("top_03_herald_and_feed");
+                await Shot("top_06_herald_and_feed");
                 director.Herald.Clear();
             }
 
@@ -58,17 +103,11 @@ public partial class UiShots
             _host.ShowToast("ui.residents.toast.arrived");
             toasts.RefreshFold();
             await Frames(6);
-            await Shot("top_04_window_folds_feed");
+            await Shot("top_07_window_folds_feed");
             storage.Close();
             toasts.RefreshFold();
             await Frames(6);
-
-            // The badges of the window buttons: the caravan's hours and the chief's «!».
-            _root.Hud.Buttons.SetCaravanHere(true, 11);
-            _root.Hud.Buttons.SetChief(3, true);
-            await Frames(6);
-            await Shot("top_05_button_badges");
-            GD.Print($"UI_SHOTS top: bar {_root.Hud.Bar.Size}, trends compact {_root.Hud.Resources.TrendsCompact}, feed folded {toasts.Folded}");
+            GD.Print($"UI_SHOTS top: bar {_root.Hud.Bar.Size}, trends compact {_root.Hud.Resources.TrendsCompact}, feed folded {toasts.Folded}, dock {_root.Hud.Dock.Size}");
         }
         catch (Exception e)
         {

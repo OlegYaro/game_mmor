@@ -11,7 +11,7 @@ namespace Game.Smoke;
 /// <summary>
 /// The interface roots (iteration 2, В1, ADR 0032): in the game scene with every information window, the build menu, the pause
 /// menu and the settings page open, and in the main menu on its layer, every visible control takes its theme from a
-/// <see cref="UiRoot"/> of its own canvas layer (no control sets another theme on the way), every layer that shows interface holds
+/// <see cref="UiRoot"/> of its own canvas layer (no control sets another theme on the way but the HUD's, <see cref="UiTheme.Hud"/>), every layer that shows interface holds
 /// only roots, each root covers its whole layer at its scale (size × scale = the canvas), and the windows lie inside their root.
 /// Layers without interface are named here with the reason. Returns null when everything passed, otherwise the reason.
 /// </summary>
@@ -104,8 +104,6 @@ public static class UiRootSmoke
         {
             ui.GetNode<ResidentsWindow>("ResidentsWindow"),
             ui.GetNode<StorageWindow>("StorageWindow"),
-            ui.GetNode<FactionsWindow>("FactionsWindow"),
-            ui.GetNode<TradeWindow>("TradeWindow"),
             ui.GetNode<HeroWindow>("HeroWindow"),
         };
         foreach (ToggleWindow window in windows)
@@ -116,9 +114,10 @@ public static class UiRootSmoke
                 return $"ui root: {window.Name} did not open";
             }
 
-            // The box the window takes from its root (ToggleWindow.FitToScreen: centred, below the HUD rows); the content of the
-            // older windows may still overflow it until they are rebuilt on KitWindow (waves 2–5).
-            Rect2 box = new((ui.Size / 2) + new Vector2(window.OffsetLeft, window.OffsetTop), window.CustomMinimumSize);
+            // The box the window takes from its root (ToggleWindow.FitToScreen: centred below the HUD rows, or a hub anchored right of the
+            // dock under the top bar, UI v2 wave 5).
+            Rect2 box = new(new Vector2(window.AnchorLeft * ui.Size.X, window.AnchorTop * ui.Size.Y) + new Vector2(window.OffsetLeft, window.OffsetTop),
+                window.CustomMinimumSize);
             if (box.Position.X < 0 || box.Position.Y < 0 || box.End.X > ui.Size.X + 0.5f || box.End.Y > ui.Size.Y + 0.5f)
             {
                 return $"ui root: {window.Name} at {box} is outside its root {ui.Size}";
@@ -204,7 +203,7 @@ public static class UiRootSmoke
                     return $"ui root: {control.GetPath()} is shown without a UiRoot above it";
                 }
 
-                if (control is not UiRoot && control.Theme is { } own && own != UiTheme.Shared)
+                if (control is not UiRoot && control.Theme is { } own && own != UiTheme.Shared && own != UiTheme.Hud)
                 {
                     return $"ui root: {control.GetPath()} sets a theme of its own";
                 }

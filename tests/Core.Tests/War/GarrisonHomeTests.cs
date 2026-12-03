@@ -82,6 +82,47 @@ public sealed class GarrisonHomeTests
         Assert.Equal((1, 0), (JobBoard.GarrisonCount(sim, barracks), JobBoard.GarrisonCount(sim, stable)));
     }
 
+    // Critic, stream 7-F: the stable holds a garrison and has no defence, but nothing is recruited into it (no weapon for a rider);
+    // the squad window must never pick it, whatever the order of the buildings.
+    [Fact]
+    [Trait("Req", "FR-NPC-09")]
+    [Trait("Req", "FR-WAR-12")]
+    public void TheStableIsNoRecruitBarracksAndTheSquadWindowSkipsItEvenFirstInOrder()
+    {
+        (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement();
+        Residents.ResidentTestWorld.StoreFood(sim, storage, 400);
+        (int x, int y) = SiegeTestWorld.FlatArea(sim, 12, 4);
+        EntityId stable = SiegeTestWorld.Fort(sim, "stable", x + 1, y + 1);
+        EntityId barracks = SiegeTestWorld.Fort(sim, "barracks", x + 5, y + 1);
+        EntityId tower = SiegeTestWorld.Fort(sim, "tower", x + 9, y + 1);
+
+        Assert.True(JobBoard.IsRecruitBarracks(sim, barracks));
+        Assert.False(JobBoard.IsRecruitBarracks(sim, stable));
+        Assert.False(JobBoard.IsRecruitBarracks(sim, tower));
+        Assert.Equal(barracks, SquadRecruit.RecruitBarracks(sim));
+
+        // The barracks full: still the barracks (the stable has free places but takes no recruits).
+        Arm(sim, 6);
+        for (int i = 0; i < 6; i++)
+        {
+            Recruit(sim, barracks, "guard");
+        }
+
+        Assert.Equal(0, SquadRecruit.FreePlaces(sim, barracks));
+        Assert.True(SquadRecruit.FreePlaces(sim, stable) > 0);
+        Assert.Equal(barracks, SquadRecruit.RecruitBarracks(sim));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-NPC-09")]
+    public void NoRecruitBarracksWithOnlyAStable()
+    {
+        (Simulation sim, _) = JobTestWorld.NewSettlement();
+        (int x, int y) = SiegeTestWorld.FlatArea(sim, 6, 4);
+        SiegeTestWorld.Fort(sim, "stable", x + 1, y + 1);
+        Assert.Equal(EntityId.None, SquadRecruit.RecruitBarracks(sim));
+    }
+
     [Fact]
     [Trait("Req", "FR-NPC-09")]
     public void ARecruitWithoutAResidentIsRefusedNotThrown()

@@ -169,9 +169,9 @@ public partial class UiShots
     {
         var layer = new CanvasLayer { Layer = 95 };
         var settings = new SettingsPanel();
-        CenterContainer page = UiKit.CenteredPanel(settings);
         AddChild(layer);
-        Ui.Kit.UiRoot.Attach(layer).AddChild(page);
+        Ui.Kit.UiRoot.Attach(layer).AddChild(settings);
+        settings.ShowTab(1);
         await Frames(4);
         await Shot("cinema_10_settings");
         layer.QueueFree();

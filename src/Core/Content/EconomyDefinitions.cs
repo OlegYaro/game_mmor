@@ -235,6 +235,15 @@ public sealed record RoadsBalanceDef(
 /// <param name="MaxOwedSaplings">Most saplings a resident owes at once; trees felled beyond that are not replanted.</param>
 /// <param name="PlantRadius">Radius in tiles (Chebyshev) around the last tree the resident felled where its sapling may go.</param>
 /// <param name="PlantMinTreeDistance">Least Chebyshev distance from a sapling to any other tree, sapling or tile reserved for one.</param>
+/// <param name="PlantEdgeTrees">
+/// Step 1 of the concept rework (A1-17): a sapling goes only to the forest's edge, a tile with at least this many trees within
+/// <paramref name="PlantEdgeRadius"/>; 0: anywhere.
+/// </param>
+/// <param name="PlantEdgeRadius">Radius in tiles (Chebyshev) in which <paramref name="PlantEdgeTrees"/> are counted.</param>
+/// <param name="PlantBuildingDistance">
+/// Step 1 of the concept rework (A1-17): least Chebyshev distance from a sapling to any building's footprint, so the land the
+/// settlement cleared does not grow over again; 0: only the eight tiles around a building stay free.
+/// </param>
 public sealed record RegrowthBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 1000)] [property: Description("Days a stump stands after its tree was felled; then it disappears (provisional).")] int StumpDays,
@@ -243,7 +252,10 @@ public sealed record RegrowthBalanceDef(
     [property: Range(1, 100)] [property: Description("Every this many trees a resident fells, it owes one sapling (provisional).")] int TreesPerSapling,
     [property: Range(1, 100)] [property: Description("Most saplings a resident owes at once (provisional).")] int MaxOwedSaplings,
     [property: Range(1, 32)] [property: Description("Radius in tiles around the last felled tree where its sapling may go (provisional).")] int PlantRadius,
-    [property: Range(1, 8)] [property: Description("Least Chebyshev distance from a sapling to another tree or sapling (provisional).")] int PlantMinTreeDistance) : IContentDef
+    [property: Range(1, 8)] [property: Description("Least Chebyshev distance from a sapling to another tree or sapling (provisional).")] int PlantMinTreeDistance,
+    [property: Range(0, 100)] [property: Description("A sapling goes only to the forest's edge: at least this many trees within plantEdgeRadius; 0 anywhere (provisional).")] int PlantEdgeTrees = 0,
+    [property: Range(1, 8)] [property: Description("Radius in tiles where plantEdgeTrees are counted (provisional).")] int PlantEdgeRadius = 3,
+    [property: Range(0, 64)] [property: Description("Least distance in tiles from a sapling to any building, so cleared land stays clear; 0 only the tiles around a building (provisional).")] int PlantBuildingDistance = 0) : IContentDef
 {
     /// <summary>The most felled trees a saved job may count (the bound of <see cref="MaxFelledTrees"/> the data may give).</summary>
     public const int MaxSavedFelledTrees = 1000;

@@ -1,17 +1,20 @@
 using System.Globalization;
+using Game.Menu;
 using Game.Sim;
 using Game.Sound;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
 
 /// <summary>
-/// The «Титры» page of the main menu (ADR 0017): every work the game ships that is not its own code, from
-/// <c>data/audio/credits.json</c> (title, author, license, source), then the engine's license text as Godot reports it. A
-/// CC BY work must be named here; the check of the data file refuses one without an author, a source and a license text.
-/// Raises <see cref="BackPressed"/>.
+/// The window «Титры» (UI v2 wave 7, FINAL-SPEC §5.9 screen 15; ADR 0017): a roll that scrolls on its own (the wheel or a drag takes
+/// it over) — the game, then every work it ships that is not its own code from <c>data/audio/credits.json</c> by kind (sounds, the
+/// engine, the fonts), each with its author and its license in a pill, then «Спасибо, что играете.» «Лицензия движка Godot» shows the
+/// engine's license text as Godot reports it. A CC BY work must be named here; the check of the data file refuses one without an
+/// author, a source and a license text. Raises <see cref="BackPressed"/>.
 /// </summary>
-public partial class CreditsPanel : VBoxContainer
+public partial class CreditsPanel : MenuWindow
 {
     /// <summary>Key of the page title.</summary>
     public const string TitleKey = "ui.credits.title";
@@ -28,31 +31,84 @@ public partial class CreditsPanel : VBoxContainer
     /// <summary>Key of the heading of the engine's license text.</summary>
     public const string EngineLicenseKey = "ui.credits.engine_license";
 
-    private const float ListHeight = 520;
+    // The sections of the roll in their order, by the kind of a credit (an unknown kind goes last, under its own name).
+    private static readonly string[] _kinds = ["sounds", "music", "engine", "font"];
 
-    private VBoxContainer _list = null!;
+    // Layout pixels a second the roll moves on its own (FINAL-SPEC §7: linear).
+    private const float RollSpeed = 24f;
 
-    /// <summary>The player pressed Back.</summary>
+    // Seconds the roll waits at its top and its end, and after the player scrolled.
+    private const float RollPause = 3f;
+
+    private readonly VBoxContainer _list;
+    private readonly Label _license;
+    private readonly MenuItemButton _licenseButton;
+    private float _offset;
+    private float _wait = RollPause;
+
+    /// <summary>The window, filled from the data.</summary>
+    public CreditsPanel()
+        : base("CreditsWindow", Tok.Menu.Credits, Tok.Menu.SettingsHeight, "win_chronicle", TitleKey)
+    {
+        CloseRequested += () => BackPressed?.Invoke();
+        _list = new VBoxContainer { Name = "Roll", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = UiTheme.LooseColumn };
+        Body.AddChild(_list);
+        _license = UiTheme.Label(string.Empty, UiTheme.Small);
+        _license.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _license.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _license.Visible = false;
+        Body.AddChild(_license);
+        Foot.AddChild(MenuKit.Fill());
+        var back = new MenuItemButton("CreditsBack", ButtonKind.Secondary, "ui.menu.back", key: "Esc");
+        back.Pressed += () => BackPressed?.Invoke();
+        Foot.AddChild(back);
+        _licenseButton = new MenuItemButton("CreditsLicense", ButtonKind.Secondary, EngineLicenseKey);
+        _licenseButton.Pressed += ToggleLicense;
+        Foot.AddChild(_licenseButton);
+        Foot.AddChild(MenuKit.Fill());
+        Scroll!.GuiInput += OnScrollInput;
+    }
+
+    /// <summary>The player pressed Back (or the cross, or Esc).</summary>
     public event Action? BackPressed;
 
     /// <summary>Lines shown for the credited works (smoke tests).</summary>
     public int EntryCount { get; private set; }
 
-    public override void _Ready()
+    /// <summary>True while the engine's license text is shown instead of the roll.</summary>
+    public bool ShowsLicense => _license.Visible;
+
+    public override void _Ready() => Refresh();
+
+    public override void _Process(double delta)
     {
-        CustomMinimumSize = new Vector2(UiKit.ColumnWidth * 1.4f, 0);
-        AddThemeConstantOverride("separation", 12);
-        AddChild(UiKit.Label(TitleKey, 28, HorizontalAlignment.Center));
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, ListHeight), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _list = UiKit.Column(14);
-        _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        scroll.AddChild(_list);
-        AddChild(scroll);
-        AddChild(UiKit.Button("ui.menu.back", () => BackPressed?.Invoke()));
-        Refresh();
+        base._Process(delta);
+        if (!IsVisibleInTree() || ShowsLicense || Scroll is not { } scroll)
+        {
+            return;
+        }
+
+        if (_wait > 0)
+        {
+            _wait -= (float)delta;
+            return;
+        }
+
+        float end = Math.Max(0, _list.Size.Y - scroll.Size.Y);
+        _offset += RollSpeed * (float)delta;
+        if (_offset >= end)
+        {
+            _offset = end;
+            _wait = RollPause;
+            scroll.ScrollVertical = (int)_offset;
+            _offset = -1;
+            return;
+        }
+
+        scroll.ScrollVertical = (int)Math.Max(0, _offset);
     }
 
-    /// <summary>Fills the list (call when the page is opened: the language may have changed).</summary>
+    /// <summary>Fills the roll (call when the window is opened: the language may have changed) and starts it from the top.</summary>
     public void Refresh()
     {
         foreach (Node child in _list.GetChildren())
@@ -62,25 +118,47 @@ public partial class CreditsPanel : VBoxContainer
         }
 
         EntryCount = 0;
+        _offset = 0;
+        _wait = RollPause;
+        if (Scroll is { } scroll)
+        {
+            scroll.ScrollVertical = 0;
+        }
+
+        _list.AddChild(Section("ui.credits.section.game"));
+        _list.AddChild(Item(Tr("ui.menu.game_title"), Tr("ui.credits.game_author"), null));
         CreditsFile? credits = AudioRoot.Instance?.Bank.Config?.Credits ?? ReadCredits();
         if (credits is null)
         {
-            _list.AddChild(Wrapped(Tr(MissingKey), small: false));
+            _list.AddChild(Centered(Tr(MissingKey), UiTheme.Muted));
         }
         else
         {
-            foreach (CreditEntry entry in credits.Entries)
+            IEnumerable<string> kinds = _kinds.Concat(credits.Entries.Select(e => e.Kind).Where(k => !_kinds.Contains(k)).Distinct());
+            foreach (string kind in kinds)
             {
-                string text = $"{Tr(entry.Title)} — {Tr(entry.Author)}\n"
-                    + string.Format(CultureInfo.InvariantCulture, Tr(LicenseKey), entry.License == "own" ? Tr("ui.credits.license_own") : entry.License) + "\n"
-                    + string.Format(CultureInfo.InvariantCulture, Tr(SourceKey), entry.Source);
-                _list.AddChild(Wrapped(text, small: false));
-                EntryCount++;
+                CreditEntry[] entries = [.. credits.Entries.Where(e => e.Kind == kind)];
+                if (entries.Length == 0)
+                {
+                    continue;
+                }
+
+                _list.AddChild(Section("ui.credits.section." + kind));
+                foreach (CreditEntry entry in entries)
+                {
+                    string license = entry.License == "own" ? Tr("ui.credits.license_own") : entry.License;
+                    VBoxContainer item = Item(Tr(entry.Title), Tr(entry.Author), license);
+                    item.TooltipText = string.Format(CultureInfo.InvariantCulture, Tr(SourceKey), entry.Source);
+                    _list.AddChild(item);
+                    EntryCount++;
+                }
             }
         }
 
-        _list.AddChild(UiKit.Label(EngineLicenseKey, 22));
-        _list.AddChild(Wrapped(Engine.GetLicenseText(), small: true));
+        _list.AddChild(MenuKit.Gap(0, Tok.SpaceXl));
+        Label thanks = Centered(Tr("ui.credits.thanks"), UiTheme.Title);
+        _list.AddChild(thanks);
+        _license.Text = Engine.GetLicenseText();
     }
 
     // A credits file read straight from the data when the audio autoload is not running (it is in the game).
@@ -99,20 +177,62 @@ public partial class CreditsPanel : VBoxContainer
         }
     }
 
-    private static Label Wrapped(string text, bool small)
+    private static HBoxContainer Section(string key)
     {
-        var label = new Label
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+        Label label = UiTheme.Label(key, UiTheme.CapsLabel, HorizontalAlignment.Center);
+        label.Uppercase = true;
+        row.AddChild(label);
+        return row;
+    }
+
+    private static Label Centered(string text, string variation)
+    {
+        Label label = UiTheme.Label(text, variation, HorizontalAlignment.Center);
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        label.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        return label;
+    }
+
+    // One credited work: its title, its author and its license in a pill.
+    private static VBoxContainer Item(string title, string author, string? license)
+    {
+        var item = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass, ThemeTypeVariation = UiTheme.TightColumn };
+        Label name = Centered(title, UiTheme.Strong);
+        item.AddChild(name);
+        item.AddChild(Centered(author, UiTheme.Muted));
+        if (license is not null)
         {
-            Text = text,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            AutoTranslateMode = AutoTranslateModeEnum.Disabled,
-        };
-        if (small)
-        {
-            label.ThemeTypeVariation = UiTheme.Small;
+            var pill = new Badge("License", BadgeKind.Count, license);
+            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+            row.AddChild(pill);
+            item.AddChild(MenuKit.Gap(0, Tok.SpaceXs));
+            item.AddChild(row);
         }
 
-        return label;
+        return item;
+    }
+
+    private void ToggleLicense()
+    {
+        bool show = !_license.Visible;
+        _license.Visible = show;
+        _list.Visible = !show;
+        _licenseButton.Title = show ? "ui.credits.roll" : EngineLicenseKey;
+        if (Scroll is { } scroll)
+        {
+            scroll.ScrollVertical = 0;
+        }
+    }
+
+    // The player took the roll over: it waits, then goes on from where the player left it.
+    private void OnScrollInput(InputEvent @event)
+    {
+        if (@event is InputEventMouseButton or InputEventPanGesture && Scroll is { } scroll)
+        {
+            _wait = RollPause;
+            _offset = scroll.ScrollVertical;
+        }
     }
 }

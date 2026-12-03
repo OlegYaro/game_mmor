@@ -26,6 +26,11 @@ namespace Core.Content;
 /// True: laborers help on the food fields while the food is below its hold (К12). False keeps every field to its farmers, as
 /// the owner decided on 27.10.2026 ("поля обрабатывают только фермеры"); open question AL2.
 /// </param>
+/// <param name="WorkshopMinLaborers">
+/// Step 1 of the concept rework (A1-05, 02.12.2026): a finished workshop of the player that would work but has nobody takes a
+/// free laborer by itself (<see cref="Jobs.JobBoard"/>), while that leaves at least this many free laborers. -1: workshops never
+/// take anybody by themselves ("+" only).
+/// </param>
 public sealed record LaborBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression(ContentId.Pattern)] [property: Description("Profession of the laborers' pool: an ordinary profession without job types of its own.")] string LaborerProfession,
@@ -35,7 +40,8 @@ public sealed record LaborBalanceDef(
     [property: Range(1, 16)] [property: Description("Laborers that may help at one construction site at once (provisional).")] int BuildHelpersPerSite,
     [property: Range(1, 100000)] [property: Description("Work ticks at base speed of one helper's action at a construction site (provisional).")] int BuildActionTicks,
     [property: Range(1, 100000)] [property: Description("Construction ticks one finished helper's action takes off the site, in thousandths of buildActionTicks (provisional).")] int BuildHelpPermille,
-    [property: Description("Laborers help on the food fields while the food is below its hold (false: fields are the farmers' only).")] bool FieldHelp) : IContentDef
+    [property: Description("Laborers help on the food fields while the food is below its hold (false: fields are the farmers' only).")] bool FieldHelp,
+    [property: Range(-1, 1000)] [property: Description("A workshop that would work but has nobody takes a free laborer by itself while that leaves at least this many free laborers; -1: never, only '+' (provisional).")] int WorkshopMinLaborers = -1) : IContentDef
 {
     /// <summary>A stock limit that never stops anybody ("no limit").</summary>
     public const int Unlimited = -1;
@@ -68,6 +74,11 @@ public sealed record LaborBalanceDef(
             if (Wants[i].Default == AutoWant && Wants[i].PerResidents == 0)
             {
                 yield return ($"wants[{i}].default", "An automatic default want (-1) needs perResidents.");
+            }
+
+            if (Wants[i].MinLaborers > 0 && Wants[i].PerResidents == 0)
+            {
+                yield return ($"wants[{i}].minLaborers", "minLaborers bounds an automatic want only; it needs perResidents.");
             }
         }
 
@@ -152,11 +163,18 @@ public sealed record LaborBalanceDef(
 /// residents, rounded up; 0 for none. The player sees it in the residents window and may set a number instead (or go back to
 /// the automatic one); while it is automatic it is a floor, so a resident the player put into the trade by hand stays.
 /// </param>
+/// <param name="MinLaborers">
+/// Step 1 of the concept rework (P0-01, 02.12.2026): while the want is automatic, the trade never takes a free laborer that
+/// would leave fewer than this many free laborers, and a newcomer joins the laborers instead while they are fewer; so the
+/// automatic wants, rounded up and half as large again while their stock is short, never take the last hands of a small camp
+/// off its construction sites. 0: no floor. A number the player sets is obeyed as it is.
+/// </param>
 public sealed record WantDef(
     [property: RegularExpression(ContentId.Pattern)] string Profession,
     [property: RegularExpression("^([a-z][a-z0-9_]*)?$")] [property: Description("Stock limit id of what the trade brings in, or empty.")] string Limit,
     [property: Range(-1, 1000)] [property: Description("The want of a new game, -1 for the automatic one of perResidents (provisional).")] int Default,
-    [property: Range(0, 1000)] [property: Description("Automatic want: one of the trade per this many residents, rounded up; 0 for none (provisional).")] int PerResidents);
+    [property: Range(0, 1000)] [property: Description("Automatic want: one of the trade per this many residents, rounded up; 0 for none (provisional).")] int PerResidents,
+    [property: Range(0, 1000)] [property: Description("While the want is automatic: free laborers the trade always leaves to the construction sites; 0 for none (provisional).")] int MinLaborers = 0);
 
 /// <summary>A stock limit "hold N" (wave 1b, ECO-003, CTRL-006): gathering of its items stops while the stock reaches the hold.</summary>
 /// <param name="Id">Stable id (saved).</param>

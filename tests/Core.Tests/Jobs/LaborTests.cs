@@ -62,7 +62,7 @@ public sealed class LaborTests
         int[] before = [.. sim.World.Wants];
         Want(sim, "guard", 1);
         Want(sim, "farmer", -2);
-        Want(sim, "lumberjack", -1); // no automatic want for lumberjacks
+        Want(sim, "miner", -1); // no automatic want for miners
         Want(sim, "farmer", sim.Content.Labor.MaxWant + 1);
         Assert.Equal(before, sim.World.Wants);
     }
@@ -275,6 +275,135 @@ public sealed class LaborTests
         Want(sim, "farmer", LaborBalanceDef.AutoWant);
         sim.Step();
         Assert.Equal(shortWant, laborers.Count(r => ProfessionOf(sim, r) == "farmer"));
+    }
+
+    /// <summary>
+    /// Step 1 of the concept rework (A1-01, CUT-02, P0-01): a new game fells and quarries by itself — the lumberjacks' and the
+    /// stonemasons' wants are automatic (iteration 2 had 0: nobody but the hero brought wood in for 13 days). The automatic wants
+    /// round up and grow by half while their stock is short, so without a bound a camp of four would put everybody into a trade:
+    /// they never take the last <see cref="WantDef.MinLaborers"/> free laborers, the trades without a floor (food) go first, and
+    /// a newcomer fills the laborers first. A number the player sets is obeyed as it is.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-NPC-06")]
+    [Trait("Req", "FR-ECO-10")]
+    public void LumberjacksAndStonemasonsComeByThemselvesButLeaveTheLaborersToTheSites()
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+        LaborBalanceDef labor = sim.Content.Labor;
+        int lumberjack = labor.WantIndexOf("lumberjack");
+        int stonemason = labor.WantIndexOf("stonemason");
+        Assert.Equal(LaborBalanceDef.AutoWant, Wants.DefaultWants(sim.Content)[lumberjack]);
+        Assert.Equal(LaborBalanceDef.AutoWant, Wants.DefaultWants(sim.Content)[stonemason]);
+        int floor = labor.Wants[lumberjack].MinLaborers;
+        Assert.True(floor >= 2, "a camp keeps at least two laborers for its sites");
+        Assert.Equal(floor, labor.Wants[stonemason].MinLaborers);
+        Assert.Equal(0, labor.Wants[labor.WantIndexOf("farmer")].MinLaborers);
+        foreach (string trade in new[] { "farmer", "lumberjack", "stonemason" })
+        {
+            Want(sim, trade, LaborBalanceDef.AutoWant);
+        }
+
+        // Four residents, an empty storage: every automatic want is short and asks for more than one, yet two laborers stay.
+        EntityId[] residents = [.. Enumerable.Range(0, 4).Select(_ => Spawn(sim, Laborer))];
+        sim.Step();
+        Assert.True(Wants.WantOf(sim, lumberjack) + Wants.WantOf(sim, stonemason) + Wants.WantOf(sim, labor.WantIndexOf("farmer")) > residents.Length);
+        Assert.Equal(floor, residents.Count(r => ProfessionOf(sim, r) == Laborer));
+        Assert.Equal(residents.Length - floor, residents.Count(r => ProfessionOf(sim, r) == "farmer")); // food first
+        Assert.Equal(floor, Wants.FreeLaborers(sim, sim.World!));
+
+        // A newcomer takes the short trade the floor kept empty: the laborers are at the floor, the food trade is not short.
+        Assert.Equal("lumberjack", sim.Content.Get(Wants.ProfessionForNewcomer(sim)).Id);
+        EntityId fifth = Spawn(sim, string.Empty);
+        Assert.Equal("lumberjack", ProfessionOf(sim, fifth));
+
+        // The fifth mouth makes one farmer more (food goes first, it has no floor); below the floor a newcomer joins the laborers.
+        Assert.Equal(residents.Length - floor + 1, residents.Count(r => ProfessionOf(sim, r) == "farmer"));
+        Assert.Equal(floor - 1, Wants.FreeLaborers(sim, sim.World!));
+        Assert.Equal(Laborer, sim.Content.Get(Wants.ProfessionForNewcomer(sim)).Id);
+        EntityId sixth = Spawn(sim, string.Empty);
+        Assert.Equal(Laborer, ProfessionOf(sim, sixth));
+        Assert.Equal(floor, Wants.FreeLaborers(sim, sim.World!));
+
+        // Wood above half its hold: the lumberjacks' want is one per perResidents again.
+        Fill(sim, storage, "wood", sim.Content.Labor.StockLimits[labor.LimitIndexOf("wood")].Hold);
+        int per = labor.Wants[lumberjack].PerResidents;
+        Assert.Equal((residents.Length + 2 + per - 1) / per, Wants.WantOf(sim, lumberjack));
+
+        // A number the player sets is obeyed past the floor.
+        (Simulation manual, _) = NewSettlement();
+        EntityId[] hands = [.. Enumerable.Range(0, 3).Select(_ => Spawn(manual, Laborer))];
+        Want(manual, "lumberjack", hands.Length);
+        Assert.All(hands, r => Assert.Equal("lumberjack", ProfessionOf(manual, r)));
+        Assert.Equal(0, Wants.FreeLaborers(manual, manual.World!));
+    }
+
+    /// <summary>
+    /// Step 1 of the concept rework (A1-05, CUT-03, UX-11): a finished workshop that would work but has nobody takes a free
+    /// laborer by itself — it becomes a craftsman of its crew, the event says so — while at least
+    /// <see cref="LaborBalanceDef.WorkshopMinLaborers"/> laborers stay free. A workshop without its inputs, one at its keep and
+    /// one a free craftsman can walk to take nobody; "+" still picks by hand.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-NPC-06")]
+    [Trait("Req", "FR-ECO-02")]
+    public void AWorkshopTakesAFreeLaborerByItselfWhileTheSitesKeepTheirHands()
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+        sim.Enqueue(new SetStockLimitCommand("food", 0));
+        sim.Step();
+        int floor = sim.Content.Labor.WorkshopMinLaborers;
+        Assert.True(floor >= 2);
+        EntityId sawmill = Build(sim, "sawmill");
+        EntityId[] laborers = [.. Enumerable.Range(0, floor + 1).Select(_ => Spawn(sim, Laborer))];
+
+        // No wood: the sawmill waits for its input and takes nobody.
+        sim.Step(5);
+        Assert.Empty(WorkCrews.Of(sim.World!, sawmill));
+        Assert.Equal(BuildingStatusKind.WaitsForInput, BuildingStatuses.Of(sim, sawmill).Kind);
+
+        // Wood: one laborer becomes its craftsman; the others stay for the sites.
+        Fill(sim, storage, "wood", 40);
+        sim.Step();
+        EntityId craftsman = Assert.Single(WorkCrews.Of(sim.World!, sawmill));
+        Assert.Equal("craftsman", ProfessionOf(sim, craftsman));
+        Assert.Equal(floor, laborers.Count(r => ProfessionOf(sim, r) == Laborer));
+        Assert.Contains(sim.World!.ResidentEvents, e => e.Kind == ResidentEventKind.ProfessionChanged && e.Change == ProfessionChange.Staffed);
+        Assert.DoesNotContain(sim.World.BuildingEvents, e => e.Building == sawmill && e.Command == AssignWorkerCommand.KindName);
+
+        // A second workshop with its input finds only the floor of laborers: it waits; one laborer more and it takes it.
+        EntityId stonecutter = Build(sim, "stonecutter");
+        Fill(sim, storage, "stone", 40);
+        sim.Step(5);
+        Assert.Empty(WorkCrews.Of(sim.World, stonecutter));
+        Assert.Equal(BuildingStatusKind.NoWorkers, BuildingStatuses.Of(sim, stonecutter).Kind);
+        Spawn(sim, Laborer);
+        sim.Step();
+        EntityId cutter = Assert.Single(WorkCrews.Of(sim.World, stonecutter));
+        Assert.Equal("craftsman", ProfessionOf(sim, cutter));
+        Assert.Equal(floor, Wants.FreeLaborers(sim, sim.World));
+
+        // With its keep reached the stonecutter takes nobody: "−" sends its craftsman back to the laborers for good.
+        Send(sim, new SetWorkshopKeepCommand(stonecutter, 1));
+        Fill(sim, storage, "stone_block", 1);
+        Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(stonecutter, -1)).Result);
+        sim.Step(5);
+        Assert.Empty(WorkCrews.Of(sim.World, stonecutter));
+        Assert.Equal(Laborer, ProfessionOf(sim, cutter));
+
+        // A free craftsman walks to a workshop with work by itself: no laborer is made one.
+        EntityId free = Spawn(sim, "craftsman");
+        Send(sim, new SetWorkshopKeepCommand(stonecutter, 50));
+        sim.Step(5);
+        Assert.Empty(WorkCrews.Of(sim.World, stonecutter));
+        Assert.Equal(floor + 1, Wants.FreeLaborers(sim, sim.World));
+        Assert.Equal("craftsman", ProfessionOf(sim, free));
+    }
+
+    private static void Send(Simulation sim, ISimCommand command)
+    {
+        sim.Enqueue(command);
+        sim.Step();
     }
 
     private static ContentCatalog WithLabor(Func<string, string> edit)

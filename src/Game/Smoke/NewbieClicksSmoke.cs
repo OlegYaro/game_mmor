@@ -40,11 +40,12 @@ public static class NewbieClicksSmoke
     /// <summary>The goal of «Купить 30 дерева» (04 §C4 п. 9).</summary>
     public const int BuyGoal = 3;
 
-    // П. 9: «Купить 30 дерева»: the Trade button of the toolbar, the wood's row, «Купить ×30» (the 30 is typed into the stepper: a keystroke, no click).
+    // П. 9: «Купить 30 дерева»: the Trade button of the toolbar, the wood's row (when not selected already), a click into the stepper's field
+    // where 30 is typed, «Купить». Every click is counted.
     private static string? Trade(SimulationHost host, GameRoot root)
     {
         CoreSimulation sim = host.Simulation;
-        var trade = root.GetNode<TradeWindow>("Ui/Root/TradeWindow");
+        TradePane trade = root.GetNode<StorageWindow>("Ui/Root/StorageWindow").Trade;
         if (PacifyScenario.BuildTown(host) is { } town)
         {
             return "clicks: " + town;
@@ -55,28 +56,41 @@ public static class NewbieClicksSmoke
             return "clicks: no wood item";
         }
 
-        int clicks = 0;
-        Press(root.Hud.Buttons.TradeButton, ref clicks);
+        // The caravan stands at the storage (its badge on «Склад и торговля»), then one press on the hub opens its trade (UI v2 wave 3).
         trade._Process(0); // the window starts reading the trade events here
         BuildingUiSmoke.Give(host, "gold", 500);
         host.Send(new DevCaravanCommand());
         sim.Step(2);
         trade._Process(0);
-        trade.Refresh();
         root.CaravanLayer?.Sync();
         root._Process(0);
+        int clicks = 0;
+        Press(root.Hud.Dock.StockButton, ref clicks);
+        trade.Refresh();
         int gold =Core.Trade.TradeRules.GoldOf(sim);
         int before = Core.Buildings.Construction.CountAvailable(sim, wood);
         trade.Refresh();
         if (!trade.IsOpen || trade.ShowsNoCaravan)
         {
-            return $"clicks: the Trade button opened no window with the caravan (open {trade.IsOpen})";
+            return $"clicks: «Склад и торговля» opened no trade with the caravan (open {trade.IsOpen})";
         }
 
-        clicks++; // the click on the wood's row
-        trade.Pick("wood");
-        trade.ChooseQuantity(30);
+        // The window selects its first row by itself: a click on the wood's row only when wood is not the one shown selected.
+        if (trade.ChosenItem != "wood")
+        {
+            clicks++;
+            trade.Pick("wood");
+        }
+
+        // The quantity is typed into the stepper (there is no ×30 preset): the click into its field counts, the keystrokes do not.
+        clicks++;
+        trade.AmountStepper.Type("30");
         trade.Refresh();
+        if (trade.Quantity != 30)
+        {
+            return $"clicks: the typed quantity is {trade.Quantity}, not 30";
+        }
+
         if (trade.BuyButton("wood") is not { Disabled: false } buy)
         {
             return $"clicks: «Купить ×30» is shut ('{trade.BuyButton("wood")?.Reason}')";

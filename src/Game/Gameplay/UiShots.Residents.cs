@@ -38,18 +38,15 @@ public partial class UiShots
 
             var window = _root.GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
             window.Open();
-            window.ShowTab(ResidentsWindow.TabPeople);
             await Shot("w5a_01_residents_people");
             ReportScroll(window, "people");
 
-            window.ShowTab(ResidentsWindow.TabTrades);
-            await Shot("w5a_02_residents_trades");
-            ReportScroll(window, "trades");
-
-            window.ShowTab(ResidentsWindow.TabPeople);
-            window.SetFineTuning(true);
-            await Shot("w5a_03_residents_fine");
-            window.SetFineTuning(false);
+            window.PressPreset(WorkPreset.Food);
+            sim.Step();
+            window.Refresh();
+            await Shot("w5a_02_residents_preset_food");
+            window.PressPreset(WorkPreset.Food);
+            sim.Step();
             window.ShowFilter(ResidentsWindow.FilterHomeless);
             await Shot("w5a_04_residents_homeless");
             window.ShowFilter(ResidentsWindow.FilterAll);
@@ -64,15 +61,15 @@ public partial class UiShots
                 var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
                 await Frames(2);
                 inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
+                await Seconds(0.3);
                 await Shot("w5a_05_worker_picker");
-                if (inspector.Picker.Visible && inspector.Picker.Candidates.Count > 0)
+                if (_root.Assignments is { IsOpen: true } panel && panel.BestResident != Core.Entities.EntityId.None)
                 {
-                    inspector.Picker.Pick(0);
+                    panel.PlaceBest();
+                    await Frames(2);
                     await Shot("w5a_06_worker_question");
-                    if (inspector.Picker.LastQuestion is { } question)
-                    {
-                        question.Hide();
-                    }
+                    panel.Question.Close();
+                    panel.Close();
                 }
 
                 _root.Selection.Clear();

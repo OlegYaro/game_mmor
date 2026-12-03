@@ -58,6 +58,7 @@
     <!-- The Godot-free logic of the goals panel, the storage alerts and the key rules (wave 1a); the goals data type comes with SchemaGen. -->
     <Compile Include="../../src/Game/Goals/GoalBoard.cs" Link="Goals/GoalBoard.cs" />
     <Compile Include="../../src/Game/Goals/StorageAlerts.cs" Link="Goals/StorageAlerts.cs" />
+    <Compile Include="../../src/Game/Goals/GrowthSheet.cs" Link="Goals/GrowthSheet.cs" />
     <Compile Include="../../src/Game/Gameplay/InputRules.cs" Link="Gameplay/InputRules.cs" />
     <!-- The Godot-free logic of the battle mode's squads (iteration 2, Б22 part 2). -->
     <Compile Include="../../src/Game/Battle/BattleOrders.cs" Link="Battle/BattleOrders.cs" />
@@ -66,5 +67,12 @@
     <Compile Include="../../src/Game/Battle/EngineReadouts.cs" Link="Battle/EngineReadouts.cs" />
     <Compile Include="../../src/Game/World/WallDamage.cs" Link="World/WallDamage.cs" />
     <Compile Include="../../src/Game/World/CampSigns.cs" Link="World/CampSigns.cs" />
+    <!-- The Godot-free presets of the hub «Люди» that replaced the matrix of priorities (UI v2 wave 5, RES-03 removed). -->
+    <Compile Include="../../src/Game/Ui/WorkPresets.cs" Link="Ui/WorkPresets.cs" />
+    <!-- The Godot-free geometry of the rings at the cursor and the orders of the ring of orders (UI v2 wave 6). -->
+    <Compile Include="../../src/Game/Ui/RingMath.cs" Link="Ui/RingMath.cs" />
+    <Compile Include="../../src/Game/Battle/RingOrders.cs" Link="Battle/RingOrders.cs" />
+    <!-- The Godot-free test of which resident plates are drawn (night check 01.12.2026: plates far off the screen broke the triangulation). -->
+    <Compile Include="../../src/Game/Ui/PlateMath.cs" Link="Ui/PlateMath.cs" />
   </ItemGroup>
 </Project>

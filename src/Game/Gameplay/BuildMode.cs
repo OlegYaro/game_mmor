@@ -14,9 +14,10 @@ namespace Game.Gameplay;
 /// The build mode and the building selection on the map (FR-BUILD-01, FR-BUILD-13). While a building is chosen the cursor shows
 /// its footprint (green when <see cref="Construction.CheckPlacement"/> accepts the tile, red with a reason otherwise); the left
 /// button sends <see cref="PlaceBuildingCommand"/> (or <see cref="MoveBuildingCommand"/> when moving), the right button and Esc
-/// leave; Esc, the right button and B are the ways out. A placement does not end the mode (ADR 0010, «Стены: автосоединение и
-/// непрерывная стройка»): the next building of the same type can follow at once; only the settlement center and a move end it.
-/// Walls, gates and towers are dragged out along a line. Outside the mode a left click on a building selects it (<see cref="BuildingSelection"/>), a click on empty ground
+/// leave; Esc, the right button and B are the ways out. <see cref="Confirm"/> does not end the mode (ADR 0010, «Стены: автосоединение
+/// и непрерывная стройка»); since UI v2 wave 6 (CONTROLS §4.5 A) a click places one building and leaves the mode unless Shift is held
+/// («Shift ещё одну»); the settlement center and a move always end it. Walls, gates and towers are dragged out along a line (the line is
+/// the repeat). The plate at the cursor (<see cref="GhostPlate"/>) names the building, its price and Core's refusal. Outside the mode a left click on a building selects it (<see cref="BuildingSelection"/>), a click on empty ground
 /// clears the selection and still reaches the hero.
 /// </summary>
 /// <remarks>
@@ -29,7 +30,6 @@ namespace Game.Gameplay;
 public partial class BuildMode : Node
 {
     private const int TooltipLayer = 10;
-    private static readonly Vector2 _tooltipOffset = new(18, 22);
 
     private readonly HashSet<MouseButton> _swallowRelease = [];
     private WorldView? _view;
@@ -38,7 +38,7 @@ public partial class BuildMode : Node
     private FootprintOverlay? _overlay;
     private Action<ISimCommand>? _send;
     private Simulation? _sim;
-    private Label? _tooltip;
+    private GhostPlate? _tooltip;
     private BuildingDef? _def;
     private bool _hasAnchor;
     private int _anchorX;
@@ -110,14 +110,12 @@ public partial class BuildMode : Node
         _send = send;
         if (_tooltip is null)
         {
+            // UI v2 wave 6: the plate at the cursor (the name, the price as chips, the refusal or the hint, the keys) on the layer's
+            // scaled interface root (ADR 0032), so it follows the interface scale and the style.
             var layer = new CanvasLayer { Layer = TooltipLayer };
-            _tooltip = new Label { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
-            var box = new StyleBoxFlat { BgColor = new Color(0.08f, 0.08f, 0.1f, 0.85f) };
-            box.SetContentMarginAll(6);
-            _tooltip.AddThemeStyleboxOverride("normal", box);
+            _tooltip = new GhostPlate { Name = "GhostPlate" };
             AddChild(layer);
-            // The layer's interface root (ADR 0032), unscaled: the tip follows the pointer in screen pixels.
-            Ui.Kit.UiRoot.Attach(layer, scaled: false).AddChild(_tooltip);
+            Ui.Kit.UiRoot.Attach(layer).AddChild(_tooltip);
         }
     }
 
@@ -633,8 +631,12 @@ public partial class BuildMode : Node
                 }
                 else
                 {
+                    // UI v2 wave 6 (CONTROLS §4.5 A): a click places one building and leaves the mode; Shift keeps it for one more.
                     Preview(x, y);
-                    Confirm();
+                    if (Confirm() && !button.ShiftPressed && IsActive)
+                    {
+                        Cancel();
+                    }
                 }
             }
 
@@ -691,28 +693,32 @@ public partial class BuildMode : Node
             return;
         }
 
+        if (_view?.Simulation is not { } sim)
+        {
+            _tooltip.Visible = false;
+            return;
+        }
+
         string text;
         bool good = Placement.IsOk;
-        if (_dragging && _view?.Simulation is { } sim)
+        if (_dragging)
         {
             (text, good) = LineText(sim);
         }
         else
         {
-            string hintKey = MovingBuilding != EntityId.None ? "build.hint.move"
-                : IsLineBuilding ? (_def.Rotatable ? "build.hint.line_rotate" : "build.hint.line")
-                : _def.Rotatable ? "build.hint.place_rotate" : "build.hint.place";
-            text = Tr(Placement.IsOk ? hintKey : "build.reason." + Construction.NameOf(Placement.Reason));
+            string hintKey = MovingBuilding != EntityId.None ? "build.hint.move_short"
+                : IsLineBuilding ? "build.hint.line_short"
+                : "build.hint.place_short";
+            text = Placement.IsOk ? Tr(hintKey) : BuildingText.Format(this, "build.hint.refused", Tr("build.reason." + Construction.NameOf(Placement.Reason)));
         }
 
-        _tooltip.Text = text;
-        _tooltip.AddThemeColorOverride("font_color", good ? new Color(0.85f, 1f, 0.85f) : new Color(1f, 0.6f, 0.55f));
-        Vector2 mouse = GetViewport().GetMousePosition();
-        Vector2 size = _tooltip.GetCombinedMinimumSize();
-        Vector2 limit = GetViewport().GetVisibleRect().Size - size;
-        _tooltip.Position = new Vector2(Math.Min(mouse.X + _tooltipOffset.X, limit.X), Math.Min(mouse.Y + _tooltipOffset.Y, limit.Y));
-        _tooltip.Visible = true;
+        _tooltip.ShowFor(sim, _def, text, !good, MovingBuilding != EntityId.None, _dragging);
+        _tooltip.Follow(GetViewport().GetMousePosition());
     }
+
+    /// <summary>The plate at the cursor (UI v2 wave 6), or null before <see cref="Attach"/>.</summary>
+    public GhostPlate? Plate => _tooltip;
 
     // The hint over a line being dragged: how many pieces, what they cost against what the player has, and what the budget leaves out.
     private (string Text, bool Good) LineText(Simulation sim)

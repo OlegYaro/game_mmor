@@ -2,7 +2,7 @@
 # Headless smoke test (ADR 0011). Passes only if: exit code 0, log has SMOKE_OK,
 # log has no "ERROR:" and no UNHANDLED_EXCEPTION. Extra args (e.g. --smoke-throw)
 # are passed to the game after "--" (used to verify that failures are detected).
-# The interface checks (NewbieClicksSmoke, UiReadabilitySmoke) are the end of the chain; SMOKE_ONLY=ui runs them alone.
+# The interface checks (NewbieClicksSmoke, UiReadabilitySmoke) are the end of the chain; SMOKE_ONLY=ui runs them alone and ends with "smoke: PARTIAL" (exit 1), never OK.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"
@@ -40,7 +40,12 @@ set -e
 # Console output is scanned too: stdout can hold lines the log file misses.
 fail=0
 [ "$code" -eq 0 ] || { echo "smoke: FAIL exit code $code" >&2; fail=1; }
-grep -q "SMOKE_OK" "$LOG" "$LOG_DIR/smoke.out" 2>/dev/null || { echo "smoke: FAIL SMOKE_OK not found" >&2; fail=1; }
+if grep -q "SMOKE_PARTIAL" "$LOG" "$LOG_DIR/smoke.out" 2>/dev/null; then
+    # A partial run (SMOKE_ONLY) is no full pass: never SMOKE_OK, never "smoke: OK".
+    echo "smoke: PARTIAL (SMOKE_ONLY run, not a full pass)" >&2; fail=1
+else
+    grep -q "SMOKE_OK" "$LOG" "$LOG_DIR/smoke.out" 2>/dev/null || { echo "smoke: FAIL SMOKE_OK not found" >&2; fail=1; }
+fi
 if grep -n -E "ERROR:|UNHANDLED_EXCEPTION" "$LOG" "$LOG_DIR/smoke.out" 2>/dev/null; then
     echo "smoke: FAIL error markers in log" >&2; fail=1
 fi

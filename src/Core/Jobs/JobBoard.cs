@@ -275,6 +275,15 @@ public static class JobBoard
     }
 
     /// <summary>
+    /// True for a barracks that recruits soldiers (not a post, not the riders' stable, whose riders are trained from swordsmen).
+    /// </summary>
+    public static bool IsRecruitBarracks(Simulation sim, Entities.EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && world.Buildings.TryGet(building, out Buildings.Building b) && JobRules.IsRecruitBarracks(sim, b);
+    }
+
+    /// <summary>
     /// The soldiers garrison <paramref name="building"/> counts against its places (27.10.2026): a barracks its crew and its
     /// soldiers away on a post (<see cref="SoldiersAway"/>), a post its crew. 0 for anything else.
     /// </summary>

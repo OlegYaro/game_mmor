@@ -105,13 +105,11 @@ public partial class UiShots
 
             // The new game form with the goal and the mode.
             var form = new NewGamePanel { Name = "NewGameShot" };
-            CenterContainer wrapper = UiKit.CenteredPanel(form);
-            wrapper.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            _root.UiRoot.AddChild(wrapper);
+            _root.UiRoot.AddChild(form);
             form.SetParty(_host.Content.Chief);
             await Frames(5);
             await Shot("w5b_08_new_game");
-            wrapper.QueueFree();
+            form.QueueFree();
         }
         catch (Exception e)
         {

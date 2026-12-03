@@ -97,7 +97,8 @@ public sealed record RecruitSoldierCommand(EntityId Building, EntityId Resident,
 /// Wave 2b: the habit the raid comes with (<c>direct</c>, <c>weak_wall</c>; empty: none, as before), so the sentinel's hint and the
 /// ladders can be tried at will. Written to the hash and the save only when given.
 /// </param>
-public sealed record DevTestRaidCommand(int Count, string Side, bool Ram, string Habit = "") : ISimCommand
+/// <param name="Catapults">Catapults added to the raid (0: none, as before). Written to the hash and the save only when above 0.</param>
+public sealed record DevTestRaidCommand(int Count, string Side, bool Ram, string Habit = "", int Catapults = 0) : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
     public const string KindName = "dev_test_raid";
@@ -109,7 +110,7 @@ public sealed record DevTestRaidCommand(int Count, string Side, bool Ram, string
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        Raids.RaidRules.DevTestRaid(sim, Count, Side, Ram, Habit ?? string.Empty);
+        Raids.RaidRules.DevTestRaid(sim, Count, Side, Ram, Habit ?? string.Empty, Catapults);
     }
 
     /// <summary>Writes the count, the side and the flag; the habit only when one is given (older replays hash as before).</summary>
@@ -119,9 +120,14 @@ public sealed record DevTestRaidCommand(int Count, string Side, bool Ram, string
         writer.WriteInt32(Count);
         writer.WriteString(Side);
         writer.WriteBool(Ram);
-        if (!string.IsNullOrEmpty(Habit))
+        if (!string.IsNullOrEmpty(Habit) || Catapults > 0)
         {
-            writer.WriteString(Habit);
+            writer.WriteString(Habit ?? string.Empty);
+        }
+
+        if (Catapults > 0)
+        {
+            writer.WriteInt32(Catapults);
         }
     }
 }
@@ -252,6 +258,38 @@ public static class SquadRecruit
         return [.. Jobs.JobBoard.RecruitCandidates(sim, building)
             .Where(c => !chosen.Contains(c.Resident) && Jobs.JobBoard.RecruitCheck(sim, building, c.Resident, profession) == Buildings.BuildResult.Ok)
             .Select(c => c.Resident)];
+    }
+
+    /// <summary>
+    /// The barracks the squad window recruits into: the first active recruiting barracks of the player
+    /// (<see cref="Jobs.JobBoard.IsRecruitBarracks"/>, never the riders' stable) with free places, else the first one;
+    /// <see cref="EntityId.None"/> without one.
+    /// </summary>
+    public static EntityId RecruitBarracks(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return EntityId.None;
+        }
+
+        EntityId first = EntityId.None;
+        foreach (EntityId entity in world.Buildings.Entities)
+        {
+            if (world.Buildings.Get(entity).State != Buildings.BuildingState.Active || !Jobs.JobBoard.IsRecruitBarracks(sim, entity))
+            {
+                continue;
+            }
+
+            if (FreePlaces(sim, entity) > 0)
+            {
+                return entity;
+            }
+
+            first = first == EntityId.None ? entity : first;
+        }
+
+        return first;
     }
 
     /// <summary>Free places of the player's garrison <paramref name="building"/> (a barracks: its roster); 0 for anything else.</summary>

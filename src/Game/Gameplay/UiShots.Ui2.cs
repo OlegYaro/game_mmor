@@ -64,10 +64,10 @@ public partial class UiShots
             _root.Selection.Clear();
             var residents = _root.GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
             residents.Open();
-            residents.ShowTab(ResidentsWindow.TabPeople);
             await Ui2Shot("14_residents_window");
-            residents.ShowTab(ResidentsWindow.TabTrades);
+            residents.ShowFilter(ResidentsWindow.FilterIdle);
             await Ui2Shot("27_residents_specialists");
+            residents.ShowFilter(ResidentsWindow.FilterAll);
             residents.Close();
 
             if (built.TryGetValue("field", out EntityId field))
@@ -79,12 +79,14 @@ public partial class UiShots
                 var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
                 await Frames(2);
                 inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
+                await Seconds(0.3);
                 await Ui2Shot("15_worker_picker");
-                if (inspector.Picker.Visible && inspector.Picker.Candidates.Count > 0)
+                if (_root.Assignments is { IsOpen: true } panel && panel.BestResident != EntityId.None)
                 {
-                    inspector.Picker.Pick(0);
+                    panel.PlaceBest();
                     await Ui2Shot("16_worker_question");
-                    inspector.Picker.LastQuestion?.Hide();
+                    panel.Question.Close();
+                    panel.Close();
                 }
 
                 _root.Selection.Clear();
@@ -103,7 +105,7 @@ public partial class UiShots
             await Ui2Shot("17_storage_window");
             storage.Close();
 
-            var trade = _root.GetNode<TradeWindow>("Ui/Root/TradeWindow");
+            TradePane trade = _root.GetNode<StorageWindow>("Ui/Root/StorageWindow").Trade;
             trade.Open();
             trade._Process(0);
             Give("gold", 300);
@@ -119,7 +121,7 @@ public partial class UiShots
             await Ui2Shot("29_trade_after_buy");
             trade.Close();
 
-            var factions = _root.GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
+            FactionsPane factions = _root.Factions!;
             factions.Open();
             await Ui2Shot("33_factions_window");
             factions.Close();

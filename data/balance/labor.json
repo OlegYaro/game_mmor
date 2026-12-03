@@ -6,8 +6,8 @@
       "laborerProfession": "builder",
       "wants": [
         { "profession": "farmer", "limit": "food", "default": -1, "perResidents": 4 },
-        { "profession": "lumberjack", "limit": "wood", "default": 0, "perResidents": 0 },
-        { "profession": "stonemason", "limit": "stone", "default": 0, "perResidents": 0 },
+        { "profession": "lumberjack", "limit": "wood", "default": -1, "perResidents": 5, "minLaborers": 2 },
+        { "profession": "stonemason", "limit": "stone", "default": -1, "perResidents": 8, "minLaborers": 2 },
         { "profession": "miner", "limit": "ore", "default": 0, "perResidents": 0 }
       ],
       "maxWant": 100,
@@ -26,7 +26,8 @@
       "buildHelpersPerSite": 3,
       "buildActionTicks": 50,
       "buildHelpPermille": 1000,
-      "fieldHelp": false
+      "fieldHelp": false,
+      "workshopMinLaborers": 2
     }
   ]
 }

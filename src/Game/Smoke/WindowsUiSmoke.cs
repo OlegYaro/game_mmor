@@ -11,6 +11,7 @@ using Core.WorldGen;
 using Game.Gameplay;
 using Game.Sim;
 using Game.Ui;
+using Game.Ui.Kit;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
 
@@ -81,11 +82,11 @@ public static class WindowsUiSmoke
     {
         var residents = root.GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
         var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
-        WindowButtons buttons = root.Hud.Buttons;
+        HubDock buttons = root.Hud.Dock;
         CoreSimulation sim = host.Simulation;
 
         if (residents.IsOpen || storage.IsOpen || residents.MouseFilter != Control.MouseFilterEnum.Stop || storage.MouseFilter != Control.MouseFilterEnum.Stop
-            || buttons.MouseFilter != Control.MouseFilterEnum.Stop)
+            || buttons.All.Any(b => b.MouseFilter != Control.MouseFilterEnum.Stop))
         {
             return "windows ui: windows must start closed and stop the mouse";
         }
@@ -124,21 +125,22 @@ public static class WindowsUiSmoke
             ?? CheckForeign(host, root, house) ?? CheckMine(host, root);
     }
 
-    // The trade window (M5 slice C2): the HUD button and T open it, without a caravan it says so; a developer's caravan stands at
-    // the storage (toast, wagon on the map, mark on the minimap, lit button), a buy button takes the gold and brings the goods, and
-    // a deal Core refuses comes back as a toast.
-    private static string? CheckTrade(SimulationHost host, GameRoot root, WindowButtons buttons)
+    // The trade (M5 slice C2; UI v2 wave 5: the right half of the hub «Склад и торговля»): the hub's button and T open it, without a
+    // caravan it says so; a developer's caravan stands at the storage (toast, wagon on the map, mark on the minimap, lit button), a buy
+    // button takes the gold and brings the goods, and a deal Core refuses comes back as a toast.
+    private static string? CheckTrade(SimulationHost host, GameRoot root, HubDock buttons)
     {
-        var trade = root.GetNode<TradeWindow>("Ui/Root/TradeWindow");
-        if (trade.IsOpen || trade.MouseFilter != Control.MouseFilterEnum.Stop)
+        var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
+        TradePane trade = storage.Trade;
+        if (trade.IsOpen)
         {
-            return "windows ui: the trade window must start closed and stop the mouse";
+            return "windows ui: the trade must start closed";
         }
 
-        buttons.TradeButton.EmitSignal(BaseButton.SignalName.Pressed);
-        if (!trade.IsOpen || !trade.ShowsNoCaravan || trade.ShownBuyRows != 0)
+        buttons.Press(Hub.Stock);
+        if (!storage.IsOpen || buttons.Active != Hub.Stock || !trade.IsOpen || !trade.ShowsNoCaravan || trade.ShownBuyRows != 0)
         {
-            return "windows ui: the Trade button did not open the window, or it shows goods without a caravan";
+            return $"windows ui: «Склад и торговля» opened no exchange beside the stock (open {storage.IsOpen}, hub {buttons.Active}) or it shows goods without a caravan";
         }
 
         // Without a caravan the window says when the next one comes (or what stops it) instead of staying empty.
@@ -149,17 +151,16 @@ public static class WindowsUiSmoke
             return $"windows ui: the empty trade window does not say when the next caravan comes ('{trade.NoneText}')";
         }
 
-        if (trade.Quantity != TradeWindow.Quantities[0])
+        if (trade.Quantity != TradePane.Quantities[0])
         {
             return "windows ui: the trade quantity must start at x1";
         }
 
         trade.Close();
-        var key = new InputEventKey { Pressed = true, PhysicalKeycode = Key.T };
-        trade._UnhandledInput(key);
+        root.HubKeys!.Press(Key.T);
         if (!trade.IsOpen)
         {
-            return "windows ui: T did not open the trade window";
+            return "windows ui: T did not open the trade";
         }
 
         CoreSimulation sim = host.Simulation;
@@ -182,9 +183,9 @@ public static class WindowsUiSmoke
             }
 
             if (root.CaravanLayer is not { Shown: true } layer || Game.World.MinimapView.CaravanTile(sim.World) != layer.Tile
-                || buttons.TradeButton.ThemeTypeVariation != UiTheme.CaravanButton || !buttons.Pulsing)
+                || !buttons.CaravanHere || buttons.CaravanBadgeText.Length == 0)
             {
-                return "windows ui: the caravan has no wagon on the map, no mark on the minimap or the Trade button is not lit";
+                return "windows ui: the caravan has no wagon on the map, no mark on the minimap or «Склад и торговля» has no badge";
             }
 
             if (!sim.Content.TryGetId("wood", out DefId wood))
@@ -222,14 +223,14 @@ public static class WindowsUiSmoke
                 return $"windows ui: a refused deal did not come back as the toast '{refused}'";
             }
 
-            // The "Specialists" tab (M5 slice C4): a row per specialist of the data; at a caravan poaching says "only in a town"
-            // in grey, and a press comes back as that refusal's toast.
-            trade.ShowTab(true);
+            // The tab «Мастера» (M5 slice C4; the caravan's masters are hired in «Назначения»): a row per specialist of the data; at a
+            // caravan poaching says "only in a town" in grey, and a press comes back as that refusal's toast.
+            storage.ShowTab(StorageWindow.MastersTab);
             trade.Refresh();
             string notInTown = BuildingText.Format(trade, "event.trade.refused.not_in_town", 0);
-            if (!trade.ShowsSpecialistsTab || trade.ShownPoachRows != sim.Content.Trade.Specialists.Count || trade.PoachReason(0) != notInTown)
+            if (!trade.Masters.IsVisibleInTree() || trade.ShownPoachRows != sim.Content.Trade.Specialists.Count || trade.PoachReason(0) != notInTown)
             {
-                return $"windows ui: the Specialists tab shows {trade.ShownPoachRows} poaching rows, reason '{trade.PoachReason(0)}'";
+                return $"windows ui: the tab «Мастера» shows {trade.ShownPoachRows} poaching rows, reason '{trade.PoachReason(0)}'";
             }
 
             trade.PoachButton(0)!.EmitSignal(BaseButton.SignalName.Pressed);
@@ -240,14 +241,14 @@ public static class WindowsUiSmoke
                 return $"windows ui: a refused poaching did not come back as the toast '{notInTown}'";
             }
 
-            trade.ShowTab(false);
+            storage.ShowTab(StorageWindow.StockTab);
         }
         finally
         {
             host.Toast -= toasts.Add;
         }
 
-        trade._UnhandledInput(key);
+        root.HubKeys!.Press(Key.T);
         GD.Print($"Smoke trade window: {trade.ShownBuyRows} goods for sale, {trade.ShownSellRows} bought, {trade.ShownPoachRows} poaching rows, deal and refusals OK");
         return trade.IsOpen ? "windows ui: T did not close the trade window" : null;
     }
@@ -300,14 +301,13 @@ public static class WindowsUiSmoke
             return "windows ui: a house must not show the work block";
         }
 
-        // Iteration 2 (В5): a new sawmill keeps the stock of its data («Держать N»), shown on its recipe card.
+        // Iteration 2 (В5), UI v2 wave 4: a new sawmill keeps the stock of its data («держать на складе N»), shown by the card's order.
         inspector.Show(sawmill);
-        Game.Ui.Kit.RecipeCard card = inspector.WorkRecipe;
-        if (!inspector.WorkVisible || inspector.WorkersText.Length == 0 || !inspector.RecipeVisible || card.Modes.Selected != WorkshopUi.ModeKeep
-            || card.Amount.Value != world.Workshops.Get(sawmill).Keep || inspector.IdleText.Length == 0
+        if (!inspector.WorkVisible || inspector.WorkersText.Length == 0 || !inspector.RecipeVisible || inspector.OrderMode != WorkshopUi.ModeKeep
+            || inspector.OrderAmount != world.Workshops.Get(sawmill).Keep || inspector.IdleText.Length == 0
             || !inspector.RemoveWorkerButton.Disabled || inspector.AddWorkerButton.Disabled)
         {
-            return $"windows ui: the sawmill work block is wrong (workers '{inspector.WorkersText}', mode {card.Modes.Selected}, idle '{inspector.IdleText}')";
+            return $"windows ui: the sawmill's card is wrong (workers '{inspector.WorkersText}', mode {inspector.OrderMode}, idle '{inspector.IdleText}')";
         }
 
         inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
@@ -318,35 +318,37 @@ public static class WindowsUiSmoke
             return $"windows ui: '+' did not assign a worker (workers '{inspector.WorkersText}')";
         }
 
-        // 25.10.2026: one worker per workshop, and the work block shows the level's speed.
+        // 25.10.2026: one worker per workshop, and the order shows the level's speed.
         if (!inspector.AddWorkerButton.Disabled || inspector.SpeedText.Length == 0 || !inspector.SpeedText.Contains("100", StringComparison.Ordinal))
         {
             return $"windows ui: a sawmill with its one worker must shut '+' and show its speed ('{inspector.SpeedText}')";
         }
 
-        card.Modes.Press(WorkshopUi.ModeUnlimited);
+        inspector.PressMode(WorkshopUi.ModeUnlimited);
         sim.Step(2);
         inspector.Refresh();
-        if (!world.Workshops.Get(sawmill).IsUnlimited || card.Modes.Selected != WorkshopUi.ModeUnlimited || card.CounterText != inspector.Tr("ui.production.unlimited_note"))
+        if (!world.Workshops.Get(sawmill).IsUnlimited || inspector.OrderMode != WorkshopUi.ModeUnlimited || !inspector.AmountRibbon.Unlimited
+            || !inspector.OrderText.Contains(inspector.Tr("ui.production.unlimited_note"), StringComparison.Ordinal))
         {
-            return $"windows ui: «Бесконечно» did not make the order unlimited ('{card.CounterText}')";
+            return $"windows ui: «∞» did not make the order unlimited ('{inspector.OrderText}')";
         }
 
-        card.Amount.Type("5");
-        card.Modes.Press(WorkshopUi.ModeMake);
+        // The ribbon's 5 on an endless order: «сделать 5».
+        inspector.AmountRibbon.Press(5);
         sim.Step(2);
         inspector.Refresh();
-        if (world.Workshops.Get(sawmill).Ordered != 5 || card.Modes.Selected != WorkshopUi.ModeMake)
+        if (world.Workshops.Get(sawmill).Ordered != 5 || inspector.OrderMode != WorkshopUi.ModeMake || inspector.OrderAmount != 5)
         {
-            return "windows ui: «Сделать N» did not order 5 cycles";
+            return "windows ui: the ribbon's 5 did not order 5 cycles";
         }
 
-        card.Modes.Press(WorkshopUi.ModeStop);
+        // The lit mode pressed again stops the order.
+        inspector.PressMode(WorkshopUi.ModeMake);
         sim.Step(2);
         inspector.Refresh();
-        if (world.Workshops.Get(sawmill).HasOrder || card.Modes.Selected != WorkshopUi.ModeStop)
+        if (world.Workshops.Get(sawmill).HasOrder || inspector.OrderMode != WorkshopUi.ModeStop)
         {
-            return $"windows ui: «Стоп» did not remove the order (mode {card.Modes.Selected})";
+            return $"windows ui: the lit «сделать» pressed again did not remove the order (mode {inspector.OrderMode})";
         }
 
         inspector.RemoveWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
@@ -414,11 +416,19 @@ public static class WindowsUiSmoke
         return null;
     }
 
-    private static string? CheckResidents(SimulationHost host, GameRoot root, ResidentsWindow residents, WindowButtons buttons, EntityId store)
+    private static string? CheckResidents(SimulationHost host, GameRoot root, ResidentsWindow residents, HubDock buttons, EntityId store)
     {
         CoreSimulation sim = host.Simulation;
-        buttons.ResidentsButton.EmitSignal(BaseButton.SignalName.Pressed);
-        if (!residents.IsOpen || residents.ShownRows != Residents)
+
+        // UI v2 wave 4: «Люди» opens «Назначения» (J); the residents' table is the hub's second page (P).
+        buttons.Press(Hub.People);
+        if (root.Assignments is not { IsOpen: true } || residents.IsOpen)
+        {
+            return $"windows ui: «Люди» must open «Назначения» (open {root.Assignments?.IsOpen}), not the residents' table";
+        }
+
+        root.Hubs.Open("residents");
+        if (!residents.IsOpen || residents.ShownRows != Residents || root.Assignments.IsOpen)
         {
             return $"windows ui: the residents window shows {residents.ShownRows} rows (open {residents.IsOpen})";
         }
@@ -429,41 +439,33 @@ public static class WindowsUiSmoke
             .First(r => WorkPriorities.Allows(sim.Content.Get<ProfessionDef>(world.Residents.Get(r).Profession), JobKind.Chop));
         ResidentsWindow.Row? row = residents.RowOf(first);
         if (row is null || row.NameText.Length == 0 || row.StateText.Length == 0 || row.HomeText.Length == 0 || row.Profession.Text.Length == 0
-            || row.Priorities.Length != JobKinds.WorkTypes.Count || residents.SummaryText.Length == 0)
+            || !row.HasFace || residents.SummaryText.Length == 0)
         {
-            return "windows ui: a resident row or the summary is empty";
+            return "windows ui: a resident row (face, name, trade, state, home) or the summary is empty";
         }
 
-        int chop = JobKinds.WorkTypes.ToList().IndexOf(JobKind.Chop);
-        int craft = JobKinds.WorkTypes.ToList().IndexOf(JobKind.Craft);
-
-        // A craftsman (the work block's went back to the laborers with "−", wave 1b, so one is spawned): only its craft button is open.
-        EntityId craftsman = world.Residents.Entities.ToArray()
-            .FirstOrDefault(r => WorkPriorities.IsCraftsman(sim.Content.Get<ProfessionDef>(world.Residents.Get(r).Profession)), EntityId.None);
-        if (craftsman == EntityId.None)
+        // UI v2 wave 5 (RES-03 removed): «Строить» puts wood and stone first for everybody of a trade who may take them, the trade second;
+        // the laborers stay on the building sites.
+        EntityId worker = Worker();
+        if (worker == EntityId.None)
         {
-            host.Send(new SpawnResidentCommand("craftsman"));
+            host.Send(new SpawnResidentCommand("lumberjack"));
             sim.Step();
-            residents.Refresh();
-            craftsman = world.Residents.Entities.ToArray()
-                .FirstOrDefault(r => WorkPriorities.IsCraftsman(sim.Content.Get<ProfessionDef>(world.Residents.Get(r).Profession)), EntityId.None);
-        }
-        if (craftsman == EntityId.None || residents.RowOf(craftsman) is not { } craftRow || !craftRow.Priorities[chop].Disabled || craftRow.Priorities[craft].Disabled
-            || row.Priorities[chop].Disabled)
-        {
-            return "windows ui: a craftsman's gathering buttons must be shut and its craft button open, and other residents' open";
+            worker = Worker();
         }
 
-        int before = world.Residents.Get(first).Priorities.Get(JobKind.Chop);
-        row.Priorities[chop].EmitSignal(BaseButton.SignalName.Pressed);
+        residents.PressPreset(WorkPreset.Build);
         sim.Step(2);
-        int expected = (before + 1) % (WorkPriorities.Max + 1);
-        int after = world.Residents.Get(first).Priorities.Get(JobKind.Chop);
         residents.Refresh();
-        if (after != expected || row.Priorities[chop].Text != (expected == 0 ? "-" : expected.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+        int after = worker == EntityId.None ? -1 : world.Residents.Get(worker).Priorities.Get(JobKind.Chop);
+        if (after != WorkPresets.FocusTier || WorkPresets.Current(sim) != WorkPreset.Build || residents.CurrentPreset != WorkPreset.Build)
         {
-            return $"windows ui: the priority went {before} -> {after} (expected {expected}), button '{row.Priorities[chop].Text}'";
+            return $"windows ui: «Строить» left chop at {after} (expected {WorkPresets.FocusTier}), lit {residents.CurrentPreset}";
         }
+
+        residents.PressPreset(WorkPreset.Build);
+        sim.Step(2);
+        residents.Refresh();
 
         // The profession drop-down: an ordinary profession other than the current one.
         // 25.10.2026: the list holds no soldier's profession (soldiers are recruited), so its items are the working ones.
@@ -502,39 +504,48 @@ public static class WindowsUiSmoke
             return "windows ui: Esc did not close the residents window";
         }
 
-        var key = new InputEventKey { Pressed = true, PhysicalKeycode = Key.J };
+        var key = new InputEventKey { Pressed = true, PhysicalKeycode = Key.P };
         residents._UnhandledInput(key);
         if (!residents.IsOpen)
         {
-            return "windows ui: J did not open the residents window";
+            return "windows ui: P did not open the residents window";
         }
 
         residents._UnhandledInput(key);
-        GD.Print($"Smoke residents window: {Residents} rows, priority {before} -> {after}, profession changed OK");
-        return residents.IsOpen ? "windows ui: J did not close the residents window" : null;
+        GD.Print($"Smoke residents window: {Residents} rows, preset «Строить» chop {after}, profession changed OK");
+        return residents.IsOpen ? "windows ui: P did not close the residents window" : null;
+
+        // A resident of a trade that may chop (a laborer keeps the building sites under «Строить»).
+        EntityId Worker() => world.Residents.Entities.ToArray().FirstOrDefault(r =>
+        {
+            ProfessionDef p = sim.Content.Get<ProfessionDef>(world.Residents.Get(r).Profession);
+            return WorkPriorities.ForProfession(p).Bits != 0 && WorkPriorities.Allows(p, JobKind.Chop);
+        }, EntityId.None);
     }
 
-    // The factions window: the O key and the HUD button open it, it lists both races with their stance, the chosen one shows reasons and settlements.
-    private static string? CheckFactions(SimulationHost host, GameRoot root, WindowButtons buttons)
+    // The embassies (UI v2 wave 5: the tab «Посольства» of the hub «Мир и войско»): the O key and the hub's page open it, it lists both
+    // races with their stance, the chosen one shows reasons and settlements.
+    private static string? CheckFactions(SimulationHost host, GameRoot root, HubDock buttons)
     {
-        var factions = root.GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
-        if (factions.IsOpen || factions.MouseFilter != Control.MouseFilterEnum.Stop)
+        FactionsPane factions = root.Factions!;
+        if (factions.IsOpen)
         {
-            return "windows ui: the factions window must start closed and stop the mouse";
+            return "windows ui: the embassies must start closed";
         }
 
-        buttons.FactionsButton.EmitSignal(BaseButton.SignalName.Pressed);
-        if (!factions.IsOpen || factions.ShownRows != FactionIds.Count(host.Content) - 1)
+        root.Hubs.Open(GameRoot.FactionsPage);
+        buttons.Refresh();
+        factions.Refresh();
+        if (!factions.IsOpen || buttons.Active != Hub.World || factions.ShownRows != FactionIds.Count(host.Content) - 1)
         {
-            return $"windows ui: the Factions button did not open the window with {FactionIds.Count(host.Content) - 1} rows (rows {factions.ShownRows})";
+            return $"windows ui: the page «Посольства» did not open the hub with {FactionIds.Count(host.Content) - 1} rows under «Мир и войско» (rows {factions.ShownRows}, hub {buttons.Active})";
         }
 
         factions.Close();
-        var key = new InputEventKey { Pressed = true, PhysicalKeycode = Key.O };
-        factions._UnhandledInput(key);
+        root.HubKeys!.Press(Key.O);
         if (!factions.IsOpen)
         {
-            return "windows ui: O did not open the factions window";
+            return "windows ui: O did not open the embassies";
         }
 
         CoreSimulation sim = host.Simulation;
@@ -550,9 +561,9 @@ public static class WindowsUiSmoke
             return $"windows ui: the factions window does not show the shifted relation (row '{row}')";
         }
 
-        factions._UnhandledInput(key);
+        root.HubKeys!.Press(Key.O);
         GD.Print($"Smoke factions window: {factions.ShownRows} rows, details OK");
-        return factions.IsOpen ? "windows ui: O did not close the factions window" : null;
+        return factions.IsOpen ? "windows ui: O did not close the embassies" : null;
     }
 
     // A resident holding a load that no storage takes shows why, and the warning becomes a toast.
@@ -606,11 +617,11 @@ public static class WindowsUiSmoke
         return null;
     }
 
-    private static string? CheckStorage(SimulationHost host, GameRoot root, ResidentsWindow residents, StorageWindow storage, WindowButtons buttons, EntityId store)
+    private static string? CheckStorage(SimulationHost host, GameRoot root, ResidentsWindow residents, StorageWindow storage, HubDock buttons, EntityId store)
     {
         CoreSimulation sim = host.Simulation;
         residents.Open();
-        buttons.StorageButton.EmitSignal(BaseButton.SignalName.Pressed);
+        buttons.Press(Hub.Stock);
         if (!storage.IsOpen || residents.IsOpen)
         {
             return "windows ui: opening the storage window must close the residents window";

@@ -155,7 +155,7 @@ public static class CampaignSmoke
 
     // Iteration 2 И4: a raid comes and is beaten; its letter offers «Ответный поход», which opens the map on the card of the raid's source (not
     // the camp «Собрать войско» would pick); with every soldier dead the card and «Войско» say in words why the march is refused.
-    private static string? Retaliation(SimulationHost host, GameRoot root, ArmyWindow army)
+    private static string? Retaliation(SimulationHost host, GameRoot root, ArmyPane army)
     {
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;

@@ -112,7 +112,7 @@ public partial class UiShots
             await Seconds(2);
             await Settle(director);
             _root.LeaveBattle(); // wave 3b: the last battle's card goes, the city's windows come back
-            var factions = _root.GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
+            FactionsPane factions = _root.Factions!;
             factions.Open();
             FactionIds.TryOfRace(sim.Content, "orc", out byte orc);
             FactionIds.TryOfRace(sim.Content, "human", out byte human);

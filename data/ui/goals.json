@@ -38,6 +38,14 @@
       ]
     },
     {
+      "id": "raid_militia",
+      "horizon": "short",
+      "reactive": true,
+      "conditions": [
+        { "kind": "militia", "count": 0 }
+      ]
+    },
+    {
       "id": "need_food",
       "horizon": "short",
       "reactive": true,
@@ -137,22 +145,24 @@
       ]
     },
     {
+      "id": "prepare_raid",
+      "horizon": "short",
+      "reactive": true,
+      "when": [
+        { "kind": "population", "count": 5 },
+        { "kind": "era", "id": "village", "count": 1 }
+      ],
+      "conditions": [
+        { "kind": "building", "id": "barracks", "count": 1 },
+        { "kind": "soldiers", "count": 2 }
+      ]
+    },
+    {
       "id": "guard_after_raid",
       "horizon": "short",
       "reactive": true,
       "conditions": [
         { "kind": "guarded", "count": 0 }
-      ]
-    },
-    {
-      "id": "need_fame",
-      "horizon": "short",
-      "reactive": true,
-      "when": [
-        { "kind": "population", "count": 4 }
-      ],
-      "conditions": [
-        { "kind": "hero_level", "count": 2 }
       ]
     },
     {
@@ -171,24 +181,49 @@
       "horizon": "medium",
       "conditions": [
         { "kind": "population", "count": 4 },
-        { "kind": "hero_level", "count": 2 },
         { "kind": "building", "id": "town_hall", "count": 1 },
         { "kind": "era", "id": "village", "count": 1 }
       ]
     },
     {
-      "id": "prepare_raid",
+      "id": "staff_sawmill",
       "horizon": "medium",
       "conditions": [
-        { "kind": "building", "id": "barracks", "count": 1 },
-        { "kind": "soldiers", "count": 2 }
+        { "kind": "building", "id": "sawmill", "count": 1 },
+        { "kind": "workers", "id": "sawmill", "count": 1 }
       ]
     },
     {
-      "id": "scout_camp",
+      "id": "staff_stonecutter",
       "horizon": "medium",
       "conditions": [
-        { "kind": "scouted", "count": 1 }
+        { "kind": "building", "id": "stonecutter", "count": 1 },
+        { "kind": "workers", "id": "stonecutter", "count": 1 }
+      ]
+    },
+    {
+      "id": "bread_chain",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "building", "id": "wheat_field", "count": 1 },
+        { "kind": "building", "id": "mill", "count": 1 },
+        { "kind": "workers", "id": "mill", "count": 1 },
+        { "kind": "building", "id": "bakery", "count": 1 },
+        { "kind": "workers", "id": "bakery", "count": 1 }
+      ]
+    },
+    {
+      "id": "storage_two",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "building", "id": "storage", "count": 1, "level": 2 }
+      ]
+    },
+    {
+      "id": "houses_two",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "building", "id": "house", "count": 3, "level": 2 }
       ]
     },
     {
@@ -196,7 +231,6 @@
       "horizon": "medium",
       "conditions": [
         { "kind": "population", "count": 16 },
-        { "kind": "hero_level", "count": 4 },
         { "kind": "building", "id": "town_hall", "count": 1, "level": 2 },
         { "kind": "era", "id": "town", "count": 1 }
       ]
@@ -209,8 +243,45 @@
       ]
     },
     {
+      "id": "iron_chain",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "building", "id": "mine", "count": 1 },
+        { "kind": "workers", "id": "mine", "count": 1 },
+        { "kind": "building", "id": "smelter", "count": 1 },
+        { "kind": "workers", "id": "smelter", "count": 1 }
+      ]
+    },
+    {
+      "id": "build_chapel",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "building", "id": "chapel", "count": 1 }
+      ]
+    },
+    {
+      "id": "houses_three",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "building", "id": "house", "count": 3, "level": 3 }
+      ]
+    },
+    {
+      "id": "scout_camp",
+      "horizon": "medium",
+      "when": [
+        { "kind": "building", "id": "barracks", "count": 1 }
+      ],
+      "conditions": [
+        { "kind": "scouted", "count": 1 }
+      ]
+    },
+    {
       "id": "build_siege_workshop",
       "horizon": "medium",
+      "when": [
+        { "kind": "soldiers", "count": 4 }
+      ],
       "conditions": [
         { "kind": "building", "id": "siege_workshop", "count": 1 }
       ]
@@ -218,6 +289,9 @@
     {
       "id": "take_warcamp",
       "horizon": "medium",
+      "when": [
+        { "kind": "soldiers", "count": 6 }
+      ],
       "conditions": [
         { "kind": "camp_taken", "count": 1, "level": 2 }
       ]
@@ -225,6 +299,9 @@
     {
       "id": "find_catapult_blueprint",
       "horizon": "medium",
+      "when": [
+        { "kind": "building", "id": "siege_workshop", "count": 1 }
+      ],
       "conditions": [
         { "kind": "blueprint", "id": "siege_catapult", "count": 1 }
       ]
@@ -234,7 +311,6 @@
       "horizon": "medium",
       "conditions": [
         { "kind": "population", "count": 40 },
-        { "kind": "hero_level", "count": 6 },
         { "kind": "building", "id": "town_hall", "count": 1, "level": 3 },
         { "kind": "era", "id": "fortress", "count": 1 }
       ]

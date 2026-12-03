@@ -43,7 +43,8 @@ public sealed class LadderPacingTests(ITestOutputHelper output)
         Assert.True(run.DayOf("goal:become_village") is { } village && village <= DesignAuditThresholds.DesignVillageByDay, "a village by day 9");
         Assert.True(run.Milestones.ContainsKey("goal:beat_raid"), "the first raid beaten in a month");
         Assert.True(run.Milestones.ContainsKey("goal:become_town") && run.Milestones.ContainsKey("goal:choose_charter"), "a town with its charter in a month");
-        Assert.True(run.Milestones.ContainsKey("scout_lodge") && run.Milestones.ContainsKey("goal:scout_camp"), "a scout lodge and a camp scouted in a month");
+        // Concept rework 1b (A1-32): «scout_camp» is a plan of the ribbon, shown only with barracks; the bot's own scouting counts.
+        Assert.True(run.Milestones.ContainsKey("scout_lodge") && run.Milestones.ContainsKey("camp_scouted"), "a scout lodge and a camp scouted in a month");
     }
 
     [Fact]

@@ -151,6 +151,9 @@ public sealed record RaceDef(
     /// <summary>The reserved name of the player's faction; no race may use it.</summary>
     public const string PlayerFactionName = "player";
 
+    /// <summary>The <see cref="Side"/> of the races that raid and never trade.</summary>
+    public const string EvilSide = "evil";
+
     /// <summary>Index (0-based) of the level with id <paramref name="level"/>, or -1.</summary>
     public int LevelIndexOf(string level)
     {

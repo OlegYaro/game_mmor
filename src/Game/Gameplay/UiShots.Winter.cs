@@ -123,7 +123,7 @@ public partial class UiShots
             director.Letter.Close(); // the merchant's letter (wave 2 shots show it)
             director.Herald.Clear();
             _host.Scheduler.IsPaused = true;
-            var trade = _root.GetNode<TradeWindow>("Ui/Root/TradeWindow");
+            TradePane trade = _root.GetNode<StorageWindow>("Ui/Root/StorageWindow").Trade;
             trade.Open();
             trade.ChooseQuantity(10);
             trade.Refresh();

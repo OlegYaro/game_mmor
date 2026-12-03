@@ -195,11 +195,13 @@ internal static class StrategyCatalog
         Settler(new SettlerOptions
         {
             Name = "subjugate_all",
-            Description = "Сценарий 15 (итерация 2, Б20): как subjugate_auto, но лагеря не держит — ни заказов соседей, ни отпущенных пленных, ни аванпостов у лагерей; дань без удержания гаснет.",
+            Description = "Сценарий 15 (итерация 2, Б20): как subjugate_auto, но лагеря не держит — ни заказов соседей, ни отпущенных пленных, ни аванпостов у лагерей; дань без удержания гаснет. "
+                + "Выступает с 12-го дня: с волны 4a лагерь становится боевым к 20-му дню (очки роста), а боевой лагерь походом не берётся (_blockers W4A4-B3).",
             Bows = true,
             Campaign = CampaignTactic.Auto,
             Subjugate = true,
             Goal = "pacify_realm",
+            RaidDay = 12, // wave 4a (Г6): the camp grows into a warcamp by day 20 (200 growth points at 10 a day), before the old day 20 of the bot
         }, _normal),
         Settler(new SettlerOptions
         {

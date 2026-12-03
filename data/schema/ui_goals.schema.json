@@ -91,7 +91,8 @@
                     "blueprint",
                     "horde_beaten",
                     "stronghold_taken",
-                    "charter_chosen"
+                    "charter_chosen",
+                    "militia"
                   ]
                 },
                 "count": {

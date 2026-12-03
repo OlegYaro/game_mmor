@@ -295,6 +295,40 @@ public static class Preview
         }
     }
 
+    /// <summary>
+    /// A review sheet of the UI sprites (UI v2 wave 2): every icon at ×2 and every portrait at ×2, once over the dark glass of
+    /// «Хрусталь» and once over the paper of «Пергамент», so both backgrounds can be judged side by side.
+    /// </summary>
+    public static Canvas Sprites()
+    {
+        const int pad = 4;
+        int iconStep = (Game.Ui.IconAtlasLayout.Logical * 2) + pad;
+        int faceStep = (Game.Ui.PortraitAtlasLayout.Logical * 2) + pad;
+        int iconRows = (Game.Ui.IconAtlasLayout.Ids.Count + 15) / 16;
+        int faceRows = (Game.Ui.PortraitAtlasLayout.Entries.Count + 11) / 12;
+        int panelW = Math.Max(16 * iconStep, 12 * faceStep) + pad;
+        int panelH = (iconRows * iconStep) + (faceRows * faceStep) + (2 * pad);
+        Canvas sheet = new(panelW * 2, panelH);
+        (Rgba Bg, int X)[] panels = [(Rgba.Hex(0x161a21), 0), (Rgba.Hex(0xe9dcc0), panelW)];
+        foreach ((Rgba bg, int px) in panels)
+        {
+            sheet.FillRect(px, 0, panelW, panelH, bg);
+            for (int i = 0; i < Game.Ui.IconAtlasLayout.Ids.Count; i++)
+            {
+                BlendOnto(sheet, Enlarge(IconArt.Draw(Game.Ui.IconAtlasLayout.Ids[i]), 2), px + pad + (i % 16 * iconStep), pad + (i / 16 * iconStep));
+            }
+
+            int top = pad + (iconRows * iconStep) + pad;
+            for (int i = 0; i < Game.Ui.PortraitAtlasLayout.Entries.Count; i++)
+            {
+                Canvas face = PortraitArt.Draw(Game.Ui.PortraitAtlasLayout.Entries[i].Id).ToCanvas();
+                BlendOnto(sheet, Enlarge(face, 2), px + pad + (i % 12 * faceStep), top + (i / 12 * faceStep));
+            }
+        }
+
+        return sheet;
+    }
+
     /// <summary>Nearest-neighbour enlargement, used for the human-readable preview.</summary>
     public static Canvas Enlarge(Canvas src, int factor = Scale)
     {

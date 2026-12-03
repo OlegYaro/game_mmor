@@ -235,8 +235,7 @@
           "work": {
             "job": "craft",
             "slots": 1,
-            "craftSpeedPercent": 100,
-            "keepDefault": 20
+            "craftSpeedPercent": 100
           }
         },
         {
@@ -334,8 +333,7 @@
           "work": {
             "job": "craft",
             "slots": 1,
-            "craftSpeedPercent": 100,
-            "keepDefault": 20
+            "craftSpeedPercent": 100
           }
         },
         {
@@ -428,11 +426,6 @@
             {
               "kind": "population",
               "value": "village"
-            },
-            {
-              "kind": "hero_level",
-              "value": "hero",
-              "count": 2
             }
           ],
           "era": "village"
@@ -458,11 +451,6 @@
             {
               "kind": "population",
               "value": "town"
-            },
-            {
-              "kind": "hero_level",
-              "value": "hero",
-              "count": 4
             }
           ],
           "era": "town"
@@ -488,11 +476,6 @@
             {
               "kind": "population",
               "value": "fortress"
-            },
-            {
-              "kind": "hero_level",
-              "value": "hero",
-              "count": 6
             }
           ],
           "era": "fortress",

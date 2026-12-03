@@ -60,6 +60,27 @@
             "maximum": 8,
             "description": "Least Chebyshev distance from a sapling to another tree or sapling (provisional)."
           },
+          "plantEdgeTrees": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "A sapling goes only to the forest's edge: at least this many trees within plantEdgeRadius; 0 anywhere (provisional)."
+          },
+          "plantEdgeRadius": {
+            "type": "integer",
+            "default": 3,
+            "minimum": 1,
+            "maximum": 8,
+            "description": "Radius in tiles where plantEdgeTrees are counted (provisional)."
+          },
+          "plantBuildingDistance": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 64,
+            "description": "Least distance in tiles from a sapling to any building, so cleared land stays clear; 0 only the tiles around a building (provisional)."
+          },
           "maxFelledTrees": {
             "type": "integer"
           }

@@ -161,7 +161,7 @@ public partial class ResidentMessages : Node
             {
                 Enqueue(string.Format(CultureInfo.InvariantCulture, Tr(ResidentKilledKey), string.IsNullOrEmpty(entry.Name) ? "?" : entry.Name));
             }
-            else if (entry.Kind == ResidentEventKind.ProfessionChanged && entry.Change is ProfessionChange.Want or ProfessionChange.Assigned or ProfessionChange.Released)
+            else if (entry.Kind == ResidentEventKind.ProfessionChanged && entry.Change is ProfessionChange.Want or ProfessionChange.Assigned or ProfessionChange.Released or ProfessionChange.Staffed)
             {
                 // Wave 1b: "Farmer Eilin is a stonemason now (as you wanted)". A change the player made by hand in the residents
                 // window or the picker is not toasted again.

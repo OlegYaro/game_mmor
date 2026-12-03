@@ -1244,6 +1244,7 @@ public sealed class ContentCatalog
                     CheckTarget<UnitDef>(file, $"$.items[{index}].testRaid.warrior", raids.Id, test.Warrior, "unit", byId, errors);
                     CheckTarget<UnitDef>(file, $"$.items[{index}].testRaid.archer", raids.Id, test.Archer, "unit", byId, errors);
                     CheckTarget<UnitDef>(file, $"$.items[{index}].testRaid.ram", raids.Id, test.Ram, "unit", byId, errors);
+                    CheckTarget<UnitDef>(file, $"$.items[{index}].testRaid.catapult", raids.Id, test.Catapult, "unit", byId, errors);
                 }
 
                 CheckRaids(file, index, raids, byId, errors);

@@ -118,11 +118,13 @@ public sealed class StorageDeliveryTests(ITestOutputHelper output)
         sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
         sim.Step();
 
-        // Two lumberjacks, a stonemason, three farmers and three builders; the player presses "+" twice on the mine and
-        // once on the sawmill (the nearest free residents become a miner each and a craftsman).
+        // Two lumberjacks, a stonemason, three farmers and three builders; the sawmill takes the third builder by itself (step 1,
+        // A1-05: more than two laborers are free) and the player presses "+" twice on the mine (the nearest free residents become
+        // a miner each).
         string[] professions = ["lumberjack", "lumberjack", "stonemason", "farmer", "farmer", "farmer", "builder", "builder", "builder"];
         EntityId[] residents = [.. professions.Select(p => Spawn(sim, p))];
-        foreach (EntityId building in new[] { mine, mine, sawmill })
+        Assert.Equal("craftsman", sim.Content.Get(sim.World!.Residents.Get(Assert.Single(WorkCrews.Of(sim.World, sawmill))).Profession).Id);
+        foreach (EntityId building in new[] { mine, mine })
         {
             Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(building, 1)).Result);
         }

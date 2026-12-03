@@ -81,6 +81,26 @@ public sealed partial class TileChanges
         return false;
     }
 
+    /// <summary>
+    /// The grown trees (a node or a regrown tree with wood left; no saplings) within <paramref name="radius"/> (Chebyshev) of
+    /// (<paramref name="x"/>, <paramref name="y"/>), the tile itself aside, counted up to <paramref name="enough"/> (the count
+    /// stops there; 0 counts nothing). Step 1 of the concept rework (A1-17): the forest's edge for a sapling.
+    /// </summary>
+    public int CountTreesWithin(int x, int y, int radius, int enough)
+    {
+        CheckTile(x, y);
+        int count = 0;
+        for (int ny = Math.Max(0, y - radius); ny <= Math.Min(Size - 1, y + radius) && count < enough; ny++)
+        {
+            for (int nx = Math.Max(0, x - radius); nx <= Math.Min(Size - 1, x + radius) && count < enough; nx++)
+            {
+                count += (nx != x || ny != y) && GetEffectiveResource(nx, ny) == ResourceKind.Tree ? 1 : 0;
+            }
+        }
+
+        return count;
+    }
+
     /// <summary>Adds the index (<c>y * Size + x</c>) of every tile whose flora is <paramref name="state"/> to <paramref name="tiles"/>, in chunk order.</summary>
     internal void CollectFlora(FloraState state, List<int> tiles)
     {

@@ -35,8 +35,8 @@ if (args.Length >= 4 && args[0] == "sheet")
 
 if (args.Length >= 1 && args[0] == "ui")
 {
-    // ui: only the interface atlas (ADR 0019); quick, the other atlases are left as they are.
-    Write(UiArt.AtlasPath, UiArt.Png());
+    // ui: only the interface atlases, one per style (ADR 0019, UI v2 wave 1); quick, the other atlases are left as they are.
+    WriteUi();
     return;
 }
 
@@ -44,6 +44,7 @@ if (args.Length >= 1 && args[0] == "icons")
 {
     // icons [out.png]: only the icon atlas; with a path the atlas is also written there (a review snapshot).
     Write(IconArt.AtlasPath, IconArt.Png());
+    Write(PortraitArt.AtlasPath, PortraitArt.Png());
     if (args.Length >= 2)
     {
         File.WriteAllBytes(args[1], IconArt.Png());
@@ -53,17 +54,35 @@ if (args.Length >= 1 && args[0] == "icons")
     return;
 }
 
+if (args.Length >= 2 && args[0] == "sprites")
+{
+    // sprites <out.png> [zoom]: a contact sheet of every icon and portrait over dark glass and light paper, for review.
+    int zoom = args.Length >= 3 ? int.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 3;
+    File.WriteAllBytes(args[1], PngWriter.Encode(Preview.Enlarge(Preview.Sprites(), zoom)));
+    Console.WriteLine("artgen: sprites -> " + args[1]);
+    return;
+}
+
 ArtOutput art = ArtGenerator.Generate();
 Write(ArtGenerator.TilesPath, art.TilesPng);
 Write(ArtGenerator.ObjectsPath, art.ObjectsPng);
 Write(ArtGenerator.BuildingsPath, art.BuildingsPng);
 Write(ArtGenerator.BuildingsEmitPath, art.BuildingsEmitPng);
 Write(ArtGenerator.CreaturesPath, art.CreaturesPng);
-Write(UiArt.AtlasPath, UiArt.Png());
+WriteUi();
 Write(IconArt.AtlasPath, IconArt.Png());
+Write(PortraitArt.AtlasPath, PortraitArt.Png());
 // UTF-8 without BOM, LF endings on every OS.
 Write(ArtGenerator.TablePath, new System.Text.UTF8Encoding(false).GetBytes(art.AtlasJson));
 Write(ArtGenerator.SchemaPath, new System.Text.UTF8Encoding(false).GetBytes(art.SchemaJson));
+
+void WriteUi()
+{
+    foreach (string style in Game.Ui.UiAtlasLayout.Styles)
+    {
+        Write(UiArt.AtlasPath(style), UiArt.Png(style));
+    }
+}
 
 void Write(string relative, byte[] bytes)
 {

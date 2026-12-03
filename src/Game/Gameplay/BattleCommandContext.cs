@@ -7,7 +7,8 @@ namespace Game.Gameplay;
 /// The keys of the army control in the battle mode (iteration 2, Б22, 03_combat_design §17.6, <c>data/ui/keys.json</c> context
 /// <c>battle</c>): with fighters selected Esc drops the selection, H holds, and the squads the selection is in take the orders of the squad
 /// panel — Q attacks and E goes round the nearest enemy squad, X falls back to the rally point, T takes the nearest wall or tower
-/// (<see cref="CommandMode.OrderSquads"/>; Shift queues the order); the digits are squads as in the city; Tab switches the field view
+/// (<see cref="CommandMode.OrderSquads"/>; Shift queues the order), Y mans the nearest tower and Z opens the ring of orders (UI v2 wave 6);
+/// the digits are squads as in the city; Tab switches the field view
 /// (<see cref="World.WorldCamera.ToggleFieldView"/>); <c>[</c> and <c>]</c> step the pace among ×0,5, ×1 and ×2
 /// (<see cref="InputRules.StepBattlePace"/>). The keys of the city (R, G, B and the windows' keys) mean nothing here: the city's handlers
 /// are switched off while the mode lasts and this context does not know them. «Командиру» (R) comes with the delegated battle (Б23).
@@ -37,6 +38,10 @@ public sealed class BattleCommandContext
                 return mode.OrderSquads(SquadOrderKind.Flank, key.ShiftPressed);
             case "take_wall" when any && plain:
                 return mode.OrderSquads(SquadOrderKind.TakeWall, key.ShiftPressed);
+            case "tower" when any && plain:
+                return mode.RunOrder(Game.Battle.RingOrders.Tower);
+            case "order_ring" when any && plain:
+                return mode.ToggleRing();
             case "squad":
                 return mode.OnDigit(key);
             case "field_view" when plain && mode.View is { } view:

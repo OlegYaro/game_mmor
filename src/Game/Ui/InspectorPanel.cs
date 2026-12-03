@@ -2,77 +2,115 @@ using System.Globalization;
 using System.Text;
 using Core.Buildings;
 using Core.Content;
+using Core.Economy;
 using Core.Entities;
 using Core.Factions;
-using Core.Heroes;
-using Core.Jobs;
 using Core.Sim;
 using Game.Sim;
+using Game.Ui.Card;
 using Game.Ui.Kit;
+using Game.Ui.Scenes;
 using Godot;
 
 namespace Game.Ui;
 
 /// <summary>
-/// Panel of the selected building, right above the minimap (FR-BUILD-09, FR-BUILD-12, FR-BUILD-13): a title bar with the
-/// building's picture, name and a close cross, level, state
-/// with progress, a storage's stock and the settlement's stock limits (<see cref="StockLimitList"/>, wave 1b), and the
-/// orders upgrade (for a wall segment also "upgrade the line", <see cref="WallLines.Plan"/>), move, demolish (with a confirmation that shows the refund)
-/// and cancel, and for a building where residents work the "Work" block (<c>InspectorPanel.Work.cs</c>). Whether an order is possible is answered by Core (<see cref="Construction.CheckUpgrade"/>,
-/// <see cref="Construction.CheckDemolish"/>); this panel only shows the answer and sends the command through
-/// <see cref="SimulationHost.Send"/>. Refusals of the commands themselves come back as toasts (<see cref="BuildingMessages"/>).
+/// The building card (UI v2 wave 4, CONTROLS §4.1, FINAL-SPEC §5.5, mockups 01_town and 02_cards; FR-BUILD-09, FR-BUILD-12,
+/// FR-BUILD-13): one skeleton for every building, 440 wide at the right under the top bar. The head: a round state mark, the name
+/// centred and «Ремесло · уровень 1 из 3 ◆◇◇» under it, the close cross. The scene: a looped pixel animation of the building
+/// (<see cref="SceneView"/>; the forge forges a sword or a bow or its smith sleeps), with the state line over its foot — what it does
+/// with the progress, or the reason it stands in red, a click on which leads to the remedy. The body: the order of a workshop
+/// (<c>InspectorPanel.Work.cs</c>: recipe tiles, the quantity ribbon, three modes), the workers, the garrison or the dwellers with
+/// «Сменить J» to «Назначения», and every block of the older inspector in the same skeleton (the forge's blueprints, the siege, the
+/// town hall's charters, the tavern, the scout lodge, the stable, a storage's stock and limits, a mine's vein, a feast). The foot:
+/// «Улучшить» with its price as chips (the top bar lights what is missing while the pointer is on it) and «⋯» (Перенести, Снести
+/// red, after a question with the refund). Whether an order is possible is answered by Core (<see cref="Construction.CheckUpgrade"/>,
+/// <see cref="Construction.CheckDemolish"/>); the card only shows the answer and sends commands through <see cref="SimulationHost.Send"/>.
+/// Refusals of the commands themselves come back as toasts (<see cref="BuildingMessages"/>).
 /// </summary>
-public partial class InspectorPanel : PanelContainer
+public partial class InspectorPanel : Control
 {
     private const int FramesPerRefresh = 3;
-    private const int PanelWidth = MinimapLayout.SlotWidth;
-
-    /// <summary>Gap between the panel's bottom and the screen bottom: the minimap slot and a margin stay free.</summary>
-    public const int BottomClear = MinimapLayout.SlotHeight + MinimapLayout.Margin + UiTheme.SpaceM;
     private const int PermilleOfWhole = 1000;
+    private const int SceneHeight = 220;
+    private const int SceneCompactHeight = 110;
+
+    // The least height of the body before the card may cover the minimap.
+    private const int BodyLeast = 200;
 
     private readonly StringBuilder _text = new();
     private SimulationHost? _host;
+    private VBoxContainer _column = null!;
+    private StateMark _mark = null!;
     private Label _title = null!;
-    private TextureRect _icon = null!;
-    private Bar _bar = null!;
-    private StatusLine _state = null!;
     private Label _info = null!;
-    private Label _progress = null!;
+    private Control _sceneBox = null!;
+    private SceneView _scene = null!;
+    private StatusRibbon _ribbon = null!;
+    private ScrollContainer _scroll = null!;
+    private VBoxContainer _body = null!;
+    private Label _details = null!;
     private Label _stock = null!;
     private StockLimitList _gather = null!;
+    private PanelContainer _upgradeBox = null!;
+    private Label _upgradeTime = null!;
+    private HFlowContainer _chips = null!;
+    private readonly List<CostChip> _chipPool = [];
     private Label _upgradeInfo = null!;
     private Label _upgradeLineInfo = null!;
     private Label _demolishInfo = null!;
     private Label _cancelInfo = null!;
+    private Label _topLevel = null!;
+    private KitButton _more = null!;
+    private CardPopup _menu = null!;
+    private CardPopup _ask = null!;
+    private Action? _fix;
     private int _frame;
 
     /// <summary>The player asked to move the building (the owner starts the build mode in move mode).</summary>
     public event Action<EntityId>? MoveRequested;
 
-    /// <summary>The shown building, or <see cref="EntityId.None"/> when the panel is closed.</summary>
+    /// <summary>«Сменить», «+» without a free laborer, a barracks' recruit: the owner opens «Назначения» on the building.</summary>
+    public event Action<EntityId>? AssignmentsRequested;
+
+    /// <summary>A remedy that is another building (the producer of a missing input): the owner selects it.</summary>
+    public event Action<EntityId>? SelectRequested;
+
+    /// <summary>A remedy that is the storage (a full store, a stock limit): the owner opens the storage window.</summary>
+    public event Action? StorageRequested;
+
+    /// <summary>The shown building, or <see cref="EntityId.None"/> when the card is closed.</summary>
     public EntityId Selected { get; private set; }
 
-    /// <summary>Raised by the Close button; the owner clears the selection, which hides the panel.</summary>
+    /// <summary>Raised by the close cross; the owner clears the selection, which hides the card.</summary>
     public event Action? CloseRequested;
 
-    /// <summary>The "Upgrade" button.</summary>
-    public Button UpgradeButton { get; private set; } = null!;
+    /// <summary>The «Улучшить» button.</summary>
+    public KitButton UpgradeButton { get; private set; } = null!;
 
-    /// <summary>The "Upgrade the line" button of a wall segment (<see cref="UpgradeWallLineCommand"/>).</summary>
+    /// <summary>The «Улучшить линию» button of a wall segment (<see cref="UpgradeWallLineCommand"/>).</summary>
     public Button UpgradeLineButton { get; private set; } = null!;
 
     /// <summary>The line under the upgrade-the-line button: the whole line's cost and how far the materials go.</summary>
     public string UpgradeLineInfoText => _upgradeLineInfo.Text;
 
-    /// <summary>The "Move" button.</summary>
+    /// <summary>«Перенести» in the «⋯» menu.</summary>
     public Button MoveButton { get; private set; } = null!;
 
-    /// <summary>The "Demolish" button.</summary>
+    /// <summary>«Снести» in the «⋯» menu.</summary>
     public Button DemolishButton { get; private set; } = null!;
 
-    /// <summary>The "Cancel" button (construction, upgrade, move).</summary>
+    /// <summary>«Отменить» (construction, upgrade, move).</summary>
     public Button CancelButton { get; private set; } = null!;
+
+    /// <summary>The «⋯» button.</summary>
+    public Button MoreButton => _more;
+
+    /// <summary>The «⋯» menu.</summary>
+    public CardPopup Menu => _menu;
+
+    /// <summary>The question next to a button (the demolition's), for the smoke tests.</summary>
+    public CardPopup Question => _ask;
 
     /// <summary>The gathering toggles shown for a storage (24.10.2026, P-77).</summary>
     public StockLimitList LimitList => _gather;
@@ -80,89 +118,70 @@ public partial class InspectorPanel : PanelContainer
     /// <summary>The translated title (building name).</summary>
     public string TitleText => _title.Text;
 
-    /// <summary>The level / state line (with the owner for a foreign building).</summary>
-    public string InfoText => _info.Text;
+    /// <summary>The subtitle and the details: the kind and level, the owner of a foreign building, a feast.</summary>
+    public string InfoText => _details.Visible && _details.Text.Length > 0 ? _info.Text + "\n" + _details.Text : _info.Text;
 
-    /// <summary>The line under the upgrade button: the extra cost or the reason it is grey.</summary>
+    /// <summary>The line under the upgrade: the reason it is shut, or its cost.</summary>
     public string UpgradeInfoText => _upgradeInfo.Text;
 
-    /// <summary>The line under the demolish button: the refund or the reason it is grey.</summary>
+    /// <summary>The refund of a demolition, or the reason it is shut.</summary>
     public string DemolishInfoText => _demolishInfo.Text;
+
+    /// <summary>The scene of the card.</summary>
+    public SceneView Scene => _scene;
+
+    /// <summary>The state line over the scene.</summary>
+    public StatusRibbon Ribbon => _ribbon;
+
+    /// <summary>The chips of the upgrade's price as shown.</summary>
+    public IReadOnlyList<CostChip> PriceChips => [.. _chipPool.Where(c => c.Visible)];
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        SetAnchorsPreset(LayoutPreset.BottomRight);
-        OffsetLeft = -MinimapLayout.Margin - PanelWidth;
-        OffsetRight = -MinimapLayout.Margin;
-        OffsetBottom = -BottomClear;
-        OffsetTop = -BottomClear;
+        SetAnchorsPreset(LayoutPreset.TopRight);
         GrowHorizontal = GrowDirection.Begin;
-        GrowVertical = GrowDirection.Begin;
-        CustomMinimumSize = new Vector2(PanelWidth, 0);
+        int edge = Tok.SpaceXs;
+        _column = new VBoxContainer { Name = "Column", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, Position = new Vector2(edge, edge) };
+        AddChild(_column);
+        _column.AddChild(BuildHead());
+        _column.AddChild(BuildScene());
 
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        // The head (iteration 2, В14): the art of the building at the Kit's xl size, its name and level, the close cross; under it
-        // the state as one status line.
-        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _icon = BuildingArt.Icon(new Vector2(Tok.IconXl + Tok.SpaceXl, Tok.IconXl));
-        head.AddChild(_icon);
-        var titles = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = UiTheme.TightColumn };
-        _title = UiTheme.Label(string.Empty, UiTheme.Title);
-        _info = UiTheme.Label(string.Empty, UiTheme.Muted);
-        _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        titles.AddChild(_title);
-        titles.AddChild(_info);
-        head.AddChild(titles);
-        var close = new KitButton("InspectorClose", ButtonKind.Icon, "×") { TooltipText = "ui.inspector.close", SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        close.Pressed += () => CloseRequested?.Invoke();
-        head.AddChild(close);
-        column.AddChild(head);
-        _state = new StatusLine("InspectorState", wrap: true);
-        column.AddChild(_state);
-        _bar = new Bar("InspectorProgress", BarKind.Neutral) { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddChild(_bar);
-        _progress = Wrapped(small: true);
+        _scroll = new ScrollContainer { Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever, MouseFilter = MouseFilterEnum.Pass };
+        var inner = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        inner.AddChild(Gap());
+        _body = new VBoxContainer { Name = "Body", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = UiTheme.TightColumn };
+        inner.AddChild(_body);
+        inner.AddChild(Gap());
+        _scroll.AddChild(inner);
+        _column.AddChild(_scroll);
+
+        _body.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore });
+        _details = Wrapped(small: true);
+        _details.Name = "Details";
+        _body.AddChild(_details);
         _stock = Wrapped();
-        column.AddChild(_progress);
-        column.AddChild(_stock);
+        _body.AddChild(_stock);
         _gather = StockLimitList.Create(() => _host);
-        column.AddChild(_gather);
-        column.AddChild(BuildWork());
-        column.AddChild(BuildSiege());
-        column.AddChild(BuildLadder());
-        column.AddChild(new HSeparator());
+        _body.AddChild(_gather);
+        _body.AddChild(BuildWork());
+        _body.AddChild(BuildSiege());
+        _body.AddChild(BuildLadder());
+        _body.AddChild(BuildFoot());
+        _body.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore });
 
-        UpgradeButton = UiKit.Button("ui.inspector.upgrade", OnUpgrade);
-        UpgradeButton.ThemeTypeVariation = UiTheme.AccentButton;
-        _upgradeInfo = Wrapped(small: true);
-        UpgradeLineButton = UiKit.Button("ui.inspector.upgrade_line", OnUpgradeLine);
-        _upgradeLineInfo = Wrapped(small: true);
-        MoveButton = UiKit.Button("ui.inspector.move", () => MoveRequested?.Invoke(Selected));
-        MoveButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        DemolishButton = UiKit.Button("ui.inspector.demolish", OnDemolish);
-        DemolishButton.ThemeTypeVariation = UiTheme.DangerButton;
-        DemolishButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _demolishInfo = Wrapped(small: true);
-        CancelButton = UiKit.Button("ui.inspector.cancel", OnCancel);
-        CancelButton.ThemeTypeVariation = UiTheme.DangerButton;
-        _cancelInfo = Wrapped(small: true);
-        column.AddChild(UpgradeButton);
-        column.AddChild(_upgradeInfo);
-        column.AddChild(UpgradeLineButton);
-        column.AddChild(_upgradeLineInfo);
-        var orders = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        orders.AddChild(MoveButton);
-        orders.AddChild(DemolishButton);
-        column.AddChild(orders);
-        column.AddChild(_demolishInfo);
-        column.AddChild(CancelButton);
-        column.AddChild(_cancelInfo);
-        AddChild(column);
+        _menu = new CardPopup { Name = "MoreMenu" };
+        AddChild(_menu);
+        _ask = new CardPopup { Name = "Question" };
+        AddChild(_ask);
+        BuildMenu();
+        Layout();
+        GetViewport().SizeChanged += Layout;
+        UiScale.Changed += Layout;
     }
 
-    /// <summary>Connects the panel to the host. The panel closes when the simulation is replaced.</summary>
+    /// <summary>Connects the card to the host. The card closes when the simulation is replaced.</summary>
     public void Bind(SimulationHost host)
     {
         if (_host is not null)
@@ -181,11 +200,17 @@ public partial class InspectorPanel : PanelContainer
         {
             _host.SimulationChanged -= OnSimulationChanged;
         }
+
+        UiScale.Changed -= Layout;
+        if (GetViewport() is { } viewport)
+        {
+            viewport.SizeChanged -= Layout;
+        }
     }
 
     private void OnSimulationChanged() => Hide();
 
-    /// <summary>Opens the panel for <paramref name="building"/>. Does nothing for an entity that is not a building.</summary>
+    /// <summary>Opens the card for <paramref name="building"/>. Does nothing for an entity that is not a building.</summary>
     public void Show(EntityId building)
     {
         if (_host is not { IsRunning: true } || _host.Simulation.World is not { } world || !world.Buildings.Has(building))
@@ -194,16 +219,25 @@ public partial class InspectorPanel : PanelContainer
             return;
         }
 
+        if (building != Selected)
+        {
+            _menu.Close();
+            _ask.Close();
+            _scroll.ScrollVertical = 0;
+        }
+
         Selected = building;
         Visible = true;
         Refresh();
     }
 
-    /// <summary>Closes the panel and forgets the building.</summary>
+    /// <summary>Closes the card and forgets the building.</summary>
     public new void Hide()
     {
         Selected = EntityId.None;
         Visible = false;
+        _menu?.Close();
+        _ask?.Close();
     }
 
     public override void _Process(double delta)
@@ -222,7 +256,13 @@ public partial class InspectorPanel : PanelContainer
         }
     }
 
-    /// <summary>Recomputes the whole panel from the simulation now.</summary>
+    public override void _Draw()
+    {
+        // The card's frame: the windows' panel (gold ticks on glass, leather corners on paper).
+        DrawStyleBox(GetThemeStylebox("panel", UiTheme.WindowPanel), new Rect2(Vector2.Zero, Size));
+    }
+
+    /// <summary>Recomputes the whole card from the simulation now.</summary>
     public void Refresh()
     {
         if (_host is not { IsRunning: true } || _host.Simulation.World is not { } world || !world.Buildings.TryGet(Selected, out Building building))
@@ -234,43 +274,14 @@ public partial class InspectorPanel : PanelContainer
         Simulation sim = _host.Simulation;
         ContentCatalog content = sim.Content;
         BuildingDef def = Construction.DefOf(content, building);
+
         // Wave 3 (CON-010): a level may have its own name (the town hall III is the castle of the fortress).
-        string levelKey = BuildingText.NameKey(def.Id) + ".l" + building.Level.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string levelKey = BuildingText.NameKey(def.Id) + ".l" + building.Level.ToString(CultureInfo.InvariantCulture);
         string levelName = Tr(levelKey);
         SetText(_title, levelName != levelKey ? levelName : Tr(BuildingText.NameKey(def.Id)));
-        // A building of another settlement is shown for information only: no order of the player reaches it (Core refuses them all).
         bool own = building.Settlement == Building.PlayerSettlement;
-        string status = BuildingText.Format(this, "ui.inspector.level", building.Level, def.Levels.Count);
-        _state.Set(building.State == BuildingState.Active ? StatusKind.Good : StatusKind.Info, Tr(BuildingText.StateKey(building.State)));
-        if (!own)
-        {
-            string owner = StrategicSettlements.TryGet(world, building.Settlement, out SettlementRecord record)
-                ? Tr("faction." + FactionIds.NameOf(content, record.Faction) + ".name")
-                : "?";
-            status += "\n" + BuildingText.Format(this, "ui.inspector.foreign", owner);
-            if (def.RaceVariantOf is { } variantOf)
-            {
-                status += "\n" + BuildingText.Format(this, "ui.inspector.variant", Tr(BuildingText.NameKey(variantOf)));
-            }
-
-            if (string.Equals(def.Id, content.Trade.MarketBuilding, StringComparison.Ordinal))
-            {
-                status += "\n" + Tr("ui.inspector.market");
-            }
-        }
-        else if (building.State != BuildingState.Constructing && def.Levels[Math.Max(0, building.Level - 1)].Luxury is { } luxury)
-        {
-            // Wave 3 (К13): when the next feast is, what it costs at today's population and whether the treasury has it.
-            int cost = Core.Economy.Luxury.FeastCost(sim, luxury);
-            int days = Core.Economy.Luxury.DaysToFeast(sim, luxury);
-            status += "\n" + BuildingText.Format(this, days == 0 ? "ui.inspector.feast_today" : "ui.inspector.feast", days, cost, world.Treasury)
-                + (world.Treasury < cost ? "\n" + Tr("ui.inspector.feast_short") : string.Empty);
-        }
-
-        SetText(_info, status);
-        BuildingArt.SetIcon(_icon, def.Id, building.Level);
-        _icon.FlipH = (building.Rotation & 1) == 1;
-        ShowProgress(content, building);
+        SetText(_info, Subtitle(def, building));
+        ShowDetails(sim, world, def, building, own);
         ShowStock(world, content, def, building);
         ShowWork(sim, world, def, building);
         ShowSiege(sim, world, def, building, own);
@@ -287,6 +298,7 @@ public partial class InspectorPanel : PanelContainer
         if (!own)
         {
             _work.Visible = false;
+            _upgradeBox.Visible = false;
             UpgradeButton.Visible = false;
             _upgradeInfo.Visible = false;
             UpgradeLineButton.Visible = false;
@@ -296,12 +308,220 @@ public partial class InspectorPanel : PanelContainer
             CancelButton.Visible = false;
             _cancelInfo.Visible = false;
         }
+
+        _more.Visible = own && (MoveButton.Visible || DemolishButton.Visible);
+        _topLevel.Visible = own && !constructing && !_upgradeBox.Visible && building.Level >= def.Levels.Count;
+        ShowScene(sim, world, def, building);
+        Layout();
     }
+
+    // «Ремесло · уровень 1 из 3 ◆◇◇».
+    private string Subtitle(BuildingDef def, Building building)
+    {
+        string kind = Tr(BuildingText.CategoryKey(def.Category));
+        string level = BuildingText.Format(this, "ui.card.level", building.Level, def.Levels.Count);
+        string marks = new string('◆', Math.Clamp(building.Level, 0, def.Levels.Count)) + new string('◇', Math.Max(0, def.Levels.Count - building.Level));
+        return kind + " · " + level + " " + marks;
+    }
+
+    // The lines under the scene that are not blocks of their own: a foreign building's owner, a feast.
+    private void ShowDetails(Simulation sim, GameWorld world, BuildingDef def, Building building, bool own)
+    {
+        ContentCatalog content = sim.Content;
+        _text.Clear();
+        if (!own)
+        {
+            string owner = StrategicSettlements.TryGet(world, building.Settlement, out SettlementRecord record)
+                ? Tr("faction." + FactionIds.NameOf(content, record.Faction) + ".name")
+                : "?";
+            _text.Append(BuildingText.Format(this, "ui.inspector.foreign", owner));
+            if (def.RaceVariantOf is { } variantOf)
+            {
+                _text.Append('\n').Append(BuildingText.Format(this, "ui.inspector.variant", Tr(BuildingText.NameKey(variantOf))));
+            }
+
+            if (string.Equals(def.Id, content.Trade.MarketBuilding, StringComparison.Ordinal))
+            {
+                _text.Append('\n').Append(Tr("ui.inspector.market"));
+            }
+        }
+        else if (building.State != BuildingState.Constructing && def.Levels[Math.Max(0, building.Level - 1)].Luxury is { } luxury)
+        {
+            // Wave 3 (К13): when the next feast is, what it costs at today's population and whether the treasury has it.
+            int cost = Luxury.FeastCost(sim, luxury);
+            int days = Luxury.DaysToFeast(sim, luxury);
+            _text.Append(BuildingText.Format(this, days == 0 ? "ui.inspector.feast_today" : "ui.inspector.feast", days, cost, world.Treasury));
+            if (world.Treasury < cost)
+            {
+                _text.Append('\n').Append(Tr("ui.inspector.feast_short"));
+            }
+        }
+
+        SetText(_details, _text.ToString());
+        _details.Visible = _text.Length > 0;
+    }
+
+    // The head: the state mark, the name and the subtitle centred, the close cross.
+    private Control BuildHead()
+    {
+        var head = new HBoxContainer { Name = "Head", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, Tok.IconXl + Tok.SpaceS + Tok.SpaceXs) };
+        head.AddChild(Gap());
+        _mark = new StateMark { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        head.AddChild(_mark);
+        var titles = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = UiTheme.TightColumn, Alignment = BoxContainer.AlignmentMode.Center };
+        _title = UiTheme.Label(string.Empty, UiTheme.Heading, HorizontalAlignment.Center);
+        _title.Name = "Title";
+        _title.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _title.ClipText = true;
+        _info = UiTheme.Label(string.Empty, UiTheme.Muted, HorizontalAlignment.Center);
+        _info.Name = "Subtitle";
+        _info.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        titles.AddChild(_title);
+        titles.AddChild(_info);
+        head.AddChild(titles);
+        var close = new KitButton("InspectorClose", ButtonKind.Icon, "×") { TooltipText = "ui.inspector.close", SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        close.Pressed += () => CloseRequested?.Invoke();
+        head.AddChild(close);
+        head.AddChild(Gap());
+        return head;
+    }
+
+    // The scene and the state line over its foot.
+    private Control BuildScene()
+    {
+        _sceneBox = new Control { Name = "SceneBox", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, SceneHeight), ClipContents = true };
+        _scene = new SceneView { Name = "Scene" };
+        _sceneBox.AddChild(_scene);
+        _scene.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _ribbon = new StatusRibbon { Name = "State" };
+        _sceneBox.AddChild(_ribbon);
+        _ribbon.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        _ribbon.OffsetTop = -Tok.ButtonHeight;
+        _ribbon.Pressed += () => _fix?.Invoke();
+        return _sceneBox;
+    }
+
+    // «Улучшить» with its price, the reason, «Отменить», the wall line, «⋯».
+    private Control BuildFoot()
+    {
+        var foot = new VBoxContainer { Name = "Foot", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
+        UpgradeLineButton = new KitButton("UpgradeLine", ButtonKind.Secondary, "ui.inspector.upgrade_line");
+        UpgradeLineButton.Pressed += OnUpgradeLine;
+        _upgradeLineInfo = Wrapped(small: true);
+        foot.AddChild(UpgradeLineButton);
+        foot.AddChild(_upgradeLineInfo);
+
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _upgradeBox = new PanelContainer { Name = "Upgrade", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TilePanel, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
+        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        UpgradeButton = new KitButton("Upgrade", ButtonKind.Ghost, "ui.inspector.upgrade") { Alignment = HorizontalAlignment.Left, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        UpgradeButton.Pressed += OnUpgrade;
+        CostHighlight.Attach(UpgradeButton, UpgradePrice);
+        _upgradeTime = UiTheme.Label(string.Empty, UiTheme.Muted, HorizontalAlignment.Right);
+        _upgradeTime.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _upgradeTime.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        head.AddChild(UpgradeButton);
+        head.AddChild(_upgradeTime);
+        box.AddChild(head);
+        _chips = new HFlowContainer { Name = "Price", MouseFilter = MouseFilterEnum.Ignore };
+        box.AddChild(_chips);
+        _upgradeBox.AddChild(box);
+        row.AddChild(_upgradeBox);
+
+        _topLevel = UiTheme.Label("ui.card.top_level", UiTheme.Muted);
+        _topLevel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _topLevel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(_topLevel);
+        _more = new KitButton("InspectorMore", ButtonKind.Secondary, "…") { TooltipText = "ui.card.more", SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        _more.CustomMinimumSize = new Vector2(Tok.ButtonHeight, Tok.ButtonHeight);
+        _more.Pressed += () =>
+        {
+            if (_menu.Visible)
+            {
+                _menu.Close();
+            }
+            else
+            {
+                _menu.Open(_more);
+            }
+        };
+        row.AddChild(_more);
+        foot.AddChild(row);
+        _upgradeInfo = Wrapped(small: true);
+        _upgradeInfo.Name = "UpgradeReason";
+        foot.AddChild(_upgradeInfo);
+        CancelButton = new KitButton("Cancel", ButtonKind.Danger, "ui.inspector.cancel");
+        CancelButton.Pressed += OnCancel;
+        _cancelInfo = Wrapped(small: true);
+        foot.AddChild(CancelButton);
+        foot.AddChild(_cancelInfo);
+        return foot;
+    }
+
+    // The «⋯» menu: move, demolish (red) and what a demolition gives back.
+    private void BuildMenu()
+    {
+        MoveButton = new KitButton("Move", ButtonKind.Secondary, "ui.inspector.move") { Alignment = HorizontalAlignment.Left };
+        MoveButton.Pressed += () =>
+        {
+            _menu.Close();
+            MoveRequested?.Invoke(Selected);
+        };
+        DemolishButton = new KitButton("Demolish", ButtonKind.Danger, "ui.inspector.demolish") { Alignment = HorizontalAlignment.Left };
+        DemolishButton.Pressed += OnDemolish;
+        _demolishInfo = Wrapped(small: true);
+        _demolishInfo.CustomMinimumSize = new Vector2(Tok.TooltipWidth, 0);
+        _menu.Box.AddChild(MoveButton);
+        _menu.Box.AddChild(DemolishButton);
+        _menu.Box.AddChild(_demolishInfo);
+    }
+
+    // The card's place and size: right under the top bar, the body scrolling when the canvas is short; the scene halves first.
+    private void Layout()
+    {
+        if (_column is null)
+        {
+            return;
+        }
+
+        int width = Tok.BuildingCardWidth;
+        int edge = Tok.SpaceXs;
+        Vector2 canvas = UiRoot.Of(this) is { } root ? root.Size : GetViewportRect().Size;
+        float top = Hud.SatelliteTop;
+        OffsetTop = top;
+        OffsetRight = -Tok.SpaceL;
+        OffsetLeft = OffsetRight - width - (2 * edge);
+
+        float head = _column.GetChild<Control>(0).GetCombinedMinimumSize().Y;
+        _scroll.CustomMinimumSize = Vector2.Zero;
+        float body = _body.GetCombinedMinimumSize().Y;
+        float aboveMap = canvas.Y - top - MinimapLayout.SlotHeight - (2 * MinimapLayout.Margin);
+        float room = aboveMap - head - SceneHeight - (2 * edge) >= BodyLeast ? aboveMap : canvas.Y - top - MinimapLayout.Margin;
+        float scene = room - head - SceneHeight - (2 * edge) >= Math.Min(body, BodyLeast) ? SceneHeight : SceneCompactHeight;
+        if (Math.Abs(_sceneBox.CustomMinimumSize.Y - scene) > 0.5f)
+        {
+            _sceneBox.CustomMinimumSize = new Vector2(0, scene);
+        }
+
+        float bodyRoom = Math.Max(Tok.ButtonHeight, room - head - scene - (2 * edge));
+        _scroll.CustomMinimumSize = new Vector2(0, Math.Min(body, bodyRoom));
+        _column.Size = new Vector2(width, 0);
+        _column.ResetSize();
+        _column.Size = new Vector2(width, _column.GetCombinedMinimumSize().Y);
+        float height = _column.Size.Y + (2 * edge);
+        OffsetBottom = OffsetTop + height;
+        CustomMinimumSize = new Vector2(width + (2 * edge), height);
+        Size = new Vector2(width + (2 * edge), height);
+        QueueRedraw();
+    }
+
+    private static Control Gap() => new() { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(Tok.SpaceL, 0) };
 
     private static Label Wrapped(bool small = false)
     {
-        var label = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
-        label.CustomMinimumSize = new Vector2(PanelWidth - (2 * UiTheme.SpaceM), 0);
+        var label = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore, AutoTranslateMode = AutoTranslateModeEnum.Disabled };
+        label.CustomMinimumSize = new Vector2(Tok.BuildingCardWidth - (2 * Tok.SpaceL) - Tok.SpaceL, 0);
         if (small)
         {
             label.ThemeTypeVariation = UiTheme.Muted;
@@ -316,29 +536,6 @@ public partial class InspectorPanel : PanelContainer
         {
             label.Text = text;
         }
-    }
-
-    private void ShowProgress(ContentCatalog content, Building building)
-    {
-        bool busy = building.State != BuildingState.Active;
-        _progress.Visible = busy;
-        _bar.Visible = busy;
-        if (!busy)
-        {
-            return;
-        }
-
-        _bar.Set(Construction.ProgressPermille(content, building), PermilleOfWhole);
-        int percent = Construction.ProgressPermille(content, building) / (PermilleOfWhole / 100);
-        string text = BuildingText.Format(this, "ui.inspector.progress", percent, BuildingText.Seconds(content, building.TicksLeft));
-
-        // Wave 1b (К12): how many laborers help at the site.
-        if (_host is { IsRunning: true } host && BuildingStatuses.Of(host.Simulation, Selected) is { Kind: BuildingStatusKind.Building } site)
-        {
-            text += "  ·  " + (site.Count == 0 ? Tr("ui.inspector.status.no_helpers") : BuildingText.Format(this, "ui.inspector.status.helpers", site.Count));
-        }
-
-        SetText(_progress, text);
     }
 
     private void ShowStock(GameWorld world, ContentCatalog content, BuildingDef def, Building building)
@@ -356,7 +553,7 @@ public partial class InspectorPanel : PanelContainer
             _gather.Update(host.Simulation);
         }
 
-        Inventory stock = world.Inventories.Get(Selected);
+        Core.Heroes.Inventory stock = world.Inventories.Get(Selected);
         _text.Clear();
         _text.Append(Tr("ui.inspector.stock")).Append(": ");
         bool any = false;
@@ -391,30 +588,91 @@ public partial class InspectorPanel : PanelContainer
         SetText(_stock, _text.ToString());
     }
 
+    // The price of the next level (the top bar lights it while the pointer is on «Улучшить»).
+    private IEnumerable<CostLine> UpgradePrice()
+    {
+        if (_host is not { IsRunning: true } host || host.Simulation.World is not { } world || !world.Buildings.TryGet(Selected, out Building building))
+        {
+            return [];
+        }
+
+        BuildingDef def = Construction.DefOf(host.Simulation.Content, building);
+        return building.Level < def.Levels.Count ? def.Levels[building.Level].Cost.Select(c => new CostLine(c.Item, c.Count)) : [];
+    }
+
     private void ShowUpgrade(Simulation sim, BuildingDef def, Building building, bool constructing)
     {
         bool hasNext = building.Level < def.Levels.Count;
-        UpgradeButton.Visible = hasNext && !constructing;
-        _upgradeInfo.Visible = UpgradeButton.Visible;
-        if (!UpgradeButton.Visible)
+        bool shown = hasNext && !constructing;
+        _upgradeBox.Visible = shown;
+        UpgradeButton.Visible = shown;
+        _upgradeInfo.Visible = shown;
+        if (!shown)
         {
             return;
         }
 
         BuildingLevelDef next = def.Levels[building.Level];
         BuildResult check = Construction.CheckUpgrade(sim, Selected);
-        UpgradeButton.Disabled = check != BuildResult.Ok;
-        string cost = BuildingText.Format(this, "ui.inspector.upgrade_cost", BuildingText.FormatItems(this, sim.Content, next.Cost), BuildingText.Seconds(sim.Content, next.BuildTicks));
-        if (next.Work?.CraftSpeedPercent is int speed && def.Levels[building.Level - 1].Work?.CraftSpeedPercent != speed)
+        bool upgrading = building.State == BuildingState.Upgrading;
+        string label = "▲ " + BuildingText.Format(this, "ui.card.upgrade_to", building.Level + 1);
+        if (UpgradeButton.Text != label)
         {
-            // A workshop's upgrade makes the same recipes faster (25.10.2026): say how fast it will work.
-            cost += "\n" + BuildingText.Format(this, "ui.inspector.upgrade_speed", speed);
+            UpgradeButton.Text = label;
         }
 
-        string reason = check == BuildResult.RequirementNotMet && Construction.FirstUnmetRequirement(sim, next) is { } requirement
-            ? BuildingText.RequirementText(this, sim, requirement)
-            : ReasonText(sim, check, next.Cost);
-        SetText(_upgradeInfo, check == BuildResult.Ok ? cost : cost + "\n" + reason);
+        SetText(_upgradeTime, BuildingText.Format(this, "ui.card.seconds", BuildingText.Seconds(sim.Content, next.BuildTicks)));
+        ShowPrice(sim, next.Cost);
+
+        string reason = check == BuildResult.Ok ? string.Empty
+            : check == BuildResult.RequirementNotMet && Construction.FirstUnmetRequirement(sim, next) is { } requirement
+                ? BuildingText.RequirementText(this, sim, requirement)
+                : ReasonText(sim, check, next.Cost);
+        if (check == BuildResult.Ok)
+        {
+            UpgradeButton.Enable();
+        }
+        else
+        {
+            UpgradeButton.Disable(reason);
+        }
+
+        string extra = next.Work?.CraftSpeedPercent is int speed && def.Levels[building.Level - 1].Work?.CraftSpeedPercent != speed
+            ? BuildingText.Format(this, "ui.inspector.upgrade_speed", speed)
+            : string.Empty;
+        string text = upgrading ? string.Empty : check == BuildResult.Ok ? extra : "▲ " + reason;
+        SetText(_upgradeInfo, text);
+        _upgradeInfo.Visible = text.Length > 0;
+        _upgradeInfo.ThemeTypeVariation = check == BuildResult.Ok ? UiTheme.Muted : UiTheme.BadText;
+        _upgradeBox.Visible = !upgrading;
+    }
+
+    // The chips of a price: one per item, «25 ✓» or «8/15 −7».
+    private void ShowPrice(Simulation sim, IReadOnlyList<ItemAmountDef> cost)
+    {
+        while (_chipPool.Count < cost.Count)
+        {
+            var chip = new CostChip();
+            _chipPool.Add(chip);
+            _chips.AddChild(chip);
+        }
+
+        for (int i = 0; i < _chipPool.Count; i++)
+        {
+            CostChip chip = _chipPool[i];
+            chip.Visible = i < cost.Count;
+            if (!chip.Visible)
+            {
+                continue;
+            }
+
+            ItemAmountDef entry = cost[i];
+            long have = sim.Content.TryGetId(entry.Item, out DefId id)
+                ? Treasury.IsGold(sim.Content, id) ? sim.World!.Treasury : Construction.CountAvailable(sim, id)
+                : 0;
+            string name = BuildingText.ItemName(this, sim.Content, entry.Item);
+            chip.Set(entry.Item, WorkshopUi.ItemIcon(entry.Item), entry.Count, have, BuildingText.Format(this, "ui.card.chip", name, have, entry.Count));
+        }
     }
 
     // A wall segment that has a line of two or more segments to upgrade (Core's plan): the button names the number of
@@ -462,14 +720,9 @@ public partial class InspectorPanel : PanelContainer
 
         BuildResult check = Construction.CheckDemolish(sim, Selected);
         DemolishButton.Disabled = check != BuildResult.Ok;
-        if (check == BuildResult.Ok)
-        {
-            SetText(_demolishInfo, BuildingText.Format(this, "ui.inspector.refund", BuildingText.FormatItems(this, sim.Content, DemolishRefund(sim.Content, def, building))));
-        }
-        else
-        {
-            SetText(_demolishInfo, ReasonText(sim, check, []));
-        }
+        SetText(_demolishInfo, check == BuildResult.Ok
+            ? BuildingText.Format(this, "ui.inspector.refund", BuildingText.FormatItems(this, sim.Content, DemolishRefund(sim.Content, def, building)))
+            : ReasonText(sim, check, []));
     }
 
     private void ShowCancel(ContentCatalog content, BuildingDef def, Building building, bool active)
@@ -501,11 +754,13 @@ public partial class InspectorPanel : PanelContainer
         _text.Clear();
         foreach (ItemAmountDef entry in cost)
         {
-            int have = sim.Content.TryGetId(entry.Item, out DefId item) ? Construction.CountAvailable(sim, item) : 0;
+            long have = sim.Content.TryGetId(entry.Item, out DefId item)
+                ? Treasury.IsGold(sim.Content, item) ? sim.World!.Treasury : Construction.CountAvailable(sim, item)
+                : 0;
             if (have < entry.Count)
             {
-                _text.Append(_text.Length > 0 ? ", " : string.Empty).Append(BuildingText.ItemName(this, sim.Content, entry.Item))
-                    .Append(' ').Append((entry.Count - have).ToString(CultureInfo.InvariantCulture));
+                _text.Append(_text.Length > 0 ? ", " : string.Empty)
+                    .Append(BuildingText.Format(this, "ui.card.short_of", BuildingText.ItemName(this, sim.Content, entry.Item), entry.Count - have, have, entry.Count));
             }
         }
 
@@ -536,6 +791,7 @@ public partial class InspectorPanel : PanelContainer
         }
     }
 
+    // «Снести»: a question next to the button with what comes back, the answer red.
     private void OnDemolish()
     {
         if (_host is not { IsRunning: true } || Selected == EntityId.None || _host.Simulation.World is not { } world
@@ -547,21 +803,15 @@ public partial class InspectorPanel : PanelContainer
         ContentCatalog content = _host.Simulation.Content;
         BuildingDef def = Construction.DefOf(content, building);
         EntityId target = Selected;
-        var dialog = new ConfirmationDialog
+        _menu.Close();
+        var chips = new List<string> { BuildingText.Format(this, "ui.inspector.refund", BuildingText.FormatItems(this, content, DemolishRefund(content, def, building))) };
+        int crew = Core.Jobs.WorkCrews.Of(world, target).Count;
+        if (crew > 0)
         {
-            Exclusive = true,
-            DialogText = BuildingText.Format(
-                this,
-                "ui.inspector.demolish_confirm",
-                Tr(BuildingText.NameKey(def.Id)),
-                BuildingText.FormatItems(this, content, DemolishRefund(content, def, building))),
-            OkButtonText = Tr("ui.confirm.yes"),
-            CancelButtonText = Tr("ui.confirm.no"),
-        };
-        dialog.Confirmed += () => _host?.Send(new DemolishBuildingCommand(target));
-        dialog.Confirmed += dialog.QueueFree;
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered();
+            chips.Add(BuildingText.Format(this, "ui.card.lose_workers", crew));
+        }
+
+        _ask.Ask(_more, BuildingText.Format(this, "ui.card.demolish_question", Tr(BuildingText.NameKey(def.Id))), chips, "ui.inspector.demolish", true,
+            () => _host?.Send(new DemolishBuildingCommand(target)));
     }
 }

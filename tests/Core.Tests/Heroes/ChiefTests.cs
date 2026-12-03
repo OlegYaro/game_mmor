@@ -301,20 +301,52 @@ public sealed class ChiefTests
     [Fact]
     [Trait("Req", "FR-BUILD-13")]
     [Trait("Req", "FR-HERO-05")]
-    public void TheTitleIsTheEraAndEachCenterNeedsTheChiefsLevel()
+    public void TheTitleIsTheEraAndNoCenterNeedsTheChiefsLevel()
     {
+        // Step 1 of the concept rework (owner's decision Р4, A1-12): the town hall asks for the village's residents, not for fame —
+        // a chief without any fame builds it once four residents live in the camp.
         (Simulation sim, _) = JobTestWorld.NewSettlement(SimTestData.Real);
         Assert.Equal("camp", ChiefRules.Title(sim).Id);
+        BuildingLevelDef hall = sim.Content.Get<BuildingDef>(Id(sim, "town_hall")).Levels[0];
         for (int i = 0; i < 4; i++)
         {
+            Assert.Equal(new RequirementDef("population", "village"), Construction.FirstUnmetRequirement(sim, hall));
             JobTestWorld.SpawnIdle(sim, "farmer");
         }
 
-        BuildingLevelDef hall = sim.Content.Get<BuildingDef>(Id(sim, "town_hall")).Levels[0];
-        Assert.Equal(new RequirementDef("hero_level", "hero", 2), Construction.FirstUnmetRequirement(sim, hall));
-        ChiefRules.AddFame(sim, Chief.LevelFame[1], ChiefDeeds.Point);
+        Assert.Equal(0, ChiefRules.Fame(sim));
+        Assert.Equal(1, ChiefRules.Level(sim));
         Assert.Null(Construction.FirstUnmetRequirement(sim, hall));
         Assert.Equal("camp", ChiefRules.Title(new Simulation(1, SimTestData.Real)).Id);
+
+        // A fame gate still works where data asks for one (the requirement kind of wave 5a stays for mods and later acts).
+        InMemoryContentSource source = new();
+        foreach (ContentFile file in Core.Tests.Content.TestPaths.LoadDataSource().GetFiles())
+        {
+            if (file.Path != "buildings/buildings.json")
+            {
+                source.Add(file.Path, file.Text);
+                continue;
+            }
+
+            System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(file.Text)!;
+            root["items"]!.AsArray().Single(i => (string?)i!["id"] == "town_hall")!["levels"]![0]!["requirements"]!.AsArray()
+                .Add(new System.Text.Json.Nodes.JsonObject { ["kind"] = "hero_level", ["value"] = "hero", ["count"] = 2 });
+            source.Add(file.Path, root.ToJsonString());
+        }
+
+        ContentLoadResult gated = ContentCatalog.Load(source);
+        Assert.True(gated.Catalog is not null, string.Join("\n", gated.Errors));
+        (Simulation fame, _) = JobTestWorld.NewSettlement(gated.Catalog);
+        for (int i = 0; i < 4; i++)
+        {
+            JobTestWorld.SpawnIdle(fame, "farmer");
+        }
+
+        BuildingLevelDef gatedHall = fame.Content.Get<BuildingDef>(Id(fame, "town_hall")).Levels[0];
+        Assert.Equal(new RequirementDef("hero_level", "hero", 2), Construction.FirstUnmetRequirement(fame, gatedHall));
+        ChiefRules.AddFame(fame, Chief.LevelFame[1], ChiefDeeds.Point);
+        Assert.Null(Construction.FirstUnmetRequirement(fame, gatedHall));
     }
 
     [Fact]

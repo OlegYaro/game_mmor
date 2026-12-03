@@ -64,6 +64,97 @@ public sealed class DevConsoleRaidTests
     [Fact]
     [Trait("Req", "NFR-07")]
     [Trait("Req", "FR-WAR-05")]
+    public void RaidTestTakesCatapultsUpToTheDataCap()
+    {
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3);
+        ConsoleType console = Console(sim);
+        int cap = sim.Content.Raids.TestRaidRules.MaxCatapults;
+
+        Assert.True(console.Execute("raidtest 6 n ram catapult=2").Success);
+        Assert.Equal(new DevTestRaidCommand(6, "n", true, string.Empty, 2), Assert.Single(sim.PendingCommands).Command);
+        Assert.True(console.Execute("raidtest catapult").Success);
+        Assert.Equal(new DevTestRaidCommand(sim.Content.Raids.TestRaidRules.Count, "auto", false, string.Empty, 1), sim.PendingCommands[^1].Command);
+        Assert.True(console.Execute("raidtest 4 s CATAPULT=3 weak_wall").Success);
+        Assert.Equal(new DevTestRaidCommand(4, "s", false, "weak_wall", 3), sim.PendingCommands[^1].Command);
+
+        int queued = sim.PendingCommands.Count;
+        Assert.False(console.Execute("raidtest 6 catapult=0").Success);
+        Assert.False(console.Execute("raidtest 6 catapult=x").Success);
+        Assert.False(console.Execute("raidtest 6 catapult=").Success);
+        Assert.False(console.Execute("raidtest 6 catapults").Success);
+        Assert.False(console.Execute($"raidtest 6 catapult={cap + 1}").Success);
+        Assert.False(console.Execute("raidtest 6 weak_wall catapult").Success);
+        Assert.Equal(queued, sim.PendingCommands.Count);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-05")]
+    public void ATestRaidBringsTheRequestedCatapultsAndRefusesMoreThanTheCap()
+    {
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3);
+        Assert.True(sim.Content.TryGetId(sim.Content.Raids.TestRaidRules.Catapult, out Core.Content.DefId catapult));
+        int cap = sim.Content.Raids.TestRaidRules.MaxCatapults;
+
+        sim.Enqueue(new DevTestRaidCommand(6, "n", true, string.Empty, cap));
+        sim.Step();
+        PartyRecord party = RaidTestWorld.Party(sim);
+        Assert.Equal(cap, party.Composition.Where(u => u.Unit == catapult).Sum(u => u.Count));
+        Assert.Equal(6 + 1 + cap, RaidParty.CountOf(party.Composition));
+
+        (Simulation plain, _) = RaidTestWorld.NewTown(villagers: 3);
+        plain.Enqueue(new DevTestRaidCommand(6, "n", false));
+        plain.Step();
+        Assert.DoesNotContain(RaidTestWorld.Party(plain).Composition, u => u.Unit == catapult);
+
+        (Simulation over, _) = RaidTestWorld.NewTown(villagers: 3);
+        over.Enqueue(new DevTestRaidCommand(6, "n", false, string.Empty, cap + 1));
+        over.Enqueue(new DevTestRaidCommand(6, "n", false, string.Empty, -1));
+        over.Step();
+        Assert.Empty(over.World!.Factions.Parties);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    public void ACatapultTestRaidRoundTripsAndOldCommandsHashAsBefore()
+    {
+        var withCatapults = new DevTestRaidCommand(5, "e", true, "direct", 2);
+        Assert.Equal(withCatapults, Core.Save.CommandDto.FromCommand(withCatapults).ToCommand());
+        var noHabit = new DevTestRaidCommand(5, "e", false, string.Empty, 3);
+        Assert.Equal(noHabit, Core.Save.CommandDto.FromCommand(noHabit).ToCommand());
+
+        var plain = new DevTestRaidCommand(5, "e", true, "direct");
+        Core.Save.DevTestRaidCommandDto plainDto = Assert.IsType<Core.Save.DevTestRaidCommandDto>(Core.Save.CommandDto.FromCommand(plain));
+        Assert.Null(plainDto.Catapults);
+        Assert.Equal(plain, plainDto.ToCommand());
+        Assert.Null(Assert.IsType<Core.Save.DevTestRaidCommandDto>(Core.Save.CommandDto.FromCommand(new DevTestRaidCommand(5, "e", true))).Catapults);
+
+        // Without catapults the hashed state is exactly what it was before the field existed.
+        var before = new Core.Determinism.StateWriter();
+        before.WriteInt32(5);
+        before.WriteString("e");
+        before.WriteBool(true);
+        before.WriteString("direct");
+        var now = new Core.Determinism.StateWriter();
+        plain.WriteState(now);
+        Assert.Equal(before.ToArray(), now.ToArray());
+        var bare = new Core.Determinism.StateWriter();
+        new DevTestRaidCommand(5, "e", true).WriteState(bare);
+        Assert.Equal(before.ToArray()[..^10], bare.ToArray());
+
+        var tail = new Core.Determinism.StateWriter();
+        noHabit.WriteState(tail);
+        var expected = new Core.Determinism.StateWriter();
+        expected.WriteInt32(5);
+        expected.WriteString("e");
+        expected.WriteBool(false);
+        expected.WriteString(string.Empty);
+        expected.WriteInt32(3);
+        Assert.Equal(expected.ToArray(), tail.ToArray());
+    }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-WAR-05")]
     public void RaidForcesARaidAndRaidsListsIt()
     {
         (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3);

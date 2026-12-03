@@ -46,6 +46,13 @@ public partial class UiShots : Node
 
     private async Task RunAsync()
     {
+        if (GameSettings.UiShotsScene == "entry")
+        {
+            await RunEntryAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "forts")
         {
             await RunFortsAsync();
@@ -174,14 +181,28 @@ public partial class UiShots : Node
 
         if (GameSettings.UiShotsScene == "build")
         {
-            await RunBuildAsync(); // iteration 2 wave 2, В4
+            await RunBuildAsync(); // UI v2 wave 6: the build shelf, its hover card, the ghost's plate, the build ring
             GetTree().Quit(0);
             return;
         }
 
-        if (GameSettings.UiShotsScene == "production")
+        if (GameSettings.UiShotsScene == "orders")
         {
-            await RunProductionAsync(); // iteration 2 wave 2-D, В5
+            await RunOrdersAsync(); // UI v2 wave 6: the ring of orders, the group panel, the resident's mini-card
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene is "cards" or "production")
+        {
+            await RunCardsAsync(); // UI v2 wave 4: the building cards, «Назначения», the residents' plates
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "hubs")
+        {
+            await RunHubsAsync(); // UI v2 wave 5: the four hub windows
             GetTree().Quit(0);
             return;
         }
@@ -481,8 +502,8 @@ public partial class UiShots : Node
         }
     }
 
-    // Wave 1b: "+" on a field with no free laborer opens "whom?" (the residents by skill), picking a lumberjack asks again, and
-    // the yes ends in the toast "lumberjack X became a farmer (you picked)".
+    // Wave 1b, UI v2 wave 4: "+" on a field with no free laborer opens «Назначения» on it (the best for the place and the candidates),
+    // placing a lumberjack asks next to the button, and the yes ends in the toast "lumberjack X became a farmer (you picked)".
     private async Task WorkerPickerShots(EntityId field)
     {
         CoreSimulation sim = _host.Simulation;
@@ -497,20 +518,18 @@ public partial class UiShots : Node
         var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         await Frames(2);
         inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
+        await Seconds(0.3);
         await Shot("05b_worker_picker");
-        if (inspector.Picker.Visible && inspector.Picker.Candidates.Count > 0)
+        if (_root.Assignments is { IsOpen: true } panel && panel.BestResident != EntityId.None)
         {
-            inspector.Picker.Pick(0);
+            panel.PlaceBest();
+            await Frames(2);
             await Shot("05c_worker_question");
-            if (inspector.Picker.LastQuestion is { } question)
-            {
-                question.EmitSignal(AcceptDialog.SignalName.Confirmed);
-                question.Hide();
-            }
-
+            panel.Question.Yes?.EmitSignal(BaseButton.SignalName.Pressed);
             sim.Step();
             await Frames(10);
             await Shot("05d_trade_toast");
+            panel.Close();
         }
 
         _host.Send(new SetWantCommand("lumberjack", 0));
@@ -519,7 +538,7 @@ public partial class UiShots : Node
         _root.Selection.Clear();
     }
 
-    // The recruit picker of "+" on the barracks (25.10.2026): the list and the roles, then the second question.
+    // "+" on the barracks (25.10.2026; UI v2 wave 4): «Назначения» with the roles and the recruits, then the question.
     private async Task RecruitShots(EntityId barracks)
     {
         CoreSimulation sim = _host.Simulation;
@@ -536,12 +555,18 @@ public partial class UiShots : Node
         var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         await Frames(2);
         inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
-        inspector.Recruit.ChooseRole("archer");
-        inspector.Recruit.ChooseResident(0);
-        await Shot("07i_recruit_picker");
-        inspector.Recruit.PressOk();
-        await Shot("07j_recruit_confirm");
-        inspector.Recruit.LastQuestion?.Hide();
+        if (_root.Assignments is { IsOpen: true } panel)
+        {
+            panel.ChooseRole("archer");
+            await Seconds(0.3);
+            await Shot("07i_recruit_picker");
+            panel.PlaceBest();
+            await Frames(2);
+            await Shot("07j_recruit_confirm");
+            panel.Question.Close();
+            panel.Close();
+        }
+
         _root.Selection.Clear();
     }
 

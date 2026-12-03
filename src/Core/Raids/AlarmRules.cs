@@ -317,7 +317,7 @@ public static partial class AlarmRules
                 hunted.Add(order.Target);
             }
             else if (order is { Kind: CombatOrderKind.Hold, Stance: CombatStance.Defend or CombatStance.Aggressive } && !sim.Content.Get<UnitDef>(world.Combatants.Get(entity).Unit).IsRanged
-                && OutpostPost(sim, world, entity) < 0)
+                && OutpostPost(sim, world, entity) < 0 && !Combat.Morale.Waits(world, entity, order))
             {
                 hunters.Add((entity, at.TileX, at.TileY));
             }

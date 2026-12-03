@@ -60,16 +60,52 @@
       "downloaded": "2026-11-02"
     },
     {
-      "title": "Pixelify Sans",
+      "title": "Inter",
       "kind": "font",
-      "author": "Stefie Justprince (The Pixelify Sans Project Authors)",
-      "source": "https://github.com/google/fonts/tree/main/ofl/pixelifysans",
+      "author": "Rasmus Andersson (The Inter Project Authors)",
+      "source": "https://github.com/google/fonts/tree/main/ofl/inter",
       "license": "OFL-1.1",
-      "licenseFile": "licenses/font-PixelifySans-OFL.txt",
+      "licenseFile": "licenses/font-Inter-OFL.txt",
       "files": [
-        "art/fonts/PixelifySans-Variable.ttf"
+        "art/fonts/Inter-Variable.ttf"
       ],
-      "downloaded": "2026-11-02"
+      "downloaded": "2026-11-26"
+    },
+    {
+      "title": "Cormorant",
+      "kind": "font",
+      "author": "Christian Thalmann, Catharsis Fonts (The Cormorant Project Authors)",
+      "source": "https://github.com/google/fonts/tree/main/ofl/cormorant",
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/font-Cormorant-OFL.txt",
+      "files": [
+        "art/fonts/Cormorant-Variable.ttf"
+      ],
+      "downloaded": "2026-11-26"
+    },
+    {
+      "title": "EB Garamond",
+      "kind": "font",
+      "author": "Georg Duffner, Octavio Pardo (The EB Garamond Project Authors)",
+      "source": "https://github.com/google/fonts/tree/main/ofl/ebgaramond",
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/font-EBGaramond-OFL.txt",
+      "files": [
+        "art/fonts/EBGaramond-Variable.ttf"
+      ],
+      "downloaded": "2026-11-26"
+    },
+    {
+      "title": "Marck Script",
+      "kind": "font",
+      "author": "Denis Masharov, Marck Fogel",
+      "source": "https://github.com/google/fonts/tree/main/ofl/marckscript",
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/font-MarckScript-OFL.txt",
+      "files": [
+        "art/fonts/MarckScript-Regular.ttf"
+      ],
+      "downloaded": "2026-11-26"
     }
   ]
 }

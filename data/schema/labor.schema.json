@@ -51,6 +51,13 @@
                   "minimum": 0,
                   "maximum": 1000,
                   "description": "Automatic want: one of the trade per this many residents, rounded up; 0 for none (provisional)."
+                },
+                "minLaborers": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "While the want is automatic: free laborers the trade always leaves to the construction sites; 0 for none (provisional)."
                 }
               },
               "required": [
@@ -147,6 +154,13 @@
           "fieldHelp": {
             "type": "boolean",
             "description": "Laborers help on the food fields while the food is below its hold (false: fields are the farmers' only)."
+          },
+          "workshopMinLaborers": {
+            "type": "integer",
+            "default": -1,
+            "minimum": -1,
+            "maximum": 1000,
+            "description": "A workshop that would work but has nobody takes a free laborer by itself while that leaves at least this many free laborers; -1: never, only '+' (provisional)."
           }
         },
         "required": [

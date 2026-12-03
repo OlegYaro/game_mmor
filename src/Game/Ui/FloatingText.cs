@@ -30,8 +30,8 @@ public partial class FloatingText : Node2D
     private const float RisePixels = 14f;
     private const float HeadPixels = 26f;
 
-    // The font is drawn at twice the size and scaled down, so the text stays sharp at the default 2x zoom.
-    private const int FontSize = 14;
+    // The font (the caption token of UiTheme.WorldPopupText) is drawn at twice the size and scaled down, so the text stays sharp
+    // at the default 2x zoom.
     private const float TextScale = 0.5f;
 
     private readonly StringBuilder _text = new();
@@ -63,17 +63,16 @@ public partial class FloatingText : Node2D
         ZAsRelative = false;
         for (int i = 0; i < PoolSize; i++)
         {
+            // A world node outside the interface roots: the label carries the HUD theme itself (UI v2 wave 8: no one-off styles).
             var label = new Label
             {
                 Visible = false,
                 Scale = new Vector2(TextScale, TextScale),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
+                Theme = UiTheme.Hud,
+                ThemeTypeVariation = UiTheme.WorldPopupText,
             };
-            label.AddThemeFontSizeOverride("font_size", FontSize);
-            label.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.6f));
-            label.AddThemeColorOverride("font_outline_color", new Color(0.1f, 0.08f, 0.05f));
-            label.AddThemeConstantOverride("outline_size", 4);
             AddChild(label);
             _popups[i] = new Popup(label);
         }
@@ -160,7 +159,7 @@ public partial class FloatingText : Node2D
             float t = (float)(popup.Age / LifeSeconds);
             Vector2 size = popup.Label.Size * TextScale;
             popup.Label.Position = anchor + new Vector2(-size.X / 2, -HeadPixels - size.Y - (RisePixels * t));
-            popup.Label.Modulate = new Color(1f, 1f, 1f, 1f - (t * t));
+            popup.Label.Modulate = Colors.White with { A = 1f - (t * t) };
         }
     }
 

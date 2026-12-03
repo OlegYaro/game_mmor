@@ -60,6 +60,96 @@ public sealed class PlantJobTests
         Assert.Equal(RoadClass.None, world.Tiles.GetRoadClass(x, y));
         Assert.False(world.Tiles.HasTreeWithin(x, y, regrowth.PlantMinTreeDistance - 1));
         Assert.DoesNotContain(Around(x, y, 1), t => world.Map.Terrain.Contains(t.X, t.Y) && world.Tiles.IsOccupied(t.X, t.Y));
+        Assert.True(world.Tiles.CountTreesWithin(x, y, regrowth.PlantEdgeRadius, regrowth.PlantEdgeTrees) >= regrowth.PlantEdgeTrees);
+        Assert.True(DistanceToBuildings(sim, x, y) >= regrowth.PlantBuildingDistance);
+    }
+
+    // Chebyshev distance from (x, y) to the nearest footprint tile of any building (int.MaxValue without one).
+    private static int DistanceToBuildings(Simulation sim, int x, int y)
+    {
+        int best = int.MaxValue;
+        foreach (Building b in sim.World!.Buildings.Values.ToArray())
+        {
+            (int w, int h) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+            best = Math.Min(best, Math.Max(Math.Max(b.X - x, x - (b.X + w - 1)), Math.Max(Math.Max(b.Y - y, y - (b.Y + h - 1)), 0)));
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Step 1 of the concept rework (A1-17, P0-20): a sapling goes only to the forest's edge (at least
+    /// <see cref="RegrowthBalanceDef.PlantEdgeTrees"/> trees within <see cref="RegrowthBalanceDef.PlantEdgeRadius"/>) and at least
+    /// <see cref="RegrowthBalanceDef.PlantBuildingDistance"/> from every building; next to the settlement, where iteration 2 planted
+    /// on the cleared land, there is no such tile and the planter forgets its debt.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-WORLD-04")]
+    [Trait("Req", "FR-BUILD-01")]
+    public void ASaplingGoesOnlyToTheForestEdgeAwayFromTheBuildingsOrTheDebtIsForgiven()
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+        GameWorld world = sim.World!;
+        RegrowthBalanceDef regrowth = sim.Content.Regrowth;
+        Assert.True(regrowth.PlantEdgeTrees > 0 && regrowth.PlantBuildingDistance > regrowth.PlantRadius);
+        Territory territory = Construction.GetTerritory(sim)!.Value;
+        Building store = world.Buildings.Get(storage);
+        int beside = TileIndex(sim, store.X - 1, store.Y);
+        int checkedTiles = 0;
+
+        // Beside the storage: the rule of iteration 2 found a free tile there (the cleared land grew over); now there is none.
+        (Simulation open, EntityId openStorage) = NewSettlement(OpenPlanting);
+        Building openStore = open.World!.Buildings.Get(openStorage);
+        Assert.Equal((store.X, store.Y), (openStore.X, openStore.Y));
+        Assert.True(JobSearch.FindPlantTile(open, open.World, Spawn(open, "lumberjack"), beside, territory, ConnectivityOf(open, beside), ref checkedTiles) >= 0);
+        EntityId planter = Planter(sim, beside);
+        Assert.Equal(-1, JobSearch.FindPlantTile(sim, world, planter, beside, territory, ConnectivityOf(sim, beside), ref checkedTiles));
+
+        // The planter forgets the debt and plants nothing.
+        StepUntil(sim, () => JobOf(sim, planter).FelledTrees == 0);
+        sim.Step(200);
+        var saplings = new List<int>();
+        world.Tiles.CollectFlora(FloraState.Sapling, saplings);
+        Assert.Empty(saplings);
+        Assert.NotEqual(JobKind.Plant, JobOf(sim, planter).Kind);
+
+        // A tree at the forest's edge far from the settlement: the sapling goes next to the forest, away from the buildings.
+        int edge = NodesByRing(sim, ResourceKind.Tree, TileOf(sim, beside))
+            .First(t => JobSearch.FindPlantTile(sim, world, planter, t, territory, ConnectivityOf(sim, t), ref checkedTiles) >= 0);
+        int tile = JobSearch.FindPlantTile(sim, world, planter, edge, territory, ConnectivityOf(sim, edge), ref checkedTiles);
+        AssertPlantable(sim, tile, edge);
+        Assert.True(DistanceToBuildings(sim, TileOf(sim, tile).X, TileOf(sim, tile).Y) >= regrowth.PlantBuildingDistance);
+    }
+
+    /// <summary>
+    /// Step 1 of the concept rework (P0-20 check): two lumberjacks fell and replant around the settlement for three days; no sapling
+    /// stands closer to a building than <see cref="RegrowthBalanceDef.PlantBuildingDistance"/>.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-WORLD-04")]
+    public void LumberjacksLeaveTheLandAroundTheBuildingsClearForDays()
+    {
+        (Simulation sim, _) = NewSettlement();
+        GameWorld world = sim.World!;
+        Spawn(sim, "lumberjack");
+        Spawn(sim, "lumberjack");
+        sim.Enqueue(new SetStockLimitCommand("wood", LaborBalanceDef.Unlimited));
+        var saplings = new List<int>();
+        var stumps = new HashSet<int>();
+        const int Look = 1000;
+        for (long until = sim.Tick + (3L * sim.Calendar.TicksPerDay); sim.Tick < until;)
+        {
+            sim.Step(Look);
+            var now = new List<int>();
+            world.Tiles.CollectFlora(FloraState.Stump, now);
+            stumps.UnionWith(now);
+            saplings.Clear();
+            world.Tiles.CollectFlora(FloraState.Sapling, saplings);
+            world.Tiles.CollectFlora(FloraState.Young, saplings);
+            Assert.All(saplings, s => Assert.True(DistanceToBuildings(sim, TileOf(sim, s).X, TileOf(sim, s).Y) >= sim.Content.Regrowth.PlantBuildingDistance));
+        }
+
+        Assert.True(stumps.Count >= 2, $"the lumberjacks felled {stumps.Count} trees");
     }
 
     [Fact]
@@ -68,7 +158,7 @@ public sealed class PlantJobTests
     [Trait("Req", "FR-NPC-07")]
     public void ALumberjackPlantsTheSaplingItOwesNearTheTreeItFelled()
     {
-        (Simulation sim, _) = NewSettlement();
+        (Simulation sim, _) = NewSettlement(OpenPlanting);
         GameWorld world = sim.World!;
         EntityId lumberjack = Spawn(sim, "lumberjack");
 
@@ -103,7 +193,7 @@ public sealed class PlantJobTests
     [Trait("Req", "FR-NPC-07")]
     public void NothingIsPlantedWithoutADebtOrWithPlantingAtZero()
     {
-        (Simulation sim, _) = NewSettlement();
+        (Simulation sim, _) = NewSettlement(OpenPlanting);
         Fell(sim);
 
         // Only planting allowed, but nothing felled by it: it does not plant (a stump nearby is no reason to plant). Since wave 3 the
@@ -132,7 +222,7 @@ public sealed class PlantJobTests
     [Trait("Req", "FR-WORLD-04")]
     public void TheDebtIsCappedAndEachPlantingPaysOneSapling()
     {
-        (Simulation sim, _) = NewSettlement();
+        (Simulation sim, _) = NewSettlement(OpenPlanting);
         RegrowthBalanceDef regrowth = sim.Content.Regrowth;
         int felled = Fell(sim);
         EntityId lumberjack = Planter(sim, felled, owed: 2);
@@ -160,7 +250,7 @@ public sealed class PlantJobTests
     [Trait("Req", "FR-WORLD-04")]
     public void PlantingAvoidsBuildingsSaplingsAndTheStump()
     {
-        (Simulation sim, _) = NewSettlement();
+        (Simulation sim, _) = NewSettlement(OpenPlanting);
         GameWorld world = sim.World!;
         int felled = Fell(sim);
         Territory territory = Construction.GetTerritory(sim)!.Value;
@@ -200,7 +290,7 @@ public sealed class PlantJobTests
     [Trait("Req", "FR-NPC-07")]
     public void TwoPlantersNeverShareATileAndATileTakenOnTheWayEndsTheJob()
     {
-        (Simulation sim, _) = NewSettlement();
+        (Simulation sim, _) = NewSettlement(OpenPlanting);
         GameWorld world = sim.World!;
         int felled = Fell(sim);
         EntityId first = Planter(sim, felled);
@@ -225,7 +315,7 @@ public sealed class PlantJobTests
     [Trait("Req", "FR-NPC-06")]
     public void ALumberjackChopsATreeThatGrewFromASapling()
     {
-        (Simulation sim, _) = NewSettlement();
+        (Simulation sim, _) = NewSettlement(OpenPlanting);
         GameWorld world = sim.World!;
         (int cx, int cy) = Residents.ResidentTestWorld.CenterTile(sim);
 
@@ -250,7 +340,7 @@ public sealed class PlantJobTests
     [Trait("Req", "FR-BUILD-01")]
     public void ASaplingKeepsBuildingsOffAndAStumpDoesNot()
     {
-        (Simulation sim, _) = NewSettlement();
+        (Simulation sim, _) = NewSettlement(OpenPlanting);
         GameWorld world = sim.World!;
         Buildings.BuildingTestWorld.GiveCost(sim, "house", 1);
         (int x, int y) = Buildings.BuildingTestWorld.FindSpot(sim, "house");
@@ -280,14 +370,14 @@ public sealed class PlantJobTests
     [Trait("Req", "NFR-04")]
     public void ASaveInTheMiddleOfPlantingContinuesLikeTheUninterruptedGame()
     {
-        (Simulation sim, _) = NewSettlement();
+        (Simulation sim, _) = NewSettlement(OpenPlanting);
         int felled = Fell(sim);
         EntityId lumberjack = Planter(sim, felled, owed: 2);
         Spawn(sim, "farmer");
         StepUntil(sim, () => JobOf(sim, lumberjack).Phase == JobPhase.Working && JobOf(sim, lumberjack).Kind == JobKind.Plant);
 
         byte[] bytes = SaveGame.ToBytes(sim);
-        SaveLoadResult loaded = SaveGame.Read(bytes, Quiet);
+        SaveLoadResult loaded = SaveGame.Read(bytes, OpenPlanting);
         Assert.True(loaded.Succeeded, loaded.Error?.Message);
         Simulation copy = loaded.Simulation!;
         Assert.Equal(bytes, SaveGame.ToBytes(copy));

@@ -16,7 +16,7 @@ public enum GoalHorizon
     /// <summary>The next few minutes: the first steps, then what the settlement lacks right now.</summary>
     Short = 0,
 
-    /// <summary>The next era and the first army.</summary>
+    /// <summary>The economy's way to the next era (workshops, bread, iron, homes), then the plans of war when the army is ready.</summary>
     Medium = 1,
 
     /// <summary>
@@ -86,7 +86,10 @@ public enum GoalConditionKind
     /// <summary>Wave 3 (AO14): the wanderers do not fear the settlement — a soldier stands guard, or no raid ended lately.</summary>
     Guarded = 19,
 
-    /// <summary>Wave 5a (К32): the chief has reached level <see cref="GoalCondition.Count"/> (the fame gate of an era).</summary>
+    /// <summary>
+    /// Wave 5a (К32): the chief has reached level <see cref="GoalCondition.Count"/> (the fame gate of an era). No goal of the data uses it
+    /// since the town hall dropped its fame gate (concept rework step 1, wave 1a, P-222); kept for a fame goal of a later scenario.
+    /// </summary>
     HeroLevel = 20,
 
     /// <summary>
@@ -115,6 +118,12 @@ public enum GoalConditionKind
 
     /// <summary>Wave 4b-4 (Г2): the town hall has taken a charter (Core's <c>CharterRules</c>).</summary>
     CharterChosen = 27,
+
+    /// <summary>
+    /// Concept rework 1b (A1-32, the raid warning): no raid fights at the settlement, or its militia stands (or none can be called — the
+    /// raid panel says why). The count is unused.
+    /// </summary>
+    Militia = 28,
 }
 
 /// <summary>One condition of a goal.</summary>
@@ -137,10 +146,15 @@ public sealed record GoalCondition(
 /// <param name="Conditions">What it needs (all of them).</param>
 /// <param name="Reactive">
 /// False: a step of a chain — done once, it stays done for the game; a later step of the same line done first marks it done too
-/// (the player did it his own way). True: a short-line warning shown while its condition fails, after the first steps are done,
+/// (the player did it his own way; on the middle line only a later step of an era does, wave 1b of the concept rework). True: a short-line warning shown while its condition fails, after the first steps are done,
 /// and as often as the condition fails again (a house when the places ran out, room in the storages, food).
 /// </param>
-/// <param name="When">A reactive warning is shown only while every one of these holds too (a field must stand before its farmer is asked for).</param>
+/// <param name="When">
+/// A reactive warning is shown only while every one of these holds too (a field must stand before its farmer is asked for). On a
+/// step of the middle line it makes the step a plan («when you are ready», concept rework step 1, wave 1b, A1-32): shown in its place
+/// only while every one of these holds (an army of six before the war camp), skipped otherwise; a plan is done only by its own
+/// conditions — a later step does not mark it done and it marks no earlier step done.
+/// </param>
 public sealed record GoalDef(
     [property: RegularExpression(AudioJson.IdPattern)] string Id,
     GoalHorizon Horizon,
@@ -189,7 +203,8 @@ public sealed record GoalsFile(
         {
             AudioJson.Require(goal.Horizon != GoalHorizon.Long, $"goals: '{goal.Id}' is on the long line, which is the party's goal of the simulation.");
             AudioJson.Require(!goal.Reactive || goal.Horizon == GoalHorizon.Short, $"goals: '{goal.Id}' is reactive but not on the short line.");
-            AudioJson.Require(goal.When is null || goal.Reactive, $"goals: '{goal.Id}' has 'when' but is no reactive warning.");
+            AudioJson.Require(goal.When is null || goal.Reactive || goal.Horizon == GoalHorizon.Medium,
+                $"goals: '{goal.Id}' has 'when' but is neither a reactive warning nor a plan of the middle line.");
             foreach (GoalCondition c in goal.Conditions.Concat(goal.When ?? []))
             {
                 bool named = c.Kind is GoalConditionKind.Item or GoalConditionKind.Building or GoalConditionKind.Era or GoalConditionKind.Workers or GoalConditionKind.Want or GoalConditionKind.Places

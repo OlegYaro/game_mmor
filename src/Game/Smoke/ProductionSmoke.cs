@@ -5,6 +5,7 @@ using Core.Sim;
 using Game.Gameplay;
 using Game.Sim;
 using Game.Ui;
+using Game.Ui.Assignments;
 using Game.Ui.Kit;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
@@ -12,12 +13,11 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Smoke;
 
 /// <summary>
-/// Production part of the smoke test (iteration 2, В5, 04_ui_design.md §B2 and the click metric §C4, items 3 and 4): in a
-/// village with a working sawmill and a standing stonecutter the window «Производство» opens with one press of P on the filter
-/// «стоят» with the stonecutter and its reason (1 click instead of one per workshop); a batch is ordered with two clicks — the
-/// building, then «Сделать N» with the last number (instead of 3 and typing); «Держать N» sends the keep, «Стоп» clears it; the
-/// cycle time is in game hours, not seconds; a new workshop shows the keep of its data. Returns null when everything passed,
-/// otherwise the reason.
+/// Production part of the smoke test (iteration 2, В5, 04_ui_design.md §C4 items 3 and 4; UI v2 wave 4): in a village with a working
+/// sawmill and a standing stonecutter «Назначения» (J) shows the stonecutter with its reason under «Стоят» and both workshops under
+/// «Мастерские» (the old window «Производство»); the building card orders with its ribbon («держать 7»), the lit mode pressed again
+/// stops the order, a batch takes two clicks — the building, then «сделать»; the cycle time is in game hours, not seconds; a new
+/// workshop shows the keep of its data. Returns null when everything passed, otherwise the reason.
 /// </summary>
 public static class ProductionSmoke
 {
@@ -92,8 +92,8 @@ public static class ProductionSmoke
             return "production: the workshops were not built";
         }
 
-        // A new workshop keeps the stock of its data (ONB-010: it works without an order).
-        int keep = Construction.DefOf(sim.Content, world.Buildings.Get(sawmill)).Levels[0].Work?.KeepDefault ?? 0;
+        // A new workshop keeps the stock of its data or the settlement's hold of its product (ONB-010: it works without an order).
+        int keep = WorkshopKeepState.StartingKeep(sim, Construction.DefOf(sim.Content, world.Buildings.Get(sawmill)));
         if (keep <= 0 || world.Workshops.Get(sawmill).Keep != keep)
         {
             return $"production: a new sawmill keeps {world.Workshops.Get(sawmill).Keep}, the data says {keep}";
@@ -109,104 +109,98 @@ public static class ProductionSmoke
         host.Send(new AssignWorkerCommand(sawmill, 1));
         sim.Step(30);
 
-        var window = new ProductionWindow { Name = "ProductionWindowSmoke" };
-        root.UiRoot.AddChild(window);
-        try
-        {
-            window.Bind(host);
-            return CheckWindow(host, window, sawmill, stonecutter) ?? CheckInspector(host, root, sawmill);
-        }
-        finally
-        {
-            root.UiRoot.RemoveChild(window);
-            window.QueueFree();
-        }
+        return CheckAssignments(host, root, sawmill, stonecutter) ?? CheckCard(host, root, sawmill);
     }
 
-    // «Найти стоящую мастерскую» = 1: P opens the window on «стоят» with the stonecutter and its reason; the tabs count.
-    private static string? CheckWindow(SimulationHost host, ProductionWindow window, EntityId sawmill, EntityId stonecutter)
+    // «Найти стоящую мастерскую» (the old window «Производство» is the filter «Мастерские» of «Назначения», UI v2 wave 4): J opens the
+    // panel, «Стоят» shows the stonecutter with its reason, «Мастерские» both workshops; J closes it again.
+    private static string? CheckAssignments(SimulationHost host, GameRoot root, EntityId sawmill, EntityId stonecutter)
     {
-        int clicks = 0;
-        window._UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.P, PhysicalKeycode = Key.P });
-        clicks++;
-        if (!window.IsOpen || window.Filter != ProductionWindow.FilterIdle || clicks != 1)
+        if (root.Assignments is not { } panel)
         {
-            return $"production: P must open the window on «стоят» (open {window.IsOpen}, filter {window.Filter})";
+            return "production: no «Назначения»";
         }
 
-        ProductionRow? standing = window.RowOf(stonecutter);
-        if (standing is null || standing.Status.Text != standing.Tr("ui.inspector.work.idle.no_order") || window.ShownRows.Any(r => r.Status.Kind != StatusKind.Bad))
+        panel._UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.J, PhysicalKeycode = Key.J });
+        if (!panel.IsOpen)
         {
-            return $"production: «стоят» must show the stonecutter with its reason, and only standing workshops ('{standing?.Status.Text}')";
+            return "production: J did not open «Назначения»";
         }
 
-        window.ShowFilter(ProductionWindow.FilterAll);
-        ProductionRow? row = window.RowOf(sawmill);
-        if (row is null || window.ShownRows.Count() != 2 || window.Tabs?.Tabs[ProductionWindow.FilterIdle].Text is null)
+        panel.ShowFilter(AssignmentsPanel.FilterIdle);
+        WorkColumn? standing = panel.Columns.FirstOrDefault(c => c.Building == stonecutter);
+        if (standing is null || standing.StateText != panel.Tr("ui.assign.reason.no_order") || panel.Columns.Any(c => c.Building == sawmill))
         {
-            return $"production: «все» must show both workshops ({window.ShownRows.Count()})";
+            return $"production: «Стоят» must show the stonecutter with its reason, and only standing places ('{standing?.StateText}')";
         }
 
-        // The time of a cycle in game hours and minutes, never in seconds (04 §B2 item 5).
-        string time = row.Card.TimeText;
-        if (time.Length == 0 || time.EndsWith(" с", StringComparison.Ordinal) || time.EndsWith(" s", StringComparison.Ordinal))
+        panel.ShowFilter(AssignmentsPanel.FilterWorkshops);
+        if (panel.Columns.Count != 2)
         {
-            return $"production: the cycle time '{time}' is not in game hours";
+            return $"production: «Мастерские» must show both workshops ({panel.Columns.Count})";
         }
 
-        // The modes of the window's card: «Держать 7», then «Стоп».
-        row.Card.Amount.Type("7");
-        row.Card.Modes.Press(WorkshopUi.ModeKeep);
+        panel._UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.J, PhysicalKeycode = Key.J });
+        return panel.IsOpen ? "production: J did not close «Назначения»" : null;
+    }
+
+    // The card's order: the time in game hours, «держать 7» from the ribbon, the lit mode again stops it, «сделать» in two clicks.
+    private static string? CheckCard(SimulationHost host, GameRoot root, EntityId sawmill)
+    {
+        var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
+        root.Selection.Select(sawmill);
+        inspector.Refresh();
+        string time = inspector.OrderTimeText;
+        if (!inspector.RecipeVisible || time.Length == 0 || time.EndsWith(" с", StringComparison.Ordinal) || time.EndsWith(" s", StringComparison.Ordinal))
+        {
+            return $"production: the card shows no order or the cycle time '{time}' is not in game hours";
+        }
+
+        // The ribbon's 7 keeps the mode the sawmill is in (it keeps its stock from the start).
+        inspector.AmountRibbon.Press(7);
         host.Simulation.Step(2);
         Workshop shop = host.Simulation.World!.Workshops.Get(sawmill);
         if (shop.Keep != 7 || shop.Ordered != 0)
         {
-            return $"production: «Держать 7» gave keep {shop.Keep}, order {shop.Ordered}";
+            return $"production: the ribbon's 7 gave keep {shop.Keep}, order {shop.Ordered}";
         }
 
-        row.Card.Modes.Press(WorkshopUi.ModeStop);
+        inspector.PressMode(WorkshopUi.ModeKeep);
         host.Simulation.Step(2);
         if (host.Simulation.World.Workshops.Get(sawmill).HasOrder)
         {
-            return "production: «Стоп» left an order";
+            return "production: the lit «держать» pressed again left an order";
         }
 
-        window.Refresh();
-        if (row.Card.Modes.Selected != WorkshopUi.ModeStop)
+        inspector.Refresh();
+        if (inspector.OrderMode != WorkshopUi.ModeStop)
         {
-            return $"production: the card shows mode {row.Card.Modes.Selected} after «Стоп»";
+            return $"production: the card shows mode {inspector.OrderMode} after the stop";
         }
 
-        window._UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.P, PhysicalKeycode = Key.P });
-        return window.IsOpen ? "production: P did not close the window" : null;
-    }
-
-    // «Заказать партию» = 2: the building on the map, then «Сделать N» of its card (the number the stepper shows).
-    private static string? CheckInspector(SimulationHost host, GameRoot root, EntityId sawmill)
-    {
-        var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
+        // «Заказать партию» = 2: the building, then «сделать» with the ribbon's number.
         int clicks = 0;
+        root.Selection.Clear();
         root.Selection.Select(sawmill);
         clicks++;
         inspector.Refresh();
-        long amount = inspector.WorkRecipe.Amount.Value;
-        inspector.WorkRecipe.Modes.Press(WorkshopUi.ModeMake);
+        inspector.PressMode(WorkshopUi.ModeMake);
         clicks++;
         host.Simulation.Step(2);
-        Workshop shop = host.Simulation.World!.Workshops.Get(sawmill);
-        if (!inspector.RecipeVisible || clicks != 2 || amount < 1 || shop.Ordered != amount || shop.Keep != 0)
+        shop = host.Simulation.World.Workshops.Get(sawmill);
+        if (clicks != 2 || shop.Ordered != 7 || shop.Keep != 0)
         {
-            return $"production: two clicks must order {amount} (ordered {shop.Ordered}, keep {shop.Keep})";
+            return $"production: two clicks must order 7 (ordered {shop.Ordered}, keep {shop.Keep})";
         }
 
         inspector.Refresh();
-        if (inspector.WorkRecipe.Modes.Selected != WorkshopUi.ModeMake || inspector.WorkRecipe.CounterText.Length == 0)
+        if (inspector.OrderMode != WorkshopUi.ModeMake || inspector.OrderAmount != 7 || inspector.Ribbon.Text.Length == 0)
         {
-            return $"production: the inspector's card shows mode {inspector.WorkRecipe.Modes.Selected}, counter '{inspector.WorkRecipe.CounterText}'";
+            return $"production: the card shows mode {inspector.OrderMode}, amount {inspector.OrderAmount}, state '{inspector.Ribbon.Text}'";
         }
 
         root.Selection.Clear();
-        GD.Print($"Smoke production: P opens «стоят» in 1, a batch of {amount} in 2 clicks, keep and stop, time in hours OK");
+        GD.Print("Smoke production: J opens «Назначения» with «Стоят» and «Мастерские», the card keeps 7 and stops, a batch in 2 clicks, time in hours OK");
         return null;
     }
 

@@ -61,6 +61,9 @@ public static class IconAtlasLayout
         // Building symbols that nothing else stands for (10).
         "bld_hall", "bld_mill", "bld_tower", "bld_wall", "bld_tavern", "bld_chapel", "bld_well",
         "bld_siege", "bld_lodge", "bld_stable",
+
+        // UI v2 (FINAL-SPEC §6): the orders «На стену» and «К башне», and the settings gear.
+        "order_wall", "order_tower", "ui_gear",
     ];
 
     /// <summary>Rows of the atlas.</summary>

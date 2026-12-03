@@ -1,17 +1,3 @@
 # One-off styles still allowed (UiStyleBanTests, 04_ui_design.md §A8, ADR 0032): path|count|reason.
-# The list only shrinks. A panel rebuilt from the Kit leaves it; nothing new joins it. Counts as of wave 5-E (2026-11-24).
-src/Game/Ui/ChronicleWindow.cs|5|the chronicle moves to the Kit in wave 5 (B9, the critical level and the chronicle)
-src/Game/Ui/CommandOverlay.cs|15|squad colours and order hints move to tokens with the army HUD in wave 3 (B6, B13)
-src/Game/Ui/CommandIcon.cs|1|the dimmed tint of a disabled order icon; moves to a token with the icon states in wave 5 (A7)
-src/Game/Ui/CostText.cs|3|unused since 2-C (B4: prices as ResourceChip); to be deleted (_blockers.md, rm is denied)
-src/Game/Ui/CreditsPanel.cs|1|menus are rebuilt in wave 5 (B13)
-src/Game/Ui/DevConsolePanel.cs|1|the developer console is not player interface; moved to the Kit in wave 5
-src/Game/Ui/FloatingText.cs|7|text over the world; the news levels rework it in wave 5 (B9)
-src/Game/Ui/LetterCard.cs|5|letters move to the Kit in wave 5 (B9, the critical level)
-src/Game/Ui/RaidPanel.cs|7|the alarm block joins the battle HUD in wave 3 (B6.6, B13)
-src/Game/Ui/RecruitPicker.cs|6|recruiting with multiple choice is rebuilt in wave 3 (B6.4)
-src/Game/Ui/ResourceIcon.cs|1|the dimmed tint of a disabled icon; moves to a token with the icon states in wave 5 (A7)
-src/Game/Ui/SelectionBar.cs|4|the squad strip of the battle HUD replaces it in wave 3 (B6.5, B13)
-src/Game/Ui/SlotListPanel.cs|7|the worker lists move to KitList with the residents window in wave 5 (B5)
-src/Game/Ui/SquadStrip.cs|8|the squad strip of the battle HUD replaces it in wave 3 (B6.5, B13)
-src/Game/Ui/TravelScreen.cs|4|the travel screen moves to the Kit with the world map in wave 5 (B8)
+# The list only shrinks. A panel rebuilt from the Kit leaves it; nothing new joins it. Empty since UI v2 wave 8 (2026-11-28):
+# FloatingText, LetterCard and RaidPanel moved to theme variations and tokens.

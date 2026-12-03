@@ -127,7 +127,7 @@ public static class RaidRules
     /// fighters (archers by <see cref="TestRaidDef.ArcherPermille"/>, rounded down, the rest warriors; a ram with
     /// <paramref name="ram"/>) from <paramref name="side"/>, announced now and on the map after its warning time (<see cref="RaidParty.TryLaunchTest"/>).
     /// </summary>
-    internal static void DevTestRaid(Simulation sim, int count, string side, bool ram, string habit = "")
+    internal static void DevTestRaid(Simulation sim, int count, string side, bool ram, string habit = "", int catapults = 0)
     {
         if (sim.World is not { } world || !world.Factions.IsSetUp)
         {
@@ -139,6 +139,13 @@ public static class RaidRules
         if (count < 1 || count > sim.Content.Raids.MaxFighters || sideIndex < 0)
         {
             Refuse(sim, DevTestRaidCommand.KindName, $"{count} fighters from '{side}': 1..{sim.Content.Raids.MaxFighters} fighters from n, e, s, w or auto");
+            return;
+        }
+
+        int maxCatapults = sim.Content.Raids.TestRaidRules.MaxCatapults;
+        if (catapults < 0 || catapults > maxCatapults)
+        {
+            Refuse(sim, DevTestRaidCommand.KindName, $"{catapults} catapults: 0..{maxCatapults}");
             return;
         }
 
@@ -155,6 +162,7 @@ public static class RaidRules
         Add(sim, counts, test.Warrior, count - archers);
         Add(sim, counts, test.Archer, archers);
         Add(sim, counts, test.Ram, ram ? 1 : 0);
+        Add(sim, counts, test.Catapult, catapults);
         PartyUnitCount[] composition = [.. counts.Select(c => new PartyUnitCount(new Content.DefId(c.Key), c.Value))];
         CompassDirection? direction = sideIndex switch
         {

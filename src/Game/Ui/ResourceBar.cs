@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Core.Buildings;
 using Core.Content;
 using Core.Economy;
 using Core.Sim;
@@ -11,20 +12,19 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The resource strip in the middle of the <see cref="TopBar"/> (FR-UI-01, iteration 2 В7, 04_ui_design.md §B4): seven chips — food
-/// (days it lasts), wood, stone, metal, weapons, gold and residents («30 жит. · мест: 34», amber with the count of the homeless in
-/// the tooltip when there are more residents than houses, the next wanderer and the chance in the tooltip) — and «Склады [bar] 9/20»,
-/// the storage fill in stacks (UI-006: amber from 80 %, red when full, a toast when a line is crossed). Each is an icon
-/// (<see cref="ResourceIcon"/>), one number in strong type and a trend of arrow and «+40» in small type (<see cref="TrendMark"/>;
-/// arrows only when the strip is too narrow, <see cref="TrendsCompact"/>). The number of slots never depends on the number of items: an item
-/// is listed in its group's tooltip (<see cref="ItemDef.UiGroup"/>) and in the storage window. A slot that runs low or is
-/// empty gets a coloured border and a "!" badge (thresholds in <c>data/balance/economy.json</c>); a group the settlement never
-/// had in this session is drawn faded and does not warn. The slots sit in a flow container that wraps instead of growing, so
-/// the strip never reaches into its neighbours. Everything shown comes from <see cref="ResourceOverview"/>; a click on a slot
-/// opens the storage window (residents: the residents window). Refreshed a few times per second; texts change only when
-/// their numbers or the language did.
+/// The resources of the <see cref="TopBar"/> (FR-UI-01; UI v2 wave 3, FINAL-SPEC §5.1, mockups 01 and 05): one row of
+/// <see cref="ResourceSlot"/>s — food («412 +18 · 9 дн.»: the food units in store, the day's change, the days it lasts), wood, stone,
+/// metal, weapons, gold — a divider, then residents («30/28 2 без дома») and the storages («49/60», a mini bar, «82 %»; UI-006:
+/// amber from 80 %, red when full, a toast when a line is crossed). A slot that runs low or is empty gets the amber diamond (thresholds
+/// in <c>data/balance/economy.json</c>); a group the settlement never had in this session is drawn faded and does not warn. On a
+/// narrow bar the changes and extras hide (<see cref="TrendsCompact"/>); they are on the slot's card. The pointer on a slot opens its
+/// card (<see cref="CardOf"/>: the week's line, «Запас / Приход / Расход»), a click opens the storage on that group (residents:
+/// their window). While a price is under the pointer anywhere (<see cref="CostHighlight"/>) the slots of its groups say «✓ 25» or
+/// «✕ 8 из 15». Everything shown comes from <see cref="ResourceOverview"/>, <see cref="StorageFill"/> and the economy trend; the
+/// week's values are sampled here once a game day (presentation only, like the trend: a load starts the week again). Refreshed a
+/// few times per second; texts change only when their numbers or the language did.
 /// </summary>
-public partial class ResourceBar : PanelContainer
+public partial class ResourceBar : HBoxContainer
 {
     /// <summary>Id of the residents slot (the other slots are <see cref="ItemUiGroups.All"/>).</summary>
     public const string ResidentsSlot = "residents";
@@ -32,18 +32,26 @@ public partial class ResourceBar : PanelContainer
     /// <summary>Id of the storage fill slot (wave 1a, UI-006): stacks in use of the main storages.</summary>
     public const string StorageSlot = "storage";
 
+    /// <summary>Days the card's line looks back.</summary>
+    public const int WeekDays = 7;
+
     private const int FramesPerRefresh = 6;
     private const string Minus = "−";
 
     private readonly StringBuilder _text = new();
-    private readonly List<Slot> _slots = [];
+    private readonly List<ResourceSlot> _slots = [];
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _keys = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<long>> _week = new(StringComparer.Ordinal);
     private SimulationHost? _host;
     private Simulation? _shownSim;
-    private HFlowContainer _row = null!;
     private int _frame;
     private bool _languageDirty = true;
+    private bool _needDirty = true;
+    private long _sampledDay = -1;
+    private long _firstDay;
     private StorageAlerts? _alerts;
+    private DailyBalance? _balance;
 
     /// <summary>A slot of a stock group was clicked (open the storage window).</summary>
     public event Action? StorageRequested;
@@ -57,6 +65,9 @@ public partial class ResourceBar : PanelContainer
     /// <summary>The residents slot was clicked (open the residents window).</summary>
     public event Action? ResidentsRequested;
 
+    /// <summary>The pointer entered a slot (its control) or left the last one (null): the HUD opens or closes its card.</summary>
+    public event Action<ResourceSlot?>? HoverChanged;
+
     /// <summary>The text currently shown, every slot "id value" in one line (for the smoke test).</summary>
     public string ShownText { get; private set; } = string.Empty;
 
@@ -69,28 +80,39 @@ public partial class ResourceBar : PanelContainer
     /// <summary>The storage fill the slot shows now (null before the first refresh).</summary>
     public StorageFill? ShownFill { get; private set; }
 
-    /// <summary>Number of slots (always eight: the seven groups and residents, and the storage fill since wave 1a).</summary>
+    /// <summary>Number of slots (always eight: the six groups, residents and the storage fill).</summary>
     public int SlotCount => _slots.Count;
 
     /// <summary>The slot controls, left to right (the smoke test measures them).</summary>
-    public IEnumerable<Control> SlotControls => _slots.Select(s => (Control)s.Root);
+    public IEnumerable<Control> SlotControls => _slots;
+
+    /// <summary>The slot <paramref name="id"/>, or null.</summary>
+    public ResourceSlot? SlotOf(string id) => _slots.FirstOrDefault(s => s.Id == id);
+
+    /// <summary>
+    /// True while the changes and extras are hidden: the bar is too narrow for them (they are on the cards), checked every refresh.
+    /// The bar shows them again once it is wide enough.
+    /// </summary>
+    public bool TrendsCompact { get; private set; }
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        ThemeTypeVariation = UiTheme.ResourcePanel;
+        ThemeTypeVariation = UiTheme.TightRow;
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        _row = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = FlowContainer.AlignmentMode.Center };
-        AddChild(_row);
+        SizeFlagsVertical = SizeFlags.ShrinkCenter;
         foreach (string group in ItemUiGroups.All)
         {
             AddSlot(group);
         }
 
+        AddChild(new HudSeparator(vertical: true) { Name = "Divider" });
         AddSlot(ResidentsSlot);
         AddSlot(StorageSlot);
+        CostHighlight.Changed += OnCostChanged;
     }
+
+    public override void _ExitTree() => CostHighlight.Changed -= OnCostChanged;
 
     /// <summary>Connects the bar to the host; it follows simulation swaps (load) by itself.</summary>
     public void Bind(SimulationHost host)
@@ -98,7 +120,7 @@ public partial class ResourceBar : PanelContainer
         _host = host;
         _shownSim = null;
         _languageDirty = true;
-        _alerts ??= Game.Ui.GoalsConfig.Shared is { } goals ? new StorageAlerts(goals.Alerts) : null;
+        _alerts ??= GoalsConfig.Shared is { } goals ? new StorageAlerts(goals.Alerts) : null;
     }
 
     /// <summary>Recomputes the numbers now instead of waiting for the next refresh frame.</summary>
@@ -108,14 +130,19 @@ public partial class ResourceBar : PanelContainer
         _Process(0);
     }
 
-    /// <summary>The number shown in slot <paramref name="slot"/>, as text.</summary>
-    public string ValueText(string slot) => Find(slot)?.Value.Text ?? string.Empty;
+    /// <summary>The number shown in slot <paramref name="slot"/>, as text («412», «30/28»).</summary>
+    public string ValueText(string slot) => SlotOf(slot)?.ValueText ?? string.Empty;
 
-    /// <summary>The tooltip of slot <paramref name="slot"/>.</summary>
-    public string TooltipOf(string slot) => Find(slot)?.Root.TooltipText ?? string.Empty;
+    /// <summary>The extra shown in slot <paramref name="slot"/> («· 9 дн.», «2 без дома», «82 %»).</summary>
+    public string ExtraText(string slot) => SlotOf(slot)?.ExtraText ?? string.Empty;
+
+    /// <summary>The full explanation of slot <paramref name="slot"/> (its card's body and the smoke tests' source).</summary>
+    public string TooltipOf(string slot) => SlotOf(slot)?.Tip ?? string.Empty;
 
     /// <summary>The warning shown on slot <paramref name="slot"/>.</summary>
-    public StockLevel LevelOf(string slot) => Find(slot)?.Icon.Level ?? StockLevel.Normal;
+    public StockLevel LevelOf(string slot) => _levels.GetValueOrDefault(slot, StockLevel.Normal);
+
+    private readonly Dictionary<string, StockLevel> _levels = new(StringComparer.Ordinal);
 
     public override void _Notification(int what)
     {
@@ -140,9 +167,11 @@ public partial class ResourceBar : PanelContainer
 
         if (!ReferenceEquals(sim, _shownSim))
         {
-            // A new game or a load: what the settlement "had" starts again, like the trend.
+            // A new game or a load: what the settlement "had" starts again, like the trend and the week.
             _shownSim = sim;
             _seen.Clear();
+            _week.Clear();
+            _sampledDay = -1;
             _languageDirty = true;
             _alerts?.Reset();
         }
@@ -155,7 +184,7 @@ public partial class ResourceBar : PanelContainer
         bool language = _languageDirty;
         _languageDirty = false;
         _text.Clear();
-        foreach (Slot slot in _slots)
+        foreach (ResourceSlot slot in _slots)
         {
             if (slot.Id == ResidentsSlot)
             {
@@ -163,7 +192,7 @@ public partial class ResourceBar : PanelContainer
             }
             else if (slot.Id == StorageSlot)
             {
-                ShowStorage(slot, fill, sim, language);
+                ShowStorage(slot, fill, language);
             }
             else if (overview.Group(slot.Id) is { } group)
             {
@@ -175,10 +204,12 @@ public partial class ResourceBar : PanelContainer
                 _text.Append("   ");
             }
 
-            _text.Append(slot.Id).Append(' ').Append(slot.Value.Text);
+            _text.Append(slot.Id).Append(' ').Append(slot.ValueText);
         }
 
         ShownText = _text.ToString();
+        Sample(sim, overview, fill);
+        ShowNeed(sim);
         FitTrends();
         AlertStorage(fill);
     }
@@ -202,14 +233,56 @@ public partial class ResourceBar : PanelContainer
         Game.Sound.UiSounds.Play(Game.Sound.AudioEventKeys.StorageWarning);
     }
 
-    // Wave 1a (UI-006): stacks in use of the main storages, amber from the warning share, red when full; the tooltip says what a
+    // The value of each slot once a game day (the last point of a card's line is always the value now).
+    private void Sample(Simulation sim, ResourceOverview overview, StorageFill fill)
+    {
+        long day = sim.Tick / Math.Max(1, sim.Calendar.TicksPerDay);
+        if (day == _sampledDay)
+        {
+            return;
+        }
+
+        if (_sampledDay < 0)
+        {
+            _firstDay = day;
+        }
+
+        _sampledDay = day;
+        foreach (ResourceSlot slot in _slots)
+        {
+            if (!_week.TryGetValue(slot.Id, out List<long>? values))
+            {
+                values = [];
+                _week[slot.Id] = values;
+            }
+
+            values.Add(SlotValue(slot.Id, overview, fill));
+            if (values.Count > WeekDays)
+            {
+                values.RemoveAt(0);
+            }
+        }
+
+        _firstDay = Math.Max(_firstDay, day - WeekDays + 1);
+    }
+
+    // The number a slot's line follows: food units, a group's sum, residents, stacks in use.
+    private static long SlotValue(string id, ResourceOverview overview, StorageFill fill) => id switch
+    {
+        ResidentsSlot => overview.Residents.Count,
+        StorageSlot => fill.Used,
+        ItemUiGroups.Food => overview.FoodStored,
+        _ => overview.Group(id)?.Value ?? 0,
+    };
+
+    // Wave 1a (UI-006): stacks in use of the main storages, amber from the warning share, red when full; the card says what a
     // stack is, each storage's fill and what to do.
-    private void ShowStorage(Slot slot, StorageFill fill, Simulation sim, bool language)
+    private void ShowStorage(ResourceSlot slot, StorageFill fill, bool language)
     {
         StockLevel level = _alerts?.LevelOf(fill) ?? StockLevel.Normal;
-        string value = fill.Capacity == 0 ? "—" : string.Create(CultureInfo.InvariantCulture, $"{fill.Used}/{fill.Capacity}");
-        string key = string.Create(CultureInfo.InvariantCulture, $"{value}|{(int)level}|{fill.Storages.Count}|{fill.FullStorages}");
-        if (!slot.Changed(key, language))
+        string key = string.Create(CultureInfo.InvariantCulture, $"{fill.Used}|{fill.Capacity}|{(int)level}|{fill.Storages.Count}|{fill.FullStorages}");
+        _levels[slot.Id] = level;
+        if (!Changed(slot.Id, key, language))
         {
             return;
         }
@@ -236,65 +309,53 @@ public partial class ResourceBar : PanelContainer
         }
 
         tip.Append("\n\n").Append(Tr("ui.res.storage.rule")).Append('\n').Append(Tr("ui.res.click_storage"));
-        slot.Value.Text = value;
-        slot.Root.TooltipText = tip.ToString();
-        slot.Icon.Level = level;
-        slot.Icon.Faded = fill.Capacity == 0;
-        if (slot.Fill is { } bar)
-        {
-            bar.Set(fill.Used, fill.Capacity);
-            bar.Kind = fill.Capacity == 0 ? BarKind.Neutral : level switch
-            {
-                StockLevel.None => BarKind.Bad,
-                StockLevel.Low => BarKind.Warn,
-                _ => BarKind.Good,
-            };
-        }
-
-        ApplyLevel(slot, level);
-    }
-
-    // The frame says the level (amber, red), and the icon carries the «!»: the number itself stays in the one strong type.
-    private static void ApplyLevel(Slot slot, StockLevel level)
-    {
-        slot.Root.ThemeTypeVariation = level switch
-        {
-            StockLevel.None => UiTheme.ResourceSlotNone,
-            StockLevel.Low => UiTheme.ResourceSlotLow,
-            _ => UiTheme.ResourceSlot,
-        };
+        bool none = fill.Capacity == 0;
+        slot.SetTexts(none ? "—" : fill.Used.ToString(CultureInfo.InvariantCulture), none ? string.Empty : "/" + fill.Capacity.ToString(CultureInfo.InvariantCulture),
+            string.Empty, level == StockLevel.None ? SlotTrend.Down : SlotTrend.Muted,
+            none ? string.Empty : BuildingText.Format(this, "ui.res.percent", fill.Permille / 10));
+        slot.Fill = none ? -1 : fill.Used / (float)fill.Capacity;
+        slot.Tip = tip.ToString();
+        slot.Attentive = level != StockLevel.Normal;
+        slot.Faded = none;
     }
 
     private void AddSlot(string id)
     {
-        var slot = new Slot(id);
-        slot.Root.GuiInput += e => OnSlotInput(id, e);
+        var slot = new ResourceSlot(id) { Icon = IconAtlas.GroupIcon(id) ?? IconAtlas.GroupIcon(ResidentsSlot) };
+        slot.GuiInput += e => OnSlotInput(id, e);
+        slot.HoverChanged += hover => HoverChanged?.Invoke(hover ? slot : _slots.FirstOrDefault(s => s.Hovered));
         _slots.Add(slot);
-        _row.AddChild(slot.Root);
+        AddChild(slot);
     }
 
-    /// <summary>
-    /// True while the trends are only arrows: the strip is too narrow for the numbers (they are in the tooltips), checked every refresh.
-    /// The strip goes back to numbers once it is wide enough for them again.
-    /// </summary>
-    public bool TrendsCompact { get; private set; }
-
-    // Numbers first; when the slots wrap to a second row the trends shrink to arrows, and come back when the full width fits again.
+    // Numbers first; when the slots do not fit the bar the changes and extras hide, and come back when the full width fits again.
     private void FitTrends()
     {
-        if (_row.Size.X <= 0)
+        if (Size.X <= 0)
         {
             return;
         }
 
-        // The width every slot needs side by side with its numbers (what the numbers add is counted while they are hidden).
-        float need = _slots.Sum(s => s.Root.GetCombinedMinimumSize().X + (TrendsCompact ? s.Trend.NumberWidth : 0))
-            + ((_slots.Count - 1) * _row.GetThemeConstant("h_separation"));
-        if (!TrendsCompact && need > _row.Size.X)
+        float need = 0;
+        foreach (Node child in GetChildren())
+        {
+            if (child is Control { Visible: true } control)
+            {
+                need += control.GetCombinedMinimumSize().X;
+            }
+        }
+
+        need += (GetChildCount() - 1) * GetThemeConstant("separation");
+        if (TrendsCompact)
+        {
+            need += _slots.Sum(s => s.TrendWidth);
+        }
+
+        if (!TrendsCompact && need > Size.X)
         {
             SetTrendsCompact(true);
         }
-        else if (TrendsCompact && _row.Size.X >= need + UiTheme.SpaceL)
+        else if (TrendsCompact && Size.X >= need + UiTheme.SpaceL)
         {
             SetTrendsCompact(false);
         }
@@ -303,16 +364,11 @@ public partial class ResourceBar : PanelContainer
     private void SetTrendsCompact(bool compact)
     {
         TrendsCompact = compact;
-        foreach (Slot slot in _slots)
+        foreach (ResourceSlot slot in _slots)
         {
-            slot.Trend.Compact = compact;
+            slot.Compact = compact;
         }
     }
-
-    private Slot? Find(string id) => _slots.FirstOrDefault(s => s.Id == id);
-
-    // Wave 3: the day's gold and food balance of this refresh (the money and food tooltips name it).
-    private DailyBalance? _balance;
 
     private void OnSlotInput(string id, InputEvent e)
     {
@@ -336,33 +392,32 @@ public partial class ResourceBar : PanelContainer
         }
     }
 
-    // Wave 1a (ONB-003): the slot also says when the next wanderer comes and why (the chance term by term), and warns amber when
-    // nobody can come for want of a free place.
-    private void ShowResidents(Slot slot, ResidentCounts residents, Simulation sim, bool language)
+    // Wave 1a (ONB-003): the residents' card also says when the next wanderer comes and why (the chance term by term); the slot
+    // warns when somebody has no house or nobody can come for want of a free place.
+    private void ShowResidents(ResourceSlot slot, ResidentCounts residents, Simulation sim, bool language)
     {
         StateLine arrival = SettlementText.Arrival(this, sim);
-
-        // «30 жит. · мест: 34»; more residents than places is the warning, and the tooltip names how many have no house.
         int homeless = Math.Max(0, residents.Count - (residents.Places - residents.FreePlaces));
         StockLevel level = arrival.Warn || homeless > 0 ? StockLevel.Low : StockLevel.Normal;
-        string value = BuildingText.Format(this, "ui.res.people_short", residents.Count, residents.Places);
-        string key = string.Create(CultureInfo.InvariantCulture, $"{value}|{residents.FreePlaces}|{residents.Idle}|{homeless}|{arrival.Text}|{arrival.Tooltip}");
-        if (!slot.Changed(key, language))
+        _levels[slot.Id] = level;
+        string key = string.Create(CultureInfo.InvariantCulture, $"{residents.Count}|{residents.Places}|{residents.FreePlaces}|{residents.Idle}|{homeless}|{arrival.Text}|{arrival.Tooltip}");
+        if (!Changed(slot.Id, key, language))
         {
             return;
         }
 
-        slot.Value.Text = value;
-        slot.Root.TooltipText = Tr("ui.res.group.residents") + "\n"
+        string extra = homeless > 0 ? BuildingText.Format(this, "ui.res.homeless_short", homeless)
+            : residents.Idle > 0 ? BuildingText.Format(this, "ui.res.idle_short", residents.Idle) : string.Empty;
+        slot.SetTexts(residents.Count.ToString(CultureInfo.InvariantCulture), "/" + residents.Places.ToString(CultureInfo.InvariantCulture), extra, SlotTrend.Muted, string.Empty);
+        slot.Tip = Tr("ui.res.group.residents") + "\n"
             + BuildingText.Format(this, "ui.res.people", residents.Count, residents.Places, residents.FreePlaces, residents.Idle)
             + (homeless > 0 ? "\n" + BuildingText.Format(this, "ui.res.homeless", homeless) : string.Empty) + "\n\n"
             + arrival.Text + "\n" + arrival.Tooltip + "\n\n"
             + Tr("ui.res.click_residents");
-        slot.Icon.Level = level;
-        ApplyLevel(slot, level);
+        slot.Attentive = level != StockLevel.Normal;
     }
 
-    private void ShowGroup(Slot slot, ResourceGroup group, ResourceOverview overview, ContentCatalog content, bool language)
+    private void ShowGroup(ResourceSlot slot, ResourceGroup group, ResourceOverview overview, ContentCatalog content, bool language)
     {
         bool food = group.Id == ItemUiGroups.Food;
         if (!food && group.Value > 0)
@@ -373,22 +428,49 @@ public partial class ResourceBar : PanelContainer
         // Food warns as soon as somebody eats; a stock group only after the settlement had some of it.
         bool warn = food || _seen.Contains(group.Id);
         StockLevel level = warn ? group.Level : StockLevel.Normal;
-        string value = food ? (group.Value < 0 ? "—" : BuildingText.Format(this, "ui.res.food_days", group.Value)) : Compact(group.Value);
-        string tooltip = Tooltip(group, overview, content, level);
-        if (!slot.Changed(value + "|" + tooltip + "|" + (int)level + "|" + warn, language))
+        _levels[slot.Id] = level;
+        long shownValue = food ? overview.FoodStored : group.Value;
+        bool moving = group.Trend.Known && !group.Trend.Idle;
+        string key = string.Create(CultureInfo.InvariantCulture, $"{shownValue}|{group.Value}|{group.Trend.NetPerDay}|{moving}|{(int)level}|{warn}|{group.DaysToEmpty}|{overview.TrendDays}|{_balance?.Net}|{Fingerprint(group)}");
+        if (!Changed(slot.Id, key, language))
         {
             return;
         }
 
-        slot.Value.Text = value;
-        slot.Root.TooltipText = tooltip;
-        slot.Icon.Level = level;
-        slot.Icon.Faded = !warn && group.Value == 0;
-        slot.Trend.Set(group.Trend.NetPerDay, group.Trend.Known && !group.Trend.Idle);
-        ApplyLevel(slot, level);
+        string delta = moving ? Signed(group.Trend.NetPerDay) : string.Empty;
+        SlotTrend trend = group.Trend.NetPerDay < 0 ? SlotTrend.Down : group.Trend.NetPerDay > 0 ? SlotTrend.Up : SlotTrend.Muted;
+        string extra = food && group.Value >= 0 ? "· " + BuildingText.Format(this, "ui.res.food_days", group.Value) : string.Empty;
+        slot.SetTexts(Compact(shownValue), string.Empty, delta, trend, extra);
+        slot.Tip = Tooltip(group, overview, content, level);
+        slot.Attentive = level != StockLevel.Normal;
+        slot.Faded = !warn && group.Value == 0;
     }
 
-    // The slot's tooltip: the headline, the warning in words, the trend (per day, spending apart), then every item of the group.
+    // The items' totals of a group in one string (a tooltip changes when one of them does).
+    private static string Fingerprint(ResourceGroup group)
+    {
+        var text = new StringBuilder();
+        foreach (ItemStock item in group.Items)
+        {
+            text.Append(item.Total).Append(',').Append(item.Backpack).Append(',').Append(item.Trend.NetPerDay).Append(';');
+        }
+
+        return text.ToString();
+    }
+
+    // True (and remembers the key) when the shown values or the language changed.
+    private bool Changed(string id, string key, bool language)
+    {
+        if (!language && _keys.TryGetValue(id, out string? old) && string.Equals(old, key, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        _keys[id] = key;
+        return true;
+    }
+
+    // The slot's explanation: the headline, the warning in words, the trend (per day, spending apart), then every item of the group.
     private string Tooltip(ResourceGroup group, ResourceOverview overview, ContentCatalog content, StockLevel level)
     {
         var tip = new StringBuilder();
@@ -517,80 +599,182 @@ public partial class ResourceBar : PanelContainer
         }
     }
 
+    private void OnCostChanged()
+    {
+        _needDirty = true;
+        if (_host is { IsRunning: true } host && host.Simulation.World is not null)
+        {
+            ShowNeed(host.Simulation);
+        }
+    }
+
+    // «Чего не хватает»: the price's items by their groups; a group lacks when one of its items does. The tag says the sum asked
+    // («✓ 25») or what there is of it («✕ 8 из 15»).
+    private void ShowNeed(Simulation sim)
+    {
+        IReadOnlyList<CostLine> lines = CostHighlight.Lines;
+        if (lines.Count == 0)
+        {
+            if (_needDirty)
+            {
+                foreach (ResourceSlot slot in _slots)
+                {
+                    slot.SetNeed(SlotNeed.None, string.Empty);
+                }
+            }
+
+            _needDirty = false;
+            return;
+        }
+
+        _needDirty = false;
+        var asked = new Dictionary<string, (long Need, long Have, bool Lack)>(StringComparer.Ordinal);
+        foreach (CostLine line in lines)
+        {
+            if (!sim.Content.TryGet(line.Item, out ItemDef def) || !sim.Content.TryGetId(line.Item, out DefId id))
+            {
+                continue;
+            }
+
+            long have = Treasury.IsGold(sim.Content, id) ? sim.World!.Treasury : Construction.CountAvailable(sim, id);
+            if (def.UiGroup is not { } group || !ItemUiGroups.All.Contains(group))
+            {
+                continue;
+            }
+
+            (long need, long had, bool lack) = asked.GetValueOrDefault(group);
+            asked[group] = (need + line.Count, had + Math.Min(have, line.Count), lack || have < line.Count);
+        }
+
+        foreach (ResourceSlot slot in _slots)
+        {
+            if (asked.TryGetValue(slot.Id, out (long Need, long Have, bool Lack) a))
+            {
+                string tag = a.Lack ? BuildingText.Format(this, "ui.res.need.lack", a.Have, a.Need) : a.Need.ToString(CultureInfo.InvariantCulture);
+                slot.SetNeed(a.Lack ? SlotNeed.Lack : SlotNeed.Enough, tag);
+            }
+            else
+            {
+                slot.SetNeed(SlotNeed.None, string.Empty);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The card of slot <paramref name="id"/> now (null before the first refresh): the week's values, and for a group what it holds,
+    /// what brings it in and what takes it out per day (by the ledger's flows over the trend's days); for residents and storages
+    /// the explanation.
+    /// </summary>
+    public ResourceCardData? CardOf(string id)
+    {
+        if (_host is not { IsRunning: true } host || host.Simulation.World is not { } world || Shown is not { } overview || ShownFill is not { } fill)
+        {
+            return null;
+        }
+
+        Simulation sim = host.Simulation;
+        long now = SlotValue(id, overview, fill);
+        List<long> week = [.. _week.GetValueOrDefault(id) ?? []];
+        if (week.Count == 0 || week[^1] != now)
+        {
+            week.Add(now);
+            if (week.Count > WeekDays + 1)
+            {
+                week.RemoveAt(0);
+            }
+        }
+
+        long today = (sim.Tick / Math.Max(1, sim.Calendar.TicksPerDay)) + 1;
+        long firstDay = today - week.Count + 1;
+        string icon = IconAtlas.GroupIcon(id) ?? IconAtlas.GroupIcon(ResidentsSlot) ?? string.Empty;
+        string hint = id == ResidentsSlot ? Tr("ui.res.card.click_residents") : BuildingText.Format(this, "ui.res.card.click_storage", Tr(TitleKey(id)));
+        string key = id == ResidentsSlot ? "J" : "K";
+        if (id == ResidentsSlot)
+        {
+            ResidentCounts r = overview.Residents;
+            string sub = BuildingText.Format(this, "ui.res.card.people", r.Count, r.Places);
+            return new ResourceCardData(id, Tr(TitleKey(id)), sub, icon, week, firstDay, [], string.Empty, SlotTrend.Muted, BodyOf(TooltipOf(id)), hint, key);
+        }
+
+        if (id == StorageSlot)
+        {
+            string sub = fill.Capacity == 0 ? Tr("ui.res.storage.none") : BuildingText.Format(this, "ui.res.card.storage", fill.Used, fill.Capacity);
+            return new ResourceCardData(id, Tr(TitleKey(id)), sub, icon, week, firstDay, [], string.Empty, SlotTrend.Muted, BodyOf(TooltipOf(id)), hint, key);
+        }
+
+        if (overview.Group(id) is not { } group)
+        {
+            return null;
+        }
+
+        bool food = id == ItemUiGroups.Food;
+        ItemTrend trend = group.Trend;
+        string perDay = trend.Known && !trend.Idle ? BuildingText.Format(this, "ui.res.card.per_day", Signed(trend.NetPerDay)) : Tr("ui.res.card.no_trend");
+        string subtitle = food && group.Value >= 0 ? BuildingText.Format(this, "ui.res.card.lasts", group.Value) + " · " + perDay
+            : group.DaysToEmpty >= 0 ? perDay + " · " + BuildingText.Format(this, "ui.res.card.runs_out", group.DaysToEmpty) : perDay;
+        int window = sim.Content.Economy.TrendWindowDays;
+        var stock = new List<CardRow>();
+        var inflow = new Dictionary<LedgerFlow, long>();
+        var outflow = new Dictionary<LedgerFlow, long>();
+        foreach (ItemStock item in group.Items.Where(i => !i.DetailOnly).OrderByDescending(i => i.Total))
+        {
+            if (stock.Count < 5 && (item.Total > 0 || stock.Count < 2))
+            {
+                stock.Add(new CardRow(IconAtlas.Icons is { } icons ? IconsFile.Lookup(icons.Items, item.Id) : null,Tr(sim.Content.Get<ItemDef>(item.Item).EffectiveNameKey), Compact(item.Total), SlotTrend.Muted));
+            }
+
+            long factor = food ? Math.Max(1, sim.Content.Get<ItemDef>(item.Item).FoodValue) : 1;
+            foreach (FlowBucket bucket in world.Trend.Buckets(item.Item, window))
+            {
+                long amount = bucket.PerDay(trend.Days) * factor;
+                Dictionary<LedgerFlow, long>? into = bucket.IsInflow ? inflow : bucket.Flow == LedgerFlow.Spent || bucket.IsOutflow ? outflow : null;
+                if (into is not null && amount != 0)
+                {
+                    into[bucket.Flow] = into.GetValueOrDefault(bucket.Flow) + amount;
+                }
+            }
+        }
+
+        long totalIn = inflow.Values.Sum();
+        long totalOut = outflow.Values.Sum();
+        CardColumn[] columns =
+        [
+            new(Tr("ui.res.card.stock"), Compact(food ? overview.FoodStored : group.Value), SlotTrend.Muted, stock),
+            new(Tr("ui.res.card.in"), totalIn > 0 ? "+" + totalIn.ToString(CultureInfo.InvariantCulture) : string.Empty, SlotTrend.Up, Flows(inflow, SlotTrend.Up)),
+            new(Tr("ui.res.card.out"), totalOut > 0 ? Minus + totalOut.ToString(CultureInfo.InvariantCulture) : string.Empty, SlotTrend.Down, Flows(outflow, SlotTrend.Down)),
+        ];
+        string total = trend.Known && !trend.Idle ? perDay + (food && group.Value >= 0 ? " · " + BuildingText.Format(this, "ui.res.food_days", group.Value) : string.Empty) : Tr("ui.res.card.no_trend");
+        SlotTrend tint = trend.NetPerDay > 0 ? SlotTrend.Up : trend.NetPerDay < 0 ? SlotTrend.Down : SlotTrend.Muted;
+        return new ResourceCardData(id, Tr(TitleKey(id)), subtitle, icon, week, firstDay, columns, total, tint, string.Empty, hint, key);
+    }
+
+    private List<CardRow> Flows(Dictionary<LedgerFlow, long> flows, SlotTrend tint) =>
+        [.. flows.OrderByDescending(f => f.Value).Select(f => new CardRow(null, Capital(Tr("ui.storage.flow." + f.Key.ToString().ToLowerInvariant())),
+            (tint == SlotTrend.Up ? "+" : Minus) + f.Value.ToString(CultureInfo.InvariantCulture), tint))];
+
+    // A source's name as a row's head: its first letter capital («урожай» → «Урожай»).
+    private static string Capital(string text) =>
+        text.Length == 0 ? text : char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..];
+
+    // The card's paragraph: the explanation without its first line (the card's title says it).
+    private static string BodyOf(string tip)
+    {
+        int line = tip.IndexOf('\n', StringComparison.Ordinal);
+        return line < 0 ? tip : tip[(line + 1)..].Trim();
+    }
+
+    private static string TitleKey(string id) => id == ResidentsSlot ? "ui.res.group.residents" : "ui.res.group." + id;
+
     /// <summary>"+12", "−3" or "0".</summary>
     public static string Signed(long value) => value > 0
         ? "+" + value.ToString(CultureInfo.InvariantCulture)
         : value < 0 ? Minus + (-value).ToString(CultureInfo.InvariantCulture) : "0";
 
-    // Five digits as they are, then thousands and millions (the exact number is in the tooltip).
+    // Five digits as they are, then thousands and millions (the exact number is on the card).
     private string Compact(long value) => value switch
     {
         < 100_000 => value.ToString(CultureInfo.InvariantCulture),
         < 100_000_000 => BuildingText.Format(this, "ui.res.thousands", value / 1000),
         _ => BuildingText.Format(this, "ui.res.millions", value / 1_000_000),
     };
-
-    private sealed class Slot
-    {
-        private string _key = string.Empty;
-
-        internal Slot(string id)
-        {
-            Id = id;
-            Root = new PanelContainer
-            {
-                Name = id,
-                MouseFilter = MouseFilterEnum.Stop,
-                ThemeTypeVariation = UiTheme.ResourceSlot,
-                CustomMinimumSize = new Vector2(UiTheme.SlotMinWidth, UiTheme.SlotHeight),
-                MouseDefaultCursorShape = CursorShape.PointingHand,
-            };
-            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center, ThemeTypeVariation = UiTheme.TightRow };
-            Root.AddChild(row);
-            Icon = new ResourceIcon(id);
-            row.AddChild(Icon);
-            if (id == StorageSlot)
-            {
-                // «Склады [бар] 9/20»: the caption, the fill and the stacks.
-                Label caption = UiTheme.Label("ui.res.group.storage", UiTheme.Muted);
-                caption.Name = "Caption";
-                caption.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-                row.AddChild(caption);
-                Fill = new Bar("Fill");
-                row.AddChild(Fill);
-            }
-
-            Value = UiTheme.Label(string.Empty, UiTheme.Strong);
-            Value.VerticalAlignment = VerticalAlignment.Center;
-            Value.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            row.AddChild(Value);
-            Trend = new TrendMark();
-            row.AddChild(Trend);
-        }
-
-        internal string Id { get; }
-
-        internal PanelContainer Root { get; }
-
-        internal ResourceIcon Icon { get; }
-
-        internal Label Value { get; }
-
-        internal TrendMark Trend { get; }
-
-        // The fill bar of the storage slot; null for the others.
-        internal Bar? Fill { get; }
-
-        // True (and remembers the key) when the shown values or the language changed.
-        internal bool Changed(string key, bool language)
-        {
-            if (!language && string.Equals(key, _key, StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            _key = key;
-            return true;
-        }
-    }
 }

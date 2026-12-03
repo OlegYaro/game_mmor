@@ -85,8 +85,12 @@ internal static class JobSearch
     /// vein, no flora, a stump included, no building) without a trail or a road; passable, not reserved, not banned for
     /// the holder and approachable from its connectivity component; with no building on the eight tiles around it (so
     /// entrances and plots next to buildings stay free); and at least <see cref="RegrowthBalanceDef.PlantMinTreeDistance"/>
-    /// (Chebyshev) from every tree, sapling and reserved tile (another planter's tile or a node being gathered). Rings
-    /// by Chebyshev distance from the felled tile, inside a ring the lowest tile index. -1 when there is none.
+    /// (Chebyshev) from every tree, sapling and reserved tile (another planter's tile or a node being gathered). Step 1 of the
+    /// concept rework (A1-17, cut plots): only at the forest's edge — at least <see cref="RegrowthBalanceDef.PlantEdgeTrees"/>
+    /// trees within <see cref="RegrowthBalanceDef.PlantEdgeRadius"/> — and at least
+    /// <see cref="RegrowthBalanceDef.PlantBuildingDistance"/> (Chebyshev) from every building's footprint, so land cleared next
+    /// to the houses and the roads does not grow over again. Rings by Chebyshev distance from the felled tile, inside a ring the
+    /// lowest tile index. -1 when there is none (the planter then forgets its debt).
     /// </summary>
     /// <remarks>
     /// Decision of 24.10.2026 (P-70): planting next to stumps only when nothing was left to fell (M3a wave 3) never
@@ -103,6 +107,7 @@ internal static class JobSearch
         int y = grid.YOf(felledTile);
         int spacing = regrowth.PlantMinTreeDistance - 1;
         TerrainMap terrain = world.Map.Terrain;
+        List<(int X0, int Y0, int X1, int Y1)> near = BuildingsNear(sim, world, x, y, regrowth.PlantRadius + regrowth.PlantBuildingDistance);
         for (int ring = 0; ring <= regrowth.PlantRadius; ring++)
         {
             // Row by row, left to right: the first hit of a ring has the lowest index.
@@ -123,7 +128,9 @@ internal static class JobSearch
                         && !world.Reservations.IsReserved(ReservationTarget.OfTile(index))
                         && !world.Reservations.IsBanned(holder, ReservationTarget.OfTile(index), sim.Tick)
                         && !world.Tiles.HasTreeWithin(tx, ty, spacing) && !ReservedWithin(world, tx, ty, spacing)
-                        && CanApproach(world.Pathfinder, component, tx, ty) && !NextToBuilding(world, tx, ty))
+                        && CanApproach(world.Pathfinder, component, tx, ty) && !NextToBuilding(world, tx, ty)
+                        && FarFrom(near, tx, ty, regrowth.PlantBuildingDistance)
+                        && world.Tiles.CountTreesWithin(tx, ty, regrowth.PlantEdgeRadius, regrowth.PlantEdgeTrees) >= regrowth.PlantEdgeTrees)
                     {
                         return index;
                     }
@@ -133,6 +140,44 @@ internal static class JobSearch
 
         return -1;
     }
+
+    // The footprints (inclusive corners) of the buildings within `reach` (Chebyshev, footprint to tile) of (x, y), in store order.
+    private static List<(int X0, int Y0, int X1, int Y1)> BuildingsNear(Simulation sim, GameWorld world, int x, int y, int reach)
+    {
+        var near = new List<(int, int, int, int)>();
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Building b = buildings[i];
+            (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+            var rect = (b.X, b.Y, b.X + width - 1, b.Y + height - 1);
+            if (DistanceTo(rect, x, y) <= reach)
+            {
+                near.Add(rect);
+            }
+        }
+
+        return near;
+    }
+
+    // True when (x, y) is at least `distance` (Chebyshev) from every footprint of `near`; always for a distance of 0.
+    private static bool FarFrom(List<(int X0, int Y0, int X1, int Y1)> near, int x, int y, int distance)
+    {
+        foreach ((int, int, int, int) rect in near)
+        {
+            if (DistanceTo(rect, x, y) < distance)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Chebyshev distance from (x, y) to the nearest tile of the footprint (0 on it).
+    private static int DistanceTo((int X0, int Y0, int X1, int Y1) rect, int x, int y) =>
+        Math.Max(Math.Max(rect.X0 - x, x - rect.X1), Math.Max(Math.Max(rect.Y0 - y, y - rect.Y1), 0));
 
     // A tile within `radius` (Chebyshev) of (x, y), the tile itself aside, is reserved: a planter's tile or a node being gathered.
     private static bool ReservedWithin(GameWorld world, int x, int y, int radius)

@@ -26,7 +26,7 @@ public partial class WantStrip : VBoxContainer
     private readonly Dictionary<string, (int Want, ulong Until)> _pending = new(StringComparer.Ordinal);
     private Func<SimulationHost?> _host = () => null;
     private ContentCatalog? _content;
-    private HFlowContainer _flow = null!;
+    private VBoxContainer _flow = null!;
     private Label _pool = null!;
 
     /// <summary>The trades of the cards, in data order (for the smoke test).</summary>
@@ -52,7 +52,7 @@ public partial class WantStrip : VBoxContainer
     {
         var strip = new WantStrip { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         strip._host = host;
-        strip._flow = new HFlowContainer { Name = "Cards", MouseFilter = MouseFilterEnum.Ignore };
+        strip._flow = new VBoxContainer { Name = "Cards", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         strip.AddChild(strip._flow);
         strip._pool = UiTheme.Label(string.Empty);
         strip._pool.Name = "Pool";
@@ -87,6 +87,12 @@ public partial class WantStrip : VBoxContainer
             card.Count.Text = string.Format(CultureInfo.InvariantCulture, Tr(auto ? "ui.residents.want.count_auto" : "ui.residents.want.count"), view.Have, want);
             card.Count.TooltipText = view.Auto ? string.Format(CultureInfo.InvariantCulture, Tr("ui.residents.want.auto.tooltip"), def.PerResidents) : string.Empty;
             card.Count.ThemeTypeVariation = view.Have < want ? UiTheme.WarnText : UiTheme.Strong;
+            card.Gauge.Set(view.Have, Math.Max(1, Math.Max(want, view.Have)));
+            BarKind gauge = view.Have < want ? BarKind.Warn : BarKind.Good;
+            if (card.Gauge.Kind != gauge)
+            {
+                card.Gauge.Kind = gauge;
+            }
             if (!card.Step.IsEditing)
             {
                 card.Step.SetValueNoSignal(want);
@@ -127,18 +133,24 @@ public partial class WantStrip : VBoxContainer
         {
             string profession = content.Labor.Wants[i].Profession;
             int index = i;
+
+            // A gauge of the hub «Люди» (wave 5): the trade's face, its name and «3 / хочу 3 (авто)», the bar of have against want and the
+            // stock line under it; the stepper and «Авто» at the right.
             var panel = new KitPanel("WantCard" + profession, PanelKind.Inset) { MouseFilter = MouseFilterEnum.Ignore };
-            var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
-            var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
-            head.AddChild(new TextureRect
+            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+            row.AddChild(new TextureRect
             {
                 Name = "Icon",
                 Texture = ResidentsWindow.ProfessionIcon(profession),
                 MouseFilter = MouseFilterEnum.Ignore,
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                TextureFilter = TextureFilterEnum.Nearest,
                 CustomMinimumSize = new Vector2(Tok.IconM, Tok.IconM),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
             });
+            var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
             Label name = UiTheme.Label("profession." + profession + ".plural", UiTheme.Strong);
             name.Name = "Name";
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -146,31 +158,33 @@ public partial class WantStrip : VBoxContainer
             Label count = UiTheme.Label(string.Empty, UiTheme.Strong);
             count.Name = "Count";
             count.MouseFilter = MouseFilterEnum.Pass;
-            var step = new Stepper("WantStep" + profession, 0, content.Labor.MaxWant, 1) { TooltipText = "ui.residents.want.button" };
+            head.AddChild(count);
+            var gauge = new Bar("WantGauge" + profession, BarKind.Good) { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, Tok.SpaceXs) };
+            var step = new Stepper("WantStep" + profession, 0, content.Labor.MaxWant, 1) { TooltipText = "ui.residents.want.button", SizeFlagsVertical = SizeFlags.ShrinkCenter };
             step.ValueChanged += value => Set(index, (int)value);
             var auto = new KitButton("WantAuto" + profession, ButtonKind.Ghost, "ui.residents.want.auto.toggle")
             {
                 ToggleMode = true,
                 TooltipText = "ui.residents.want.auto.button",
                 Visible = false,
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
             };
             auto.Pressed += () => ToggleAuto(index);
-            var controls = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
-            controls.AddChild(step);
-            controls.AddChild(auto);
             Label release = UiTheme.Label(string.Empty, UiTheme.WarnText);
             release.Name = "Release";
             Label stock = UiTheme.Label(string.Empty, UiTheme.Muted);
             stock.Name = "Stock";
             stock.MouseFilter = MouseFilterEnum.Pass;
             column.AddChild(head);
-            column.AddChild(count);
-            column.AddChild(controls);
-            column.AddChild(release);
+            column.AddChild(gauge);
             column.AddChild(stock);
-            panel.AddChild(column);
+            column.AddChild(release);
+            row.AddChild(column);
+            row.AddChild(step);
+            row.AddChild(auto);
+            panel.AddChild(row);
             _flow.AddChild(panel);
-            _cards.Add(new Card(profession, count, step, auto, release, stock));
+            _cards.Add(new Card(profession, count, step, auto, release, stock, gauge));
         }
     }
 
@@ -226,5 +240,5 @@ public partial class WantStrip : VBoxContainer
         Update(host.Simulation);
     }
 
-    private sealed record Card(string Profession, Label Count, Stepper Step, KitButton Auto, Label Release, Label Stock);
+    private sealed record Card(string Profession, Label Count, Stepper Step, KitButton Auto, Label Release, Label Stock, Bar Gauge);
 }

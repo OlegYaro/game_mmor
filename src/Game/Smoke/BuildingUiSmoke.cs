@@ -5,6 +5,7 @@ using Core.Sim;
 using Game.Gameplay;
 using Game.Sim;
 using Game.Ui;
+using Game.Ui.Assignments;
 using Game.Ui.Kit;
 using Game.World;
 using Godot;
@@ -203,14 +204,14 @@ public static class BuildingUiSmoke
         }
 
         // Without fighters yet: the picker recruits one.
-        string? recruit = CheckRecruitPicker(host, inspector, messages);
+        string? recruit = CheckRecruitPicker(host, inspector, root.Assignments!);
         inspector.Hide();
         if (recruit is not null)
         {
             return recruit;
         }
 
-        string? picker = CheckWorkerPicker(host, inspector);
+        string? picker = CheckWorkerPicker(host, inspector, root.Assignments!);
         inspector.Hide();
         if (picker is not null)
         {
@@ -234,7 +235,7 @@ public static class BuildingUiSmoke
     // The recruit picker (25.10.2026, owner's decision «найм по выбору»): "+" on a barracks opens the list of residents and the
     // roles (a swordsman for a sword, an archer for a bow), there is no "-"; «Нанять» asks again (irreversible) and the yes
     // recruits the chosen resident; without a bow the archer is refused with its toast.
-    private static string? CheckRecruitPicker(SimulationHost host, InspectorPanel inspector, BuildingMessages messages)
+    private static string? CheckRecruitPicker(SimulationHost host, InspectorPanel inspector, AssignmentsPanel panel)
     {
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
@@ -271,59 +272,49 @@ public static class BuildingUiSmoke
         }
 
         inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
-        RecruitPicker picker = inspector.Recruit;
-        if (!picker.Visible || picker.Building != barracks || picker.Candidates.Count < 2 || picker.RoleButtons.Count != 2 || picker.Role != "guard")
+        panel.Refresh();
+        if (!panel.IsOpen || panel.Chosen != barracks || panel.Cards.Count < 2 || panel.RoleButtons.Count != 2 || panel.Role != "guard")
         {
-            return $"recruit picker: opened {picker.Visible} with {picker.Candidates.Count} residents, {picker.RoleButtons.Count} roles, role '{picker.Role}'";
+            return $"recruit: «+» opened «Назначения» {panel.IsOpen} on {panel.Chosen} with {panel.Cards.Count} residents, {panel.RoleButtons.Count} roles, role '{panel.Role}'";
         }
 
-        string noBow = picker.Tr(BuildingText.ResultKey(BuildResult.NoBow));
-        if (picker.RoleButtons[1].TooltipText != noBow)
+        string noBow = panel.Tr(BuildingText.ResultKey(BuildResult.NoBow));
+        if (panel.RoleButtons[1].TooltipText != noBow)
         {
-            return $"recruit picker: the archer's button says '{picker.RoleButtons[1].TooltipText}', want the missing bow";
+            return $"recruit: the archer's button says '{panel.RoleButtons[1].TooltipText}', want the missing bow";
         }
 
-        // A swordsman: the second question, then the yes.
-        EntityId chosen = picker.Candidates[0].Resident;
-        picker.ChooseResident(0);
-        picker.PressOk();
-        if (picker.LastQuestion is not { } question || picker.Visible)
+        // A swordsman: the question next to the button (irreversible), then the yes.
+        EntityId chosen = panel.BestResident;
+        panel.PlaceBest();
+        if (panel.Question is not { Visible: true, Yes: { } yes } || chosen == EntityId.None)
         {
-            return "recruit picker: «Нанять» did not ask again before recruiting";
+            return "recruit: «Нанять» did not ask before recruiting";
         }
 
-        question.EmitSignal(AcceptDialog.SignalName.Confirmed);
-        question.Hide();
+        yes.EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step();
         if (Core.Jobs.WorkCrews.Of(world, barracks) is not [var guard] || guard != chosen || sim.Content.Get(world.Residents.Get(guard).Profession).Id != "guard")
         {
-            return "recruit picker: the chosen resident is not the barracks' swordsman";
+            return "recruit: the chosen resident is not the barracks' swordsman";
         }
 
-        // An archer without a bow: refused, the toast says why.
-        string toast = string.Empty;
-        host.Toast += key => toast = key;
-        messages.Poll();
-        inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
-        picker.ChooseRole("archer");
-        picker.ChooseResident(0);
-        picker.PressOk();
-        picker.LastQuestion?.EmitSignal(AcceptDialog.SignalName.Confirmed);
-        picker.LastQuestion?.Hide();
-        sim.Step();
-        messages.Poll();
-        if (toast != BuildingText.ResultKey(BuildResult.NoBow) || Core.Jobs.WorkCrews.Of(world, barracks).Count != 1)
+        // An archer without a bow: «Нанять» is shut and says why.
+        panel.ChooseRole("archer");
+        panel.Refresh();
+        if (!panel.PlaceButton.Disabled || panel.PlaceButton.Reason != noBow)
         {
-            return $"recruit picker: an archer without a bow gave the toast '{toast}'";
+            return $"recruit: an archer without a bow may be hired ('{panel.PlaceButton.Reason}')";
         }
 
-        GD.Print("Smoke building ui: recruit picker (list, roles, second question, swordsman, no bow) OK");
+        panel.Close();
+        GD.Print("Smoke building ui: recruit in «Назначения» (residents, roles, question, swordsman, no bow) OK");
         return null;
     }
 
     // Wave 1b (CTRL-002, CTRL-026): "+" on a workshop with no free laborer never takes anybody silently: it opens "whom?" (the
     // residents who may work there), picking another trade's resident asks again, and the yes makes it the workshop's craftsman.
-    private static string? CheckWorkerPicker(SimulationHost host, InspectorPanel inspector)
+    private static string? CheckWorkerPicker(SimulationHost host, InspectorPanel inspector, AssignmentsPanel panel)
     {
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
@@ -344,30 +335,47 @@ public static class BuildingUiSmoke
 
         inspector.Show(sawmill);
         inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
-        WorkerPicker picker = inspector.Picker;
-        if (!picker.Visible || picker.Building != sawmill || picker.Candidates.Count == 0 || Core.Jobs.WorkCrews.Of(world, sawmill).Count != 0)
+        panel.Refresh();
+        if (!panel.IsOpen || panel.Chosen != sawmill || panel.BestResident == EntityId.None || Core.Jobs.WorkCrews.Of(world, sawmill).Count != 0)
         {
-            return $"worker picker: '+' without a free laborer opened {picker.Visible} with {picker.Candidates.Count} residents and crew {Core.Jobs.WorkCrews.Of(world, sawmill).Count}";
+            return $"worker: '+' without a free laborer opened «Назначения» {panel.IsOpen} on {panel.Chosen}, best {panel.BestResident}, crew {Core.Jobs.WorkCrews.Of(world, sawmill).Count}";
         }
 
-        EntityId chosen = picker.Candidates[0].Resident;
-        picker.Pick(0);
-        if (picker.LastQuestion is not { } question || picker.Visible)
+        EntityId chosen = panel.BestResident;
+        panel.PlaceBest();
+        if (panel.Question is not { Visible: true })
         {
-            return "worker picker: picking a lumberjack did not ask again";
+            return "worker: placing a lumberjack did not ask first";
         }
 
-        question.EmitSignal(AcceptDialog.SignalName.Confirmed);
-        question.Hide();
+        // The question goes with its window (a load or a new game closes the window too): reopened, the window asks nothing old and
+        // its «yes» can no longer send the old ids (night check 01.12.2026).
+        panel.Close();
+        bool outlived = panel.Question.Visible;
+        panel.Open();
+        panel.Refresh();
+        if (outlived || panel.Question.Visible)
+        {
+            return "worker: the question outlived its closed window";
+        }
+
+        panel.PlaceBest();
+        if (panel.Question is not { Visible: true, Yes: { } yes })
+        {
+            return "worker: placing a lumberjack did not ask again";
+        }
+
+        yes.EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step();
         if (Core.Jobs.WorkCrews.Of(world, sawmill) is not [var worker] || worker != chosen || sim.Content.Get(world.Residents.Get(worker).Profession).Id != "craftsman")
         {
-            return "worker picker: the picked resident is not the sawmill's craftsman";
+            return "worker: the placed resident is not the sawmill's craftsman";
         }
 
+        panel.Close();
         host.Send(new SetWantCommand("lumberjack", 0));
         sim.Step();
-        GD.Print("Smoke building ui: worker picker (no free laborer, whom?, second question, craftsman) OK");
+        GD.Print("Smoke building ui: «Назначения» from «+» (no free laborer, the best, the question, craftsman) OK");
         return null;
     }
 
@@ -436,7 +444,7 @@ public static class BuildingUiSmoke
         }
 
         // The width the cards get inside the panel on the smallest supported viewport, not the (unsorted) layout now.
-        float inner = menu.GetViewportRect().Size.X - BuildMenu.EdgeLeft - BuildMenu.EdgeRight - (2 * BuildMenu.ContentMargin) - BuildMenu.DetailsWidth - 40;
+        float inner = menu.GetViewportRect().Size.X - BuildMenu.EdgeLeft - BuildMenu.EdgeRight - (2 * BuildMenu.ContentMargin) - 40;
         foreach (BuildingDef def in host.Content.Buildings.Where(d => d.PlayerBuildable))
         {
             if (menu.TabOf(def.Id) is not { } tab || !menu.HasTab(tab))
@@ -444,7 +452,15 @@ public static class BuildingUiSmoke
                 return $"building ui: '{def.Id}' has no tab";
             }
 
+            // UI v2 wave 6: the locked tiles are folded behind their group at the row's end; the group names the nearest opening.
             menu.SelectCategory(tab);
+            menu.SetLaterOpen(false);
+            if (menu.IsLocked(def.Id) && (!menu.LaterGroup.Visible || menu.GroupText.Length == 0 || menu.ButtonOf(def.Id)!.IsVisibleInTree()))
+            {
+                return $"building ui: the locked '{def.Id}' must fold behind a named group ('{menu.GroupText}')";
+            }
+
+            menu.SetLaterOpen(true);
             BuildingCard? button = menu.ButtonOf(def.Id);
             if (button is null || (button.GetParent() != menu.OpenRow && button.GetParent() != menu.LaterRow) || !button.Visible || button.CustomMinimumSize.X > inner)
             {
@@ -464,11 +480,13 @@ public static class BuildingUiSmoke
                 }
             }
 
-            // Pointing at a card shows it in the details column with its description.
+            // Pointing at a tile shows its hover card over it: the description and what it needs, a missing price or requirement red.
             menu.Preview(def.Id);
-            if (menu.PreviewId != def.Id || menu.DetailsText.Length == 0 || menu.DetailsText == BuildingText.DescKey(def.Id))
+            if (menu.PreviewId != def.Id || !menu.Card.Visible || menu.Card.BuildingId != def.Id || menu.DetailsText.Length == 0
+                || menu.DetailsText == BuildingText.DescKey(def.Id) || menu.Card.Scene.SceneId != "construct"
+                || (menu.ReasonOf(def.Id).Length > 0 && !menu.Card.NeedLines.Any(l => l.StartsWith('✗'))))
             {
-                return $"building ui: the details column does not describe '{def.Id}' ('{menu.DetailsText}')";
+                return $"building ui: the hover card does not describe '{def.Id}' ('{menu.DetailsText}', needs {string.Join(" / ", menu.Card.NeedLines)})";
             }
         }
 
@@ -544,10 +562,18 @@ public static class BuildingUiSmoke
             {
                 secondLevel = true;
                 menu.SelectCategory(menu.TabOf(def.Id)!);
+                if (!menu.LaterGroup.Visible || menu.GroupText.Length == 0)
+                {
+                    return $"building ui: the locked '{def.Id}' must be named by its group after one tab click ('{menu.GroupText}')";
+                }
+
+                menu.LaterGroup.EmitSignal(BaseButton.SignalName.Pressed);
                 if (!card.Visible || card.GetParent() != menu.LaterRow || !menu.LaterRow.Visible)
                 {
-                    return $"building ui: the locked '{def.Id}' must show under «later» after one tab click";
+                    return $"building ui: the locked '{def.Id}' must show behind its group after a click on it";
                 }
+
+                menu.SetLaterOpen(false);
             }
         }
 
@@ -674,14 +700,16 @@ public static class BuildingUiSmoke
     {
         var minimap = root.GetNode<Control>("Ui/Root/MinimapSlot");
         var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
-        if (-menu.OffsetRight < -minimap.OffsetLeft || -menu.OffsetRight < -inspector.OffsetLeft)
+        if (-menu.OffsetRight < -minimap.OffsetLeft)
         {
-            return "building ui: the menu panel must stop left of the minimap and the inspector";
+            return "building ui: the menu panel must stop left of the minimap";
         }
 
-        if (-inspector.OffsetBottom < -minimap.OffsetTop)
+        // UI v2 wave 4: the building card stands at the right under the top bar (FINAL-SPEC §5.3: right 16, y 48), 440 wide.
+        if (inspector.OffsetTop < Hud.SatelliteTop || inspector.OffsetRight > -Game.Ui.Kit.Tok.SpaceL + 0.5f
+            || inspector.OffsetRight - inspector.OffsetLeft < Game.Ui.Kit.Tok.BuildingCardWidth)
         {
-            return "building ui: the inspector must sit above the minimap";
+            return $"building ui: the card must stand at the right under the top bar, {Game.Ui.Kit.Tok.BuildingCardWidth} wide ({inspector.OffsetLeft}..{inspector.OffsetRight}, top {inspector.OffsetTop})";
         }
 
         if (Math.Abs(((minimap.OffsetRight - minimap.OffsetLeft) / (minimap.OffsetBottom - minimap.OffsetTop)) - 2f) > 0.2f)

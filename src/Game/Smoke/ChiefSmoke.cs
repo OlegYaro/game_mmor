@@ -57,8 +57,8 @@ public static class ChiefSmoke
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
         var window = root.GetNode<HeroWindow>("Ui/Root/HeroWindow");
-        WindowButtons buttons = root.Hud.Buttons;
-        buttons.HeroButton.EmitSignal(BaseButton.SignalName.Pressed);
+        HubDock buttons = root.Hud.Dock;
+        buttons.Press(Hub.Chief);
         if (!window.IsOpen)
         {
             return "chief: the chief's button did not open the hero window";

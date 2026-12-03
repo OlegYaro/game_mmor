@@ -9,7 +9,7 @@ using Godot;
 namespace Game.Smoke;
 
 /// <summary>
-/// Readability of the Kit windows (iteration 2, В15, 04_ui_design §C2): every window of the Kit, on every tab, in Russian and in English, on the
+/// Readability of the Kit windows (iteration 2, В15, 04_ui_design §C2): every window of the Kit, on every tab, in both interface styles, in Russian and in English, on the
 /// canvases of a 1280×720 window (125 %: 1536×864) and a 2560×1440 one (100 %: 1920×1080). The layout is run by hand (the smoke has no frames).
 /// Checks: the window lies inside its root; no text is cut (a label narrower than its text, an autowrapped label that lost lines); no child sticks
 /// out of its box container or of the window, and siblings of a box do not overlap; the body of the window does not need a horizontal scroll, and
@@ -27,9 +27,10 @@ public static class UiReadabilitySmoke
 
     private static readonly string[] _locales = ["ru", "en"];
 
-    // Windows whose body may scroll on a low window: the army's page stacks six headed blocks (578 px on 504, 1280×720); the squads and recruits grow
-    // without a bound. Listed with the reason; a window joins only with one (_blockers.md W5E).
-    private static readonly string[] _mayScroll = ["ArmyWindow"];
+    // Windows whose body may scroll on a low window (UI v2 wave 5): the hubs lay several zones side by side and under each other for 1920×1080
+    // («Вождь»: the goal's road, three zones and the talents; «Склад и торговля»: the baskets, the table, the thin items and the cells beside
+    // the exchange; «Люди»: the trades' gauges and the presets beside the residents); on 1280×720 their body scrolls. Listed with the reason.
+    private static readonly string[] _mayScroll = ["HeroWindow", "StorageWindow", "ResidentsWindow"];
 
     /// <summary>Runs the checks with nodes parented under <paramref name="owner"/> (freed before returning).</summary>
     public static string? Check(Node owner, ulong seed)
@@ -66,7 +67,7 @@ public static class UiReadabilitySmoke
                 return "readability: " + town;
             }
 
-            return Run(root.UiRoot);
+            return Run(root.UiRoot) ?? UiStyleSmoke.Check(root) ?? RingsSmoke.Check(host, root);
         }
         finally
         {
@@ -84,13 +85,39 @@ public static class UiReadabilitySmoke
     {
         var windows = new List<KitWindow>();
         Collect(ui, windows);
-        if (windows.Count < 7)
+        // UI v2 wave 4: «Производство» is gone (its orders live in the building card, its summary in «Назначения»). Wave 5: the hubs merged
+        // the trade into «Склад и торговля», the chronicle into «Вождь», the army and the factions into «Мир и войско» (no Kit window: the map).
+        if (windows.Count < 3)
         {
-            return $"readability: found {windows.Count} Kit windows, expected at least 7";
+            return $"readability: found {windows.Count} Kit windows, expected at least 3";
         }
 
         int checks = 0;
         int min = Math.Min(Tok.ButtonCompactHeight, Tok.TabHeight);
+        UiStyleId before = UiTheme.Style;
+        try
+        {
+            foreach (UiStyleId style in UiPrefs.Styles)
+            {
+                // UI v2 wave 1: both interface styles (their type sizes differ: window titles 28 / 34, card titles 32 / 36).
+                UiTheme.Use(style);
+                if (RunStyle(ui, windows, min, UiPrefs.Id(style), ref checks) is { } problem)
+                {
+                    return problem;
+                }
+            }
+        }
+        finally
+        {
+            UiTheme.Use(before);
+        }
+
+        GD.Print($"Smoke readability: {windows.Count} windows, {checks} views (crystal and parchment, ru and en, 1280x720 and 2560x1440): no cut text, no overlap, no stray scroll, buttons ≥ {min} px");
+        return null;
+    }
+
+    private static string? RunStyle(UiRoot ui, List<KitWindow> windows, int min, string style, ref int checks)
+    {
         foreach (string locale in _locales)
         {
             TranslationServer.SetLocale(locale);
@@ -120,7 +147,7 @@ public static class UiReadabilitySmoke
                         if (Inspect(ui, window, min) is { } problem)
                         {
                             window.Close();
-                            return $"readability: {window.GetType().Name} tab {tab} [{locale}, {name}]: {problem}";
+                            return $"readability: {window.GetType().Name} tab {tab} [{style}, {locale}, {name}]: {problem}";
                         }
 
                         checks++;
@@ -131,7 +158,6 @@ public static class UiReadabilitySmoke
             }
         }
 
-        GD.Print($"Smoke readability: {windows.Count} windows, {checks} views (ru and en, 1280x720 and 2560x1440): no cut text, no overlap, no stray scroll, buttons ≥ {min} px");
         return null;
     }
 
@@ -177,7 +203,9 @@ public static class UiReadabilitySmoke
 
     private static string? Inspect(UiRoot ui, KitWindow window, int minButton)
     {
-        var rect = new Rect2((ui.Size / 2) + new Vector2(window.OffsetLeft, window.OffsetTop), window.CustomMinimumSize);
+        // The window's box from its anchors (a hub of UI v2 wave 5 is anchored top left, the others centred) and offsets.
+        var rect = new Rect2(new Vector2(window.AnchorLeft * ui.Size.X, window.AnchorTop * ui.Size.Y) + new Vector2(window.OffsetLeft, window.OffsetTop),
+            window.CustomMinimumSize);
         if (rect.Position.X < -Slack || rect.Position.Y < -Slack || rect.End.X > ui.Size.X + Slack || rect.End.Y > ui.Size.Y + Slack)
         {
             return $"the window {rect} is outside its root {ui.Size}";

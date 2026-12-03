@@ -25,15 +25,15 @@ internal static partial class BuiltInCommands
             "Call the militia (villagers to the posts for a while; no argument: switch it), dismiss it, or print what a call would cost now. Runs next tick, recorded in replays.",
             Militia);
         console.Register("raids", "raids", "List the raid state: alarm, anger and threshold per faction, wealth, parties with their state, strength and timeline.", RaidList);
-        console.Register("raidtest", "raidtest [n] [n|e|s|w|auto] [ram] [direct|weak_wall]",
-            "A test raid: n orcs (default from data, warriors and archers) are announced at once (the warning and the alarm) and appear about 40 tiles from the center on that side (auto: towards the orc camp) after the warning time of the data (30 s), then storm. 'ram' adds a ram; 'direct' or 'weak_wall' gives it that habit (the sentinel's hint of wave 2b). Runs next tick, recorded in replays.",
+        console.Register("raidtest", "raidtest [n] [n|e|s|w|auto] [ram] [catapult[=N]] [direct|weak_wall]",
+            "A test raid: n orcs (default from data, warriors and archers) are announced at once (the warning and the alarm) and appear about 40 tiles from the center on that side (auto: towards the orc camp) after the warning time of the data (30 s), then storm. 'ram' adds a ram; 'catapult' adds a catapult ('catapult=N': N of them, up to the data's cap); 'direct' or 'weak_wall' gives it that habit (the sentinel's hint of wave 2b). Runs next tick, recorded in replays.",
             TestRaid);
     }
 
     private static ConsoleResult TestRaid(DevConsoleContext context, IReadOnlyList<string> args)
     {
-        const string UsageText = "Usage: raidtest [n] [n|e|s|w|auto] [ram] [direct|weak_wall]";
-        if (args.Count > 4)
+        const string UsageText = "Usage: raidtest [n] [n|e|s|w|auto] [ram] [catapult[=N]] [direct|weak_wall]";
+        if (args.Count > 5)
         {
             return ConsoleResult.Fail(UsageText);
         }
@@ -71,6 +71,24 @@ internal static partial class BuiltInCommands
             next++;
         }
 
+        const string CatapultWord = "catapult";
+        int catapults = 0;
+        if (next < args.Count && args[next].StartsWith(CatapultWord, StringComparison.OrdinalIgnoreCase))
+        {
+            string word = args[next];
+            int cap = sim.Content.Raids.TestRaidRules.MaxCatapults;
+            if (word.Length == CatapultWord.Length)
+            {
+                catapults = 1;
+            }
+            else if (word[CatapultWord.Length] != '=' || !TryParseInt(word[(CatapultWord.Length + 1)..], out catapults) || catapults < 1 || catapults > cap)
+            {
+                return ConsoleResult.Fail(string.Create(CultureInfo.InvariantCulture, $"'{word}': use catapult or catapult=N with N 1..{cap}. {UsageText}"));
+            }
+
+            next++;
+        }
+
         string habit = string.Empty;
         if (next < args.Count && RaidHabits.TryParse(args[next].ToLowerInvariant(), out RaidHabit parsedHabit) && parsedHabit != RaidHabit.None)
         {
@@ -80,12 +98,12 @@ internal static partial class BuiltInCommands
 
         if (next != args.Count)
         {
-            return ConsoleResult.Fail($"'{args[next]}' is not a number, a side (n, e, s, w, auto), 'ram' or a habit (direct, weak_wall). {UsageText}");
+            return ConsoleResult.Fail($"'{args[next]}' is not a number, a side (n, e, s, w, auto), 'ram', 'catapult[=N]' or a habit (direct, weak_wall). {UsageText}");
         }
 
-        PendingCommand pending = sim.Enqueue(new DevTestRaidCommand(count, side, ram, habit));
+        PendingCommand pending = sim.Enqueue(new DevTestRaidCommand(count, side, ram, habit, catapults));
         return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
-            $"test raid of {count}{(ram ? " and a ram" : string.Empty)} from {side}{(habit.Length > 0 ? " (" + habit + ")" : string.Empty)} queued for tick {pending.ExecuteTick} (see 'raids', 'fighters')"));
+            $"test raid of {count}{(ram ? " and a ram" : string.Empty)}{(catapults > 0 ? $" and {catapults} catapult(s)" : string.Empty)} from {side}{(habit.Length > 0 ? " (" + habit + ")" : string.Empty)} queued for tick {pending.ExecuteTick} (see 'raids', 'fighters')"));
     }
 
     private static ConsoleResult ForceRaid(DevConsoleContext context, IReadOnlyList<string> args)

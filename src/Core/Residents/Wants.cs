@@ -150,15 +150,66 @@ public static class Wants
     private static int KeepOf(Simulation sim, int index) => IsAuto(sim, index) ? int.MaxValue : WantOf(sim, index);
 
     /// <summary>
-    /// The profession of a newcomer: the trade that is short of its want and ranks first (<see cref="ShortTrade"/>), else the
-    /// laborers'.
+    /// The profession of a newcomer: the trade that is short of its want and ranks first (<see cref="ShortTrades"/>), else the
+    /// laborers'. An automatic trade whose <see cref="WantDef.MinLaborers"/> are not there yet is passed over: the newcomer
+    /// fills the laborers first (step 1, P0-01).
     /// </summary>
     public static DefId ProfessionForNewcomer(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        int[] counts = Counts(sim, sim.World!);
-        int trade = ShortTrade(sim, counts);
-        return trade >= 0 ? TradeId(sim.Content, trade) : LaborerId(sim.Content);
+        GameWorld world = sim.World!;
+        int[] counts = Counts(sim, world);
+        int free = FreeLaborers(sim, world);
+        foreach (int trade in ShortTrades(sim, counts))
+        {
+            // Step 1 (P0-01): an automatic trade with a floor of free laborers lets the newcomer fill the laborers first (as many as
+            // the floor and the trades without one still need: they take theirs from the laborers).
+            if (Floor(sim, trade) == 0 || free - Unfloored(sim, counts) >= Floor(sim, trade))
+            {
+                return TradeId(sim.Content, trade);
+            }
+        }
+
+        return LaborerId(sim.Content);
+    }
+
+    /// <summary>
+    /// Free laborers now: residents of the laborers' profession who are neither leaving nor away (the pool the trades and the
+    /// workshops take from).
+    /// </summary>
+    public static int FreeLaborers(Simulation sim, GameWorld world)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        DefId laborer = LaborerId(sim.Content);
+        int count = 0;
+        foreach (Resident resident in world.Residents.Values)
+        {
+            count += resident.Profession == laborer && resident.State is not (ResidentState.Leaving or ResidentState.Travelling) ? 1 : 0;
+        }
+
+        return count;
+    }
+
+    // True when trade `index` may take one of `free` free laborers now (step 1, P0-01): always for a trade without a floor (a
+    // number the player set, an automatic want without MinLaborers); a floored automatic want only while its MinLaborers stay
+    // after the trades without a floor got the laborers they are still short of (they go first: food before wood).
+    private static bool MayTakeLaborer(Simulation sim, int index, int free, int unfloored) =>
+        free > 0 && (Floor(sim, index) == 0 || free - unfloored > Floor(sim, index));
+
+    // The floor of free laborers of trade `index`: its MinLaborers while its want is automatic, else 0.
+    private static int Floor(Simulation sim, int index) => IsAuto(sim, index) ? sim.Content.Labor.Wants[index].MinLaborers : 0;
+
+    // Residents the trades without a floor are still short of.
+    private static int Unfloored(Simulation sim, int[] counts)
+    {
+        int missing = 0;
+        for (int i = 0; i < counts.Length; i++)
+        {
+            missing += Floor(sim, i) == 0 ? Math.Max(0, WantOf(sim, i) - counts[i]) : 0;
+        }
+
+        return missing;
     }
 
     /// <summary>
@@ -213,7 +264,8 @@ public static class Wants
     /// laborer can take it, the best of them does (beyond-want residents first, then laborers; out of a crew, empty-handed and
     /// idle first, then the best at the trade's skill, ties to the lower id); then the residents still beyond a want go back to
     /// the laborers (out of a crew first, the worst at the trade's skill first, ties to the higher id). Leaving and travelling
-    /// residents never change.
+    /// residents never change. An automatic want with <see cref="WantDef.MinLaborers"/> never takes a laborer that would leave
+    /// fewer free laborers (step 1, P0-01); the next short trade may still take one.
     /// </summary>
     internal static void Balance(Simulation sim)
     {
@@ -224,13 +276,29 @@ public static class Wants
 
         int[] counts = Counts(sim, world);
         DefId laborer = LaborerId(sim.Content);
+        int free = FreeLaborers(sim, world);
         int guard = world.Residents.Count + 1;
         while (guard-- > 0)
         {
-            int trade = ShortTrade(sim, counts);
-            EntityId taker = trade < 0 ? EntityId.None : PickTaker(sim, world, counts, laborer, trade);
+            // The short trades in rank order: the first one somebody may take (a trade whose floor of free laborers is reached
+            // takes only a resident beyond another trade's want, step 1, P0-01).
+            EntityId taker = EntityId.None;
+            int trade = -1;
+            List<int> shortTrades = ShortTrades(sim, counts);
+            int unfloored = shortTrades.Count == 0 ? 0 : Unfloored(sim, counts);
+            foreach (int shortTrade in shortTrades)
+            {
+                taker = PickTaker(sim, world, counts, laborer, shortTrade, MayTakeLaborer(sim, shortTrade, free, unfloored));
+                if (taker != EntityId.None)
+                {
+                    trade = shortTrade;
+                    break;
+                }
+            }
+
             if (taker != EntityId.None)
             {
+                free -= world.Residents.Get(taker).Profession == laborer ? 1 : 0;
                 Move(sim, world, counts, taker, trade);
                 continue;
             }
@@ -242,6 +310,7 @@ public static class Wants
                 return;
             }
 
+            free++;
             Move(sim, world, counts, leaver, -1);
         }
     }
@@ -278,30 +347,24 @@ public static class Wants
         return counts;
     }
 
-    // The short trade that goes first: its stock furthest below its limit (FillPermille), then the most residents short, then
-    // data order; -1 when none is short.
-    private static int ShortTrade(Simulation sim, int[] counts)
+    // The trades short of their want, the first to go first: its stock furthest below its limit (FillPermille), then the most
+    // residents short, then data order; empty when none is short.
+    private static List<int> ShortTrades(Simulation sim, int[] counts)
     {
         IReadOnlyList<WantDef> wants = sim.Content.Labor.Wants;
-        int best = -1;
-        (int Fill, int Gap) bestKey = (int.MaxValue, 0);
+        var trades = new List<(int Fill, int Gap, int Index)>(counts.Length);
         for (int i = 0; i < counts.Length; i++)
         {
             int gap = WantOf(sim, i) - counts[i];
-            if (gap <= 0)
+            if (gap > 0)
             {
-                continue;
-            }
-
-            int limit = sim.Content.Labor.LimitIndexOf(wants[i].Limit);
-            (int Fill, int Gap) key = (limit >= 0 ? StockLimits.FillPermille(sim, limit) : 500, gap);
-            if (best < 0 || key.Fill < bestKey.Fill || (key.Fill == bestKey.Fill && key.Gap > bestKey.Gap))
-            {
-                (best, bestKey) = (i, key);
+                int limit = sim.Content.Labor.LimitIndexOf(wants[i].Limit);
+                trades.Add((limit >= 0 ? StockLimits.FillPermille(sim, limit) : 500, -gap, i));
             }
         }
 
-        return best;
+        trades.Sort();
+        return trades.ConvertAll(t => t.Index);
     }
 
     // The first trade (data order) with more residents than it keeps; -1 when none.
@@ -318,8 +381,9 @@ public static class Wants
         return -1;
     }
 
-    // Who takes trade `trade`: a resident beyond another trade's want first, then a free laborer (see Balance).
-    private static EntityId PickTaker(Simulation sim, GameWorld world, int[] counts, DefId laborer, int trade)
+    // Who takes trade `trade`: a resident beyond another trade's want first, then a free laborer while `laborers` allows one
+    // (see Balance).
+    private static EntityId PickTaker(Simulation sim, GameWorld world, int[] counts, DefId laborer, int trade, bool laborers)
     {
         int skill = SkillOf(sim.Content, TradeId(sim.Content, trade));
         EntityId best = EntityId.None;
@@ -335,7 +399,7 @@ public static class Wants
             }
 
             int own = sim.Content.Labor.WantIndexOf(sim.Content.Get(r.Profession).Id);
-            int pool = own >= 0 && own != trade && counts[own] > KeepOf(sim, own) ? 0 : r.Profession == laborer ? 1 : -1;
+            int pool = own >= 0 && own != trade && counts[own] > KeepOf(sim, own) ? 0 : r.Profession == laborer && laborers ? 1 : -1;
             if (pool < 0)
             {
                 continue;

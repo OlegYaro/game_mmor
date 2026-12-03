@@ -1,4 +1,5 @@
 using Game.Cinema;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
@@ -72,14 +73,12 @@ public partial class LetterCard : PanelContainer
         MouseFilter = MouseFilterEnum.Stop;
         CustomMinimumSize = new Vector2(CardWidth, 0);
 
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", UiTheme.SpaceM);
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn };
         AddChild(column);
-        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        head.AddThemeConstantOverride("separation", UiTheme.SpaceM);
+        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseRow };
         _seal = new TextureRect
         {
-            CustomMinimumSize = new Vector2(48, 48),
+            CustomMinimumSize = new Vector2(Tok.IconL, Tok.IconL),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = MouseFilterEnum.Ignore,
@@ -116,14 +115,13 @@ public partial class LetterCard : PanelContainer
         column.AddChild(_signature);
 
         var buttons = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
-        buttons.AddThemeConstantOverride("separation", UiTheme.SpaceS);
         _show = UiKit.Button(ShowKey, () => ShowRequested?.Invoke());
         _extra = UiKit.Button(string.Empty, () => ExtraRequested?.Invoke());
         _extra.ThemeTypeVariation = UiTheme.DangerButton;
         _retaliate = UiKit.Button(RetaliateKey, PressRetaliate);
         _ok = UiKit.Button(OkKey, Close);
         _ok.ThemeTypeVariation = UiTheme.AccentButton;
-        _ok.CustomMinimumSize = new Vector2(140, 40);
+        _ok.CustomMinimumSize = new Vector2((2 * Tok.IconXl) + Tok.SpaceM, Tok.ButtonHeight);
         buttons.AddChild(_show);
         buttons.AddChild(_extra);
         buttons.AddChild(_retaliate);

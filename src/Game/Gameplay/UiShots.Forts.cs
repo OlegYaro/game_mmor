@@ -246,7 +246,7 @@ public partial class UiShots
         await Shot(name);
     }
 
-    private static WorldView? FindView(Node node)
+    internal static WorldView? FindView(Node node)
     {
         if (node is WorldView view)
         {

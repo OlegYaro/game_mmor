@@ -157,7 +157,7 @@ public abstract record CommandDto
             CallToArmsCommand c => new CallToArmsCommandDto(c.On),
             CallMilitiaCommand c => new CallMilitiaCommandDto(c.On),
 
-            DevTestRaidCommand c => new DevTestRaidCommandDto(c.Count, c.Side, c.Ram, string.IsNullOrEmpty(c.Habit) ? null : c.Habit),
+            DevTestRaidCommand c => new DevTestRaidCommandDto(c.Count, c.Side, c.Ram, string.IsNullOrEmpty(c.Habit) ? null : c.Habit, c.Catapults > 0 ? c.Catapults : null),
             SetWorkshopRecipeCommand c => new SetWorkshopRecipeCommandDto(c.Building.Index, c.Building.Generation, c.Recipe),
             RecruitSoldierCommand c => new RecruitSoldierCommandDto(c.Building.Index, c.Building.Generation, c.Resident.Index, c.Resident.Generation, c.Profession),
             CommandStationCommand c => new CommandStationCommandDto(Indices(c.Units), Generations(c.Units), c.Building.Index, c.Building.Generation),
@@ -574,11 +574,13 @@ public sealed record CallMilitiaCommandDto(bool On) : CommandDto
 /// <param name="Side">n, e, s, w or auto.</param>
 /// <param name="Ram">True to add a ram.</param>
 /// <param name="Habit">The raid's habit (wave 2b, added without a bump: written only when given, absent reads as none).</param>
+/// <param name="Catapults">Catapults of the raid (added without a bump: written only when above 0, absent reads as 0).</param>
 public sealed record DevTestRaidCommandDto(int Count, string Side, bool Ram,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Habit = null) : CommandDto
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Habit = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Catapults = null) : CommandDto
 {
     /// <inheritdoc />
-    public override ISimCommand ToCommand() => new DevTestRaidCommand(Count, Side, Ram, Habit ?? string.Empty);
+    public override ISimCommand ToCommand() => new DevTestRaidCommand(Count, Side, Ram, Habit ?? string.Empty, Catapults ?? 0);
 }
 
 /// <summary>DTO of <see cref="SetWorkshopRecipeCommand"/> (since format v13, 24.10.2026).</summary>

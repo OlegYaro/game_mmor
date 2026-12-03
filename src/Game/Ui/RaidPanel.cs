@@ -5,6 +5,7 @@ using Core.Raids;
 using Core.Sim;
 using Game.Cinema;
 using Game.Sim;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
@@ -40,6 +41,12 @@ public partial class RaidPanel : PanelContainer
     /// <summary>Key of "raid from the {0} in {1}" (direction, game hours:minutes).</summary>
     public const string IncomingKey = "ui.raid.incoming";
 
+    /// <summary>Key of the banner's head "raid from the {0}" (direction; UI v2 wave 8, the time stands apart).</summary>
+    public const string IncomingHeadKey = "ui.raid.incoming_head";
+
+    /// <summary>Key of the banner's countdown "in {0}" (game hours:minutes).</summary>
+    public const string CountdownKey = "ui.raid.countdown";
+
     private static readonly string[] _arrows = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
 
     private static readonly string[] _directionKeys =
@@ -51,12 +58,16 @@ public partial class RaidPanel : PanelContainer
     private SimulationHost? _host;
     private Label _alarm = null!;
     private Label _incoming = null!;
+    private Label _countdown = null!;
     private Label _force = null!;
     private Label _intent = null!;
     private Label _sentinel = null!;
     private Label _militiaLine = null!;
     private Button _bell = null!;
     private Button _militia = null!;
+    private Control _banner = null!;
+    private Button _look = null!;
+    private int _lookTile = -1;
     private ConfirmationDialog? _question;
     private Simulation? _seen;
     private long _lastFaction;
@@ -70,9 +81,39 @@ public partial class RaidPanel : PanelContainer
         MouseFilter = MouseFilterEnum.Stop;
         ThemeTypeVariation = UiTheme.AlertPanel;
         SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        box.AddThemeConstantOverride("separation", 4);
+        var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.SnugColumn };
         AddChild(box);
+
+        // UI v2 wave 3 (FINAL-SPEC §5.3 «Набег (срочное)»): while a raid is announced the block opens with the urgent banner — the raid's
+        // icon, where from and in how long, what comes and «Взглянуть», which shows the camera where it enters.
+        var banner = new HBoxContainer { Name = "Banner", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        banner.AddChild(new TextureRect
+        {
+            Texture = IconTextures.Of("layer_raid"),
+            MouseFilter = MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = TextureFilterEnum.Nearest,
+            CustomMinimumSize = new Vector2(Tok.IconM, Tok.IconM),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        });
+        var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        banner.AddChild(words);
+
+        // UI v2 wave 8: the time left stands apart in the accent size and the bad colour (FINAL-SPEC §5.3 «через 2:56»).
+        _countdown = new Label { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.CountdownText, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        banner.AddChild(_countdown);
+        _look = new Button { Text = "ui.raid.look", FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiTheme.CompactButton, SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "ui.raid.look_tip" };
+        _look.Pressed += () =>
+        {
+            if (_lookTile >= 0 && _host?.Simulation.World is { } map)
+            {
+                LookRequested?.Invoke(_lookTile % map.Size, _lookTile / map.Size);
+            }
+        };
+        banner.AddChild(_look);
+        _banner = banner;
+        box.AddChild(banner);
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         box.AddChild(row);
         _bell = new Button { Text = Tr(BellKey), FocusMode = FocusModeEnum.None, TooltipText = "ui.raid.bell_tooltip" };
@@ -82,20 +123,18 @@ public partial class RaidPanel : PanelContainer
         _militia.Pressed += PressMilitia;
         row.AddChild(_militia);
         row.AddChild(new Battle.RaidBattleButton { HostSource = () => _host }); // iteration 2 (Б22): «К обороне» in the threat
-        _alarm = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
-        _alarm.AddThemeColorOverride("font_color", Colors.White);
-        _alarm.AddThemeFontSizeOverride("font_size", UiTheme.FontTitle);
+        _alarm = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center, ThemeTypeVariation = UiTheme.AlarmText };
         row.AddChild(_alarm);
-        _incoming = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.WarnText };
-        _incoming.AddThemeFontSizeOverride("font_size", UiTheme.FontNormal);
-        box.AddChild(_incoming);
-        _force = SmallLine(box, UiTheme.WarnText);
+        _incoming = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.Strong };
+        words.AddChild(_incoming);
+        _force = SmallLine(words, UiTheme.WarnText);
+        _force.CustomMinimumSize = Vector2.Zero;
         _intent = SmallLine(box, UiTheme.WarnText);
         _sentinel = SmallLine(box, UiTheme.WarnText);
-        _militiaLine = SmallLine(box, string.Empty);
+        _militiaLine = SmallLine(box, UiTheme.Small);
     }
 
-    // A wrapped line of small text under the raid's line (at most the HUD column's width).
+    // A wrapped line of small text (the caption size of its variation) under the raid's line, at most the HUD column's width.
     private static Label SmallLine(Container box, string variation)
     {
         var label = new Label
@@ -103,17 +142,15 @@ public partial class RaidPanel : PanelContainer
             Visible = false,
             MouseFilter = MouseFilterEnum.Ignore,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            CustomMinimumSize = new Vector2(300, 0),
+            CustomMinimumSize = new Vector2(Hud.SatelliteWidth - (2 * Tok.SpaceL), 0),
+            ThemeTypeVariation = variation,
         };
-        if (variation.Length > 0)
-        {
-            label.ThemeTypeVariation = variation;
-        }
-
-        label.AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
         box.AddChild(label);
         return label;
     }
+
+    /// <summary>«Взглянуть» on the urgent banner: the tile the announced raid enters at (the owner moves the camera there).</summary>
+    public event Action<int, int>? LookRequested;
 
     /// <summary>Connects the panel to the simulation it shows.</summary>
     public void Bind(SimulationHost host)
@@ -122,8 +159,8 @@ public partial class RaidPanel : PanelContainer
         _seen = null;
     }
 
-    /// <summary>The text of the announced raid's line, or empty without one (smoke tests read it).</summary>
-    public string IncomingText => _incoming.Visible ? _incoming.Text : string.Empty;
+    /// <summary>The text of the announced raid's line with its countdown, or empty without one (smoke tests read it).</summary>
+    public string IncomingText => _incoming.Visible ? _incoming.Text + " " + _countdown.Text : string.Empty;
 
     /// <summary>True while the alarm indicator shows.</summary>
     public bool AlarmShown => _alarm.Visible;
@@ -175,11 +212,16 @@ public partial class RaidPanel : PanelContainer
         if (on)
         {
             _alarm.Text = Tr(AlarmKey);
-            _alarm.Modulate = new Color(1, 1, 1, (_blink % 1.0) < 0.6 ? 1f : 0.45f);
+            _alarm.Modulate = Colors.White with { A = (_blink % 1.0) < 0.6 ? 1f : 0.45f };
         }
 
         PartyRecord? next = Announced(sim, world);
         _incoming.Visible = next is not null;
+        _banner.Visible = next is not null;
+        _lookTile = next?.EntryTile ?? -1;
+
+        // The banner stands 400 wide; the bell alone keeps to its size.
+        CustomMinimumSize = new Vector2(next is null ? 0 : Hud.SatelliteWidth, 0);
         if (next is not null)
         {
             CompassDirection direction = RaidParty.DirectionFromCenter(sim, world, next.EntryTile);
@@ -187,7 +229,8 @@ public partial class RaidPanel : PanelContainer
             long ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
             long minutes = ticks * 60 / ticksPerHour;
             string left = string.Create(CultureInfo.InvariantCulture, $"{minutes / 60}:{minutes % 60:D2}");
-            _incoming.Text = _arrows[(int)direction] + " " + string.Format(CultureInfo.InvariantCulture, Tr(IncomingKey), Tr(_directionKeys[(int)direction]), left);
+            _incoming.Text = _arrows[(int)direction] + " " + string.Format(CultureInfo.InvariantCulture, Tr(IncomingHeadKey), Tr(_directionKeys[(int)direction]));
+            _countdown.Text = string.Format(CultureInfo.InvariantCulture, Tr(CountdownKey), left);
         }
 
         SetLine(_force, next is null ? null : ForceOf(sim, next));

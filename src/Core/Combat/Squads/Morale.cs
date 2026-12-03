@@ -139,6 +139,11 @@ internal static class Morale
                 squads[i] = squad with { Morale = Math.Clamp(squad.Morale + delta, 0, MoraleDef.Max) };
             }
 
+            if (squads[i].State == MoraleState.Rallying)
+            {
+                TryReturn(sim, world, i, rules);
+            }
+
             Judge(sim, world, i, cause);
         }
     }
@@ -340,8 +345,10 @@ internal static class Morale
             squads[index] = squad with { State = MoraleState.Wavering, StateTick = sim.Tick };
             Report(sim, world, CombatEventKind.SquadWavering, squad.Leader, EntityId.None, cause);
         }
-        else if (squad.State is MoraleState.Wavering or MoraleState.Rallying && squad.Morale >= rules.SteadyMin)
+        else if (squad.State is MoraleState.Wavering or MoraleState.Rallying && squad.Morale >= rules.SteadyMin
+            && !(squad.State == MoraleState.Rallying && HoldsAtRally(world, squad)))
         {
+            // A rallied squad of the player whose orders wait stands again only by going back to them (TryReturn).
             squads[index] = squad with { State = MoraleState.Steady, StateTick = sim.Tick };
         }
     }
@@ -412,13 +419,15 @@ internal static class Morale
     }
 
     // A broken squad whose time ran out, with no enemy near, stands again at the rally morale once its leader stopped running at its rally
-    // point (within RallyReachTiles of it, or the rings a crowd there spreads over), or anywhere without one.
+    // point (within RallyReachTiles of it, or the rings a crowd there spreads over), or anywhere without one. 25.11.2026 (ADR 0034 «Возврат
+    // на пост»): at its rally point it rallies with an enemy near too once CornerTicks more passed — it has nowhere further to run; before, it
+    // stood there fleeing, not fighting back, while the enemy holding the ground next to it shot it down (W5F1-3, the test raid).
     private static void TryRally(Simulation sim, GameWorld world, int index, in Surroundings near, MoraleDef rules)
     {
         List<SquadRecord> squads = world.Combat.SquadsList;
         SquadRecord squad = squads[index];
-        if (sim.Tick - squad.StateTick < rules.RoutTicks || near.HostileNear
-            || (world.Movers.TryGet(squad.Leader, out Mover running) && running.IsMoving))
+        long fled = sim.Tick - squad.StateTick;
+        if (fled < rules.RoutTicks || (world.Movers.TryGet(squad.Leader, out Mover running) && running.IsMoving))
         {
             return;
         }
@@ -426,6 +435,11 @@ internal static class Morale
         int rally = Squads.RallyTile(sim, world, squad);
         if (rally >= 0 && sim.Positions.TryGet(squad.Leader, out Position p)
             && AgentMovement.Distance(p.TileX, p.TileY, rally % world.Size, rally / world.Size) > rules.RallyReachTiles + CombatRules.SeparationRings)
+        {
+            return;
+        }
+
+        if (near.HostileNear && (rally < 0 || fled < (long)rules.RoutTicks + rules.CornerTicks))
         {
             return;
         }
@@ -438,25 +452,156 @@ internal static class Morale
                 continue;
             }
 
+            // A squad of the player keeps its orders: its posts wait while it holds where it rallied (Waits, TryReturn); a storm the
+            // player ordered goes on at once (wave 5-F1, W3B4-4). The AI's commanders give their own fighters their next orders.
             ref Combatant c = ref world.Combatants.Get(member);
             c = c with { Flags = c.Flags & ~CombatantConditions.Fleeing, NextThinkTick = sim.Tick };
-
-            // A squad of the player stands where it rallied (its posts were given up) and fights what comes within reach: the post it
-            // fled from no longer pulls it back into the fight; the AI's commanders give their own fighters their next orders. Wave 5-F1
-            // (W3B4-4): a storm the player ordered (the gate, a ladder, an attack) goes on: the rout only paused it, as it pauses a ladder
-            // order (LadderOrders); before, the rallied stormers stood at the town's centre until the end of the stand.
-            if (squad.Faction == FactionIds.Player && world.CombatOrders.TryGet(member, out CombatOrder given) && !IsPlayersStorm(given)
-                && sim.Positions.TryGet(member, out Position at))
-            {
-                int tile = (at.TileY * world.Size) + at.TileX;
-                world.CombatOrders.Get(member) = new CombatOrder(CombatOrderKind.Hold, tile, EntityId.None, CombatStance.Hold, sim.Tick,
-                    world.CombatOrders.Get(member).ByPlayer);
-            }
         }
 
         Report(sim, world, CombatEventKind.SquadRallied, squad.Leader, EntityId.None, string.Empty);
         sim.Log.Write(sim.Tick, LogLevel.Info, CombatRules.LogCategory, "Squad {id} of faction {faction} rallies", LogField.Of("id", squad.Id),
             LogField.Of("faction", squad.Faction));
+    }
+
+    /// <summary>
+    /// True when <paramref name="order"/> of <paramref name="member"/> waits (25.11.2026, ADR 0034 «Возврат на пост»): the member's squad of
+    /// the player rallied and holds where it rallied, fighting only what comes within reach, until it goes back (<see cref="TryReturn"/>).
+    /// Every order waits — a post of the alarm, a stand or the player, a chase — but a storm the player ordered (it goes on, wave 5-F1) and an
+    /// order the player gave since the rally (the player knows best).
+    /// </summary>
+    internal static bool Waits(GameWorld world, EntityId member, in CombatOrder order)
+    {
+        int index = world.Combat.SquadIndexOf(member);
+        return index >= 0 && Waits(world.Combat.SquadsList[index], order);
+    }
+
+    private static bool Waits(SquadRecord squad, in CombatOrder order) =>
+        squad.Faction == FactionIds.Player && squad.State == MoraleState.Rallying && !IsPlayersStorm(order)
+        && !(order.ByPlayer && order.IssuedTick >= squad.StateTick);
+
+    // True when a member of the rallied squad holds an order that waits (Waits): the squad holds where it rallied.
+    private static bool HoldsAtRally(GameWorld world, SquadRecord squad) => FirstWaiting(world, squad, out _, out _);
+
+    // The first member (in slot order) whose order waits, with that order; false when none waits.
+    private static bool FirstWaiting(GameWorld world, SquadRecord squad, out EntityId member, out CombatOrder order)
+    {
+        if (squad.Faction == FactionIds.Player && squad.State == MoraleState.Rallying)
+        {
+            foreach (EntityId m in squad.Members)
+            {
+                if (world.CombatOrders.TryGet(m, out order) && Waits(squad, order))
+                {
+                    member = m;
+                    return true;
+                }
+            }
+        }
+
+        (member, order) = (EntityId.None, default);
+        return false;
+    }
+
+    // The tile a waiting `order` of `member` would take it back to: the attacked enemy's, the hero's for a follower, the order's own tile,
+    // or the member's tile when there is none of these; -1 without any.
+    private static int PostOf(Simulation sim, GameWorld world, EntityId member, in CombatOrder order)
+    {
+        EntityId toward = order.Kind switch
+        {
+            CombatOrderKind.Attack => order.Target,
+            CombatOrderKind.Follow => world.HeroEntity,
+            _ => EntityId.None,
+        };
+        int size = world.Size;
+        if (toward != EntityId.None && sim.Positions.TryGet(toward, out Position t))
+        {
+            return (t.TileY * size) + t.TileX;
+        }
+
+        if (order.Kind is not (CombatOrderKind.Attack or CombatOrderKind.Follow) && order.Tile >= 0)
+        {
+            return order.Tile;
+        }
+
+        return sim.Positions.TryGet(member, out Position own) ? (own.TileY * size) + own.TileX : -1;
+    }
+
+    // 25.11.2026 (ADR 0034 «Возврат на пост»): a rallied squad of the player whose orders wait goes back to them once its morale is at
+    // ReturnMorale and the enemy within OddsRadiusTiles of its post is at most ReturnOddsPermille of the power it brings there (its members and
+    // the friends standing there): it stands again (or wavers below SteadyMin) and its posts pull it back into the fight. Before, it held where
+    // it rallied for good — a rallied garrison gave up the town (W3B4-5, W5F1-3).
+    private static void TryReturn(Simulation sim, GameWorld world, int index, MoraleDef rules)
+    {
+        List<SquadRecord> squads = world.Combat.SquadsList;
+        SquadRecord squad = squads[index];
+        if (squad.Morale < rules.ReturnMorale || !FirstWaiting(world, squad, out EntityId member, out CombatOrder order))
+        {
+            return;
+        }
+
+        int post = PostOf(sim, world, member, order);
+        if (post < 0)
+        {
+            return;
+        }
+
+        (long own, long enemy) = OddsAt(sim, world, squad, post, rules.OddsRadiusTiles);
+        if (enemy * 1000L > own * rules.ReturnOddsPermille)
+        {
+            return;
+        }
+
+        squads[index] = squad with { State = squad.Morale >= rules.SteadyMin ? MoraleState.Steady : MoraleState.Wavering, StateTick = sim.Tick };
+        foreach (EntityId m in squad.Members)
+        {
+            if (world.Combatants.Has(m))
+            {
+                ref Combatant c = ref world.Combatants.Get(m);
+                c = c with { NextThinkTick = sim.Tick };
+            }
+        }
+
+        sim.Log.Write(sim.Tick, LogLevel.Info, CombatRules.LogCategory, "Squad {id} of faction {faction} goes back to its posts ({own} against {enemy})",
+            LogField.Of("id", squad.Id), LogField.Of("faction", squad.Faction), LogField.Of("own", own), LogField.Of("enemy", enemy));
+    }
+
+    // The powers at `post`: the squad's living members wherever they stand, and the fighters within `radius` of it that do not flee — the
+    // squad's friends on its side, the hostile ones on the other.
+    private static (long Own, long Enemy) OddsAt(Simulation sim, GameWorld world, SquadRecord squad, int post, int radius)
+    {
+        int size = world.Size;
+        long own = 0;
+        long enemy = 0;
+        foreach (EntityId member in squad.Members)
+        {
+            if (world.Combatants.TryGet(member, out Combatant m) && m.Hp > 0)
+            {
+                own += AssaultTactics.PowerOf(sim.Content, sim.Content.Get<UnitDef>(m.Unit));
+            }
+        }
+
+        ReadOnlySpan<EntityId> owners = world.Combatants.Entities;
+        Span<Combatant> values = world.Combatants.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Combatant c = values[i];
+            if (c.Hp <= 0 || (c.Flags & (CombatantConditions.Downed | CombatantConditions.Sheltered)) != 0 || Squads.IsFleeing(c)
+                || squad.Has(owners[i]) || !sim.Positions.TryGet(owners[i], out Position p)
+                || AgentMovement.Distance(post % size, post / size, p.TileX, p.TileY) > radius)
+            {
+                continue;
+            }
+
+            if (c.Faction == squad.Faction)
+            {
+                own += AssaultTactics.PowerOf(sim.Content, sim.Content.Get<UnitDef>(c.Unit));
+            }
+            else if (FactionRules.IsHostile(sim, squad.Faction, c.Faction))
+            {
+                enemy += AssaultTactics.PowerOf(sim.Content, sim.Content.Get<UnitDef>(c.Unit));
+            }
+        }
+
+        return (own, enemy);
     }
 
     // An order of the player that storms: to a gate (CommandBreach), a ladder, an attack on an enemy, or the aggressive «hold» a storm ends

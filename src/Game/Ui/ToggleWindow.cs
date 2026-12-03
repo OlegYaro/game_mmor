@@ -44,6 +44,8 @@ public abstract partial class ToggleWindow : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
+        // The frame of a window (UI v2 wave 1): bigger corners than a panel, gold ticks of 28 or leather corners of 36.
+        ThemeTypeVariation = UiTheme.WindowPanel;
         SetAnchorsPreset(LayoutPreset.Center);
         GrowHorizontal = GrowDirection.Both;
         GrowVertical = GrowDirection.Both;
@@ -104,6 +106,12 @@ public abstract partial class ToggleWindow : PanelContainer
     {
         // The root's canvas (the viewport divided by the interface scale), not the viewport: the root scales what it holds.
         Vector2 screen = UiRoot.Of(this) is { } root ? root.Size : GetViewportRect().Size;
+        if (HubFrame)
+        {
+            FitHub(screen);
+            return;
+        }
+
         int edge = Tok.WindowEdge;
         float width = Math.Min(WindowSize.X, screen.X - (2 * edge));
         float height = Math.Min(WindowSize.Y, screen.Y - TopClear - edge);
@@ -113,6 +121,30 @@ public abstract partial class ToggleWindow : PanelContainer
         OffsetRight = width / 2;
         OffsetTop = (-height / 2) + shift;
         OffsetBottom = (height / 2) + shift;
+        CustomMinimumSize = new Vector2(width, height);
+    }
+
+    /// <summary>
+    /// True for a hub window (UI v2 wave 5, FINAL-SPEC §5.2–5.3): it stands right of the dock and under the top bar, as wide as
+    /// <see cref="WindowSize"/> allows and the canvas has, so the map stays visible at its right and bottom edges.
+    /// </summary>
+    protected virtual bool HubFrame => false;
+
+    // A hub: x from the dock's satellites plus a gap, y from under the top bar; the rest of the canvas minus a margin, at most WindowSize.
+    private void FitHub(Vector2 screen)
+    {
+        float left = Hud.SatelliteLeft + Tok.SpaceS;
+        float top = Hud.SatelliteTop;
+        float width = Math.Max(Tok.CardWidth, Math.Min(WindowSize.X, screen.X - left - Tok.SpaceS));
+        float height = Math.Max(Tok.CardWidth, Math.Min(WindowSize.Y, screen.Y - top - Tok.SpaceM));
+        AnchorLeft = 0;
+        AnchorTop = 0;
+        AnchorRight = 0;
+        AnchorBottom = 0;
+        OffsetLeft = left;
+        OffsetTop = top;
+        OffsetRight = left + width;
+        OffsetBottom = top + height;
         CustomMinimumSize = new Vector2(width, height);
     }
 

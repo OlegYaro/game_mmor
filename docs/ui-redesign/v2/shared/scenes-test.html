@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сцены: контактный лист</title>
+<link rel="stylesheet" href="scenes.css">
+<style>
+  /* Contact sheet for all pixel scenes.
+     Query params:
+       view=sheet|strip|zoom   (default sheet)
+       size=440|330            tile width (default 330)
+       only=forge,mill:work    filter scenes or scene:state
+       theme=dark|parchment|both
+       t=2.5                   freeze every animation at t seconds
+       strip=forge:sword&from=0&step=0.1&n=12   frames of one scene  */
+  :root {
+    --bg: #101014; --ink: #d9d2c3; --muted: #8a8478; --tile: #18161c; --edge: #2c2830;
+  }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.35 system-ui, sans-serif; }
+  body { padding: 14px 16px; }
+  h1 { font-size: 15px; margin: 0 0 10px; font-weight: 600; letter-spacing: .02em; }
+  h1 small { color: var(--muted); font-weight: 400; margin-left: 10px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 12px 14px; }
+  .tile { width: var(--w, 330px); }
+  .tile .scene { border-radius: 4px; box-shadow: 0 0 0 1px var(--edge); }
+  .cap { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .cap b { color: var(--ink); font-weight: 600; }
+  .sec { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .12em; margin: 12px 0 6px; width: 100%; }
+
+  /* light parchment palette: proves every colour is driven by --sc-* */
+  .parchment {
+    --sc-bg-top: #e9dcc0; --sc-bg-bot: #d8c6a0; --sc-floor: #b89b72;
+    --sc-wood: #9a6a3e; --sc-wood-dark: #6b4526; --sc-iron: #5d5f66; --sc-iron-light: #b9bcc2;
+    --sc-stone: #a49a8a; --sc-ember: #d4502a; --sc-glow: #f2b84b; --sc-skin: #e8b48c;
+    --sc-cloth: #6a7f4a; --sc-cloth2: #8a5a3a; --sc-accent: #b0302a; --sc-line: #3a2a1e;
+    --sc-leaf: #7f9a4e; --sc-sky: #f3ead2; --sc-night: #4a4a6a;
+  }
+  .parchment.tile .scene { box-shadow: 0 0 0 1px #6b5436; }
+</style>
+</head>
+<body>
+<h1>Сцены карточек <small id="info"></small></h1>
+<div class="grid" id="grid"></div>
+<script src="scenes.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var view = q.get('view') || 'sheet';
+  var size = +(q.get('size') || (view === 'zoom' ? 1760 : 330));
+  var theme = q.get('theme') || 'dark';
+  var t = q.get('t');
+  var grid = document.getElementById('grid');
+  var list = window.SCENE_LIST();
+  if (t != null) {
+    document.documentElement.style.setProperty('--sc-t', (+t) + 's');
+    document.documentElement.style.setProperty('--sc-play', 'paused');
+  }
+  var only = (q.get('only') || '').split(',').filter(Boolean);
+  function wanted(id, st) {
+    if (!only.length) return true;
+    return only.some(function (o) { var p = o.split(':'); return p[0] === id && (!p[1] || p[1] === st); });
+  }
+  function tile(id, st, opts) {
+    opts = opts || {};
+    var d = document.createElement('div');
+    d.className = 'tile' + (opts.parchment ? ' parchment' : '');
+    d.style.setProperty('--w', (opts.w || size) + 'px');
+    var s = document.createElement('div');
+    s.className = 'scene';
+    s.setAttribute('data-scene', id);
+    s.setAttribute('data-state', st);
+    if (opts.progress != null) s.setAttribute('data-progress', opts.progress);
+    if (opts.t != null) { s.style.setProperty('--sc-t', opts.t + 's'); s.style.setProperty('--sc-play', 'paused'); }
+    d.appendChild(s);
+    var c = document.createElement('div');
+    c.className = 'cap';
+    c.innerHTML = '<span><b>' + id + '</b> · ' + st + (opts.progress != null ? ' ' + opts.progress + '%' : '') + '</span><span>' + (opts.label || '') + '</span>';
+    d.appendChild(c);
+    grid.appendChild(d);
+  }
+  function section(text) { var h = document.createElement('div'); h.className = 'sec'; h.textContent = text; grid.appendChild(h); }
+  function all(parch) {
+    Object.keys(list).forEach(function (id) {
+      if (id === 'construct') {
+        [15, 55, 100].forEach(function (p) { if (wanted(id, 'progress')) tile(id, 'progress', { progress: p, parchment: parch }); });
+        return;
+      }
+      list[id].forEach(function (st) { if (wanted(id, st)) tile(id, st, { parchment: parch }); });
+    });
+  }
+
+  if (view === 'strip') {
+    var sp = (q.get('strip') || 'forge:sword').split(':');
+    var from = +(q.get('from') || 0), step = +(q.get('step') || .1), n = +(q.get('n') || 12);
+    for (var i = 0; i < n; i++) {
+      var tt = +(from + i * step).toFixed(3);
+      tile(sp[0], sp[1], { t: tt, label: 't=' + tt + 's', parchment: theme === 'parchment' });
+    }
+  } else if (view === 'zoom') {
+    var z = (q.get('only') || 'forge:sword').split(':');
+    tile(z[0], z[1] || list[z[0]][0], { w: size, parchment: theme === 'parchment' });
+  } else {
+    if (theme !== 'parchment') { if (theme === 'both') section('тёмная палитра (по умолчанию)'); all(false); }
+    if (theme !== 'dark') { if (theme === 'both') section('пергамент: те же сцены, переопределены только --sc-*'); all(true); }
+  }
+  document.getElementById('info').textContent = 'view=' + view + ' · size=' + size + ' · theme=' + theme + (t != null ? ' · t=' + t + 's' : '');
+  window.renderScenes(grid);
+})();
+</script>
+</body>
+</html>

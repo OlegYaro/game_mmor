@@ -21,15 +21,16 @@ public partial class CommandOverlay : Control
     /// <summary>At most this many selected fighters get a name over them (all of them get a health bar).</summary>
     public const int MaxNames = 10;
 
-    private static readonly Color _selectedColor = new(0.45f, 1f, 0.55f);
-    private static readonly Color _squadColor = new(0.45f, 1f, 0.55f, 0.45f);
-    private static readonly Color _followerColor = new(UiTheme.Selection, 0.75f);
-    private static readonly Color _hoverColor = new(1f, 1f, 1f, 0.95f);
-    private static readonly Color _rimColor = new(0, 0, 0, 0.75f);
-    private static readonly Color _moveColor = new(0.45f, 0.8f, 1f);
-    private static readonly Color _attackColor = new(1f, 0.4f, 0.35f);
-    private static readonly Color _holdColor = new(1f, 0.85f, 0.4f);
-    private static readonly Color _followColor = new(UiTheme.Selection, 0.9f);
+    // The colours of the marks over the world: the HUD's tokens of the style in use (UI v2 wave 6 moved them off the one-off colours).
+    private static Color _selectedColor => Kit.Tok.HudGood;
+    private static Color _squadColor => Kit.Tok.HudGood with { A = 0.45f };
+    private static Color _followerColor => Kit.Tok.HudAccent with { A = 0.75f };
+    private static Color _hoverColor => Colors.White with { A = 0.95f };
+    private static Color _rimColor => Colors.Black with { A = 0.75f };
+    private static Color _moveColor => Kit.Tok.StateInfo;
+    private static Color _attackColor => Kit.Tok.HudBad;
+    private static Color _holdColor => Kit.Tok.HudWarn;
+    private static Color _followColor => Kit.Tok.HudAccent with { A = 0.9f };
 
     private readonly List<OrderGhost> _ghosts = [];
     private readonly HashSet<Vector2> _queuedLabels = [];
@@ -55,7 +56,8 @@ public partial class CommandOverlay : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         // The overlay sits under the panels; the hint must not hide behind the selection bar when the mouse is just above it.
         _hint = new PanelContainer { Visible = false, MouseFilter = MouseFilterEnum.Ignore, ZIndex = 100 };
-        _hint.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.06f, 0.09f, 0.9f), new Color(UiTheme.AccentLight, 0.7f), 1, 6, 10, 4));
+        _hint.Theme = UiTheme.Hud;
+        _hint.ThemeTypeVariation = UiTheme.AlertPanel;
         _hintText = UiTheme.Label(string.Empty);
         _hint.AddChild(_hintText);
         AddChild(_hint);
@@ -166,7 +168,7 @@ public partial class CommandOverlay : Control
             {
                 DrawRing(mode.WorldToScreen(mode.FeetOf(h)), Math.Clamp(11f * zoom, 17f, 46f), _hoverColor, 2f);
                 _nameRects.Clear();
-                DrawName(mode, GetThemeDefaultFont(), h, HeadOf(mode, h, zoom), UiTheme.Ink);
+                DrawName(mode, GetThemeDefaultFont(), h, HeadOf(mode, h, zoom), Kit.Tok.HudText);
             }
 
             DrawFlash(mode, zoom);
@@ -204,13 +206,66 @@ public partial class CommandOverlay : Control
         DrawLabels(mode, hovered, zoom);
         DrawFlash(mode, zoom);
         DrawBox(mode);
+        DrawRingTarget(mode);
+    }
+
+    /// <summary>True when the goal of the order pointed at on the ring of orders was drawn last frame (UI v2 wave 6).</summary>
+    public bool RingTargetShown { get; private set; }
+
+    // UI v2 wave 6 (mockup 09): the goal of the order pointed at on the ring — a dashed line from the selection's middle, the places
+    // of the wall or the tower as pulsing diamonds, the enemy's cross-hair, and the words at the goal («Стена · мест 6 из 6»).
+    private void DrawRingTarget(CommandMode mode)
+    {
+        RingTargetShown = false;
+        if (mode.RingPreview is not { } target || mode.SelectionMiddle() is not { } from)
+        {
+            return;
+        }
+
+        Vector2 to = mode.WorldToScreen(target.To);
+        Color color = target.Kind switch
+        {
+            CombatOrderKind.Attack => _attackColor,
+            CombatOrderKind.Follow => _followColor,
+            _ => Kit.Tok.HudAccent,
+        };
+        float pulse = 0.7f + (0.3f * Mathf.Sin((float)Time.GetTicksMsec() / 280f));
+        DrawDashedLine(from, to, _rimColor, 5f, 10f);
+        DrawDashedLine(from, to, color, 2.5f, 10f);
+        foreach (Vector2 place in target.Places)
+        {
+            Vector2 at = mode.WorldToScreen(place);
+            const float Half = 7f;
+            Vector2[] diamond = [at + new Vector2(0, -Half), at + new Vector2(Half, 0), at + new Vector2(0, Half), at + new Vector2(-Half, 0)];
+            DrawColoredPolygon(diamond, color with { A = 0.35f * pulse });
+            DrawPolyline([.. diamond, diamond[0]], _rimColor, 4f);
+            DrawPolyline([.. diamond, diamond[0]], color with { A = pulse }, 2f);
+        }
+
+        if (target.Kind == CombatOrderKind.Attack)
+        {
+            DrawCrosshair(to, color);
+        }
+
+        if (target.Label.Length > 0)
+        {
+            Font font = GetThemeDefaultFont();
+            int size = Kit.Tok.Caption.Size;
+            float width = Kit.HudDraw.Width(font, size, target.Label);
+            var pill = new Rect2(MathF.Round(to.X - (width / 2) - Kit.Tok.SpaceS), MathF.Round(to.Y - Kit.Tok.IconL - Kit.Tok.SpaceXl), width + (2 * Kit.Tok.SpaceS), Kit.Tok.SpaceXl + 4);
+            Kit.HudDraw.Round(this, pill, Kit.HudDraw.Hud.Bg, 3);
+            Kit.HudDraw.Ring(this, pill, Kit.HudDraw.Hud.Accent, 3);
+            Kit.HudDraw.Text(this, font, size, target.Label, pill.Position.X + Kit.Tok.SpaceS, pill.Position.Y + (pill.Size.Y / 2), Kit.HudDraw.Hud.Text);
+        }
+
+        RingTargetShown = true;
     }
 
     private void DrawBox(CommandMode mode)
     {
         if (mode.DragRect is { } box)
         {
-            DrawRect(box, new Color(0.35f, 1f, 0.45f, 0.12f), filled: true);
+            DrawRect(box, _selectedColor with { A = 0.12f }, filled: true);
             DrawRect(box, _selectedColor, filled: false, width: 1.5f);
         }
     }
@@ -260,7 +315,7 @@ public partial class CommandOverlay : Control
             {
                 string queued = Tr("ui.command.queued");
                 Vector2 at = to + new Vector2(-(font.GetStringSize(queued, HorizontalAlignment.Left, -1, UiTheme.FontSmall).X / 2), -28);
-                DrawStringOutline(font, at, queued, HorizontalAlignment.Left, -1, UiTheme.FontSmall, 5, new Color(0, 0, 0, 0.9f));
+                DrawStringOutline(font, at, queued, HorizontalAlignment.Left, -1, UiTheme.FontSmall, 5, Colors.Black with { A = 0.9f });
                 DrawString(font, at, queued, HorizontalAlignment.Left, -1, UiTheme.FontSmall, UiTheme.Warn);
             }
         }
@@ -306,14 +361,14 @@ public partial class CommandOverlay : Control
             float permille = m.MaxHp > 0 ? (float)m.Hp / m.MaxHp : 0f;
             Color fill = permille < 0.35f ? UiTheme.Bad : permille < 0.7f ? UiTheme.Warn : UiTheme.Good;
             var bar = new Rect2(head + new Vector2(-BarWidth / 2, -6), new Vector2(BarWidth, 6));
-            DrawRect(bar.Grow(1.5f), new Color(0, 0, 0, 0.8f));
+            DrawRect(bar.Grow(1.5f), Colors.Black with { A = 0.8f });
             DrawRect(new Rect2(bar.Position, new Vector2(BarWidth * Math.Clamp(permille, 0f, 1f), bar.Size.Y)), fill);
         }
 
         // The hovered fighter first, so its name always fits; then the selected ones while names do not overlap.
         if (mode.TryGetMember(hovered, out SquadMember h))
         {
-            DrawName(mode, font, h, HeadOf(mode, h, zoom), UiTheme.Ink);
+            DrawName(mode, font, h, HeadOf(mode, h, zoom), Kit.Tok.HudText);
         }
 
         foreach (SquadMember m in mode.Squad)
@@ -456,10 +511,10 @@ public partial class CommandOverlay : Control
             return;
         }
 
-        DrawRect(new Rect2(rect.Position + new Vector2(2, 2), new Vector2(2, size.Y - 2)), new Color(0.3f, 0.2f, 0.12f));
+        DrawRect(new Rect2(rect.Position + new Vector2(2, 2), new Vector2(2, size.Y - 2)), Kit.Tok.LineDark);
         DrawRect(new Rect2(rect.Position + new Vector2(4, 6), new Vector2(18, 22)), SquadColor(group));
         string digit = group.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        DrawString(font, rect.Position + new Vector2(8, 22), digit, HorizontalAlignment.Left, -1, UiTheme.FontSmall, new Color(0.05f, 0.05f, 0.08f));
+        DrawString(font, rect.Position + new Vector2(8, 22), digit, HorizontalAlignment.Left, -1, UiTheme.FontSmall, Colors.Black);
     }
 
     // Wave 2b: the sentinel's marker on the wall an announced «weak wall» raid looks at (RaidPanel.SentinelSpot): a pulsing amber
@@ -477,9 +532,9 @@ public partial class CommandOverlay : Control
             ((spot.WallTile / world.Size) * Core.Entities.Position.UnitsPerTile) + half);
         Vector2 at = mode.WorldToScreen(mode.FeetOf(tile)) + new Vector2(0, -26);
         float pulse = 0.65f + (0.35f * Mathf.Sin((float)Time.GetTicksMsec() / 260f));
-        var amber = new Color(UiTheme.Warn, pulse);
+        var amber = UiTheme.Warn with { A = pulse };
         Vector2[] diamond = [at + new Vector2(0, -14), at + new Vector2(14, 0), at + new Vector2(0, 14), at + new Vector2(-14, 0), at + new Vector2(0, -14)];
-        DrawColoredPolygon(diamond[..4], new Color(0, 0, 0, 0.55f));
+        DrawColoredPolygon(diamond[..4], Colors.Black with { A = 0.55f });
         DrawPolyline(diamond, _rimColor, 5f);
         DrawPolyline(diamond, amber, 2.5f);
         Font font = GetThemeDefaultFont();
@@ -487,7 +542,7 @@ public partial class CommandOverlay : Control
         string word = Tr("ui.raid.sentinel_mark");
         float width = font.GetStringSize(word, HorizontalAlignment.Left, -1, UiTheme.FontSmall).X;
         Vector2 label = at + new Vector2(-width / 2, -20);
-        DrawStringOutline(font, label, word, HorizontalAlignment.Left, -1, UiTheme.FontSmall, 5, new Color(0, 0, 0, 0.9f));
+        DrawStringOutline(font, label, word, HorizontalAlignment.Left, -1, UiTheme.FontSmall, 5, Colors.Black with { A = 0.9f });
         DrawString(font, label, word, HorizontalAlignment.Left, -1, UiTheme.FontSmall, UiTheme.Warn);
         SentinelShown = true;
     }
@@ -510,7 +565,7 @@ public partial class CommandOverlay : Control
 
         _nameRects.Add(rect);
         Vector2 at = head + new Vector2(-size.X / 2, -14);
-        DrawStringOutline(font, at, name, HorizontalAlignment.Left, -1, UiTheme.FontSmall, 5, new Color(0, 0, 0, 0.9f));
+        DrawStringOutline(font, at, name, HorizontalAlignment.Left, -1, UiTheme.FontSmall, 5, Colors.Black with { A = 0.9f });
         DrawString(font, at, name, HorizontalAlignment.Left, -1, UiTheme.FontSmall, color);
     }
 
@@ -539,7 +594,7 @@ public partial class CommandOverlay : Control
     private void DrawTileMarker(Vector2 at, Color color)
     {
         Vector2[] diamond = [at + new Vector2(0, -9), at + new Vector2(18, 0), at + new Vector2(0, 9), at + new Vector2(-18, 0), at + new Vector2(0, -9)];
-        DrawPolyline(diamond, new Color(0, 0, 0, color.A * 0.8f), 5f);
+        DrawPolyline(diamond, Colors.Black with { A = color.A * 0.8f }, 5f);
         DrawPolyline(diamond, color, 2.5f);
         DrawLine(at, at + new Vector2(0, -22), color, 2f);
         DrawColoredPolygon([at + new Vector2(0, -22), at + new Vector2(11, -18), at + new Vector2(0, -14)], color);
@@ -547,7 +602,7 @@ public partial class CommandOverlay : Control
 
     private void DrawCrosshair(Vector2 at, Color color)
     {
-        DrawRing(at, 10f, new Color(0, 0, 0, color.A * 0.8f), 5f);
+        DrawRing(at, 10f, Colors.Black with { A = color.A * 0.8f }, 5f);
         DrawRing(at, 10f, color, 2.5f);
         DrawLine(at + new Vector2(-15, 0), at + new Vector2(-5, 0), color, 2f);
         DrawLine(at + new Vector2(5, 0), at + new Vector2(15, 0), color, 2f);
@@ -558,7 +613,7 @@ public partial class CommandOverlay : Control
     private void DrawShield(Vector2 at, Color color)
     {
         Vector2[] shield = [at + new Vector2(-6, -6), at + new Vector2(6, -6), at + new Vector2(6, 1), at + new Vector2(0, 7), at + new Vector2(-6, 1), at + new Vector2(-6, -6)];
-        DrawPolyline(shield, new Color(0, 0, 0, color.A * 0.8f), 4f);
+        DrawPolyline(shield, Colors.Black with { A = color.A * 0.8f }, 4f);
         DrawPolyline(shield, color, 2f);
     }
 

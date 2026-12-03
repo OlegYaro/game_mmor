@@ -591,6 +591,16 @@
                 "type": "string",
                 "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
               },
+              "catapult": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "maxCatapults": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16,
+                "description": "Most catapults one test raid may bring (the console's catapult=N)."
+              },
               "warningTicks": {
                 "type": "integer",
                 "minimum": 0,
@@ -605,6 +615,8 @@
               "warrior",
               "archer",
               "ram",
+              "catapult",
+              "maxCatapults",
               "warningTicks"
             ],
             "additionalProperties": false,
@@ -688,6 +700,16 @@
                 "type": "string",
                 "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
               },
+              "catapult": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "maxCatapults": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16,
+                "description": "Most catapults one test raid may bring (the console's catapult=N)."
+              },
               "warningTicks": {
                 "type": "integer",
                 "minimum": 0,
@@ -702,6 +724,8 @@
               "warrior",
               "archer",
               "ram",
+              "catapult",
+              "maxCatapults",
               "warningTicks"
             ],
             "additionalProperties": false

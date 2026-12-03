@@ -81,7 +81,9 @@
     "retreat": "order_retreat",
     "patrol": "order_patrol",
     "rally": "order_rally",
-    "march": "order_march"
+    "march": "order_march",
+    "wall": "order_wall",
+    "tower": "order_tower"
   },
   "states": {
     "lock": "state_lock",
@@ -123,7 +125,7 @@
     "town_hall": "bld_hall",
     "mine": "job_mine",
     "smelter": "item_ingot",
-    "forge": "prof_blacksmith",
+    "forge": "group_metal",
     "mill": "bld_mill",
     "bakery": "item_bread",
     "wheat_field": "item_wheat",

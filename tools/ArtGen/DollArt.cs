@@ -63,8 +63,10 @@ public enum Stance
 /// <param name="Belt">Belt colour, if any.</param>
 /// <param name="SkinColor">Skin colour; null is the default human skin.</param>
 /// <param name="Cape">Cape colour (the hero, ADR 0018), if any.</param>
+/// <param name="Garb">Clothing details of a profession drawn over the torso after the belt and the apron (UI v2 wave 8:
+/// plaid, mail and tabard, suspenders, a vest, a patch); the flag is true for a view from behind.</param>
 public sealed record DollStyle(Rgba Cloth, Rgba Pants, Rgba? Hair, Action<Canvas, bool>? Hat, ToolKind WalkTool, ToolKind WorkTool, Rgba? Apron = null, Rgba? Pack = null, bool Robe = false, Rgba? Belt = null, Rgba? SkinColor = null,
-    Rgba? Cape = null);
+    Rgba? Cape = null, Action<Canvas, bool>? Garb = null);
 
 /// <summary>
 /// A shared jointed "doll" (legs, torso, arms, head, tool) drawn facing one diagonal and mirrored for the other.
@@ -98,6 +100,7 @@ public static class DollArt
     private static readonly Rgba Steel = Rgba.Hex(0xC9CED6);
     private static readonly Rgba Haft = Rgba.Hex(0x8A5A2B);
     private static readonly Rgba Black = new(20, 20, 24);
+    private static readonly Rgba Trim = Rgba.Hex(0xD8A93A);
 
     /// <summary>Hero style (blue tunic, a crimson cape, sword when walking, axe when chopping).</summary>
     public static readonly DollStyle Hero = new(Rgba.Hex(0x3A6EEA), Rgba.Hex(0x39476B), Rgba.Hex(0x5B3A1E), null, ToolKind.Sword, ToolKind.Axe, Belt: Rgba.Hex(0x7C521F), Cape: Rgba.Hex(0x9B2335));
@@ -105,17 +108,19 @@ public static class DollArt
     /// <summary>Profession id to doll style, in atlas order.</summary>
     public static readonly IReadOnlyList<(string Profession, DollStyle Style)> Residents =
     [
-        ("lumberjack", new(Rgba.Hex(0xC0392B), Rgba.Hex(0x3C4A5C), Rgba.Hex(0x6B3A1E), Beard, ToolKind.Axe, ToolKind.Axe, Belt: Rgba.Hex(0x1E1E22))),
-        ("stonemason", new(Rgba.Hex(0xB9B6AE), Rgba.Hex(0x5C5F6A), Rgba.Hex(0x7A7A7A), null, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x7C521F))),
-        ("farmer", new(Rgba.Hex(0x5BA24A), Rgba.Hex(0x7A6240), Rgba.Hex(0x5B3A1E), StrawHat, ToolKind.Hoe, ToolKind.Hoe)),
-        ("miner", new(Rgba.Hex(0x4B4F63), Rgba.Hex(0x2C2F3B), null, MinerHelmet, ToolKind.Pick, ToolKind.Pick, Belt: Rgba.Hex(0xE8892B))),
-        ("guard", new(Rgba.Hex(0x7E2A2F), Rgba.Hex(0x30343F), null, GuardHelmet, ToolKind.Spear, ToolKind.Spear, Belt: Rgba.Hex(0xE8C95A))),
-        ("specialist", new(Rgba.Hex(0x7B4FB0), Rgba.Hex(0x7B4FB0), null, WizardHat, ToolKind.Book, ToolKind.Book, Robe: true)),
-        ("craftsman", new(Rgba.Hex(0x3E7C8C), Rgba.Hex(0x4A3F34), Rgba.Hex(0x5B3A1E), Headband, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x5A3A22))),
-        ("builder", new(Rgba.Hex(0xD9A441), Rgba.Hex(0x5E4B33), Rgba.Hex(0x4A3320), BuilderCap, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x8A6A3C), Belt: Rgba.Hex(0x3A2A18))),
-        ("hunter", new(Rgba.Hex(0x4E6B3A), Rgba.Hex(0x5A4630), Rgba.Hex(0x3B2A1A), HunterCap, ToolKind.Spear, ToolKind.Spear, Pack: Rgba.Hex(0x7A5230))),
-        ("archer", new(Rgba.Hex(0x2F6B4F), Rgba.Hex(0x4A4030), Rgba.Hex(0x5B3A1E), ArcherHood, ToolKind.Bow, ToolKind.Bow, Pack: Rgba.Hex(0x8A5A2B), Belt: Rgba.Hex(0x3A2A18))),
-        ("unemployed", new(Rgba.Hex(0x9C9684), Rgba.Hex(0x6E6A5C), Rgba.Hex(0x8A8A8A), null, ToolKind.Bundle, ToolKind.Bundle)),
+        // UI v2 wave 8: the headgear follows the profession portraits of wave 2 (beanie, felt hat, straw hat with a band, the
+        // miner's leather cap with a lamp, the hunter's fur cap with ear flaps), and each profession wears its own garb.
+        ("lumberjack", new(Rgba.Hex(0xC0392B), Rgba.Hex(0x3C4A5C), Rgba.Hex(0x6B3A1E), Lumberjack, ToolKind.Axe, ToolKind.Axe, Belt: Rgba.Hex(0x1E1E22), Garb: Plaid)),
+        ("stonemason", new(Rgba.Hex(0xB9B6AE), Rgba.Hex(0x5C5F6A), Rgba.Hex(0x7A7A7A), FeltHat, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x7C521F), Garb: MasonApron)),
+        ("farmer", new(Rgba.Hex(0x5BA24A), Rgba.Hex(0x7A6240), Rgba.Hex(0x5B3A1E), StrawHat, ToolKind.Hoe, ToolKind.Hoe, Garb: Suspenders)),
+        ("miner", new(Rgba.Hex(0x4B4F63), Rgba.Hex(0x2C2F3B), null, MinerCap, ToolKind.Pick, ToolKind.Pick, Belt: Rgba.Hex(0xE8892B), Garb: MinerHarness)),
+        ("guard", new(Rgba.Hex(0x6B727F), Rgba.Hex(0x30343F), null, GuardHelmet, ToolKind.Spear, ToolKind.Spear, Belt: Rgba.Hex(0xE8C95A), Garb: MailAndTabard)),
+        ("specialist", new(Rgba.Hex(0x7B4FB0), Rgba.Hex(0x7B4FB0), null, WizardHat, ToolKind.Book, ToolKind.Book, Robe: true, Garb: RobeTrim)),
+        ("craftsman", new(Rgba.Hex(0x3E7C8C), Rgba.Hex(0x4A3F34), Rgba.Hex(0x5B3A1E), Headband, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x5A3A22), Garb: ToolPocket)),
+        ("builder", new(Rgba.Hex(0xD9A441), Rgba.Hex(0x5E4B33), Rgba.Hex(0x4A3320), BuilderCap, ToolKind.Hammer, ToolKind.Hammer, Belt: Rgba.Hex(0x3A2A18), Garb: Vest)),
+        ("hunter", new(Rgba.Hex(0x4E6B3A), Rgba.Hex(0x5A4630), Rgba.Hex(0x3B2A1A), FurCap, ToolKind.Spear, ToolKind.Spear, Pack: Rgba.Hex(0x7A5230), Garb: FurCollar)),
+        ("archer", new(Rgba.Hex(0x2F6B4F), Rgba.Hex(0x4A4030), Rgba.Hex(0x5B3A1E), ArcherHood, ToolKind.Bow, ToolKind.Bow, Pack: Rgba.Hex(0x8A5A2B), Belt: Rgba.Hex(0x3A2A18), Garb: Arrows)),
+        ("unemployed", new(Rgba.Hex(0x9C9684), Rgba.Hex(0x6E6A5C), Rgba.Hex(0x8A8A8A), null, ToolKind.Bundle, ToolKind.Bundle, Garb: Patched)),
     ];
 
     private static readonly Rgba OrcSkin = Rgba.Hex(0x7E9468);
@@ -242,7 +247,7 @@ public static class DollArt
             c.Set(27, 21, Rgba.Hex(0xFFF2B0));
         }
 
-        return mirror ? c.FlippedX() : c;
+        return Finish(mirror ? c.FlippedX() : c);
     }
 
     /// <summary>
@@ -275,7 +280,7 @@ public static class DollArt
             LoosedArrow(c, back, pose);
         }
 
-        return mirror ? c.FlippedX() : c;
+        return Finish(mirror ? c.FlippedX() : c);
     }
 
     // The arrow just loosed from the bow.
@@ -312,7 +317,7 @@ public static class DollArt
         Canvas upper = new(32, 32);
         Upper(upper, style, back, 0, Stance.Carry, pose.Tool ? style.WalkTool : ToolKind.None, body: pose, capeSway: sway);
         c.Blit(upper, 0, 0, 32, 32, pose.ShiftX, pose.ShiftY);
-        return mirror ? c.FlippedX() : c;
+        return Finish(mirror ? c.FlippedX() : c);
     }
 
     // The last death frame: the figure lying on its side on the ground, head towards the facing (drawn standing, turned a
@@ -348,7 +353,7 @@ public static class DollArt
             c.Line(6, 27, 14, 26, style.WalkTool == ToolKind.Sword ? Steel : Haft);
         }
 
-        return mirror ? c.FlippedX() : c;
+        return Finish(mirror ? c.FlippedX() : c);
     }
 
     // The log a sitting doll sits on, behind its legs.
@@ -458,7 +463,7 @@ public static class DollArt
         Canvas upper = new(32, 32);
         Upper(upper, style, back, swing, stance, tool, capeSway: sway);
         c.Blit(upper, 0, 0, 32, 32, 0, bob);
-        return mirror ? c.FlippedX() : c;
+        return Finish(mirror ? c.FlippedX() : c);
     }
 
     // A palette-tagged copy of a colour (ADR 0018): the alpha names the part, the shader recolours it.
@@ -503,6 +508,10 @@ public static class DollArt
         {
             c.FillAndOutline([new Pt(10, 12 + drop), new Pt(22, 12 + drop), new Pt(23, 23), new Pt(9, 23)], s.Cloth, s.Cloth.Scale(45));
             c.FillRect(10, 22, 13, 1, s.Cloth.Scale(70));
+
+            // The embroidered seam down the front and the hem's border (UI v2 wave 8).
+            c.FillRect(16, 13 + drop, 1, 9 - drop, Trim);
+            c.FillRect(11, 21, 11, 1, Trim.Scale(80));
         }
     }
 
@@ -573,6 +582,14 @@ public static class DollArt
         {
             c.FillAndOutline([new Pt(13, 13), new Pt(19, 13), new Pt(19, 21), new Pt(13, 21)], apron, apron.Scale(55));
         }
+
+        if (!back && s.Cape is null)
+        {
+            // The neck in the collar's notch.
+            c.FillRect(15, 10, 2, 1, Tagged(skin.Scale(82), SkinAlpha));
+        }
+
+        s.Garb?.Invoke(c, back);
 
         if (s.Pack is Rgba backPack && back)
         {
@@ -779,22 +796,132 @@ public static class DollArt
         }
     }
 
-    private static void Headband(Canvas c, bool back) => c.FillRect(12, 4, 8, 2, Rgba.Hex(0xD7263D));
-
-    // The lumberjack's beard, tagged as hair so a look variant recolours it with the hair.
-    private static void Beard(Canvas c, bool back)
+    // A red headband; from behind its knot and two short tails.
+    private static void Headband(Canvas c, bool back)
     {
+        Rgba band = Rgba.Hex(0xD7263D);
+        c.FillRect(12, 4, 8, 2, band);
+        c.FillRect(12, 5, 8, 1, band.Scale(78));
+        if (back)
+        {
+            c.FillRect(15, 4, 2, 2, band.Scale(62));
+            c.Set(15, 6, band.Scale(78));
+            c.Set(17, 7, band.Scale(78));
+        }
+    }
+
+    // The lumberjack: a wine beanie with a turned-up cuff (as on his portrait) and the beard.
+    private static void Lumberjack(Canvas c, bool back)
+    {
+        Rgba wool = Rgba.Hex(0x8E2A2E);
+        c.FillAndOutline([new Pt(12, 6), new Pt(12, 3), new Pt(14, 1), new Pt(18, 1), new Pt(20, 3), new Pt(20, 6)], wool, wool.Scale(45));
+        c.FillRect(12, 4, 8, 2, wool.Scale(78));
+        c.FillRect(13, 4, 6, 1, wool.Shift(26));
+        c.Set(15, 2, wool.Shift(30));
         if (!back)
         {
-            c.FillRect(14, 8, 4, 3, Tagged(Rgba.Hex(0x6B3A1E), HairAlpha));
+            Rgba beard = Tagged(Rgba.Hex(0x6B3A1E), HairAlpha);
+            c.FillRect(14, 8, 4, 3, beard);
+            c.Set(13, 8, beard);
+            c.Set(18, 8, beard);
+            c.Set(15, 9, Tagged(Rgba.Hex(0x6B3A1E).Scale(70), HairAlpha));
         }
+    }
+
+    // Plaid: darker stripes across the tunic every third pixel, darkest where they cross (the belt row is left alone).
+    private static void Plaid(Canvas c, bool back)
+    {
+        Rgba shirt = Rgba.Hex(0xC0392B);
+        for (int y = 11; y <= 16; y++)
+        {
+            for (int x = 12; x <= 19; x++)
+            {
+                bool col = (x - 12) % 3 == 1;
+                bool row = (y - 11) % 3 == 1;
+                if (y != 15 && (col || row))
+                {
+                    c.Set(x, y, shirt.Scale(col && row ? 48 : 70));
+                }
+            }
+        }
+    }
+
+    // The stonemason's felt hat: a low crown with a band and a narrow brim (his portrait's hat).
+    private static void FeltHat(Canvas c, bool back)
+    {
+        Rgba felt = Rgba.Hex(0x5A6070);
+        c.FillAndOutline([new Pt(13, 5), new Pt(13, 2), new Pt(14, 1), new Pt(18, 1), new Pt(19, 2), new Pt(19, 5)], felt, felt.Scale(45));
+        c.FillRect(14, 2, 3, 1, felt.Shift(28));
+        c.FillRect(13, 4, 6, 1, Rgba.Hex(0x2A2C32));
+        c.FillAndOutline([new Pt(10, 5), new Pt(22, 5), new Pt(22, 7), new Pt(10, 7)], felt.Scale(85), felt.Scale(40));
+    }
+
+    // Stone dust on the apron and a pocket with a chisel.
+    private static void MasonApron(Canvas c, bool back)
+    {
+        if (back)
+        {
+            c.Line(13, 11, 19, 11, Rgba.Hex(0x7C521F).Scale(70)); // the apron's strings
+            return;
+        }
+
+        Rgba leather = Rgba.Hex(0x7C521F);
+        c.FillRect(14, 17, 3, 2, leather.Scale(70));
+        c.Set(17, 16, Steel);
+        c.Set(17, 17, Steel.Scale(70));
+        c.Set(14, 14, Rgba.Hex(0xC9C2B2));
+        c.Set(17, 19, Rgba.Hex(0xC9C2B2));
+    }
+
+    // Overall straps over the shirt (tagged as trousers, they take the look's trousers colour) with brass buttons.
+    private static void Suspenders(Canvas c, bool back)
+    {
+        Rgba strap = Tagged(Rgba.Hex(0x7A6240), PantsAlpha);
+        if (back)
+        {
+            c.Line(13, 11, 18, 17, strap);
+            c.Line(18, 11, 13, 17, strap);
+            return;
+        }
+
+        c.FillRect(13, 11, 1, 7, strap);
+        c.FillRect(18, 11, 1, 7, strap);
+        c.FillRect(13, 16, 6, 2, strap);
+        c.Set(13, 12, Rgba.Hex(0xE8C95A));
+        c.Set(18, 12, Rgba.Hex(0xE8C95A));
     }
 
     private static void BuilderCap(Canvas c, bool back)
     {
-        Rgba cap = Rgba.Hex(0x8A5A2B);
-        c.FillAndOutline([new Pt(12, 6), new Pt(12, 3), new Pt(14, 1), new Pt(18, 1), new Pt(20, 3), new Pt(20, 6)], cap, cap.Scale(50));
-        c.FillRect(11, 5, 10, 2, cap.Scale(85));
+        Rgba cap = Rgba.Hex(0xC8861E);
+        c.FillAndOutline([new Pt(12, 6), new Pt(12, 3), new Pt(14, 1), new Pt(18, 1), new Pt(20, 3), new Pt(20, 6)], cap, cap.Scale(45));
+        c.FillRect(14, 2, 3, 1, cap.Shift(34));
+        c.FillRect(11, 5, 10, 2, cap.Scale(80));
+        if (!back)
+        {
+            c.FillRect(17, 6, 5, 1, cap.Scale(62)); // the peak
+        }
+    }
+
+    // A leather vest over the shirt and a tool belt with pouches and a folding rule.
+    private static void Vest(Canvas c, bool back)
+    {
+        Rgba leather = Rgba.Hex(0x7C4A26);
+        if (back)
+        {
+            c.FillRect(12, 11, 8, 4, leather);
+            c.FillRect(12, 11, 8, 1, leather.Shift(24));
+            return;
+        }
+
+        c.FillRect(12, 11, 3, 4, leather);
+        c.FillRect(17, 11, 3, 4, leather);
+        c.Set(12, 11, leather.Shift(24));
+        c.Set(17, 11, leather.Shift(24));
+        c.FillRect(12, 16, 3, 2, leather.Scale(80));
+        c.FillRect(17, 16, 3, 2, leather.Scale(80));
+        c.Set(16, 16, Rgba.Hex(0xE8C95A));
+        c.Set(16, 17, Rgba.Hex(0xE8C95A).Scale(70));
     }
 
     // A hood with a feather, a quiver strap across the chest from the front.
@@ -809,11 +936,43 @@ public static class DollArt
         }
     }
 
-    private static void HunterCap(Canvas c, bool back)
+    // The archer's arrows over the shoulder: shafts out of the quiver on the back, red and white fletchings.
+    private static void Arrows(Canvas c, bool back)
     {
-        Rgba hood = Rgba.Hex(0x3C5430);
-        c.FillAndOutline([new Pt(12, 7), new Pt(12, 3), new Pt(15, 1), new Pt(19, 2), new Pt(20, 4), new Pt(20, 7)], hood, hood.Scale(50));
-        c.FillRect(18, 0, 1, 3, Rgba.Hex(0xE8E2CF));
+        (int x0, int top) = back ? (19, 3) : (21, 2);
+        for (int i = 0; i < 3; i++)
+        {
+            int x = x0 + (i * 2);
+            int y = top + (i % 2);
+            c.FillRect(x, y + 2, 1, 4, Haft);
+            c.Set(x, y, Rgba.Hex(0xE9E2CF));
+            c.Set(x, y + 1, Rgba.Hex(0xC8324B));
+        }
+    }
+
+    // The hunter's fur cap with ear flaps (his portrait's cap).
+    private static void FurCap(Canvas c, bool back)
+    {
+        Rgba fur = Rgba.Hex(0x86603A);
+        c.FillAndOutline([new Pt(12, 6), new Pt(12, 3), new Pt(14, 1), new Pt(18, 1), new Pt(20, 3), new Pt(20, 6)], fur, fur.Scale(45));
+        c.FillRect(12, 4, 8, 2, Rgba.Hex(0xD8BC90));
+        c.Set(14, 2, fur.Shift(30));
+        c.Set(17, 2, fur.Shift(30));
+        c.FillAndOutline([new Pt(11, 4), new Pt(13, 4), new Pt(13, 9), new Pt(11, 9)], fur, fur.Scale(45));
+        c.FillAndOutline([new Pt(19, 4), new Pt(21, 4), new Pt(21, 9), new Pt(19, 9)], fur, fur.Scale(45));
+    }
+
+    // A fur collar on the shoulders and the quiver strap across the chest.
+    private static void FurCollar(Canvas c, bool back)
+    {
+        Rgba fur = Rgba.Hex(0xAE8A5E);
+        c.FillRect(12, 10, 8, 1, fur);
+        c.Set(13, 11, fur.Scale(80));
+        c.Set(18, 11, fur.Scale(80));
+        if (!back)
+        {
+            c.Line(13, 11, 19, 17, Rgba.Hex(0x55311A));
+        }
     }
 
     private static void StrawHat(Canvas c, bool back)
@@ -821,24 +980,83 @@ public static class DollArt
         Rgba straw = Rgba.Hex(0xE8C95A);
         c.FillAndOutline([new Pt(8, 5), new Pt(12, 2), new Pt(20, 2), new Pt(24, 5), new Pt(24, 6), new Pt(8, 6)], straw, straw.Scale(55));
         c.FillRect(12, 0, 8, 3, straw.Shift(-16));
+        c.FillRect(13, 0, 3, 1, straw.Shift(14));
+
+        // The green band of the farmer's portrait and the weave of the brim.
+        c.FillRect(12, 2, 8, 1, Rgba.Hex(0x447A30));
+        for (int x = 9; x < 24; x += 3)
+        {
+            c.Set(x, 5, straw.Scale(80));
+        }
     }
 
-    private static void MinerHelmet(Canvas c, bool back)
+    // The miner's leather skullcap with an oil lamp on a bracket, its flame burning above the brow (his portrait's cap).
+    private static void MinerCap(Canvas c, bool back)
     {
-        Rgba helmet = Rgba.Hex(0xF2C230);
-        c.FillAndOutline([new Pt(12, 6), new Pt(12, 3), new Pt(14, 1), new Pt(18, 1), new Pt(20, 3), new Pt(20, 6)], helmet, helmet.Scale(50));
-        c.FillRect(11, 5, 10, 2, helmet.Scale(85));
+        Rgba leather = Rgba.Hex(0x5A3A22);
+        c.FillAndOutline([new Pt(12, 6), new Pt(12, 3), new Pt(14, 1), new Pt(18, 1), new Pt(20, 3), new Pt(20, 6)], leather, leather.Scale(45));
+        c.FillRect(14, 2, 3, 1, leather.Shift(30));
+        c.FillRect(12, 5, 8, 1, leather.Scale(70));
         if (!back)
         {
-            c.FillRect(15, 2, 2, 2, new Rgba(250, 250, 250));
+            c.FillRect(15, 3, 2, 2, Rgba.Hex(0xC8901E));
+            c.Set(15, 1, Rgba.Hex(0xFFD54A));
+            c.Set(16, 1, Rgba.Hex(0xF6903F));
+            c.Set(15, 0, Rgba.Hex(0xFFF2A0));
+        }
+        else
+        {
+            c.Set(19, 4, Rgba.Hex(0xC8901E));
+        }
+    }
+
+    // The miner's leather harness with a soot-dark shirt front.
+    private static void MinerHarness(Canvas c, bool back)
+    {
+        Rgba strap = Rgba.Hex(0x55311A);
+        c.Line(12, 11, 19, 14, strap);
+        if (!back)
+        {
+            c.Set(14, 16, Rgba.Hex(0x2E2A30));
+            c.Set(18, 12, Rgba.Hex(0x2E2A30));
         }
     }
 
     private static void GuardHelmet(Canvas c, bool back)
     {
         c.FillAndOutline([new Pt(12, 6), new Pt(12, 3), new Pt(14, 1), new Pt(18, 1), new Pt(20, 3), new Pt(20, 6)], Steel, Steel.Scale(45));
-        c.FillRect(15, 6, 2, 2, Steel.Scale(70));
+        c.FillRect(13, 2, 3, 1, Steel.Shift(30));
+        c.FillRect(12, 5, 8, 1, Steel.Scale(72));
+        if (!back)
+        {
+            c.FillRect(15, 6, 2, 2, Steel.Scale(70));
+        }
+
         c.FillRect(15, 0, 2, 2, Rgba.Hex(0xD7263D));
+    }
+
+    // Mail rings on the tunic and a red tabard with a gold edge down the front and the back.
+    private static void MailAndTabard(Canvas c, bool back)
+    {
+        Rgba mail = Rgba.Hex(0x6B727F);
+        for (int y = 11; y <= 16; y++)
+        {
+            for (int x = 12 + (y % 2); x <= 19; x += 2)
+            {
+                c.Set(x, y, mail.Shift(30));
+            }
+        }
+
+        Rgba tabard = Rgba.Hex(0x9B2A2F);
+        c.FillRect(14, 10, 4, 8, tabard);
+        c.FillRect(14, 10, 1, 8, Rgba.Hex(0xC8901E));
+        c.FillRect(17, 10, 1, 8, Rgba.Hex(0xC8901E).Scale(80));
+        if (!back)
+        {
+            c.Set(15, 12, Rgba.Hex(0xE8C95A));
+            c.Set(16, 12, Rgba.Hex(0xE8C95A));
+            c.Set(15, 13, Rgba.Hex(0xE8C95A).Scale(80));
+        }
     }
 
     private static void WizardHat(Canvas c, bool back)
@@ -846,9 +1064,135 @@ public static class DollArt
         Rgba hat = Rgba.Hex(0x4B2E83);
         c.FillAndOutline([new Pt(16, 0), new Pt(21, 5), new Pt(11, 5)], hat, hat.Scale(50));
         c.FillRect(10, 4, 12, 2, hat);
+        c.FillRect(11, 5, 10, 1, hat.Scale(72));
+        c.Set(15, 1, hat.Shift(40));
         if (!back)
         {
             c.FillRect(15, 2, 2, 2, Rgba.Hex(0xF2C230));
         }
     }
+
+    // A gold collar and the seam of the robe's bodice, a rope belt with a pouch.
+    private static void RobeTrim(Canvas c, bool back)
+    {
+        c.FillRect(12, 10, 8, 1, Trim);
+        c.FillRect(16, 11, 1, 4, Trim);
+        c.FillRect(12, 15, 8, 1, Rgba.Hex(0xC9A448));
+        if (!back)
+        {
+            c.FillRect(13, 16, 2, 2, Rgba.Hex(0x7C4A26));
+        }
+    }
+
+    // The craftsman's apron pocket with a chisel and a folding rule; rolled sleeves.
+    private static void ToolPocket(Canvas c, bool back)
+    {
+        if (back)
+        {
+            c.Line(12, 12, 19, 12, Rgba.Hex(0x5A3A22).Scale(70));
+            return;
+        }
+
+        Rgba leather = Rgba.Hex(0x5A3A22);
+        c.FillRect(14, 17, 4, 2, leather.Scale(72));
+        c.Set(15, 15, Steel);
+        c.Set(15, 16, Haft);
+        c.Set(17, 16, Rgba.Hex(0xE8C95A));
+    }
+
+    // A patched, worn tunic and a rope for a belt.
+    private static void Patched(Canvas c, bool back)
+    {
+        Rgba patch = Rgba.Hex(0x7C6A4E);
+        int x = back ? 13 : 17;
+        c.FillRect(x, 12, 2, 2, patch);
+        c.Set(x + 2, 12, patch.Scale(60));
+        c.FillRect(12, 15, 8, 1, Rgba.Hex(0xC9A448));
+        c.Set(back ? 18 : 13, 16, Rgba.Hex(0xC9A448).Scale(80));
+    }
+
+    // Light from the top left (the Pix light): the warm tone a lit edge mixes in, and the cool dark of a shaded edge.
+    private static readonly Rgba LitTone = new(255, 244, 214);
+    private static readonly Rgba ShadeTone = new(36, 28, 52);
+    private static readonly Rgba InkTone = new(24, 16, 22);
+
+    /// <summary>
+    /// The Pix finish of a doll frame (UI v2 wave 8, FINAL-SPEC §6), applied after the mirroring so the light always comes from
+    /// the top left like on the icons and portraits: a pixel of a part whose top or left meets the air or a darker part takes
+    /// the lit tone, one whose right or bottom does takes the shade; the silhouette of the thick parts takes the dark ink of
+    /// the selective outline (softer on the lit side), while thin parts (hafts, blades, strings, feathers) keep their
+    /// colours so they stay readable at map zoom. The alpha (the palette tag of the creature shader) is kept.
+    /// </summary>
+    public static Canvas Finish(Canvas src)
+    {
+        Canvas lit = new(src.Width, src.Height);
+        for (int y = 0; y < src.Height; y++)
+        {
+            for (int x = 0; x < src.Width; x++)
+            {
+                Rgba p = src.Get(x, y);
+                if (p.A == 0)
+                {
+                    continue;
+                }
+
+                int l = Luma(p);
+                Rgba q = p;
+                if (!IsInk(p) && l >= 28)
+                {
+                    bool tl = Bounds(src, x - 1, y, l) || Bounds(src, x, y - 1, l);
+                    bool br = Bounds(src, x + 1, y, l) || Bounds(src, x, y + 1, l);
+                    q = tl && !br ? Blend(p, LitTone, 22) : br && !tl ? Blend(p, ShadeTone, 26) : p;
+                }
+
+                lit.Set(x, y, q);
+            }
+        }
+
+        Canvas c = new(src.Width, src.Height);
+        for (int y = 0; y < src.Height; y++)
+        {
+            for (int x = 0; x < src.Width; x++)
+            {
+                Rgba p = lit.Get(x, y);
+                if (p.A == 0)
+                {
+                    continue;
+                }
+
+                bool airR = !src.IsSet(x + 1, y);
+                bool airD = !src.IsSet(x, y + 1);
+                bool airL = !src.IsSet(x - 1, y);
+                bool airU = !src.IsSet(x, y - 1);
+                bool edge = airR || airD || airL || airU;
+                bool thick = (!airR || Deep(src, x, y, -1, 0)) && (!airL || Deep(src, x, y, 1, 0))
+                    && (!airD || Deep(src, x, y, 0, -1)) && (!airU || Deep(src, x, y, 0, 1));
+                c.Set(x, y, edge && thick ? Blend(p, InkTone, airR || airD ? 64 : 40) : p);
+            }
+        }
+
+        return c;
+    }
+
+    private static int Luma(Rgba p) => ((299 * p.R) + (587 * p.G) + (114 * p.B)) / 1000;
+
+    // The eyes and the hammer's outline are pure ink: they bound nothing (a face is not shaded round its eyes).
+    private static bool IsInk(Rgba p) => p.R == Black.R && p.G == Black.G && p.B == Black.B;
+
+    // True when the neighbour ends the part: the air, or a clearly darker pixel (the part's own outline or the next part).
+    private static bool Bounds(Canvas c, int x, int y, int luma)
+    {
+        Rgba n = c.Get(x, y);
+        return n.A == 0 || (!IsInk(n) && Luma(n) * 100 < luma * 62);
+    }
+
+    // True when two more opaque pixels lie inward from (x, y) in the direction (dx, dy): the part is at least 3 px thick there.
+    private static bool Deep(Canvas c, int x, int y, int dx, int dy) => c.IsSet(x + dx, y + dy) && c.IsSet(x + (2 * dx), y + (2 * dy));
+
+    // Mixes `percent` of `to` into `p` (integer, rounded), keeping p's alpha.
+    private static Rgba Blend(Rgba p, Rgba to, int percent) => new(
+        (byte)(((p.R * (100 - percent)) + (to.R * percent) + 50) / 100),
+        (byte)(((p.G * (100 - percent)) + (to.G * percent) + 50) / 100),
+        (byte)(((p.B * (100 - percent)) + (to.B * percent) + 50) / 100),
+        p.A);
 }

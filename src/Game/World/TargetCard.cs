@@ -211,6 +211,7 @@ public partial class TargetCard : KitPanel
         ScoutButton.Visible = sim.Content.Campaign.Scouting is not null && FactionIds.IsAi(sim.Content, camp.Faction);
         if (!ScoutButton.Visible)
         {
+            ScoutButton.ReasonLine.Visible = false;
             return;
         }
 

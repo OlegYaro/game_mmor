@@ -1,11 +1,12 @@
 namespace Game.Ui;
 
 /// <summary>
-/// One piece of the interface atlas <c>src/Game/art/atlas_ui.png</c> (ADR 0019): its place in the atlas and, for a frame, the
-/// 9-slice margins (the corners keep their size, the edges and the centre stretch). Sizes are atlas pixels: the art is drawn
-/// at art size and enlarged ×<see cref="UiAtlasLayout.Scale"/>, so one art pixel is 4×4 here; the game shows the atlas at
-/// <see cref="UiAtlasLayout.LogicalScale"/> layout pixels per art pixel (2×2 on a 1920×1080 screen, as before), the extra
-/// density and the mipmaps keep the frames sharp at an interface scale of 0.83 and 1.33 (iteration 2, ADR 0032).
+/// One piece of the interface atlas (ADR 0019): its place in the atlas and, for a frame, the 9-slice margins (the corners keep
+/// their size, the edges and the centre stretch). Sizes are atlas pixels: the layout gives a piece in art pixels and the atlas
+/// holds it ×<see cref="UiAtlasLayout.Scale"/>; the game shows the atlas at <see cref="UiAtlasLayout.LogicalScale"/> layout pixels
+/// per art pixel (2×2 on a 1920×1080 screen), the extra density and the mipmaps keep the frames sharp at an interface scale of 0.83
+/// and 1.33 (iteration 2, ADR 0032). A <see cref="Fine"/> piece is drawn at the atlas's own density (two atlas pixels per layout
+/// pixel), so the hairlines of the UI v2 styles stay one layout pixel; the others are pixel art enlarged ×4.
 /// </summary>
 /// <param name="Id">Piece id.</param>
 /// <param name="X">Left edge in the atlas.</param>
@@ -16,17 +17,19 @@ namespace Game.Ui;
 /// <param name="Top">Top margin.</param>
 /// <param name="Right">Right margin.</param>
 /// <param name="Bottom">Bottom margin.</param>
-public readonly record struct UiPiece(string Id, int X, int Y, int Width, int Height, int Left, int Top, int Right, int Bottom);
+/// <param name="Fine">Drawn at atlas density (a frame of the interface style), not as enlarged pixel art.</param>
+public readonly record struct UiPiece(string Id, int X, int Y, int Width, int Height, int Left, int Top, int Right, int Bottom, bool Fine);
 
 /// <summary>
-/// The layout of the interface atlas, shared by <c>tools/ArtGen</c> (which draws it) and the game (which cuts its style boxes,
-/// cursors and seals from it). Plain C# without Godot: ArtGen and the tests compile this file. The pieces are packed in
-/// shelves in the order of <see cref="Pieces"/>, so adding one never moves the ones before it on an earlier shelf.
+/// The layout of the interface atlases, shared by <c>tools/ArtGen</c> (which draws them) and the game (which cuts its style
+/// boxes, cursors and seals from them). There is one atlas per interface style (UI v2 wave 1: <c>crystal</c>, <c>parchment</c>),
+/// every one with the same pieces at the same places, so a style switch only swaps the texture. Plain C# without Godot: ArtGen
+/// and the tests compile this file. The pieces are packed in shelves in the order of <see cref="Pieces"/>.
 /// </summary>
 public static class UiAtlasLayout
 {
-    /// <summary>Path of the atlas under <c>src/Game/</c>.</summary>
-    public const string ResourcePath = "art/atlas_ui.png";
+    /// <summary>The style ids that have an atlas, in the order of the settings (the ids of <c>data/ui/theme.json</c>).</summary>
+    public static IReadOnlyList<string> Styles { get; } = ["crystal", "parchment"];
 
     /// <summary>Width of the atlas.</summary>
     public const int Width = 512;
@@ -43,79 +46,105 @@ public static class UiAtlasLayout
     /// <summary>Gap between pieces: one art pixel, so the coarser mipmaps do not bleed one piece into the next.</summary>
     public const int Gap = Scale;
 
-    // Id, art size (half of the atlas size), 9-slice margins in art pixels (left, top, right, bottom).
-    private static readonly (string Id, int W, int H, int L, int T, int R, int B)[] _art =
+    /// <summary>Path of the atlas of <paramref name="style"/> under <c>src/Game/</c>.</summary>
+    public static string ResourcePath(string style) => "art/atlas_ui_" + style + ".png";
+
+    // Id, art size (a quarter of the atlas size), 9-slice margins in art pixels (left, top, right, bottom), drawn fine.
+    private static readonly (string Id, int W, int H, int L, int T, int R, int B, bool Fine)[] _art =
     [
-        ("wood_panel", 24, 24, 8, 8, 8, 8),
-        ("wood_inset", 16, 16, 5, 5, 5, 5),
-        ("alarm_panel", 24, 24, 8, 8, 8, 8),
-        ("hud_strip", 32, 24, 8, 6, 8, 9),
-        ("parchment", 32, 32, 10, 10, 10, 10),
-        ("letter", 48, 48, 14, 14, 14, 14),
-        ("scroll", 32, 20, 9, 5, 9, 5),
-        ("toast", 24, 16, 8, 5, 5, 5),
-        ("button", 16, 16, 5, 5, 5, 5),
-        ("button_hover", 16, 16, 5, 5, 5, 5),
-        ("button_pressed", 16, 16, 5, 5, 5, 5),
-        ("button_disabled", 16, 16, 5, 5, 5, 5),
-        ("button_gold", 16, 16, 5, 5, 5, 5),
-        ("button_gold_hover", 16, 16, 5, 5, 5, 5),
-        ("button_gold_pressed", 16, 16, 5, 5, 5, 5),
-        ("button_danger", 16, 16, 5, 5, 5, 5),
-        ("button_danger_hover", 16, 16, 5, 5, 5, 5),
-        ("tab", 16, 16, 5, 5, 5, 5),
-        ("tab_pressed", 16, 16, 5, 5, 5, 5),
-        ("card", 16, 16, 5, 5, 5, 5),
-        ("card_hover", 16, 16, 5, 5, 5, 5),
-        ("card_chosen", 16, 16, 5, 5, 5, 5),
-        ("slot", 12, 12, 4, 4, 4, 4),
-        ("slot_low", 12, 12, 4, 4, 4, 4),
-        ("slot_none", 12, 12, 4, 4, 4, 4),
-        ("bar_bg", 12, 8, 3, 3, 3, 3),
-        ("bar_good", 12, 8, 3, 3, 3, 3),
-        ("bar_warn", 12, 8, 3, 3, 3, 3),
-        ("bar_bad", 12, 8, 3, 3, 3, 3),
-        ("field", 16, 12, 4, 4, 4, 4),
-        ("divider", 32, 4, 6, 0, 6, 0),
-        ("cursor_gauntlet", 16, 16, 0, 0, 0, 0),
-        ("cursor_hand", 16, 16, 0, 0, 0, 0),
-        ("seal_threat", 16, 16, 0, 0, 0, 0),
-        ("seal_good", 16, 16, 0, 0, 0, 0),
-        ("seal_diplomacy", 16, 16, 0, 0, 0, 0),
-        ("horn", 16, 16, 0, 0, 0, 0),
-        ("arrow", 16, 16, 0, 0, 0, 0),
-        ("mark_sword", 12, 12, 0, 0, 0, 0),
-        ("mark_crown", 12, 12, 0, 0, 0, 0),
-        ("mark_cross", 12, 12, 0, 0, 0, 0),
-        ("mark_sack", 12, 12, 0, 0, 0, 0),
-        ("mark_fire", 12, 12, 0, 0, 0, 0),
+        // The frames of the style (UI v2 wave 1): panels, sheets, the HUD, buttons, tabs, cards, tiles, slots, bars, fields.
+        ("panel", 24, 24, 8, 8, 8, 8, true),
+        ("window", 48, 48, 18, 18, 18, 18, true),
+        ("inset", 12, 12, 4, 4, 4, 4, true),
+        ("alarm_panel", 24, 24, 8, 8, 8, 8, true),
+        ("hud_strip", 24, 24, 6, 4, 6, 6, true),
+        ("hud_panel", 24, 24, 6, 6, 6, 6, true),
+        ("hud_inset", 12, 12, 4, 4, 4, 4, true),
+        ("hud_alarm", 24, 24, 6, 6, 6, 6, true),
+        ("parchment", 32, 32, 10, 10, 10, 10, true),
+        ("letter", 48, 48, 14, 14, 14, 14, true),
+        ("scroll", 32, 20, 9, 5, 9, 5, true),
+        ("toast", 24, 16, 8, 5, 5, 5, true),
+        ("button", 16, 16, 5, 5, 5, 5, true),
+        ("button_hover", 16, 16, 5, 5, 5, 5, true),
+        ("button_pressed", 16, 16, 5, 5, 5, 5, true),
+        ("button_disabled", 16, 16, 5, 5, 5, 5, true),
+        ("button_gold", 16, 16, 5, 5, 5, 5, true),
+        ("button_gold_hover", 16, 16, 5, 5, 5, 5, true),
+        ("button_gold_pressed", 16, 16, 5, 5, 5, 5, true),
+        ("button_danger", 16, 16, 5, 5, 5, 5, true),
+        ("button_danger_hover", 16, 16, 5, 5, 5, 5, true),
+        ("tab", 16, 16, 5, 5, 5, 5, true),
+        ("tab_hover", 16, 16, 5, 5, 5, 5, true),
+        ("tab_pressed", 16, 16, 5, 5, 5, 5, true),
+        ("card", 16, 16, 5, 5, 5, 5, true),
+        ("card_hover", 16, 16, 5, 5, 5, 5, true),
+        ("card_chosen", 16, 16, 5, 5, 5, 5, true),
+        ("tile", 16, 16, 5, 5, 5, 5, true),
+        ("tile_hover", 16, 16, 5, 5, 5, 5, true),
+        ("slot", 12, 12, 4, 4, 4, 4, true),
+        ("slot_low", 12, 12, 4, 4, 4, 4, true),
+        ("slot_none", 12, 12, 4, 4, 4, 4, true),
+        ("bar_bg", 12, 8, 3, 3, 3, 3, true),
+        ("bar_good", 12, 8, 3, 3, 3, 3, true),
+        ("bar_warn", 12, 8, 3, 3, 3, 3, true),
+        ("bar_bad", 12, 8, 3, 3, 3, 3, true),
+        ("field", 16, 12, 4, 4, 4, 4, true),
+        ("divider", 32, 4, 8, 0, 8, 0, true),
+        ("keycap", 8, 8, 3, 3, 3, 3, true),
+        ("badge", 8, 8, 3, 3, 3, 3, true),
+        ("hud_button", 14, 14, 4, 4, 4, 4, true),
+        ("hud_button_hover", 14, 14, 4, 4, 4, 4, true),
+        ("hud_button_on", 14, 14, 4, 4, 4, 4, true),
+        ("dock_button", 24, 20, 6, 6, 6, 6, true),
+        ("dock_button_hover", 24, 20, 6, 6, 6, 6, true),
+        ("dock_button_on", 24, 20, 6, 6, 6, 6, true),
+        ("check_off", 10, 10, 0, 0, 0, 0, true),
+        ("check_on", 10, 10, 0, 0, 0, 0, true),
+        ("toggle_off", 18, 10, 0, 0, 0, 0, true),
+        ("toggle_on", 18, 10, 0, 0, 0, 0, true),
+
+        // Pixel art: the cursors of the style, the seals of letters, the herald's horn, the raid arrow, the chronicle's marks.
+        ("cursor_arrow", 16, 16, 0, 0, 0, 0, false),
+        ("cursor_hand", 16, 16, 0, 0, 0, 0, false),
+        ("seal_threat", 16, 16, 0, 0, 0, 0, false),
+        ("seal_good", 16, 16, 0, 0, 0, 0, false),
+        ("seal_diplomacy", 16, 16, 0, 0, 0, 0, false),
+        ("horn", 16, 16, 0, 0, 0, 0, false),
+        ("arrow", 16, 16, 0, 0, 0, 0, false),
+        ("mark_sword", 12, 12, 0, 0, 0, 0, false),
+        ("mark_crown", 12, 12, 0, 0, 0, 0, false),
+        ("mark_cross", 12, 12, 0, 0, 0, 0, false),
+        ("mark_sack", 12, 12, 0, 0, 0, 0, false),
+        ("mark_fire", 12, 12, 0, 0, 0, 0, false),
+        ("mark_hammer", 12, 12, 0, 0, 0, 0, false), // a siege engine built, a hut razed (MomentText); it was missing — the chronicle crashed
 
         // Wave 2b: the squads' banners over their formation (the squad's colour and number).
-        ("banner_1", 12, 20, 0, 0, 0, 0),
-        ("banner_2", 12, 20, 0, 0, 0, 0),
-        ("banner_3", 12, 20, 0, 0, 0, 0),
-        ("banner_4", 12, 20, 0, 0, 0, 0),
-        ("banner_5", 12, 20, 0, 0, 0, 0),
-        ("banner_6", 12, 20, 0, 0, 0, 0),
-        ("banner_7", 12, 20, 0, 0, 0, 0),
-        ("banner_8", 12, 20, 0, 0, 0, 0),
-        ("banner_9", 12, 20, 0, 0, 0, 0),
+        ("banner_1", 12, 20, 0, 0, 0, 0, false),
+        ("banner_2", 12, 20, 0, 0, 0, 0, false),
+        ("banner_3", 12, 20, 0, 0, 0, 0, false),
+        ("banner_4", 12, 20, 0, 0, 0, 0, false),
+        ("banner_5", 12, 20, 0, 0, 0, 0, false),
+        ("banner_6", 12, 20, 0, 0, 0, 0, false),
+        ("banner_7", 12, 20, 0, 0, 0, 0, false),
+        ("banner_8", 12, 20, 0, 0, 0, 0, false),
+        ("banner_9", 12, 20, 0, 0, 0, 0, false),
 
         // Wave 5a: the hero's gear (one icon per piece of data/heroes/gear.json, «icon_» + its id) and an empty slot of the hero window.
-        ("icon_gear_boar_spear", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_chief_sword", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_fur_hat", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_grove_charm", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_iron_helm", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_leather_gloves", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_mail_shirt", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_oak_shield", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_orc_cleaver", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_orc_fang", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_road_boots", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_seal_ring", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_silver_ring", 16, 16, 0, 0, 0, 0),
-        ("icon_gear_wolf_cloak", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_boar_spear", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_chief_sword", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_fur_hat", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_grove_charm", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_iron_helm", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_leather_gloves", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_mail_shirt", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_oak_shield", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_orc_cleaver", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_orc_fang", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_road_boots", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_seal_ring", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_silver_ring", 16, 16, 0, 0, 0, 0, false),
+        ("icon_gear_wolf_cloak", 16, 16, 0, 0, 0, 0, false),
     ];
 
     /// <summary>Prefix of the hero's gear icons: <c>icon_</c> + the gear id (wave 5a).</summary>
@@ -155,7 +184,7 @@ public static class UiAtlasLayout
         int x = Gap;
         int y = Gap;
         int shelf = 0;
-        foreach ((string id, int w, int h, int l, int t, int r, int b) in _art)
+        foreach ((string id, int w, int h, int l, int t, int r, int b, bool fine) in _art)
         {
             int width = w * Scale;
             int height = h * Scale;
@@ -166,7 +195,7 @@ public static class UiAtlasLayout
                 shelf = 0;
             }
 
-            pieces.Add(new UiPiece(id, x, y, width, height, l * Scale, t * Scale, r * Scale, b * Scale));
+            pieces.Add(new UiPiece(id, x, y, width, height, l * Scale, t * Scale, r * Scale, b * Scale, fine));
             x += width + Gap;
             shelf = Math.Max(shelf, height);
         }

@@ -35,7 +35,8 @@ public readonly record struct OrderGhost(Vector2 From, Vector2 To, CombatOrderKi
 /// <item>Right click with fighters selected orders them by what lies under the cursor (<see cref="CommandSelection.TargetOf"/>):
 /// an enemy is attacked, the hero followed, the player's tower or wall manned (<see cref="TryPlanStation"/>), the barracks
 /// sends them back to duty, the ground (or a building) is the goal of a move. Without a selection the right click is the
-/// hero's (<see cref="PlayerInput"/>).</item>
+/// hero's (<see cref="PlayerInput"/>). Since UI v2 wave 6 the order goes on the release; the right button held still opens the
+/// ring of orders at the cursor (<see cref="Ring"/>, <see cref="RunOrder"/>; Z opens it too).</item>
 /// <item>Keys by context (iteration 2, Б22, <c>data/ui/keys.json</c>): in the city (<see cref="CityCommandContext"/>) H holds, R
 /// releases, G follows the hero (only with a selection), Esc drops the selection; in the battle mode (<see cref="BattleCommandContext"/>)
 /// the keys of the city do not work.</item>
@@ -1409,6 +1410,12 @@ public partial class CommandMode : Node
             Refresh();
         }
 
+        WatchRightHold();
+        if (_selected.Count == 0 && Ring is { IsOpen: true } ring)
+        {
+            ring.Close();
+        }
+
         ReportOrderEvents();
     }
 
@@ -1583,9 +1590,14 @@ public partial class CommandMode : Node
             return button.Pressed ? OnLeftPress(button) : OnLeftRelease(button);
         }
 
-        if (button.ButtonIndex != MouseButton.Right || !button.Pressed)
+        if (button.ButtonIndex != MouseButton.Right)
         {
             return false;
+        }
+
+        if (!button.Pressed)
+        {
+            return OnRightRelease(button);
         }
 
         // On macOS Ctrl+left click comes as a right click with Ctrl held: on a fighter it is the Ctrl+click that toggles its squad.
@@ -1600,12 +1612,8 @@ public partial class CommandMode : Node
             return false;
         }
 
-        if (!OrderAt(button.Position))
-        {
-            _host!.ShowToast("hero.order.unreachable");
-        }
-
-        return true;
+        // UI v2 wave 6: the order waits for the release; held still, the button opens the ring of orders instead.
+        return OnRightPress(button);
     }
 
     // A press on a fighter, or anywhere while the player has fighters, may become a box: it is held back until the release.

@@ -41,7 +41,14 @@ public sealed class GoalBoardTests
 
         // Wave 5b: the goal of the game is Core's (data/balance/chief.json); the panel's data lists only the short and middle lines.
         Assert.DoesNotContain(Data.Goals, g => g.Horizon == GoalHorizon.Long);
-        Assert.Contains(Data.Goals, g => g.Id == "prepare_raid" && g.Horizon == GoalHorizon.Medium); // critic K1: the army before the raid
+        // Critic K1: the army before the raid. Concept rework 1b (A1-32): a warning of the short line from the size at which the orcs may
+        // come before their first day (raids.json firstRaid.belowResidents) in the village, whose era opens the barracks; back whenever the
+        // soldiers fall below two.
+        GoalDef prepare = Data.Goals.Single(g => g.Id == "prepare_raid");
+        Assert.True(prepare is { Horizon: GoalHorizon.Short, Reactive: true });
+        Assert.Equal(
+            [new GoalCondition(GoalConditionKind.Population, Core.Tests.Sim.SimTestData.Real.Raids.FirstRaid.BelowResidents), new GoalCondition(GoalConditionKind.Era, 1, "village")],
+            prepare.When);
         Assert.DoesNotContain(TestPaths.LoadDataSource().GetFiles(), f => f.Path == GoalsFile.Folder + "/" + GoalsFile.FileName);
     }
 
@@ -54,7 +61,13 @@ public sealed class GoalBoardTests
         string falling = Changed(root => root["alerts"]!["storageRearmPermille"] = 900);
         string longLine = Changed(root => root["goals"]!.AsArray().Add(JsonNode.Parse("""{ "id": "beat_raid", "horizon": "long", "conditions": [ { "kind": "population", "count": 1 } ] }""")));
         string milestone = Changed(root => root["goals"]!.AsArray().Add(JsonNode.Parse("""{ "id": "next_step", "horizon": "medium", "conditions": [ { "kind": "milestone", "count": 1 } ] }""")));
+        string shortPlan = Changed(root => root["goals"]!.AsArray().Add(JsonNode.Parse(
+            """{ "id": "short_plan", "horizon": "short", "when": [ { "kind": "population", "count": 1 } ], "conditions": [ { "kind": "population", "count": 2 } ] }""")));
+        string mediumPlan = Changed(root => root["goals"]!.AsArray().Add(JsonNode.Parse(
+            """{ "id": "medium_plan", "horizon": "medium", "when": [ { "kind": "population", "count": 1 } ], "conditions": [ { "kind": "population", "count": 2 } ] }""")));
 
+        Assert.True(GoalBoard.IsPlan(GoalsFile.Parse(mediumPlan).Goals.Single(g => g.Id == "medium_plan"))); // wave 1b: a plan of the middle line
+        Assert.Throws<InvalidDataException>(() => GoalsFile.Parse(shortPlan)); // the first steps have no plans
         Assert.Throws<InvalidDataException>(() => GoalsFile.Parse(twice));
         Assert.Throws<InvalidDataException>(() => GoalsFile.Parse(reactiveLong));
         Assert.Throws<InvalidDataException>(() => GoalsFile.Parse(noId));
@@ -323,15 +336,19 @@ public sealed class GoalBoardTests
     /// <summary>
     /// Wave 4b (Г8, 05_progression §5): the middle line walks the ladder up to the Great Horde and the chief's stronghold, and its new
     /// conditions read Core: a camp scouted, a war camp taken (plundered now, destroyed or subjugated), the catapult's blueprint, the Horde beaten
-    /// off and its stronghold taken. A blueprint names its engine; only a building or a camp takes a level.
+    /// off and its stronghold taken. A blueprint names its engine; only a building or a camp takes a level. Concept rework 1b (A1-32): after
+    /// the village the line walks the economy (workshops with their workers, bread, the town, storage and houses II, iron); the war comes
+    /// as plans — scouting with barracks, the siege workshop with four fighters, the war camp with six — never right after the town.
     /// </summary>
     [Fact]
     public void TheMiddleLineWalksTheLadderToTheHordeAndItsNewConditionsReadCore()
     {
         Assert.Equal(
-            ["become_village", "prepare_raid", "scout_camp", "become_town", "choose_charter", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint",
-                "become_fortress", "beat_horde", "take_stronghold"],
+            ["become_village", "staff_sawmill", "staff_stonecutter", "bread_chain", "storage_two", "houses_two", "become_town", "choose_charter", "iron_chain",
+                "build_chapel", "houses_three", "scout_camp", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint", "become_fortress", "beat_horde", "take_stronghold"],
             Data.Of(GoalHorizon.Medium).Select(g => g.Id));
+        Assert.Equal(["scout_camp", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint"], Data.Of(GoalHorizon.Medium).Where(GoalBoard.IsPlan).Select(g => g.Id));
+        Assert.Equal(6, Data.Goals.Single(g => g.Id == "take_warcamp").When!.Single(c => c.Kind == GoalConditionKind.Soldiers).Count); // AX14: an army of six
         Assert.Throws<InvalidDataException>(() => GoalsFile.Parse(Changed(root => root["goals"]!.AsArray().Add(JsonNode.Parse(
             """{ "id": "x", "horizon": "medium", "conditions": [ { "kind": "scouted", "count": 1, "level": 2 } ] }""")))));
         Assert.Throws<InvalidDataException>(() => GoalsFile.Parse(Changed(root => root["goals"]!.AsArray().Add(JsonNode.Parse(
@@ -366,6 +383,170 @@ public sealed class GoalBoardTests
         Assert.False(Of("choose_charter").Met);
         world.Charter.Charter = "sturdy_walls";
         Assert.True(Of("choose_charter").Met);
+    }
+
+    /// <summary>
+    /// Concept rework 1b (A1-32, AX14): a plan of the middle line is shown in its place only while its «when» holds and skipped otherwise;
+    /// it is done by its own conditions only — no later step marks it done (the war camp is not ticked off by the fortress), and a plan
+    /// done marks no earlier step done.
+    /// </summary>
+    [Fact]
+    public void APlanWaitsForItsWhenAndIsDoneOnlyByItsOwnConditions()
+    {
+        GoalCondition storage = new(GoalConditionKind.Building, 1, "storage");
+        var data = new GoalsFile(
+            new GoalAlerts(800, 1000, 700, 30),
+            [
+                new GoalDef("early", GoalHorizon.Medium, [storage]),
+                new GoalDef("plan_fire", GoalHorizon.Medium, [new GoalCondition(GoalConditionKind.Building, 1, "campfire")], When: [storage]),
+                new GoalDef("plan_house", GoalHorizon.Medium, [new GoalCondition(GoalConditionKind.Building, 1, "house")], When: [storage]),
+                new GoalDef("late", GoalHorizon.Medium, [new GoalCondition(GoalConditionKind.Building, 1, "field")]),
+                new GoalDef("last", GoalHorizon.Medium, [new GoalCondition(GoalConditionKind.Population, 100)]),
+            ]);
+        Simulation sim = NewGame();
+        var board = new GoalBoard(data);
+        board.Update(sim);
+        Assert.Equal("early", board.MediumGoal?.Def.Id);
+
+        // A plan met while it waits is done, and marks nothing before it done.
+        Build(sim, "campfire");
+        board.Update(sim);
+        Assert.True(board.IsDone("plan_fire"));
+        Assert.False(board.IsDone("early"));
+        Assert.Equal("early", board.MediumGoal?.Def.Id);
+
+        // A later step done marks no plan done.
+        Build(sim, "field");
+        board.Update(sim);
+        Assert.True(board.IsDone("late"));
+        Assert.False(board.IsDone("plan_house"));
+
+        // Ready: the plan comes in its place, before the later steps; done, it is ticked off like any step.
+        Build(sim, "storage");
+        board.Update(sim);
+        Assert.Equal("plan_house", board.MediumGoal?.Def.Id);
+        board.TakeCompleted();
+        Build(sim, "house");
+        board.Update(sim);
+        Assert.Equal("last", board.MediumGoal?.Def.Id);
+        Assert.Equal([new GoalCompletion("plan_house", GoalHorizon.Medium, false)], board.TakeCompleted());
+    }
+
+    /// <summary>
+    /// Concept rework 1b: on the middle line only a later era reached sweeps the steps before it — a cheap step done early (a house III in
+    /// the village, which the house-limit warning asks for) ticks off neither the era nor the economy's steps before it.
+    /// </summary>
+    [Fact]
+    public void OnTheMiddleLineOnlyALaterEraSweepsTheStepsBeforeIt()
+    {
+        var data = new GoalsFile(
+            new GoalAlerts(800, 1000, 700, 30),
+            [
+                new GoalDef("first", GoalHorizon.Medium, [new GoalCondition(GoalConditionKind.Population, 50)]),
+                new GoalDef("village", GoalHorizon.Medium, [new GoalCondition(GoalConditionKind.Era, 1, "village")]),
+                new GoalDef("cheap", GoalHorizon.Medium, [new GoalCondition(GoalConditionKind.Building, 1, "campfire")]),
+                new GoalDef("town", GoalHorizon.Medium, [new GoalCondition(GoalConditionKind.Population, 16), new GoalCondition(GoalConditionKind.Era, 1, "town")]),
+            ]);
+        Simulation sim = NewGame();
+        var board = new GoalBoard(data);
+        Build(sim, "campfire");
+        board.Update(sim);
+        Assert.True(board.IsDone("cheap"));
+        Assert.False(board.IsDone("first") || board.IsDone("village"));
+        Assert.Equal("first", board.MediumGoal?.Def.Id);
+        board.TakeCompleted();
+
+        // The era reached while the line shows a step before it: the era rings its bell and sweeps that step.
+        Assert.True(sim.Content.TryGetId("village", out Core.Content.DefId village));
+        sim.World!.ReachedEra = village;
+        board.Update(sim);
+        Assert.True(board.IsDone("first"));
+        Assert.Equal("town", board.MediumGoal?.Def.Id);
+        Assert.Contains(new GoalCompletion("village", GoalHorizon.Medium, false), board.TakeCompleted());
+
+        // A later era's step done sweeps every step before it.
+        var after = new GoalBoard(data);
+        after.Adopt(sim, """{"done":[{"id":"town","tick":0}]}""");
+        after.Update(sim);
+        Assert.True(after.IsDone("village") && after.IsDone("first"));
+    }
+
+    /// <summary>
+    /// Concept rework 1b (A1-34): the growth sheet names the next era, the center's level that opens it and every row it asks for — the
+    /// residents of the era, the cost item by item against the stock and the treasury, and no chief's level since wave 1a; the last era
+    /// has none. Nothing in the simulation changes.
+    /// </summary>
+    [Fact]
+    public void TheGrowthSheetNamesTheNextEraItsResidentsAndTheCostWithoutTheChiefsLevel()
+    {
+        Simulation sim = NewGame();
+        ulong hash = sim.ComputeHashes().Combined;
+        GrowthOutlook camp = GrowthSheet.Next(sim)!;
+        Assert.Equal(("village", "town_hall", 1, false), (camp.Era.Id, camp.Center, camp.Level, camp.Paid));
+        Assert.Equal(new GrowthRow(GrowthRowKind.Residents, string.Empty, 0, camp.Era.MinPopulation), camp.Rows[0]);
+        Assert.Equal(["wood", "stone"], camp.Rows.Skip(1).Select(r => r.Id));
+        Assert.Equal(hash, sim.ComputeHashes().Combined);
+
+        // A village: the town asks for town hall II's boards, blocks and gold, and no fame (wave 1a, P-222).
+        Assert.True(sim.Content.TryGetId("village", out Core.Content.DefId village));
+        sim.World!.ReachedEra = village;
+        GrowthOutlook town = GrowthSheet.Next(sim)!;
+        Assert.Equal(("town", 2), (town.Era.Id, town.Level));
+        Assert.DoesNotContain(town.Rows, r => r.Kind == GrowthRowKind.HeroLevel);
+        Assert.Equal([("lumber", 60L), ("stone_block", 20L), ("gold", 200L)], town.Rows.Where(r => r.Kind == GrowthRowKind.Item).Select(r => (r.Id, r.Need)));
+        Give(sim, "lumber", 60);
+        sim.Step();
+        Assert.True(GrowthSheet.Next(sim)!.Rows.Single(r => r.Id == "lumber").Met);
+        Assert.False(GrowthSheet.Next(sim)!.Ready);
+
+        // The last era has no next one.
+        Assert.True(sim.Content.TryGetId("fortress", out Core.Content.DefId fortress));
+        sim.World.ReachedEra = fortress;
+        Assert.Null(GrowthSheet.Next(sim));
+    }
+
+    /// <summary>
+    /// Concept rework 1b (PAC-37): the founding's countdown reads Core's rule — the hero gathers at the table's pace on the founding days
+    /// and <see cref="FoundingClock.Speedup"/> times slower from the first day after them.
+    /// </summary>
+    [Fact]
+    public void TheFoundingClockCountsTheDaysOfTheHerosFastGathering()
+    {
+        Simulation sim = NewGame();
+        Core.Content.HeroBalanceDef hero = sim.Content.Hero;
+        Assert.True(hero.FoundingDays > 0);
+        Assert.Equal(((long)hero.FoundingDays * sim.Calendar.TicksPerDay) - sim.Tick, FoundingClock.TicksLeft(sim));
+        Core.Content.GatherDef tree = hero.Gathering.First(g => g.Source == "tree");
+        Assert.Equal(hero.ActionTicksOf(tree, hero.FoundingDays), FoundingClock.Speedup(sim) * hero.ActionTicksOf(tree, hero.FoundingDays - 1));
+        Assert.Equal(5, FoundingClock.Speedup(sim)); // gatherPermille 200
+    }
+
+    // Critic, stream 7-F: «Разведать лагерь» and «Взять военный лагерь» are about the orcs' camps; a human town scouted or subjugated counts for neither.
+    [Fact]
+    public void AScoutedOrTakenHumanTownIsNoOrcCamp()
+    {
+        Simulation sim = NewGame();
+        GameWorld world = sim.World!;
+        GoalState Of(string id) => GoalBoard.StateOf(sim, Data.Goals.Single(g => g.Id == id));
+        byte human = FactionIds.TryOfRace(sim.Content, "human", out byte h) ? h : throw new InvalidOperationException("no humans");
+        byte orc = FactionIds.TryOfRace(sim.Content, "orc", out byte o) ? o : throw new InvalidOperationException("no orcs");
+        foreach (SettlementRecord other in world.Factions.Settlements.ToArray())
+        {
+            world.Factions.SettlementsList.Remove(other);
+        }
+
+        int town = FactionTable.FirstSettlementId;
+        world.Factions.SettlementsList.Add(new SettlementRecord(town, human, 3, 3, 1, 0, 0, SettlementState.Subjugated, FactionTable.Never, AssaultMode.None,
+            FactionTable.Never) with { SubjugatedSinceTick = sim.Tick });
+        world.Factions.Intel.Set(new IntelRecord(FactionIds.Player, town, sim.Tick, 4, 4, 0, 0, 0, 0, false, [], 0, sim.Tick));
+        Assert.False(Of("scout_camp").Met);
+        Assert.False(Of("take_warcamp").Met);
+
+        world.Factions.SettlementsList.Add(new SettlementRecord(town + 1, orc, 3, 3, 1, 0, 0, SettlementState.Subjugated, FactionTable.Never, AssaultMode.None,
+            FactionTable.Never) with { SubjugatedSinceTick = sim.Tick });
+        world.Factions.Intel.Set(new IntelRecord(FactionIds.Player, town + 1, sim.Tick, 4, 4, 0, 0, 0, 0, false, [], 0, sim.Tick));
+        Assert.True(Of("scout_camp").Met);
+        Assert.True(Of("take_warcamp").Met);
     }
 
     [Fact]

@@ -1,70 +1,68 @@
 using System.Globalization;
 using System.Text;
 using Core.Combat;
+using Core.Entities;
 using Game.Gameplay;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
 
 /// <summary>
-/// The squads strip right above the minimap (FR-UI-11, FR-WAR-02, 24.10.2026: «отряд — это клики, а не панель»; reworked
-/// 30.10.2026 without a command mode: «выбирать несколько отрядов Ctrl без формирования нового»): one badge per squad that
-/// still has fighters, its number in the squad's colour (the same as the badges over the fighters' heads) and how many are in
-/// it. A left click selects the squad instead of the selection, a second one within <see cref="CommandMode.DoubleTapMs"/> (or
-/// a double click) moves the camera to it; Ctrl, Cmd or Shift + click adds the squad to the selection or takes it out, without
-/// forming or changing any squad (on macOS Ctrl+click arrives as a right click with Ctrl held, so that counts too). The right
-/// button asks first and disbands the squad only when confirmed. The badge shows whether its squad is selected whole (white
-/// frame) or in part (a white dot). Shown while squads exist, whatever the player does. Only shows what
-/// <see cref="CommandMode"/> holds and calls its methods.
+/// The squads' banners at the bottom centre (FR-UI-11, FR-WAR-02, 24.10.2026: «отряд — это клики, а не панель»; reworked 30.10.2026
+/// without a command mode; UI v2 wave 3, FINAL-SPEC §5.3, mockup 01: «Знамёна отрядов — по центру, низ 12, высота 48»): one banner per
+/// squad that still has fighters — a flag 22 × 32 in the squad's colour (the same as the badges over the fighters' heads) with its
+/// number, «Отряд 1» and how many are in it, the squad's health as a bar of 4 and its key in a cap. A left click selects the squad
+/// instead of the selection, a second one within <see cref="CommandMode.DoubleTapMs"/> (or a double click) moves the camera to it;
+/// Ctrl, Cmd or Shift + click adds the squad to the selection or takes it out, without forming or changing any squad (on macOS
+/// Ctrl+click arrives as a right click with Ctrl held, so that counts too). The right button asks first and disbands the squad only
+/// when confirmed. The banner's ring says whether its squad is selected whole (the accent) or in part (a dot). While the selection's
+/// line is shown under them the banners stand on it (<see cref="Lift"/>). Only shows what <see cref="CommandMode"/> holds and calls
+/// its methods.
 /// </summary>
-public partial class SquadStrip : PanelContainer
+public partial class SquadStrip : HBoxContainer
 {
-    /// <summary>Width of a squad badge (the number and the count side by side).</summary>
-    public const int BadgeWidth = 62;
-
-    /// <summary>Height of a squad badge.</summary>
-    public const int BadgeHeight = 42;
-
     private CommandMode? _mode;
-    private HBoxContainer _row = null!;
     private ConfirmationDialog? _question;
     private string _signature = string.Empty;
+    private float _lift;
 
-    /// <summary>Number of squad badges shown.</summary>
-    public int BadgeCount => _row.GetChildCount();
+    /// <summary>Number of squad banners shown.</summary>
+    public int BadgeCount => Banners().Count();
 
     /// <summary>The squad the open disband question is about (0: no question open).</summary>
     public int DisbandAsked { get; private set; }
 
-    /// <summary>The badge of squad <paramref name="number"/>, or null when it is not shown.</summary>
-    public Button? BadgeOf(int number) => _row.GetNodeOrNull<Button>("Squad" + number.ToString(CultureInfo.InvariantCulture));
+    /// <summary>The banner of squad <paramref name="number"/>, or null when it is not shown.</summary>
+    public Button? BadgeOf(int number) => GetNodeOrNull<Button>("Squad" + number.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>How far above the bottom margin the banners stand (the selection's line under them); the owner sets it.</summary>
+    public float Lift
+    {
+        get => _lift;
+        set
+        {
+            if (!Mathf.IsEqualApprox(_lift, value))
+            {
+                _lift = value;
+                Place();
+            }
+        }
+    }
 
     public override void _Ready()
     {
-        AnchorLeft = 1f;
-        AnchorRight = 1f;
+        AnchorLeft = 0.5f;
+        AnchorRight = 0.5f;
         AnchorTop = 1f;
         AnchorBottom = 1f;
-        GrowHorizontal = GrowDirection.Begin;
+        GrowHorizontal = GrowDirection.Both;
         GrowVertical = GrowDirection.Begin;
-        OffsetRight = -MinimapLayout.Margin;
-        OffsetLeft = -MinimapLayout.Margin;
-        OffsetBottom = -MinimapLayout.Margin - MinimapLayout.SlotHeight - UiTheme.SpaceS;
-        OffsetTop = OffsetBottom;
-        MouseFilter = MouseFilterEnum.Stop;
-        AddThemeStyleboxOverride("panel", UiTheme.Box(UiTheme.HudBg, UiTheme.Line, 1, UiTheme.Radius, UiTheme.SpaceS, 6));
-
-        var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 6);
-        AddChild(line);
-        Label title = UiTheme.Label("ui.command.squads", UiTheme.Muted);
-        title.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        title.TooltipText = "ui.command.squads_tip";
-        title.MouseFilter = MouseFilterEnum.Pass;
-        line.AddChild(title);
-        _row = new HBoxContainer();
-        _row.AddThemeConstantOverride("separation", 4);
-        line.AddChild(_row);
+        MouseFilter = MouseFilterEnum.Ignore;
+        // Plates of the HUD (UI v2 wave 1): the HUD's theme gives them the bar's surface and light text in both styles.
+        Theme = UiTheme.Hud;
+        ThemeTypeVariation = UiTheme.TightRow;
+        Place();
         Visible = false;
     }
 
@@ -73,7 +71,7 @@ public partial class SquadStrip : PanelContainer
 
     public override void _Process(double delta) => Refresh();
 
-    /// <summary>Shows the strip while a squad exists and rebuilds the badges when the squads or their selection changed (smoke tests call it).</summary>
+    /// <summary>Shows the banners while a squad exists and rebuilds them when the squads, their selection or health changed (smoke tests call it).</summary>
     public void Refresh()
     {
         if (_mode is not { Simulation: not null } mode || mode.WorldInputBlocked)
@@ -85,9 +83,10 @@ public partial class SquadStrip : PanelContainer
         var signature = new StringBuilder();
         for (int n = 1; n <= CommandMode.GroupCount; n++)
         {
-            signature.Append(mode.GroupSize(n)).Append(':').Append((int)mode.GroupPresence(n)).Append(',');
+            signature.Append(mode.GroupSize(n)).Append(':').Append((int)mode.GroupPresence(n)).Append(':').Append(HealthPermille(mode, n)).Append(',');
         }
 
+        signature.Append(TranslationServer.GetLocale());
         string now = signature.ToString();
         if (now != _signature)
         {
@@ -95,15 +94,29 @@ public partial class SquadStrip : PanelContainer
             Rebuild(mode);
         }
 
-        Visible = _row.GetChildCount() > 0;
+        Visible = BadgeCount > 0;
+    }
+
+    // The banners among the children: the open disband question is a child too (a window), and outlives a rebuild.
+    private IEnumerable<Button> Banners() => GetChildren().OfType<Button>();
+
+    // Centred, 12 over the bottom edge plus the lift.
+    private void Place()
+    {
+        OffsetBottom = -Tok.SpaceM - _lift;
+        OffsetTop = OffsetBottom;
+        OffsetLeft = 0;
+        OffsetRight = 0;
     }
 
     private void Rebuild(CommandMode mode)
     {
-        foreach (Node child in _row.GetChildren())
+        // Only the banners go: the signature holds the squads' health, so in a fight it changes every few ticks, and the disband
+        // question asked a moment ago must stay open meanwhile.
+        foreach (Button banner in Banners().ToArray())
         {
-            _row.RemoveChild(child);
-            child.QueueFree();
+            RemoveChild(banner);
+            banner.QueueFree();
         }
 
         for (int n = 1; n <= CommandMode.GroupCount; n++)
@@ -111,17 +124,37 @@ public partial class SquadStrip : PanelContainer
             int size = mode.GroupSize(n);
             if (size > 0)
             {
-                _row.AddChild(Badge(n, size, mode.GroupPresence(n)));
+                AddChild(Banner(n, size, mode.GroupPresence(n), HealthPermille(mode, n)));
             }
         }
 
-        // Collapse to the right edge: the panel grows left (and up) from there to fit the badges.
-        OffsetLeft = OffsetRight;
-        OffsetTop = OffsetBottom;
+        Place();
+    }
+
+    // The squad's health in thousandths: the sum of its fighters' points over the sum of their maximums.
+    private static int HealthPermille(CommandMode mode, int number)
+    {
+        if (mode.Simulation is not { World: { } world } sim)
+        {
+            return 0;
+        }
+
+        long hp = 0;
+        long max = 0;
+        foreach (EntityId fighter in mode.GroupMembers(number))
+        {
+            if (world.Combatants.TryGet(fighter, out Combatant c) && c.Hp > 0)
+            {
+                hp += c.Hp;
+                max += Combatants.MaxHp(sim, fighter);
+            }
+        }
+
+        return max <= 0 ? 0 : (int)Math.Clamp(hp * 1000 / max, 0, 1000);
     }
 
     /// <summary>
-    /// A click on the badge of squad <paramref name="number"/>: with <paramref name="add"/> (Ctrl, Cmd, Shift) the squad joins
+    /// A click on the banner of squad <paramref name="number"/>: with <paramref name="add"/> (Ctrl, Cmd, Shift) the squad joins
     /// the selection or leaves it; without, it becomes the selection (twice in a row: the camera goes there).
     /// </summary>
     public void ClickBadge(int number, bool add)
@@ -136,7 +169,7 @@ public partial class SquadStrip : PanelContainer
         }
     }
 
-    /// <summary>The right button on a badge: asks whether to disband squad <paramref name="number"/> (nothing is sent yet).</summary>
+    /// <summary>The right button on a banner: asks whether to disband squad <paramref name="number"/> (nothing is sent yet).</summary>
     public void AskDisband(int number)
     {
         if (_mode is null || _mode.GroupSize(number) == 0)
@@ -174,44 +207,23 @@ public partial class SquadStrip : PanelContainer
         }
     }
 
-    // One squad: its number big in its colour, the count small under it; the frame says how much of it is selected.
-    private Button Badge(int number, int size, SquadPresence presence)
+    // One squad's banner: a flat button (the clicks) carrying the drawn banner.
+    private Button Banner(int number, int size, SquadPresence presence, int health)
     {
-        Color color = CommandOverlay.SquadColor(number);
         var button = new Button
         {
             Name = "Squad" + number.ToString(CultureInfo.InvariantCulture),
             FocusMode = FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(BadgeWidth, BadgeHeight),
+            ThemeTypeVariation = UiTheme.GhostButton,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
             TooltipText = string.Format(CultureInfo.InvariantCulture, Tr("ui.command.squad_badge_tip"), number, size),
         };
-        bool whole = presence == SquadPresence.Full;
-        button.AddThemeStyleboxOverride("normal", UiTheme.Box(whole ? UiTheme.Panel2Hover : UiTheme.Panel2, whole ? Colors.White : color, whole ? 3 : 2, 6, 2, 2));
-        button.AddThemeStyleboxOverride("hover", UiTheme.Box(UiTheme.Panel2Hover, whole ? Colors.White : color.Lightened(0.2f), 3, 6, 2, 2));
-        button.AddThemeStyleboxOverride("pressed", UiTheme.Box(UiTheme.Panel2Hover, Colors.White, 3, 6, 2, 2));
+        var art = new SquadBanner(number, size, presence, health / 1000f) { Name = "Banner" };
+        button.AddChild(art);
+        button.CustomMinimumSize = art.GetCombinedMinimumSize();
+        art.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         button.Pressed += () => ClickBadge(number, add: false);
         button.GuiInput += e => OnBadgeInput(button, number, e);
-
-        var box = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
-        box.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        box.AddThemeConstantOverride("separation", 3);
-        Label digit = UiTheme.Label(number.ToString(CultureInfo.InvariantCulture), UiTheme.Title, HorizontalAlignment.Center);
-        digit.AddThemeColorOverride("font_color", color);
-        digit.MouseFilter = MouseFilterEnum.Ignore;
-        digit.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        box.AddChild(digit);
-        Label count = UiTheme.Label(string.Format(CultureInfo.InvariantCulture, Tr("ui.command.squad_badge_count"), size), UiTheme.Muted);
-        count.MouseFilter = MouseFilterEnum.Ignore;
-        count.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        box.AddChild(count);
-        button.AddChild(box);
-        if (presence == SquadPresence.Partial)
-        {
-            // Part of the squad is selected: a small white dot in the corner.
-            var dot = new ColorRect { Name = "Partial", Color = Colors.White, MouseFilter = MouseFilterEnum.Ignore, Size = new Vector2(6, 6), Position = new Vector2(BadgeWidth - 11, 5) };
-            button.AddChild(dot);
-        }
-
         return button;
     }
 

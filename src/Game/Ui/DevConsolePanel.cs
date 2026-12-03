@@ -24,7 +24,7 @@ public partial class DevConsolePanel : PanelContainer
     {
         Visible = false;
         SetAnchorsPreset(LayoutPreset.TopWide);
-        CustomMinimumSize = new Vector2(0, 360);
+        CustomMinimumSize = new Vector2(0, Kit.Tok.WindowMaxHeight / 2);
 
         var box = new VBoxContainer();
         AddChild(box);

@@ -56,6 +56,9 @@ public enum ProfessionChange : byte
 
     /// <summary>The player changed its profession in the residents window (<see cref="Sim.SetProfessionCommand"/>).</summary>
     ByHand = 5,
+
+    /// <summary>A workshop that had nobody took this free laborer by itself (step 1 of the concept rework, A1-05).</summary>
+    Staffed = 6,
 }
 
 /// <summary>

@@ -29,12 +29,13 @@ public sealed class CombatBenchmarkTests(ITestOutputHelper output)
         GameWorld world = sim.World!;
         Position heroAt = sim.Positions.Get(world.HeroEntity);
         (int cx, int cy) = (heroAt.TileX, heroAt.TileY);
+        var fighters = new List<EntityId>(PerSide * 2);
         for (int i = 0; i < PerSide; i++)
         {
             (int gx, int gy) = PassableNear(sim, cx - 6 + (i % 5), cy - 5 + (i / 5));
-            Spawn(sim, "unit_guard", FactionIds.Player, gx, gy);
+            fighters.Add(Spawn(sim, "unit_guard", FactionIds.Player, gx, gy));
             (int ox, int oy) = PassableNear(sim, cx + 6 - (i % 5), cy - 5 + (i / 5));
-            Spawn(sim, i % 4 == 3 ? "orc_archer" : "orc_warrior", Orc, ox, oy);
+            fighters.Add(Spawn(sim, i % 4 == 3 ? "orc_archer" : "orc_warrior", Orc, ox, oy));
         }
 
         sim.Step(); // the connectivity map and the first targets
@@ -49,12 +50,15 @@ public sealed class CombatBenchmarkTests(ITestOutputHelper output)
             worst = Math.Max(worst, elapsed);
         }
 
-        int dead = world.CombatEvents.Count(e => e.Kind == CombatEventKind.EnemyKilled);
-        int alive = world.Combatants.Count - 1;
+        // Iteration 2 (Б8, wave 3b): squads have morale; a broken squad flees and is cut down by the pursuers, so either side may win the
+        // brawl. The load is the fighting of both sides: every fallen fighter counts (EnemyKilled only reports the orcs).
+        int orcsKilled = world.CombatEvents.Count(e => e.Kind == CombatEventKind.EnemyKilled);
+        int fallen = fighters.Count(f => !world.Combatants.TryGet(f, out Combatant c) || c.Hp <= 0);
+        int routs = world.CombatEvents.Count(e => e.Kind == CombatEventKind.SquadRouted);
         double average = total / Ticks;
-        output.WriteLine($"{PerSide * 2} fighters, {Ticks} ticks: average {average:F3} ms, worst {worst:F2} ms; {dead} killed, {alive} still standing, "
-            + $"{world.Combat.NextProjectileId - 1} arrows shot");
-        Assert.True(dead >= PerSide / 2, $"The brawl should kill many fighters ({dead}).");
+        output.WriteLine($"{PerSide * 2} fighters, {Ticks} ticks: average {average:F3} ms, worst {worst:F2} ms; {fallen} fell ({orcsKilled} orcs), "
+            + $"{fighters.Count - fallen} still standing, {routs} squads routed, {world.Combat.NextProjectileId - 1} arrows shot");
+        Assert.True(fallen >= PerSide, $"The brawl should kill many fighters, half of them at least ({fallen}).");
         Assert.InRange(average, 0.0, MaxAverageMilliseconds);
     }
 }

@@ -1,88 +1,325 @@
 {
   "$schema": "../schema/ui_theme.schema.json",
-  "colors": {
-    "surface": {
-      "panel": "#2a1d14f7",
-      "hud": "#2a1d14e6",
-      "inset": "#3a2a1c",
-      "hover": "#4a3423",
-      "paper": "#d9c59a"
+  "defaultStyle": "crystal",
+  "styles": {
+    "crystal": {
+      "colors": {
+        "surface": {
+          "panel": "#151a22f2",
+          "panelEnd": "#0f1218f5",
+          "raised": "#ffffff0d",
+          "inset": "#00000059",
+          "hover": "#ffffff17",
+          "chosen": "#f0d48a29",
+          "paper": "#12161df2"
+        },
+        "line": {
+          "hair": "#d9b35c29",
+          "strong": "#ffffff21",
+          "dark": "#06080c"
+        },
+        "text": {
+          "main": "#eef1f5",
+          "muted": "#a9b2bf",
+          "disabled": "#8a93a0",
+          "title": "#f0d48a",
+          "link": "#f0d48a",
+          "onChosen": "#f0d48a",
+          "paper": "#eef1f5",
+          "paperTitle": "#f0d48a"
+        },
+        "accent": {
+          "gold": "#d9b35c",
+          "goldLight": "#f0d48a",
+          "goldDark": "#9a7a38",
+          "onGold": "#1b1508",
+          "chosen": "#f0d48a",
+          "primary": "#d9b35c",
+          "onPrimary": "#1b1508"
+        },
+        "state": {
+          "good": "#7fd39a",
+          "warn": "#f0b04a",
+          "bad": "#ff6b5e",
+          "info": "#8fb4d8"
+        },
+        "rel": {
+          "friend": "#7fd39a",
+          "neutral": "#c9d0da",
+          "hostile": "#ff6b5e"
+        },
+        "group": {
+          "food": "#7cc46a",
+          "wood": "#b68a5a",
+          "stone": "#b0a690",
+          "metal": "#8fb4d8",
+          "weapon": "#d5dbe2",
+          "money": "#f2c94c",
+          "people": "#e3b48a",
+          "storage": "#c9a26b"
+        },
+        "squad": ["#ffcc4d", "#73ccff", "#ff8cbf", "#99ff80", "#cca6ff", "#ff9959", "#66ffe6", "#f2f28c", "#d9d9d9"],
+        "side": {
+          "enemy": "#c2453a"
+        },
+        "hud": {
+          "bg": "#171c25ed",
+          "bgEnd": "#0e1117f2",
+          "edge": "#d9b35c4d",
+          "line": "#ffffff14",
+          "lineStrong": "#ffffff29",
+          "text": "#eef1f5",
+          "muted": "#a2acb9",
+          "accent": "#d9b35c",
+          "accentLight": "#f0d48a",
+          "accentInk": "#1b1508",
+          "accentTint": "#f0d48a29",
+          "good": "#7fd39a",
+          "warn": "#f0b04a",
+          "bad": "#ff6b5e",
+          "well": "#00000061",
+          "hover": "#ffffff0f",
+          "button": "#ffffff08",
+          "keyBg": "#06080cb3",
+          "keyLine": "#ffffff29",
+          "keyText": "#c9d0da",
+          "badge": "#f0b04a",
+          "badgeText": "#1b1508",
+          "badgeRing": "#0e1116",
+          "badgeInfo": "#c9d3df",
+          "badgeInfoText": "#10141a"
+        },
+        "scrim": "#06080c8c",
+        "scene": {
+          "bgTop": "#1c1612",
+          "bgBottom": "#2d221a",
+          "floor": "#3b2c21",
+          "wood": "#8f5e34",
+          "woodDark": "#4f3321",
+          "iron": "#4b525d",
+          "ironLight": "#b9c2cc",
+          "stone": "#726a63",
+          "ember": "#ff6a1f",
+          "glow": "#ffd27a",
+          "skin": "#e3a77b",
+          "cloth": "#3e5b82",
+          "cloth2": "#7b5032",
+          "accent": "#d9b35c",
+          "line": "#0c0a0b",
+          "leaf": "#5b7b3a",
+          "sky": "#8ea2b4",
+          "night": "#262c45"
+        }
+      },
+      "fonts": {
+        "sans": { "file": "art/fonts/Inter-Variable.ttf", "weight": 500, "italic": false },
+        "sansBold": { "file": "art/fonts/Inter-Variable.ttf", "weight": 600, "italic": false },
+        "sc": { "file": "art/fonts/AlegreyaSC-Regular.ttf", "weight": 0, "italic": false },
+        "scBold": { "file": "art/fonts/AlegreyaSC-Bold.ttf", "weight": 0, "italic": false },
+        "title": { "file": "art/fonts/AlegreyaSC-Bold.ttf", "weight": 0, "italic": false },
+        "letter": { "file": "art/fonts/Cormorant-Variable.ttf", "weight": 500, "italic": true },
+        "script": { "file": "art/fonts/Cormorant-Variable.ttf", "weight": 600, "italic": true }
+      },
+      "type": {
+        "caption": { "size": 15, "face": "sans", "tabular": false, "spacing": 0 },
+        "body": { "size": 16, "face": "sans", "tabular": false, "spacing": 0 },
+        "strong": { "size": 16, "face": "sans_bold", "tabular": true, "spacing": 0 },
+        "button": { "size": 18, "face": "sans_bold", "tabular": false, "spacing": 0 },
+        "label": { "size": 13, "face": "sc_bold", "tabular": false, "spacing": 2 },
+        "keyCap": { "size": 12, "face": "sans_bold", "tabular": false, "spacing": 0 },
+        "accent": { "size": 22, "face": "sans_bold", "tabular": true, "spacing": 0 },
+        "subtitle": { "size": 22, "face": "sc_bold", "tabular": false, "spacing": 1 },
+        "title": { "size": 28, "face": "title", "tabular": false, "spacing": 1 },
+        "display": { "size": 32, "face": "title", "tabular": false, "spacing": 2 },
+        "logo": { "size": 56, "face": "title", "tabular": false, "spacing": 2 },
+        "cinema": { "size": 64, "face": "title", "tabular": false, "spacing": 2 },
+        "letter": { "size": 20, "face": "letter", "tabular": false, "spacing": 0 }
+      }
     },
-    "line": {
-      "brass": "#7a5a34",
-      "dark": "#140d08"
-    },
-    "text": {
-      "main": "#f0e2c0",
-      "muted": "#bfa87e",
-      "disabled": "#8c7a5a",
-      "paper": "#2b1d10",
-      "paperTitle": "#5a3a1a"
-    },
-    "accent": {
-      "gold": "#c8963a",
-      "goldLight": "#e8c070",
-      "onGold": "#1b130c"
-    },
-    "state": {
-      "good": "#8fbf5a",
-      "warn": "#e3a83a",
-      "bad": "#e8806a",
-      "info": "#8fb4d8"
-    },
-    "rel": {
-      "friend": "#8fbf5a",
-      "neutral": "#cdbd8f",
-      "hostile": "#e8806a"
-    },
-    "group": {
-      "food": "#7cc46a",
-      "wood": "#b68a5a",
-      "stone": "#b0a690",
-      "metal": "#8fb4d8",
-      "weapon": "#d5dbe2",
-      "money": "#f2c94c",
-      "people": "#e3b48a",
-      "storage": "#c9a26b"
-    },
-    "squad": ["#ffcc4d", "#73ccff", "#ff8cbf", "#99ff80", "#cca6ff", "#ff9959", "#66ffe6", "#f2f28c", "#d9d9d9"],
-    "side": {
-      "enemy": "#c2453a"
-    },
-    "scrim": "#00000073"
-  },
-  "fonts": {
-    "sans": "art/fonts/AlegreyaSans-Regular.ttf",
-    "sansBold": "art/fonts/AlegreyaSans-Bold.ttf",
-    "sc": "art/fonts/AlegreyaSC-Regular.ttf",
-    "scBold": "art/fonts/AlegreyaSC-Bold.ttf",
-    "letter": "art/fonts/Kurale-Regular.ttf"
-  },
-  "type": {
-    "caption": { "size": 18, "face": "sans", "tabular": false },
-    "body": { "size": 20, "face": "sans", "tabular": false },
-    "strong": { "size": 20, "face": "sans_bold", "tabular": true },
-    "subtitle": { "size": 24, "face": "sc_bold", "tabular": false },
-    "title": { "size": 30, "face": "sc_bold", "tabular": false },
-    "display": { "size": 40, "face": "sc_bold", "tabular": false },
-    "cinema": { "size": 56, "face": "sc_bold", "tabular": false },
-    "letter": { "size": 20, "face": "letter", "tabular": false }
+    "parchment": {
+      "colors": {
+        "surface": {
+          "panel": "#f2e8d0",
+          "panelEnd": "#e8d8b4",
+          "raised": "#fffcf06b",
+          "inset": "#78552824",
+          "hover": "#fffcf0b8",
+          "chosen": "#fbf6e8",
+          "paper": "#f2e8d0"
+        },
+        "line": {
+          "hair": "#6e502d73",
+          "strong": "#6d4b2b80",
+          "dark": "#24150b"
+        },
+        "text": {
+          "main": "#2c1d12",
+          "muted": "#5a4128",
+          "disabled": "#7a6248",
+          "title": "#4a2e16",
+          "link": "#1f4277",
+          "onChosen": "#fff7e6",
+          "paper": "#2c1d12",
+          "paperTitle": "#5a3a1a"
+        },
+        "accent": {
+          "gold": "#c9a052",
+          "goldLight": "#f2d68e",
+          "goldDark": "#8a6524",
+          "onGold": "#2c1d12",
+          "chosen": "#1f4277",
+          "primary": "#8e2d21",
+          "onPrimary": "#fbeedd"
+        },
+        "state": {
+          "good": "#33591c",
+          "warn": "#774800",
+          "bad": "#8e2a1c",
+          "info": "#1f4277"
+        },
+        "rel": {
+          "friend": "#33591c",
+          "neutral": "#5a4128",
+          "hostile": "#8e2a1c"
+        },
+        "group": {
+          "food": "#7cc46a",
+          "wood": "#b68a5a",
+          "stone": "#b0a690",
+          "metal": "#8fb4d8",
+          "weapon": "#d5dbe2",
+          "money": "#f2c94c",
+          "people": "#e3b48a",
+          "storage": "#c9a26b"
+        },
+        "squad": ["#ffcc4d", "#73ccff", "#ff8cbf", "#99ff80", "#cca6ff", "#ff9959", "#66ffe6", "#f2f28c", "#d9d9d9"],
+        "side": {
+          "enemy": "#c2453a"
+        },
+        "hud": {
+          "bg": "#4b2f1d",
+          "bgEnd": "#2c190d",
+          "edge": "#c9a0528c",
+          "line": "#f3e6c821",
+          "lineStrong": "#f2d68e57",
+          "text": "#f3e6c8",
+          "muted": "#cdb48a",
+          "accent": "#c9a052",
+          "accentLight": "#f2d68e",
+          "accentInk": "#2c1d12",
+          "accentTint": "#f2d68e3d",
+          "good": "#a9d47f",
+          "warn": "#f2bb5c",
+          "bad": "#f59a82",
+          "well": "#140a046b",
+          "hover": "#f2d68e1a",
+          "button": "#ffdcaa17",
+          "keyBg": "#5d3b25",
+          "keyLine": "#c9a0529e",
+          "keyText": "#f2d68e",
+          "badge": "#cf5a45",
+          "badgeText": "#fbeedd",
+          "badgeRing": "#24150b",
+          "badgeInfo": "#f2d68e",
+          "badgeInfoText": "#2c1d12"
+        },
+        "scrim": "#120b0580",
+        "scene": {
+          "bgTop": "#e9dcc0",
+          "bgBottom": "#d8c6a0",
+          "floor": "#b89b72",
+          "wood": "#9a6a3e",
+          "woodDark": "#6b4526",
+          "iron": "#5d5f66",
+          "ironLight": "#b9bcc2",
+          "stone": "#a49a8a",
+          "ember": "#d4502a",
+          "glow": "#f2b84b",
+          "skin": "#e8b48c",
+          "cloth": "#6a7f4a",
+          "cloth2": "#8a5a3a",
+          "accent": "#a23a2b",
+          "line": "#3a2a1e",
+          "leaf": "#7f9a4e",
+          "sky": "#f3ead2",
+          "night": "#4a4a6a"
+        }
+      },
+      "fonts": {
+        "sans": { "file": "art/fonts/AlegreyaSans-Regular.ttf", "weight": 0, "italic": false },
+        "sansBold": { "file": "art/fonts/AlegreyaSans-Bold.ttf", "weight": 0, "italic": false },
+        "sc": { "file": "art/fonts/AlegreyaSC-Regular.ttf", "weight": 0, "italic": false },
+        "scBold": { "file": "art/fonts/AlegreyaSC-Bold.ttf", "weight": 0, "italic": false },
+        "title": { "file": "art/fonts/Cormorant-Variable.ttf", "weight": 700, "italic": false },
+        "letter": { "file": "art/fonts/EBGaramond-Variable.ttf", "weight": 0, "italic": false },
+        "script": { "file": "art/fonts/MarckScript-Regular.ttf", "weight": 0, "italic": false }
+      },
+      "type": {
+        "caption": { "size": 15, "face": "sans", "tabular": false, "spacing": 0 },
+        "body": { "size": 17, "face": "sans", "tabular": false, "spacing": 0 },
+        "strong": { "size": 17, "face": "sans_bold", "tabular": true, "spacing": 0 },
+        "button": { "size": 18, "face": "sans_bold", "tabular": false, "spacing": 0 },
+        "label": { "size": 13, "face": "sc_bold", "tabular": false, "spacing": 1 },
+        "keyCap": { "size": 12, "face": "sans_bold", "tabular": false, "spacing": 0 },
+        "accent": { "size": 22, "face": "sans_bold", "tabular": true, "spacing": 0 },
+        "subtitle": { "size": 22, "face": "title", "tabular": false, "spacing": 0 },
+        "title": { "size": 34, "face": "title", "tabular": false, "spacing": 0 },
+        "display": { "size": 36, "face": "title", "tabular": false, "spacing": 0 },
+        "logo": { "size": 56, "face": "title", "tabular": false, "spacing": 0 },
+        "cinema": { "size": 64, "face": "title", "tabular": false, "spacing": 0 },
+        "letter": { "size": 18, "face": "letter", "tabular": false, "spacing": 0 }
+      }
+    }
   },
   "space": { "grid": 4, "xs": 4, "s": 8, "m": 12, "l": 16, "xl": 24, "xxl": 32 },
   "size": {
     "button": 40,
     "buttonCompact": 32,
-    "tab": 40,
+    "tab": 44,
     "row": 36,
-    "field": 36,
-    "iconS": 20,
-    "iconM": 28,
-    "iconL": 40,
+    "field": 40,
+    "iconS": 16,
+    "iconM": 32,
+    "iconL": 48,
     "iconXl": 64,
     "card": 160,
-    "tooltip": 420
+    "tooltip": 420,
+    "topBar": 40,
+    "dock": 56,
+    "dockButton": 48,
+    "hudButton": 28,
+    "slot": 32,
+    "keyCap": 16,
+    "keyCapLarge": 20,
+    "badge": 16,
+    "settingRow": 48,
+    "buildingCard": 440,
+    "portrait": 48
   },
-  "window": { "s": 480, "m": 760, "l": 1100, "maxHeight": 720, "edge": 24 },
-  "scale": { "percents": [100, 125, 150, 200], "autoPercent": 125, "autoMaxHeight": 800, "minTextPixels": 15 },
-  "list": { "virtualizeFrom": 60, "overscan": 8 }
+  "window": { "s": 480, "m": 760, "l": 1100, "maxHeight": 720, "edge": 24, "hub": 1752, "hubMaxHeight": 1016 },
+  "scale": { "percents": [100, 125, 150, 200], "autoPercent": 125, "autoMaxHeight": 800, "minTextPixels": 12 },
+  "list": { "virtualizeFrom": 60, "overscan": 8 },
+  "menu": {
+    "column": 480,
+    "columnLeft": 120,
+    "columnTop": 112,
+    "newGameWidth": 1440,
+    "newGameHeight": 752,
+    "newGameColumn": 440,
+    "savesWidth": 1360,
+    "savesHeight": 752,
+    "savesList": 560,
+    "settingsWidth": 1456,
+    "settingsHeight": 928,
+    "settingsNav": 232,
+    "settingLabel": 240,
+    "pause": 480,
+    "credits": 800,
+    "loading": 800,
+    "loadingTop": 248,
+    "lastSave": 400,
+    "previewWidth": 320,
+    "previewHeight": 180,
+    "previewShort": 120
+  }
 }

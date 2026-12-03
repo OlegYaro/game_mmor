@@ -1,5 +1,6 @@
 using System.Globalization;
 using Core.Sim;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Sim;
@@ -16,11 +17,15 @@ public static class GameSettings
     /// <summary>Command-line flag that skips the menu and starts a new game at once.</summary>
     public const string AutoStartArg = "--autostart";
 
+    /// <summary>Dev flag (with <c>--autostart</c>): builds a fortified town and starts a test siege, the game stays playable.</summary>
+    public const string DevSiegeArg = "--dev-siege";
+
     private const string SeedArgPrefix = "--seed=";
     private const string SizeArgPrefix = "--size=";
     private const string DifficultyArgPrefix = "--difficulty=";
     private const string UiShotsArgPrefix = "--ui-shots=";
     private const string UiShotsSceneArgPrefix = "--ui-shots-scene=";
+    private const string UiThemeArgPrefix = "--ui-theme=";
 
     /// <summary>Real filesystem folder for saves (<c>user://saves</c>).</summary>
     public static string SaveDirectory => ProjectSettings.GlobalizePath("user://saves");
@@ -34,6 +39,9 @@ public static class GameSettings
     /// <summary>True when launched with <c>-- --autostart</c>.</summary>
     public static bool AutoStart => OS.GetCmdlineUserArgs().Contains(AutoStartArg);
 
+    /// <summary>True when launched with <c>-- --autostart --dev-siege</c>.</summary>
+    public static bool DevSiege => OS.GetCmdlineUserArgs().Contains(DevSiegeArg);
+
     /// <summary>Folder for the UI review screenshots from <c>-- --ui-shots=DIR</c> (with <c>--autostart</c>), or null.</summary>
     public static string? UiShotsDir => ArgValue(UiShotsArgPrefix) is { Length: > 0 } dir ? dir : null;
 
@@ -44,6 +52,15 @@ public static class GameSettings
     /// <c>war</c> or <c>winter</c> (the first winter, era limits, luxury, the caravan's market, cold houses; ADR 0024).
     /// </summary>
     public static string UiShotsScene => ArgValue(UiShotsSceneArgPrefix) is { Length: > 0 } scene ? scene : "ui";
+
+    /// <summary>
+    /// The interface style asked for by <c>-- --ui-theme=crystal|parchment</c> (UI v2 wave 1: the review shots render both), or null
+    /// without the flag or with an unknown id. It wins over the player's setting for this run and is never saved.
+    /// </summary>
+    public static UiStyleId? UiThemeOverride => ArgValue(UiThemeArgPrefix) is { Length: > 0 } id
+        && UiPrefs.Styles.Any(s => UiPrefs.Id(s) == id.Trim().ToLowerInvariant())
+            ? UiPrefs.StyleOr(id, UiStyleId.Crystal)
+            : null;
 
     /// <summary>Seed from <c>-- --seed=N</c> (a number or any text), else the <c>game/world_seed</c> project setting, else <see cref="DefaultSeed"/>.</summary>
     public static ulong ResolveSeed()

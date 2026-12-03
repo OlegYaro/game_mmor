@@ -4,7 +4,8 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The news feed (iteration 2, В8, 04_ui_design.md §B9): a column of <see cref="Notice"/>s at the top right under the top bar, with
+/// The news feed (iteration 2, В8, 04_ui_design.md §B9; UI v2 wave 3, FINAL-SPEC §5.3 «Вести»: bottom left beside the dock, 400 wide,
+/// 12 from the bottom edge, growing upwards): a column of <see cref="Notice"/>s with
 /// three levels — news (gone in seconds), important (stays longer) and critical (stays until read) — whose frame and icon say the
 /// level and whose time, count and rules come from <c>data/ui/news.json</c>. The same message again is merged into the one shown
 /// («×N»). The feed never lies on a window: while an open window (or the big map) reaches into its place the column folds into one
@@ -13,15 +14,11 @@ namespace Game.Ui;
 /// </summary>
 public partial class ToastHost : Control
 {
-    /// <summary>Distance of the feed from the top of the screen (the top bar is above it).</summary>
-    public const int Top = 80;
-
     private const int FramesPerCoverCheck = 6;
     private const int FramesPerWindowScan = 30;
 
-    // The interface root of the game scene and its HUD, from this node (Main/Overlay/Root/Toasts) to Main/GameRoot/Ui/Root.
+    // The interface root of the game scene, from this node (Main/Overlay/Root/Toasts) to Main/GameRoot/Ui/Root.
     private const string UiRootPath = "../../../GameRoot/Ui/Root";
-    private const string HudPath = UiRootPath + "/Hud";
 
     private readonly Dictionary<NewsItem, Notice> _views = [];
     private readonly List<Control> _covers = [];
@@ -29,6 +26,7 @@ public partial class ToastHost : Control
     private VBoxContainer _stack = null!;
     private Notice _counter = null!;
     private int _frame;
+    private int _scannedChildren = -1;
     private int _serial;
 
     /// <summary>The newest message as shown, or empty.</summary>
@@ -67,36 +65,41 @@ public partial class ToastHost : Control
         }
     }
 
-    /// <summary>The place the feed keeps for itself, in the coordinates of its interface root (windows and the herald keep out of it).</summary>
+    /// <summary>The place the feed keeps for itself, in the coordinates of its interface root (windows and the shelf fold it).</summary>
     public Rect2 FeedRegion
     {
         get
         {
             Vector2 canvas = UiRoot.Of(this) is { } root ? root.Size : GetViewportRect().Size;
-            float width = Tok.TooltipWidth;
-            return new Rect2(canvas.X - width - UiTheme.SpaceL, TopEdge, width, Built.File.Timing.MaxShown * Tok.IconXl);
+            float height = Built.File.Timing.MaxShown * Tok.IconXl;
+            return _battle
+                ? new Rect2(canvas.X - Tok.SpaceL - Hud.SatelliteWidth, BattleTop, Hud.SatelliteWidth, height)
+                : new Rect2(Hud.SatelliteLeft, canvas.Y - Tok.SpaceM - height, Hud.SatelliteWidth, height);
         }
     }
 
-    // The feed starts under the top bar, whatever its height (two rows on a narrow canvas), and never above Top.
-    private float TopEdge
-    {
-        get
-        {
-            _hud ??= GetNodeOrNull<Hud>(HudPath);
-            return Math.Max(Top, (_hud?.Bar.Bottom ?? 0) + UiTheme.SpaceS);
-        }
-    }
+    // In the battle mode the battle's own bar holds the bottom left: the feed stands top right under the battle's strip.
+    private static int BattleTop => Tok.TopBarHeight * 2;
 
+    // True while the feed stands where the battle mode wants it.
+    private bool _battle;
     private Hud? _hud;
+
+    /// <summary>New messages since the player last opened the chronicle («Вести» on the top bar counts them).</summary>
+    public int Unread { get; private set; }
+
+    /// <summary>The player has seen the news (the chronicle opened): «Вести» counts from zero again.</summary>
+    public void MarkRead() => Unread = 0;
+
     private Node? _ui;
 
     /// <summary>
-    /// Names the interface root whose windows can cover the feed and the HUD whose bar it keeps under; the game scene needs no call
-    /// (they are found from the node's place), a smoke test that makes its own host does.
+    /// Names the interface root whose windows can cover the feed; the game scene needs no call (it is found from the node's place),
+    /// a smoke test that makes its own host does. <paramref name="hud"/> is kept for the callers of the top-right feed and unused.
     /// </summary>
     public void Bind(Node uiRoot, Hud hud)
     {
+        ArgumentNullException.ThrowIfNull(hud);
         _ui = uiRoot;
         _hud = hud;
         _covers.Clear();
@@ -118,11 +121,11 @@ public partial class ToastHost : Control
         }
 
         _feed = new NewsFeed(NewsConfig.Shared);
-        _stack = new VBoxContainer { Name = "Feed", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(Tok.TooltipWidth, 0) };
-        PlaceAtCorner(_stack);
+        _stack = new VBoxContainer { Name = "Feed", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(Hud.SatelliteWidth, 0) };
+        PlaceAtCorner(_stack, battle: false);
         AddChild(_stack);
-        _counter = new Notice("Folded", NoticeLevel.Important, string.Empty, IconTextures.State("alert")) { Visible = false, CustomMinimumSize = new Vector2(Tok.TooltipWidth, 0) };
-        PlaceAtCorner(_counter);
+        _counter = new Notice("Folded", NoticeLevel.Important, string.Empty, IconTextures.State("alert")) { Visible = false, CustomMinimumSize = new Vector2(Hud.SatelliteWidth, 0) };
+        PlaceAtCorner(_counter, battle: false);
         AddChild(_counter);
     }
 
@@ -165,6 +168,7 @@ public partial class ToastHost : Control
 
             _views[item] = view;
             _stack.AddChild(view);
+            Unread++;
         }
 
         Prune();
@@ -198,8 +202,12 @@ public partial class ToastHost : Control
     public void RefreshFold()
     {
         Build();
-        if (_frame % FramesPerWindowScan == 0 || _covers.Count == 0)
+        // UI v2 wave 8: a window just added under the root (the world hub) is seen at once, not up to half a second later.
+        _ui ??= GetNodeOrNull(UiRootPath);
+        int children = _ui?.GetChildCount() ?? 0;
+        if (_frame % FramesPerWindowScan == 0 || _covers.Count == 0 || children != _scannedChildren)
         {
+            _scannedChildren = children;
             ScanWindows();
         }
 
@@ -223,8 +231,15 @@ public partial class ToastHost : Control
             _stack.Visible = !covered;
         }
 
-        _stack.OffsetTop = TopEdge;
-        _counter.OffsetTop = TopEdge;
+        _hud ??= GetNodeOrNull<Hud>(UiRootPath + "/Hud");
+        bool battle = _hud?.InBattle == true;
+        if (battle != _battle)
+        {
+            _battle = battle;
+            PlaceAtCorner(_stack, battle);
+            PlaceAtCorner(_counter, battle);
+        }
+
         ShowCounter();
     }
 
@@ -239,10 +254,11 @@ public partial class ToastHost : Control
         }
 
         _views.Clear();
+        Unread = 0;
         ShowCounter();
     }
 
-    // The windows that can reach the feed: every window of the interface root and the big map.
+    // The windows that can reach the feed: every window of the interface root, the build shelf and the big map.
     private void ScanWindows()
     {
         _covers.Clear();
@@ -254,9 +270,9 @@ public partial class ToastHost : Control
 
         foreach (Node child in ui.GetChildren())
         {
-            if (child is ToggleWindow window)
+            if (child is ToggleWindow or BuildMenu)
             {
-                _covers.Add(window);
+                _covers.Add((Control)child);
             }
         }
 
@@ -269,7 +285,8 @@ public partial class ToastHost : Control
     // The counter says how many came while the feed was folded; it hides as the feed opens.
     private void ShowCounter()
     {
-        _counter.Visible = _feed.Folded;
+        // UI v2 wave 3: a big window over the feed hides it quietly; the counter shows only once something came meanwhile.
+        _counter.Visible = _feed.Folded && _feed.Missed > 0;
         if (_feed.Folded)
         {
             _counter.Fact = BuildingText.Format(this, "ui.news.folded", _feed.Missed);
@@ -306,13 +323,28 @@ public partial class ToastHost : Control
         }
     }
 
-    // Top right under the bar, growing downwards and to the left.
-    private static void PlaceAtCorner(Control control)
+    // Bottom left beside the dock, growing upwards (FINAL-SPEC §5.3: x 72, 12 from the bottom, 400 wide); in the battle mode top
+    // right under the battle's strip, growing downwards.
+    private static void PlaceAtCorner(Control control, bool battle)
     {
-        control.SetAnchorsPreset(LayoutPreset.TopRight);
-        control.GrowHorizontal = GrowDirection.Begin;
-        control.GrowVertical = GrowDirection.End;
-        control.OffsetRight = -UiTheme.SpaceL;
-        control.OffsetTop = Top;
+        if (battle)
+        {
+            control.SetAnchorsPreset(LayoutPreset.TopRight);
+            control.GrowHorizontal = GrowDirection.Begin;
+            control.GrowVertical = GrowDirection.End;
+            control.OffsetRight = -Tok.SpaceL;
+            control.OffsetLeft = -Tok.SpaceL - Hud.SatelliteWidth;
+            control.OffsetTop = BattleTop;
+            control.OffsetBottom = BattleTop;
+            return;
+        }
+
+        control.SetAnchorsPreset(LayoutPreset.BottomLeft);
+        control.GrowHorizontal = GrowDirection.End;
+        control.GrowVertical = GrowDirection.Begin;
+        control.OffsetLeft = Hud.SatelliteLeft;
+        control.OffsetRight = Hud.SatelliteLeft + Hud.SatelliteWidth;
+        control.OffsetBottom = -Tok.SpaceM;
+        control.OffsetTop = -Tok.SpaceM;
     }
 }

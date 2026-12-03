@@ -64,14 +64,16 @@ internal sealed class GuidedStrategy : StrategyBase
                 case GoalConditionKind.Item:
                     Grind(bot, c.Condition.Id!, (int)Math.Max(1, c.Target - c.Current));
                     return true;
-                case GoalConditionKind.HeroLevel:
-                    // Wave 5a: "send the hero to a chest or ruins" — anywhere on the map the hint does not limit.
-                    if (SeekFame(bot, maxTiles: 400))
+                case GoalConditionKind.Building when c.Condition.Id == "mine":
+                    // Concept rework 1b («iron_chain»): "a mine stands on an ore vein; beyond your land an outpost goes first" — the hint's
+                    // words, done the way the design bot does them. A map without a vein in reach leaves the step to the next condition.
+                    if (NearestVein(bot) is not { } vein || Math.Max(Math.Abs(vein.X - bot.CenterTile.X), Math.Abs(vein.Y - bot.CenterTile.Y)) > MineReach)
                     {
-                        return true;
+                        continue;
                     }
 
-                    continue;
+                    KeepMine(bot, MineReach, staff: true, postSoldier: false);
+                    return true;
                 case GoalConditionKind.Building:
                     // Wave 3: "town hall II" is the next level of the one that stands (the inspector's Upgrade), not a second hall.
                     return c.Condition.Level > 1 && bot.Count(c.Condition.Id!) > 0 ? UpgradeOne(bot, c.Condition.Id!) : Build(bot, c.Condition.Id!);
@@ -148,6 +150,10 @@ internal sealed class GuidedStrategy : StrategyBase
                         bot.KeepWorkshop(shop);
                     }
 
+                    return true;
+                case GoalConditionKind.Militia:
+                    // Concept rework 1b: "the orcs are at the walls — the raid panel's «Militia»", once per alarm.
+                    CallMilitiaOnRaid(bot, atWarning: false);
                     return true;
                 case GoalConditionKind.Guarded:
                     // Wave 3 (AO14): "one guard or archer is enough" after a raid that met no soldier.
@@ -341,6 +347,9 @@ internal sealed class GuidedStrategy : StrategyBase
     // How full the storages may be before the novice makes room for a workshop's product (the storage-full warning of the panel).
     private const int StorageFullPermille = 900;
 
+    // The farthest vein (tiles from the center) the novice walks to for the mine of «iron_chain» (the design bot's reach).
+    private const int MineReach = 220;
+
     private static string? WorkshopOf(string item) => item switch
     {
         "lumber" => "sawmill",
@@ -415,7 +424,14 @@ internal sealed class GuidedStrategy : StrategyBase
 
         if (!bot.CanAfford(id))
         {
+            // The build menu names what is missing; boards and blocks come from the workshop it says makes them (concept rework 1b:
+            // the chapel of the town's ladder asks for blocks).
             string missing = bot.Missing(id);
+            if (WorkshopOf(missing) is { } workshop)
+            {
+                return Make(bot, workshop);
+            }
+
             Grind(bot, missing, bot.Def(id).Levels[0].Cost.First(c => c.Item == missing).Count - bot.Stock(missing) + 5);
             return true;
         }

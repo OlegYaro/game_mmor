@@ -1,10 +1,15 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 
 namespace ArtGen;
 
 /// <summary>
-/// Minimal PNG encoder (RGBA, 8 bit, no interlace). The zlib stream uses stored deflate blocks so the bytes cannot
-/// depend on the platform's zlib implementation or version.
+/// Minimal PNG encoder (RGBA, 8 bit, no interlace, filter none). The IDAT stream is zlib-compressed (smallest size).
+/// The decoded pixels are exact, but the compressed bytes depend on the platform's zlib and on the runtime (.NET uses
+/// zlib-ng on Windows and the system zlib on macOS and Linux), so the same pixels may encode to different files. The
+/// staleness tests therefore compare the inflated content of the committed atlases (tests/Core.Tests/Art/PngContent.cs),
+/// not their bytes. Re-running tools/artgen.sh on another OS or runtime may rewrite the PNG files without changing a
+/// pixel; that is expected and harmless.
 /// </summary>
 public static class PngWriter
 {
@@ -31,7 +36,7 @@ public static class PngWriter
         ihdr[8] = 8; // bit depth
         ihdr[9] = 6; // colour type: RGBA
         WriteChunk(png, "IHDR", ihdr);
-        WriteChunk(png, "IDAT", ZlibStored(raw));
+        WriteChunk(png, "IDAT", Zlib(raw));
         WriteChunk(png, "IEND", []);
         return png.ToArray();
     }
@@ -65,37 +70,14 @@ public static class PngWriter
         s.Write(len);
     }
 
-    private static byte[] ZlibStored(byte[] raw)
+    private static byte[] Zlib(byte[] raw)
     {
         using MemoryStream z = new();
-        z.WriteByte(0x78); // CMF: deflate, 32K window
-        z.WriteByte(0x01); // FLG: no dictionary, fastest; (0x7801 % 31 == 0)
-        int pos = 0;
-        do
+        using (ZLibStream deflate = new(z, CompressionLevel.SmallestSize, leaveOpen: true))
         {
-            int n = Math.Min(65535, raw.Length - pos);
-            bool last = pos + n >= raw.Length;
-            z.WriteByte(last ? (byte)1 : (byte)0);
-            z.WriteByte((byte)n);
-            z.WriteByte((byte)(n >> 8));
-            z.WriteByte((byte)~n);
-            z.WriteByte((byte)(~n >> 8));
-            z.Write(raw, pos, n);
-            pos += n;
-        }
-        while (pos < raw.Length);
-
-        uint a = 1;
-        uint b = 0;
-        foreach (byte v in raw)
-        {
-            a = (a + v) % 65521;
-            b = (b + a) % 65521;
+            deflate.Write(raw, 0, raw.Length);
         }
 
-        Span<byte> adler = stackalloc byte[4];
-        BinaryPrimitives.WriteUInt32BigEndian(adler, (b << 16) | a);
-        z.Write(adler);
         return z.ToArray();
     }
 

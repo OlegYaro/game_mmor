@@ -72,7 +72,7 @@ public static class GoalSmoke
             return "goals: the HUD has no goals panel (data/ui/goals.json not read?)";
         }
 
-        if (panel.GetIndex() != 0 || panel.GetParent() != hud.AlertColumn)
+        if (panel.GetIndex() != 0 || panel.GetParent() != hud.TaskColumn)
         {
             return "goals: the panel does not head the alert column";
         }
@@ -122,11 +122,23 @@ public static class GoalSmoke
             return "goals: the panel does not start compact";
         }
 
+        // Concept rework 1b (PAC-37): the founding's countdown stands under the task in the first days.
+        if (!panel.FoundingText.Contains('×'))
+        {
+            return $"goals: no founding countdown at the start ('{panel.FoundingText}')";
+        }
+
         panel.DetailsButton.EmitSignal(BaseButton.SignalName.Pressed);
         panel.Refresh(1.0);
         if (!panel.Detailed || panel.ChainTexts.Count < 2 || !panel.ChainTexts.Any(t => t.StartsWith("> ", StringComparison.Ordinal)))
         {
             return $"goals: the details show a chain of {panel.ChainTexts.Count} steps";
+        }
+
+        // Concept rework 1b (A1-34, A1-32): the growth sheet names the next era; the plans of war are marked in the chain.
+        if (!panel.GrowthText.Contains(panel.Tr("era.village.name"), StringComparison.Ordinal) || !panel.ChainTexts.Any(t => t.StartsWith("◇ ", StringComparison.Ordinal)))
+        {
+            return $"goals: the details read '{panel.GrowthText}' and mark no plan in the chain";
         }
 
         panel.ToggleDetails();

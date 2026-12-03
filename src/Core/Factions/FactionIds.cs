@@ -25,6 +25,10 @@ public static class FactionIds
     /// <summary>True when <paramref name="faction"/> is a race (an AI faction).</summary>
     public static bool IsAi(ContentCatalog content, int faction) => faction > Player && faction < Count(content);
 
+    /// <summary>True when <paramref name="faction"/> is a race of the evil side (the orcs, whose camps are war camps), never a human town.</summary>
+    public static bool IsEvil(ContentCatalog content, int faction) =>
+        IsAi(content, faction) && string.Equals(RaceOf(content, faction).Side, RaceDef.EvilSide, StringComparison.Ordinal);
+
     /// <summary>The race of AI faction <paramref name="faction"/>.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Not an AI faction.</exception>
     public static RaceDef RaceOf(ContentCatalog content, int faction)

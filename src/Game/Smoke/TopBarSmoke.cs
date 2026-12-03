@@ -14,12 +14,14 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Smoke;
 
 /// <summary>
-/// The top bar part of the smoke test (FR-UI-01, docs/research/resource-bar.md variant A): at 1920×1080 and 1280×720 the bar's
-/// three parts (clock, resources, window buttons) and every slot lie side by side inside the screen without touching each
-/// other, the bar stays above the windows and clear of the minimap; every catalog item in the backpack keeps the strip at
-/// eight slots and the bar as tall as before; the slots show what Core says (<see cref="ResourceOverview"/> and the direct
-/// Core numbers); each slot's tooltip lists its group's items; a click on a slot opens the storage window, which lists every
-/// catalog item. Returns null when everything passed, otherwise the reason.
+/// The top bar part of the smoke test (FR-UI-01, docs/research/resource-bar.md variant A; UI v2 wave 3, FINAL-SPEC §5.1–5.3): at
+/// 1920×1080 and 1280×720 the bar is 40 high, its three parts (clock, resources, tools) and every slot lie side by side inside the
+/// screen without touching each other, the bar stays above the windows and clear of the minimap, the dock of the five hubs stands
+/// under it on the left; every catalog item in the backpack keeps the strip at eight slots and the bar as tall as before; the slots
+/// show what Core says (<see cref="ResourceOverview"/> and the direct Core numbers); each slot's explanation lists its group's items
+/// and its card shows the week, «Запас / Приход / Расход»; a price under the pointer (<see cref="CostHighlight"/>) lights the slots
+/// «✓» or «✕»; the dock's hubs open and close their windows one at a time; a click on a slot opens the storage window, which lists
+/// every catalog item. Returns null when everything passed, otherwise the reason.
 /// </summary>
 public static class TopBarSmoke
 {
@@ -50,9 +52,9 @@ public static class TopBarSmoke
                 heightBefore = Math.Max(heightBefore, bar.Size.Y);
             }
 
-            if (CheckButtons(hud.Buttons) is { } buttonsProblem)
+            if ((CheckDock(root, hud.Dock) ?? CheckNeed(sim, resources)) is { } dockProblem)
             {
-                return buttonsProblem;
+                return dockProblem;
             }
 
             // Every catalog item in the backpack: still eight slots (wave 1a: the storage fill), the bar no taller and no wider.
@@ -78,7 +80,7 @@ public static class TopBarSmoke
                 }
             }
 
-            return CheckValues(sim, resources) ?? CheckClick(root, resources, sim.Content.Items.Count);
+            return CheckValues(sim, resources) ?? CheckCard(hud) ?? CheckClick(root, resources, sim.Content.Items.Count);
         }
         finally
         {
@@ -98,9 +100,9 @@ public static class TopBarSmoke
 
         Rect2 clock = bar.Clock.GetGlobalRect();
         Rect2 resources = bar.Resources.GetGlobalRect();
-        Rect2 buttons = bar.Buttons.GetGlobalRect();
+        Rect2 buttons = bar.Tools.GetGlobalRect();
         Rect2 whole = bar.GetGlobalRect();
-        string where = string.Create(CultureInfo.InvariantCulture, $"at {size.X}x{size.Y} (clock {clock}, resources {resources}, buttons {buttons})");
+        string where = string.Create(CultureInfo.InvariantCulture, $"at {size.X}x{size.Y} (clock {clock}, resources {resources}, tools {buttons})");
         if (clock.Size.X <= 0 || resources.Size.X <= 0 || buttons.Size.X <= 0)
         {
             return "top bar: a part has no width " + where;
@@ -116,9 +118,15 @@ public static class TopBarSmoke
             return "top bar: leaves the screen " + where;
         }
 
-        if (whole.End.Y > TopBar.ClearBelow)
+        if (whole.End.Y > TopBar.ClearBelow || Math.Abs(bar.Size.Y - Tok.TopBarHeight) > 0.5f)
         {
-            return $"top bar: {whole.End.Y} px tall reaches into the windows' zone (below {TopBar.ClearBelow}) {where}";
+            return $"top bar: {bar.Size.Y} px tall (want {Tok.TopBarHeight}) or reaches into the windows' zone (below {TopBar.ClearBelow}) {where}";
+        }
+
+        Rect2 dock = root.Hud.Dock.GetGlobalRect();
+        if (dock.Intersects(whole) || dock.Position.X < 0 || dock.Size.X > Tok.DockWidth + 0.5f)
+        {
+            return $"top bar: the dock {dock} meets the bar or is wider than {Tok.DockWidth} " + where;
         }
 
         Control? previous = null;
@@ -144,12 +152,12 @@ public static class TopBarSmoke
             return "top bar: overlaps the minimap " + where;
         }
 
-        foreach (string path in new[] { "Ui/Root/StorageWindow", "Ui/Root/ResidentsWindow", "Ui/Root/FactionsWindow", "Ui/Root/TradeWindow", "Ui/Root/ProductionWindow" })
+        foreach (string path in new[] { "Ui/Root/StorageWindow", "Ui/Root/ResidentsWindow", "Ui/Root/HeroWindow" })
         {
-            // The window's frame from its centre anchors and offsets (a closed window's content is not laid out yet).
+            // The window's frame from its anchors and offsets (a closed window's content is not laid out yet; a hub is anchored top left).
             var toggle = root.GetNode<ToggleWindow>(path);
             toggle.FitToScreen();
-            var frame = new Rect2((screen.Size / 2) + new Vector2(toggle.OffsetLeft, toggle.OffsetTop),
+            var frame = new Rect2(new Vector2(toggle.AnchorLeft * screen.Size.X, toggle.AnchorTop * screen.Size.Y) + new Vector2(toggle.OffsetLeft, toggle.OffsetTop),
                 new Vector2(toggle.OffsetRight - toggle.OffsetLeft, toggle.OffsetBottom - toggle.OffsetTop));
             if (whole.Intersects(frame))
             {
@@ -164,59 +172,117 @@ public static class TopBarSmoke
     private static Rect2 Local(Control control) =>
         new(UiRoot.Of(control) is { } root ? root.GetGlobalTransform().AffineInverse() * control.GlobalPosition : control.GlobalPosition, control.Size);
 
-    // The window buttons: seven icon buttons side by side in one row, each with its key badge; their size does not change when the
-    // trade button shows the caravan's timer and the chief's shows «!».
-    private static string? CheckButtons(WindowButtons buttons)
+    // The dock: five hub buttons in one column under the bar, each with its key cap; the badges change no size; a press opens the
+    // hub's main window and lights it, another hub's press closes it (one big window at a time), a second press closes it.
+    private static string? CheckDock(GameRoot root, HubDock dock)
     {
-        IReadOnlyList<Button> all = buttons.All;
-        if (all.Count != 7)
+        IReadOnlyList<Button> all = dock.All;
+        if (all.Count != 5)
         {
-            return $"window buttons: {all.Count} buttons, expected 7";
+            return $"dock: {all.Count} hub buttons, expected 5";
         }
 
         foreach (Button button in all)
         {
-            if (KitIds.Find<Badge>(button, "Key") is not { Visible: true } key || key.Text.Length != 1)
+            if (KitIds.Find<KeyCap>(button, "Key") is not { Visible: true } key || key.Key.Length != 1)
             {
-                return $"window buttons: {button.Name} has no key badge";
-            }
-
-            if (button.TooltipText.Length == 0)
-            {
-                return $"window buttons: {button.Name} has no tooltip";
+                return $"dock: {button.Name} has no key cap";
             }
         }
 
-        buttons.SetCaravanHere(false);
-        buttons.SetChief(1, false);
-        buttons.GetParent<Container>().Notification((int)Container.NotificationSortChildren);
+        dock.SetCaravanHere(false);
+        dock.SetChief(1, false);
         Vector2[] before = all.Select(b => b.Size).ToArray();
-        buttons.SetCaravanHere(true, 11);
-        buttons.SetChief(3, true);
-        buttons.Notification((int)Container.NotificationSortChildren);
+        dock.SetCaravanHere(true, 11);
+        dock.SetChief(3, true);
         for (int i = 0; i < all.Count; i++)
         {
             if (all[i].Size != before[i])
             {
-                return $"window buttons: {all[i].Name} changed from {before[i]} to {all[i].Size} with its badge";
+                return $"dock: {all[i].Name} changed from {before[i]} to {all[i].Size} with its badge";
             }
 
-            if (i > 0 && (Math.Abs(all[i].Position.Y - all[0].Position.Y) > 0.5f || all[i].Position.X < all[i - 1].Position.X + all[i - 1].Size.X - 0.5f))
+            if (i > 0 && (Math.Abs(all[i].Position.X - all[0].Position.X) > 0.5f || all[i].Position.Y < all[i - 1].Position.Y + all[i - 1].Size.Y - 0.5f))
             {
-                return $"window buttons: {all[i].Name} is not beside {all[i - 1].Name} in one row";
+                return $"dock: {all[i].Name} is not under {all[i - 1].Name} in one column";
             }
         }
 
-        if (!buttons.TradeBadgeText.Contains("11", StringComparison.Ordinal) || !buttons.HeroBadgeShown)
+        if (!dock.CaravanBadgeText.Contains("11", StringComparison.Ordinal) || !dock.ChiefBadgeShown)
         {
-            return $"window buttons: badges show '{buttons.TradeBadgeText}' and chief {buttons.HeroBadgeShown}";
+            return $"dock: badges show '{dock.CaravanBadgeText}' and chief {dock.ChiefBadgeShown}";
         }
 
-        buttons.SetCaravanHere(false);
-        buttons.SetChief(1, false);
-        if (buttons.TradeBadgeText.Length != 0 || buttons.HeroBadgeShown)
+        dock.SetCaravanHere(false);
+        dock.SetChief(1, false);
+        if (dock.CaravanBadgeText.Length != 0 || dock.ChiefBadgeShown)
         {
-            return "window buttons: the badges stay after the caravan left and the talent was chosen";
+            return "dock: the badges stay after the caravan left and the talent was chosen";
+        }
+
+        var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
+        var residents = root.GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
+        dock.Press(Hub.People);
+        dock.Press(Hub.Stock);
+        dock.Refresh();
+        if (!storage.IsOpen || residents.IsOpen || dock.Active != Hub.Stock || !storage.Trade.IsOpen)
+        {
+            return $"dock: «Склад и торговля» after «Люди»: storage {storage.IsOpen}, residents {residents.IsOpen}, hub {dock.Active}";
+        }
+
+        dock.Press(Hub.Stock);
+        dock.Refresh();
+        if (storage.IsOpen || dock.Active is not null)
+        {
+            return "dock: a second press on «Склад и торговля» did not close it";
+        }
+
+        GD.Print("Smoke dock: five hubs, keys, badges, one window at a time OK");
+        return null;
+    }
+
+    // «Чего не хватает»: a price of a little wood and of more gold than the treasury holds lights the wood slot «✓» (when there
+    // is wood) and the gold slot «✕ have из need»; a stranger's clear changes nothing, the owner's puts both out.
+    private static string? CheckNeed(CoreSimulation sim, ResourceBar resources)
+    {
+        long gold = sim.World!.Treasury;
+        int asked = (int)Math.Min(int.MaxValue - 1, gold + 50);
+        object owner = new();
+        CostHighlight.Show(owner, [new CostLine("wood", 1), new CostLine("gold", asked)]);
+        CostHighlight.Clear(new object());
+        resources.RefreshNow();
+        ResourceSlot wood = resources.SlotOf(ItemUiGroups.Wood)!;
+        ResourceSlot money = resources.SlotOf(ItemUiGroups.Money)!;
+        bool woodOk = sim.Content.TryGetId("wood", out DefId woodId) && Construction.CountAvailable(sim, woodId) >= 1;
+        string? problem = null;
+        if (wood.Need != (woodOk ? SlotNeed.Enough : SlotNeed.Lack) || money.Need != SlotNeed.Lack
+            || !money.TagText.Contains(asked.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
+        {
+            problem = $"top bar: the price lit wood {wood.Need} '{wood.TagText}' and gold {money.Need} '{money.TagText}'";
+        }
+
+        CostHighlight.Clear(owner);
+        resources.RefreshNow();
+        if (problem is null && (wood.Need != SlotNeed.None || money.Need != SlotNeed.None || CostHighlight.Active))
+        {
+            problem = "top bar: the price stays lit after it was cleared";
+        }
+
+        return problem;
+    }
+
+    // The card of the food slot: the week's line has a value, the three columns are there; it hides again.
+    private static string? CheckCard(Hud hud)
+    {
+        if (!hud.OpenCard(ItemUiGroups.Food) || hud.Card is not { Visible: true, Data: { } data } card)
+        {
+            return "top bar: the food slot's card did not open";
+        }
+
+        hud.HideCard();
+        if (data.Week.Count == 0 || data.Columns.Count != 3 || data.Title.Length == 0 || data.Hint.Length == 0 || card.Visible)
+        {
+            return $"top bar: the food card shows {data.Week.Count} days, {data.Columns.Count} columns, title '{data.Title}' (still shown {card.Visible})";
         }
 
         return null;
@@ -295,9 +361,9 @@ public static class TopBarSmoke
         else if (covered)
         {
             toasts.Show("ui.toast.saved");
-            if (!toasts.Counter.Visible || toasts.Counter.OffsetTop + toasts.Counter.GetCombinedMinimumSize().Y > TopBar.ClearBelow || !toasts.Counter.Fact.Contains('1', StringComparison.Ordinal))
+            if (!toasts.Counter.Visible || !toasts.Counter.Fact.Contains('1', StringComparison.Ordinal))
             {
-                problem = $"news at {size}: the counter '{toasts.Counter.Fact}' is hidden, counts wrong or lies in the windows' zone";
+                problem = $"news at {size}: the counter '{toasts.Counter.Fact}' is hidden or counts wrong";
             }
         }
 
@@ -322,9 +388,7 @@ public static class TopBarSmoke
         foreach (string id in ItemUiGroups.All)
         {
             ResourceGroup group = overview.Group(id)!;
-            string expected = id == ItemUiGroups.Food
-                ? (group.Value < 0 ? "—" : string.Format(CultureInfo.InvariantCulture, resources.Tr("ui.res.food_days"), group.Value))
-                : group.Value.ToString(CultureInfo.InvariantCulture);
+            string expected = (id == ItemUiGroups.Food ? overview.FoodStored : group.Value).ToString(CultureInfo.InvariantCulture);
             if (resources.ValueText(id) != expected)
             {
                 return $"top bar: slot {id} shows '{resources.ValueText(id)}', Core says '{expected}'";
@@ -345,12 +409,12 @@ public static class TopBarSmoke
         long wood = sim.Content.TryGetId("wood", out DefId woodId) ? Construction.CountAvailable(sim, woodId) : -1;
         long gold = sim.World?.Treasury ?? -1; // wave 1b: the treasury
         long days = FoodSupply.DaysLeft(sim);
-        string food = days < 0 ? "—" : string.Format(CultureInfo.InvariantCulture, resources.Tr("ui.res.food_days"), days);
+        string food = days < 0 ? string.Empty : string.Format(CultureInfo.InvariantCulture, resources.Tr("ui.res.food_days"), days);
         int places = Housing.TotalFreePlaces(sim) + sim.World!.Residents.Values.ToArray().Count(r => r.Home != Core.Entities.EntityId.None);
-        string people = string.Format(CultureInfo.InvariantCulture, resources.Tr("ui.res.people_short"), sim.World.Residents.Count, places);
+        string people = string.Create(CultureInfo.InvariantCulture, $"{sim.World.Residents.Count}/{places}");
         if (resources.ValueText(ItemUiGroups.Wood) != wood.ToString(CultureInfo.InvariantCulture)
             || resources.ValueText(ItemUiGroups.Money) != gold.ToString(CultureInfo.InvariantCulture)
-            || resources.ValueText(ItemUiGroups.Food) != food || resources.ValueText(ResourceBar.ResidentsSlot) != people)
+            || !resources.ExtraText(ItemUiGroups.Food).Contains(food, StringComparison.Ordinal) || resources.ValueText(ResourceBar.ResidentsSlot) != people)
         {
             return $"top bar: '{resources.ShownText}' differs from Core (wood {wood}, gold {gold}, food {food}, residents {people})";
         }

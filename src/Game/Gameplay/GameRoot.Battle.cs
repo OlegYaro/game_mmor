@@ -337,16 +337,11 @@ public partial class GameRoot
     {
         List<Node> nodes =
         [
-            GetNode("Ui/Root/ResidentsWindow"), GetNode("Ui/Root/StorageWindow"), GetNode("Ui/Root/FactionsWindow"), GetNode("Ui/Root/TradeWindow"),
-            GetNode("Ui/Root/HeroWindow"), GetNode("Ui/Root/ProductionWindow"), GetNode("Ui/Root/BuildMenu"), GetNode("Ui/Root/InspectorPanel"), BuildMode,
+            GetNode("Ui/Root/ResidentsWindow"), GetNode("Ui/Root/StorageWindow"),
+            GetNode("Ui/Root/HeroWindow"), GetNode("Ui/Root/AssignmentsPanel"), GetNode("Ui/Root/BuildMenu"), GetNode("Ui/Root/InspectorPanel"), BuildMode,
         ];
-        if (Director?.Book is { } book)
-        {
-            nodes.Add(book);
-        }
-
         // Wave 3b: the city's squad badges and selection line give way to the battle's strip and squad panel; «Войско» is the city's window.
-        foreach (Node? node in new Node?[] { _outpostFull, _playerInput, _residentPicker, _selectionBar, _squadStrip, _army })
+        foreach (Node? node in new Node?[] { _outpostFull, _playerInput, _residentPicker, _selectionBar, _squadStrip, _army, _factions, _hubKeys })
         {
             if (node is not null)
             {

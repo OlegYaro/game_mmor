@@ -165,6 +165,38 @@ public partial class SimulationHost : Node
             return "ui.toast.start_failed";
         }
 
+        return Start(simulation, options, party);
+    }
+
+    /// <summary>
+    /// Makes the world of a new game on a worker thread (UI v2 wave 7: the loading screen stays alive meanwhile). Core is plain C# and
+    /// the new simulation is touched by nothing else until <see cref="Start"/> adopts it on the main thread. Returns the simulation, or
+    /// null and the localization key of the problem.
+    /// </summary>
+    public Task<(CoreSimulation? Simulation, string? Error)> CreateAsync(NewGameOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ContentCatalog content = Content;
+        SimLog log = Log;
+        return Task.Run<(CoreSimulation?, string?)>(() =>
+        {
+            try
+            {
+                return (CoreSimulation.CreateNewGame(content, options, log), null);
+            }
+            catch (ArgumentException ex)
+            {
+                GD.PushWarning($"Cannot start a new game: {ex.Message}");
+                return (null, "ui.toast.start_failed");
+            }
+        });
+    }
+
+    /// <summary>Runs a new game made by <see cref="CreateAsync"/> with the party's choice. Returns null on success or a localization key.</summary>
+    public string? Start(CoreSimulation simulation, NewGameOptions options, PartyChoice? party)
+    {
+        ArgumentNullException.ThrowIfNull(simulation);
+        ArgumentNullException.ThrowIfNull(options);
         Replace(simulation);
         if (party is not null)
         {
@@ -184,9 +216,21 @@ public partial class SimulationHost : Node
     }
 
     /// <summary>Loads the game of a slot. Returns null on success or a localization key of the problem.</summary>
-    public string? LoadSlot(SaveSlotId id)
+    public string? LoadSlot(SaveSlotId id) => Adopt(id, Slots.Load(id, Content, Log)); // never throws: SaveGame.Read has one barrier for any failure
+
+    /// <summary>Reads a slot on a worker thread (UI v2 wave 7, the loading screen); <see cref="Adopt(SaveSlotId, SaveLoadResult)"/> runs it.</summary>
+    public Task<SaveLoadResult> ReadSlotAsync(SaveSlotId id)
     {
-        SaveLoadResult result = Slots.Load(id, Content, Log); // never throws: SaveGame.Read has one barrier for any failure
+        SaveSlots slots = Slots;
+        ContentCatalog content = Content;
+        SimLog log = Log;
+        return Task.Run(() => slots.Load(id, content, log));
+    }
+
+    /// <summary>Runs the game read from slot <paramref name="id"/>. Returns null on success or a localization key of the problem.</summary>
+    public string? Adopt(SaveSlotId id, SaveLoadResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
         if (result.Simulation is null)
         {
             GD.PushWarning($"Cannot load {id}: {result.Error?.Kind}{(result.Error?.Unexpected == true ? " (unexpected)" : string.Empty)}: {result.Error?.Message}");

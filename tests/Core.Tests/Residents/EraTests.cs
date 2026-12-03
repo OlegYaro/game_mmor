@@ -169,12 +169,11 @@ public sealed class EraTests
         Assert.Equal("village", Construction.CurrentEra(sim).Id); // the town hall I still caps the era
         Assert.Equal(BuildResult.RequirementNotMet, Construction.CheckUpgrade(sim, storage));
 
-        // Wave 5a (К32): the town also needs the chief's fame, level 4.
+        // Step 1 of the concept rework (Р4, A1-12): no fame gate — a chief below level 4 (the gate of wave 5a) upgrades the town
+        // hall once the boards, blocks and gold are there.
         BuildingLevelDef second = sim.Content.Get<BuildingDef>(Id(sim, "town_hall")).Levels[1];
-        Assert.Equal(new RequirementDef("hero_level", "hero", 4), Construction.FirstUnmetRequirement(sim, second));
-        Assert.Equal(BuildResult.RequirementNotMet, Construction.CheckUpgrade(sim, hall));
-        GrantHeroLevelOf(sim, second);
-        Assert.Equal(4, Core.Heroes.ChiefRules.Level(sim));
+        Assert.Null(Construction.FirstUnmetRequirement(sim, second));
+        Assert.True(Core.Heroes.ChiefRules.Level(sim) < 4);
         Assert.Equal(BuildResult.NotEnoughMaterials, Construction.CheckUpgrade(sim, hall));
         Give(sim, "lumber", 60); // wave 3 (К14): 60 boards
         Give(sim, "stone_block", 20);
@@ -211,7 +210,6 @@ public sealed class EraTests
 
         // A campfire under construction is not replaced.
         GiveCost(sim, "town_hall", 1);
-        GrantHeroLevelOf(sim, sim.Content.Get<BuildingDef>(Id(sim, "town_hall")).Levels[0]); // wave 5a: the fame gate of the village
         Assert.Equal(EntityId.None, Construction.ReplacedCenter(sim, sim.Content.Get<BuildingDef>(Id(sim, "town_hall"))));
         Assert.Equal(BuildResult.CenterExists, Construction.CheckPlacement(sim, "town_hall", fx + 4, fy, 0).Reason);
         StepUntilActive(sim, campfire);

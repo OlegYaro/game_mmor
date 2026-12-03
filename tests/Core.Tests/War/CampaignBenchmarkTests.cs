@@ -8,10 +8,11 @@ namespace Core.Tests.War;
 
 /// <summary>
 /// М13 of 06_siege_research §7.3 for the campaign (wave 5b-2, ADR 0029; NFR-02): a campaign of the most fighters
-/// (<see cref="Content.FactionBalanceDef.PlayerRaidFighters"/>, 40: 30 guards and 10 archers) storming a war camp with a full garrison keeps
+/// (<see cref="Content.FactionBalanceDef.PlayerRaidFighters"/>, 64: 48 guards and 16 archers, in the last era) storming a war camp with a full garrison keeps
 /// the tick's 99th percentile within <see cref="DesignAuditThresholds.CampaignTickP99Milliseconds"/> in Release (Debug only gets a sanity
-/// bound). Excluded with <c>--filter "Category!=Benchmark"</c>.
+/// bound). Excluded with <c>--filter "Category!=Benchmark"</c>. Runs alone, after the parallel tests (<see cref="TickBudgetBenchmarkGroup"/>).
 /// </summary>
+[Collection(TickBudgetBenchmarkGroup.Name)]
 public sealed class CampaignBenchmarkTests(ITestOutputHelper output)
 {
     private const int Ticks = 1500;
@@ -30,6 +31,11 @@ public sealed class CampaignBenchmarkTests(ITestOutputHelper output)
         int fighters = Sim.SimTestData.Real.Factions.PlayerRaidFighters;
         (Simulation sim, _, SettlementRecord camp, List<Core.Entities.EntityId> soldiers) = CampaignTestWorld.NewGame(guards: fighters * 3 / 4, archers: fighters / 4, food: 600);
         GameWorld world = sim.World!;
+        // Iteration 2 (Б18, 3b-2): the campaign's ceiling grows with the era (playerRaidFightersByEra); the last era lifts it to the
+        // data's playerRaidFighters, the biggest campaign this budget is for.
+        Assert.True(sim.Content.TryGetId(sim.Content.Eras.OrderBy(e => e.Order).Last().Id, out Core.Content.DefId lastEra));
+        world.ReachedEra = lastEra;
+        Assert.Equal(fighters, CampaignRules.FighterCap(sim));
         int index = world.Factions.SettlementsList.FindIndex(s => s.Id == camp.Id);
         RaceLevel(sim, index);
         CombatTestWorld.StockArrows(sim, 200);

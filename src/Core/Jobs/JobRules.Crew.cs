@@ -114,6 +114,77 @@ internal static partial class JobRules
         TakeIntoCrew(sim, world, entity, building, def, kind, worker, AssignWorkerCommand.KindName);
     }
 
+    /// <summary>
+    /// Step 1 of the concept rework (A1-05, CUT-03, UX-11): every tick, before anyone thinks, each finished workshop of the player
+    /// that would work but has nobody (its status is <see cref="BuildingStatusKind.NoWorkers"/>: an order or a keep it has not
+    /// reached, its product below the stock limit, its inputs at hand) and still asks for cycles takes the free laborer "+" would
+    /// take, in entity order: it becomes a craftsman of the workshop's crew (<see cref="ProfessionChange.Staffed"/>). Nothing
+    /// happens while "+" would take a free craftsman (one in no crew already walks to any workshop with work) or the workshop
+    /// needs a specialist, and a laborer is taken only while at least <see cref="LaborBalanceDef.WorkshopMinLaborers"/> free
+    /// laborers stay, so the construction sites keep their hands; -1 turns it off. The craftsman stays at its workshop (MVP: a
+    /// craftsman works only in workshops); "−" or the picker change it as before.
+    /// </summary>
+    private static void StaffWorkshops(Simulation sim, GameWorld world)
+    {
+        int floor = sim.Content.Labor.WorkshopMinLaborers;
+        if (floor < 0 || world.Workshops.Count == 0)
+        {
+            return;
+        }
+
+        int free = Residents.Wants.FreeLaborers(sim, world);
+        foreach (EntityId entity in world.Workshops.Entities.ToArray())
+        {
+            if (free <= floor)
+            {
+                return;
+            }
+
+            if (world.Crews.Has(entity) || !world.Buildings.TryGet(entity, out Building building) || building.Settlement != Building.PlayerSettlement
+                || building.State != BuildingState.Active || !WorkCrews.TryGetWork(sim.Content, building, out JobKind kind, out int slots) || slots < 1
+                || kind != JobKind.Craft || BuildingStatuses.Of(sim, entity).Kind != BuildingStatusKind.NoWorkers)
+            {
+                continue;
+            }
+
+            Economy.Workshop shop = world.Workshops.Get(entity);
+            if (sim.Content.Get(shop.Recipe) is not RecipeDef recipe || Economy.WorkshopKeepState.CyclesWanted(sim, shop, recipe) <= 0)
+            {
+                continue;
+            }
+
+            // A recipe's specialist is never made of a laborer; a free resident of the workshop's own trade (a craftsman in no
+            // crew) already walks to any workshop with work, so a laborer is taken only when "+" would take one.
+            BuildingDef def = Construction.DefOf(sim.Content, building);
+            if (WorkCrews.SpecialistOf(sim.Content, def) != default || !WorkCrews.TryGetProfessionFor(sim.Content, kind, out DefId profession))
+            {
+                continue;
+            }
+
+            EntityId worker = PickWorker(sim, world, building, def, kind, default);
+            if (worker == EntityId.None || !Residents.Wants.IsLaborer(sim.Content, world.Residents.Get(worker).Profession))
+            {
+                continue;
+            }
+
+            free--;
+            ChangeTrade(sim, world, worker, sim.Content.Get<ProfessionDef>(profession), ProfessionChange.Staffed);
+            Residents.Wants.FollowHand(sim, world, Residents.Wants.LaborerId(sim.Content), profession);
+
+            // As "+" does, without the command's building event (nobody pressed anything): the work's priority if it was 0, the
+            // crew, other work left.
+            ref Resident staffed = ref world.Residents.Get(worker);
+            if (staffed.Priorities.Get(kind) == 0)
+            {
+                staffed = staffed with { Priorities = staffed.Priorities.With(kind, WorkPriorities.ProfessionDefault) };
+            }
+
+            SetCrew(world, entity, [worker]);
+            Redirect(sim, world, worker, entity);
+            Log(sim, LogLevel.Info, $"{worker} works at {def.Id} ({entity}) by itself: the workshop had nobody");
+        }
+    }
+
     // "−" took `worker` off a workplace's crew (wave 1b): a trade's resident goes back to the laborers and the trade's want
     // follows; a specialist keeps its profession.
     private static void Release(Simulation sim, GameWorld world, EntityId worker)

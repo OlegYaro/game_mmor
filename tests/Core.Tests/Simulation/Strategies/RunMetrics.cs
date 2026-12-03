@@ -271,6 +271,12 @@ internal sealed class RunMetrics
             Reach("stronghold_taken");
         }
 
+        // Concept rework 1b: «scout_camp» is a plan now, done by its own condition whether or not the ribbon showed it.
+        if (_board.IsDone("scout_camp"))
+        {
+            Reach("camp_scouted");
+        }
+
         _shortGoal = _board.ShortGoal?.Def.Id ?? "-";
         _mediumGoal = _board.MediumGoal?.Def.Id ?? "-";
         _shortEmpty += _board.ShortGoal is null ? 1 : 0;

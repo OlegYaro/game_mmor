@@ -1,0 +1,194 @@
+using Core.Content;
+using Core.Sim;
+using Game.Ui.Card;
+using Game.Ui.Kit;
+using Godot;
+
+namespace Game.Ui;
+
+/// <summary>
+/// The plate at the cursor while a building's ghost stands on the map (UI v2 wave 6, CONTROLS §4.5 A, mockup 03_build): the building's
+/// icon and name with its price as chips (what the stores hold against the price: the warm tick or the red hatching), under them why Core
+/// refuses the spot in red («Нельзя: место занято») or what a click does, and the keys of the mode («R повернуть», «Shift ещё одну»,
+/// «ПКМ отмена»). It never takes the mouse; the build mode fills and moves it every time the ghost moves.
+/// </summary>
+public partial class GhostPlate : PanelContainer
+{
+    private TextureRect _icon = null!;
+    private Label _name = null!;
+    private HBoxContainer _costs = null!;
+    private TextureRect _mark = null!;
+    private Label _line = null!;
+    private HBoxContainer _keys = null!;
+    private string _keysShown = string.Empty;
+
+    /// <summary>The line under the name as shown (the reason or the hint).</summary>
+    public string LineText => _line.Text;
+
+    /// <summary>True while the line is a refusal.</summary>
+    public bool Refused { get; private set; }
+
+    /// <summary>The keys shown («R|Shift|ПКМ»).</summary>
+    public string KeysText => _keysShown;
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        ThemeTypeVariation = UiTheme.AlertPanel;
+        Visible = false;
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
+        AddChild(column);
+        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _icon = new TextureRect
+        {
+            MouseFilter = MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = TextureFilterEnum.Nearest,
+            CustomMinimumSize = new Vector2(Tok.IconM, Tok.IconM),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        _name = UiTheme.Label(string.Empty, UiTheme.Strong);
+        _name.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _costs = new HBoxContainer { Name = "Costs", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+        head.AddChild(_icon);
+        head.AddChild(_name);
+        head.AddChild(_costs);
+        column.AddChild(head);
+        var reason = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _mark = new TextureRect
+        {
+            MouseFilter = MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = TextureFilterEnum.Nearest,
+            CustomMinimumSize = new Vector2(Tok.IconS, Tok.IconS),
+            SizeFlagsVertical = SizeFlags.ShrinkBegin,
+        };
+        _line = UiTheme.Label(string.Empty);
+        _line.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _line.CustomMinimumSize = new Vector2(Tok.TooltipWidth - Tok.IconXl, 0);
+        reason.AddChild(_mark);
+        reason.AddChild(_line);
+        column.AddChild(reason);
+        _keys = new HBoxContainer { Name = "Keys", MouseFilter = MouseFilterEnum.Ignore };
+        column.AddChild(_keys);
+    }
+
+    /// <summary>
+    /// Shows the plate of <paramref name="def"/> (or a building moved, <paramref name="moving"/>): <paramref name="line"/> under the name,
+    /// red when <paramref name="refused"/>; the keys of the mode; the price is left out for a move.
+    /// </summary>
+    public void ShowFor(Simulation sim, BuildingDef def, string line, bool refused, bool moving, bool dragging)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(def);
+        _icon.Texture = WorkshopUi.BuildingIcon(def.Id);
+        _name.Text = Tr(BuildingText.NameKey(def.Id));
+        ShowCosts(sim, moving ? [] : def.Levels[0].Cost);
+        Refused = refused;
+        _line.Text = line;
+        _line.ThemeTypeVariation = refused ? UiTheme.BadText : UiTheme.Muted;
+        _mark.Texture = BuildIcons.State(refused ? "alert" : "check");
+        ShowKeys(def.Rotatable, moving, dragging);
+        Visible = true;
+        ResetSize();
+    }
+
+    /// <summary>Puts the plate right of and below the viewport point <paramref name="pointer"/>, turned back inside the canvas.</summary>
+    public void Follow(Vector2 pointer)
+    {
+        if (GetParent() is not Control parent)
+        {
+            return;
+        }
+
+        Vector2 local = parent.GetGlobalTransformWithCanvas().AffineInverse() * pointer;
+        Vector2 size = GetCombinedMinimumSize();
+        Vector2 area = parent.Size;
+        float x = local.X + Tok.SpaceXl;
+        float y = local.Y + Tok.SpaceXl;
+        if (x + size.X > area.X - Tok.SpaceS)
+        {
+            x = local.X - size.X - Tok.SpaceM;
+        }
+
+        if (y + size.Y > area.Y - Tok.SpaceS)
+        {
+            y = local.Y - size.Y - Tok.SpaceM;
+        }
+
+        Position = new Vector2(MathF.Round(Math.Max(Tok.SpaceS, x)), MathF.Round(Math.Max(Tok.SpaceS, y)));
+    }
+
+    // The price as the card's chips: the item's icon and the number, the tick when the stores hold it, the hatching and «−7» when not.
+    private void ShowCosts(Simulation sim, IReadOnlyList<ItemAmountDef> cost)
+    {
+        while (_costs.GetChildCount() > cost.Count)
+        {
+            Node last = _costs.GetChild(_costs.GetChildCount() - 1);
+            _costs.RemoveChild(last);
+            last.QueueFree();
+        }
+
+        for (int i = 0; i < cost.Count; i++)
+        {
+            if (i >= _costs.GetChildCount())
+            {
+                _costs.AddChild(new CostChip());
+            }
+
+            ItemAmountDef part = cost[i];
+            long have = sim.Content.TryGetId(part.Item, out DefId item) ? Core.Buildings.Construction.CountAvailable(sim, item) : 0;
+            ((CostChip)_costs.GetChild(i)).Set(part.Item, BuildIcons.Item(sim.Content, part.Item), part.Count, have, string.Empty);
+        }
+    }
+
+    // «R повернуть · Shift ещё одну · ПКМ отмена» (a drag: «Отпустить: построить»).
+    private void ShowKeys(bool rotatable, bool moving, bool dragging)
+    {
+        var keys = new List<(string Key, string Word)>();
+        if (dragging)
+        {
+            keys.Add((Tr("ui.build.keys.lmb"), "ui.build.keys.release"));
+        }
+        else
+        {
+            if (rotatable)
+            {
+                keys.Add(("R", "ui.build.keys.rotate"));
+            }
+
+            if (!moving)
+            {
+                keys.Add(("Shift", "ui.build.keys.one_more"));
+            }
+        }
+
+        keys.Add((Tr("ui.build.keys.rmb"), "ui.build.keys.cancel"));
+        string shown = string.Join('|', keys.Select(k => k.Key + k.Word)) + TranslationServer.GetLocale();
+        if (shown == _keysShown)
+        {
+            return;
+        }
+
+        _keysShown = shown;
+        foreach (Node child in _keys.GetChildren())
+        {
+            _keys.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        foreach ((string key, string word) in keys)
+        {
+            var cap = new KeyCap("GhostKey", key) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            _keys.AddChild(cap);
+            Label label = UiTheme.Label(word, UiTheme.Muted);
+            label.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            _keys.AddChild(label);
+        }
+    }
+}

@@ -113,7 +113,7 @@ public static class CinemaSmoke
         owner.AddChild(settings);
         try
         {
-            return settings.CinemaSelector.ItemCount == SettingsPanel.CinemaKeys.Length ? null : "cinema: the settings page has no cinema choice";
+            return settings.CinemaSelector.Count == SettingsPanel.CinemaKeys.Length ? null : "cinema: the settings page has no cinema choice";
         }
         finally
         {

@@ -47,7 +47,11 @@ public partial class GameRoot : Node
     private CommandOverlay? _commandOverlay;
     private SquadStrip? _squadStrip;
     private TravelScreen? _travelScreen;
-    private ArmyWindow? _army;
+    private ArmyPane? _army;
+    private FactionsPane? _factions;
+    private HubKeys? _hubKeys;
+    private Ui.Assignments.AssignmentsPanel? _assignments;
+    private ResidentPlates? _plates;
     private CampaignNews? _campaignNews;
     private InputMode _modeBeforeMap = InputMode.Hero;
     private FootprintOverlay? _overlay;
@@ -125,8 +129,20 @@ public partial class GameRoot : Node
     /// <summary>The screen "В пути" (M5 slice C5); null before <see cref="_Ready"/>.</summary>
     public TravelScreen? TravelScreen => _travelScreen;
 
-    /// <summary>The window «Войско» (iteration 2, Б9, key V); null before <see cref="_Ready"/>.</summary>
-    public ArmyWindow? Army => _army;
+    /// <summary>The army of the hub «Мир и войско» (iteration 2, Б9, key V; UI v2 wave 5); null before <see cref="_Ready"/>.</summary>
+    public ArmyPane? Army => _army;
+
+    /// <summary>The embassies of the hub «Мир и войско» (key O; UI v2 wave 5); null before <see cref="_Ready"/>.</summary>
+    public FactionsPane? Factions => _factions;
+
+    /// <summary>The keys of the hub pages that are no windows of their own (H, T, O, V; UI v2 wave 5); null before <see cref="_Ready"/>.</summary>
+    public HubKeys? HubKeys => _hubKeys;
+
+    /// <summary>«Назначения» (UI v2 wave 4, key J); null before <see cref="_Ready"/>.</summary>
+    public Ui.Assignments.AssignmentsPanel? Assignments => _assignments;
+
+    /// <summary>The plates of the residents on the map (UI v2 wave 4); null before <see cref="_Ready"/>.</summary>
+    public ResidentPlates? Plates => _plates;
 
     /// <summary>The toasts of the player's campaign (iteration 2, wave 3b: once the panel «Свой набег»'s); null before <see cref="_Ready"/>.</summary>
     public CampaignNews? CampaignNews => _campaignNews;
@@ -142,11 +158,8 @@ public partial class GameRoot : Node
             return null;
         }
 
-        if (!_minimapView.IsExpanded)
-        {
-            _minimapView.ToggleExpanded();
-        }
-
+        // UI v2 wave 5: the hub «Мир и войско» on its map, the camp's dossier at the right.
+        _minimapView.OpenHub(World.MapWindow.MapTab);
         if (_minimapView.Window is not { } map)
         {
             return null;
@@ -288,10 +301,31 @@ public partial class GameRoot : Node
         _travelScreen = new TravelScreen { Name = "TravelScreen" };
         ui.AddChild(_travelScreen);
         _travelScreen.ShownChanged += OnTravelShown;
-        // Iteration 2 (Б9, wave 3b): the window «Войско» (key V) and the campaign's toasts, in place of the panel «Свой набег».
-        _army = new ArmyWindow { Name = ArmyWindow.NodeName };
-        ui.AddChild(_army);
-        ui.MoveChild(_army, GetNode<Control>("Ui/Root/HeroWindow").GetIndex() + 1);
+        // UI v2 wave 5: the army (V) and the embassies (O) are panes of the hub «Мир и войско»; they wait in a hidden parking while the hub
+        // is closed and the hub's window adopts them while it is open. The keys of the pages without a window of their own (H, T, O, V).
+        var parking = new Control { Name = "WorldHubParking", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        ui.AddChild(parking);
+        _army = new ArmyPane { Name = ArmyPane.NodeName };
+        parking.AddChild(_army);
+        parking.AddChild(_army.Squads);
+        _factions = new FactionsPane { Name = FactionsPane.NodeName };
+        parking.AddChild(_factions);
+        if (_minimapView is not null)
+        {
+            _minimapView.Parts = new World.WorldHubParts(parking, _army, _factions);
+        }
+
+        _hubKeys = new HubKeys { Name = "HubKeys" };
+        ui.AddChild(_hubKeys);
+
+        // UI v2 wave 4: «Назначения» (J) slides up from the bottom; it replaced the worker and recruit pickers and «Производство».
+        _assignments = new Ui.Assignments.AssignmentsPanel { Name = Ui.Assignments.AssignmentsPanel.NodeName };
+        ui.AddChild(_assignments);
+        ui.MoveChild(_assignments, GetNode<Control>("Ui/Root/HeroWindow").GetIndex() + 1);
+
+        // UI v2 wave 4: the plates under the residents and over them on the map (the unscaled screen root, like the order markers).
+        _plates = new ResidentPlates { Name = ResidentPlates.NodeName };
+        screen.AddChild(_plates);
         _campaignNews = new CampaignNews { Name = CampaignNews.NodeName };
         AddChild(_campaignNews);
         _errorPanel = GetNode<Control>("Ui/Root/ErrorPanel");
@@ -304,6 +338,9 @@ public partial class GameRoot : Node
         ui.MoveChild(_outcome, GetNode<PauseMenu>("Ui/Root/PauseMenu").GetIndex());
         _outcome.LoadRequested += () => GetNode<PauseMenu>("Ui/Root/PauseMenu").OpenLoad();
         _outcome.MenuRequested += () => ExitToMenuRequested?.Invoke();
+
+        // UI v2 wave 6: the build ring, the ring of orders and the resident's mini-card (GameRoot.Rings.cs).
+        AddRings(ui);
 
         // Iteration 2 (Б22): the battle mode's HUD, intro and result card (GameRoot.Battle.cs).
         AddBattleUi(ui, GetNode<PauseMenu>("Ui/Root/PauseMenu"));
@@ -327,13 +364,76 @@ public partial class GameRoot : Node
             hours = (int)((partner.TicksLeft + ticksPerHour - 1) / ticksPerHour);
         }
 
-        GetNodeOrNull<Hud>("Ui/Root/Hud")?.Buttons.SetCaravanHere(partner is not null, hours);
+        Hud? hud = GetNodeOrNull<Hud>("Ui/Root/Hud");
+        if (hud is null)
+        {
+            return;
+        }
 
-        // Wave 5a: the chief's button names his level and glows while a talent waits.
+        hud.Dock.SetCaravanHere(partner is not null, hours);
+
+        // Wave 5a: the chief's hub names his level and carries a «!» while a talent waits.
         if (_host is { IsRunning: true } running && running.Simulation.World is not null)
         {
-            GetNodeOrNull<Hud>("Ui/Root/Hud")?.Buttons.SetChief(Core.Heroes.ChiefRules.Level(running.Simulation), Core.Heroes.ChiefRules.PendingChoices(running.Simulation) > 0);
+            hud.Dock.SetChief(Core.Heroes.ChiefRules.Level(running.Simulation), Core.Heroes.ChiefRules.PendingChoices(running.Simulation) > 0);
         }
+
+        FollowHud(hud);
+    }
+
+    // UI v2 wave 3: the task ribbon steps left of the open building card, the squads' banners stand over the selection's line,
+    // «Вести» and «Письма» count what came since the chronicle was last opened.
+    private void FollowHud(Hud hud)
+    {
+        var inspector = GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
+        float canvas = UiRoot.Size.X;
+        hud.TaskShift = inspector.Visible && inspector.Position.Y < Hud.SatelliteTop + Tok.IconXl
+            ? Math.Max(0, canvas - inspector.Position.X - Tok.SpaceL + Tok.SpaceM)
+            : 0;
+
+        // UI v2 wave 6: the resident's mini-card stands where the building card does; in a battle or on the world map it goes away.
+        if (_residentCard is { Visible: true } card)
+        {
+            if (InputState.BattleActive || InputState.WorldMapActive)
+            {
+                ResidentSelection.Clear();
+            }
+            else
+            {
+                hud.TaskShift = Math.Max(hud.TaskShift, canvas - card.Position.X - Tok.SpaceL + Tok.SpaceM);
+            }
+        }
+        if (_squadStrip is not null)
+        {
+            float lift = _selectionBar is { Visible: true } bar ? bar.Size.Y + Tok.SpaceXs : 0;
+            _squadStrip.Lift = lift;
+        }
+
+        if (GetNodeOrNull<ToastHost>("../Overlay/Root/Toasts") is { } toasts)
+        {
+            hud.Bar.News.Count = toasts.Unread;
+        }
+
+        hud.Bar.Letters.Count = Director is { } director ? Math.Max(0, director.LettersShown - _lettersSeen) : 0;
+
+        // UI v2 wave 5: a hub window stands over the task ribbon's corner; the ribbon steps away while one is open («Назначения» is no hub).
+        bool hub = hud.Router.OpenPage is { } page && page.Id != AssignPage;
+        hud.TaskColumn.Visible = !hud.InBattle && !hub;
+        if (hud.Router.Page(ChroniclePage)?.IsOpen() == true)
+        {
+            MarkChronicleRead();
+        }
+    }
+
+    private const string ChroniclePage = "chronicle";
+
+    // Letters counted as read when the chronicle was last opened (Director.LettersShown then).
+    private int _lettersSeen;
+
+    private void MarkChronicleRead()
+    {
+        _lettersSeen = Director?.LettersShown ?? 0;
+        GetNodeOrNull<ToastHost>("../Overlay/Root/Toasts")?.MarkRead();
     }
 
     public override void _ExitTree()
@@ -342,6 +442,11 @@ public partial class GameRoot : Node
         {
             _host.SimulationChanged -= OnSimulationChanged;
         }
+
+        UnwireRings();
+
+        // The price lit in the top bar is static and its owner (the build ghost, the shelf) goes with this scene.
+        CostHighlight.Reset();
 
         // The shared look materials of the creatures (ADR 0018) go with the world they were drawn in.
         CreatureLook.Release();
@@ -465,6 +570,12 @@ public partial class GameRoot : Node
         AddChild(Director);
         _outpostFull?.Bind(host);
         _raidPanel?.Bind(host);
+        if (_raidPanel is not null)
+        {
+            // UI v2 wave 3: «Взглянуть» on the urgent banner shows where the announced raid enters.
+            _raidPanel.LookRequested += CenterCamera;
+        }
+
         _outcome?.Bind(host);
         _campaignNews?.Bind(host);
         if (_commandMode is not null)
@@ -477,6 +588,7 @@ public partial class GameRoot : Node
 
         WireBuildingUi();
         WireWindows(host);
+        WireRings(host, GetNode<BuildMenu>("Ui/Root/BuildMenu"));
         DevConsolePanel console = GetNode<DevConsolePanel>("Ui/Root/DevConsolePanel");
         console.Bind(host);
         console.CameraRequested += (x, y) => CenterCamera(x, y);
@@ -511,9 +623,15 @@ public partial class GameRoot : Node
         };
         menu.CancelRequested += BuildMode.Cancel;
         inspector.MoveRequested += entity => BuildMode.BeginMove(entity);
+
+        // UI v2 wave 4: the card's remedies — «Назначения» on the building, the maker of a missing input, the storage window.
+        inspector.AssignmentsRequested += entity => _assignments?.Focus(entity);
+        inspector.SelectRequested += Selection.Select;
+        inspector.StorageRequested += () => GetNode<StorageWindow>("Ui/Root/StorageWindow").Open();
         BuildMode.Refused += key => _host?.ShowToast(key);
         inspector.CloseRequested += Selection.Clear;
-        BuildMode.ToggleRequested += menu.ToggleVisible;
+        // UI v2 wave 6: B opens the build menu of the settings — the shelf, or the ring around the cursor.
+        BuildMode.ToggleRequested += () => ToggleBuildMenu(GetViewport().GetMousePosition());
         menu.BuildingHovered += id =>
         {
             _hoveredBuilding = id;
@@ -554,62 +672,68 @@ public partial class GameRoot : Node
         };
     }
 
-    // The window buttons, the resource slots and the four information windows (residents, storage, factions, trade): one window
-    // open at a time.
+    // The dock's hubs, the resource slots and the hubs' windows: the router knows which window belongs to which hub and keeps one
+    // big window open at a time (UI v2 wave 3: it replaces the six hand-written exclusion lists).
     private void WireWindows(SimulationHost host)
     {
         var residents = GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
         var storage = GetNode<StorageWindow>("Ui/Root/StorageWindow");
-        var factions = GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
-        var trade = GetNode<TradeWindow>("Ui/Root/TradeWindow");
         var hero = GetNode<HeroWindow>("Ui/Root/HeroWindow");
-        var production = GetNode<ProductionWindow>("Ui/Root/ProductionWindow"); // iteration 2 (В5): «Производство», key P
-        WindowButtons buttons = Hud.Buttons;
         ResourceBar resources = Hud.Resources;
         residents.Bind(host);
-        // A resident selected on the map opens the window on its row; clearing the selection leaves the window as it is.
-        ResidentSelection.ResidentSelected += resident =>
-        {
-            if (resident != Core.Entities.EntityId.None)
-            {
-                residents.Focus(resident);
-            }
-        };
+
+        // UI v2 wave 4 (CONTROLS §4.3): a resident has no window of its own any more — the map's plate shows what it does, health and
+        // fighting; its red dot leads to the card of its workplace (the plates pick it).
         storage.Bind(host);
-        factions.Bind(host);
-        trade.Bind(host);
         hero.Bind(host);
-        production.Bind(host);
-        buttons.HeroRequested += hero.Toggle;
-        buttons.ResidentsRequested += residents.Toggle;
-        buttons.StorageRequested += storage.Toggle;
-        buttons.FactionsRequested += factions.Toggle;
-        buttons.TradeRequested += trade.Toggle;
-        // Wave 1a (ONB-007): the factions window's actions for a friendly faction open the trade window on goods or specialists.
-        factions.TradeRequested += specialists =>
+        Ui.Assignments.AssignmentsPanel assignments = _assignments!;
+        assignments.Bind(host);
+        assignments.PlaceFocused += NudgeCamera;
+        assignments.BuildingRequested += Selection.Select;
+        if (_plates is not null && _residents is not null && _worldView is not null)
         {
-            trade.Open();
-            trade.ShowTab(specialists);
+            _plates.Bind(host, _worldView, _residents, ResidentSelection);
+            _plates.HiddenWhen = () => InputState.BattleActive || InputState.WorldMapActive || (_host?.IsTravelling ?? false);
+            _plates.BuildingRequested += Selection.Select;
+            _plates.AssignmentsRequested += () => assignments.Focus(Core.Entities.EntityId.None);
+        }
+        // UI v2 wave 5: the hubs lead into «Назначения» — the head of «Люди», the caravan's masters, «Набрать отряд».
+        residents.AssignmentsRequested += () => assignments.Focus(Core.Entities.EntityId.None);
+        assignments.PeopleRequested += residents.Open;
+        storage.MastersRequested += () =>
+        {
+            assignments.Focus(Core.Entities.EntityId.None);
+            assignments.CaravanButton.EmitSignal(BaseButton.SignalName.Pressed);
         };
-        // Wave 6: «Показать на карте» of a neighbour's lair order centres the camera on the lair.
-        factions.ShowOnMapRequested += CenterCamera;
-        buttons.BuildRequested += GetNode<BuildMenu>("Ui/Root/BuildMenu").ToggleVisible;
-        buttons.MapRequested += () => _minimapView?.ToggleExpanded();
+        if (_factions is { } factions)
+        {
+            // Wave 1a (ONB-007): the embassies' actions for a friendly faction open «Склад и торговля» on its exchange or its masters.
+            factions.Bind(host);
+            factions.TradeRequested += specialists =>
+            {
+                storage.Open();
+                storage.ShowTab(specialists ? StorageWindow.MastersTab : StorageWindow.StockTab);
+            };
+
+            // Wave 6: «Показать на карте» of a neighbour's lair order centres the camera on the lair.
+            factions.ShowOnMapRequested += CenterCamera;
+        }
         // A click on a resource slot opens the storage window (the residents slot: the residents window), never closes it.
         resources.StorageRequested += storage.Open;
+        // A click on a group's chip (raised right after StorageRequested) lands the window on that group's items.
+        resources.GroupRequested += storage.OpenOn;
         resources.ResidentsRequested += residents.Open;
-        residents.Opened += () => { storage.Close(); factions.Close(); trade.Close(); hero.Close(); production.Close(); _army?.Close(); };
-        storage.Opened += () => { residents.Close(); factions.Close(); trade.Close(); hero.Close(); production.Close(); _army?.Close(); };
-        factions.Opened += () => { residents.Close(); storage.Close(); trade.Close(); hero.Close(); production.Close(); _army?.Close(); };
-        trade.Opened += () => { residents.Close(); storage.Close(); factions.Close(); hero.Close(); production.Close(); _army?.Close(); };
-        hero.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); production.Close(); _army?.Close(); };
-        production.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); hero.Close(); _army?.Close(); };
+        RouteHubs(host, residents, assignments, storage, hero);
         if (_army is { } army)
         {
             // Iteration 2 (Б9): «Войско» (V) — «Собрать войско» opens the map on the card of the camp, «К войску» the battle mode again.
             army.Bind(host);
-            army.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); hero.Close(); production.Close(); };
             army.MusterRequested += settlement => OpenTarget(settlement);
+            army.RecruitRequested += () =>
+            {
+                assignments.Focus(Core.Entities.EntityId.None);
+                assignments.ShowFilter(Ui.Assignments.AssignmentsPanel.FilterArmy);
+            };
             army.ResumeRequested += ResumeBattle;
             army.BattleDismissed = () => _dismissedTheatre != Core.Battle.BattleSetup.None && _host?.Simulation.World is { } w
                 && Core.Battle.BattleRules.AssaultTheatre(w) is { } assault && assault.Id == _dismissedTheatre;
@@ -792,6 +916,27 @@ public partial class GameRoot : Node
         else
         {
             _worldView.Camera.Recenter();
+        }
+    }
+
+    // UI v2 wave 4 (FINAL-SPEC §5.6): «Назначения» opened on a place that would sit under the panel: the camera moves the place up
+    // into the strip of the town left above the panel.
+    private void NudgeCamera(Core.Entities.EntityId building)
+    {
+        if (_worldView is null || _assignments is null || _host?.Simulation.World is not { } world || !world.Buildings.TryGet(building, out Core.Buildings.Building b))
+        {
+            return;
+        }
+
+        (int px, int py) = Core.Geometry.IsoProjection.TileCenter(b.X, b.Y);
+        WorldCamera camera = _worldView.Camera;
+        Vector2 screen = camera.WorldToScreen(new Vector2(px, py));
+        // The panel's top when it has slid in (it may still be sliding now), in the viewport's pixels.
+        float panelTop = GetViewport().GetVisibleRect().Size.Y - ((_assignments.CustomMinimumSize.Y + Tok.SpaceM) * UiRoot.Scale.Y);
+        float want = Math.Max(Tok.TopBarHeight * 3, panelTop - (Tok.IconXl * 2));
+        if (screen.Y > want)
+        {
+            camera.CenterOnWorld(camera.DrawnCenter + new Vector2(0, (screen.Y - want) / Math.Max(0.01f, camera.CurrentZoom)));
         }
     }
 

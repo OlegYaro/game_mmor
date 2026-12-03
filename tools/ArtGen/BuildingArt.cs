@@ -1453,23 +1453,68 @@ public static partial class BuildingArt
                     c.Set(p.X - 1, p.Y - 3, sprout.Shift(24));
                     c.Set(p.X + 1, p.Y - 3, sprout);
                 }
-                else
+                else if (u % 2 == i % 2 || h % 5 == 0)
                 {
-                    int tall = 7 + (int)(h % 2);
-                    Rgba stalk = Rgba.Hex(0xD9B94A).Shift((int)(h >> 4) % 9 - 4);
-                    c.FillRect(p.X, p.Y - tall + 2, 1, tall - 2, stalk.Scale(78));
-                    c.FillRect(p.X, p.Y - tall - 1, 2, 3, stalk);
-                    c.Set(p.X + 1, p.Y - tall - 1, stalk.Shift(26));
-                    c.Set(p.X - 1, p.Y - tall, stalk.Scale(85));
-                    if (h % 23 == 0)
-                    {
-                        c.Set(p.X + 1, p.Y - 4, Rgba.Hex(0xD7263D));
-                    }
+                    // The ripe vegetable patch (UI v2 wave 2): rows of cabbages, carrots and beets in the icon ramps.
+                    Vegetable(c, p, i % 3, h);
                 }
             }
         }
 
         return c;
+    }
+
+    // One ripe vegetable standing on soil point p: 0 cabbage, 1 carrot, 2 beet. Lit from the top left like the icons.
+    private static void Vegetable(Canvas c, Pt p, int kind, uint h)
+    {
+        int x = p.X, y = p.Y;
+        Rgba dirt = Rgba.Hex(0x4E3420);
+        c.FillRect(x - 2, y, 5, 1, dirt);
+        switch (kind)
+        {
+            case 0:
+                // Spread outer leaves, a pale round head, a highlight on its top left.
+                foreach ((int dx, int dy) in new[] { (-3, -1), (3, -1), (-2, -2), (2, -2) })
+                {
+                    c.Set(x + dx, y + dy, Ramps.LeafD[3]);
+                }
+
+                c.FillRect(x - 2, y - 1, 5, 1, Ramps.Cabb[1]);
+                c.FillRect(x - 1, y - 3, 3, 2, Ramps.Cabb[2]);
+                c.FillRect(x - 1, y - 4, 2, 1, Ramps.Cabb[3]);
+                c.Set(x - 1, y - 3, Ramps.Cabb[3]);
+                c.Set(x - 1, y - 4, Ramps.Cabb[4]);
+                c.Set(x + 1, y - 2, Ramps.Cabb[1]);
+                c.Set(x, y - 2, Ramps.Cabb[0]);
+                break;
+            case 1:
+                // Feathery tops and an orange shoulder showing above the soil.
+                int lean = (int)(h % 3) - 1;
+                c.Set(x + lean, y - 6, Ramps.Leaf[4]);
+                c.Set(x - 1, y - 5, Ramps.Leaf[3]);
+                c.Set(x + 1, y - 5, Ramps.Leaf[3]);
+                c.Set(x, y - 4, Ramps.Leaf[2]);
+                c.Set(x - 1, y - 3, Ramps.Leaf[2]);
+                c.Set(x + 1, y - 3, Ramps.Leaf[1]);
+                c.Set(x, y - 2, Ramps.LeafD[2]);
+                c.FillRect(x - 1, y - 1, 2, 1, Ramps.Carrot[3]);
+                c.Set(x + 1, y - 1, Ramps.Carrot[2]);
+                c.Set(x, y, Ramps.Carrot[1]);
+                break;
+            default:
+                // Dark leaves on red stems over a round red root.
+                c.Set(x - 2, y - 5, Ramps.Leaf[2]);
+                c.Set(x - 1, y - 5, Ramps.Leaf[3]);
+                c.Set(x + 1, y - 6, Ramps.LeafD[3]);
+                c.Set(x + 2, y - 5, Ramps.LeafD[2]);
+                c.Set(x - 1, y - 4, Ramps.Wine[3]);
+                c.Set(x + 1, y - 4, Ramps.Wine[2]);
+                c.Set(x, y - 3, Ramps.Wine[3]);
+                c.FillRect(x - 1, y - 2, 3, 2, Ramps.Wine[2]);
+                c.Set(x - 1, y - 2, Ramps.Wine[4]);
+                c.Set(x + 1, y - 1, Ramps.Wine[1]);
+                break;
+        }
     }
 
     // Ring of rounded stones with lit tops around an ash bed, crossed logs and a low ember glow (the animated flame

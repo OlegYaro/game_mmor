@@ -104,7 +104,7 @@ public static class BattleModeSmoke
 
         sim.Step(3);
         var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
-        var trade = root.GetNode<TradeWindow>("Ui/Root/TradeWindow");
+        TradePane trade = storage.Trade;
         storage.Open();
         root.UpdateBattleMode(0.016);
         if (root.InputState.Mode != InputMode.Hero || root.Hud.InBattle)
@@ -155,7 +155,7 @@ public static class BattleModeSmoke
 
     // The deployment: the mode, the hidden city, the intro, the HUD, the camera, the keys of the city off and the battle's on.
     private static string? Deploy(SimulationHost host, GameRoot root, CommandMode mode, World.WorldCamera camera, BattleHud hud, BattleIntro intro, StorageWindow storage,
-        TradeWindow trade, CoreSimulation sim, GameWorld world)
+        TradePane trade, CoreSimulation sim, GameWorld world)
     {
         root.UpdateBattleMode(0.016);
         if (!root.InputState.BattleActive || root.BattleTheatre is null || !root.Hud.InBattle)
@@ -239,7 +239,7 @@ public static class BattleModeSmoke
     }
 
     // The fight to its end, the card, «В город»: the city's mode, window, bar and camera at once; the city's keys work again.
-    private static string? Result(SimulationHost host, GameRoot root, BattleResultCard card, StorageWindow storage, TradeWindow trade, World.WorldCamera camera,
+    private static string? Result(SimulationHost host, GameRoot root, BattleResultCard card, StorageWindow storage, TradePane trade, World.WorldCamera camera,
         CoreSimulation sim, GameWorld world)
     {
         BattleTheatre theatre = root.BattleTheatre!;

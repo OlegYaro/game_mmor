@@ -36,7 +36,7 @@ public partial class UiShots
             await Seconds(1);
             _root.Director?.Letter.Close(); // the merchant's letter is shown by the wave 2 shots
             _root.Director?.Herald.Clear();
-            var trade = _root.GetNode<TradeWindow>("Ui/Root/TradeWindow");
+            TradePane trade = _root.GetNode<StorageWindow>("Ui/Root/StorageWindow").Trade;
             trade.Open();
             trade.Pick("wood");
             await Frames(4);
@@ -57,9 +57,10 @@ public partial class UiShots
             await Frames(4);
             await Shot("w5b_04_trade_to_the_norm");
 
-            trade.ShowTab(true);
+            _root.GetNode<StorageWindow>("Ui/Root/StorageWindow").ShowTab(StorageWindow.MastersTab);
             await Frames(4);
             await Shot("w5b_05_trade_specialists");
+            _root.GetNode<StorageWindow>("Ui/Root/StorageWindow").ShowTab(StorageWindow.StockTab);
             trade.Close();
 
             await FactionsCardsAsync(sim);
@@ -74,7 +75,7 @@ public partial class UiShots
     private async Task FactionsCardsAsync(CoreSimulation sim)
     {
         GameWorld world = sim.World!;
-        var factions = _root.GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
+        FactionsPane factions = _root.Factions!;
         FactionIds.TryOfRace(sim.Content, "orc", out byte orc);
         FactionIds.TryOfRace(sim.Content, "human", out byte human);
         factions.Open();

@@ -31,11 +31,10 @@ public partial class InspectorPanel
     {
         _siege = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false, ThemeTypeVariation = UiTheme.TightColumn };
         _siege.AddChild(new HSeparator());
-        _siege.AddChild(UiTheme.Label("ui.inspector.siege", UiTheme.Muted));
+        _siege.AddChild(UiTheme.Label("ui.inspector.siege", UiTheme.CapsLabel));
         _siegeInfo = Wrapped(small: true);
         _siege.AddChild(_siegeInfo);
         SiegeButton = WorkButton(string.Empty, () => _siegeAction?.Invoke(), 0);
-        SiegeButton.ThemeTypeVariation = UiTheme.AccentButton;
         _siege.AddChild(SiegeButton);
         _siegeMore = new VBoxContainer { Name = "MoreEngines", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         _siege.AddChild(_siegeMore);
@@ -97,7 +96,6 @@ public partial class InspectorPanel
             _siegeMore.AddChild(info);
             string unitId = engine.Unit;
             Button button = WorkButton(string.Empty, () => _host?.Send(new BuildEngineCommand(Selected, unitId)), 0);
-            button.ThemeTypeVariation = UiTheme.AccentButton;
             button.Text = BuildingText.Format(this, "ui.inspector.siege.build", name);
             button.Disabled = why is not null;
             _siegeMore.AddChild(button);

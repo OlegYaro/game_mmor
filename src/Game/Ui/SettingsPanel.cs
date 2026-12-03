@@ -1,5 +1,6 @@
 using System.Globalization;
 using Game.Cinema;
+using Game.Menu;
 using Game.Sim;
 using Game.Sound;
 using Game.Ui.Kit;
@@ -9,15 +10,18 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// Settings page on four tabs (iteration 2, В13): «Игра» (the effects quality, the colour preset of the world, the trackpad),
-/// «Интерфейс» (the scale, the cinema, the pause at a raid letter, instant text), «Звук» (the master volume and the volumes of
-/// music, ambience, effects and interface; ADR 0017) and «Язык». Everything is stored in <c>user://settings.cfg</c>, none of it
-/// in a save (the colour preset included). Raises <see cref="BackPressed"/>.
+/// The window «Настройки» (UI v2 wave 7, FINAL-SPEC §5.9 screen 13; iteration 2 В13) with tabs down its left side: «Игра» (the
+/// effects quality, the colour preset of the world), «Интерфейс» (the interface style and the build menu as cards with their
+/// pictures; the scale, the residents' plates for all, the cinema, the pause at a raid letter, instant text), «Звук» (the master volume
+/// and the buses; ADR 0017), «Язык», «Управление» (the trackpad, ADR 0031). Every choice applies at once and is stored in
+/// <c>user://settings.cfg</c>, none of it in a save; «Сбросить вкладку» gives the tab its defaults back. Raises
+/// <see cref="BackPressed"/>.
 /// </summary>
-public partial class SettingsPanel : VBoxContainer
+public partial class SettingsPanel : MenuWindow
 {
     private static readonly string[] _languageNames = ["Русский", "English"];
-    private static readonly string[] _tabKeys = ["ui.settings.tab.game", "ui.settings.tab.interface", "ui.settings.tab.sound", "ui.settings.tab.language"];
+    private static readonly string[] _tabKeys = ["ui.settings.tab.game", "ui.settings.tab.interface", "ui.settings.tab.sound", "ui.settings.tab.language", "ui.settings.tab.controls"];
+    private static readonly string[] _tabIcons = ["ui_gear", "win_build", "order_rally", "win_chronicle", "state_worker"];
 
     /// <summary>Translation keys of the effects choices, in the order of <see cref="EffectsQuality"/>.</summary>
     public static readonly string[] EffectsKeys = ["ui.settings.effects.low", "ui.settings.effects.medium", "ui.settings.effects.high"];
@@ -29,35 +33,121 @@ public partial class SettingsPanel : VBoxContainer
     public static readonly string[] BusVolumeKeys = ["ui.settings.volume.music", "ui.settings.volume.ambient", "ui.settings.volume.sfx", "ui.settings.volume.ui"];
 
     private readonly VBoxContainer[] _pages = new VBoxContainer[_tabKeys.Length];
+    private readonly MenuItemButton[] _tabs = new MenuItemButton[_tabKeys.Length];
     private readonly HSlider[] _busVolumes = new HSlider[BusVolumeKeys.Length];
-    private OptionButton _uiScale = null!;
-    private OptionButton _language = null!;
+    private readonly Label[] _busValues = new Label[BusVolumeKeys.Length];
+    private readonly List<ChoiceCard> _styleCards = [];
+    private readonly List<ChoiceCard> _buildCards = [];
+    private readonly int[] _scaleSteps;
+    private readonly ScrollContainer _pageScroll;
+    private Segmented _uiScale = null!;
+    private Segmented _language = null!;
     private HSlider _volume = null!;
-    private OptionButton _effects = null!;
-    private OptionButton _cinema = null!;
-    private CheckBox _raidPause = null!;
-    private CheckBox _instantText = null!;
-    private CheckBox _trackpadZoom = null!;
-    private KitTabBar _tabs = null!;
+    private Label _volumeValue = null!;
+    private Segmented _effects = null!;
+    private Segmented _cinema = null!;
+    private CheckButton _raidPause = null!;
+    private CheckButton _instantText = null!;
+    private CheckButton _trackpadZoom = null!;
+    private Segmented _uiStyle = null!;
+    private Segmented _buildMenu = null!;
+    private CheckButton _platesForAll = null!;
     private Segmented? _preset;
     private Label? _presetTip;
     private string[] _presetIds = [];
+    private int _tab;
     private bool _refreshing;
 
-    /// <summary>The effects quality selector (smoke tests).</summary>
-    public OptionButton EffectsSelector => _effects;
+    /// <summary>The window and its five tabs.</summary>
+    public SettingsPanel()
+        : base("SettingsWindow", Tok.Menu.SettingsWidth, Tok.Menu.SettingsHeight, "ui_gear", "ui.settings.title", "O", scroll: false)
+    {
+        _scaleSteps = [UiScaleMath.Auto, .. ThemeConfig.Shared.Scale.Percents];
+        CloseRequested += () => BackPressed?.Invoke();
+        var columns = new HBoxContainer { Name = "Columns", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill };
+        Body.AddChild(columns);
+        var nav = new VBoxContainer { Name = "Tabs", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(Tok.Menu.SettingsNav, 0) };
+        var group = new ButtonGroup { AllowUnpress = false };
+        _pageScroll = new ScrollContainer { Name = "Pages", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+        var pages = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        for (int i = 0; i < _tabKeys.Length; i++)
+        {
+            int index = i;
+            var tab = new MenuItemButton("SettingsTab" + i.ToString(CultureInfo.InvariantCulture), ButtonKind.Secondary, _tabKeys[i], _tabIcons[i])
+            {
+                ThemeTypeVariation = UiTheme.FlatButton,
+                ToggleMode = true,
+                ButtonGroup = group,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            };
+            tab.Pressed += () => ShowTab(index);
+            _tabs[i] = tab;
+            nav.AddChild(tab);
+            _pages[i] = new VBoxContainer { Name = "Page" + i.ToString(CultureInfo.InvariantCulture), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            pages.AddChild(_pages[i]);
+        }
 
-    /// <summary>The cinema level selector (smoke tests).</summary>
-    public OptionButton CinemaSelector => _cinema;
+        columns.AddChild(nav);
+        columns.AddChild(MenuKit.Gap(Tok.SpaceL, 0));
+        _pageScroll.AddChild(pages);
+        columns.AddChild(_pageScroll);
 
-    /// <summary>The «Масштаб интерфейса» selector (smoke tests); item ids are 0 «Авто» or the step in percent.</summary>
-    public OptionButton UiScaleSelector => _uiScale;
+        BuildGame(_pages[0]);
+        BuildInterface(_pages[1]);
+        BuildSound(_pages[2]);
+        BuildLanguage(_pages[3]);
+        BuildControls(_pages[4]);
 
-    /// <summary>The «Трекпад: прокрутка — зум» box (smoke tests).</summary>
-    public CheckBox TrackpadZoomBox => _trackpadZoom;
+        var reset = new MenuItemButton("SettingsReset", ButtonKind.Secondary, "ui.settings.reset_tab");
+        reset.Pressed += ResetTab;
+        Foot.AddChild(reset);
+        Foot.AddChild(MenuKit.Fill());
+        Label stored = UiTheme.Label("ui.settings.stored", UiTheme.Muted);
+        stored.VerticalAlignment = VerticalAlignment.Center;
+        Foot.AddChild(stored);
+        var done = new MenuItemButton("SettingsBack", ButtonKind.Primary, "ui.settings.done", key: "Esc");
+        done.Pressed += () => BackPressed?.Invoke();
+        Foot.AddChild(done);
+        ShowTab(0);
+        Refresh();
+        UserSettings.UiThemeChanged += OnExternalChange;
+    }
 
-    /// <summary>The tabs of the page (smoke tests and review shots).</summary>
-    public KitTabBar Tabs => _tabs;
+    /// <summary>The effects quality choice, in the order of <see cref="EffectsKeys"/> (smoke tests).</summary>
+    public Segmented EffectsSelector => _effects;
+
+    /// <summary>The cinema level choice, in the order of <see cref="CinemaKeys"/> (smoke tests).</summary>
+    public Segmented CinemaSelector => _cinema;
+
+    /// <summary>The «Масштаб интерфейса» choice: «Авто», then the steps of the data (<see cref="ScaleSteps"/>).</summary>
+    public Segmented UiScaleSelector => _uiScale;
+
+    /// <summary>The scale steps of <see cref="UiScaleSelector"/>: 0 «Авто», then the percent steps.</summary>
+    public IReadOnlyList<int> ScaleSteps => _scaleSteps;
+
+    /// <summary>The «Стиль интерфейса» choice, in the order of <see cref="UiPrefs.Styles"/> (smoke tests and review shots).</summary>
+    public Segmented UiStyleChoice => _uiStyle;
+
+    /// <summary>The cards of the interface styles, in the order of <see cref="UiPrefs.Styles"/>.</summary>
+    public IReadOnlyList<ChoiceCard> StyleCards => _styleCards;
+
+    /// <summary>The «Меню стройки» choice, in the order of <see cref="UiPrefs.BuildMenuModes"/> (smoke tests and review shots).</summary>
+    public Segmented BuildMenuChoice => _buildMenu;
+
+    /// <summary>The cards of the build menus, in the order of <see cref="UiPrefs.BuildMenuModes"/>.</summary>
+    public IReadOnlyList<ChoiceCard> BuildMenuCards => _buildCards;
+
+    /// <summary>The «Плашки жителей у всех» switch (smoke tests).</summary>
+    public CheckButton PlatesForAllBox => _platesForAll;
+
+    /// <summary>The «Трекпад: прокрутка — зум» switch (smoke tests).</summary>
+    public CheckButton TrackpadZoomBox => _trackpadZoom;
+
+    /// <summary>The tabs down the left side (smoke tests and review shots).</summary>
+    public IReadOnlyList<Button> Tabs => _tabs;
+
+    /// <summary>The tab shown.</summary>
+    public int Tab => _tab;
 
     /// <summary>The choice of the world's colour preset, or null when the atmosphere data is missing (smoke tests).</summary>
     public Segmented? PresetChoice => _preset;
@@ -68,219 +158,66 @@ public partial class SettingsPanel : VBoxContainer
     /// <summary>The slider of a bus volume (smoke tests).</summary>
     public HSlider BusSlider(AudioBusKind bus) => _busVolumes[(int)bus];
 
-    /// <summary>The player pressed Back.</summary>
+    /// <summary>The player pressed «Готово» (or the cross, or Esc).</summary>
     public event Action? BackPressed;
 
     /// <summary>Shows the tab <paramref name="index"/>.</summary>
     public void ShowTab(int index)
     {
-        _tabs.Select(index);
+        _tab = Math.Clamp(index, 0, _pages.Length - 1);
         for (int i = 0; i < _pages.Length; i++)
         {
-            _pages[i].Visible = i == index;
+            _pages[i].Visible = i == _tab;
+            _tabs[i].SetPressedNoSignal(i == _tab);
+            _tabs[i].QueueRedraw();
         }
+
+        _pageScroll.ScrollVertical = 0;
     }
 
-    public override void _Ready()
+    public override void _ExitTree() => UserSettings.UiThemeChanged -= OnExternalChange;
+
+    public override void _EnterTree()
     {
-        CustomMinimumSize = new Vector2(UiKit.ColumnWidth, 0);
-        AddChild(UiKit.Label("ui.settings.title", Tok.Title.Size, HorizontalAlignment.Center));
-        _tabs = new KitTabBar("SettingsTabs");
-        for (int i = 0; i < _tabKeys.Length; i++)
-        {
-            _tabs.Add("SettingsTab" + i.ToString(CultureInfo.InvariantCulture), _tabKeys[i]);
-            _pages[i] = new VBoxContainer { Name = "Page" + i.ToString(CultureInfo.InvariantCulture), MouseFilter = MouseFilterEnum.Ignore };
-            _pages[i].CustomMinimumSize = new Vector2(0, Tok.ButtonHeight * 6);
-        }
-
-        _tabs.TabChosen += ShowTab;
-        AddChild(_tabs);
-        AddChild(new HSeparator());
-        foreach (VBoxContainer page in _pages)
-        {
-            AddChild(page);
-        }
-
-        BuildGame(_pages[0]);
-        BuildInterface(_pages[1]);
-        BuildSound(_pages[2]);
-        BuildLanguage(_pages[3]);
-        AddChild(new HSeparator());
-        var back = new KitButton("SettingsBack", ButtonKind.Secondary, "ui.menu.back");
-        back.Pressed += () => BackPressed?.Invoke();
-        AddChild(back);
-        ShowTab(0);
-        Refresh();
+        base._EnterTree();
+        UserSettings.UiThemeChanged -= OnExternalChange;
+        UserSettings.UiThemeChanged += OnExternalChange;
     }
 
-    // The look of the world (ADR 0016): the quality, the colour preset; the trackpad (ADR 0031).
-    private void BuildGame(VBoxContainer page)
-    {
-        page.AddChild(UiKit.Label("ui.settings.effects"));
-        _effects = new OptionButton { Name = "Effects" };
-        foreach (string key in EffectsKeys)
-        {
-            _effects.AddItem(key);
-        }
-
-        _effects.ItemSelected += index =>
-        {
-            if (!_refreshing)
-            {
-                UserSettings.SetEffects((EffectsQuality)(int)index);
-            }
-        };
-        page.AddChild(_effects);
-
-        // The colour of the world: the presets of data/art/atmosphere.json, kept in the user's settings (not in a save).
-        if (Atmosphere.TryGetShared(out AtmosphereFile data, out _))
-        {
-            _presetIds = [.. data.Presets.Select(p => p.Id)];
-            page.AddChild(UiKit.Label("ui.settings.preset"));
-            _preset = new Segmented("ColorPreset", [.. _presetIds.Select(id => "ui.settings.preset." + id)]);
-            _preset.Chosen += index =>
-            {
-                if (!_refreshing)
-                {
-                    UserSettings.SetColorPreset(_presetIds[index]);
-                    ShowPresetTip();
-                }
-            };
-            page.AddChild(_preset);
-            _presetTip = UiTheme.Label(string.Empty, UiTheme.Muted);
-            _presetTip.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            page.AddChild(_presetTip);
-        }
-
-        _trackpadZoom = new CheckBox { Name = "TrackpadZoom", Text = "ui.settings.trackpad_zoom", TooltipText = "ui.settings.trackpad_zoom_tooltip", FocusMode = FocusModeEnum.None };
-        _trackpadZoom.Toggled += on =>
-        {
-            if (!_refreshing)
-            {
-                UserSettings.SetTrackpadScrollZooms(on);
-            }
-        };
-        page.AddChild(_trackpadZoom);
-    }
-
-    // The scale (ADR 0032) and the cinema (ADR 0019): level, the pause at a raid letter, the instant text.
-    private void BuildInterface(VBoxContainer page)
-    {
-        page.AddChild(UiKit.Label("ui.settings.ui_scale"));
-        _uiScale = new OptionButton { Name = "UiScale" };
-        _uiScale.AddItem("ui.settings.ui_scale.auto", UiScaleMath.Auto);
-        foreach (int percent in ThemeConfig.Shared.Scale.Percents)
-        {
-            _uiScale.AddItem(string.Create(CultureInfo.InvariantCulture, $"{percent} %"), percent);
-        }
-
-        _uiScale.ItemSelected += index =>
-        {
-            if (!_refreshing)
-            {
-                UserSettings.SetUiScale(_uiScale.GetItemId((int)index));
-            }
-        };
-        page.AddChild(_uiScale);
-
-        page.AddChild(UiKit.Label("ui.settings.cinema"));
-        _cinema = new OptionButton { Name = "Cinema", TooltipText = "ui.settings.cinema_tooltip" };
-        foreach (string key in CinemaKeys)
-        {
-            _cinema.AddItem(key);
-        }
-
-        _cinema.ItemSelected += index =>
-        {
-            if (!_refreshing)
-            {
-                UserSettings.SetCinema((CinemaLevel)(int)index);
-            }
-        };
-        page.AddChild(_cinema);
-        _raidPause = new CheckBox { Name = "RaidPause", Text = "ui.settings.raid_pause", FocusMode = FocusModeEnum.None };
-        _raidPause.Toggled += on =>
-        {
-            if (!_refreshing)
-            {
-                UserSettings.SetRaidAutoPause(on);
-            }
-        };
-        page.AddChild(_raidPause);
-        _instantText = new CheckBox { Name = "InstantText", Text = "ui.settings.instant_text", FocusMode = FocusModeEnum.None };
-        _instantText.Toggled += on =>
-        {
-            if (!_refreshing)
-            {
-                UserSettings.SetInstantText(on);
-            }
-        };
-        page.AddChild(_instantText);
-    }
-
-    // The master volume and one slider per bus (ADR 0017): music, ambience, effects, interface.
-    private void BuildSound(VBoxContainer page)
-    {
-        page.AddChild(UiKit.Label("ui.settings.volume"));
-        _volume = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01 };
-        _volume.ValueChanged += value =>
-        {
-            if (!_refreshing)
-            {
-                UserSettings.SetVolume((float)value);
-            }
-        };
-        page.AddChild(_volume);
-        foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
-        {
-            page.AddChild(UiKit.Label(BusVolumeKeys[(int)bus]));
-            var slider = new HSlider { Name = bus + "Volume", MinValue = 0, MaxValue = 1, Step = 0.01 };
-            slider.ValueChanged += value =>
-            {
-                if (!_refreshing)
-                {
-                    UserSettings.SetBusVolume(bus, (float)value);
-                }
-            };
-            _busVolumes[(int)bus] = slider;
-            page.AddChild(slider);
-        }
-    }
-
-    private void BuildLanguage(VBoxContainer page)
-    {
-        page.AddChild(UiKit.Label("ui.settings.language"));
-        _language = new OptionButton();
-        foreach (string name in _languageNames)
-        {
-            _language.AddItem(name);
-        }
-
-        _language.ItemSelected += index =>
-        {
-            if (!_refreshing)
-            {
-                UserSettings.SetLanguage(UserSettings.Languages[(int)index]);
-            }
-        };
-        page.AddChild(_language);
-    }
-
-    /// <summary>Shows the stored values (call when the page is opened; F2 can change the language meanwhile).</summary>
+    /// <summary>Shows the stored values (call when the window is opened; F2 can change the language meanwhile).</summary>
     public void Refresh()
     {
         _refreshing = true;
-        _uiScale.Selected = Math.Max(0, _uiScale.GetItemIndex(UserSettings.UiScale));
+        // The style in use (a --ui-theme= run shows the one it asked for).
+        int style = Math.Max(0, UiPrefs.Styles.ToList().IndexOf(UiTheme.Style));
+        _uiStyle.Select(style);
+        for (int i = 0; i < _styleCards.Count; i++)
+        {
+            _styleCards[i].Chosen = i == style;
+        }
+
+        int build = Math.Max(0, UiPrefs.BuildMenuModes.ToList().IndexOf(UserSettings.BuildMenu));
+        _buildMenu.Select(build);
+        for (int i = 0; i < _buildCards.Count; i++)
+        {
+            _buildCards[i].Chosen = i == build;
+        }
+
+        _platesForAll.ButtonPressed = UserSettings.PlatesForAll;
+        _uiScale.Select(Math.Max(0, Array.IndexOf(_scaleSteps, UserSettings.UiScale)));
         ThemeScale scale = ThemeConfig.Shared.Scale;
         _uiScale.TooltipText = string.Format(CultureInfo.InvariantCulture, Tr("ui.settings.ui_scale_tooltip"), scale.AutoPercent, scale.AutoMaxHeight);
-        _language.Selected = Math.Max(0, Array.IndexOf(UserSettings.Languages, UserSettings.Language));
+        _language.Select(Math.Max(0, Array.IndexOf(UserSettings.Languages, UserSettings.Language)));
         _volume.Value = UserSettings.MasterVolume;
+        ShowVolume(_volumeValue, UserSettings.MasterVolume);
         foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
         {
             _busVolumes[(int)bus].Value = UserSettings.BusVolume(bus);
+            ShowVolume(_busValues[(int)bus], UserSettings.BusVolume(bus));
         }
-        _effects.Selected = (int)UserSettings.Effects;
-        _cinema.Selected = (int)UserSettings.Cinema;
+
+        _effects.Select((int)UserSettings.Effects);
+        _cinema.Select((int)UserSettings.Cinema);
         _raidPause.ButtonPressed = UserSettings.RaidAutoPause;
         _instantText.ButtonPressed = UserSettings.InstantText;
         _trackpadZoom.ButtonPressed = UserSettings.TrackpadScrollZooms;
@@ -293,7 +230,234 @@ public partial class SettingsPanel : VBoxContainer
         _refreshing = false;
     }
 
-    // One line under the choice: what the chosen preset looks like.
+    // The look of the world (ADR 0016): the quality and the colour preset.
+    private void BuildGame(VBoxContainer page)
+    {
+        page.AddChild(MenuKit.Section("ui.settings.section.world"));
+        _effects = new Segmented("Effects", EffectsKeys);
+        _effects.Chosen += index => Apply(() => UserSettings.SetEffects((EffectsQuality)index));
+        page.AddChild(MenuKit.Setting("ui.settings.effects", _effects, "ui.settings.effects_hint"));
+
+        // The colour of the world: the presets of data/art/atmosphere.json, kept in the user's settings (not in a save).
+        if (Atmosphere.TryGetShared(out AtmosphereFile data, out _))
+        {
+            _presetIds = [.. data.Presets.Select(p => p.Id)];
+            _preset = new Segmented("ColorPreset", [.. _presetIds.Select(id => "ui.settings.preset." + id)]);
+            _preset.Chosen += index => Apply(() =>
+            {
+                UserSettings.SetColorPreset(_presetIds[index]);
+                ShowPresetTip();
+            });
+            HBoxContainer row = MenuKit.Setting("ui.settings.preset", _preset);
+            _presetTip = row.GetChild<Label>(row.GetChildCount() - 1);
+            page.AddChild(row);
+        }
+    }
+
+    // The interface style (UI v2 wave 1) and the build menu (wave 6) as cards with their pictures; the scale (ADR 0032), the plates,
+    // the cinema (ADR 0019): level, the pause at a raid letter, the instant text.
+    private void BuildInterface(VBoxContainer page)
+    {
+        page.AddChild(MenuKit.Section("ui.settings.ui_style"));
+        _uiStyle = new Segmented("UiStyle", [.. UiPrefs.Styles.Select(s => "ui.settings.ui_style." + UiPrefs.Id(s))]) { Visible = false };
+        _uiStyle.Chosen += index => Apply(() => UserSettings.SetUiTheme(UiPrefs.Styles[index]));
+        page.AddChild(_uiStyle);
+        var styles = new HBoxContainer { Name = "Styles", MouseFilter = MouseFilterEnum.Ignore };
+        for (int i = 0; i < UiPrefs.Styles.Count; i++)
+        {
+            int index = i;
+            string id = UiPrefs.Id(UiPrefs.Styles[i]);
+            ChoiceCard card = PictureCard("StyleCard" + id, new StylePreview(UiPrefs.Styles[i]), "ui.settings.ui_style." + id, "ui.settings.ui_style." + id + ".desc");
+            card.Pressed += () => _uiStyle.Press(index);
+            _styleCards.Add(card);
+            styles.AddChild(card);
+        }
+
+        styles.AddChild(Aside("ui.settings.ui_style.tip"));
+        page.AddChild(styles);
+
+        // UI v2 wave 6 (FINAL-SPEC §5.9): «Меню стройки» — the shelf at the bottom or the ring at the cursor, switched at once.
+        page.AddChild(MenuKit.Gap(0, Tok.SpaceS));
+        page.AddChild(MenuKit.Section("ui.settings.build_menu"));
+        _buildMenu = new Segmented("BuildMenuMode", [.. UiPrefs.BuildMenuModes.Select(m => "ui.settings.build_menu." + UiPrefs.Id(m))]) { Visible = false };
+        _buildMenu.Chosen += index => Apply(() => UserSettings.SetBuildMenu(UiPrefs.BuildMenuModes[index]));
+        page.AddChild(_buildMenu);
+        var builds = new HBoxContainer { Name = "BuildMenus", MouseFilter = MouseFilterEnum.Ignore };
+        for (int i = 0; i < UiPrefs.BuildMenuModes.Count; i++)
+        {
+            int index = i;
+            string id = UiPrefs.Id(UiPrefs.BuildMenuModes[i]);
+            ChoiceCard card = PictureCard("BuildCard" + id, new BuildMenuPreview(UiPrefs.BuildMenuModes[i]), "ui.settings.build_menu." + id, "ui.settings.build_menu." + id + ".desc");
+            card.Pressed += () => _buildMenu.Press(index);
+            _buildCards.Add(card);
+            builds.AddChild(card);
+        }
+
+        builds.AddChild(Aside("ui.settings.build_menu.tip"));
+        page.AddChild(builds);
+
+        page.AddChild(MenuKit.Gap(0, Tok.SpaceS));
+        page.AddChild(MenuKit.Section("ui.settings.section.screen"));
+        _uiScale = new Segmented("UiScale", [.. _scaleSteps.Select(p => p == UiScaleMath.Auto ? "ui.settings.ui_scale.auto" : string.Create(CultureInfo.InvariantCulture, $"{p} %"))]);
+        _uiScale.Chosen += index => Apply(() => UserSettings.SetUiScale(_scaleSteps[index]));
+        page.AddChild(MenuKit.Setting("ui.settings.ui_scale", _uiScale, "ui.settings.ui_scale_hint"));
+        _cinema = new Segmented("Cinema", CinemaKeys) { TooltipText = "ui.settings.cinema_tooltip" };
+        _cinema.Chosen += index => Apply(() => UserSettings.SetCinema((CinemaLevel)index));
+        page.AddChild(MenuKit.Setting("ui.settings.cinema", _cinema));
+        _raidPause = Switch("RaidPause", on => UserSettings.SetRaidAutoPause(on));
+        page.AddChild(MenuKit.Setting("ui.settings.raid_pause", _raidPause, "ui.settings.raid_pause_hint"));
+        _instantText = Switch("InstantText", on => UserSettings.SetInstantText(on));
+        page.AddChild(MenuKit.Setting("ui.settings.instant_text", _instantText, "ui.settings.instant_text_hint"));
+        _platesForAll = Switch("PlatesForAll", on => UserSettings.SetPlatesForAll(on));
+        page.AddChild(MenuKit.Setting("ui.settings.plates_all", _platesForAll, "ui.settings.plates_all_tip"));
+    }
+
+    // The master volume and one slider per bus (ADR 0017): music, ambience, effects, interface.
+    private void BuildSound(VBoxContainer page)
+    {
+        page.AddChild(MenuKit.Section("ui.settings.tab.sound"));
+        (_volume, _volumeValue) = Slider("Volume", value => UserSettings.SetVolume(value));
+        page.AddChild(MenuKit.Setting("ui.settings.volume", Row(_volume, _volumeValue)));
+        foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
+        {
+            (HSlider slider, Label value) = Slider(bus + "Volume", v => UserSettings.SetBusVolume(bus, v));
+            _busVolumes[(int)bus] = slider;
+            _busValues[(int)bus] = value;
+            page.AddChild(MenuKit.Setting(BusVolumeKeys[(int)bus], Row(slider, value)));
+        }
+    }
+
+    private void BuildLanguage(VBoxContainer page)
+    {
+        page.AddChild(MenuKit.Section("ui.settings.tab.language"));
+        _language = new Segmented("Language", _languageNames);
+        _language.Chosen += index => Apply(() => UserSettings.SetLanguage(UserSettings.Languages[index]));
+        page.AddChild(MenuKit.Setting("ui.settings.language", _language, "ui.settings.language_hint"));
+    }
+
+    // The trackpad (ADR 0031); the keys themselves are listed under «?» of the top bar.
+    private void BuildControls(VBoxContainer page)
+    {
+        page.AddChild(MenuKit.Section("ui.settings.tab.controls"));
+        _trackpadZoom = Switch("TrackpadZoom", on => UserSettings.SetTrackpadScrollZooms(on));
+        page.AddChild(MenuKit.Setting("ui.settings.trackpad_zoom", _trackpadZoom, "ui.settings.trackpad_zoom_tooltip"));
+        Label keys = UiTheme.Label("ui.settings.keys_hint", UiTheme.Muted);
+        keys.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        page.AddChild(keys);
+    }
+
+    private static ChoiceCard PictureCard(string id, Control picture, string titleKey, string descKey)
+    {
+        var card = new ChoiceCard(id, null, titleKey, descKey) { SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        card.Content.AddChild(picture);
+        card.Content.MoveChild(picture, 0);
+        card.Content.AddChild(MenuKit.Gap(0, Tok.SpaceXs));
+        card.Content.MoveChild(card.Content.GetChild(card.Content.GetChildCount() - 1), 1);
+        return card;
+    }
+
+    private static Label Aside(string key)
+    {
+        Label text = UiTheme.Label(key, UiTheme.Muted);
+        text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        text.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        return text;
+    }
+
+    private static HBoxContainer Row(Control a, Control b)
+    {
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddChild(a);
+        row.AddChild(b);
+        return row;
+    }
+
+    private static void ShowVolume(Label label, float value) =>
+        label.Text = string.Create(CultureInfo.InvariantCulture, $"{Mathf.RoundToInt(value * 100)} %");
+
+    // Runs a change of the player's (not one made by Refresh).
+    private void Apply(Action change)
+    {
+        if (!_refreshing)
+        {
+            change();
+            Refresh();
+        }
+    }
+
+    private CheckButton Switch(string id, Action<bool> set)
+    {
+        var box = new CheckButton { Name = id, FocusMode = FocusModeEnum.None };
+        box.Toggled += on => Apply(() => set(on));
+        return box;
+    }
+
+    private (HSlider Slider, Label Value) Slider(string id, Action<float> set)
+    {
+        var slider = new HSlider { Name = id, MinValue = 0, MaxValue = 1, Step = 0.01, CustomMinimumSize = new Vector2(Tok.Menu.PreviewWidth, 0), FocusMode = FocusModeEnum.None };
+        Label value = UiTheme.Label(string.Empty, UiTheme.Strong);
+        value.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        value.CustomMinimumSize = new Vector2(Tok.IconL + Tok.SpaceL, 0);
+        value.HorizontalAlignment = HorizontalAlignment.Right;
+        slider.ValueChanged += v =>
+        {
+            ShowVolume(value, (float)v);
+            if (!_refreshing)
+            {
+                set((float)v);
+            }
+        };
+        return (slider, value);
+    }
+
+    // «Сбросить вкладку»: the defaults of the tab shown.
+    private void ResetTab()
+    {
+        CinemaDefaults? cinema = CinemaConfig.Shared?.Defaults;
+        switch (_tab)
+        {
+            case 0:
+                UserSettings.SetEffects(UserSettings.DefaultEffects);
+                UserSettings.SetColorPreset(string.Empty);
+                break;
+            case 1:
+                UserSettings.SetUiTheme(ThemeConfig.Shared.DefaultStyle);
+                UserSettings.SetBuildMenu(BuildMenuMode.Shelf);
+                UserSettings.SetUiScale(UiScaleMath.Auto);
+                UserSettings.SetPlatesForAll(false);
+                UserSettings.SetCinema(cinema?.Level ?? CinemaLevel.Full);
+                UserSettings.SetRaidAutoPause(cinema?.RaidAutoPause ?? true);
+                UserSettings.SetInstantText(cinema?.InstantText ?? false);
+                break;
+            case 2:
+                UserSettings.SetVolume(UserSettings.DefaultVolume);
+                foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
+                {
+                    UserSettings.SetBusVolume(bus, UserSettings.DefaultBusVolume(bus));
+                }
+
+                break;
+            case 3:
+                UserSettings.SetLanguage(UserSettings.DefaultLanguage);
+                break;
+            default:
+                UserSettings.SetTrackpadScrollZooms(false);
+                break;
+        }
+
+        Refresh();
+    }
+
+    private void OnExternalChange()
+    {
+        if (!_refreshing && IsInsideTree())
+        {
+            Refresh();
+        }
+    }
+
+    // One line beside the choice: what the chosen preset looks like.
     private void ShowPresetTip()
     {
         if (_preset is not null && _presetTip is not null && _preset.Selected >= 0)

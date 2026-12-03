@@ -2,7 +2,7 @@
 
 Игра на Godot 4.7.2 (.NET) + чистый C# Core. Решения: `docs/adr/`, требования: `docs/GDD.md`, `docs/requirements-index.md`. Журнал: `docs/PROGRESS.md`. План качества и критерии релиза: `docs/quality-plan.md`.
 
-**Источники истины с 15.10.2026: `docs/MVP.md` и `docs/ROADMAP-v1-v2.md`.** При расхождении с GDD, gdd-issues, gdd-change-proposals, requirements-index (и ADR) прав новый файл. Пометки: [решено] и [GDD] обязательны; [предложение] можно закладывать, но записывать в `gdd-change-proposals.md` как открытое; [открыто] не решать самому, собирать в `docs/open-questions.md`. `docs/design-overview.md` — архив.
+**Источник истины номер один с 02.12.2026: `docs/CONCEPT.md`** (три этапа, принятые решения, маршрут шагов 0–5); при расхождении с ним прав он. `docs/MVP.md` и `docs/ROADMAP-v1-v2.md` (источники истины с 15.10.2026) остаются для деталей, не противоречащих концепции. При расхождении с GDD, gdd-issues, gdd-change-proposals, requirements-index (и ADR) прав новый файл. Пометки: [решено] и [GDD] обязательны; [предложение] можно закладывать, но записывать в `gdd-change-proposals.md` как открытое; [открыто] не решать самому, собирать в `docs/open-questions.md`. `docs/design-overview.md` — архив.
 
 ## Архитектурные правила
 - `src/Core` не знает про Godot (проверяет архитектурный тест). Весь геймплей живёт в Core, `src/Game` только показывает снимки состояния и передаёт ввод.

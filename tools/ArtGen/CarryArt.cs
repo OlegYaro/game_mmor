@@ -1,10 +1,14 @@
+using static ArtGen.Ramps;
+using static ArtGen.Shape;
+
 namespace ArtGen;
 
 /// <summary>
 /// Load icons shown over a resident that carries something (ADR 0010): <c>carry_{item}</c> for the items residents carry
 /// and the generic bundle <c>carry_bundle</c> for an item without its own icon. Each icon is <see cref="Size"/> pixels square,
 /// drawn into a 32x32 object cell with its bottom row on the cell origin (16, 24), so the game puts the origin just above
-/// the resident's head.
+/// the resident's head. Since UI v2 wave 2 they are drawn like the interface icons (<see cref="Pix"/>: four-tone ramps lit from
+/// the top left, a selective dark outline), small versions of the item icons, so a load reads the same on the map and in a list.
 /// </summary>
 public static class CarryArt
 {
@@ -21,179 +25,183 @@ public static class CarryArt
     public static readonly IReadOnlyList<string> Items =
         ["wood", "stone", "wheat", "berries", "vegetable", "lumber", "stone_block", "ore", "ingot", "sword", "bow", "flour", "bread"];
 
-    private static readonly Rgba Ink = new(28, 22, 18);
-
     /// <summary>All carry cell ids: the bundle, then the items.</summary>
     public static IReadOnlyList<string> Ids { get; } = [BundleId, .. Items.Select(i => Prefix + i)];
 
     /// <summary>Draws the icon of <paramref name="id"/> (a <see cref="Ids"/> entry) into a 32x32 object cell.</summary>
     public static Canvas Draw(string id)
     {
-        Canvas icon = new(Size, Size);
-        switch (id)
-        {
-            case BundleId: Bundle(icon, Rgba.Hex(0xA9784A)); break;
-            case "carry_wood": Logs(icon); break;
-            case "carry_stone": Stones(icon, Rgba.Hex(0x9EA3A8), null); break;
-            case "carry_wheat": Sheaf(icon); break;
-            case "carry_berries": Berries(icon); break;
-            case "carry_vegetable": Carrots(icon); break;
-            case "carry_lumber": Planks(icon); break;
-            case "carry_stone_block": Block(icon); break;
-            case "carry_ore": Stones(icon, Rgba.Hex(0x6E5A4E), Rgba.Hex(0xD9822B)); break;
-            case "carry_ingot": Ingot(icon); break;
-            case "carry_sword": Sword(icon); break;
-            case "carry_bow": Bow(icon); break;
-            case "carry_flour": Bundle(icon, Rgba.Hex(0xEDE6D6)); break;
-            case "carry_bread": Loaf(icon); break;
-            default: throw new ArgumentException("Unknown carry id " + id, nameof(id));
-        }
-
-        icon.OutlineShape(Ink);
+        Canvas icon = Icon(id);
         Canvas cell = new(ObjectArt.CellSize, ObjectArt.CellSize);
         cell.Blit(icon, 0, 0, Size, Size, ObjectArt.Origin.X - (Size / 2), ObjectArt.Origin.Y - Size + 1);
         return cell;
     }
 
-    // A tied sack: round body, a neck and a knot on top.
-    private static void Bundle(Canvas c, Rgba cloth)
+    /// <summary>The finished 12×12 icon of <paramref name="id"/>.</summary>
+    public static Canvas Icon(string id)
     {
-        c.FillEllipse(1, 3, 10, 9, cloth);
-        c.FillRect(4, 1, 4, 3, cloth.Scale(85));
-        c.FillRect(3, 3, 6, 1, Rgba.Hex(0x6B4A2A));
-        c.FillEllipse(3, 5, 3, 3, cloth.Shift(25));
+        var g = new Pix(Size, Size);
+        switch (id)
+        {
+            case BundleId: Bag(g, Leather, false); break;
+            case "carry_wood": Logs(g); break;
+            case "carry_stone": Stones(g, false); break;
+            case "carry_wheat": Sheaf(g); break;
+            case "carry_berries": Berries(g); break;
+            case "carry_vegetable": Vegetables(g); break;
+            case "carry_lumber": Planks(g); break;
+            case "carry_stone_block": IconArt.Block(g, 1, 4.6, 6.8, 6, 2.4, Sand); break;
+            case "carry_ore": Stones(g, true); break;
+            case "carry_ingot": Ingots(g); break;
+            case "carry_sword": Sword(g); break;
+            case "carry_bow": Bow(g); break;
+            case "carry_flour": Bag(g, Ramps.Sack, true); break;
+            case "carry_bread": Loaf(g); break;
+            default: throw new ArgumentException("Unknown carry id " + id, nameof(id));
+        }
+
+        return g.Outline().ToCanvas();
     }
 
-    // Three logs, two below and one on top, with light cut ends.
-    private static void Logs(Canvas c)
+    // A tied sack: round body, gathered neck with a cord; flour has a wheat mark.
+    private static void Bag(Pix g, Ramp cloth, bool flour)
     {
-        Rgba bark = Rgba.Hex(0x7A4E2A);
-        Rgba cut = Rgba.Hex(0xE2B77A);
-        foreach ((int x, int y) in new[] { (0, 6), (6, 6), (3, 1) })
+        g.F(E(6, 8, 4.6, 3.2), cloth, cy: 7.2);
+        g.F(P(3.8, 5.6, 8.2, 5.6, 9, 3.2, 3, 3.2), cloth, ol: true);
+        g.F(P(2.6, 3.4, 4, 1.2, 5.2, 2.6, 6.4, 1, 7.6, 2.6, 9.4, 3.4), cloth, tone: 3);
+        g.F(R(3.4, 4.6, 5.2, 1), flour ? Leather : Wheat, tone: 2);
+        if (flour)
         {
-            c.FillEllipse(x, y, 6, 6, bark);
-            c.FillEllipse(x + 1, y + 1, 4, 4, cut);
-            c.Set(x + 2, y + 2, bark.Shift(20));
+            g.Ps(Wheat, 2, 6, 7, 5, 8, 7, 8, 6, 9).P(6, 7, Wheat, 3);
+        }
+        else
+        {
+            g.Ps(cloth, 1, 4, 8, 5, 9, 8, 9);
         }
     }
 
-    // Two rocks; `speck` adds the vein colour (ore).
-    private static void Stones(Canvas c, Rgba rock, Rgba? speck)
+    // Two logs, one on the other, with light cut ends and rings.
+    private static void Logs(Pix g)
     {
-        c.FillEllipse(0, 4, 8, 8, rock);
-        c.FillEllipse(5, 2, 7, 8, rock.Shift(18));
-        c.FillRect(6, 4, 2, 1, rock.Shift(45));
-        c.FillRect(2, 6, 2, 1, rock.Shift(35));
-        if (speck is Rgba s)
+        IconArt.LogH(g, 4.4, 3.8, 5.6, 2.2);
+        IconArt.LogH(g, 2.4, 8.2, 7.6, 2.4);
+    }
+
+    // A grey rock with a dark one beside it; ore shows copper veins and a glint.
+    private static void Stones(Pix g, bool ore)
+    {
+        g.F(P(6.8, 11, 7.4, 8.4, 9, 7, 10.6, 7.2, 11.2, 9, 11, 11), Slate, sh: Light.Sphere, cx: 9.2, cy: 8.8, rx: 2.8, ry: 2.6);
+        g.F(P(1, 9.8, 1.4, 6.8, 3.4, 4.2, 6.2, 4, 8.2, 6, 8.4, 9.2, 7.2, 11, 2, 11), ore ? Slate : Stone, sh: Light.Sphere, cx: 4.2, cy: 7, rx: 4.2, ry: 3.8, ol: true);
+        if (ore)
         {
-            c.Set(3, 8, s);
-            c.Set(8, 6, s);
-            c.Set(9, 8, s);
-            c.Set(4, 9, s);
+            g.Ps(Copper, 2, 4, 7, 5, 7, 5, 8, 6, 9, 3, 9).Ps(Copper, 4, 4, 6, 6, 8);
+            g.Ps(Slate, 4, 3, 5, 2, 7);
+            g.P(10, 1, Rgba.Hex(0xffffff), true).P(10, 2, Rgba.Hex(0xfff6d0), true).P(9, 1, Rgba.Hex(0xfff6d0), true);
+        }
+        else
+        {
+            g.Ps(Stone, 4, 3, 5, 4, 5, 2, 6).Ps(Stone, 1, 5, 7, 5, 8, 6, 9);
         }
     }
 
-    // A sheaf: stalks fanning out from a band, ears on top.
-    private static void Sheaf(Canvas c)
+    // A sheaf: ears fanning out over a red band, stalks below.
+    private static void Sheaf(Pix g)
     {
-        Rgba straw = Rgba.Hex(0xE3B94A);
-        Rgba ear = Rgba.Hex(0xC9962B);
-        for (int i = 0; i < 5; i++)
+        g.Map(
+            0,
+            0,
+            [
+                ".....ab.....",
+                "..a..bb..b..",
+                ".abb.ab.abb.",
+                ".bab.ba.bab.",
+                "..bb.ab.bb..",
+                "...b.bb.b...",
+                "....s.ss....",
+                "....rrrr....",
+                "....tsst....",
+                "...s.ss.s...",
+                "..s..ss..s..",
+                "..s..ss..s..",
+            ],
+            new Dictionary<char, (Ramp, int)> { ['a'] = (Wheat, 4), ['b'] = (Wheat, 2), ['s'] = (Straw, 2), ['t'] = (Straw, 1), ['r'] = (Red, 2) });
+        g.Ps(Wheat, 3, 5, 2, 2, 3, 9, 3).Ps(Wheat, 1, 6, 4, 3, 4, 10, 4);
+    }
+
+    // A bunch of berries on a twig with two leaves.
+    private static void Berries(Pix g)
+    {
+        g.Ln(2, 1, 6, 5, Bark, 2);
+        g.F(E(3, 4.4, 1.8, 1.1), Leaf).F(E(7.6, 2.2, 1.8, 1.1), Leaf);
+        foreach ((double x, double y) in new[] { (6.4, 6.6), (9, 6.6), (4.6, 8.6), (7.6, 8.8), (10, 9.2), (6, 10.6), (8.8, 10.8) })
         {
-            c.Line(4 + i, 11, 2 + (2 * i), 3, straw);
-            c.FillRect(1 + (2 * i), 1, 3, 3, ear);
+            g.F(E(x, y, 1.4, 1.4), Berry, ol: true);
+            g.P((int)Math.Floor(x - 0.6), (int)Math.Floor(y - 0.6), Rgba.Hex(0xffd0d4));
+        }
+    }
+
+    // A cabbage with a carrot leaning on it.
+    private static void Vegetables(Pix g)
+    {
+        g.F(E(2.8, 8.4, 1.8, 2.2), Cabb, b: -0.1);
+        g.F(E(5, 7, 3.6, 3.4), Cabb, ol: true);
+        g.Ps(Cabb, 1, 5, 5, 5, 6, 5, 7, 4, 8, 6, 8).Ps(Cabb, 4, 3, 5, 4, 4);
+        g.F(P(5.4, 11.2, 9.4, 4.4, 11.2, 5.6), Carrot, ol: true);
+        g.Ps(Carrot, 1, 8, 8, 7, 9).Ps(Carrot, 4, 8, 6);
+        g.Ln(10, 4, 11, 1, Leaf, 3).Ln(10, 4, 9, 1, Leaf, 2);
+    }
+
+    // Three planks in a stack, end grain to the right, nail heads.
+    private static void Planks(Pix g)
+    {
+        foreach ((double x, double y) in new[] { (0.6, 7.6), (1.4, 4.8), (0.4, 2) })
+        {
+            g.F(P(x + 1.2, y, x + 10.8, y, x + 9.6, y + 1.4, x, y + 1.4), Plank, tone: 3);
+            g.F(R(x, y + 1.4, 9.6, 1.8), Plank, tone: 1);
+            g.F(P(x + 9.6, y + 1.4, x + 10.8, y, x + 10.8, y + 1.8, x + 9.6, y + 3.2), Grain, tone: 1);
+            int yy = (int)Math.Floor(y + 2);
+            g.P((int)Math.Floor(x + 1.6), yy, Iron, 3).P((int)Math.Floor(x + 7.6), yy, Iron, 3).P((int)Math.Floor(x + 4), (int)Math.Floor(y + 0.6), Plank, 4);
+        }
+    }
+
+    // Two metal bars, one on the other, with a glint.
+    private static void Ingots(Pix g)
+    {
+        g.F(P(0.6, 11, 7, 11, 6, 8, 1.6, 8), Iron, b: 0.04);
+        g.F(P(4.6, 11, 11.2, 11, 10.2, 8, 5.6, 8), Iron, b: 0.04);
+        g.F(P(2.6, 8, 9, 8, 8, 5, 3.6, 5), Iron, b: 0.08, ol: true);
+        g.Ps(Iron, 4, 4, 5, 5, 5);
+        g.P(10, 2, Rgba.Hex(0xffffff), true).P(9, 2, Rgba.Hex(0xfff6d0), true).P(10, 3, Rgba.Hex(0xfff6d0), true);
+    }
+
+    // A sword pointing up and right: blade with a ridge, gold guard, grip.
+    private static void Sword(Pix g)
+    {
+        g.F(P(3.8, 7.4, 9.8, 1.4, 11, 1, 10.6, 2.2, 4.6, 8.2), Iron, b: 0.05);
+        g.Ln(5, 7, 10, 2, Iron, 4);
+        g.F(Seg(2, 6.8, 5.2, 10, 1.4), Gold, ol: true);
+        g.F(Seg(1.6, 10.4, 3.4, 8.6, 1.3), Leather);
+        g.F(E(1.4, 10.6, 1, 1), Gold);
+    }
+
+    // A bow with its string and a leather grip.
+    private static void Bow(Pix g)
+    {
+        g.F(And(Cut(E(10.6, 10.6, 9.4, 9.4), E(10.6, 10.6, 8, 8)), Hp((x, y) => x < 10.6 && y < 10.6)), Wood, sh: Light.Bevel);
+        g.Ln(2, 10, 10, 2, Linen, 3, true);
+        g.F(Seg(2.4, 4.2, 4.2, 2.4, 1.8), Leather, ol: true);
+        g.P(1, 11, Wood, 0).P(11, 1, Wood, 0);
+    }
+
+    // A round loaf with scores and a light top.
+    private static void Loaf(Pix g)
+    {
+        g.F(E(6, 7.4, 5, 3.2), Bread, ol: true, cy: 6.6);
+        foreach ((int x, int y) in new[] { (3, 7), (5, 6), (8, 6) })
+        {
+            g.P(x, y, Rgba.Hex(0xf6dcaa)).P(x + 1, y - 1, Rgba.Hex(0xfbe8c0)).P(x + 1, y, Bread, 1);
         }
 
-        c.FillRect(3, 7, 6, 2, Rgba.Hex(0x8A5A2B));
-    }
-
-    // A cluster of berries under a leaf.
-    private static void Berries(Canvas c)
-    {
-        Rgba berry = Rgba.Hex(0xC4283C);
-        c.FillPolygon([new Pt(3, 0), new Pt(9, 1), new Pt(7, 4), new Pt(3, 3)], Rgba.Hex(0x4C9A3A));
-        foreach ((int x, int y) in new[] { (1, 4), (6, 4), (3, 7), (7, 7) })
-        {
-            c.FillEllipse(x, y, 5, 5, berry);
-            c.Set(x + 1, y + 1, berry.Shift(70));
-        }
-    }
-
-    // Two carrots with green tops.
-    private static void Carrots(Canvas c)
-    {
-        Rgba carrot = Rgba.Hex(0xE8782A);
-        Rgba leaf = Rgba.Hex(0x4C9A3A);
-        c.FillPolygon([new Pt(0, 4), new Pt(5, 4), new Pt(3, 12)], carrot);
-        c.FillPolygon([new Pt(6, 3), new Pt(11, 3), new Pt(9, 11)], carrot.Shift(15));
-        c.FillRect(1, 1, 3, 3, leaf);
-        c.FillRect(7, 0, 3, 3, leaf.Shift(15));
-    }
-
-    // A stack of three planks.
-    private static void Planks(Canvas c)
-    {
-        Rgba wood = Rgba.Hex(0xD7A866);
-        for (int i = 0; i < 3; i++)
-        {
-            c.FillRect(0, 2 + (3 * i), 12, 3, i % 2 == 0 ? wood : wood.Scale(88));
-        }
-
-        c.Set(3, 3, wood.Scale(70));
-        c.Set(8, 6, wood.Scale(70));
-        c.Set(5, 9, wood.Scale(70));
-    }
-
-    // A cut stone block seen from above the front corner: lit top, two faces.
-    private static void Block(Canvas c)
-    {
-        Rgba stone = Rgba.Hex(0xB9BCC0);
-        c.FillPolygon([new Pt(0, 3), new Pt(6, 0), new Pt(12, 3), new Pt(6, 6)], stone.Shift(30));
-        c.FillPolygon([new Pt(0, 3), new Pt(6, 6), new Pt(6, 12), new Pt(0, 9)], stone);
-        c.FillPolygon([new Pt(6, 6), new Pt(12, 3), new Pt(12, 9), new Pt(6, 12)], stone.Scale(78));
-    }
-
-    // A metal bar: trapezoid with a lit top.
-    private static void Ingot(Canvas c)
-    {
-        Rgba metal = Rgba.Hex(0x9AA3AD);
-        c.FillPolygon([new Pt(0, 11), new Pt(2, 5), new Pt(10, 5), new Pt(12, 11)], metal);
-        c.FillPolygon([new Pt(2, 5), new Pt(10, 5), new Pt(9, 7), new Pt(3, 7)], metal.Shift(50));
-    }
-
-    // A sword pointing up and right: blade, guard, grip.
-    private static void Sword(Canvas c)
-    {
-        Rgba steel = Rgba.Hex(0xD3D8DE);
-        for (int i = 0; i < 8; i++)
-        {
-            c.FillRect(3 + i, 7 - i, 2, 2, steel);
-        }
-
-        c.Line(1, 6, 6, 11, Rgba.Hex(0xB08A2E));
-        c.FillRect(0, 10, 3, 2, Rgba.Hex(0x6B4A2A));
-    }
-
-    // A bow standing up: a curved wooden stave bulging to the right, a light string and a grip wrap in the middle.
-    private static void Bow(Canvas c)
-    {
-        Rgba wood = Rgba.Hex(0x9A6A3A);
-        int[] bulge = [0, 1, 2, 3, 3, 4, 4, 3, 3, 2, 1, 0];
-        for (int y = 0; y < Size; y++)
-        {
-            c.FillRect(3 + bulge[y], y, 2, 1, y is 5 or 6 ? Rgba.Hex(0x5A3A22) : wood.Shift(y < 6 ? 20 : 0));
-        }
-
-        c.Line(3, 0, 3, Size - 1, Rgba.Hex(0xE8E2CF));
-    }
-
-    // A round loaf with scores.
-    private static void Loaf(Canvas c)
-    {
-        Rgba crust = Rgba.Hex(0xB9772F);
-        c.FillEllipse(0, 3, 12, 8, crust);
-        c.FillEllipse(2, 4, 8, 4, crust.Shift(35));
-        c.Set(4, 5, crust.Scale(70));
-        c.Set(7, 5, crust.Scale(70));
+        g.Ps(Bread, 4, 4, 5, 5, 4);
     }
 }

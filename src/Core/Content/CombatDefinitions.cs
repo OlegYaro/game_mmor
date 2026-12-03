@@ -426,6 +426,15 @@ public sealed record SquadsDef(
 /// <param name="RoutAgainBelow">Morale below which a rallied squad breaks again.</param>
 /// <param name="RoutTicks">Ticks a broken squad flees before it may rally, and ignores orders.</param>
 /// <param name="RallyReachTiles">Tiles from its rally tile within which a broken squad counts as arrived and may rally.</param>
+/// <param name="CornerTicks">
+/// Ticks after <see cref="RoutTicks"/> a broken squad standing at its rally point waits for the enemies near it to go before it rallies anyway:
+/// it has nowhere further to run (25.11.2026, ADR 0034 «Возврат на пост»).
+/// </param>
+/// <param name="ReturnMorale">Morale from which a rallied squad of the player may go back to its posts (25.11.2026, ADR 0034 «Возврат на пост»).</param>
+/// <param name="ReturnOddsPermille">
+/// The most enemy power within <see cref="OddsRadiusTiles"/> of its post, in thousandths of the power the squad brings there (its members and
+/// the friends standing there), with which a rallied squad of the player goes back to its posts; above it, it holds where it rallied.
+/// </param>
 /// <param name="FleeSpeedPermille">Pace of a fleeing fighter, in thousandths of its own.</param>
 /// <param name="LossPenalty">Morale a squad of one would lose with its only member; divided by the size at the start.</param>
 /// <param name="LeaderPenalty">Morale lost on top when the leader (the first member) falls.</param>
@@ -456,6 +465,9 @@ public sealed record MoraleDef(
     [property: Range(0, 1000)] [property: Description("Morale below which a rallied squad breaks again.")] int RoutAgainBelow,
     [property: Range(1, 100000)] [property: Description("Ticks a broken squad flees before it may rally, and ignores orders.")] int RoutTicks,
     [property: Range(0, 64)] [property: Description("Tiles from its rally tile within which a broken squad counts as arrived and may rally.")] int RallyReachTiles,
+    [property: Range(0, 100000)] [property: Description("Ticks after routTicks a broken squad at its rally point waits for the enemies near it to go before it rallies anyway.")] int CornerTicks,
+    [property: Range(0, 1000)] [property: Description("Morale from which a rallied squad of the player may go back to its posts.")] int ReturnMorale,
+    [property: Range(0, 100000)] [property: Description("The most enemy power at its post, in thousandths of the squad's and its friends' there, with which a rallied squad of the player goes back to its posts.")] int ReturnOddsPermille,
     [property: Range(1000, 4000)] [property: Description("Pace of a fleeing fighter, in thousandths of its own.")] int FleeSpeedPermille,
     [property: Range(0, 100000)] [property: Description("Morale a squad of one loses with its only member; divided by the size at the start.")] int LossPenalty,
     [property: Range(0, 1000)] [property: Description("Morale lost on top when the leader falls.")] int LeaderPenalty,
@@ -508,6 +520,11 @@ public sealed record MoraleDef(
         if (OutnumberingPermille > OutnumberedPermille)
         {
             yield return ("outnumberingPermille", "outnumberingPermille must not be above outnumberedPermille.");
+        }
+
+        if (ReturnMorale < RallyMorale)
+        {
+            yield return ("returnMorale", "returnMorale must not be below rallyMorale (a rallied squad starts at rallyMorale).");
         }
 
         for (int i = 0; i < Starts.Count; i++)

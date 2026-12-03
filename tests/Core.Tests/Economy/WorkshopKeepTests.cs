@@ -59,7 +59,7 @@ public sealed class WorkshopKeepTests
     public void ANewWorkshopStartsKeepingTheNumberOfItsData()
     {
         (Simulation sim, _) = NewSettlement();
-        foreach (string id in new[] { "sawmill", "stonecutter" })
+        foreach (string id in new[] { "smelter", "forge", "mill", "bakery" })
         {
             EntityId workshop = Build(sim, id);
             int keep = sim.Content.Buildings.Single(b => b.Id == id).Levels[0].Work!.KeepDefault!.Value;
@@ -70,12 +70,52 @@ public sealed class WorkshopKeepTests
             Assert.NotEqual(BuildingStatusKind.NoOrder, BuildingStatuses.Of(sim, workshop).Kind);
         }
 
-        // Every workshop of the data keeps something; nothing but a workshop does.
+        // Every workshop of the data starts with something to make (its own keep, or the hold of its product); nothing but a
+        // workshop has a keep of its own.
         foreach (BuildingDef def in sim.Content.Buildings)
         {
             WorkDef? work = def.Levels[0].Work;
-            Assert.Equal(work is { IsCraft: true } && def.PlayerBuildable, work?.KeepDefault is > 0);
+            Assert.True(work?.KeepDefault is null || work.IsCraft, def.Id);
+            if (work is { IsCraft: true } && def.PlayerBuildable)
+            {
+                Assert.True(WorkshopKeepState.StartingKeep(sim, def) is > 0 or Workshop.Unlimited, def.Id);
+            }
         }
+    }
+
+    /// <summary>
+    /// Step 1 of the concept rework (CUT-02, P0-02: one hold per good). The sawmill and the stonecutter have no keep of their
+    /// own: a new one keeps the settlement's hold of its product (labor.json), so the boards and blocks of the town hall never
+    /// stop at a smaller workshop number (iteration 2 kept 20 boards while the town hall II asks for 60 and III for 120); a hold
+    /// the player changed counts for the next workshop, "no limit" makes it an endless order, a hold of 0 leaves it without one.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-ECO-02")]
+    [Trait("Req", "FR-TECH-03")]
+    public void TheBoardsAndBlocksWorkshopsKeepTheStockLimitSoTheTownHallGetsItsMaterials()
+    {
+        (Simulation sim, _) = NewSettlement();
+        BuildingDef hall = sim.Content.Buildings.Single(b => b.Id == "town_hall");
+        foreach ((string id, string item) in new[] { ("sawmill", "lumber"), ("stonecutter", "stone_block") })
+        {
+            Assert.Null(sim.Content.Buildings.Single(b => b.Id == id).Levels[0].Work!.KeepDefault);
+            int hold = StockLimits.HoldOf(sim, StockLimits.IndexOf(sim.Content, Item(sim, item)));
+            EntityId workshop = Build(sim, id);
+            Assert.Equal((0, 0, hold), (ShopOf(sim, workshop).Ordered, ShopOf(sim, workshop).Remaining, ShopOf(sim, workshop).Keep));
+
+            // Every level of the town hall gets its boards and blocks without the player touching «держать».
+            int most = hall.Levels.SelectMany(l => l.Cost).Where(c => c.Item == item).Max(c => c.Count);
+            Assert.True(ShopOf(sim, workshop).Keep >= most, $"{id} keeps {ShopOf(sim, workshop).Keep}, the town hall asks for {most}");
+        }
+
+        // The hold the player set is what the next sawmill keeps; "no limit" an endless order; 0 no order.
+        Send(sim, new SetStockLimitCommand("lumber", 300));
+        Assert.Equal(300, ShopOf(sim, Build(sim, "sawmill")).Keep);
+        Send(sim, new SetStockLimitCommand("lumber", LaborBalanceDef.Unlimited));
+        Workshop endless = ShopOf(sim, Build(sim, "sawmill"));
+        Assert.Equal((Workshop.Unlimited, 0, int.MaxValue), (endless.Ordered, endless.Keep, WorkshopRules.CyclesLeft(endless)));
+        Send(sim, new SetStockLimitCommand("lumber", 0));
+        Assert.False(ShopOf(sim, Build(sim, "sawmill")).HasOrder);
     }
 
     [Fact]

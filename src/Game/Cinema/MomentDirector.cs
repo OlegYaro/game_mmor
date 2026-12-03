@@ -85,8 +85,13 @@ public partial class MomentDirector : Node
     /// <summary>The herald's strip.</summary>
     public HeraldBar Herald { get; private set; } = null!;
 
-    /// <summary>The chronicle window (H).</summary>
-    public ChronicleWindow Book { get; private set; } = null!;
+    /// <summary>The chronicle (H): the pane of the hub «Вождь» (UI v2 wave 5).</summary>
+    public ChroniclePane Book { get; private set; } = null!;
+
+    /// <summary>Every letter shown since the game started, oldest first (the tab «Письма» of the chronicle).</summary>
+    public IReadOnlyList<LetterRecord> Letters => _letters;
+
+    private readonly List<LetterRecord> _letters = [];
 
     /// <summary>The planner (the editing rules), or null without data.</summary>
     public MomentPlanner? Planner => _planner;
@@ -128,16 +133,32 @@ public partial class MomentDirector : Node
         // The herald and the chronicle live under the game's interface root, the letter under its own layer's root (ADR 0032).
         Herald = new HeraldBar();
         Letter = new LetterCard();
-        Book = new ChronicleWindow { Name = "ChronicleWindow" };
         // Letters stand over the toasts (layer 100, UI-002): a letter is read, a toast only glanced at.
         var letters = new CanvasLayer { Name = "Letters", Layer = LetterLayer };
         AddChild(letters);
         UiRoot letterRoot = UiRoot.Attach(letters);
         Node parent = _root?.GetNodeOrNull<UiRoot>("Ui/" + UiRoot.NodeName) ?? letterRoot;
         parent.AddChild(Herald);
-        parent.AddChild(Book);
+
+        // UI v2 wave 5: the chronicle lives in the hub «Вождь»; a game without the hub keeps a pane of its own, out of sight.
+        if (_root?.GetNodeOrNull<HeroWindow>("Ui/Root/HeroWindow") is { } hub)
+        {
+            Book = hub.Chronicle;
+        }
+        else
+        {
+            Book = new ChroniclePane { Name = "Chronicle", Visible = false };
+            parent.AddChild(Book);
+        }
+
         letterRoot.AddChild(Letter);
         Book.Book = _chronicle;
+        Book.Letters = () => _letters;
+        Book.LetterShowRequested += (x, y) =>
+        {
+            Book.Close();
+            Look(x, y);
+        };
         Herald.LookRequested += card => Look(card.Moment.X, card.Moment.Y);
         Letter.Closed += OnLetterClosed;
         Letter.ShowRequested += () =>
@@ -159,7 +180,6 @@ public partial class MomentDirector : Node
             Book.Bind(_host);
         }
 
-        WireWindows();
         OnSettingsChanged();
         if (_data is not null && Camera is { } camera)
         {
@@ -314,6 +334,7 @@ public partial class MomentDirector : Node
         Letter.Close();
         Herald.Clear();
         _chronicle.Clear();
+        _letters.Clear();
         _chroniclePath = _host is { SaveDirectory.Length: > 0 } host && sim.World is { } world
             ? System.IO.Path.Combine(host.SaveDirectory, Chronicle.FileName(sim.Seed, world.Size))
             : string.Empty;
@@ -415,6 +436,11 @@ public partial class MomentDirector : Node
 
         Letter.Present(card, extra, UserSettings.InstantText, _data!.Timing.TypeCharsPerSecond);
         LettersShown++;
+        if (_host?.Simulation is { } sim)
+        {
+            CalendarDate date = sim.Calendar.At(Math.Max(0, card.Moment.Tick));
+            _letters.Add(new LetterRecord(date.Year, date.Season, date.DayOfSeason, card));
+        }
     }
 
     private void OnLetterClosed()
@@ -435,10 +461,10 @@ public partial class MomentDirector : Node
                 _host?.Send(new SetAlarmCommand(true));
                 break;
             case MomentKind.CaravanArrived:
-                _root?.GetNodeOrNull<TradeWindow>("Ui/Root/TradeWindow")?.Open();
+                _root?.Hubs.Open(GameRoot.StoragePage); // UI v2 wave 5: the caravan's exchange is in «Склад и торговля»
                 break;
             case MomentKind.OrderGiven:
-                _root?.GetNodeOrNull<FactionsWindow>("Ui/Root/FactionsWindow")?.Open();
+                _root?.Hubs.Open(GameRoot.FactionsPage); // the order's row and its «Отдать» are in the hub's «Посольства»
                 break;
         }
 
@@ -660,24 +686,6 @@ public partial class MomentDirector : Node
         if (x >= 0 && y >= 0)
         {
             Camera?.CenterOnTile(x, y);
-        }
-    }
-
-    // One information window at a time: the chronicle closes the others and they close it.
-    private void WireWindows()
-    {
-        if (_root is null)
-        {
-            return;
-        }
-
-        foreach (string path in new[] { "Ui/Root/ResidentsWindow", "Ui/Root/StorageWindow", "Ui/Root/FactionsWindow", "Ui/Root/TradeWindow", "Ui/Root/ProductionWindow" })
-        {
-            if (_root.GetNodeOrNull<ToggleWindow>(path) is { } other)
-            {
-                other.Opened += Book.Close;
-                Book.Opened += other.Close;
-            }
         }
     }
 

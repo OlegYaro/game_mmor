@@ -42,6 +42,23 @@ internal static class JobTestWorld
     /// </summary>
     public static ContentCatalog QuietArmed => _quietArmed.Value;
 
+    private static readonly Lazy<ContentCatalog> _openPlanting = new(() => Core.Tests.Sim.SimTestData.WithFiles(
+        ("balance/economy.json", json => json
+            .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)),
+        ("balance/regrowth.json", json => json
+            .Replace("\"plantEdgeTrees\": 3", "\"plantEdgeTrees\": 0", StringComparison.Ordinal)
+            .Replace("\"plantBuildingDistance\": 12", "\"plantBuildingDistance\": 0", StringComparison.Ordinal))));
+
+    /// <summary>
+    /// <see cref="Quiet"/> where a sapling may go to any free tile near its felled tree (the planting place of iteration 2: no
+    /// forest edge, only the tiles around a building kept free), so the planting mechanics can be watched next to the settlement;
+    /// the edge and the distance to the buildings (step 1, A1-17) have their own tests in <c>PlantJobTests</c>.
+    /// </summary>
+    public static ContentCatalog OpenPlanting => _openPlanting.Value;
+
     /// <summary>A new 64² game of the hero test seed with a built campfire and storage near the hero (no residents).</summary>
     public static (Simulation Sim, EntityId Storage) NewSettlement(ContentCatalog? content = null, bool storage = true)
     {

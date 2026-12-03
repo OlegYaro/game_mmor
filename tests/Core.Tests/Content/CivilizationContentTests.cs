@@ -269,15 +269,17 @@ public sealed class CivilizationContentTests
         Assert.Equal(new RequirementDef("building", "wall", 10), needsWalls.Catalog!.Buildings.Single(b => b.Id == "town_hall").Levels[1].Requirements[^1]);
         AssertSingleError(LoadWith("buildings/buildings.json", items =>
             Item(items, "town_hall")["levels"]![1]!["requirements"]!.AsArray().Add(new JsonObject { ["kind"] = "building", ["value"] = "wall" })),
-            ContentErrorKind.Validation, "buildings/buildings.json", "$.items[6].levels[1].requirements[2].count");
+            ContentErrorKind.Validation, "buildings/buildings.json", "$.items[6].levels[1].requirements[1].count");
         AssertSingleError(LoadWith("buildings/buildings.json", items =>
             Item(items, "town_hall")["levels"]![1]!["requirements"]!.AsArray().Add(new JsonObject { ["kind"] = "building", ["value"] = "wood", ["count"] = 1 })),
-            ContentErrorKind.Reference, "buildings/buildings.json", "$.items[6].levels[1].requirements[2].value");
+            ContentErrorKind.Reference, "buildings/buildings.json", "$.items[6].levels[1].requirements[1].value");
 
-        // Wave 5a: the fame gate names the hero balance and has a count.
-        AssertSingleError(LoadWith("buildings/buildings.json", items => Item(items, "town_hall")["levels"]![1]!["requirements"]![1]!.AsObject().Remove("count")),
+        // Wave 5a: a fame gate names the hero balance and has a count (step 1, Р4: no shipped center has one any more).
+        AssertSingleError(LoadWith("buildings/buildings.json", items =>
+            Item(items, "town_hall")["levels"]![1]!["requirements"]!.AsArray().Add(new JsonObject { ["kind"] = "hero_level", ["value"] = "hero" })),
             ContentErrorKind.Validation, "buildings/buildings.json", "$.items[6].levels[1].requirements[1].count");
-        AssertSingleError(LoadWith("buildings/buildings.json", items => Item(items, "town_hall")["levels"]![1]!["requirements"]![1]!["value"] = "wood"),
+        AssertSingleError(LoadWith("buildings/buildings.json", items =>
+            Item(items, "town_hall")["levels"]![1]!["requirements"]!.AsArray().Add(new JsonObject { ["kind"] = "hero_level", ["value"] = "wood", ["count"] = 4 })),
             ContentErrorKind.Reference, "buildings/buildings.json", "$.items[6].levels[1].requirements[1].value");
     }
 
@@ -543,9 +545,13 @@ public sealed class CivilizationContentTests
         Assert.Equal(catalog.Eras.Select(e => e.Id), chain.Select(c => c.Era));
         Assert.Equal(["village", "town", "fortress"], townHall.Levels.Select(l => Assert.Single(l.Requirements, r => r.Kind == "population").Value));
 
-        // Wave 5a (К32: the title is the era): each era also needs the chief's level, the fame gate — 2, 4, 6 — and the castle (the
-        // town hall III) holds a garrison of its own (CON-010).
-        Assert.Equal([2, 4, 6], townHall.Levels.Select(l => Assert.Single(l.Requirements, r => r.Kind == "hero_level").Count!.Value));
+        // Step 1 of the concept rework (owner's decision Р4 of 02.12.2026, A1-12, CUT-05): the town hall needs the population, the
+        // materials and the gold only — no level of the chief (the fame gate of wave 5a is gone; fame stays the chief's experience
+        // for the talents); every level costs something. The castle (the town hall III) holds a garrison of its own (CON-010).
+        Assert.All(catalog.Buildings.Where(b => b.Category == "settlement_center").SelectMany(b => b.Levels),
+            l => Assert.DoesNotContain(l.Requirements, r => r.Kind == "hero_level"));
+        Assert.All(townHall.Levels, l => Assert.NotEmpty(l.Cost));
+        Assert.Equal([1, 1, 1], townHall.Levels.Select(l => l.Requirements.Count));
         Assert.Equal([0, 0, 8], townHall.Levels.Select(l => l.Garrison?.Slots ?? 0));
         Assert.All(catalog.Buildings.Where(b => b.Category != "settlement_center").SelectMany(b => b.Levels), l => Assert.Null(l.Era));
 

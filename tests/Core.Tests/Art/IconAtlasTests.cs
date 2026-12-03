@@ -47,7 +47,7 @@ public sealed class IconAtlasTests(ITestOutputHelper output)
         byte[] drawn = IconArt.Png();
 
         Assert.Equal(drawn, IconArt.Png());
-        Assert.Equal(drawn, File.ReadAllBytes(Path.Combine(TestPaths.Root, IconArt.AtlasPath)));
+        PngContent.AssertCommittedMatches(IconArt.AtlasPath, drawn);
         Canvas atlas = IconArt.Generate();
         Assert.Equal((IconAtlasLayout.Width, IconAtlasLayout.Height), (atlas.Width, atlas.Height));
     }

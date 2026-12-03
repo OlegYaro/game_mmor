@@ -115,6 +115,15 @@ internal static partial class JobRules
         building.Settlement == Building.PlayerSettlement && Construction.LevelOf(sim.Content, building).Garrison is not null && !IsPostGarrison(sim, building);
 
     /// <summary>
+    /// True for a barracks that recruits soldiers (critic, 7-F): a <see cref="IsBarracks"/> whose garrison takes at least one
+    /// profession with a weapon. The riders' stable is a barracks too, but its riders are made from swordsmen
+    /// (<see cref="Stables"/>), never recruited, so it is none.
+    /// </summary>
+    internal static bool IsRecruitBarracks(Simulation sim, Building building) =>
+        IsBarracks(sim, building) && Construction.LevelOf(sim.Content, building).Garrison is { } garrison
+        && garrison.Professions.Any(p => sim.Content.Combat.SoldierRules.WeaponFor(p) is not null);
+
+    /// <summary>
     /// True for a post (27.10.2026): a garrison building whose soldiers come out of a barracks and keep their place there, an
     /// outpost (a territory radius) or a tower (a defense). Decided by the data, whatever the building's state.
     /// </summary>

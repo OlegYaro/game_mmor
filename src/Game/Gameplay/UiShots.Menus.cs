@@ -44,7 +44,7 @@ public partial class UiShots
             hero.Open();
             await Frames(5);
             hero.Refresh();
-            string[] tabs = ["chief", "gear", "edicts", "party"];
+            string[] tabs = ["chief", "chronicle"]; // UI v2 wave 5: one page and the chronicle
             for (int i = 0; i < tabs.Length; i++)
             {
                 hero.ShowTab(i);
@@ -57,11 +57,10 @@ public partial class UiShots
             // The settings: every tab, then another colour preset of the world.
             var layer = new CanvasLayer { Layer = 95 };
             var settings = new SettingsPanel();
-            CenterContainer page = UiKit.CenteredPanel(settings);
             AddChild(layer);
-            UiRoot.Attach(layer).AddChild(page);
+            UiRoot.Attach(layer).AddChild(settings);
             await Frames(4);
-            string[] settingsTabs = ["game", "interface", "sound", "language"];
+            string[] settingsTabs = ["game", "interface", "sound", "language", "controls"];
             for (int i = 0; i < settingsTabs.Length; i++)
             {
                 settings.ShowTab(i);
@@ -78,17 +77,25 @@ public partial class UiShots
                 await Shot("w5c_09_settings_preset_" + settings.PresetIds[^1]);
             }
 
+            // UI v2 wave 1: the other interface style switched live with the settings and the game open, then back.
+            Ui.Kit.UiStyleId style = UiTheme.Style;
+            Ui.Kit.UiStyleId other = style == Ui.Kit.UiStyleId.Crystal ? Ui.Kit.UiStyleId.Parchment : Ui.Kit.UiStyleId.Crystal;
+            settings.ShowTab(1);
+            UiTheme.Use(other);
+            settings.Refresh();
+            await Frames(4);
+            await Shot("w5c_09b_settings_live_" + Ui.Kit.UiPrefs.Id(other));
+            UiTheme.Use(style);
+            settings.Refresh();
             layer.QueueFree();
 
             // The new game form with its cards.
             var form = new NewGamePanel { Name = "NewGameShot" };
-            CenterContainer wrapper = UiKit.CenteredPanel(form);
-            wrapper.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            _root.UiRoot.AddChild(wrapper);
+            _root.UiRoot.AddChild(form);
             form.SetParty(_host.Content.Chief);
             await Frames(5);
             await Shot("w5c_10_new_game");
-            wrapper.QueueFree();
+            form.QueueFree();
 
             // The pause menu.
             var pause = _root.GetNode<PauseMenu>("Ui/Root/PauseMenu");
