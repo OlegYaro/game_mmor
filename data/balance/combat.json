@@ -119,8 +119,8 @@
         "chargePermille": 1500,
         "chargeMoralePenalty": 80,
         "chargeContactTicks": 50,
-        "chargeUnits": ["wolf_rider", "unit_rider"],
-        "pursueUnits": ["wolf", "wolf_rider", "unit_hero", "unit_rider"],
+        "chargeUnits": ["wolf_rider"],
+        "pursueUnits": ["wolf", "wolf_rider", "unit_hero"],
         "pursueTiles": 8,
         "pursueTicks": 50,
         "slotLeashTiles": 2,
@@ -169,11 +169,9 @@
           { "unit": "orc_warrior", "morale": 650 },
           { "unit": "orc_archer", "morale": 550 },
           { "unit": "wolf_rider", "morale": 600 },
-          { "unit": "wolf", "morale": 600 },
-          { "unit": "unit_rider", "morale": 600 }
+          { "unit": "wolf", "morale": 600 }
         ]
-      },
-      "riders": { "building": "stable", "unit": "unit_rider", "from": "unit_guard", "places": 4, "goldCost": 150, "upkeepGoldPerDay": 2 }
+      }
     }
   ]
 }

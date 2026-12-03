@@ -152,8 +152,8 @@ public sealed class BattleContentTests
         {
             ["unit_villager"] = 350, ["unit_guard"] = 350, ["unit_hero"] = 350, ["orc_warrior"] = 350, ["wolf_rider"] = 350, ["human_militia"] = 350,
             ["unit_archer"] = 350, ["orc_archer"] = 350, ["human_archer"] = 350, ["wolf"] = 0, ["human_townsfolk"] = 0, ["orc_peon"] = 0, ["orc_ram"] = 3000,
-            // Wave 4a/4b (step 4a-0): the machines and the rider; the bolt and the mantlet harm no building, the stone breaks walls and towers.
-            ["siege_mantlet"] = 0, ["siege_ballista"] = 0, ["siege_catapult"] = 3000, ["unit_rider"] = 350,
+            // Wave 4a (step 4a-0): the machines; the bolt and the mantlet harm no building, the stone breaks walls and towers.
+            ["siege_mantlet"] = 0, ["siege_ballista"] = 0, ["siege_catapult"] = 3000,
         };
         Assert.Equal(before.Keys.Order(StringComparer.Ordinal), catalog.Units.Select(u => u.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Units, u => Assert.Equal(before[u.Id], counters.Permille(u.AttackTag, counters.StructureTag)));

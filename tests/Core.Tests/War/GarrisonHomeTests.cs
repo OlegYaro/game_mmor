@@ -59,49 +59,59 @@ public sealed class GarrisonHomeTests
         Assert.Equal(1, JobBoard.GarrisonCount(sim, barracks));
     }
 
-    // Critic, stream 7-F: a stable keeps places for riders only. A resident hired straight onto a tower keeps his place in the
-    // nearest barracks that takes his profession, not in a nearer stable with room (he would take a rider's place).
+    // A resident hired straight onto a tower keeps his place in the nearest barracks with room that takes his profession: the
+    // nearer one while it has a free place, the farther one once the nearer is full.
     [Fact]
     [Trait("Req", "FR-NPC-09")]
     [Trait("Req", "FR-WAR-12")]
-    public void AResidentHiredOntoATowerKeepsHisPlaceInABarracksNotInANearerStable()
+    public void AResidentHiredOntoATowerKeepsHisPlaceInTheNearestBarracksWithRoom()
     {
         (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement();
         Residents.ResidentTestWorld.StoreFood(sim, storage, 400);
         GameWorld world = sim.World!;
         (int x, int y) = SiegeTestWorld.FlatArea(sim, 12, 4);
-        EntityId barracks = SiegeTestWorld.Fort(sim, "barracks", x + 1, y + 1);
+        EntityId far = SiegeTestWorld.Fort(sim, "barracks", x + 1, y + 1);
         EntityId tower = SiegeTestWorld.Fort(sim, "tower", x + 5, y + 1);
-        EntityId stable = SiegeTestWorld.Fort(sim, "stable", x + 8, y + 1);
-        ArmBows(sim, 1);
+        EntityId near = SiegeTestWorld.Fort(sim, "barracks", x + 8, y + 1);
+        ArmBows(sim, 2);
         EntityId farmer = JobTestWorld.SpawnIdle(sim, "farmer");
 
         Assert.Equal(BuildResult.Ok, JobBoard.RecruitCheck(sim, tower, farmer, "archer"));
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(tower, farmer, "archer")).Result);
-        Assert.Equal(barracks, world.Residents.Get(farmer).HomeBarracks);
-        Assert.Equal((1, 0), (JobBoard.GarrisonCount(sim, barracks), JobBoard.GarrisonCount(sim, stable)));
+        Assert.Equal(near, world.Residents.Get(farmer).HomeBarracks);
+        Assert.Equal((0, 1), (JobBoard.GarrisonCount(sim, far), JobBoard.GarrisonCount(sim, near)));
+
+        // The nearer barracks full: the next one hired onto the tower keeps his place in the farther one.
+        Arm(sim, 5);
+        for (int i = 0; i < 5; i++)
+        {
+            Recruit(sim, near, "guard");
+        }
+
+        EntityId second = JobTestWorld.SpawnIdle(sim, "farmer");
+        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(tower, second, "archer")).Result);
+        Assert.Equal(far, world.Residents.Get(second).HomeBarracks);
+        Assert.Equal((1, 6), (JobBoard.GarrisonCount(sim, far), JobBoard.GarrisonCount(sim, near)));
     }
 
-    // Critic, stream 7-F: the stable holds a garrison and has no defence, but nothing is recruited into it (no weapon for a rider);
-    // the squad window must never pick it, whatever the order of the buildings.
+    // Critic, stream 7-F: the squad window recruits into a barracks, never into a tower, whatever the order of the buildings, and
+    // keeps the first barracks when it is full.
     [Fact]
     [Trait("Req", "FR-NPC-09")]
     [Trait("Req", "FR-WAR-12")]
-    public void TheStableIsNoRecruitBarracksAndTheSquadWindowSkipsItEvenFirstInOrder()
+    public void TheSquadWindowRecruitsIntoABarracksNeverATowerEvenFirstInOrder()
     {
         (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement();
         Residents.ResidentTestWorld.StoreFood(sim, storage, 400);
-        (int x, int y) = SiegeTestWorld.FlatArea(sim, 12, 4);
-        EntityId stable = SiegeTestWorld.Fort(sim, "stable", x + 1, y + 1);
+        (int x, int y) = SiegeTestWorld.FlatArea(sim, 9, 4);
+        EntityId tower = SiegeTestWorld.Fort(sim, "tower", x + 1, y + 1);
         EntityId barracks = SiegeTestWorld.Fort(sim, "barracks", x + 5, y + 1);
-        EntityId tower = SiegeTestWorld.Fort(sim, "tower", x + 9, y + 1);
 
         Assert.True(JobBoard.IsRecruitBarracks(sim, barracks));
-        Assert.False(JobBoard.IsRecruitBarracks(sim, stable));
         Assert.False(JobBoard.IsRecruitBarracks(sim, tower));
         Assert.Equal(barracks, SquadRecruit.RecruitBarracks(sim));
 
-        // The barracks full: still the barracks (the stable has free places but takes no recruits).
+        // The barracks full: still the barracks (the tower is a post, nobody is recruited into it from the squad window).
         Arm(sim, 6);
         for (int i = 0; i < 6; i++)
         {
@@ -109,17 +119,16 @@ public sealed class GarrisonHomeTests
         }
 
         Assert.Equal(0, SquadRecruit.FreePlaces(sim, barracks));
-        Assert.True(SquadRecruit.FreePlaces(sim, stable) > 0);
         Assert.Equal(barracks, SquadRecruit.RecruitBarracks(sim));
     }
 
     [Fact]
     [Trait("Req", "FR-NPC-09")]
-    public void NoRecruitBarracksWithOnlyAStable()
+    public void NoRecruitBarracksWithOnlyATower()
     {
         (Simulation sim, _) = JobTestWorld.NewSettlement();
         (int x, int y) = SiegeTestWorld.FlatArea(sim, 6, 4);
-        SiegeTestWorld.Fort(sim, "stable", x + 1, y + 1);
+        SiegeTestWorld.Fort(sim, "tower", x + 1, y + 1);
         Assert.Equal(EntityId.None, SquadRecruit.RecruitBarracks(sim));
     }
 

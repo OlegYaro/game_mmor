@@ -236,7 +236,7 @@ internal sealed class RunMetrics
     private int _subjugatedRaids;
 
     // Wave 4b (Г10, 05_progression §6.3 п. 5): the goals panel of the run (the same board the game shows), the ticks its goals were done,
-    // the decisions with an empty middle line (P5), the engines built by kind, the engines and riders the campaigns stormed with (P8).
+    // the decisions with an empty middle line (P5), the engines built by kind, the units the campaigns stormed with (P8).
     private readonly Game.Goals.GoalBoard _board = new(GuidedStrategy.Data);
     private readonly List<long> _goalTicks = [];
     private readonly Dictionary<string, int> _enginesBuilt = new(StringComparer.Ordinal);
@@ -1026,7 +1026,6 @@ internal sealed class RunMetrics
         }
 
         Add("engines_alive", world.Combatants.Entities.ToArray().Count(e => Core.Siege.SiegeWorks.IsEngine(sim, e) && world.Combatants.Get(e).Faction == FactionIds.Player));
-        Add("riders", Core.Buildings.Stables.Riders(sim));
         Add("blueprint_catapult", Core.Siege.Engines.EngineRules.KnowsBlueprint(sim, "siege_catapult") ? 1 : 0);
         Add("storm_kinds", string.Join('+', _stormKinds.Order(StringComparer.Ordinal)));
         Add("horde_stage", HordeRules.Stage(sim));
@@ -1284,7 +1283,7 @@ internal sealed class RunMetrics
         }
     }
 
-    // Wave 4b (P8): the kinds of engine (and the riders) in the campaign the moment it storms — «a new type was used in the campaign».
+    // Wave 4b (P8): the kinds of unit (the engines among them) in the campaign the moment it storms — «a new type was used in the campaign».
     private void NoteStormKinds(GameWorld world)
     {
         foreach (EntityId member in Core.Raids.PlayerRaidRules.Members(world))

@@ -6,51 +6,30 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The development ladder's blocks of <see cref="InspectorPanel"/> (wave 4b-4, ADR 0037): at the scout lodge the scouts and the camps
-/// to send them to (<see cref="ScoutLodgePanel"/>), at the stable the swordsmen who may become riders (<see cref="StablePanel"/>). Each
-/// block reads Core and sends one command; none of them decides anything.
+/// The development ladder's block of <see cref="InspectorPanel"/> (wave 4b-4, ADR 0037): at the scout lodge the scouts and the camps
+/// to send them to (<see cref="ScoutLodgePanel"/>). It reads Core and sends one command; it decides nothing.
 /// </summary>
 public partial class InspectorPanel
 {
     /// <summary>The scout lodge's scouts and camps.</summary>
     public ScoutLodgePanel Scouts { get; private set; } = null!;
 
-    /// <summary>The stable's riders.</summary>
-    public StablePanel Stable { get; private set; } = null!;
-
     private VBoxContainer BuildLadder()
     {
         var ladder = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         Scouts = new ScoutLodgePanel();
-        Stable = new StablePanel();
         Scouts.Bind(() => _host);
-        Stable.Bind(() => _host);
         ladder.AddChild(Scouts);
-        ladder.AddChild(Stable);
         return ladder;
     }
 
     private void ShowLadder(Simulation sim, BuildingDef def, Building building, bool own)
     {
-        bool finished = own && building.State is BuildingState.Active or BuildingState.Upgrading;
-        if (finished)
-        {
-            Scouts.Visible = false;
-            Stable.Visible = false;
-            if (string.Equals(def.Id, sim.Content.Campaign.Scouting?.Building, StringComparison.Ordinal))
-            {
-                Scouts.Update(sim, Selected);
-            }
-
-            if (string.Equals(def.Id, sim.Content.Combat.Riders?.Building, StringComparison.Ordinal))
-            {
-                Stable.Update(sim, Selected);
-            }
-
-            return;
-        }
-
         Scouts.Visible = false;
-        Stable.Visible = false;
+        if (own && (building.State is BuildingState.Active or BuildingState.Upgrading)
+            && string.Equals(def.Id, sim.Content.Campaign.Scouting?.Building, StringComparison.Ordinal))
+        {
+            Scouts.Update(sim, Selected);
+        }
     }
 }

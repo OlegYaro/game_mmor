@@ -116,8 +116,7 @@ internal static partial class JobRules
 
     /// <summary>
     /// True for a barracks that recruits soldiers (critic, 7-F): a <see cref="IsBarracks"/> whose garrison takes at least one
-    /// profession with a weapon. The riders' stable is a barracks too, but its riders are made from swordsmen
-    /// (<see cref="Stables"/>), never recruited, so it is none.
+    /// profession with a weapon (a barracks of professions without one would recruit nobody).
     /// </summary>
     internal static bool IsRecruitBarracks(Simulation sim, Building building) =>
         IsBarracks(sim, building) && Construction.LevelOf(sim.Content, building).Garrison is { } garrison
@@ -261,9 +260,8 @@ internal static partial class JobRules
 
     /// <summary>
     /// The barracks of the player that keeps the place of an ordinary resident hired straight into post <paramref name="post"/>
-    /// (wave 4) as <paramref name="profession"/>: an active barracks whose garrison takes the profession (a stable takes riders
-    /// only) with a free place, the nearest to the post (Chebyshev between the top-left tiles), ties to the lower id;
-    /// <see cref="EntityId.None"/> without one.
+    /// (wave 4) as <paramref name="profession"/>: an active barracks whose garrison takes the profession with a free place, the
+    /// nearest to the post (Chebyshev between the top-left tiles), ties to the lower id; <see cref="EntityId.None"/> without one.
     /// </summary>
     internal static EntityId BarracksWithRoom(Simulation sim, GameWorld world, Building post, string profession)
     {

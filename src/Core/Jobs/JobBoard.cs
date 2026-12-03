@@ -275,7 +275,7 @@ public static class JobBoard
     }
 
     /// <summary>
-    /// True for a barracks that recruits soldiers (not a post, not the riders' stable, whose riders are trained from swordsmen).
+    /// True for a barracks that recruits soldiers (not a post; its garrison takes a profession with a weapon).
     /// </summary>
     public static bool IsRecruitBarracks(Simulation sim, Entities.EntityId building)
     {

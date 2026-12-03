@@ -530,7 +530,7 @@ md.append(table(["Предмет", "Источники", "Стоки", "Пост
 
 # ---------------------------------------------------------------- iteration 2: sinks of the ladder (wave 0, stream 0-5)
 # Everything below is computed from data/*.json; where a number would have to be invented (units and buildings of
-# waves 3a/4a: mantlet, ballista, catapult, rider, siege workshop, stable, lodge) the cell stays "—" until the step 0 of
+# waves 3a/4a: mantlet, ballista, catapult, siege workshop, lodge) the cell stays "—" until the step 0 of
 # that wave fills the data and the script is run again.
 ERA_IDS = [e["id"] for e in ERAS]
 
@@ -637,17 +637,14 @@ def building_row(bid):
 
 
 CAMPAIGN = one("data/balance/campaign.json")
-COMBAT_ROWS = load("data/balance/combat.json")
-RIDERS = next(c["riders"] for c in COMBAT_ROWS if "riders" in c)
 SCOUTING = CAMPAIGN["scouting"]
 sink_rows = []
-for name, bid in [("Осадная мастерская", "siege_workshop"), ("Хижина следопытов", "scout_lodge"), ("Конюшня", "stable")]:
+for name, bid in [("Осадная мастерская", "siege_workshop"), ("Хижина следопытов", "scout_lodge")]:
     cost, gold = building_row(bid)
     sink_rows.append([name, level_era(bdef[bid], 1), cost, gold, "один раз; предел эпох " + "/".join(str(x) for x in bdef[bid]["eraLimits"])])
 for name, unit, era in [("Мантелет", "siege_mantlet", "город"), ("Баллиста", "siege_ballista", "город"), ("Катапульта (по чертежу)", "siege_catapult", "крепость")]:
     cost, gold = engine_row(unit)
     sink_rows.append([name, era, cost, gold, "за штуку; чертёж катапульты — руины, трофей лагеря или покупка у друга (loot.json engineBlueprints)"])
-sink_rows.append(["Всадник", "город", f"{RIDERS['goldCost']} зол. + {RIDERS['upkeepGoldPerDay']} в день", RIDERS["goldCost"], f"не более {RIDERS['places']} в конюшне"])
 sink_rows.append(["Следопыт", "деревня", "труд жителя на время похода (" + str(SCOUTING["ticksPerTile"]) + " тиков на клетку, взгляд " + str(SCOUTING["lookTicks"]) + ")",
                   0, f"потеря {SCOUTING['lossPermille']} ‰, при сборе набега {SCOUTING['gatheringLossPermille']} ‰"])
 md.append(table(["Сток", "Эпоха", "Цена", "В золоте", "Ограничение"], sink_rows))
@@ -696,7 +693,7 @@ RUNS_DIR = os.environ.get("LADDER_RUNS") or os.path.join(ROOT, "docs", "audit", 
 ladder_files = sorted(f for f in glob.glob(os.path.join(RUNS_DIR, "runs", "design_ladder_normal_s*.csv")) if not f.endswith(".meta.csv"))
 if ladder_files:
     p("\nЗолото бота `design_ladder` (замер волны 4b: карта 1024, 90 дней, normal; казна по дням и доход за весь прогон — налог, находки, дань, выкупы, заказы, "
-      "продажи; «в новых стоках» — всадники и три здания лестницы по ценам таблицы выше). Орда, объявленная с 45-го дня, разоряет город "
+      "продажи; «в новых стоках» — два здания лестницы по ценам таблицы выше). Орда, объявленная с 45-го дня, разоряет город "
       "(мягкое поражение, `chief.json defeat`), поэтому казна и жители к 90-му дню малы; в P6 это даёт запас, а не успех (см. PROGRESS-4b-notes, поток 4b-5).")
     income_cols = ["taxed_gold", "found_gold", "tribute_gold", "ransom_gold", "order_gold", "sold_gold"]
     rows = []
@@ -705,8 +702,8 @@ if ladder_files:
             days = list(csv.DictReader(f))
         seed = os.path.basename(path).split("_s")[-1].split(".")[0]
         income = sum(int(float(d[c])) for d in days for c in income_cols if c in d)
-        sinks = max(int(d.get("riders", 0)) for d in days) * RIDERS["goldCost"]
-        for bid in ("scout_lodge", "siege_workshop", "stable"):
+        sinks = 0
+        for bid in ("scout_lodge", "siege_workshop"):
             if any(bid in d.get("buildings", "") for d in days):
                 sinks += sum(n for i, n in level_cost(bdef[bid], 1) if i == "gold")
         at = lambda n, col: days[min(n, len(days)) - 1][col]  # noqa: E731
@@ -800,7 +797,6 @@ md.append(table(["Юнит", "hp", "Атака", "Защита", "Урон", "Д
                 [["Мантелет", None, None, None, None, None, None, None, None, "06_plan Б14"],
                  ["Баллиста", None, None, None, None, None, None, None, None, "06_plan Б14"],
                  ["Катапульта", None, None, None, None, None, None, None, None, "06_plan Б14"],
-                 ["Всадник (`unit_rider`)", None, None, None, None, None, None, None, None, "06_plan Г5"],
                  ["Ополченец-отряд (Militia)", None, None, None, None, None, None, None, None, "06_plan Б11"],
                  ["Ветеран таверны", None, None, None, None, None, None, None, None, "06_plan Г4"]]))
 p("\nТаблица контр (атакующий тег × тег цели, ‰) из `combat.json counters`; пары, которых нет в таблице, — 1000. Остальные числа 03 §11.4 "

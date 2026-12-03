@@ -1118,21 +1118,6 @@ public static class IconArt
                 g.F(R(7, 10.6, 2.4, 4.4), Bark, tone: 0);
                 g.Ln(3, 4, 6, 1, Wood, 3);
                 break;
-            case "bld_stable":
-                // A barn under a gambrel roof: a braced double door and a hay loft.
-                g.F(R(1.2, 7.6, 13.6, 7.6), Roof, g: 0.4);
-                for (int x = 2; x < 15; x += 2)
-                {
-                    g.Ln(x, 8, x, 14, Roof, 1);
-                }
-
-                g.F(P(0, 8.4, 2, 4.4, 8, 1.4, 14, 4.4, 16, 8.4), Slate, ol: true);
-                g.F(R(4.6, 9.4, 6.8, 5.8), Plank, tone: 2, ol: true);
-                g.Ln(5, 10, 10, 14, Plank, 4).Ln(10, 10, 5, 14, Plank, 4);
-                g.Ln(8, 10, 8, 14, Wood, 0);
-                g.F(R(6.6, 4.6, 2.8, 2.4), Straw, tone: 2, ol: true);
-                g.Ps(Straw, 3, 7, 5, 8, 6).Ps(Gold, 3, 8, 8);
-                break;
 
             // Shared pieces.
             case "ui_gear":

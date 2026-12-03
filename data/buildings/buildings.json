@@ -1400,49 +1400,6 @@
       "eraLimits": [ 0, 1, 1, 1 ]
     },
     {
-      "id": "stable",
-      "category": "military",
-      "footprint": {
-        "width": 3,
-        "height": 2
-      },
-      "outsideTerritory": false,
-      "placement": "flat",
-      "rotatable": true,
-      "provisional": true,
-      "levels": [
-        {
-          "cost": [
-            {
-              "item": "lumber",
-              "count": 40
-            },
-            {
-              "item": "stone_block",
-              "count": 20
-            },
-            {
-              "item": "gold",
-              "count": 150
-            }
-          ],
-          "buildTicks": 300,
-          "moveTicks": 100,
-          "requirements": [
-            {
-              "kind": "era",
-              "value": "town"
-            }
-          ],
-          "garrison": {
-            "professions": [ "rider" ],
-            "slots": 4
-          }
-        }
-      ],
-      "eraLimits": [ 0, 0, 1, 2 ]
-    },
-    {
       "id": "outpost",
       "category": "defense",
       "footprint": {

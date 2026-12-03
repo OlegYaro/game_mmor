@@ -77,7 +77,7 @@ public sealed class WarContentTests
 
         Assert.Equal(
             ["human_archer", "human_militia", "human_townsfolk", "orc_archer", "orc_peon", "orc_ram", "orc_warrior", "siege_ballista", "siege_catapult", "siege_mantlet",
-                "unit_archer", "unit_guard", "unit_hero", "unit_rider", "unit_villager", "wolf", "wolf_rider"],
+                "unit_archer", "unit_guard", "unit_hero", "unit_villager", "wolf", "wolf_rider"],
             catalog.Units.Select(u => u.Id));
         UnitDef Unit(string id) => catalog.Units.Single(u => u.Id == id);
         Assert.Equal((40, 0, 0, 1, 2), (Unit("unit_villager").Hp, Unit("unit_villager").Attack, Unit("unit_villager").Defense, Unit("unit_villager").DamageMin, Unit("unit_villager").DamageMax));

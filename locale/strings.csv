@@ -377,7 +377,6 @@ profession.stonemason.name,Каменотёс,Stonemason
 profession.miner.name,Шахтёр,Miner
 profession.farmer.name,Фермер,Farmer
 profession.guard.name,Стражник,Guard
-profession.rider.name,Всадник,Rider
 profession.craftsman.name,Ремесленник,Craftsman
 profession.blacksmith.name,Кузнец,Blacksmith
 profession.healer.name,Лекарь,Healer
@@ -435,7 +434,6 @@ building.barracks.name,Казарма,Barracks
 building.outpost.name,Аванпост,Outpost
 building.siege_workshop.name,Осадная мастерская,Siege workshop
 building.scout_lodge.name,Дом разведчиков,Scout lodge
-building.stable.name,Конюшня,Stable
 building.orc_hall.name,Шатёр вождя,Chieftain's hall
 building.orc_hut.name,Хижина орков,Orc hut
 building.human_hall.name,Ратуша людей,Human town hall
@@ -460,7 +458,6 @@ unit.orc_peon.name,Батрак,Peon
 unit.siege_mantlet.name,Щит-мантелет,Mantlet
 unit.siege_ballista.name,Баллиста,Ballista
 unit.siege_catapult.name,Катапульта,Catapult
-unit.unit_rider.name,Всадник,Rider
 relation.poach_resident.name,Переманили жителя,Lured a resident away
 relation.raid_loot.name,Грабёж,Plunder
 relation.settlement_destroyed.name,Уничтоженное поселение,Destroyed settlement
@@ -718,7 +715,6 @@ building.wall_stairs.desc,"Лестница вплотную к стене: по
 building.barracks.desc,"Казарма. Кнопкой «+» нанимается мечник (меч со склада) или лучник (лук со склада); солдат не распускают. Солдаты тренируются, патрулируют и защищают поселение по тревоге.","Barracks. “+” recruits a swordsman (a sword from a storage) or an archer (a bow from a storage); soldiers are never disbanded. Soldiers drill, patrol and defend the settlement on alarm."
 building.siege_workshop.desc,"Осадная мастерская собирает мантелеты, баллисты и катапульты для штурма лагерей и стен. Машины изготавливаются здесь из дерева и камня и ждут приказа у мастерской.","The siege workshop builds mantlets, ballistas and catapults for assaulting camps and walls. Engines are made here from wood and stone and wait for orders by the workshop."
 building.scout_lodge.desc,"Дом разведчиков: здесь живут один-два следопыта из жителей. Они разведывают известный лагерь по метке и приносят свежие сведения, но могут не вернуться.","The scout lodge houses one or two scouts taken from the residents. They scout a known camp by its mark and bring back fresh intelligence, but may not return."
-building.stable.desc,"Конюшня: четыре места для коней и один конюх. Всадник — мечник с конём: быстрый боец для погони и удара с фланга; платится золотом при найме и каждый день.","The stable has four stalls and one stableman. A rider is a swordsman with a horse: a fast fighter for pursuit and flank strikes; paid in gold when hired and every day."
 building.outpost.desc,"Аванпост за пределами территории: закрепляет за поселением дальний участок земли и его ресурсы. Склад — только для шахты на его земле; руду домой везёт конвой с охраной: солдат гарнизона или, без него, солдат казармы.","An outpost beyond the territory: it claims a distant piece of land and its resources. Its stock is for the mine on its land only; a convoy with an escort carries the ore home: a soldier of its garrison or, without one, a soldier of a barracks."
 building.orc_hall.desc,Шатёр вождя в лагере орков.,The chieftain's hall of an orc camp.
 building.orc_hut.desc,Хижина в лагере орков.,A hut of an orc camp.
@@ -2213,17 +2209,6 @@ ui.scout.why.lodge_busy,Все следопыты дома уже в пути,Al
 ui.scout.why.alarm,Тревога: следопыт сейчас не выйдет,Alarm: a scout will not go out now
 ui.scout.why.no_scout,Некого послать: нет свободного жителя,Nobody to send: no free resident
 ui.target.scout,Разведать,Scout
-ui.stable.title,Конюшня: всадники,Stable: riders
-ui.stable.line,"Всадников: {0} из {1}. Всадник стоит {2} зол. сразу и {3} зол. в день; все всадники: {4} зол. в день.","Riders: {0} of {1}. A rider costs {2} gold at once and {3} gold a day; all riders: {4} gold a day."
-ui.stable.empty,Некого посадить на коня: нужен мечник,Nobody to put on a horse: a swordsman is needed
-ui.stable.full,Все стойла заняты,Every stall is taken
-ui.stable.train,Всадник,Rider
-ui.stable.why.no_riders,Всадников в этой игре нет,There are no riders in this game
-ui.stable.why.not_a_stable,Нужна готовая конюшня,A finished stable is needed
-ui.stable.why.stable_full,Все стойла заняты,Every stall is taken
-ui.stable.why.not_a_swordsman,Это не мечник или он сейчас занят,He is no swordsman or is busy now
-ui.stable.why.alarm,Тревога: сейчас не посадить,Alarm: nobody can be mounted now
-ui.stable.why.no_gold,Не хватает золота в казне,Not enough gold in the treasury
 ui.horde.declared,"Великая орда ({0}): рог протрубил, выход через {1} дн. Присоединяются лагерей: {2}, около {3} очков","The Great Horde ({0}): the horn has sounded, it marches in {1} days. Camps joining: {2}, about {3} points"
 ui.horde.marching,Великая орда ({0}) идёт на вас: бойцов — {1},The Great Horde ({0}) marches on you: {1} fighters
 herald.horde_declared,Протрубил рог: {0} собирают Великую орду — выход через {1} дн.,The horn sounds: {0} gather the Great Horde — it marches in {1} days

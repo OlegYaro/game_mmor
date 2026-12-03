@@ -25,8 +25,8 @@ public sealed record HordeStripInfo(HordeStage Stage, int ReadinessPermille, int
 
 /// <summary>
 /// The words and the arithmetic of the development ladder's interface (wave 4b-4, 05_progression §2–§4, ADR 0037): the scout lodge's
-/// order, the stable's rider and the Horde's strip on the map. Godot-free, so the tests read what the panels show. It decides nothing: every
-/// refusal is Core's (<see cref="Scouting.WhyNot"/>, <see cref="Stables.WhyNot"/>), only its text is made here.
+/// order and the Horde's strip on the map. Godot-free, so the tests read what the panels show. It decides nothing: every refusal is
+/// Core's (<see cref="Scouting.WhyNot"/>), only its text is made here.
 /// </summary>
 public static class LadderText
 {
@@ -36,13 +36,7 @@ public static class LadderText
         Scouting.NoScouting, Scouting.NotALodge, Scouting.UnknownCamp, Scouting.AlreadyOut, Scouting.LodgeBusy, Scouting.InAlarm, Scouting.NoScout,
     ];
 
-    /// <summary>Every refusal of «Всадник» (<c>ui.stable.why.*</c>).</summary>
-    public static readonly IReadOnlyList<string> StableReasons =
-    [
-        Stables.NoRiders, Stables.NotAStable, Stables.StableFull, Stables.NotASwordsman, Stables.InAlarm, Stables.NoGold,
-    ];
-
-    /// <summary>The key of the line for a refusal of <paramref name="area"/> (<c>scout</c>, <c>stable</c>).</summary>
+    /// <summary>The key of the line for a refusal of <paramref name="area"/> (<c>scout</c>).</summary>
     public static string WhyKey(string area, string why) => "ui." + area + ".why." + why;
 
     /// <summary>Whole game days from now to <paramref name="tick"/>, rounded up; 0 when it is not ahead.</summary>
@@ -166,19 +160,6 @@ public static class LadderText
             ? tr("faction." + FactionIds.NameOf(sim.Content, record.Faction) + ".name")
             : "?";
         return string.Format(CultureInfo.InvariantCulture, tr("ui.scout.trip"), scout, camp, tr("ui.scout.phase." + ScoutPhase(sim, trip)), ScoutHoursLeft(sim, trip));
-    }
-
-    /// <summary>The stable's line: the riders held of the places, the price of one and the upkeep of them all a day.</summary>
-    public static string StableLine(Func<string, string> tr, Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(tr);
-        ArgumentNullException.ThrowIfNull(sim);
-        if (sim.Content.Combat.Riders is not { } riders)
-        {
-            return string.Empty;
-        }
-
-        return string.Format(CultureInfo.InvariantCulture, tr("ui.stable.line"), Stables.Riders(sim), riders.Places, riders.GoldCost, riders.UpkeepGoldPerDay, Stables.UpkeepPerDay(sim));
     }
 
     /// <summary>What the Horde's strip shows now (<see cref="HordeStripInfo.Visible"/> false without a declared or marching Horde).</summary>

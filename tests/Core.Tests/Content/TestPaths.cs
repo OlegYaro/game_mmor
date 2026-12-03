@@ -43,15 +43,10 @@ internal static class TestPaths
     public static InMemoryContentSource AddEconomyData(this InMemoryContentSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        foreach (string path in _economyFiles.Concat(WarFiles).Where(p => p is not ("balance/raids.json" or "balance/siege.json" or "balance/combat.json")))
+        foreach (string path in _economyFiles.Concat(WarFiles).Where(p => p is not ("balance/raids.json" or "balance/siege.json")))
         {
             source.Add(path, File.ReadAllText(Path.Combine(Data, path)));
         }
-
-        // The combat balance (wave 4b) without the stable's riders: these sources hold no buildings for them to name.
-        System.Text.Json.Nodes.JsonObject combatBalance = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/combat.json")))!.AsObject();
-        combatBalance["items"]![0]!.AsObject().Remove("riders");
-        source.Add("balance/combat.json", combatBalance.ToJsonString());
 
         // The siege balance (wave 5b-1) without the ladder's, the cauldron's and the engines' costs: these sources hold no wood, lumber
         // or barracks (the stones and the sortie name nothing).

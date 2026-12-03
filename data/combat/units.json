@@ -341,27 +341,6 @@
       "minRange": 4,
       "splashTiles": 1,
       "packTicks": 375
-    },
-    {
-      "id": "unit_rider",
-      "provisional": true,
-      "hp": 90,
-      "attack": 3,
-      "defense": 3,
-      "damageMin": 5,
-      "damageMax": 8,
-      "cooldownTicks": 10,
-      "range": 1,
-      "sightTiles": 10,
-      "stepTicks": 2,
-      "power": 0,
-      "canClimb": false,
-      "placesLadders": false,
-      "structuresOnly": false,
-      "flees": false,
-      "attackTag": "melee",
-      "targetTag": "cavalry",
-      "profession": "rider"
     }
   ]
 }

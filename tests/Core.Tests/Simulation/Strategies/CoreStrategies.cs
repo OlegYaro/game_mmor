@@ -136,16 +136,13 @@ internal sealed record SettlerOptions
 
     /// <summary>
     /// Wave 4b (Г10, 05_progression §6.3): the new middle line of the ladder — the bot works its chain of goals in order (the scouts,
-    /// the stable, the catapult's blueprint) and leaves the stronghold of the orcs for the Great Horde
+    /// the catapult's blueprint) and leaves the stronghold of the orcs for the Great Horde
     /// (<see cref="StrategyBase.SparesStronghold"/>). Each part has its own switch, so <c>ladder_no_X</c> is the same bot without one.
     /// </summary>
     public bool Ladder { get; init; }
 
     /// <summary>Wave 4b (Г3): a scout lodge, and its scouts sent to the nearest known camp whenever the report is missing or old.</summary>
     public bool Scouts { get; init; }
-
-    /// <summary>Wave 4b (Г5): a stable, and its riders trained from the swordsmen while the gold is spare.</summary>
-    public bool Stable { get; init; }
 
     /// <summary>Wave 4b (Г10, <c>war_only</c>): the bot builds nothing for the economy beyond what the war needs (no bread or specialists).</summary>
     public bool WarOnly { get; init; }
@@ -488,7 +485,7 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
 
             // Wave 3: a town whose raids outgrow the six places of the barracks pays for the second level (12 places, 150 gold) —
             // the gold has somewhere to go and the garrison grows with the town (100 days: 7–11 raiders against 6 soldiers).
-            // Wave 4b: the ladder's army (riders, machines' crews) outgrows the six places early; a second level at 28 residents.
+            // Wave 4b: the ladder's army (the machines' crews) outgrows the six places early; a second level at 28 residents.
             if (bot.Population >= (_o.Ladder ? 28 : 50) && bot.Gold >= (_o.Ladder ? 250 : 400) && bot.Soldiers() >= 6)
             {
                 foreach (EntityId barracks in bot.Own("barracks"))

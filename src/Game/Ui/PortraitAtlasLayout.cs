@@ -63,7 +63,7 @@ public static class PortraitAtlasLayout
         (string Profession, int Men, int Women)[] more =
         [
             ("builder", 2, 2), ("lumberjack", 0, 2), ("stonemason", 3, 1), ("miner", 3, 2), ("farmer", 1, 2),
-            ("guard", 0, 2), ("archer", 0, 2), ("rider", 3, 2), ("craftsman", 3, 0), ("blacksmith", 2, 2),
+            ("guard", 0, 2), ("archer", 0, 2), ("craftsman", 3, 0), ("blacksmith", 2, 2),
             ("healer", 3, 1), (NoProfession, 2, 0),
         ];
         foreach ((string profession, int men, int women) in more)

@@ -12,7 +12,7 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Gameplay;
 
 /// <summary>
-/// Wave 4b-4 screenshots (<c>UI_SHOTS_SCENE=ladder</c>, ADR 0037): the development ladder in the era of the town. The scout lodge with its camps and a scout on the road; the stable with the swordsmen it may mount; the world map's card of a camp
+/// Wave 4b-4 screenshots (<c>UI_SHOTS_SCENE=ladder</c>, ADR 0037): the development ladder in the era of the town. The scout lodge with its camps and a scout on the road; the world map's card of a camp
 /// with «Разведать» and the strip of the declared Great Horde; the letter «Что открылось» of the era and the letters of the Horde. Not a test:
 /// the pictures are looked at by a person.
 /// </summary>
@@ -52,7 +52,6 @@ public partial class UiShots
             view.Camera.CenterOnTile(hx + 1, hy + 1);
             LadderTownEra(sim, hall);
             await LadderScouts(sim, view, selection);
-            await LadderStable(sim, view, selection);
             await LadderMap(sim, world);
             await LadderLetters(sim, director);
         }
@@ -99,38 +98,6 @@ public partial class UiShots
             await Frames(6);
             GD.Print($"UI_SHOTS ladder: lodge {Inspector.Scouts.Text.Replace('\n', ' ')}");
             await Shot("w4b4_08_scout_on_the_road");
-        }
-
-        selection.Select(EntityId.None);
-    }
-
-    // The stable: swordsmen to mount (the soldiers of the guard's profession), each with the reason or «Всадник».
-    private async Task LadderStable(CoreSimulation sim, WorldView view, BuildingSelection selection)
-    {
-        if (sim.Content.Combat.Riders is not { } riders || !Smoke.BuildingRenderSmoke.TryFreeArea(sim, 4, 4, out int x, out int y))
-        {
-            GD.PushError("UI_SHOTS ladder: no riders or no place for the stable");
-            return;
-        }
-
-        EntityId stable = Smoke.BuildingRenderSmoke.PutFinished(sim, riders.Building, x, y, 0, []);
-        for (int i = 0; i < 3; i++)
-        {
-            _host.Send(new SpawnResidentCommand("guard"));
-        }
-
-        sim.Step(3);
-        view.Camera.CenterOnTile(x + 1, y + 1);
-        selection.Select(stable);
-        await Frames(6);
-        await Shot("w4b4_09_stable");
-        if (Stables.Candidates(sim, stable).FirstOrDefault() is { } swordsman && swordsman != EntityId.None)
-        {
-            _host.Send(new TrainRiderCommand(stable, swordsman));
-            sim.Step(3);
-            await Frames(6);
-            GD.Print($"UI_SHOTS ladder: stable {Inspector.Stable.Text.Replace('\n', ' ')}");
-            await Shot("w4b4_10_stable_one_rider");
         }
 
         selection.Select(EntityId.None);

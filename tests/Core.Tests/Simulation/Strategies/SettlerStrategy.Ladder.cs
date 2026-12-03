@@ -7,34 +7,16 @@ namespace Core.Tests.Sim.Strategies;
 /// <summary>
 /// Wave 4b (Г10, 05_progression §6.3): the new middle line of the ladder as a player works it — after the village's chores each decision
 /// takes the next step of the chain that can be done now: the scout lodge and the scouts' reports of the next
-/// camp, the stable and its riders, the catapult's blueprint (bought from a friend, or found in the ruins). Every step is cheap and
-/// idempotent; gold keeps its reserve for the soldiers' pay (the stable and the lodge are the stocks the plan wants the gold to flow into,
-/// P6 and P7).
+/// camp, the catapult's blueprint (bought from a friend, or found in the ruins). Every step is cheap and idempotent (the lodge is a
+/// stock the plan wants the gold to flow into, P6 and P7; the stable and its riders were cut in step 2, wave 2.2).
 /// </summary>
 internal sealed partial class SettlerStrategy
 {
-    // Gold a decision leaves in the treasury after a purchase of the ladder: the soldiers' pay and an engine's materials.
-    private const int LadderReserve = 120;
-
     // A report of the next camp older than this many days is scouted again before a campaign trusts it.
     private const int IntelStaleDays = 6;
 
     /// <summary>The scouts the bot sent to the camps.</summary>
     public int ScoutsSent { get; private set; }
-
-    /// <summary>Riders the bot trained.</summary>
-    public int RidersTrained { get; private set; }
-
-    // The gold the ladder's purchases (riders) leave in the treasury: the soldiers' pay, and — until the fortress stands —
-    // what the town hall III asks (a player saves for the center before he buys horses).
-    private static int Reserve(BotContext bot)
-    {
-        int hall = bot.Count("town_hall") == 0 ? 0 : bot.World.Buildings.Get(bot.Own("town_hall")[0]).Level;
-        int next = hall > 0 && hall < bot.Def("town_hall").Levels.Count
-            ? bot.Def("town_hall").Levels[hall].Cost.FirstOrDefault(c => c.Item == Core.Economy.FoodSupply.TaxItem)?.Count ?? 0
-            : 0;
-        return LadderReserve + next;
-    }
 
     private void Ladder(BotContext bot)
     {
@@ -42,11 +24,6 @@ internal sealed partial class SettlerStrategy
         if (_o.Scouts)
         {
             KeepScouts(bot);
-        }
-
-        if (_o.Stable)
-        {
-            KeepStable(bot);
         }
 
         if (_o.Engines)
@@ -130,39 +107,6 @@ internal sealed partial class SettlerStrategy
                 ScoutsSent++;
                 bot.Note($"scout sent to camp {camp.Id} on day {bot.Day}");
                 return;
-            }
-        }
-    }
-
-    // A stable once the town hall II stands and the barracks drill swordsmen; riders from the swordsmen while the gold keeps its reserve.
-    private void KeepStable(BotContext bot)
-    {
-        if (bot.Count("stable") == 0)
-        {
-            if (bot.Count("barracks") > 0 && bot.Meets("stable") && bot.Gold >= 150 + LadderReserve)
-            {
-                Ensure(bot, "stable");
-            }
-
-            return;
-        }
-
-        int price = bot.Content.Combat.Riders?.GoldCost ?? int.MaxValue;
-        foreach (EntityId stable in bot.Own("stable"))
-        {
-            if (!BotQueries.IsActive(bot, stable) || bot.Gold < price + Reserve(bot))
-            {
-                continue;
-            }
-
-            foreach (EntityId swordsman in Core.Buildings.Stables.Candidates(bot.Sim, stable))
-            {
-                if (Core.Buildings.Stables.WhyNot(bot.Sim, stable, swordsman) is null)
-                {
-                    bot.Enqueue(new Core.Buildings.TrainRiderCommand(stable, swordsman));
-                    RidersTrained++;
-                    return;
-                }
             }
         }
     }

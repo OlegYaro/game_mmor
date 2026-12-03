@@ -712,7 +712,7 @@ public partial class InspectorPanel
         }
 
         // A barracks or an outpost: the player picks whom to recruit and as what in «Назначения» (25.10.2026); a tower takes up an
-        // archer. The riders' stable is neither: its riders are trained from swordsmen, never recruited.
+        // archer.
         if (delta > 0 && host.IsRunning && host.Simulation.World is { } world && world.Buildings.TryGet(Selected, out Building building)
             && Construction.LevelOf(host.Simulation.Content, building).Garrison is not null && !IsTower(host.Simulation.Content, building)
             && (JobBoard.IsPostGarrison(host.Simulation, Selected) || JobBoard.IsRecruitBarracks(host.Simulation, Selected)))

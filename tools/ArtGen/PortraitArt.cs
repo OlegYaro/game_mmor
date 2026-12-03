@@ -55,7 +55,6 @@ public static class PortraitArt
         ["farmer"] = new() { Hat = "straw", HatC = Green, Cloth = Linen, Top = "shirt" },
         ["guard"] = new() { Hat = "helmet", Cloth = Iron, Top = "mail", Tabard = Blue },
         ["archer"] = new() { Hat = "feather", HatC = Green, Cloth = Olive, Top = "quiver" },
-        ["rider"] = new() { Hat = "helmet", Plume = true, Cloth = Iron, Top = "cloak", Cloak = Navy },
         ["craftsman"] = new() { Hat = "cap", HatC = White, Cloth = Sack, Top = "miller" },
         ["blacksmith"] = new() { Hat = "bandana", HatC = Wine, Cloth = Slate, Top = "apron", Soot = true },
         ["healer"] = new() { Hat = "hood", HatC = Teal, Cloth = Green, Top = "robe" },

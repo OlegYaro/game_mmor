@@ -21,7 +21,7 @@ namespace Game.Ui;
 /// (<see cref="SceneView"/>; the forge forges a sword or a bow or its smith sleeps), with the state line over its foot — what it does
 /// with the progress, or the reason it stands in red, a click on which leads to the remedy. The body: the order of a workshop
 /// (<c>InspectorPanel.Work.cs</c>: recipe tiles, the quantity ribbon, three modes), the workers, the garrison or the dwellers with
-/// «Сменить J» to «Назначения», and every block of the older inspector in the same skeleton (the siege, the scout lodge, the stable, a storage's stock and limits, a mine's vein). The foot:
+/// «Сменить J» to «Назначения», and every block of the older inspector in the same skeleton (the siege, the scout lodge, a storage's stock and limits, a mine's vein). The foot:
 /// «Улучшить» with its price as chips (the top bar lights what is missing while the pointer is on it) and «⋯» (Перенести, Снести
 /// red, after a question with the refund). Whether an order is possible is answered by Core (<see cref="Construction.CheckUpgrade"/>,
 /// <see cref="Construction.CheckDemolish"/>); the card only shows the answer and sends commands through <see cref="SimulationHost.Send"/>.

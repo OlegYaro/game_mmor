@@ -13,13 +13,13 @@ public sealed partial class DesignAuditTests
 {
     private const string LadderBot = "design_ladder";
 
-    private static readonly string[] _ladderWithout = ["ladder_no_machines", "ladder_no_stable", "ladder_no_scouts"];
+    private static readonly string[] _ladderWithout = ["ladder_no_machines", "ladder_no_scouts"];
 
-    private static readonly string[] _newKinds = ["unit_rider", "siege_mantlet", "siege_ballista", "siege_catapult"];
+    private static readonly string[] _newKinds = ["siege_mantlet", "siege_ballista", "siege_catapult"];
 
     private static readonly string[] _incomeColumns = ["taxed_gold", "found_gold", "tribute_gold", "ransom_gold", "order_gold", "sold_gold"];
 
-    private static readonly string[] _ladderSinkBuildings = ["scout_lodge", "siege_workshop", "stable"];
+    private static readonly string[] _ladderSinkBuildings = ["scout_lodge", "siege_workshop"];
 
     private static readonly string[] _strictPrefixes = ["P5 ", "P8 ", "P9 ", "P12 ", "P13 "];
 
@@ -115,8 +115,8 @@ public sealed partial class DesignAuditTests
     }
 
     // P7 (goal): the share of the gold that came in (tax, finds, tribute, ransoms, orders, sales) that went into the ladder's sinks, priced from the
-    // data: the lodge, the workshop and the stable at their gold cost and a rider at his (the tavern's rumours and veterans were cut in step 2,
-    // wave 2.2, CUT-07).
+    // data: the lodge and the workshop at their gold cost (the tavern's rumours and veterans were cut in step 2, wave 2.2, CUT-07; the stable
+    // and its riders in CUT-23).
     private void CheckLadderSinks(AuditRun run, List<string> goals)
     {
         ContentCatalog content = SimTestData.Real;
@@ -130,7 +130,6 @@ public sealed partial class DesignAuditTests
             }
         }
 
-        sinks += run.Rows.Max(d => d.Long("riders")) * (content.Combat.Riders?.GoldCost ?? 0);
         long share = income == 0 ? 0 : sinks * 1000 / income;
         output.WriteLine($"P7 {run.Key}: {sinks} of {income} gold income in the new sinks: {share}‰ (goal ≥ {DesignAuditThresholds.LadderMinNewSinksPermille})");
         if (share < DesignAuditThresholds.LadderMinNewSinksPermille)

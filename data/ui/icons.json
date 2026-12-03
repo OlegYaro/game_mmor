@@ -34,7 +34,6 @@
     "farmer": "prof_farmer",
     "guard": "prof_guard",
     "archer": "prof_archer",
-    "rider": "bld_stable",
     "craftsman": "prof_craftsman",
     "blacksmith": "prof_blacksmith",
     "healer": "prof_healer"
@@ -134,7 +133,6 @@
     "barracks": "cat_military",
     "siege_workshop": "bld_siege",
     "scout_lodge": "bld_lodge",
-    "stable": "bld_stable",
     "outpost": "cat_mining",
     "tavern": "bld_tavern",
     "chapel": "bld_chapel",

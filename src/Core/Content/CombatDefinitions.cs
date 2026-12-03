@@ -287,9 +287,7 @@ public sealed record CombatBalanceDef(
     [property: Description("Iteration 2 (Б7, 03_combat_design §3.2, §16 п. 2): the squads as entities: their size, the flank and rear, the turn, the charge, who pursues.")]
     SquadsDef? Squads = null,
     [property: Description("Iteration 2 (Б8, 03_combat_design §3.4, §16 п. 1): the morale of a squad, its states and what moves it.")]
-    MoraleDef? Morale = null,
-    [property: Description("Wave 4b (Г5, 05_progression §3.2): the stable's simplified cavalry: places, price and keep of a rider; omitted: no riders.")]
-    RidersDef? Riders = null) : IContentDef
+    MoraleDef? Morale = null) : IContentDef
 {
     /// <summary>The soldiers' rules (<see cref="Soldiers"/>); the content check makes sure the data gives them.</summary>
     /// <exception cref="InvalidOperationException">The definition has no soldiers' rules (only a definition built in code can lack them).</exception>
@@ -333,26 +331,6 @@ public sealed record CombatBalanceDef(
         }
     }
 }
-
-/// <summary>
-/// The stable's riders (wave 4b, Г5, 05_progression §3.2, 06_plan Г5; owner's question 8 = (а): simplified cavalry, no fodder and no
-/// draught teams), section <c>riders</c> of <c>data/balance/combat.json</c>: a finished <paramref name="Building"/> holds
-/// <paramref name="Places"/> riders; a swordsman (<paramref name="From"/>) becomes a <paramref name="Unit"/> for <paramref name="GoldCost"/>
-/// and the rider costs <paramref name="UpkeepGoldPerDay"/> gold a day. All numbers are provisional.
-/// </summary>
-/// <param name="Building">The building that holds the riders (the stable).</param>
-/// <param name="Unit">The rider's unit.</param>
-/// <param name="From">The unit of the swordsman who becomes the rider.</param>
-/// <param name="Places">Riders the building holds.</param>
-/// <param name="GoldCost">Gold paid once for turning a swordsman into a rider.</param>
-/// <param name="UpkeepGoldPerDay">Gold a rider costs the treasury every day.</param>
-public sealed record RidersDef(
-    [property: RegularExpression(ContentId.Pattern)] string Building,
-    [property: RegularExpression(ContentId.Pattern)] string Unit,
-    [property: RegularExpression(ContentId.Pattern)] string From,
-    [property: Range(1, 64)] int Places,
-    [property: Range(0, 100000)] int GoldCost,
-    [property: Range(0, 100000)] int UpkeepGoldPerDay) : IContentSection;
 
 /// <summary>
 /// The squads as entities (iteration 2, Б7, 03_combat_design §3.1, §3.2 and §16 п. 2, ADR 0034), section <c>squads</c> of

@@ -125,15 +125,15 @@ public sealed class EconomyContentTests
         // The healer (no job types in the data); the builder is the laborers' pool since wave 1b and must stay without any.
         AssertSingleError(
             LoadWith("professions/professions.json", items => Item(items, "healer")["jobTypes"] = new JsonArray("fly")),
-            ContentErrorKind.Validation, "professions/professions.json", "$.items[10].jobTypes[0]");
+            ContentErrorKind.Validation, "professions/professions.json", "$.items[9].jobTypes[0]");
         AssertSingleError(
             LoadWith("professions/professions.json", items => Item(items, "healer")["jobTypes"] = new JsonArray("chop", "chop")),
-            ContentErrorKind.Validation, "professions/professions.json", "$.items[10].jobTypes[1]");
+            ContentErrorKind.Validation, "professions/professions.json", "$.items[9].jobTypes[1]");
         foreach (string notABoardJob in new[] { "haul", "deliver", "build", "tidy" })
         {
             AssertSingleError(
                 LoadWith("professions/professions.json", items => Item(items, "healer")["jobTypes"] = new JsonArray(notABoardJob)),
-                ContentErrorKind.Validation, "professions/professions.json", "$.items[10].jobTypes[0]");
+                ContentErrorKind.Validation, "professions/professions.json", "$.items[9].jobTypes[0]");
         }
 
         AssertSingleError(

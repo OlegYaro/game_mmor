@@ -493,7 +493,7 @@ public sealed class SaveGuardTests
             "CommandBreachCommandDto.index", "CommandBreachCommandDto.unitIndices", "FitCauldronCommandDto.index", "BuildEngineCommandDto.index",
             "CampaignSetCommandDto.unitIndices", "SetWorkshopKeepCommandDto.index",
             "SquadOrderDto.buildingIndex", "SquadOrderCommandDto.buildingIndex", "FitBallistaCommandDto.index",
-            "ScoutCommandDto.index", "TrainRiderCommandDto.index", "TrainRiderCommandDto.swordsmanIndex",
+            "ScoutCommandDto.index",
         ],
         ["EntityId.Generation"] =
         [
@@ -519,7 +519,7 @@ public sealed class SaveGuardTests
             "CampaignSetCommandDto.unitGenerations",
             "SetWorkshopKeepCommandDto.generation", "SquadOrderDto.buildingGeneration", "SquadOrderCommandDto.buildingGeneration",
             "FitBallistaCommandDto.generation",
-            "ScoutCommandDto.generation", "TrainRiderCommandDto.generation", "TrainRiderCommandDto.swordsmanGeneration",
+            "ScoutCommandDto.generation",
         ],
         ["Position.X"] = ["PositionEntryDto.x", "SpawnMarkerCommandDto.x"],
         ["Position.Y"] = ["PositionEntryDto.y", "SpawnMarkerCommandDto.y"],
@@ -750,9 +750,6 @@ public sealed class SaveGuardTests
         ["TrackRaidCommand.Kind"] = ["CommandDto.kind"],
         ["ChooseScoutingCommand.Kind"] = ["CommandDto.kind"],
         ["ChooseScoutingCommand.Easy"] = ["ChooseScoutingCommandDto.easy"],
-        ["TrainRiderCommand.Kind"] = ["CommandDto.kind"],
-        ["TrainRiderCommand.Stable"] = ["TrainRiderCommandDto.index", "TrainRiderCommandDto.generation"],
-        ["TrainRiderCommand.Swordsman"] = ["TrainRiderCommandDto.swordsmanIndex", "TrainRiderCommandDto.swordsmanGeneration"],
     };
 
     // State members deliberately not saved.
@@ -964,7 +961,6 @@ public sealed class SaveGuardTests
             new SquadOrderCommand(2, Core.Combat.SquadOrderKind.Hold, 1234, 0, Core.Entities.EntityId.None, true),
             new SquadOrderCommand(3, Core.Combat.SquadOrderKind.TakeWall, -1, 0, new Core.Entities.EntityId(15, 2), false),
             new Core.Raids.ScoutCommand(new Core.Entities.EntityId(22, 1), 3),
-            new Core.Buildings.TrainRiderCommand(new Core.Entities.EntityId(23, 1), new Core.Entities.EntityId(7, 2)),
             new Core.Raids.TrackRaidCommand(),
             new ChooseScoutingCommand(true),
             new ChooseScoutingCommand(false),

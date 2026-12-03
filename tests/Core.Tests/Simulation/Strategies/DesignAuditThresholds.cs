@@ -386,10 +386,10 @@ internal static class DesignAuditThresholds
     /// <summary>P6 (goal): the treasury on day 90.</summary>
     public const int LadderMaxGoldDay90 = 2500;
 
-    /// <summary>P7 (goal): the share (permille) of the gold income that flows into the new sinks (lodge, workshop, stable, riders).</summary>
+    /// <summary>P7 (goal): the share (permille) of the gold income that flows into the new sinks (lodge, workshop).</summary>
     public const int LadderMinNewSinksPermille = 400;
 
-    /// <summary>P8 (strict): in the campaigns of the town era a new kind of unit (mantlet, ballista, catapult, rider) is used on this share (permille) of the seeds.</summary>
+    /// <summary>P8 (strict): in the campaigns of the town era a new kind of unit (mantlet, ballista, catapult) is used on this share (permille) of the seeds.</summary>
     public const int LadderNewKindSeedsPermille = 750;
 
     /// <summary>P9 (strict): design_ladder ends 90 days with at least this share (permille) of the residents and the worth of each «ladder_no_X» over the seeds.</summary>

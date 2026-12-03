@@ -19,7 +19,7 @@ using static Core.Tests.Buildings.BuildingTestWorld;
 namespace Core.Tests.Ui;
 
 /// <summary>
-/// The words and the arithmetic of the development ladder's interface (wave 4b-4, 05_progression §2–§4, ADR 0037): the scout lodge's order and its scouts, the stable's rider, the Horde's strip and the letters of the ladder. Core decides, the interface
+/// The words and the arithmetic of the development ladder's interface (wave 4b-4, 05_progression §2–§4, ADR 0037): the scout lodge's order and its scouts, the Horde's strip and the letters of the ladder. Core decides, the interface
 /// only says: every refusal Core can give has its words in both languages, the lines follow the data, and the cinema turns each event of
 /// the ladder into a moment with a level.
 /// </summary>
@@ -43,11 +43,9 @@ public sealed partial class LadderTextTests
     {
         var keys = new List<(string Key, int Args)>();
         keys.AddRange(LadderText.ScoutReasons.Select(r => (LadderText.WhyKey("scout", r), 0)));
-        keys.AddRange(LadderText.StableReasons.Select(r => (LadderText.WhyKey("stable", r), 0)));
         keys.AddRange([("ui.scout.phase.going", 0), ("ui.scout.phase.watching", 0), ("ui.scout.phase.returning", 0),
-            ("ui.scout.out", 2), ("ui.scout.trip", 4), ("ui.scout.camp", 2), ("ui.stable.line", 5), ("ui.horde.declared", 4), ("ui.horde.marching", 2),
-            ("ui.scout.title", 0), ("ui.scout.empty", 0), ("ui.scout.go", 0), ("ui.target.scout", 0), ("ui.stable.title", 0), ("ui.stable.empty", 0), ("ui.stable.full", 0),
-            ("ui.stable.train", 0)]);
+            ("ui.scout.out", 2), ("ui.scout.trip", 4), ("ui.scout.camp", 2), ("ui.horde.declared", 4), ("ui.horde.marching", 2),
+            ("ui.scout.title", 0), ("ui.scout.empty", 0), ("ui.scout.go", 0), ("ui.target.scout", 0)]);
 
         foreach ((string key, int args) in keys)
         {
@@ -72,28 +70,6 @@ public sealed partial class LadderTextTests
         Assert.Equal(0, LadderText.DaysUntil(sim, sim.Tick));
         Assert.Equal(1, LadderText.DaysUntil(sim, sim.Tick + 1));
         Assert.Equal(2, LadderText.DaysUntil(sim, sim.Tick + sim.Calendar.TicksPerDay + 1));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-UI-09")]
-    [Trait("Req", "FR-WAR-04")]
-    public void TheStableLineSaysTheRidersTheirPriceAndTheKeepAndTheListIsCores()
-    {
-        (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement();
-        Core.Tests.Residents.ResidentTestWorld.StoreFood(sim, storage, 400);
-        RidersDef riders = Content.Combat.Riders!;
-        (int x, int y) = SiegeTestWorld.FlatArea(sim, 9, 4);
-        EntityId barracks = SiegeTestWorld.Fort(sim, "barracks", x + 1, y + 1);
-        EntityId stable = SiegeTestWorld.Fort(sim, riders.Building, x + 5, y + 1);
-        CombatTestWorld.Arm(sim, 2);
-        EntityId guard = JobTestWorld.SpawnIdle(sim, "farmer");
-        Assert.Equal(Core.Buildings.BuildResult.Ok, Core.Tests.Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(barracks, guard, "guard")).Result);
-
-        Assert.Equal($"Riders: 0 of {riders.Places}. A rider costs {riders.GoldCost} gold at once and {riders.UpkeepGoldPerDay} gold a day; all riders: 0 gold a day.",
-            LadderText.StableLine(En, sim));
-        Assert.Equal([guard], Stables.Candidates(sim, stable));
-        Assert.Equal(Stables.NotAStable, Stables.WhyNot(sim, barracks, EntityId.None));
-        Assert.NotEqual(Stables.NotAStable, Stables.WhyNot(sim, stable, EntityId.None)); // the panel shows for a stable
     }
 
     [Fact]

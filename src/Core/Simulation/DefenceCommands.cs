@@ -233,7 +233,7 @@ public static class SquadRecruit
 
     /// <summary>
     /// The barracks the squad window recruits into: the first active recruiting barracks of the player
-    /// (<see cref="Jobs.JobBoard.IsRecruitBarracks"/>, never the riders' stable) with free places, else the first one;
+    /// (<see cref="Jobs.JobBoard.IsRecruitBarracks"/>) with free places, else the first one;
     /// <see cref="EntityId.None"/> without one.
     /// </summary>
     public static EntityId RecruitBarracks(Simulation sim)

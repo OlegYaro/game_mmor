@@ -20,7 +20,6 @@ internal static class StrategyCatalog
         Engines = true,
         Ladder = true,
         Scouts = true,
-        Stable = true,
         Guards = 24,
         Archers = 8,
     };
@@ -109,19 +108,13 @@ internal static class StrategyCatalog
         Settler(_ladder with
         {
             Name = "design_ladder",
-            Description = "Волна 4b (Г10, 05_progression §6.3): design по новой лестнице — мастерская и машины, разведка следопытами, конюшня и всадники, чертёж катапульты; Орда ждёт целую твердыню.",
+            Description = "Волна 4b (Г10, 05_progression §6.3): design по новой лестнице — мастерская и машины, разведка следопытами, чертёж катапульты; Орда ждёт целую твердыню.",
         }, _all),
         Settler(_ladder with
         {
             Name = "ladder_no_machines",
             Description = "Тест правила 1 (P9/P10): как design_ladder без машин — ни мастерской, ни мантелетов, баллисты и катапульты; поход идёт с тараном казармы.",
             Engines = false,
-        }, _normal),
-        Settler(_ladder with
-        {
-            Name = "ladder_no_stable",
-            Description = "Тест правила 1 (P9/P10): как design_ladder без конюшни и всадников.",
-            Stable = false,
         }, _normal),
         Settler(_ladder with
         {

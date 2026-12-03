@@ -97,7 +97,6 @@ namespace Core.Save;
 [JsonDerivedType(typeof(GatherSquadCommandDto), GatherSquadCommand.KindName)]
 [JsonDerivedType(typeof(SquadOrderCommandDto), SquadOrderCommand.KindName)]
 [JsonDerivedType(typeof(Core.Raids.ScoutCommandDto), Core.Raids.ScoutCommand.KindName)]
-[JsonDerivedType(typeof(Core.Buildings.TrainRiderCommandDto), Core.Buildings.TrainRiderCommand.KindName)]
 [JsonDerivedType(typeof(Core.Raids.TrackRaidCommandDto), Core.Raids.TrackRaidCommand.KindName)]
 [JsonDerivedType(typeof(ChooseScoutingCommandDto), ChooseScoutingCommand.KindName)]
 public abstract record CommandDto
@@ -196,8 +195,6 @@ public abstract record CommandDto
             SquadOrderCommand c => new SquadOrderCommandDto(c.Squad, Core.Combat.CombatNames.SquadOrders[(int)c.Order], c.Tile, c.Target, c.Building.Index,
                 c.Building.Generation, c.Queue),
             Core.Raids.ScoutCommand c => new Core.Raids.ScoutCommandDto(c.Lodge.Index, c.Lodge.Generation, c.Settlement),
-            Core.Buildings.TrainRiderCommand c => new Core.Buildings.TrainRiderCommandDto(c.Stable.Index, c.Stable.Generation, c.Swordsman.Index,
-                c.Swordsman.Generation),
             Core.Raids.TrackRaidCommand => new Core.Raids.TrackRaidCommandDto(),
             ChooseScoutingCommand c => new ChooseScoutingCommandDto(c.Easy),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
