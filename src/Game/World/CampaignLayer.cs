@@ -9,6 +9,7 @@ namespace Game.World;
 /// The sights of the thin campaign (wave 5b-2, ADR 0029; 06_siege_research §5.1): the war banner at the muster, the field camp before the
 /// target — three tents round a fire with the banner flapping by them — while the campaign camps, storms or gathers there, and the rubble of
 /// every hut it razed while its camp stands on the map. Decoration over Core's state and events: nothing here changes the game.
+/// VIS-06: fresh rubble burns with thick smoke, then smoulders with a thin one (<see cref="RuinFire"/>), so a burnt camp reads as burnt.
 /// </summary>
 public partial class CampaignLayer : Node2D
 {
@@ -19,7 +20,7 @@ public partial class CampaignLayer : Node2D
     public static readonly (int Dx, int Dy) BannerPlace = (-1, 1);
 
     private readonly List<Sprite2D> _tents = [];
-    private readonly Dictionary<int, (int Settlement, Sprite2D Sprite)> _rubble = [];
+    private readonly Dictionary<int, Ruin> _rubble = [];
     private readonly Dictionary<int, Sprite2D> _tribute = [];
     private AtlasCell? _tributeCell;
     private Sprite2D? _fire;
@@ -48,6 +49,12 @@ public partial class CampaignLayer : Node2D
 
     /// <summary>Rubble of razed huts drawn now.</summary>
     public int RubbleCount => _rubble.Count;
+
+    /// <summary>Razed huts burning now (VIS-06).</summary>
+    public int BurningCount => _rubble.Values.Count(r => r.Stage == RuinStage.Burning);
+
+    /// <summary>Razed huts smoking now, burning or smouldering (VIS-06).</summary>
+    public int SmokingCount => _rubble.Values.Count(r => r.Stage != RuinStage.Cold);
 
     /// <summary>Starts showing the campaign of <paramref name="simulation"/>; replaces any earlier binding.</summary>
     public void Bind(Simulation simulation, WorldArt art)
@@ -79,12 +86,17 @@ public partial class CampaignLayer : Node2D
     /// <summary>Removes every sprite and forgets the simulation.</summary>
     public void Unbind()
     {
-        foreach (Sprite2D sprite in _tents.Concat(_rubble.Values.Select(r => r.Sprite)).Concat(_tribute.Values).Append(_fire).Append(_banner).OfType<Sprite2D>())
+        foreach (Sprite2D sprite in _tents.Concat(_tribute.Values).Append(_fire).Append(_banner).OfType<Sprite2D>())
         {
             if (IsInstanceValid(sprite))
             {
                 sprite.QueueFree();
             }
+        }
+
+        foreach (Ruin ruin in _rubble.Values)
+        {
+            ruin.Free();
         }
 
         _tents.Clear();
@@ -196,7 +208,7 @@ public partial class CampaignLayer : Node2D
         }
     }
 
-    // A razed hut leaves rubble on its tile while its camp stands on the map.
+    // A razed hut leaves rubble on its tile while its camp stands on the map; fresh rubble burns, then smoulders (VIS-06).
     private void UpdateRubble(GameWorld world)
     {
         foreach (CampaignEvent e in world.CampaignEvents)
@@ -204,20 +216,81 @@ public partial class CampaignLayer : Node2D
             if (e.Sequence > _lastCampaign && e.Kind == CampaignEventKind.HutRazed && e.Tile >= 0 && _rubbleCell is not null && !_rubble.ContainsKey(e.Tile))
             {
                 Sprite2D sprite = NewSprite("HutRubble");
-                Place(sprite, _rubbleCell, 0, Top(world, e.Tile % world.Size, e.Tile / world.Size));
-                _rubble[e.Tile] = (e.Settlement, sprite);
+                Vector2 at = Top(world, e.Tile % world.Size, e.Tile / world.Size);
+                Place(sprite, _rubbleCell, 0, at);
+                sprite.Visible = true;
+                _rubble[e.Tile] = new Ruin(e.Settlement, e.Tick, at, sprite);
             }
         }
 
         _lastCampaign = world.LastCampaignEventSequence;
         foreach (int tile in _rubble.Keys.ToArray())
         {
-            (int settlement, Sprite2D sprite) = _rubble[tile];
-            if (!SettlementMaterializer.IsMaterialized(world, settlement))
+            Ruin ruin = _rubble[tile];
+            if (!SettlementMaterializer.IsMaterialized(world, ruin.Settlement))
             {
-                sprite.QueueFree();
+                ruin.Free();
                 _rubble.Remove(tile);
+                continue;
             }
+
+            ShowFire(ruin, RuinFire.StageAt(ruin.Tick, _sim!.Tick, _sim.Calendar.TicksPerDay));
+        }
+    }
+
+    // The flame over burning rubble and the smoke over burning and smouldering rubble; made when first needed, freed when cold.
+    private void ShowFire(Ruin ruin, RuinStage stage)
+    {
+        ruin.Stage = stage;
+        if (stage == RuinStage.Burning && _fireCell is not null)
+        {
+            ruin.Flame ??= NewSprite("RuinFlame");
+            ruin.Flame.Visible = true;
+            Place(ruin.Flame, _fireCell, CellAnimation.FrameAt(_fireCell, _clock + ruin.Settlement), ruin.At);
+        }
+        else if (ruin.Flame is not null)
+        {
+            ruin.Flame.QueueFree();
+            ruin.Flame = null;
+        }
+
+        if (stage == RuinStage.Cold)
+        {
+            ruin.Smoke?.QueueFree();
+            ruin.Smoke = null;
+            return;
+        }
+
+        if (ruin.Smoke is null)
+        {
+            ruin.Smoke = new CpuParticles2D
+            {
+                Name = "RuinSmoke", ZIndex = 2, Amount = 14, Lifetime = 2.6, Preprocess = 1.0, Position = ruin.At + new Vector2(0, -10),
+                Direction = new Vector2(0.15f, -1), Spread = 14f, Gravity = new Vector2(3f, -6f), InitialVelocityMin = 6f, InitialVelocityMax = 11f,
+                ScaleAmountMin = 2f, ScaleAmountMax = 4f, EmissionShape = CpuParticles2D.EmissionShapeEnum.Sphere, EmissionSphereRadius = 4f,
+            };
+            AddChild(ruin.Smoke);
+        }
+
+        // Burning: thick and dark; smouldering: half as much, pale and thin.
+        // Written only when it changes: Godot's CpuParticles2D.Amount setter reallocates and restarts the particles, so setting it every frame
+        // would wipe the smoke before it could rise.
+        bool burning = stage == RuinStage.Burning;
+        int amount = burning ? 14 : 6;
+        if (ruin.Smoke.Amount != amount)
+        {
+            ruin.Smoke.Amount = amount;
+        }
+
+        Color color = burning ? new Color(0.22f, 0.2f, 0.19f, 0.55f) : new Color(0.55f, 0.55f, 0.55f, 0.3f);
+        if (ruin.Smoke.Color != color)
+        {
+            ruin.Smoke.Color = color;
+        }
+
+        if (!ruin.Smoke.Emitting)
+        {
+            ruin.Smoke.Emitting = true;
         }
     }
 
@@ -244,6 +317,35 @@ public partial class CampaignLayer : Node2D
         sprite.RegionRect = CellAnimation.FrameRegion(cell, frame);
         sprite.Position = at;
         sprite.Offset = -new Vector2(cell.Origin.X, cell.Origin.Y);
+    }
+
+    // The rubble of one razed hut: its camp, when it was razed, where it lies, and its flame and smoke while it burns.
+    private sealed class Ruin(int settlement, long tick, Vector2 at, Sprite2D rubble)
+    {
+        public int Settlement { get; } = settlement;
+
+        public long Tick { get; } = tick;
+
+        public Vector2 At { get; } = at;
+
+        public Sprite2D Rubble { get; } = rubble;
+
+        public RuinStage Stage { get; set; } = RuinStage.Burning;
+
+        public Sprite2D? Flame { get; set; }
+
+        public CpuParticles2D? Smoke { get; set; }
+
+        public void Free()
+        {
+            foreach (Node node in new Node?[] { Rubble, Flame, Smoke }.OfType<Node>())
+            {
+                if (IsInstanceValid(node))
+                {
+                    node.QueueFree();
+                }
+            }
+        }
     }
 
     /// <summary>The art ids the layer draws (ArtGen's <c>CampaignArt</c> cells in the objects atlas).</summary>

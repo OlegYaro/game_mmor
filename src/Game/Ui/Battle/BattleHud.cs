@@ -18,7 +18,7 @@ namespace Game.Ui.Battle;
 /// approaches the time in the camp, in the fight the time since it began), the pace (pause, ×0,5, ×1, ×2 — ×4 comes with «Доверить командиру»),
 /// the strength of both sides by the one formula as two bars and a word («перевес»), «Город: N» counting the city's news while the mode lasts
 /// (its tooltip keeps the last ones), and in a defence «Ополчение: созвать N» with the price asked first, in a storm «Отступить» with its price
-/// asked first (03 §17.2 «арьергард»). On the left the targets (the fortifications inside the theatre, how many are damaged and destroyed), the
+/// asked first (03 §17.2 «арьергард»), and «Доверить командиру» (UX-21: the whole battle to the commander and back). On the left the targets (the fortifications inside the theatre, how many are damaged and destroyed), the
 /// deployment («В бой») or the approaches («Штурм!», «В город»), and the card of the second theatre (03 §17.2 «Два театра сразу»: «Орки идут
 /// на город, будут через 2:40 — К обороне», or «Штурм: идёт, наших 18»). On the right the panel of the selected squad
 /// (<see cref="SquadPanel"/>), at the bottom the squads strip (<see cref="BattleSquadBar"/>).
@@ -32,6 +32,7 @@ public partial class BattleHud : Control
 
     private readonly List<string> _news = [];
     private SimulationHost? _host;
+    private CommandMode? _mode;
     private BattleTheatre? _theatre;
     private StatusLine _phase = null!;
     private Segmented _speed = null!;
@@ -52,6 +53,9 @@ public partial class BattleHud : Control
     private ConfirmationDialog? _question;
     private StatusLine _assembly = null!;
     private Bar _assemblyBar = null!;
+
+    // UX-21: the combat event the fast run under the commander started after (DelegateRun.Stop reads the ones after it).
+    private long _fastFrom;
 
     /// <summary>The player chose the pace (a button of the strip): the slow start ends.</summary>
     public event Action? PaceChosen;
@@ -86,8 +90,14 @@ public partial class BattleHud : Control
     /// <summary>The card of the second theatre as shown (empty while there is none).</summary>
     public string OtherText => _other.Visible ? _otherLine.Text : string.Empty;
 
-    /// <summary>The pace chosen on the strip (<see cref="InputRules.BattlePaceOf"/>).</summary>
+    /// <summary>The pace chosen on the strip (<see cref="DelegateRun.PaceOf"/>: <see cref="DelegateRun.FastPace"/> for the fast run).</summary>
     public int Pace => _speed.Selected;
+
+    /// <summary>UX-21: why the last fast run under the commander stopped (<see cref="DelegateRun.Stop"/>), or null.</summary>
+    public string? LastFastStop { get; private set; }
+
+    /// <summary>UX-21: picks a pace as the player would (smoke tests: <see cref="DelegateRun.FastPace"/> for the fast run).</summary>
+    public void PressPace(int pace) => _speed.Press(pace);
 
     /// <summary>The «В бой» button (smoke tests press it).</summary>
     public KitButton StartButton { get; private set; } = null!;
@@ -100,6 +110,9 @@ public partial class BattleHud : Control
 
     /// <summary>«Отступить» of the storm.</summary>
     public KitButton RetreatButton => _retreat;
+
+    /// <summary>«Доверить командиру» / «Взять командование» (UX-21, Б23): the whole battle to the commander and back; R does the same.</summary>
+    public KitButton DelegateButton { get; private set; } = null!;
 
     /// <summary>«К обороне» on the card of the second theatre.</summary>
     public KitButton DefenceButton => _toDefence;
@@ -161,7 +174,9 @@ public partial class BattleHud : Control
         _phase = new StatusLine("BattlePhase") { CustomMinimumSize = new Vector2(Tok.WindowWidth(WindowClass.S) * 2 / 3, 0) };
         top.AddChild(_phase);
         top.AddChild(new VSeparator());
-        _speed = new Segmented("BattleSpeed", ["||", "×½", "×1", "×2"]) { TooltipText = "ui.battle.speed_tip" };
+        // UX-21: the fifth pace, the fast run of a battle handed to the commander (DelegateRun), open only while it is delegated.
+        _speed = new Segmented("BattleSpeed", ["||", "×½", "×1", "×2", DelegateRun.Label(GameRoot.BattleView.DelegateMaxSpeed)]) { TooltipText = "ui.battle.speed_tip" };
+        _speed.SetDisabled(DelegateRun.FastPace, DelegateRun.ShutKey);
         _speed.Chosen += OnSpeed;
         top.AddChild(_speed);
         top.AddChild(new VSeparator());
@@ -186,6 +201,9 @@ public partial class BattleHud : Control
         _retreat = new KitButton("BattleRetreat", ButtonKind.Danger, "ui.battle.retreat") { SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "ui.battle.retreat_tip" };
         _retreat.Pressed += PressRetreat;
         top.AddChild(_retreat);
+        DelegateButton = new KitButton("BattleDelegate", ButtonKind.Secondary, "ui.battle2.delegate") { SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "ui.battle2.delegate_tip" };
+        DelegateButton.Pressed += PressDelegate;
+        top.AddChild(DelegateButton);
         return strip;
     }
 
@@ -252,6 +270,7 @@ public partial class BattleHud : Control
         ArgumentNullException.ThrowIfNull(host);
         Close();
         _host = host;
+        _mode = mode;
         _news.Clear();
         _cityNews.TooltipText = string.Empty;
         host.Toast += OnToast;
@@ -280,6 +299,7 @@ public partial class BattleHud : Control
 
         _question = null;
         _host = null;
+        _mode = null;
         _theatre = null;
         Visible = false;
     }
@@ -307,7 +327,17 @@ public partial class BattleHud : Control
 
         SimulationHost host = _host ?? throw new InvalidOperationException("The battle HUD is not open.");
         TickScheduler scheduler = host.Scheduler;
-        _speed.Select(InputRules.BattlePaceOf(scheduler.IsPaused, scheduler.Speed, host.TimeScalePermille < SimulationHost.FullTimeScale));
+        // UX-21: the fast run under the commander stops on what the player must see (a new phase, a broken squad, the chief down...).
+        if (DelegateRun.Stop(sim, theatre, scheduler.Speed, _fastFrom) is { } stop)
+        {
+            scheduler.TrySetSpeed(GameSpeed.X1);
+            scheduler.IsPaused = stop != BattleDelegation.ClosedStop;
+            LastFastStop = stop;
+            _speed.TooltipText = Tr(DelegateRun.StopKeyPrefix + stop);
+        }
+
+        _speed.SetDisabled(DelegateRun.FastPace, DelegateRun.Allowed(theatre) ? null : Tr(DelegateRun.ShutKey));
+        _speed.Select(DelegateRun.PaceOf(scheduler.IsPaused, scheduler.Speed, host.TimeScalePermille < SimulationHost.FullTimeScale));
         bool assault = theatre.Kind == BattleKind.Assault;
         RefreshSides(sim, theatre, record);
         _cityNews.Text = string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.city_news"), _news.Count);
@@ -332,6 +362,7 @@ public partial class BattleHud : Control
             }
         }
 
+        DelegateButton.Text = Tr(BattleDelegate.ButtonKey(theatre));
         _deploy.Visible = theatre.Kind == BattleKind.Defense && theatre.Phase == BattlePhase.Deploy && scheduler.IsPaused;
         _approach.Visible = assault && theatre.Phase == BattlePhase.Approach;
         if (_approach.Visible)
@@ -522,6 +553,23 @@ public partial class BattleHud : Control
         });
     }
 
+    /// <summary>«Доверить командиру» / «Взять командование»: the whole battle goes to the commander or comes back (UX-21, Б23).</summary>
+    public void PressDelegate()
+    {
+        if (_host is not { IsRunning: true } host || _theatre is not { } theatre)
+        {
+            return;
+        }
+
+        if (_mode is not null)
+        {
+            _mode.ToggleBattleDelegation(theatre);
+            return;
+        }
+
+        host.Send(BattleDelegate.Toggle(theatre));
+    }
+
     /// <summary>«К обороне» on the card of the second theatre: the city's defence deploys now and the mode goes to it.</summary>
     public void PressDefence()
     {
@@ -552,6 +600,22 @@ public partial class BattleHud : Control
         if (index == InputRules.BattlePause)
         {
             host.Scheduler.IsPaused = true;
+            return;
+        }
+
+        _speed.TooltipText = Tr("ui.battle.speed_tip");
+        if (index == DelegateRun.FastPace)
+        {
+            // UX-21: the fast run under the commander, watched from the newest combat event on (DelegateRun.Stop).
+            if (!DelegateRun.Allowed(_theatre))
+            {
+                return;
+            }
+
+            _fastFrom = host.Simulation.World?.LastCombatEventSequence ?? 0;
+            host.Scheduler.IsPaused = false;
+            host.Scheduler.TrySetSpeed(DelegateRun.FastSpeed(GameRoot.BattleView.DelegateMaxSpeed));
+            host.TimeScalePermille = SimulationHost.FullTimeScale;
             return;
         }
 

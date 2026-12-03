@@ -49,6 +49,7 @@ public partial class InspectorPanel : Control
     private StatusRibbon _ribbon = null!;
     private ScrollContainer _scroll = null!;
     private VBoxContainer _body = null!;
+    private HBoxContainer _foot = null!;
     private Label _details = null!;
     private Label _stock = null!;
     private StockLimitList _gather = null!;
@@ -133,6 +134,9 @@ public partial class InspectorPanel : Control
     /// <summary>The state line over the scene.</summary>
     public StatusRibbon Ribbon => _ribbon;
 
+    /// <summary>UX-32: «Улучшить» is in the foot pinned under the scrolling body (it never scrolls out of sight); for smoke.</summary>
+    public bool UpgradePinned => !_scroll.IsAncestorOf(UpgradeButton) && _foot.IsAncestorOf(UpgradeButton);
+
     /// <summary>The chips of the upgrade's price as shown.</summary>
     public IReadOnlyList<CostChip> PriceChips => [.. _chipPool.Where(c => c.Visible)];
 
@@ -168,8 +172,17 @@ public partial class InspectorPanel : Control
         _body.AddChild(BuildWork());
         _body.AddChild(BuildSiege());
         _body.AddChild(BuildLadder());
-        _body.AddChild(BuildFoot());
         _body.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore });
+
+        // UX-32: the foot («Улучшить», its price, «Отменить», «⋯») is pinned under the scrolling body, so on a short canvas
+        // (1280×720) the main button never scrolls out of sight; only the body above it scrolls.
+        _foot = new HBoxContainer { Name = "FootRow", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _foot.AddChild(Gap());
+        Control foot = BuildFoot();
+        foot.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _foot.AddChild(foot);
+        _foot.AddChild(Gap());
+        _column.AddChild(_foot);
 
         _menu = new CardPopup { Name = "MoreMenu" };
         AddChild(_menu);
@@ -493,7 +506,8 @@ public partial class InspectorPanel : Control
         OffsetRight = -Tok.SpaceL;
         OffsetLeft = OffsetRight - width - (2 * edge);
 
-        float head = _column.GetChild<Control>(0).GetCombinedMinimumSize().Y;
+        // The pinned foot (UX-32) counts as part of the head: what is left goes to the scene and the scrolling body.
+        float head = _column.GetChild<Control>(0).GetCombinedMinimumSize().Y + (_foot.Visible ? _foot.GetCombinedMinimumSize().Y : 0);
         _scroll.CustomMinimumSize = Vector2.Zero;
         float body = _body.GetCombinedMinimumSize().Y;
         float aboveMap = canvas.Y - top - MinimapLayout.SlotHeight - (2 * MinimapLayout.Margin);

@@ -71,6 +71,14 @@
               "important",
               "critical"
             ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^[a-z][a-z0-9_]*$"
           }
         },
         "required": [

@@ -50,6 +50,16 @@ public partial class SiegeLayer : Node2D
     private readonly Dictionary<string, AtlasCell> _ladderCells = [];
     private readonly CombatHit[] _hits = new CombatHit[64];
     private readonly List<CpuParticles2D> _debris = [];
+    private readonly List<Callout> _callouts = [];
+
+    // VIS-05: the big words are drawn at this scale of the world popup's font, this far above the place, and drift up this much.
+    private const float CalloutScale = 1.1f;
+    private const float CalloutRise = 30f;
+    private const float CalloutDrift = 10f;
+
+    private static Color CalloutBad => Ui.Kit.Tok.HudBad;
+
+    private static Color CalloutGood => Ui.Kit.Tok.AccentGoldLight;
     private int _nextDebris;
     private long _lastCombat;
     private long _lastSeq;
@@ -57,6 +67,15 @@ public partial class SiegeLayer : Node2D
 
     /// <summary>Debris bursts started since binding (blows on gates and walls; smoke tests).</summary>
     public int DebrisStarted { get; private set; }
+
+    /// <summary>Camera shakes from blows on buildings since binding (VIS-04; smoke tests).</summary>
+    public int ShakesStarted { get; private set; }
+
+    /// <summary>Big words over a battle's turns shown since binding (VIS-05; smoke tests).</summary>
+    public int CalloutsShown { get; private set; }
+
+    /// <summary>The newest big word, or empty.</summary>
+    public string LastCallout { get; private set; } = string.Empty;
 
     /// <summary>Where a fighter's feet are drawn now (the layers glide between ticks), or null; set by the game root.</summary>
     public Func<EntityId, Vector2?>? DrawnFeet { get; set; }
@@ -105,6 +124,9 @@ public partial class SiegeLayer : Node2D
         _lastCombat = simulation.World?.LastCombatEventSequence ?? 0;
         _lastSeq = simulation.CombatFeed.LastSeq;
         DebrisStarted = 0;
+        ShakesStarted = 0;
+        CalloutsShown = 0;
+        LastCallout = string.Empty;
         BindWorks(art);
     }
 
@@ -125,6 +147,12 @@ public partial class SiegeLayer : Node2D
         }
 
         _debris.Clear();
+        foreach (Callout callout in _callouts)
+        {
+            callout.Label.QueueFree();
+        }
+
+        _callouts.Clear();
         UnbindWorks();
         _cauldrons.Clear();
         _carried.Clear();
@@ -148,14 +176,17 @@ public partial class SiegeLayer : Node2D
         ReadEvents(world);
         ReadHits(world);
         UpdateEffects(delta);
+        UpdateCallouts(delta);
         ProcessWorks(world);
     }
 
-    // The blows on buildings since the last one seen: dust and debris at the struck gate or wall (one burst per building and read).
+    // The blows on buildings since the last one seen: dust and debris at the struck gate or wall (one burst per building and read), and
+    // the camera shakes by the strongest blow seen on the screen (VIS-04, HitShake; none with the cinema off, like the cinema's shake).
     private void ReadHits(GameWorld world)
     {
         CombatFeed feed = _sim!.CombatFeed;
         EntityId last = EntityId.None;
+        float shake = 0f;
         while (feed.LastSeq > _lastSeq)
         {
             int count = feed.ReadSince(_lastSeq, _hits);
@@ -173,13 +204,27 @@ public partial class SiegeLayer : Node2D
                 {
                     last = hit.Building;
                     (int width, int height) = Construction.FootprintOf(Construction.DefOf(_sim.Content, building), building.Rotation);
-                    Debris(BuildingGeometry.TileTop(_art!, world, building.X + ((width - 1) / 2), building.Y + ((height - 1) / 2)) + new Vector2(0, -8));
+                    Vector2 at = BuildingGeometry.TileTop(_art!, world, building.X + ((width - 1) / 2), building.Y + ((height - 1) / 2)) + new Vector2(0, -8);
+                    Debris(at);
+                    if (OnScreen(at))
+                    {
+                        shake = HitShake.Strongest(shake, hit.Kind, hit.Damage);
+                    }
                 }
             }
 
             _lastSeq = _hits[count - 1].Seq;
         }
+
+        if (shake > 0f && Game.Sim.UserSettings.Cinema != Game.Cinema.CinemaLevel.Off && GetViewport()?.GetCamera2D() is WorldCamera camera)
+        {
+            camera.AddTrauma(shake);
+            ShakesStarted++;
+        }
     }
+
+    // True when the layer's point `at` is on the screen or near its edge.
+    private bool OnScreen(Vector2 at) => GetViewportRect().Grow(HitShake.ScreenMargin).HasPoint(GetGlobalTransformWithCanvas() * at);
 
     private void Debris(Vector2 at)
     {
@@ -276,7 +321,17 @@ public partial class SiegeLayer : Node2D
     {
         foreach (CombatEvent e in world.CombatEvents)
         {
-            if (e.Sequence <= _lastCombat || _effects.Count >= MaxEffects)
+            if (e.Sequence <= _lastCombat)
+            {
+                continue;
+            }
+
+            if (BattleCallouts.Of(e, _sim!.Content) is { } callout && world.Fog.GetState(callout.X, callout.Y) != Core.Fog.FogState.Unknown)
+            {
+                ShowCallout(world, callout);
+            }
+
+            if (_effects.Count >= MaxEffects)
             {
                 continue;
             }
@@ -297,6 +352,69 @@ public partial class SiegeLayer : Node2D
         }
 
         _lastCombat = world.LastCombatEventSequence;
+    }
+
+    // VIS-05: a big word over the place (BattleCallouts), from a small pool of labels drawn above the fog; the oldest gives way.
+    private void ShowCallout(GameWorld world, BattleCallout callout)
+    {
+        Callout slot;
+        if (_callouts.Count < BattleCallouts.MaxShown)
+        {
+            var label = new Label
+            {
+                Name = "Callout",
+                Visible = false,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Theme = Ui.UiTheme.Hud,
+                ThemeTypeVariation = Ui.UiTheme.WorldPopupText,
+                ZIndex = Ui.FloatingText.ZLayer,
+                ZAsRelative = false,
+            };
+            AddChild(label);
+            slot = new Callout(label);
+            _callouts.Add(slot);
+        }
+        else
+        {
+            slot = _callouts.OrderByDescending(c => c.Label.Visible ? c.Age : double.MaxValue).First();
+        }
+
+        slot.Label.Text = Tr(callout.Key);
+        slot.Label.Size = Vector2.Zero;
+        slot.Label.Modulate = callout.Bad ? CalloutBad : CalloutGood;
+        slot.At = BuildingGeometry.TileTop(_art!, world, Math.Clamp(callout.X, 0, world.Size - 1), Math.Clamp(callout.Y, 0, world.Size - 1));
+        slot.Age = 0;
+        slot.Label.Visible = true;
+        CalloutsShown++;
+        LastCallout = slot.Label.Text;
+    }
+
+    // The words rise a little, swell in at the start and fade at the end.
+    private void UpdateCallouts(double delta)
+    {
+        foreach (Callout c in _callouts)
+        {
+            if (!c.Label.Visible)
+            {
+                continue;
+            }
+
+            c.Age += delta;
+            if (c.Age >= BattleCallouts.LifeSeconds)
+            {
+                c.Label.Visible = false;
+                continue;
+            }
+
+            float t = (float)(c.Age / BattleCallouts.LifeSeconds);
+            float scale = CalloutScale * (t < 0.1f ? 0.7f + (3f * t) : 1f);
+            c.Label.Scale = new Vector2(scale, scale);
+            Vector2 size = c.Label.Size * scale;
+            c.Label.Position = c.At + new Vector2(-size.X / 2, -CalloutRise - size.Y - (CalloutDrift * t));
+            Color tint = c.Label.Modulate;
+            c.Label.Modulate = tint with { A = t < 0.7f ? 1f : 1f - ((t - 0.7f) / 0.3f) };
+        }
     }
 
     private void UpdateEffects(double delta)
@@ -360,6 +478,16 @@ public partial class SiegeLayer : Node2D
 
             sprites.Remove(id);
         }
+    }
+
+    // One big word of the pool: its label, the place it stands over and its age in seconds.
+    private sealed class Callout(Label label)
+    {
+        public Label Label { get; } = label;
+
+        public Vector2 At { get; set; }
+
+        public double Age { get; set; }
     }
 
     private sealed class Effect(Sprite2D sprite, AtlasCell cell, Vector2 from, Vector2 to, double seconds)

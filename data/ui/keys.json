@@ -51,6 +51,7 @@
     { "context": "battle", "key": "T", "when": "selection", "action": "take_wall", "owner": "BattleCommandContext" },
     { "context": "battle", "key": "Y", "when": "selection", "action": "tower", "owner": "BattleCommandContext" },
     { "context": "battle", "key": "Z", "when": "selection", "action": "order_ring", "owner": "BattleCommandContext" },
+    { "context": "battle", "key": "R", "when": "always", "action": "delegate", "owner": "BattleCommandContext" },
     { "context": "battle", "key": "Digit", "when": "always", "action": "squad", "owner": "BattleCommandContext" },
     { "context": "battle", "key": "Tab", "when": "always", "action": "field_view", "owner": "BattleCommandContext" },
     { "context": "battle", "key": "Bracketleft", "when": "always", "action": "slower", "owner": "BattleCommandContext" },

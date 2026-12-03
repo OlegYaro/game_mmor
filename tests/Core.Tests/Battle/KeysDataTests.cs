@@ -92,7 +92,8 @@ public sealed class KeysDataTests
         Assert.Equal("field_view", keys.ActionOf(KeyContext.Battle, "Tab", selection: false));
         Assert.Equal("hold", keys.ActionOf(KeyContext.Battle, "H", selection: true));
         Assert.Null(keys.ActionOf(KeyContext.Battle, "H", selection: false));
-        Assert.Null(keys.ActionOf(KeyContext.Battle, "R", selection: true));
+        Assert.Equal("delegate", keys.ActionOf(KeyContext.Battle, "R", selection: true));
+        Assert.Equal("delegate", keys.ActionOf(KeyContext.Battle, "R", selection: false));
         Assert.Null(keys.ActionOf(KeyContext.Battle, "F", selection: false));
         Assert.Equal("squad", keys.ActionOf(KeyContext.Battle, KeysFile.DigitKey, selection: false));
         Assert.All(keys.Keys.Where(k => k.Context == KeyContext.Battle && k.Owner.EndsWith("CommandContext", StringComparison.Ordinal)),

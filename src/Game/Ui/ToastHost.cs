@@ -171,7 +171,7 @@ public partial class ToastHost : Control
         }
         else
         {
-            view = new Notice("Notice" + (++_serial).ToString(System.Globalization.CultureInfo.InvariantCulture), (NoticeLevel)(int)item.Level, Tr(key), LevelIcon(item.Level));
+            view = new Notice("Notice" + (++_serial).ToString(System.Globalization.CultureInfo.InvariantCulture), (NoticeLevel)(int)item.Level, Tr(key), IconTextures.State(_feed.File.IconOf(key, item.Level)));
             if (KitIds.Find<Label>(view, "Text") is { } text)
             {
                 text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -304,9 +304,6 @@ public partial class ToastHost : Control
             _counter.TooltipText = BuildingText.Format(this, "ui.news.folded_tip", _feed.Missed);
         }
     }
-
-    private Texture2D? LevelIcon(NewsLevel level) =>
-        IconTextures.State(_feed.File.Icons.GetValueOrDefault(level.ToString().ToLowerInvariant()) ?? string.Empty);
 
     // Messages the feed let go (expired or pushed out) leave the screen.
     private void Prune()
