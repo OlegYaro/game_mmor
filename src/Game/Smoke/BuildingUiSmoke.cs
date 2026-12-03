@@ -159,6 +159,12 @@ public static class BuildingUiSmoke
             return "building ui: a finished house without materials must have a grey Upgrade and active Move and Demolish";
         }
 
+        // UX-32: «Улучшить» sits in the pinned foot, never inside the scrolling body (1280×720 must show it without scrolling).
+        if (!inspector.UpgradePinned)
+        {
+            return "building ui: Upgrade must sit in the pinned foot of the card, outside the scrolling body";
+        }
+
         // The second level's cost from the data (wave 3, К14: 40 wood and 15 stone).
         foreach (ItemAmountDef part in sim.Content.Get<BuildingDef>(sim.World!.Buildings.Get(home).Def).Levels[1].Cost)
         {
