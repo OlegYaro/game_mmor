@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Общее для всех сценариев · беспроигрышные шаги и решения владельца</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.bb-toc { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 10px 0 4px; }
+.bb-toc a { border: 1px solid var(--line2); border-radius: 8px; padding: 4px 10px; background: var(--panel); font-size: .88rem; }
+.bb-fix { border-left: 4px solid var(--warn); background: rgba(227,157,75,.08); padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 8px 0; font-size: .93rem; }
+.bb-fix b { color: var(--warn); }
+.bb-yes { color: var(--good); font-weight: 700; } .bb-no { color: var(--muted); } .bb-own { color: var(--gold2); font-weight: 700; }
+.bb-dl { display: grid; grid-template-columns: 120px 1fr; gap: 6px 14px; margin: 10px 0 0; }
+.bb-dl dt { color: var(--muted); font-size: .85rem; } .bb-dl dd { margin: 0; }
+@media (max-width: 700px) { .bb-dl { grid-template-columns: 1fr; } .idea > summary { grid-template-columns: 1fr; } }
+.bb-legend { font-size: .85rem; color: var(--muted); }
+.bb-flow { width: 100%; height: auto; display: block; }
+.bb-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+</style>
+</head>
+<body data-page="backbone">
+<main class="wrap">
+
+<!-- 1. ШАПКА -->
+<div class="hero">
+  <div class="eyebrow">Общее для всех сценариев · не сценарий</div>
+  <h1>Беспроигрышные шаги и решения владельца</h1>
+  <div class="motto">Что стоит сделать при любом выборе, и что нужно решить, чтобы выбирать.</div>
+  <p class="lead">Семь сценариев спорят о том, ради чего переделывать игру. Но часть работы нужна при любом ответе: дерево, которое идёт само; ратуша, которой не нужна война; кнопка «Доверить командиру», которая уже написана в Core и просто не подключена. Здесь эта работа собрана в два пакета, к ней добавлены 15 решений, без которых нельзя начать, порядок наведения чистоты в документах и тестах и цифры, по которым примем новую концепцию.</p>
+  <div class="stats">
+    <div class="stat"><b>22 правки</b><span>пакет 0 · ≈ неделя</span></div>
+    <div class="stat"><b>12 идей</b><span>пакет 1 · 1–2 волны</span></div>
+    <div class="stat"><b>15 решений</b><span>владельцу до начала</span></div>
+    <div class="stat"><b>8 метрик</b><span>приёмка концепции</span></div>
+    <div class="stat"><b>13 поправок</b><span>к каталогу по коду</span></div>
+  </div>
+</div>
+
+<div class="bb-toc">
+  <a href="#sense">Смысл страницы</a><a href="#fixes">Поправки к каталогу</a><a href="#p0">Пакет 0</a><a href="#p1">Пакет 1</a><a href="#dec">Решения владельца</a><a href="#hyg">Гигиена</a><a href="#met">Метрики</a><a href="#trap">Ловушки и конфликты</a>
+</div>
+
+<h2 id="sense">Смысл страницы</h2>
+<p>Беспроигрышный шаг здесь означает четыре вещи. Он полезен в каждом из сценариев S1–S7. Он не закрывает ни одной развилки, которую должен решить владелец. Он дешёвый: данные, Game или десятки строк Core. И он не мешает другим шагам того же пакета. Где шаг всё-таки пересматривает пункт с пометкой [решено], это сказано прямо, и без «ок» владельца такой шаг не делается.</p>
+<div class="grid3">
+  <div class="card a1"><h4>Пакет 0 · неделя</h4><p class="small">Числа в <code>data/</code>, показ в Game и мелочи Core. Отбор из каталога: цена S, риск не выше 2, влияние не ниже 3. Три чистки с меньшим влиянием взяты потому, что снимают нагрузку. Каждый пункт сверен с кодом и данными, ниже показано, где каталог ошибался.</p></div>
+  <div class="card a2"><h4>Пакет 1 · одна-две волны</h4><p class="small">Небольшой код, который нужен большинству сценариев: «Пойти по следу», советник, колонка вестей, темп, кланы с именами, бот-аудит под три акта. Сценарии потом надстраивают своё поверх.</p></div>
+  <div class="card a3"><h4>Решения и чистота</h4><p class="small">Пятнадцать развилок с вариантами и нашей рекомендацией. Порядок гигиены: красные тесты, устаревшие документы, ADR. Как записать новую концепцию источником истины по правилам <code>CLAUDE.md</code>.</p></div>
+</div>
+
+<figure>
+<svg class="bb-flow" viewBox="0 0 1000 170" role="img" aria-label="Порядок работ: гигиена, срочные решения, пакет 0, остальные решения, пакет 1, сердце сценария">
+  <defs><marker id="bbArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:#9ba5ba"/></marker></defs>
+  <g style="font-size:13px">
+    <rect x="8" y="30" width="150" height="70" rx="10" style="fill:#1a2336;stroke:#c9808f"/>
+    <text x="83" y="58" text-anchor="middle" style="fill:#e9e5d9;font-weight:700">Гигиена Г1–Г3</text>
+    <text x="83" y="78" text-anchor="middle" style="fill:#9ba5ba;font-size:11px">эталоны, база ботов</text>
+    <rect x="176" y="30" width="150" height="70" rx="10" style="fill:#1a2336;stroke:#e2b95c"/>
+    <text x="251" y="58" text-anchor="middle" style="fill:#e9e5d9;font-weight:700">Решения Р2, Р4, Р5</text>
+    <text x="251" y="78" text-anchor="middle" style="fill:#9ba5ba;font-size:11px">срочные, 1 вечер</text>
+    <rect x="344" y="30" width="150" height="70" rx="10" style="fill:#1a2336;stroke:#6fbf73"/>
+    <text x="419" y="58" text-anchor="middle" style="fill:#e9e5d9;font-weight:700">Пакет 0</text>
+    <text x="419" y="78" text-anchor="middle" style="fill:#9ba5ba;font-size:11px">22 правки, неделя</text>
+    <rect x="512" y="30" width="150" height="70" rx="10" style="fill:#1a2336;stroke:#e2b95c"/>
+    <text x="587" y="58" text-anchor="middle" style="fill:#e9e5d9;font-weight:700">Остальные решения</text>
+    <text x="587" y="78" text-anchor="middle" style="fill:#9ba5ba;font-size:11px">Р1, Р3, Р6–Р15</text>
+    <rect x="680" y="30" width="150" height="70" rx="10" style="fill:#1a2336;stroke:#e39d4b"/>
+    <text x="755" y="58" text-anchor="middle" style="fill:#e9e5d9;font-weight:700">Пакет 1</text>
+    <text x="755" y="78" text-anchor="middle" style="fill:#9ba5ba;font-size:11px">12 идей, 1–2 волны</text>
+    <rect x="848" y="30" width="144" height="70" rx="10" style="fill:#202b42;stroke:#de6a62"/>
+    <text x="920" y="58" text-anchor="middle" style="fill:#e9e5d9;font-weight:700">Сердце сценария</text>
+    <text x="920" y="78" text-anchor="middle" style="fill:#9ba5ba;font-size:11px">S1…S7</text>
+    <line x1="158" y1="65" x2="174" y2="65" style="stroke:#9ba5ba;stroke-width:2" marker-end="url(#bbArr)"/>
+    <line x1="326" y1="65" x2="342" y2="65" style="stroke:#9ba5ba;stroke-width:2" marker-end="url(#bbArr)"/>
+    <line x1="494" y1="65" x2="510" y2="65" style="stroke:#9ba5ba;stroke-width:2" marker-end="url(#bbArr)"/>
+    <line x1="662" y1="65" x2="678" y2="65" style="stroke:#9ba5ba;stroke-width:2" marker-end="url(#bbArr)"/>
+    <line x1="830" y1="65" x2="846" y2="65" style="stroke:#9ba5ba;stroke-width:2" marker-end="url(#bbArr)"/>
+    <path d="M83,100 C83,150 419,150 419,102" style="fill:none;stroke:#6fbf73;stroke-width:1.5;stroke-dasharray:5 4" marker-end="url(#bbArr)"/>
+    <text x="250" y="160" text-anchor="middle" style="fill:#6fbf73;font-size:11px">правки только в Game можно начинать параллельно с гигиеной</text>
+  </g>
+</svg>
+<figcaption>Порядок. Решения разделены на срочные (без них стоит пакет 0) и остальные (без них стоит пакет 1 или сценарий).</figcaption>
+</figure>
+
+<h2 id="fixes">Поправки к каталогу, найденные в коде</h2>
+<p>Каждую идею пакетов мы сверили с <code>data/</code> и <code>src/</code>. Ниже то, что в каталоге написано неточно и меняет цену или порядок работ.</p>
+<div class="scroll"><table>
+<thead><tr><th>Идея</th><th>В каталоге</th><th>На деле</th><th>Что меняется</th></tr></thead>
+<tbody>
+<tr><td><a href="ideas.html#A1-01">A1-01</a>, <a href="ideas.html#CUT-02">CUT-02</a>, <a href="ideas.html#UX-10">UX-10</a></td><td>Добытчики по умолчанию: «только данные»</td><td>Авто-«хочу» округляется вверх и растёт в полтора раза, пока запас ниже половины (<code>Wants.cs:138–143</code>), а баланс каждый тик забирает свободных разнорабочих в недобранное ремесло (<code>Wants.cs:22–25</code>). При 4 жителях и пустом складе получается 2 фермера и 2 лесоруба, а если авто ещё и каменщики, то уже 6 мест на 4 человек. Строить некому.</td><td>Нужна нижняя граница разнорабочих (новое поле, около 20 строк Core). Каменщики остаются ручными.</td></tr>
+<tr><td><a href="ideas.html#UX-10">UX-10</a>, <a href="ideas.html#CUT-02">CUT-02</a></td><td>Авто-шахтёр «от первой шахты»</td><td><code>perResidents</code> считает жителей, а не шахты (<code>Wants.cs:113–125</code>)</td><td>Данными не выразить, шахтёры остаются ручными</td></tr>
+<tr><td><a href="ideas.html#A1-05">A1-05</a>, <a href="ideas.html#UX-10">UX-10</a></td><td>Мельнице и пекарне «добавить» <code>keepDefault</code></td><td>Он уже есть у всех шести мастерских: лесопилка, каменотёсная, мельница и пекарня по 20, плавильня 10, кузница 5</td><td>Меняем только числа у лесопилки и каменотёсной</td></tr>
+<tr><td><a href="ideas.html#A1-12">A1-12</a>, <a href="ideas.html#CUT-05">CUT-05</a></td><td>Снять <code>hero_level</code> у ратуши II и III</td><td>Требование стоит и на ратуше I (уровень вождя 2). Кроме того, условия <code>hero_level</code> есть в целях <code>become_village</code>, <code>become_town</code>, <code>become_fortress</code> (<code>goals.json:174, 199, 237</code>)</td><td>Снимаем со всех трёх уровней и из трёх целей</td></tr>
+<tr><td><a href="ideas.html#A1-12">A1-12</a></td><td>«Добавить вид требования <code>building</code>»</td><td>Вид уже есть в Core (<code>BuildingDefinitions.cs:315–322</code>), но считает здания одного типа</td><td>«1 лесопилка» задать можно, «2 мастерские любого вида» нельзя</td></tr>
+<tr><td><a href="ideas.html#A1-32">A1-32</a></td><td>Новые цели <code>lay_road</code>, <code>build_square</code>, <code>prosperity_200</code> правкой данных</td><td>Таких видов условий (<code>GoalData.cs:30–118</code>) и таких зданий нет. Отдельная строка «Угроза» требует кода в <code>GoalBoard</code></td><td>В пакете 0 остаётся только перестановка ленты, остальное уходит в П1-03</td></tr>
+<tr><td><a href="ideas.html#CUT-21">CUT-21</a></td><td><code>CampaignTargets</code> лежит в <code>src/Core/Raids</code>; поле достаточно убрать</td><td>Файл в <code>src/Game/Battle/CampaignTargets.cs</code>. <code>RetaliationOf</code> туман не проверяет (<code>:24–28</code>), так что кнопка в <code>BattleResultCard.cs:118</code> и <code>LetterCard.cs:153</code> останется, а поход на неразведанный лагерь получит отказ. Следопыт неизвестный лагерь не ищет (<code>unknown_camp</code>)</td><td>Без <a href="ideas.html#A2-02">A2-02</a> игрок попадает в тупик. Выключать только вместе с П1-01</td></tr>
+<tr><td><a href="ideas.html#A2-38">A2-38</a></td><td>Кандидат в «дёшево и сразу»</td><td>Зависит от <a href="ideas.html#A2-02">A2-02</a></td><td>Перенесена в П1-01</td></tr>
+<tr><td><a href="ideas.html#UX-21">UX-21</a></td><td>В бою клавиша D тоже даёт «доверить»</td><td>В контексте <code>battle</code> D сдвигает камеру вправо (<code>keys.json</code>), свободна R. Game команду <code>BattleDelegateCommand</code> не отправляет нигде</td><td>Только R</td></tr>
+<tr><td><a href="ideas.html#CUT-10">CUT-10</a></td><td>Порча живёт только в <code>Seasons.cs</code> и <code>time.json</code></td><td>На неё завязан талант <code>steward_granary</code> (<code>data/heroes/talents.json:10</code>, эффект <code>spoil_permille</code> 300, <code>ChiefRules.cs:204</code>)</td><td>Талант надо переделать, иначе он наполовину пустой</td></tr>
+<tr><td><a href="ideas.html#UX-16">UX-16</a></td><td>Иконка по умолчанию <code>dot</code></td><td>Иконки <code>dot</code> в <code>icons.json</code> нет. Правила для <code>ui.res.storage.toast_full</code> действительно нет: отсюда зелёная галочка</td><td>Взять существующую иконку или дорисовать одну клетку</td></tr>
+<tr><td><a href="ideas.html#A3-06">A3-06</a></td><td>Чертёж катапульты остаётся «скидкой −50 %»</td><td>Скидки за чертёж в коде нет: <code>RequiresBlueprint</code> только запрещает заказ (<code>EngineRules.cs:35</code>)</td><td>Без кода чертёж станет пустой находкой; цель <code>find_catapult_blueprint</code> убрать</td></tr>
+<tr><td>R6 §3, <a href="ideas.html#CUT-39">CUT-39</a></td><td>«ADR 0036 рост ИИ»</td><td>Файла нет: в <code>docs/adr/</code> последний номер 0038, 0036 пропущен, ссылка только в <code>PROGRESS.md:1566</code></td><td>Новые ADR получают номера 0039 и 0040; 0036 закрыть (Г5)</td></tr>
+</tbody></table></div>
+
+<!-- 2. ПАКЕТ 0 -->
+<h2 id="p0">Пакет 0 · в пределах недели, только данные и мелочи</h2>
+<p>Двадцать два пункта. Правки, которые меняют <code>contentHash</code> (данные Core), сливаются в одну ветку, и эталоны пересоздаются один раз. Правки только в Game можно раздать параллельным агентам по worktree, соблюдая правило «один файл правит один агент». Колонка «ок» показывает, что пункт пересматривает решение с пометкой [решено] и без согласия владельца его не делаем.</p>
+<div class="scroll"><table>
+<thead><tr><th>№</th><th>Что</th><th>Идеи</th><th>Где</th><th>Код</th><th>Эталоны</th><th>«ок»</th></tr></thead>
+<tbody>
+<tr><td>01</td><td>Дерево идёт само</td><td>A1-01, CUT-02, UX-10</td><td><code>labor.json</code>, <code>Wants.cs</code></td><td>≈ 20 строк</td><td>да</td><td class="bb-no">—</td></tr>
+<tr><td>02</td><td>Мастерские держат запас под ратушу</td><td>CUT-02, UX-10</td><td><code>buildings.json</code></td><td>нет</td><td>да</td><td class="bb-no">—</td></tr>
+<tr><td>03</td><td>Ратуша без славы</td><td>A1-12, CUT-05</td><td><code>buildings.json</code>, <code>goals.json</code></td><td>тесты</td><td>да</td><td class="bb-own">Р4</td></tr>
+<tr><td>04</td><td>Лента «Дальше» про хозяйство</td><td>A1-32</td><td><code>goals.json</code>, <code>strings.csv</code></td><td>тесты</td><td>боты</td><td class="bb-no">—</td></tr>
+<tr><td>05</td><td>Вести без ложных галочек</td><td>UX-16</td><td><code>news.json</code></td><td>тест данных</td><td>нет</td><td class="bb-no">—</td></tr>
+<tr><td>06</td><td>«Доверить командиру»</td><td>UX-21, A3-26</td><td>Game: <code>BattleHud</code>, <code>keys.json</code></td><td>Game</td><td>нет</td><td class="bb-no">—</td></tr>
+<tr><td>07</td><td>Значки над зданиями</td><td>UX-07</td><td>Game: <code>BuildingLayer</code></td><td>Game</td><td>нет</td><td class="bb-no">—</td></tr>
+<tr><td>08</td><td>Без латиницы в арте мест</td><td>VIS-01</td><td><code>tools/ArtGen/ObjectArt.cs</code></td><td>ArtGen</td><td>нет</td><td class="bb-no">—</td></tr>
+<tr><td>09</td><td>Краски без серости (данные)</td><td>VIS-03</td><td><code>data/art/atmosphere.json</code></td><td>нет</td><td>проверить</td><td class="bb-own">пресет</td></tr>
+<tr><td>10</td><td>Вес и читаемость боя</td><td>VIS-04</td><td>Game: камера, слои боя</td><td>Game</td><td>нет</td><td class="bb-no">—</td></tr>
+<tr><td>11</td><td>Вести над местом</td><td>VIS-05</td><td>Game: <code>FloatingText</code></td><td>Game</td><td>нет</td><td class="bb-no">—</td></tr>
+<tr><td>12</td><td>Огонь и дым на разорённом лагере</td><td>VIS-06</td><td>Game, ArtGen</td><td>Game</td><td>нет</td><td class="bb-no">—</td></tr>
+<tr><td>13</td><td>Сцены «Рог» и «Новая эпоха»</td><td>VIS-07</td><td>Game: <code>Cinema</code>, <code>cinema.json</code></td><td>Game</td><td>нет</td><td class="bb-no">—</td></tr>
+<tr><td>14</td><td>Без порчи еды зимой</td><td>CUT-10</td><td><code>time.json</code>, <code>Seasons.cs</code>, <code>talents.json</code></td><td>удаление</td><td>да</td><td class="bb-no">—</td></tr>
+<tr><td>15</td><td>Стрелы не из досок</td><td>CUT-18</td><td><code>units.json:69–70</code>, <code>Ammo.cs</code></td><td>удаление</td><td>да</td><td class="bb-no">—</td></tr>
+<tr><td>16</td><td>Машины врага позже (данные)</td><td>CUT-22</td><td><code>races.json:48–50</code></td><td>нет</td><td>да</td><td class="bb-own">MVP:221</td></tr>
+<tr><td>17</td><td>Катапульта игрока с «Города»</td><td>A3-06</td><td><code>siege.json</code>, <code>units.json</code>, <code>factions.json</code></td><td>нет</td><td>да</td><td class="bb-own">Р12</td></tr>
+<tr><td>18</td><td>Сломленный набег звучит как победа</td><td>A2-37</td><td>Game: <code>MomentWatcher</code></td><td>Game</td><td>нет</td><td class="bb-no">—</td></tr>
+<tr><td>19</td><td>Сочность стройки</td><td>A1-36</td><td>Game: <code>BuildMode</code>, <code>AmbientFx</code></td><td>Game</td><td>нет</td><td class="bb-no">—</td></tr>
+<tr><td>20</td><td>Саженцы только на опушке</td><td>A1-17</td><td><code>JobSearch.cs</code>, <code>regrowth.json</code></td><td>≈ 30 строк</td><td>да</td><td class="bb-no">—</td></tr>
+<tr><td>21</td><td>Подготовка к отказу от «Ответного похода»</td><td>CUT-21</td><td>Game: <code>CampaignTargets.cs</code></td><td>1 условие</td><td>нет</td><td class="bb-no">—</td></tr>
+<tr><td>22</td><td>Мёртвый груз (после Р2)</td><td>CUT-30</td><td>разное</td><td>удаление</td><td>да</td><td class="bb-own">Р2</td></tr>
+</tbody></table></div>
+
+<h3>Каждая правка подробно</h3>
+
+<details class="idea" id="p0-01"><summary><span class="iid">P0-01</span><span>Дерево идёт само: лесорубы по умолчанию</span><span><span class="tag a1">Акт 1</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#A1-01">A1-01</a> (часть про данные), <a href="ideas.html#CUT-02">CUT-02</a>, <a href="ideas.html#UX-10">UX-10</a></dd>
+<dt>Что</dt><dd>Лесорубы становятся «авто», как сейчас фермеры: один на 6 жителей [предложение], с прибавкой в полтора раза, пока дерева меньше половины лимита «держать». Город не должен упираться в разнорабочих, поэтому их остаётся не меньше двух. Каменщики остаются ручными до деревни.</dd>
+<dt>Где</dt><dd><code>data/balance/labor.json</code>, <code>wants[1]</code> (<code>lumberjack</code>): <code>"default": -1, "perResidents": 6</code>. Новое поле <code>"minLaborers": 2</code> [предложение] в том же объекте, схема <code>labor.schema.json</code>, проверка в <code>LaborDefinitions.cs</code>, соблюдение в <code>Wants.AutoWantOf</code> и <code>Wants.Balance</code> (<code>src/Core/Residents/Wants.cs:113–146</code>).</dd>
+<dt>Эффект</dt><dd>Закрывает главную проблему R1 (П1, серьёзность 5): бот-новичок 13 дней живёт с 1–46 дерева, лесорубов 0, простой до 452 ‰.</dd>
+<dt>Подвох</dt><dd>«Только данные», как пишет каталог, не получится: см. поправки выше, без нижней границы лагерь из 4 человек останется без строителей. Умолчание из данных действует только в новой партии: у сохранённой партии в <code>world.Wants</code> записаны нули (<code>Wants.cs:100</code>). Авто-лесорубы сажают больше саженцев у домов (P-70), поэтому делать вместе с P0-20. <code>residentGatherYieldPermille</code> 200 не трогать: выход ×0,25 — решение владельца OD-B07 (R6 §4 №16), его пересмотр — отдельный вопрос.</dd>
+<dt>Проверка</dt><dd>Новый тест в <code>tests/Core.Tests/Residents</code>: при 4 жителях и пустом складе разнорабочих ≥ 2. Бот <code>novice_hints</code> (<code>GuidedStrategy</code>) на 2048: дерева ≥ 50 со 2-го дня. Пересоздать <code>contentHash</code> в <code>Golden</code>.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-02"><summary><span class="iid">P0-02</span><span>Мастерские держат запас под ратушу</span><span><span class="tag a1">Акт 1</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#CUT-02">CUT-02</a>, <a href="ideas.html#UX-10">UX-10</a>, часть <a href="ideas.html#A1-05">A1-05</a></dd>
+<dt>Что</dt><dd>Новая лесопилка по умолчанию держит 60 досок, каменотёсная 30 блоков [предложение]. Сейчас обе держат по 20, а ратуша II просит 60 досок и 20 блоков, ратуша III 120 и 60.</dd>
+<dt>Где</dt><dd><code>data/buildings/buildings.json</code>, <code>sawmill.levels[0].work.keepDefault</code> 20 → 60, <code>stonecutter.levels[0].work.keepDefault</code> 20 → 30.</dd>
+<dt>Эффект</dt><dd>Доски под ратушу копятся без ручной настройки «держать N» (R1 П13: «120 досок — 8 дней одной лесопилки»).</dd>
+<dt>Подвох</dt><dd>«Держать» мастерской и общий лимит запаса останавливают работу вместе (<code>WorkshopKeepState.cs:30–36</code>), то есть побеждает меньший. Лимиты досок 140 и блоков 60 в <code>labor.json</code> не ниже новых чисел. Умолчание берётся только при достройке (<code>WorkshopRules.OnCompleted</code>, <code>:259–268</code>): уже стоящие мастерские его не получат. Лесопилка ест дерево, поэтому без P0-01 она может съесть дерево стройки.</dd>
+<dt>Проверка</dt><dd>Бот <code>design</code>: ратуша II не ждёт досок дольше суток. Тесты <code>WorkshopKeepTests</code>.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-03"><summary><span class="iid">P0-03</span><span>Ратуша без славы: акт 1 проходится без войны</span><span><span class="tag a1">Акт 1</span> <span class="tag pick">ок: Р4</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#A1-12">A1-12</a>, часть <a href="ideas.html#CUT-05">CUT-05</a> про ратушу; альтернатива <a href="ideas.html#PAC-07">PAC-07</a></dd>
+<dt>Что</dt><dd>Ратуша I–III требует население, материалы и золото. Уровень вождя не нужен.</dd>
+<dt>Где</dt><dd><code>buildings.json</code>, <code>town_hall</code>: убрать <code>{"kind":"hero_level","value":"hero","count":2|4|6}</code> у всех трёх уровней. <code>data/ui/goals.json</code>: удалить <code>need_fame</code> (строки 147–157) и условие <code>hero_level</code> в <code>become_village</code>, <code>become_town</code>, <code>become_fortress</code>. Строки <code>need_fame</code> в <code>locale/strings.csv</code>.</dd>
+<dt>Эффект</dt><dd>Рост города перестаёт зависеть от военной славы (R6 §0 п. 1, §4 №13). Сейчас мирный бот <code>max_pop</code> доходит до города на 39-й день у 2 из 4 seed.</dd>
+<dt>Подвох</dt><dd>Пересматривает ADR 0026 (P-181), нужно решение Р4. Город наступит раньше, а вместе с ним раньше вырастут набеги: потолок 300 очков с 16 жителей (<code>raids.json populationCaps</code>), а осадная мастерская открывается с «Города». Тесты прямо ждут <code>hero_level</code>: <code>EraTests.cs:174</code>, <code>ChiefTests.cs:313–314</code>, <code>GoalBoardTests</code>. Без новых источников славы уровни вождя (таланты) будут расти медленнее у мирного игрока.</dd>
+<dt>Альтернатива</dt><dd>Если владелец хочет сохранить ворота славы, есть вариант только в данных: <code>chief.json fame.residentArrived</code> 3 → 8 [предложение]. Тогда уровень 4 (150 славы) приходит примерно при 19 жителях, уровень 6 (330) при 41. Ворота фактически становятся населением, и честнее их просто снять.</dd>
+<dt>Проверка</dt><dd><code>max_pop</code> в мирном режиме на 2048: город не позже 10–15-го дня на 4 из 4 seed. <code>EraTests</code>, <code>GoalBoardTests</code> обновить вместе с данными.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-04"><summary><span class="iid">P0-04</span><span>Лента «Дальше» про хозяйство, а не про казарму</span><span><span class="tag a1">Акт 1</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#A1-32">A1-32</a> (только данные)</dd>
+<dt>Что</dt><dd>Средняя строка после деревни ведёт к мастерским и хлебу. Военная подготовка уходит в короткую реактивную строку, которая появляется с ростом поселения.</dd>
+<dt>Где</dt><dd><code>goals.json</code>, порядок средней строки: <code>become_village</code> → новая <code>first_workshop</code> (<code>{"kind":"building","id":"sawmill","count":1}</code>) → новая <code>bread_chain</code> (<code>{"kind":"workers","id":"mill","count":1}</code> и <code>{"kind":"workers","id":"bakery","count":1}</code>) → <code>become_town</code> → <code>scout_camp</code> → дальше как сейчас. <code>prepare_raid</code> становится реактивной (<code>"reactive": true</code>) с <code>"when": [{"kind":"population","count":6}]</code> [предложение]. Названия и описания новых целей добавляются в <code>locale/strings.csv</code>.</dd>
+<dt>Эффект</dt><dd>На 35-й минуте лента больше не требует казарму (R1 П9). Совпадает с концепцией «акт 1 — стройка».</dd>
+<dt>Подвох</dt><dd>Целей про дороги, площадь и процветание данными не сделать (см. поправки). Боты читают ленту: изменится поведение <code>GuidedStrategy</code>, порядок закреплён в <code>GoalBoardTests.cs:332</code>, а <code>LadderPacingTests.cs:46</code> ждёт <code>goal:scout_camp</code> в первый месяц. Если убрать <code>prepare_raid</code> совсем, новичок встретит первый набег (14–15-й день) без солдат, поэтому цель остаётся реактивной.</dd>
+<dt>Проверка</dt><dd><code>novice_hints</code>: строка «Сейчас» или «Дальше» пустует не дольше суток в дни 0–20.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-05"><summary><span class="iid">P0-05</span><span>Вести без ложных зелёных галочек</span><span><span class="tag all">Все акты</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#UX-16">UX-16</a> (часть без кода)</dd>
+<dt>Где</dt><dd><code>data/ui/news.json</code>: правило <code>{"prefix":"ui.res.storage.toast_full","level":"important"}</code>; <code>icons.news</code>: <code>check</code> → нейтральная иконка. Вариант: дорисовать <code>state_dot</code> в ArtGen и добавить в <code>icons.json states</code>.</dd>
+<dt>Эффект</dt><dd>«Склады полны (20 из 20)» больше не приходит с зелёной галочкой «всё хорошо».</dd>
+<dt>Подвох</dt><dd>Новый уровень <code>success</code> требует кода (<code>NewsData</code>, схема) и уходит в П1-04. Правило <code>ui.residents.toast.no_arrows</code> удалить вместе с P0-15.</dd>
+<dt>Проверка</dt><dd>Тест данных: у каждого ключа тоста со словами «полн», «погиб», «нехват» есть правило не ниже <code>important</code>.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-06"><summary><span class="iid">P0-06</span><span>«Доверить командиру»: подключить готовое ядро</span><span><span class="tag a2">Акт 2</span> <span class="tag a3">Акт 3</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#UX-21">UX-21</a>, <a href="ideas.html#A3-26">A3-26</a> (без карточки «План»)</dd>
+<dt>Где</dt><dd>Только Game: кнопка в <code>src/Game/Ui/Battle/BattleHud.cs</code>, отправка <code>BattleDelegateCommand</code> (<code>src/Core/Simulation/BattleCommands.cs:15</code>, правила <code>BattleDelegation.cs</code> готовы и сохраняются), значок «сам» на знамени отряда, строка «Бой вёл командир» в <code>BattleResultCard</code>. Клавиша R в контексте <code>battle</code> в <code>data/ui/keys.json</code>. Темп до ×4 уже задан: <code>data/ui/battle.json delegateMaxSpeed</code>.</dd>
+<dt>Эффект</dt><dd>Новичок отбивает малый набег без микроконтроля. В D это страховка уровня P0 (DESIGN-FINAL §8 №14).</dd>
+<dt>Подвох</dt><dd>Качество автобоя сразу на виду: если командир проигрывает там, где игрок выиграл бы, ругать будут кнопку. Любой ручной приказ отряду забирает его обратно, и это надо показать.</dd>
+<dt>Проверка</dt><dd>Смоук в <code>src/Game/Smoke</code>: набег отбит без единого приказа. Метрика М5 ниже.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-07"><summary><span class="iid">P0-07</span><span>Значки состояния над зданиями</span><span><span class="tag a1">Акт 1</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#UX-07">UX-07</a></dd>
+<dt>Где</dt><dd>Новый слой в <code>src/Game/World/BuildingLayer.cs</code>. Причины уже считает Core: <code>BuildingStatuses.Of</code> (<code>src/Core/Jobs/BuildingStatus.cs</code>: NoWorkers, WaitsForInput, NoOrder, VeinEmpty, LimitReached, StorageFull, YardWaiting, OutpostNoEscort и др.). Иконки берутся из <code>icons.json states</code> (<code>worker</code>, <code>alert</code>, <code>clock</code>, <code>pause</code>), недостающие 3–4 рисует ArtGen.</dd>
+<dt>Эффект</dt><dd>«Почему стоит» видно без окон. Это нужно и S1, и S7, и «Старосте» S3.</dd>
+<dt>Подвох</dt><dd>На 2048 опрашивать раз в секунду и только видимые чанки. По умолчанию показывать «только проблемы», иначе город превратится в ёлку. Если потом переделают ручки производства (CUT-01 или UX-09), набор статусов поменяется: слой переживёт, тексты придётся править.</dd>
+<dt>Проверка</dt><dd>Тест чистой функции «статус → значок» без Godot, снимок UiShots.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-08"><summary><span class="iid">P0-08</span><span>Убрать латиницу из арта мест</span><span><span class="tag all">Все акты</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#VIS-01">VIS-01</a></dd>
+<dt>Где</dt><dd><code>tools/ArtGen/ObjectArt.cs:227–237</code>: девять клеток с подписью <code>Labelled(..., "CHEST")</code>, <code>RUINS</code>, <code>LAIR</code>, <code>MINE</code>, <code>STONE</code>, <code>GROVE</code>, <code>FARM</code>, <code>OURS</code>, <code>SITE</code>. Значок рисуется на всю клетку, имя по-русски показывает плашка UI.</dd>
+<dt>Подвох</dt><dd>Координаты в <code>atlas.json</code> не меняются, эталоны не задеты. Пиксели PNG меняются, поэтому стоит сначала включить сжатие атласов (Г6).</dd>
+<dt>Проверка</dt><dd><code>AtlasTests</code>, снимки <code>w4_00_places_art</code> и <code>w3b_04_approach</code>.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-09"><summary><span class="iid">P0-09</span><span>Краски без серости (только данные)</span><span><span class="tag all">Все акты</span> <span class="tag pick">ок: пресет</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#VIS-03">VIS-03</a> (без новых клеток гор)</dd>
+<dt>Где</dt><dd><code>data/art/atmosphere.json</code>: <code>defaultPreset</code> <code>warm_film</code> (насыщенность 0,86) → <code>heroic_bright</code> (1,06); <code>states.winter.saturation</code> 0,52 → 0,78 [предложение].</dd>
+<dt>Подвох</dt><dd>Пресет по умолчанию выбирает владелец (R5, вопрос 9), поэтому сначала показать снимки «до» и «после» в одном кадре. Каталог утверждает, что файл входит в <code>contentHash</code>; это надо проверить, и если так, эталоны пересоздаёт основной поток. Скалы и декор гор (около 250 строк ArtGen) сюда не входят.</dd>
+<dt>Проверка</dt><dd>Снимки UiShots «лето», «зима», «бой».</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-10"><summary><span class="iid">P0-10</span><span>Вес и читаемость боя</span><span><span class="tag a2">Акт 2</span> <span class="tag a3">Акт 3</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#VIS-04">VIS-04</a></dd>
+<dt>Где</dt><dd>Только Game: вызовы <code>WorldCamera.AddTrauma</code> из <code>CombatLayer</code> и <code>SiegeLayer</code>, кадр по бою, всплески крупнее (пул <code>BurstsPerKind</code> 8 → 32), замедление показа ×0,3 на 1,2 с на «ворота пали» и «вождь пал». Силы тряски берутся из <code>data/ui/cinema.json</code>.</dd>
+<dt>Подвох</dt><dd>Замедляется только показ, поток тиков тот же, детерминизм не задет. При делегированном бое на ×4 замедление выглядит странно: включать его только на ×1–×2. В настройки нужны ползунок тряски и тумблер замедления.</dd>
+<dt>Проверка</dt><dd>Снимки и короткий ролик <code>tools/ui-shots.sh</code>; тест, что темп показа после замедления возвращается.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-11"><summary><span class="iid">P0-11</span><span>Вести над местом: «ВОРОТА ПАЛИ», урон по постройкам</span><span><span class="tag a2">Акт 2</span> <span class="tag a3">Акт 3</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#VIS-05">VIS-05</a></dd>
+<dt>Где</dt><dd><code>src/Game/Ui/FloatingText.cs</code> (новый стиль), события из <code>CombatLayer</code> и <code>SiegeLayer</code>, ключи в <code>locale/strings.csv</code>.</dd>
+<dt>Подвох</dt><dd>Числа урона показываются только по постройкам, машинам и вождям: на 20-пиксельных бойцах получится каша. Одновременно не больше 6 надписей, одинаковые склеиваются.</dd>
+<dt>Проверка</dt><dd>Снимок штурма, тест склейки без Godot.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-12"><summary><span class="iid">P0-12</span><span>Огонь, угли и столб дыма над разорённым лагерем</span><span><span class="tag a3">Акт 3</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#VIS-06">VIS-06</a></dd>
+<dt>Где</dt><dd><code>src/Game/World/CampaignLayer.cs</code>, <code>AmbientFx.cs</code>, <code>MinimapView.cs</code>; две клетки ArtGen (угли, крупное пламя).</dd>
+<dt>Подвох</dt><dd>Дым виден над туманом. Как только появится поиск по следу (П1-01), нельзя рисовать дым над лагерем, которого игрок не нашёл, иначе он заменит разведчика. Поэтому дым только над известными лагерями.</dd>
+<dt>Проверка</dt><dd>Снимок после сожжения лагеря, проверка на миникарте.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-13"><summary><span class="iid">P0-13</span><span>Сцены «Рог» и «Новая эпоха» показывают то, что обещают</span><span><span class="tag all">Все акты</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#VIS-07">VIS-07</a></dd>
+<dt>Где</dt><dd><code>src/Game/Cinema/MomentDirector.cs</code>, <code>MomentPlanner.cs</code>, <code>TerritoryWave.cs</code>; числа в <code>data/ui/cinema.json</code> (не входит в <code>contentHash</code>).</dd>
+<dt>Эффект</dt><dd>«Рог» сейчас снимает пустой лес: камера приезжает раньше, чем налётчики появляются. Сцена должна стартовать по их приходу. «Новая эпоха» облетает ратушу, мастерскую, ворота и площадь, а не углы территории.</dd>
+<dt>Проверка</dt><dd>Снимок <code>cinema_04_horde</code> показывает орков.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-14"><summary><span class="iid">P0-14</span><span>Порча еды зимой уходит</span><span><span class="tag cut">чистка</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#CUT-10">CUT-10</a> (влияние 1, берём ради снятия нагрузки, R6 строка 24)</dd>
+<dt>Где</dt><dd><code>data/balance/time.json</code>, зима: поле <code>spoilPermille</code> 30; ветка <code>src/Core/Economy/Seasons.cs:150–181</code>; описание в схеме; эффект <code>spoil_permille</code> таланта <code>steward_granary</code> в <code>data/heroes/talents.json:10</code> и строка в <code>ChiefRules.cs:204</code>.</dd>
+<dt>Подвох</dt><dd>Удалять код, а не ставить 0, иначе появится нулевая ручка (<a href="ideas.html#CUT-31">CUT-31</a>). Талант <code>steward_granary</code> сохраняет второй эффект (<code>firewood_permille</code>), первый надо заменить, например на запас еды зимой. Сохранения не затронуты: порча не хранится.</dd>
+<dt>Проверка</dt><dd><code>SeasonTests</code>, тесты талантов, <code>contentHash</code>.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-15"><summary><span class="iid">P0-15</span><span>Стрелы больше не делают из досок</span><span><span class="tag cut">чистка</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#CUT-18">CUT-18</a> (R6 строка 78; в D «стрелы не считаются»)</dd>
+<dt>Где</dt><dd><code>data/combat/units.json:69–70</code> (<code>ammoItem: lumber</code>, <code>shotsPerAmmo: 20</code>), затем в той же правке <code>src/Core/Combat/Ammo.cs</code>, событие <code>OutOfAmmo</code>, правило <code>no_arrows</code> в <code>news.json</code>, строки «нет стрел».</dd>
+<dt>Подвох</dt><dd>Вор, унёсший доски, больше не обезоруживает лучников. Это и было целью. Эталон бота <code>bot_raid_12</code> пересоздать.</dd>
+<dt>Проверка</dt><dd>Тесты War, <code>contentHash</code>.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-16"><summary><span class="iid">P0-16</span><span>Машины и волки врага позже (вариант только в данных)</span><span><span class="tag a2">Акт 2</span> <span class="tag pick">ок: MVP:221</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#CUT-22">CUT-22</a>, урезанный до данных</dd>
+<dt>Где</dt><dd><code>data/races/races.json:48–50</code>, <code>techOrder</code>: <code>minLevel</code> 2 → 3 у <code>siege_ram</code>, <code>siege_mantlet</code>, <code>wolf_riders</code>. Факт: стоянка <code>orc_stronghold</code> (третий уровень, <code>floorDay</code> 36) уже знает таран, а боевой лагерь (<code>floorDay</code> 18) останется без машин. <code>fire_arrows</code> и так не выучивается: ему нужен огонь.</dd>
+<dt>Эффект</dt><dd>Таран, мантелет и волки уходят из акта 2 (R6 §0 п. 4, строка 48).</dd>
+<dt>Подвох</dt><dd>Это мера уровня лагеря, а не эпохи игрока: медленный игрок всё равно встретит таран после 36-го дня. Честная версия (<code>minPlayerEra</code>) уже требует кода. Пересматривает MVP:221 [решено]. Метрика P12 («таран в набеге к 40-му дню») и <code>EnemyGrowthScenarioTests</code> прямо требуют ранних машин. Их надо переписать под концепцию, а не ослабить молча.</dd>
+<dt>Проверка</dt><dd>Бот <code>design</code>: ни одной машины в набегах до 30-го дня на 4 из 4 seed.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-17"><summary><span class="iid">P0-17</span><span>Катапульта игрока с «Города», сборка за секунды</span><span><span class="tag a3">Акт 3</span> <span class="tag pick">ок: Р12</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#A3-06">A3-06</a></dd>
+<dt>Где</dt><dd><code>data/balance/siege.json</code>, <code>siege_catapult</code>: <code>era</code> <code>fortress</code> → <code>town</code>, <code>requiresBlueprint</code> true → false. <code>data/combat/units.json</code>: <code>packTicks</code> катапульты 375 → 40 (строка 345), баллисты 250 → 30 (строка 320). <code>data/balance/factions.json:25</code> <code>playerRaidFightersByEra</code> [24, 24, 40, 64] → [24, 36, 60, 96] [предложение] как промежуточный шаг до полков.</dd>
+<dt>Эффект</dt><dd>Сейчас ни один бот не довёз катапульту до похода (W4B5-B3), а боевой лагерь походом не берётся (W4A4-B3).</dd>
+<dt>Подвох</dt><dd>Скидки за чертёж нет, поэтому чертёж станет пустой находкой: цель <code>find_catapult_blueprint</code> убрать из ленты, лут чертежа в <code>loot.json</code> пересмотреть. <code>travel.json maxCompanions</code> 12 ограничивает только путешествие героя (<code>TravelRules.cs:519</code>), поход он не трогает. Потолок похода — это [решено] MVP:227, поэтому нужно решение Р12. Работает в паре с P0-16: машины игрока появляются раньше, машины врага позже.</dd>
+<dt>Проверка</dt><dd>Стенд <code>CampaignStand</code>: «24 бойца + таран + катапульта» берёт боевой лагерь не меньше 4 раз из 6, «32 бойца без машин» не больше 1 из 6.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-18"><summary><span class="iid">P0-18</span><span>Сломленный набег звучит как победа</span><span><span class="tag a2">Акт 2</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#A2-37">A2-37</a> (без силы следа)</dd>
+<dt>Где</dt><dd><code>src/Game/Cinema/MomentWatcher.cs</code> (<code>ReadFaction</code>, строки 307–350, сейчас <code>RaidRepelled</code> не читает), <code>MomentText.cs</code>, <code>data/ui/cinema.json</code>, строки.</dd>
+<dt>Эффект</dt><dd>Сейчас набег, где пала половина и остальные бежали, приходит письмом «Враг ушёл… закрома опустели» с печатью угрозы (R2 P7). Должна быть сцена «Набег отбит» с числом беглецов и стороной, куда они ушли.</dd>
+<dt>Подвох</dt><dd>Сторона ухода уже улика. До П1-01 это честное «куда ушли», а не «откуда пришли». Направление считается в Game из <code>LastRaidRecord</code>, ничего нового в Core не пишется.</dd>
+<dt>Проверка</dt><dd>Снимок письма; тест выбора момента по исходу.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-19"><summary><span class="iid">P0-19</span><span>Сочность стройки: леса, хлопок, «+2 места»</span><span><span class="tag a1">Акт 1</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#A1-36">A1-36</a></dd>
+<dt>Где</dt><dd>Только Game: <code>BuildMode.cs</code> (плавный призрак), <code>BuildingLayer.cs</code> (леса на стадиях s0–s3), <code>AmbientFx.cs</code> (пыль), <code>FloatingText.cs</code>, <code>data/audio/sounds.json</code>.</dd>
+<dt>Подвох</dt><dd>Пункт «декор и грунтовые дороги строятся за 1 тик» зависит от решения Р7 и в пакет не входит. <code>BuildMode.cs</code> сейчас изменён в рабочем дереве: начинать после Г1.</dd>
+<dt>Проверка</dt><dd>Снимок и ролик завершения стройки.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-20"><summary><span class="iid">P0-20</span><span>Саженцы только на опушке</span><span><span class="tag a1">Акт 1</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#A1-17">A1-17</a> (первый шаг, без делянки-зоны)</dd>
+<dt>Где</dt><dd>Правило выбора клетки в <code>src/Core/Jobs/JobSearch.cs:82–95</code>: клетка саженца должна быть опушкой (не меньше 3 деревьев в радиусе 3) и стоять не ближе 12 клеток к зданию игрока [предложение]; если такой клетки в <code>plantRadius</code> 6 нет, долг саженца прощается. <code>data/balance/regrowth.json saplingGrowDays</code> 3 → 5.</dd>
+<dt>Подвох</dt><dd>Около 30 строк Core без случайности, детерминизм не задет, но эталоны меняются. Делается вместе с P0-01: авто-лесорубы иначе засадят пустыри у домов (P-70).</dd>
+<dt>Проверка</dt><dd>Тест в <code>tests/Core.Tests/Tiles</code>: ни одного саженца ближе 12 клеток к зданию за 10 дней.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-21"><summary><span class="iid">P0-21</span><span>Подготовка к отказу от «Ответного похода»</span><span><span class="tag a2">Акт 2</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#CUT-21">CUT-21</a> с оговоркой</dd>
+<dt>Что</dt><dd>В пакете 0 делаем только безопасную половину. <code>CampaignTargets.RetaliationOf</code> (<code>src/Game/Battle/CampaignTargets.cs:24–28</code>) начинает проверять, разведан ли лагерь-источник. Пока <code>trackRevealTiles</code> равно 12, поведение не меняется.</dd>
+<dt>Почему не целиком</dt><dd>Если обнулить поле без поиска по следу, кнопка «Ответный поход» останется (туман не проверяется), поход получит отказ, а следопыт неизвестный лагерь не ищет. Игрок окажется в тупике. Полное выключение делается вместе с П1-01 и решением Р5.</dd>
+<dt>Проверка</dt><dd>Тест <code>CampaignTargets</code>: неразведанный источник даёт 0.</dd>
+</dl></div></details>
+
+<details class="idea" id="p0-22"><summary><span class="iid">P0-22</span><span>Мёртвый груз одним проходом (после решения Р2)</span><span><span class="tag cut">чистка</span> <span class="tag pick">ок: Р2</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Идеи</dt><dd><a href="ideas.html#CUT-30">CUT-30</a></dd>
+<dt>Что</dt><dd>Скрытые профессии <code>hunter</code> и <code>armorer</code> (<code>professions.json:9, 16</code>), здание <code>well</code> (<code>playerBuildable</code> false), <code>hero.json spellPower</code> и <code>knowledge</code>, <code>CallToArmsCommand</code>, <code>FactionState.TributePerDay</code>, причины отношений с нулевой дельтой.</dd>
+<dt>Подвох</dt><dd>Половина этого хранится в сохранении. Если формат не сбрасывают (Р2), каждое удаление тянет миграцию, и тогда до решения ограничиваемся пометками. Не трогать <code>PartyRecord.Wagon</code> и <code>BattleKind.Field</code>: это крючки обоза и полевого боя D.</dd>
+<dt>Проверка</dt><dd>Сборка без предупреждений, тесты Save.</dd>
+</dl></div></details>
+
+<h3>Кандидаты, которые не вошли, и почему</h3>
+<div class="scroll"><table>
+<thead><tr><th>Идея</th><th>Почему не в пакете 0</th><th>Куда</th></tr></thead>
+<tbody>
+<tr><td><a href="ideas.html#A1-11">A1-11</a>, пределы из <a href="ideas.html#CUT-05">CUT-05</a></td><td>Риск 3; пределы домов и <code>populationCap</code> 4/30/70 зависят от того, сколько жителей будет в игре</td><td>После Р1</td></tr>
+<tr><td><a href="ideas.html#A2-38">A2-38</a></td><td>Зависит от <a href="ideas.html#A2-02">A2-02</a></td><td>П1-01</td></tr>
+<tr><td><a href="ideas.html#A2-28">A2-28</a></td><td>Состав, час и цель первого набега в схеме <code>firstRaid</code> отсутствуют (<code>RaidDefinitions.cs:270–272</code>): это код</td><td>П1-08</td></tr>
+<tr><td><a href="ideas.html#VIS-08">VIS-08</a></td><td>Нужен выбор музыки (AG1)</td><td>Р11 → П1-09</td></tr>
+<tr><td><a href="ideas.html#A1-35">A1-35</a></td><td>Нужен стенд тика на 2048</td><td>П1-05</td></tr>
+<tr><td><a href="ideas.html#PAC-07">PAC-07</a></td><td>Новые источники славы требуют подписки в <code>ChiefRules</code>; при снятых воротах теряют смысл</td><td>Альтернатива в P0-03</td></tr>
+<tr><td><a href="ideas.html#UX-05">UX-05</a></td><td>Шпаргалку F1 придётся переделать после <a href="ideas.html#UX-01">UX-01</a> и <a href="ideas.html#UX-03">UX-03</a></td><td>После П1-06</td></tr>
+<tr><td><a href="ideas.html#VIS-02">VIS-02</a></td><td>Влияние 2, но это инструмент, а не игра</td><td>Гигиена Г6</td></tr>
+<tr><td><a href="ideas.html#VIS-09">VIS-09</a></td><td>Окраска суток связана с решением о ночи</td><td>Р9</td></tr>
+<tr><td><a href="ideas.html#CUT-28">CUT-28</a></td><td>S6 делает из поражения «Пепелище» (<a href="ideas.html#PAC-26">PAC-26</a>): не беспроигрышно</td><td>Сценарии</td></tr>
+<tr><td><a href="ideas.html#CUT-26">CUT-26</a></td><td>Влияние 2. Беспроигрышно, если владелец не держится за грамоты</td><td>Можно добавить</td></tr>
+</tbody></table></div>
+
+<div class="callout gold"><b>Как провести пакет 0 одной волной</b>
+1) Сначала гигиена Г1–Г2: без свежей базы ботов не с чем сравнивать. 2) Правки Core и данных (01–04, 14–17, 20, плюс 09, если атмосфера входит в хэш) делаются в одной ветке, эталоны пересоздаёт основной поток один раз. 3) Правки только в Game (05–08, 10–13, 18, 19, 21) раздаются агентам Sonnet по worktree; <code>GameRoot</code> и <code>BattleHud</code> трогает только один агент. 4) До пунктов с колонкой «ок» спрашиваем владельца одним письмом (Р4, Р12, пресет, MVP:221). 5) После слияния прогоняем ботов на 2048 и заполняем таблицу метрик.</div>
+
+<!-- 3. ПАКЕТ 1 -->
+<h2 id="p1">Пакет 1 · одна-две волны, небольшой код</h2>
+<p>Двенадцать идей. Каждая нужна большинству сценариев в простом виде, а сценарии потом надстраивают своё. Цена указана честно, с тестами и ботами: местами выше, чем в каталоге.</p>
+<div class="scroll"><table>
+<thead><tr><th>№</th><th>Что</th><th>Идеи</th><th>Цена</th><th>Зависит от</th></tr></thead>
+<tbody>
+<tr><td>П1-01</td><td>«Пойти по следу» вместо мгновенного раскрытия</td><td><a href="ideas.html#A2-02">A2-02</a>, <a href="ideas.html#CUT-21">CUT-21</a>, <a href="ideas.html#A2-38">A2-38</a></td><td><span class="tag cost m">M</span></td><td>Р5, Р2, P0-21</td></tr>
+<tr><td>П1-02</td><td>Руки сами: мастерская берёт работника, разнорабочий рубит для стройки</td><td><a href="ideas.html#A1-05">A1-05</a>, <a href="ideas.html#UX-11">UX-11</a>, <a href="ideas.html#CUT-03">CUT-03</a> (шаг 1), <a href="ideas.html#A1-01">A1-01</a> (код)</td><td><span class="tag cost m">M</span></td><td>P0-01, P0-02</td></tr>
+<tr><td>П1-03</td><td>Советник «Что мешает?», строка «Угроза», названия требований</td><td><a href="ideas.html#UX-13">UX-13</a>, <a href="ideas.html#A1-32">A1-32</a>, <a href="ideas.html#A1-34">A1-34</a>, <a href="ideas.html#UX-40">UX-40</a></td><td><span class="tag cost m">M</span></td><td>P0-04, P0-07</td></tr>
+<tr><td>П1-04</td><td>Одна колонка вестей и уровень «успех»</td><td><a href="ideas.html#UX-17">UX-17</a>, <a href="ideas.html#UX-16">UX-16</a></td><td><span class="tag cost m">M</span></td><td>P0-05</td></tr>
+<tr><td>П1-05</td><td>Темп ×8 и «Ждать до…»</td><td><a href="ideas.html#UX-19">UX-19</a>, <a href="ideas.html#A1-35">A1-35</a></td><td><span class="tag cost m">M</span></td><td>стенд тика на 2048</td></tr>
+<tr><td>П1-06</td><td>Одна грамматика мыши</td><td><a href="ideas.html#UX-01">UX-01</a></td><td><span class="tag cost m">M</span></td><td>Р8</td></tr>
+<tr><td>П1-07</td><td>Кланы с именами, вождями, цветами</td><td><a href="ideas.html#A2-15">A2-15</a>, <a href="ideas.html#WLD-03">WLD-03</a></td><td><span class="tag cost s">S</span></td><td>—</td></tr>
+<tr><td>П1-08</td><td>Первый набег-урок</td><td><a href="ideas.html#A2-28">A2-28</a></td><td><span class="tag cost s">S</span>–<span class="tag cost m">M</span></td><td>P0-06, P0-18, Р15</td></tr>
+<tr><td>П1-09</td><td>Музыка CC0 по настроениям</td><td><a href="ideas.html#VIS-08">VIS-08</a></td><td><span class="tag cost s">S</span></td><td>Р11</td></tr>
+<tr><td>П1-10</td><td>Герб рода (облегчённый)</td><td><a href="ideas.html#VIS-15">VIS-15</a></td><td><span class="tag cost m">M</span></td><td>Р3, AH3</td></tr>
+<tr><td>П1-11</td><td>Бот-аудит под три акта</td><td><a href="ideas.html#CUT-36">CUT-36</a>, <a href="ideas.html#A1-40">A1-40</a>, <a href="ideas.html#PAC-30">PAC-30</a></td><td><span class="tag cost m">M</span></td><td>Г2</td></tr>
+<tr><td>П1-12</td><td>Малый набег без режима боя</td><td><a href="ideas.html#UX-22">UX-22</a>, <a href="ideas.html#CUT-20">CUT-20</a></td><td><span class="tag cost m">M</span></td><td>Р15, П1-04, P0-06</td></tr>
+</tbody></table></div>
+
+<details class="idea" id="p1-01"><summary><span class="iid">П1-01</span><span>«Пойти по следу»: ядро, общее для всех</span><span><span class="tag a2">Акт 2</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что</dt><dd>После набега в «Итоге боя» и в письме вместо «Ответного похода» стоит «Пойти по следу», если есть хижина следопытов, или «Поставьте хижину следопытов», если её нет. Следопыт берёт цель из <code>LastRaidRecord.Source</code> и идёт медленнее обычного. Через 1–2 игровых дня [предложение] он либо находит лагерь, либо приносит сторону света и ширину сектора. Если через 72 часа источник не найден и следопыта нет, приходит письмо-подсказка («охотник видел их костры»). «Лёгкая разведка» с нынешним мгновенным раскрытием остаётся настройкой новой игры.</dd>
+<dt>Где</dt><dd>Core: <code>src/Core/Raids/Scouting.cs</code>, <code>ScoutingState.cs</code> (цель «по следу», снятие отказа <code>unknown_camp</code> для источника), новая команда <code>TrackRaidCommand</code> и её DTO в <code>CommandDtos.cs</code>; <code>BattleOutcomeRules.cs:91–94</code> и <code>RaidTactics.cs:284–291</code> (раскрытие только на «лёгкой»); <code>raids.json trackRevealTiles</code> переезжает в <code>difficulty</code>. Новый поток случайности <code>RngStreamId.Tracking = 8</code> (сейчас потоки 0–7, <code>Events</code> занят приходом жителей). Game: <code>BattleResultCard</code>, <code>LetterCard</code>, <code>ScoutLodgePanel</code>, <code>CampaignTargets</code>.</dd>
+<dt>Цена</dt><dd>M. Каталог пишет S, но вместе с <code>RetaliationTests</code>, <code>BattleOutcomeTests</code>, <code>CampaignSmoke</code>, <code>UiShots.Retaliation</code> и шагом «послать и ждать» в <code>GuidedStrategy</code> и <code>SettlerStrategy.Ladder</code> выходит неделя-две.</dd>
+<dt>Сохранения</dt><dd>Новое поле цели у следопыта и состояние нового потока. Если формат не сбрасывают (Р2), нужна миграция v25 → v26.</dd>
+<dt>Сценарии</dt><dd>S1 на этом останавливается. S2 надстраивает физический след (<a href="ideas.html#A2-01">A2-01</a>, <a href="ideas.html#A2-03">A2-03</a>, <a href="ideas.html#A2-06">A2-06</a>), S5 даёт следу клан (<a href="ideas.html#WLD-12">WLD-12</a>). Ядро одно и то же, поэтому его стоит делать один раз и общим.</dd>
+</dl></div></details>
+
+<details class="idea" id="p1-02"><summary><span class="iid">П1-02</span><span>Руки сами: первый шаг к одной ручке производства</span><span><span class="tag a1">Акт 1</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что</dt><dd>Свободный разнорабочий сам занимает пустое место мастерской, у которой есть заказ или «держать». Если стройке не хватает дерева, разнорабочий сам рубит ближайшее дерево в 24 клетках от площадки [предложение]. Кнопка «+» остаётся и означает «закрепить этого человека».</dd>
+<dt>Где</dt><dd><code>src/Core/Jobs/JobRules.Labor.cs</code>, <code>src/Core/Economy/WorkshopRules.cs</code>, <code>src/Game/Ui/InspectorPanel.Work.cs</code>, строки.</dd>
+<dt>Цена</dt><dd>M. Сохранение не меняется, если «закреплённый» — это существующее ручное назначение.</dd>
+<dt>Развилка</dt><dd>Дальше дороги расходятся. S1 и S7 строят одну модель спроса (<a href="ideas.html#CUT-01">CUT-01</a>), S3 строит «Старосту» (<a href="ideas.html#UX-09">UX-09</a>). Обе стоят на этом шаге, поэтому он беспроигрышный, а дальнейший выбор остаётся за сценарием (см. ловушку №6).</dd>
+</dl></div></details>
+
+<details class="idea" id="p1-03"><summary><span class="iid">П1-03</span><span>Советник «Что мешает?» и строка «Угроза»</span><span><span class="tag all">Все акты</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что</dt><dd>Карточка слева под верхней панелью. Первая строка: главная помеха с кнопкой «Исправить», но только для обратимых команд. Вторая строка: следующий шаг. Отдельная строка «Угроза» появляется с первым слухом о набеге. Общий отказ «Требование не выполнено» (<code>strings.csv:132</code>) заменяется названием требования.</dd>
+<dt>Где</dt><dd><code>src/Game/Goals/GoalBoard.cs</code>, <code>src/Game/Ui/GoalPanel.cs</code>, <code>StorageAlerts.cs</code>; чтение <code>BuildingStatuses.Of</code>, <code>ArrivalOdds</code>, <code>FoodSupply</code>, <code>Construction.FirstUnmetRequirement</code>; новый <code>data/ui/advisor.json</code> с порядком важности.</dd>
+<dt>Цена</dt><dd>M. <code>GuidedStrategy</code> читает советника так же, как сейчас ленту, поэтому понятность сразу измеряется ботом.</dd>
+<dt>Сценарии</dt><dd>Всем. S6 добавит строки «Сезон» и «Глава» (<a href="ideas.html#PAC-06">PAC-06</a>), у S7 советник становится главным экраном.</dd>
+</dl></div></details>
+
+<details class="idea" id="p1-04"><summary><span class="iid">П1-04</span><span>Одна колонка вестей с приоритетом</span><span><span class="tag all">Все акты</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что</dt><dd>Справа одна колонка: сверху закреплённые опасности с таймером и кнопкой, ниже «внимание» и «сведения». Одинаковые вести склеиваются, письмо раскрывается внутри колонки, глашатай становится её первой строкой. «Вести» и «Письма» на верхней панели сливаются. Появляется уровень <code>success</code> с галочкой только для явных побед.</dd>
+<dt>Где</dt><dd><code>ToastHost.cs</code>, <code>HeraldBar.cs</code>, <code>LetterCard.cs</code>, <code>NewsFeed.cs</code>, <code>TopBar.cs</code>, <code>NewsData.cs</code>, схема <code>ui_news.schema.json</code>.</dd>
+<dt>Цена</dt><dd>M, только Game. Опора для S6 («Вести у ворот») и для П1-12.</dd>
+</dl></div></details>
+
+<details class="idea" id="p1-05"><summary><span class="iid">П1-05</span><span>Темп ×8 в мирное время и «Ждать до…»</span><span><span class="tag all">Все акты</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что</dt><dd>×8 без тревоги, боя и похода. «Ждать до» останавливает перемотку на рассвете, при достройке, приходе жителя или вести не ниже «внимание». Весть дозорного сбрасывает на ×1 и ставит паузу.</dd>
+<dt>Где</dt><dd><code>src/Game/Ui/Hud.cs</code>, <code>SpeedSwitch.cs</code>, <code>GameRoot.cs</code>, <code>data/ui/keys.json</code>; <code>TickScheduler</code> уже умеет большие множители.</dd>
+<dt>Цена и риск</dt><dd>M. Детерминизм не задет: меняется только число тиков за кадр. Риск в бюджете тика: ×8 означает 80 тиков в секунду, а в походе уже бывают всплески 190–370 мс (NB-4). Нужен стенд на 2048 до включения.</dd>
+<dt>Конфликт</dt><dd>С «коротким днём» <a href="ideas.html#PAC-29">PAC-29</a>: это две ручки на одну проблему, выбрать одну (ловушка №11).</dd>
+</dl></div></details>
+
+<details class="idea" id="p1-06"><summary><span class="iid">П1-06</span><span>Одна грамматика мыши: ЛКМ выбрать, ПКМ сделать, WASD камера</span><span><span class="tag all">Все акты</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что</dt><dd>Таблица жестов одна на город и бой. W A S D отдаются камере, F ведёт камеру к герою, у курсора всегда подсказка «ПКМ: глагол». Ветка «герой не в руках» (<code>PlayerInput.cs:222–247</code>) удаляется.</dd>
+<dt>Где</dt><dd><code>PlayerInput.cs</code>, <code>GameInputState.cs</code>, <code>CityCommandContext.cs</code>, <code>CommandMode.cs</code>, <code>CommandOverlay.cs</code>, <code>keys.json</code>. Core не меняется.</dd>
+<dt>Цена и зависимость</dt><dd>M. Нельзя начинать до Р8: если вождь остаётся аватаром, отдавать WASD камере рано. <code>CityCommandContext.cs</code> и <code>CommandMode.cs</code> сейчас изменены в рабочем дереве (Г1).</dd>
+</dl></div></details>
+
+<details class="idea" id="p1-07"><summary><span class="iid">П1-07</span><span>Кланы с именами, вождями и цветами</span><span><span class="tag a2">Акт 2</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что</dt><dd>Имя клана, имя вождя, цвет и знак выводятся хешем из seed и номера поселения, как уже выводится характер (<code>AssaultCommander.PersonalityOf</code>). В сохранение ничего не пишется. Письма подставляют клан, а «их много» заменяется словами по размеру отряда («горстка», «отряд», «их много»).</dd>
+<dt>Где</dt><dd><code>AssaultCommander.cs</code> (только чтение), <code>MomentText.cs</code>, <code>TargetCard.cs</code>, <code>CombatLayer.cs</code> (перекраска через <code>creature.gdshader</code>), корни имён в <code>strings.csv</code>.</dd>
+<dt>Цена</dt><dd>S. Для S5 это первый шаг к полным кланам (<a href="ideas.html#WLD-01">WLD-01</a>), для S2 источник улик.</dd>
+</dl></div></details>
+
+<details class="idea" id="p1-08"><summary><span class="iid">П1-08</span><span>Первый набег-урок</span><span><span class="tag a2">Акт 2</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что</dt><dd>Первый набег: 2 воина и 1 лучник без машин, приход в 10:00, цель — ближайший к краю склад [предложение]. Слух с конкретной стороной. Три галочки подготовки (стражи или ополчение, колокол, частокол). Письмо после боя перечисляет, что сработало.</dd>
+<dt>Где</dt><dd>Новые поля <code>raids.json firstRaid</code> (сейчас там только <code>minDay</code> 14 и <code>belowResidents</code> 5), <code>RaidDefinitions.cs:270–272</code>, схема; <code>goals.json</code>, <code>hints.json</code>, <code>MomentWatcher.ReadRumour</code>.</dd>
+<dt>Цена</dt><dd>S–M. Если по Р15 малый набег идёт без режима боя, урок проходит в живом городе, а полному режиму учат на первом штурме (DESIGN-FINAL §2.7).</dd>
+</dl></div></details>
+
+<details class="idea" id="p1-09"><summary><span class="iid">П1-09</span><span>Музыка CC0 по настроениям</span><span><span class="tag all">Все акты</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что и где</dt><dd>В <code>data/audio/music.json</code> у всех пяти настроений <code>"tracks": []</code>, а <code>MusicDirector</code> уже умеет слои, тишину и кроссфейды. Вписать треки, положить копии лицензий в <code>licenses/</code>, записи в <code>data/audio/credits.json</code> по ADR 0017. Лицензии NC, Sampling+ и Pixabay запрещены. Тишина перед набегом как приём.</dd>
+<dt>Цена</dt><dd>S, эталоны не задеты (<code>data/audio</code> не входит в <code>contentHash</code>). Целиком зависит от Р11.</dd>
+</dl></div></details>
+
+<details class="idea" id="p1-10"><summary><span class="iid">П1-10</span><span>Герб рода, облегчённый</span><span><span class="tag all">Все акты</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что</dt><dd>Герб из частей (поле, деление, фигура, два цвета) при новой игре. Виден на печати писем, знамёнах отрядов, карте мира, экране загрузки и в итоге партии. Флаги на зданиях откладываются до меток материалов (<a href="ideas.html#VIS-10">VIS-10</a>).</dd>
+<dt>Где</dt><dd>ArtGen <code>IconArt.cs</code> (около 40 клеток), <code>NewGamePanel.cs</code>, <code>LetterCard.cs</code>, <code>SquadBanner.cs</code>. Хранение: файл рядом с сохранением, как у <code>Chronicle</code> [предложение], чтобы не трогать формат Core.</dd>
+<dt>Цена</dt><dd>M. Зависит от AH3 (регалии вождя) и Р3 (стиль). S4 вешает на герб знамёна полков, S6 — род и наследника, S5 — гербы кланов на той же системе.</dd>
+</dl></div></details>
+
+<details class="idea" id="p1-11"><summary><span class="iid">П1-11</span><span>Бот-аудит под три акта</span><span><span class="tag all">Все акты</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что</dt><dd>Метрики раздела «Метрики приёмки» вместо P1–P14, которые закрепляют старую лестницу (ранние машины, всадники, грамоты). Бот-новичок как приёмка акта 1, шаг «послать по следу» в стратегиях, «метроном» вестей. Полный Simulation (45 минут) уходит в ночной прогон, в рабочем цикле остаётся короткий набор.</dd>
+<dt>Где</dt><dd><code>tests/Core.Tests/Simulation/Strategies/DesignAuditThresholds.cs</code>, <code>GuidedStrategy.cs</code>, <code>StrategyCatalog.cs</code>, <code>RunMetrics.cs</code>, <code>src/Game/Smoke/NewbieClicksSmoke.cs</code>, <code>docs/iteration2/baseline_pace.py</code>.</dd>
+<dt>Цена</dt><dd>M. Без этого пункта ни один сценарий нельзя честно принять. Эксплойт-боты (<code>spam_*</code>, <code>arbitrage</code>) оставить в ночном прогоне как журнал без порогов.</dd>
+</dl></div></details>
+
+<details class="idea" id="p1-12"><summary><span class="iid">П1-12</span><span>Малый набег без режима боя</span><span><span class="tag a2">Акт 2</span></span></summary><div class="body"><dl class="bb-dl">
+<dt>Что</dt><dd>Набег меньше порога (<code>fullBattleMinEnemies</code> 10 [предложение] в <code>data/ui/battle.json</code>) не закрывает город. Театр в Core открывается как прежде, меняются только показ и ввод. Кнопка «К обороне» в закреплённой вести включает полный режим.</dd>
+<dt>Где</dt><dd><code>GameRoot.Battle.cs</code>, <code>src/Game/Battle</code>, <code>RaidPanel.cs</code>, <code>BattleResultCard.cs</code>.</dd>
+<dt>Цена и риск</dt><dd>M. Пересматривает OD-E01 [решено], поэтому нужно Р15. Риск: инвариант «во время боя экономика не идёт» (<code>CityPort</code>) для малого набега надо пересмотреть.</dd>
+</dl></div></details>
+
+<h3>Кому что нужно: пакет 1 против сценариев</h3>
+<p class="bb-legend">Оценка по описаниям сценариев в задании авторам; страницы S1–S7 пишутся параллельно. <span class="sc v5">●</span> сердцевина сценария или его опора · <span class="sc v3">◐</span> полезно, сценарий меняет или расширяет · <span class="sc v1">○</span> сценарий делает иначе или это ему почти не нужно.</p>
+<div class="scroll"><table class="matrix">
+<thead><tr><th>Пункт</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>S5</th><th>S6</th><th>S7</th></tr></thead>
+<tbody>
+<tr><td>П1-01 По следу</td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td></tr>
+<tr><td>П1-02 Руки сами</td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td></tr>
+<tr><td>П1-03 Советник</td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td></tr>
+<tr><td>П1-04 Колонка вестей</td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td></tr>
+<tr><td>П1-05 Темп</td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">○</span></td><td><span class="sc v5">●</span></td></tr>
+<tr><td>П1-06 Мышь</td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td></tr>
+<tr><td>П1-07 Кланы</td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v1">○</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td></tr>
+<tr><td>П1-08 Первый набег</td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td></tr>
+<tr><td>П1-09 Музыка</td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td></tr>
+<tr><td>П1-10 Герб</td><td><span class="sc v1">○</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td><td><span class="sc v1">○</span></td></tr>
+<tr><td>П1-11 Бот-аудит</td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td><td><span class="sc v5">●</span></td></tr>
+<tr><td>П1-12 Малый набег</td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v5">●</span></td></tr>
+</tbody></table></div>
+
+<!-- 4. РЕШЕНИЯ -->
+<h2 id="dec">Решения владельца, без которых нельзя начать</h2>
+<p>Пятнадцать развилок. По каждой даны варианты, наша рекомендация и то, что без неё стоит. Три решения срочные, они нужны уже для пакета 0: Р2 (сохранения), Р4 (ратуша) и Р5 (отказ от мгновенного раскрытия). Остальные можно принять по мере подхода к пакету 1 и сценарию. Всё, что не решено, записывается в <code>docs/open-questions.md</code> как [открыто] (см. гигиену).</p>
+<div class="scroll"><table>
+<thead><tr><th>№</th><th>Вопрос</th><th>Рекомендация</th><th>Что ждёт</th></tr></thead>
+<tbody>
+<tr><td>Р1</td><td>Население и источник армии</td><td>250 жителей и рекрутский набор; 500 только после стенда</td><td>A1-11, пределы эпох, D волна 0</td></tr>
+<tr><td>Р2</td><td>Сброс формата сохранений</td><td>Сбросить сейчас, до первого публичного билда (новый ADR 0040)</td><td>P0-22, П1-01, D волна 1</td></tr>
+<tr><td>Р3</td><td>Один стиль интерфейса</td><td>«Хрусталь» для панелей, «Пергамент» только для бумаги</td><td>П1-10, боевой HUD</td></tr>
+<tr><td>Р4</td><td>Ратуша без славы</td><td>Снять сейчас; шкалу «достатка» только если её берёт сценарий</td><td>P0-03</td></tr>
+<tr><td>Р5</td><td>Мгновенное раскрытие и «Ответный поход»</td><td>Убрать, «лёгкая разведка» как настройка</td><td>П1-01</td></tr>
+<tr><td>Р6</td><td>Нападают ли люди (e5)</td><td>Пока нет; повод и ультиматум только в S5</td><td>S5, D 7.4</td></tr>
+<tr><td>Р7</td><td>Дороги игрока (a6) и кварталы (a8)</td><td>Дороги да, кварталы нет (свобода и площадь)</td><td>S3, A1-18, VIS-13</td></tr>
+<tr><td>Р8</td><td>Герой в осаде и в своём штурме</td><td>Командный пункт с аурой; в малых набегах дерётся сам</td><td>П1-06, D 6.5</td></tr>
+<tr><td>Р9</td><td>Ночь и огонь</td><td>Окраска суток сейчас, огонь с машинами D, ночь для войны позже; код не резать</td><td>VIS-09, D волны 3 и 6</td></tr>
+<tr><td>Р10</td><td>Кровь и тела (AH2)</td><td>Пятна, стрелы в земле, тела 30–60 с, погост павших</td><td>VIS-21, A2-09</td></tr>
+<tr><td>Р11</td><td>Музыка (AG1, AG7)</td><td>CC0 сейчас, заказ с лейтмотивом позже</td><td>П1-09, VIS-35</td></tr>
+<tr><td>Р12</td><td>Потолок армии</td><td>96–120 к первому этапу, 240 после стенда</td><td>P0-17, D волна 1</td></tr>
+<tr><td>Р13</td><td>Ключевой арт и ИИ-генерация</td><td>Решить политику сразу; ИИ только для черновиков</td><td>VIS-40, музыка</td></tr>
+<tr><td>Р14</td><td>2048 как карта по умолчанию</td><td>Оставить, если боты подтвердят темп; иначе 1024</td><td>П1-01, WLD-04</td></tr>
+<tr><td>Р15</td><td>Малый набег без режима боя (OD-E01)</td><td>Да, порог 10 врагов [предложение]</td><td>П1-08, П1-12</td></tr>
+</tbody></table></div>
+
+<details class="idea" id="r1"><summary><span class="iid">Р1</span><span>Население 100 / 250 / 500 или рекрутский набор</span><span><span class="tag a1">1</span> <span class="tag a3">3</span></span></summary><div class="body">
+<p>Сейчас <code>economy.json maxResidents</code> 100, потолки эпох 4/30/70 (<code>eras.json populationCap</code>), пороги эпох по населению 4/16/40. D считает, что армия 240 при 100 жителях невозможна, и предлагает 100/250/500 и пороги 4/40/150 (DESIGN-FINAL §0 п. 1, §1.2, §5.5).</p>
+<table><thead><tr><th>Вариант</th><th>Плюсы</th><th>Минусы</th></tr></thead><tbody>
+<tr><td>(а) 100, как сейчас</td><td>Ничего не ломается, производительность известна</td><td>Армия упирается в город, «развитый город» акта 3 маленький</td></tr>
+<tr><td>(б) 250, эпохи 4/30/100/250 [предложение]</td><td>Город заметно больше, стенд 40 на 40 при p99 0,8–2,6 мс оставляет запас</td><td>Армия 240 всё ещё съедает город</td></tr>
+<tr><td>(в) 500, как в D</td><td>Масштаб как в D</td><td>500 жителей плюс 240 бойцов не мерились (R6 §5 п. 14); дольше растить; пути и работа на 500 человек</td></tr>
+<tr><td>(г) 250 и рекрутский набор (<a href="ideas.html#A3-22">A3-22</a>)</td><td>Армия больше города без 500 жителей; ROADMAP v1:74 уже обещал «казармы с приростом рекрутов»</td><td>Новый пул в Core и блок сохранения; рекрут «не житель», это надо объяснить</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (г). До окончательного «да» снять стенд «250 жителей и 120 бойцов» на 2048. Вариант (в) брать только если стенд держит 8 мс на тик. <b>Зависят:</b> S3, S4, S5 сильно; S7 (сколько систем нужно на 500 человек); S1 и S2 слабо.</p>
+</div></details>
+
+<details class="idea" id="r2"><summary><span class="iid">Р2</span><span>Сброс формата сохранений (CUT-29, поправка к ADR 0007)</span><span><span class="tag all">все</span> <span class="tag pick">срочно</span></span></summary><div class="body">
+<p>Сейчас формат v25 (<code>SaveFormat.cs:112</code>), 24 миграции на 1 870 строк в <code>SaveMigrations.cs</code>, 25 эталонных файлов <code>Golden/save_v*.sav</code>, тесты Save около 10,6 тыс. строк. Публичных игроков нет. Любой сценарий добавит минимум одну версию, а D полками сразу ломает формат.</p>
+<table><thead><tr><th>Вариант</th><th>Плюсы</th><th>Минусы</th></tr></thead><tbody>
+<tr><td>(а) Цепочка как по ADR 0007</td><td>Ничего не решать; старые сохранения владельца живут</td><td>Каждая вырезка тянет миграцию; P0-22, CUT-07, CUT-26 дорожают вдвое</td></tr>
+<tr><td>(б) Сброс сейчас, до первого публичного билда</td><td>Минус 1,9 тыс. строк миграций и около 8 тыс. строк тестов; хвостовые блоки «пишется, когда используется» складываются в нормальное тело</td><td>Старые сохранения владельца не откроются, только понятный отказ «сохранение от старой сборки»</td></tr>
+<tr><td>(в) Сброс в начале каждого этапа</td><td>Гибко</td><td>Правило размывается, и миграции перестают писать вовсе</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (б). Новый ADR 0040 «Сброс формата до первого публичного билда» как поправка к 0007: номер версии прыгает (например, на 100), старые файлы получают отказ; после первого публичного билда снова «каждая версия с миграцией». Сделать до первой волны Core любого сценария. <b>Зависят:</b> все; S4 и S5 сильнее остальных (v26 в D, новые блоки состояния ИИ).</p>
+</div></details>
+
+<details class="idea" id="r3"><summary><span class="iid">Р3</span><span>Один стиль интерфейса</span><span><span class="tag all">все</span></span></summary><div class="body">
+<p>28.11 владелец выбрал два стиля UI v2: «Хрусталь и золото» по умолчанию и «Пергамент и чернила» переключателем (<code>open-questions.md</code>, блок AW; ADR 0032). Каждое новое окно делается и снимается дважды, а боевой HUD ещё не переведён ни в один (R4 §5.1).</p>
+<table><thead><tr><th>Вариант</th><th>Плюсы</th><th>Минусы</th></tr></thead><tbody>
+<tr><td>(а) Два стиля, как сейчас</td><td>Уважает выбор владельца</td><td>Вдвое больше работы и снимков на каждое окно всех сценариев</td></tr>
+<tr><td>(б) «Хрусталь» для панелей, «Пергамент» для бумаги (<a href="ideas.html#UX-31">UX-31</a>, <a href="ideas.html#CUT-35">CUT-35</a>)</td><td>Сохраняет выбор по умолчанию; бумага остаётся там, где она к месту: письма, карта, летопись</td><td>Переключатель исчезает</td></tr>
+<tr><td>(в) «Пергамент» везде (<a href="ideas.html#VIS-39">VIS-39</a>)</td><td>Цельный мир, письма и карта в одном ключе</td><td>Отменяет выбор владельца по умолчанию; переделка Kit</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (б), ведь «Хрусталь» владелец выбрал сам. <b>Зависят:</b> S7 и S6 сильно (S7 режет второй стиль, S6 живёт бумагой); остальные через объём работы.</p>
+</div></details>
+
+<details class="idea" id="r4"><summary><span class="iid">Р4</span><span>Ратуша без славы</span><span><span class="tag a1">1</span> <span class="tag pick">срочно</span></span></summary><div class="body">
+<table><thead><tr><th>Вариант</th><th>Суть</th><th>Цена</th></tr></thead><tbody>
+<tr><td>(а) Как сейчас</td><td>Уровень вождя 2/4/6, слава в основном за войну</td><td>Акт 1 не закончить без актов 2–3</td></tr>
+<tr><td>(б) Снять (<a href="ideas.html#A1-12">A1-12</a>)</td><td>Население, материалы, золото</td><td>Данные и тесты, P0-03</td></tr>
+<tr><td>(в) Слава за хозяйство (<a href="ideas.html#PAC-07">PAC-07</a>)</td><td>Новые источники славы</td><td>Код в <code>ChiefRules</code>; по сути то же население</td></tr>
+<tr><td>(г) Шкала процветания или достатка (<a href="ideas.html#A1-09">A1-09</a>, <a href="ideas.html#PAC-34">PAC-34</a>)</td><td>Отдельное число города</td><td>M, нужна площадь и декор, иначе нечем растить</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (б) сейчас, (г) потом и только в сценарии, который строит на этой шкале облик города (S3, S6). <b>Зависят:</b> S1, S3, S6, S7 сильно.</p>
+</div></details>
+
+<details class="idea" id="r5"><summary><span class="iid">Р5</span><span>Убрать мгновенное раскрытие и кнопку «Ответный поход»</span><span><span class="tag a2">2</span> <span class="tag pick">срочно</span></span></summary><div class="body">
+<p>Это ровно то, что владелец хочет заменить разведчиком (R6 §0 п. 3, строка 58; MVP:213 «ответный поход» лагеря — другое, его оставить).</p>
+<table><thead><tr><th>Вариант</th><th>Суть</th></tr></thead><tbody>
+<tr><td>(а) Оставить</td><td>Акт 2 остаётся «отбил и сразу в поход»</td></tr>
+<tr><td>(б) Убрать полностью (<a href="ideas.html#CUT-21">CUT-21</a>, <a href="ideas.html#A2-02">A2-02</a>)</td><td>Источник находит только следопыт</td></tr>
+<tr><td>(в) Убрать, «лёгкая разведка» — настройка новой игры (<a href="ideas.html#A2-38">A2-38</a>)</td><td>На лёгкой лагерь раскрывается как сейчас, на обычной нужен поиск</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (в). Делать только вместе с П1-01 и запасным путём, чтобы никто не застрял. <b>Зависят:</b> S1, S2, S5, S7 сильно; S3, S4, S6 слабее.</p>
+</div></details>
+
+<details class="idea" id="r6"><summary><span class="iid">Р6</span><span>Нападают ли люди (пересмотр e5)</span><span><span class="tag a3">3</span></span></summary><div class="body">
+<p>MVP:198: «Добрые нападают только ответными походами [решено, e5]». В BRIEF: «людей-нападающих нет». D задаёт вопрос 4: «люди как нападающие — да или только обороняющиеся и торговцы?»</p>
+<table><thead><tr><th>Вариант</th><th>Суть</th></tr></thead><tbody>
+<tr><td>(а) Нет, как сейчас</td><td>Люди — торговцы, соседи и союзники</td></tr>
+<tr><td>(б) С поводом и ультиматумом (<a href="ideas.html#WLD-15">WLD-15</a>, <a href="ideas.html#A3-38">A3-38</a>)</td><td>Посол, срок, потом армия с осадным лагерем</td></tr>
+<tr><td>(в) Как орки, по злости</td><td>Тот же механизм набега</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (а) для первого этапа, (б) только если владелец выбирает S5. Вариант (в) не советуем: люди станут орками другого цвета. <b>Зависят:</b> S5 сильно; S4 (кто противник в акте 3); S2 и S6 слабо.</p>
+</div></details>
+
+<details class="idea" id="r7"><summary><span class="iid">Р7</span><span>Дороги от игрока (a6) и кварталы (a8)</span><span><span class="tag a1">1</span></span></summary><div class="body">
+<p>MVP:53: дороги «не строятся игроком, а появляются сами» [решено, a6]. MVP:107: «расстановка свободная, без колец и кварталов» [решено, a8]. Без своих дорог у игрока нет инструмента облика города (R6 §4 №9, D §5.2).</p>
+<table><thead><tr><th>Вопрос</th><th>Варианты</th><th>Рекомендация</th></tr></thead><tbody>
+<tr><td>Дороги</td><td>(а) только вытоптанные; (б) игрок прокладывает, тропы остаются живой добавкой (<a href="ideas.html#A1-18">A1-18</a>, <a href="ideas.html#VIS-13">VIS-13</a>)</td><td>(б)</td></tr>
+<tr><td>Кварталы</td><td>(а) свобода, как сейчас; (б) слободы с бонусом без принуждения (<a href="ideas.html#A1-14">A1-14</a>); (в) зоны и кольца</td><td>(а), смысл планировке дают площадь (<a href="ideas.html#A1-19">A1-19</a>) и автозаполнение дворов</td></tr>
+</tbody></table>
+<p><b>Зависят:</b> S3 сильно; S2 (следы на дорогах, <a href="ideas.html#WLD-11">WLD-11</a>), S4 (дороги для обоза), S7 (каждый новый инструмент — лишний жест).</p>
+</div></details>
+
+<details class="idea" id="r8"><summary><span class="iid">Р8</span><span>Герой в осаде и в своём штурме (MVP, вопрос 11)</span><span><span class="tag a2">2</span> <span class="tag a3">3</span></span></summary><div class="body">
+<p>MVP:24 и 219: «в осаде герой укрывается» [решено]; MVP:308, вопрос 11: дерётся сам, только командует или игрок переключает. Герой бездельничает в 41–53 % решений (R6 §4 №1). D предлагает вождя на командном пункте (§6.5).</p>
+<table><thead><tr><th>Вариант</th><th>Суть</th></tr></thead><tbody>
+<tr><td>(а) Укрывается, как сейчас</td><td>Просто, но героя нет в главном событии игры</td></tr>
+<tr><td>(б) Командный пункт с аурой и знаменем (D §6.5, <a href="ideas.html#A3-27">A3-27</a>)</td><td>Вождь на виду, но не рубится; ранен — аура пропала</td></tr>
+<tr><td>(в) Дерётся сам (вариант B)</td><td>Ярко, но микроконтроль и риск потерять героя</td></tr>
+<tr><td>(г) Игрок переключает</td><td>Гибко, но два режима управления</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (б), а в малых набегах вождь дерётся сам (<a href="ideas.html#A2-30">A2-30</a>). От ответа зависит и мышь (П1-06): если вождь не аватар, WASD можно отдать камере. <b>Зависят:</b> S4 и S7 сильно, S2 (вождь идёт по следу сам, <a href="ideas.html#A2-11">A2-11</a>).</p>
+</div></details>
+
+<details class="idea" id="r9"><summary><span class="iid">Р9</span><span>Ночь и огонь</span><span><span class="tag a3">3</span></span></summary><div class="body">
+<p>Ночи нет (P-40, <code>time.json nightPermille</code> 0), но её код жив (<code>Calendar.cs</code>). Огонь описан только данными (<code>siege.json fire.enabled</code> false, технология <code>fire_arrows</code>). D строит на них ночные вылазки и огненные стрелы (§3.8, §6.3).</p>
+<table><thead><tr><th>Вариант</th><th>Суть</th></tr></thead><tbody>
+<tr><td>(а) Удалить код ночи и описание огня</td><td>Чище сейчас, дороже потом</td></tr>
+<tr><td>(б) Окраска суток без ночи (<a href="ideas.html#VIS-09">VIS-09</a>), огонь с машинами D (<a href="ideas.html#A3-08">A3-08</a>), ночь только для войны позже (<a href="ideas.html#A3-34">A3-34</a>, <a href="ideas.html#VIS-38">VIS-38</a>)</td><td>Красиво и поэтапно</td></tr>
+<tr><td>(в) Полная ночь и в городе</td><td>Атмосферно, но против P-40 и ломает «просто»</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (б); около 20 строк ночи не резать (<a href="ideas.html#CUT-32">CUT-32</a>), а внести <code>nightPermille</code> в список разрешённых нулевых ручек с датой. <b>Зависят:</b> S4 сильно; S2, S3, S5, S6, S7 частично.</p>
+</div></details>
+
+<details class="idea" id="r10"><summary><span class="iid">Р10</span><span>Кровь и тела (AH2)</span><span><span class="tag a2">2</span> <span class="tag a3">3</span></span></summary><div class="body">
+<table><thead><tr><th>Вариант</th><th>Суть</th></tr></thead><tbody>
+<tr><td>(а) Без крови: падение и тело на 5 с (сейчас)</td><td>Безопасно, но бой «мелкий» (R5)</td></tr>
+<tr><td>(б) Пятна и стрелы в земле, тела 30–60 с, погост павших (<a href="ideas.html#VIS-21">VIS-21</a>)</td><td>Бой оставляет след; без расчленения</td></tr>
+<tr><td>(в) Тела остаются надолго</td><td>Тяжелее и по настроению, и по производительности</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (б), с тумблером «без крови» в настройках. <b>Зависят:</b> S4 сильно; S2 (тело следопыта как улика, <a href="ideas.html#A2-09">A2-09</a>), S5.</p>
+</div></details>
+
+<details class="idea" id="r11"><summary><span class="iid">Р11</span><span>Музыка (AG1, AG7)</span><span><span class="tag all">все</span></span></summary><div class="body">
+<table><thead><tr><th>Вариант</th><th>Суть</th></tr></thead><tbody>
+<tr><td>(а) Тишина, только бурдон и барабаны (сейчас)</td><td>Ноль работы, ноль атмосферы</td></tr>
+<tr><td>(б) Временная CC0 сейчас (<a href="ideas.html#VIS-08">VIS-08</a>), заказ с лейтмотивом рода потом (<a href="ideas.html#VIS-35">VIS-35</a>)</td><td>Сразу лучше, потом цельно</td></tr>
+<tr><td>(в) Сразу заказ 3–4 тем со стемами</td><td>Лучшее качество, но ожидание и деньги</td></tr>
+<tr><td>(г) ИИ-генерация</td><td>Быстро; вопрос лицензии и узнаваемости (см. Р13)</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (б). Музыка в меню (AG7) появляется вместе с главной темой. <b>Зависят:</b> все; S6 сильнее (времена года и главы).</p>
+</div></details>
+
+<details class="idea" id="r12"><summary><span class="iid">Р12</span><span>Потолок армии</span><span><span class="tag a3">3</span></span></summary><div class="body">
+<p>Сейчас <code>playerRaidFightersByEra</code> 24/24/40/64, отряд 8 (<code>combat.json squads.squadMax</code>), Орда после калибровки приходит в 14–15 бойцов. D предлагает полк 24 и потолок 12/48/120/240.</p>
+<table><thead><tr><th>Вариант</th><th>Суть</th></tr></thead><tbody>
+<tr><td>(а) 64, как сейчас</td><td>Война остаётся «кучкой в поле»</td></tr>
+<tr><td>(б) 96–120 к первому этапу (P0-17 даёт 24/36/60/96)</td><td>Ощутимо крупнее без полков</td></tr>
+<tr><td>(в) 240, как в D</td><td>Нужны поля путей и стенд; сильная связь с Р1</td></tr>
+<tr><td>(г) 240 с полком как блоком (<a href="ideas.html#A3-23">A3-23</a>)</td><td>Дёшево по тику, но меняет бой «боец против бойца» (риск 5)</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (б), потом (в) после стенда волны 0 D. <b>Зависят:</b> S4 и S5 сильно, S7 (сколько управления выдержит игрок).</p>
+</div></details>
+
+<details class="idea" id="r13"><summary><span class="iid">Р13</span><span>Ключевой арт и ИИ-генерация</span><span><span class="tag all">все</span></span></summary><div class="body">
+<p>Мир остаётся процедурным пиксель-артом (ArtGen). Вопрос в обложке, экранах загрузки, виньетках писем (<a href="ideas.html#VIS-40">VIS-40</a>) и в общей политике по ИИ: от неё зависит и музыка (Р11).</p>
+<table><thead><tr><th>Вариант</th><th>Суть</th></tr></thead><tbody>
+<tr><td>(а) Ничего, только процедурный арт</td><td>Бесплатно; первое впечатление — пиксельная карта</td></tr>
+<tr><td>(б) Художник: обложка и 3 экрана загрузки по актам</td><td>Качество и чистые права</td></tr>
+<tr><td>(в) ИИ-генерация в релизе</td><td>Быстро; права, отношение игроков, стилистический разнобой</td></tr>
+<tr><td>(г) ИИ только для черновиков и макетов, в релиз — художник</td><td>Быстрая итерация без юридического риска</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> решить политику сейчас, выбрать (г). <b>Зависят:</b> S6 сильно (письма и книга рода), S2, S3, S4, S5 частично; S1 и S7 почти нет.</p>
+</div></details>
+
+<details class="idea" id="r14"><summary><span class="iid">Р14</span><span>2048 как карта по умолчанию</span><span><span class="tag all">все</span></span></summary><div class="body">
+<p>2048 уже стоит по умолчанию (<code>NewGame.cs:56 DefaultMapSize</code>), в меню только 1024 и 2048. При этом почти все бот-прогоны сняты на 512 и 1024 (R1, «насколько свежи цифры»), а BRIEF говорит, что лагерей три на любой карте от 1024. Чем больше карта, тем дольше идёт следопыт и тем пустее мир.</p>
+<table><thead><tr><th>Вариант</th><th>Суть</th></tr></thead><tbody>
+<tr><td>(а) 2048, как сейчас</td><td>Простор; расстояния до лагерей большие</td></tr>
+<tr><td>(б) 1024 по умолчанию, 2048 как «большая»</td><td>Плотнее, короче «пара дней» розыска</td></tr>
+<tr><td>(в) 2048 и больше поселений (<a href="ideas.html#WLD-04">WLD-04</a>)</td><td>Мир не пуст, но длиннее партия (AR1)</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (а), если после Г2 боты на 2048 покажут розыск не дольше 3 игровых дней и пустые промежутки не больше 2 дней. Иначе (б). <b>Зависят:</b> S2 и S5 сильно; S1, S4, S6, S7 через темп.</p>
+</div></details>
+
+<details class="idea" id="r15"><summary><span class="iid">Р15</span><span>Малый набег без режима боя (OD-E01)</span><span><span class="tag a2">2</span></span></summary><div class="body">
+<p>MVP:206 (OD-E01): у боя свой режим, стройка и торговля закрыты до итога, режим включается сам. Для 3–5 орков акта 2 это ломает «просто и удобно» (R6 §4 №2).</p>
+<table><thead><tr><th>Вариант</th><th>Суть</th></tr></thead><tbody>
+<tr><td>(а) Полный режим всегда</td><td>Предсказуемо, режим учится на мелочи</td></tr>
+<tr><td>(б) Порог по числу врагов (<a href="ideas.html#UX-22">UX-22</a>, <a href="ideas.html#CUT-20">CUT-20</a>)</td><td>Город живёт; первый полный бой будет сразу крупным</td></tr>
+<tr><td>(в) Тревога в живом городе без театра (<a href="ideas.html#A2-27">A2-27</a>)</td><td>Глубже, но Core меняется сильнее</td></tr>
+</tbody></table>
+<p><b>Рекомендация:</b> (б) с порогом 10 [предложение] и коротким обучением на первом штурме (D §2.7). <b>Зависят:</b> S2, S4, S7 сильно.</p>
+</div></details>
+
+<h3>Кого какое решение держит</h3>
+<p class="bb-legend"><span class="sc v1">●</span> без решения сценарий не начать · <span class="sc v3">◐</span> влияет на объём или вид · <span class="dim">—</span> почти не зависит. Оценка наша, по описаниям сценариев.</p>
+<div class="scroll"><table class="matrix">
+<thead><tr><th>Решение</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>S5</th><th>S6</th><th>S7</th></tr></thead>
+<tbody>
+<tr><td>Р1 население</td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v1">●</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td></tr>
+<tr><td>Р2 сохранения</td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v1">●</span></td><td><span class="sc v1">●</span></td><td><span class="sc v1">●</span></td><td><span class="sc v1">●</span></td><td><span class="sc v1">●</span></td></tr>
+<tr><td>Р3 стиль UI</td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="dim">—</span></td><td><span class="sc v1">●</span></td><td><span class="sc v1">●</span></td></tr>
+<tr><td>Р4 ратуша</td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v1">●</span></td></tr>
+<tr><td>Р5 раскрытие</td><td><span class="sc v1">●</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td></tr>
+<tr><td>Р6 люди нападают</td><td><span class="dim">—</span></td><td><span class="sc v3">◐</span></td><td><span class="dim">—</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="dim">—</span></td></tr>
+<tr><td>Р7 дороги, кварталы</td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td></tr>
+<tr><td>Р8 герой в осаде</td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="dim">—</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td></tr>
+<tr><td>Р9 ночь, огонь</td><td><span class="dim">—</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td></tr>
+<tr><td>Р10 кровь</td><td><span class="dim">—</span></td><td><span class="sc v3">◐</span></td><td><span class="dim">—</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="dim">—</span></td><td><span class="dim">—</span></td></tr>
+<tr><td>Р11 музыка</td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td></tr>
+<tr><td>Р12 потолок армии</td><td><span class="sc v3">◐</span></td><td><span class="dim">—</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td></tr>
+<tr><td>Р13 арт и ИИ</td><td><span class="dim">—</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="dim">—</span></td></tr>
+<tr><td>Р14 карта 2048</td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="dim">—</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td></tr>
+<tr><td>Р15 малый набег</td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v3">◐</span></td><td><span class="sc v1">●</span></td></tr>
+</tbody></table></div>
+
+<!-- 5. ГИГИЕНА -->
+<h2 id="hyg">Гигиена проекта до любых волн</h2>
+<p>Если начать переделку на красных тестах и старой базе ботов, ни одну метрику «до/после» нельзя будет сравнить честно. Порядок такой:</p>
+<ol class="steps">
+<li><b>Г1. Разобраться с незакоммиченным в <code>iteration-2</code>.</b> В рабочем дереве лежат правки боя и данных (<code>Squads.cs</code>, <code>Morale.cs</code>, <code>Stances.cs</code>, <code>combat.json</code>, <code>raids.json</code>, UiShots, <code>GameRoot</code> и др.). По R6 именно они дают 22 красных <code>Replay.*</code>: <code>contentHash</code> разошёлся с эталонами. Владелец решает: доделать и закоммитить или отложить в отдельную ветку (в памяти проекта это помечено как «отложено до редизайна UI»). Потом основной поток пересоздаёт эталоны (<code>UPDATE_GOLDEN=1</code>). <span class="dim">Кто: владелец решает, основной поток делает.</span></li>
+<li><b>Г2. Свежая база ботов на 2048.</b> После UI v2 и правок 6-M и 7-F полный Simulation не перепрогонялся (W5F2-R3), а бот-цифры R1 сняты 05.11 на 512. Ночной прогон <code>tools/test.sh --filter Category=Simulation</code> в Release, один за раз, без висящих процессов <code>Core.Tests</code>. По нему заполняется колонка «сейчас» в метриках ниже. <span class="dim">Кто: основной поток, ночью.</span></li>
+<li><b>Г3. Три красных бот-сценария.</b> Поле <code>SiegeSimulationTests</code> (281 ‰ при цели 350–550), <code>SubjugateAllScenarioTests</code>, <code>LadderEnginesScenarioTests</code> (P10). Пороги не ослаблять: последний коммит 4d8a8d7 прямо про «без ослаблений». Каждый либо чинится (если владелец оставляет подчинение и ранние машины), либо помечается пропуском с причиной «ждёт решения концепции: CUT-24, CUT-22, D волна 3» и записью в <code>docs/iteration2/_blockers.md</code>. <span class="dim">Кто: основной поток с владельцем.</span></li>
+<li><b>Г4. Устаревшие места в документах (R6 §3).</b> Таблица ниже. Не переписывать MVP и ROADMAP целиком: шапка «устарело, действует CONCEPT.md» плюс точечные правки фактов. <span class="dim">Кто: агенты Sonnet (рутинные правки по <code>CLAUDE.md</code>), проверяет основной поток.</span></li>
+<li><b>Г5. ADR в порядок.</b> Файла 0036 нет, а <code>PROGRESS.md:1566</code> ссылается на «0036 рост ИИ». Либо написать его задним числом по <code>docs/iteration2/PROGRESS-4a-notes.md</code> и <code>PROGRESS-4b-notes.md</code>, либо исправить ссылку и оставить номер пустым с пометкой. В <code>docs/adr/README.md</code> добавить 0030, 0032, 0033, 0035, 0037, 0038, а статус «предложено» у реализованных сменить на «принято». Новые номера: 0039 «Концепция трёх актов», 0040 «Сброс формата сохранений» (если Р2 = б). <span class="dim">Кто: основной поток.</span></li>
+<li><b>Г6. Инструменты до волн арта и ботов.</b> Сжатие атласов (<a href="ideas.html#VIS-02">VIS-02</a>: <code>PngWriter.cs:68</code> пишет без сжатия, <code>src/Game/art</code> весит 41 МБ). Правило нулевых ручек (<a href="ideas.html#CUT-31">CUT-31</a>): список разрешённых нулей с датой (сейчас их 8, включая <code>nightPermille</code> и <code>fire.enabled</code>). Полный Simulation перевести в ночной прогон. <span class="dim">Кто: агент Sonnet, проверяет основной поток.</span></li>
+<li><b>Г7. Отложенный просмотр владельцем.</b> Снимки волн 1a–6, итерации 2 и UI v2 «не проверены глазами владельца» (R6 §5 п. 12). Их стоит посмотреть до решений Р3 и Р9: без этого решения принимаются вслепую. <span class="dim">Кто: владелец.</span></li>
+</ol>
+
+<h3>Что поправить в документах (из R6 §3)</h3>
+<div class="scroll"><table>
+<thead><tr><th>Файл</th><th>Что устарело</th><th>Что сделать</th></tr></thead>
+<tbody>
+<tr><td><code>docs/MVP.md</code></td><td>Финал «свой набег» (7, 27); «сделано M0–M1.1» (29, 31); таблица зданий (72–90); налог 2 × уровень (149); шесть цепочек и уголь (136–147); «что доисследовать» и «что не решено» (277–310)</td><td>Шапка «с [дата] действует CONCEPT.md»; факты поправить; открытые №1 и №11 перенести в новый блок <code>open-questions.md</code></td></tr>
+<tr><td><code>docs/ROADMAP-v1-v2.md</code></td><td>Машины, мастерская, баллиста, аванпосты, указы, рынок, лечение, еда в походе — «в v1/v2», а сделаны в MVP (17, 25–47, 72–75, 92, 123–124)</td><td>Отметить сделанное, остальное перенести в план волн новой концепции</td></tr>
+<tr><td><code>docs/GDD.md</code></td><td>Столпы «первые 30–60 минут почти выживание» и «набег как кульминация» (15–19); налог; «Командование по Tab»; сезон 15 дней; FR-HERO-05 «без навыков»</td><td>Через <code>gdd-change-proposals.md</code>: GDD правится только предложениями</td></tr>
+<tr><td><code>docs/requirements-index.md</code></td><td>FR-HERO-05, FR-MOB-01…04, FR-EXP-01, FR-ECO-06, FR-WAR-02/07/08/12/14, FR-UI-11, FR-TECH-05, FR-TIME-03; итог «без реализации» (235)</td><td>Статусы по коду; новая колонка «акт»; требования вырезанных систем помечать «снято концепцией»</td></tr>
+<tr><td><code>docs/adr/README.md</code></td><td>Нет 0030, 0032, 0033, 0035, 0037, 0038; статусы «предложено»</td><td>Г5</td></tr>
+<tr><td><code>docs/iteration2/WAVES.md</code>, <code>00_status.md</code></td><td>«Следующее: этап 7»; срез 05.11 (<code>wallDurability</code> false, ночные радиусы, нет катапульты)</td><td>Шапка «архив, не действует»</td></tr>
+<tr><td><code>docs/open-questions.md</code></td><td>680 строк, блоки A–AW, многие решены кодом</td><td>Закрыть решённые ссылкой на код или ADR; новый блок «AX. Концепция трёх актов» с Р1–Р15</td></tr>
+<tr><td><code>docs/design-overview.md</code>, <code>docs/outdated-audit/</code></td><td>Архив, который легко принять за действующий</td><td>Шапка «архив»</td></tr>
+<tr><td><code>CLAUDE.md</code></td><td>Источники истины — MVP.md и ROADMAP</td><td>См. ниже, только после «ок» владельца</td></tr>
+</tbody></table></div>
+
+<h3>Как зафиксировать новую концепцию источником истины</h3>
+<ol class="steps">
+<li><b>Новый файл, а не правка MVP.</b> <code>docs/CONCEPT.md</code> (<a href="ideas.html#CUT-39">CUT-39</a>) с разделами по актам и «сквозное». В каждом разделе три списка: [решено] (то, на что владелец сказал «да», с датой), [предложение] (числа и детали), [открыто] (ссылки на блок AX в <code>open-questions.md</code>). Только эти пометки, как требует <code>CLAUDE.md</code>.</li>
+<li><b>Пересмотренные решения записываются явно.</b> Каждый пересмотренный [решено] получает запись в <code>docs/gdd-change-proposals.md</code> со ссылкой на место. Кандидаты: a6 (дороги), a8 (кварталы, если меняется), e5 (если люди нападают), P-40 (ночь), OD-E01 (малый набег), MVP:24 и 219 (герой в осаде), ADR 0026 (уровень вождя у ратуши), ADR 0007 (сохранения), a4 и <code>maxResidents</code> (эпохи), MVP:221 (машины лагеря), MVP:227 (потолок похода), MVP:236 (солдат не распускают, P-78…P-80), MVP:229 (три режима похода), OD-B07 (выход добычи). Пока владелец не подтвердил, у записи статус «открыто».</li>
+<li><b>[открыто] не решаем сами.</b> Р1–Р15 и всё, что всплывёт в сценариях, идёт в <code>open-questions.md</code> блоком «AX. Концепция трёх актов (02.12.2026)» в формате «вопрос, варианты, рекомендация».</li>
+<li><b>ADR 0039 «Концепция трёх актов».</b> Короткий: что меняется в архитектуре (новые потоки случайности, блоки состояния, судьба режимов), ссылки на CONCEPT.md. ADR пишутся по-русски, как требует <code>CLAUDE.md</code>.</li>
+<li><b>Переключить <code>CLAUDE.md</code>.</b> Строку «Источники истины с 15.10.2026: <code>docs/MVP.md</code> и <code>docs/ROADMAP-v1-v2.md</code>» заменить на CONCEPT.md с датой, MVP и ROADMAP пометить как предшественников. Делает основной поток только после «ок» владельца.</li>
+<li><b>Журнал.</b> Запись в <code>docs/PROGRESS.md</code>; коммит по Conventional Commits с ID требований, например <code>docs(concept): концепция трёх актов как источник истины (FR-PROC)</code>. Пушить только по просьбе владельца.</li>
+</ol>
+
+<!-- 6. МЕТРИКИ -->
+<h2 id="met">Метрики приёмки новой концепции</h2>
+<p>Восемь измеримых целей. Колонка «сейчас» взята из отчётов R1–R6. Большая часть снята на картах 512 и 1024 до UI v2, поэтому после Г2 её надо перемерить на 2048. Цели — [предложение].</p>
+<div class="scroll"><table>
+<thead><tr><th>№</th><th>Акт</th><th>Метрика</th><th>Чем мерить</th><th>Сейчас</th><th>Цель</th></tr></thead>
+<tbody>
+<tr><td>М1</td><td><span class="tag a1">1</span></td><td>Дерево и простой у новичка</td><td>Бот <code>novice_hints</code> (<code>GuidedStrategy</code>), 2048, 4 seed</td><td>1–46 дерева с 3-го по 13-й день, лесорубов 0, простой 373–452 ‰ (R1 П1; 512, 05.11)</td><td>≥ 50 дерева со 2-го дня, ≥ 2 добытчика с 1-го, простой ≤ 200 ‰</td></tr>
+<tr><td>М2</td><td><span class="tag a1">1</span></td><td>Время до первого результата</td><td><code>max_pop</code> и <code>novice_hints</code>, мирный режим</td><td>Деревня на 2–5-й день (бот <code>design</code>), у новичка 5,3-й; город на 17–23-й только после отбитого набега; мирный город на 39-й день у 2 из 4 seed</td><td>Деревня ≤ 1 игрового дня (≤ 15 мин на ×1), город ≤ 10-го дня без набегов на 4 из 4 seed</td></tr>
+<tr><td>М3</td><td><span class="tag all">все</span></td><td>Клики на ключевые действия</td><td><code>NewbieClicksSmoke</code>, <code>docs/iteration2/clicks.md</code></td><td>Дом 4, назначить работника 3 (+1), стена с воротами ≈ 12, поход 3–5 (R4)</td><td>Работник 0 (приходит сам), стена с воротами ≤ 4, поход ≤ 3, отбить малый набег 0–1 (доверить)</td></tr>
+<tr><td>М4</td><td><span class="tag all">все</span></td><td>Пустые дни без вехи</td><td>Метроном (<a href="ideas.html#PAC-30">PAC-30</a>) в П1-11</td><td>14–30 дней между целями на днях 12–60 (P2); P1 — 4 дня до первых целей</td><td>≤ 2 игровых дня без значимой вести, строка «Сейчас» пуста ≤ 1 дня</td></tr>
+<tr><td>М5</td><td><span class="tag a2">2</span></td><td>Отбитые первые набеги</td><td><code>novice_hints</code>: столбцы «набегов / отбито»</td><td>4,8 набега за партию, отбито 0, у новичка 1–2 солдата (R2)</td><td>≥ 70 % первых набегов отбито новичком (с «Доверить командиру»), ни одного уведённого жителя</td></tr>
+<tr><td>М6</td><td><span class="tag a2">2</span></td><td>«Пара дней» розыска</td><td>Новый шаг бота «послать по следу и ждать»; события находки</td><td>0 минут: лагерь раскрывается в тот же тик (<code>trackRevealTiles</code> 12)</td><td>1–3 игровых дня: 15–45 мин на ×1, 4–11 мин на ×4; ≥ 80 % находок за 3 дня; 0 партий, где источник найти нельзя</td></tr>
+<tr><td>М7</td><td><span class="tag a3">3</span></td><td>Штурм и масштаб</td><td>Стенды <code>CampaignStand</code>, <code>SiegeSimulationTests</code>; стенд тика</td><td>Боевой лагерь походом не берётся ни одним составом; катапульта не доезжает; Орда 14–15 бойцов; потолок 64</td><td>Полный план (бойцы, таран, катапульта) берёт боевой лагерь ≥ 4 из 6, лобовой штурм ≤ 1 из 6; Орда ≥ 40 при потолке 96–120; тик p99 ≤ 8 мс на 2048</td></tr>
+<tr><td>М8</td><td><span class="tag all">все</span></td><td>Темп партии в часах</td><td>Бот <code>design</code>, перевод игровых дней в часы при среднем ×2</td><td>Крепость на 45–65-й день, то есть 11–16 часов на ×1</td><td>Акт 1 завершён за 2–3 часа, акт 3 начинается к 5–7-му часу, партия 10–15 часов (MVP, вопрос 10)</td></tr>
+</tbody></table></div>
+<div class="callout warn"><b>Честно о метриках</b>Боты знают координаты лагерей (<code>GuidedStrategy.cs:233</code>) и не устают, поэтому М6 и М2 у живого игрока будут хуже. Ботами меряем направление изменений, а не абсолютное время. Клики (М3) по коду, а не по смоуку, — оценка. М8 зависит от Р14: на 1024 те же дни короче по ходьбе.</div>
+
+<!-- 7. ЛОВУШКИ -->
+<h2 id="trap">Ловушки и конфликты</h2>
+<h3>Идеи каталога, которые нельзя брать вместе</h3>
+<div class="scroll"><table>
+<thead><tr><th>№</th><th>Конфликт</th><th>Идеи</th><th>В чём</th><th>Как выбрать</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Ключ от эпох</td><td><a href="ideas.html#A1-09">A1-09</a> · <a href="ideas.html#PAC-34">PAC-34</a> · <a href="ideas.html#PAC-07">PAC-07</a> · <a href="ideas.html#A1-12">A1-12</a></td><td>Четыре разных ключа от ратуши. PAC-07 теряет смысл, если ворота сняты. A1-09 и PAC-34 — по сути одно число под разными именами, но PAC-34 оставляет славу второй видимой шкалой</td><td>Сначала снять ворота (P0-03). Одну шкалу достатка вводить, только если сценарий строит на ней облик города. Две шкалы-ворот — никогда</td></tr>
+<tr><td>2</td><td>Откуда армия</td><td><a href="ideas.html#A3-22">A3-22</a> против D §5.5 (500 жителей), <a href="ideas.html#A1-11">A1-11</a>, <a href="ideas.html#CUT-05">CUT-05</a></td><td>Рекрутский набор делает 500 жителей ненужными для армии, а D строит на них весь рост</td><td>Решение Р1. Нельзя одновременно растить город до 500 ради армии и давать армию из рекрутов</td></tr>
+<tr><td>3</td><td>Люди-противник</td><td><a href="ideas.html#WLD-15">WLD-15</a>, <a href="ideas.html#A3-38">A3-38</a>, <a href="ideas.html#WLD-39">WLD-39</a> против e5 (MVP:198)</td><td>Люди как враг поздней игры против «добрые нападают только ответом»</td><td>Решение Р6; без «да» WLD-15 не закладывать даже каркасом</td></tr>
+<tr><td>4</td><td>Сохранения</td><td><a href="ideas.html#CUT-29">CUT-29</a> против ADR 0007; <a href="ideas.html#VIS-15">VIS-15</a>, <a href="ideas.html#A3-02">A3-02</a>, <a href="ideas.html#UX-09">UX-09</a> «хвостовой блок с миграцией»</td><td>Половина идей каталога считает цену в предположении цепочки миграций</td><td>Решение Р2 до первой волны Core. После него пересчитать цены M → S у идей, которые добавляют состояние</td></tr>
+<tr><td>5</td><td>Стиль интерфейса</td><td><a href="ideas.html#VIS-39">VIS-39</a> против <a href="ideas.html#UX-31">UX-31</a>, <a href="ideas.html#CUT-35">CUT-35</a> и выбора владельца 28.11</td><td>Пергамент везде против Хрусталя везде; владелец выбрал Хрусталь по умолчанию</td><td>Решение Р3; уважать выбор 28.11, если владелец не передумает сам</td></tr>
+<tr><td>6</td><td>Три «одной ручки» производства</td><td><a href="ideas.html#UX-09">UX-09</a> · <a href="ideas.html#CUT-01">CUT-01</a> · <a href="ideas.html#A1-02">A1-02</a> · <a href="ideas.html#UX-12">UX-12</a></td><td>Все четыре заменяют «хочу», «держать» и назначение, но разными моделями (староста, спрос, общий запас)</td><td>Общий шаг П1-02, дальше одна модель по сердцу сценария (S3 → староста, S1 и S7 → спрос)</td></tr>
+<tr><td>7</td><td>Судьба <code>trackRevealTiles</code></td><td><a href="ideas.html#CUT-21">CUT-21</a> «удалить поле» против <a href="ideas.html#A2-38">A2-38</a> «в сложность» и <a href="ideas.html#CUT-31">CUT-31</a></td><td>Удаление убивает «лёгкую разведку», а ноль в данных — это нулевая ручка</td><td>Перенести в <code>difficulty</code>: на лёгкой 12, на обычной 0. Ненулевое значение где-то есть, поэтому это не нулевая ручка</td></tr>
+<tr><td>8</td><td>Таверна и дипломатия</td><td><a href="ideas.html#CUT-07">CUT-07</a> и <a href="ideas.html#CUT-14">CUT-14</a> против <a href="ideas.html#A2-33">A2-33</a> и <a href="ideas.html#WLD-17">WLD-17</a></td><td>Вырезка слухов таверны и дипломатии против слухов как улик и дипломатии одной карточкой</td><td>По сердцу сценария: S2 и S5 оставляют и переосмысляют, S7 режет. Не беспроигрышно, в пакеты не входит</td></tr>
+<tr><td>9</td><td>Что делать с лагерем</td><td><a href="ideas.html#CUT-24">CUT-24</a> «один исход» против <a href="ideas.html#A3-21">A3-21</a> «форпост» и <a href="ideas.html#WLD-22">WLD-22</a> «вассал»</td><td>Подчинение сейчас красное (<code>SubjugateAllScenarioTests</code>)</td><td>Решать в сценарии; до решения тест помечен пропуском (Г3), но код не удалять</td></tr>
+<tr><td>10</td><td>Малый набег и обучение</td><td><a href="ideas.html#CUT-20">CUT-20</a>, <a href="ideas.html#UX-22">UX-22</a>, <a href="ideas.html#A2-27">A2-27</a> против <a href="ideas.html#A2-28">A2-28</a> и OD-E01</td><td>Если малый набег без режима боя, на нём нельзя учить режим боя</td><td>Решение Р15; при «да» урок в живом городе, режим боя — на первом штурме</td></tr>
+<tr><td>11</td><td>Две ручки темпа</td><td><a href="ideas.html#A1-35">A1-35</a>, <a href="ideas.html#UX-19">UX-19</a> против <a href="ideas.html#PAC-29">PAC-29</a></td><td>×8 и «короткий день» лечат одну пустоту разными способами; оба давят на бюджет тика (NB-4)</td><td>Одна ручка. Темп (П1-05) не трогает баланс, короткий день меняет все суточные числа — начинать с темпа</td></tr>
+<tr><td>12</td><td>Что ведёт акт 3</td><td><a href="ideas.html#PAC-23">PAC-23</a>, <a href="ideas.html#A3-40">A3-40</a> против <a href="ideas.html#A3-01">A3-01</a>, <a href="ideas.html#A3-02">A3-02</a></td><td>Календарь (Орда каждую осень) против готовности города и вызова игрока</td><td>Один ведущий; второй может быть лишь страховкой для пассивного игрока</td></tr>
+<tr><td>13</td><td>Ночь</td><td><a href="ideas.html#CUT-32">CUT-32</a> против <a href="ideas.html#CUT-31">CUT-31</a>; <a href="ideas.html#VIS-09">VIS-09</a>, <a href="ideas.html#A3-34">A3-34</a>, <a href="ideas.html#VIS-38">VIS-38</a></td><td>Правило нулевых ручек требует удалить <code>nightPermille</code> 0, а CUT-32 и D просят сохранить</td><td>Решение Р9; запись в список разрешённых нулей с датой пересмотра</td></tr>
+<tr><td>14</td><td>Сколько лагерей</td><td><a href="ideas.html#WLD-04">WLD-04</a> против BRIEF («три лагеря на любой карте») и AR1</td><td>Больше лагерей — живее мир и дольше партия</td><td>Решение Р14 вместе с длиной партии (М8)</td></tr>
+<tr><td>15</td><td>WASD и вождь</td><td><a href="ideas.html#UX-01">UX-01</a> против MVP «WASD — идти героем» и <a href="ideas.html#A2-11">A2-11</a></td><td>Камера на WASD хороша, если вождь не аватар</td><td>Решение Р8 до П1-06</td></tr>
+<tr><td>16</td><td>Асимметрия машин</td><td><a href="ideas.html#CUT-22">CUT-22</a> против <a href="ideas.html#A3-06">A3-06</a></td><td>Не конфликт, но игрок получит катапульту к «Городу», а враг таран только со стоянки (около 36-го дня)</td><td>Проверить, что акт 3 начинается для обеих сторон примерно в одно время (М7, М8)</td></tr>
+</tbody></table></div>
+
+<h3>Ловушки исполнения</h3>
+<div class="grid2">
+<div class="card cut"><h4>Округление авто-«хочу»</h4><p class="small">Каждое авто-ремесло забирает человека с первого жителя (округление вверх) и ещё половину при нехватке. Без нижней границы разнорабочих (P0-01) лагерь остаётся без строителей. Проверять на 2–4 жителях, а не на 20.</p></div>
+<div class="card cut"><h4>Боты идут по ленте</h4><p class="small">Любая правка <code>goals.json</code> меняет поведение <code>GuidedStrategy</code> и все метрики новичка. Сравнивать «до/после» только на одной базе (Г2), а правки ленты делать отдельным коммитом.</p></div>
+<div class="card cut"><h4>Город раньше — набеги раньше</h4><p class="small">Без славы у ратуши город наступает раньше, а вместе с ним растут набеги (потолок 300 очков с 16 жителей) и открывается осадная мастерская. Акт 2 может сжаться: смотреть М4 и М5 вместе.</p></div>
+<div class="card cut"><h4>Тупик без следопыта</h4><p class="small">Обнулить раскрытие без «Пойти по следу» — тупик: кнопка останется, поход получит отказ, хижина неизвестный лагерь не ищет. Только вместе с П1-01 и запасным путём.</p></div>
+<div class="card cut"><h4>Эталоны в параллельных ветках</h4><p class="small">Каждая правка данных Core меняет <code>contentHash</code>. Две ветки с правками данных — гарантированный конфликт эталонов. Данные пакета 0 идут одной веткой, эталоны пересоздаёт только основной поток после слияния.</p></div>
+<div class="card cut"><h4>Нулевые ручки</h4><p class="small">Вырезая систему, легко оставить поле со значением 0 «на всякий случай». Удалять код и поле вместе (CUT-10, CUT-18), а оставленный ноль вносить в список с датой (Г6).</p></div>
+<div class="card cut"><h4>Темп против тика</h4><p class="small">×8 означает 80 тиков в секунду при бюджете 8 мс на тик, а в походе уже бывают всплески 190–370 мс (NB-4, не профилирован). Сначала стенд на 2048, потом кнопка.</p></div>
+<div class="card cut"><h4>Пустая находка</h4><p class="small">Катапульта без чертежа (P0-17) превращает чертёж в лут без смысла. Убрать цель и пересмотреть <code>loot.json</code> в той же правке, иначе игрок будет искать то, что ничего не даёт.</p></div>
+</div>
+
+<div class="callout"><b>Что эта страница не решает</b>Она не выбирает сердце игры. Пакеты 0 и 1 делают игру понятнее и честнее при любом выборе, но ни один из них сам по себе не даёт актам 2 и 3 того, чего хочет владелец: розыска с характером, масштабной войны, армии на карте. Это работа сценариев S1–S7, и после пакета 1 выбор между ними всё равно нужен.</div>
+
+<div class="foot">Все числа — [предложение], баланс живёт в <code>data/*.json</code>. Факты сверены с кодом и данными рабочего дерева ветки <code>iteration-2</code> на 02.12.2026 (в нём есть незакоммиченные правки боя). Игра, сборка и тесты не запускались. Оценки зависимостей сценариев сделаны по описаниям в задании авторам: страницы S1–S7 пишутся параллельно.</div>
+</main>
+<script src="assets/nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,287 @@
+section,key,value
+summary,strategy,novice_hints
+summary,difficulty,normal
+summary,seed,4004
+summary,days,90
+summary,population,9
+summary,max_population,28
+summary,era,town
+summary,net_worth,2318
+summary,gold,1057
+summary,buildings,25
+summary,soldiers,2
+summary,idle_permille,325
+summary,idle_laborer_permille,29
+summary,idle_limit_permille,192
+summary,idle_real_permille,132
+summary,no_option_permille,14
+summary,options_avg_x10,166
+summary,hero_idle_permille,838
+summary,starving_days,0
+summary,left_hungry,0
+summary,killed,121
+summary,killed_soldiers,120
+summary,raids_warned,7
+summary,raids_arrived,7
+summary,raids_beaten,0
+summary,raids_ended,7
+summary,raids_repelled,6
+summary,raids_hunger,0
+summary,raid_civilians_killed,0
+summary,militia_calls,0
+summary,militia_called,0
+summary,stacks_lost,4
+summary,taxed_gold,2563
+summary,found_gold,0
+summary,sold_gold,0
+summary,bought_gold,0
+summary,gathered_wood,3493
+summary,made_ingot,0
+summary,made_sword,0
+summary,relation_orc,-80
+summary,relation_human,18
+summary,relation_good_best,18
+summary,orders_given,10
+summary,orders_done,0
+summary,orders_failed,9
+summary,captives_taken,6
+summary,captives_released,0
+summary,captives_ransomed,0
+summary,captives_let_go,5
+summary,camps_subjugated,0
+summary,camps_released,0
+summary,tribute_gold,0
+summary,ransom_gold,0
+summary,order_gold,0
+summary,ally_helps,0
+summary,subjugated_raids,0
+summary,found_20,0
+summary,found_value,0
+summary,worth_20,2335
+summary,pois_opened,0
+summary,pois_empty,0
+summary,lairs_taken,0
+summary,lair_income,0
+summary,lair_attacks,0
+summary,lair_plundered,0
+summary,lair_defended,0
+summary,specialists,0
+summary,healer_busy,0
+summary,healer_treated,0
+summary,goal,conquer_orcs
+summary,milestone,1
+summary,outcome,none
+summary,setbacks,0
+summary,edicts_issued,0
+summary,campaigns,28
+summary,campaigns_home,28
+summary,campaign_storms,21
+summary,campaign_fallbacks,0
+summary,campaign_lost,110
+summary,campaign_slain,2
+summary,campaign_huts,0
+summary,campaign_hours,198
+summary,campaign_last,losses
+summary,actions,549
+summary,refusals,0
+summary,bugs,0
+summary,seconds,41.83
+summary,d_campfire,0.03
+summary,d_storage,0.12
+summary,d_house,0.06
+summary,d_resident1,0.25
+summary,d_pop5,2.63
+summary,d_pop10,5.25
+summary,d_pop20,12.25
+summary,d_pop40,
+summary,d_village,2.43
+summary,d_town,22.01
+summary,d_field,0.14
+summary,d_sawmill,3.5
+summary,d_stonecutter,11.32
+summary,d_barracks,3.12
+summary,d_outpost,
+summary,d_mine,
+summary,d_made_ore,
+summary,d_smelter,
+summary,d_forge,3.28
+summary,d_made_ingot,
+summary,d_made_sword,
+summary,d_have_sword,
+summary,d_guard1,
+summary,d_archer1,4.39
+summary,d_tower,
+summary,d_wall,
+summary,d_gate,
+summary,d_caravan,1.1
+summary,d_first_sale,
+summary,d_first_purchase,
+summary,d_starvation,
+summary,d_departure_hungry,
+summary,d_raid_warning,14.63
+summary,d_raid_arrived,14.75
+summary,d_raid_beaten,
+summary,d_raid_repelled,30.23
+summary,d_raid_lost,14.83
+summary,d_resident_killed,14.79
+summary,d_hero_downed,8.11
+summary,d_player_raid,24.84
+summary,d_plunder_started,
+summary,d_camp_plundered,
+summary,d_camp_destroyed,
+summary,d_settlement_empty,
+summary,d_lair_taken,
+summary,d_captive_freed,
+summary,d_smith_at_forge,
+summary,d_healer_busy,
+summary,d_fortress,
+summary,d_level2,3.63
+summary,d_level3,12.25
+summary,d_level4,30.24
+summary,d_level5,37.63
+summary,d_level6,44.25
+summary,d_milestone1,30.24
+summary,d_milestone2,
+summary,d_milestone3,
+summary,d_milestone4,
+summary,d_victory,
+summary,d_defeat,
+summary,d_setback,
+summary,d_edict,
+summary,d_campaign_set_out,24.85
+summary,d_campaign_camped,25.01
+summary,d_campaign_storm,25.02
+summary,d_campaign_took_camp,
+summary,d_camp_subjugated,
+summary,d_tribute,
+summary,d_captives_taken,30.23
+summary,d_order_given,10
+summary,d_order_done,
+summary,d_ally_help,
+summary,d_relation_human_50,
+summary,d_relation_good_50,
+summary,d_pacify_realm,
+milestone,goal:gather_wood,0.02
+milestone,goal:light_fire,0.03
+milestone,campfire,0.03
+milestone,goal:build_house,0.06
+milestone,house,0.06
+milestone,goal:build_storage,0.12
+milestone,storage,0.12
+milestone,goal:plant_field,0.14
+milestone,field,0.14
+milestone,resident1,0.25
+milestone,goal:need_food,0.49
+milestone,goal:need_farmer,0.65
+milestone,goal:spare_house,0.66
+milestone,caravan,1.1
+milestone,village,2.43
+milestone,goal:become_village,2.43
+milestone,town_hall,2.43
+milestone,pop5,2.63
+milestone,goal:need_fields,2.64
+milestone,barracks,3.12
+milestone,forge,3.28
+milestone,sawmill,3.5
+milestone,level2,3.63
+milestone,made_bow,4.38
+milestone,archer1,4.39
+milestone,goal:prepare_raid,4.69
+milestone,have_bow,4.84
+milestone,pop10,5.25
+milestone,goal:need_room,6.56
+milestone,scout_lodge,8.02
+milestone,goal:scout_camp,8.11
+milestone,hero_downed,8.11
+milestone,order_given,10
+milestone,stonecutter,11.32
+milestone,pop20,12.25
+milestone,level3,12.25
+milestone,goal:winter_wood,14.04
+milestone,raid_warning,14.63
+milestone,raid_arrived,14.75
+milestone,resident_killed,14.79
+milestone,raid_lost,14.83
+milestone,goal:guard_after_raid,14.83
+milestone,town,22.01
+milestone,goal:house_limit,22.01
+milestone,goal:become_town,22.01
+milestone,charter:sturdy_walls,22.02
+milestone,goal:choose_charter,22.02
+milestone,goal:build_siege_workshop,24.02
+milestone,siege_workshop,24.02
+milestone,player_raid,24.84
+milestone,campaign_set_out,24.85
+milestone,campaign_camped,25.01
+milestone,campaign_storm,25.02
+milestone,storm_with:unit_archer,25.02
+milestone,campaign_home:losses,25.22
+milestone,player_raid_ended:losses,25.22
+milestone,campaign_home:hero_down,27.17
+milestone,player_raid_ended:hero_down,27.17
+milestone,captives_taken,30.23
+milestone,raid_repelled,30.23
+milestone,level4,30.24
+milestone,milestone1,30.24
+milestone,goal:beat_raid,30.24
+milestone,raid_with_engine,37.38
+milestone,level5,37.63
+milestone,level6,44.25
+milestone,level7,56.25
+milestone,level8,71.25
+milestone,level9,86.49
+raid,0,14.63;14.75;4;14.83;4;False;2;22;False;0;0;False
+raid,1,29.92;30.04;5;30.23;0;False;6;20;True;4;0;False
+raid,2,37.38;37.5;4;37.7;0;False;6;12;True;3;0;False
+raid,3,46.71;46.83;4;47.03;0;False;6;14;True;3;0;False
+raid,4,61.79;61.92;4;62.12;0;False;6;10;True;3;0;False
+raid,5,71.25;71.38;4;71.57;0;False;6;12;True;2;0;False
+raid,6,86.21;86.33;4;86.53;0;False;6;11;True;2;0;False
+payback,field,6;36;8243;1
+payback,sawmill,1;13;1126;5
+payback,stonecutter,1;14;216;12
+payback,forge,1;23;512;25
+payback,house,10;80;2563;9
+note,0.25,hero: no reachable BerryBush within 48 tiles
+note,25.7,campaign: home on day 25 (losses)
+note,27.68,campaign: home on day 27 (hero_down)
+note,29.49,campaign: home on day 29 (losses)
+note,31.31,campaign: home on day 31 (losses)
+note,33.09,campaign: home on day 33 (losses)
+note,35.04,campaign: home on day 35 (losses)
+note,37.04,campaign: home on day 37 (losses)
+note,39.38,campaign: home on day 39 (hero_down)
+note,41.94,campaign: home on day 41 (losses)
+note,43.97,campaign: home on day 43 (losses)
+note,45.88,campaign: home on day 45 (hero_down)
+note,47.81,campaign: home on day 47 (losses)
+note,50.88,campaign: home on day 50 (losses)
+note,54.04,campaign: home on day 54 (losses)
+note,56.92,campaign: home on day 56 (losses)
+note,59.42,campaign: home on day 59 (losses)
+note,61.66,campaign: home on day 61 (losses)
+note,66.01,campaign: home on day 66 (losses)
+note,68.34,campaign: home on day 68 (losses)
+note,70.84,campaign: home on day 70 (losses)
+note,73.51,campaign: home on day 73 (losses)
+note,75.51,campaign: home on day 75 (hero_down)
+note,77.64,campaign: home on day 77 (losses)
+note,79.88,campaign: home on day 79 (losses)
+note,82.67,campaign: home on day 82 (losses)
+note,85.96,campaign: home on day 85 (losses)
+note,88.64,campaign: home on day 88 (losses)
+wait,hints_say_wait,1380
+wait,hint_no_upgrade:house,1079
+wait,hint_upgrade_waits:house,927
+wait,hint_upgrade_waits:town_hall,847
+wait,hint_requirement:town_hall,330
+wait,hint_no_upgrade:town_hall,202
+wait,hero_no_node:berries,81
+wait,hint_no_free_worker,76
+wait,hint_building:house,10
+wait,hint_building:field,6
+wait,hint_building:barracks,5
+wait,hint_building:siege_workshop,3
+wait,hint_building:storage,2
+wait,hint_building:town_hall,2
+wait,hint_building:campfire,1

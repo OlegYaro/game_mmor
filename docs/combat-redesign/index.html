@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Бой и осада: четыре варианта</title>
+<style>
+  :root { color-scheme: dark; --bg: #0e1118; --card: #151a24; --card2: #1a2030; --line: #262e3d; --text: #e8ebf0; --muted: #a9b2bf; --gold: #f0d48a; --gold2: #d9b35c; --good: #7fd39a; --warn: #f0b04a; --bad: #ff6b5e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 Inter, -apple-system, "Segoe UI", system-ui, sans-serif; }
+  header, main { max-width: 1480px; margin: 0 auto; padding: 0 40px; }
+  header { padding-top: 36px; }
+  h1 { margin: 0 0 8px; font: 700 34px/1.2 "Alegreya SC", Georgia, serif; letter-spacing: .03em; background: linear-gradient(180deg, #f8e3a6, #d9b35c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h2 { margin: 44px 0 10px; font: 700 24px Georgia, serif; color: var(--gold); letter-spacing: .02em; }
+  h3 { margin: 0; font-size: 20px; }
+  p.lead { color: #cfd5df; max-width: 1060px; margin: 0 0 10px; font-size: 17px; }
+  a { color: var(--gold); }
+  code { background: #1b2230; padding: 1px 6px; border-radius: 4px; font-size: 14px; }
+  nav.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 0; }
+  nav.tabs a { padding: 8px 16px; border: 1px solid #2c3444; border-radius: 6px; color: #cfd5df; text-decoration: none; background: var(--card); }
+  nav.tabs a:hover { border-color: var(--gold2); color: #fff; }
+  .note { background: var(--card); border-left: 3px solid var(--gold2); padding: 14px 18px; border-radius: 4px; color: #cfd5df; margin: 14px 0; }
+  .note ul { margin: 6px 0; padding-left: 20px; }
+  .note b { color: var(--text); }
+  .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; margin-top: 16px; }
+  .vc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+  .vc.rec { border-color: rgba(217,179,92,.75); box-shadow: 0 0 0 1px rgba(217,179,92,.35), 0 10px 40px rgba(217,179,92,.08); }
+  .vc .ribbon { position: absolute; top: 14px; right: -36px; transform: rotate(35deg); background: linear-gradient(180deg, #f8e3a6, #d9b35c); color: #1b1508; font: 700 12px Inter, sans-serif; letter-spacing: .12em; padding: 4px 44px; z-index: 2; }
+  .vc a.shot { display: block; overflow: hidden; background: #000; }
+  .vc img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; transition: transform .3s; }
+  .vc a.shot:hover img { transform: scale(1.025); }
+  .vc .body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .vc .tag { color: var(--muted); font-size: 14px; }
+  .vc h3 b { color: var(--gold); }
+  .vc ul { margin: 0; padding-left: 18px; color: #cfd5df; font-size: 15px; }
+  .vc ul li { margin: 2px 0; }
+  .pc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px; }
+  .pc div { background: var(--card2); border-radius: 6px; padding: 8px 10px; }
+  .pc b { display: block; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 2px; }
+  .pc .plus b { color: var(--good); } .pc .minus b { color: var(--bad); }
+  .meta { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { font-size: 13px; padding: 3px 10px; border-radius: 12px; background: #1d2433; border: 1px solid #2c3444; color: #cfd5df; }
+  .chip.g { border-color: rgba(127,211,154,.5); color: var(--good); } .chip.w { border-color: rgba(240,176,74,.5); color: var(--warn); } .chip.r { border-color: rgba(255,107,94,.5); color: var(--bad); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px; border-radius: 4px; font: 600 15px Inter, sans-serif; text-decoration: none; margin-top: auto; align-self: flex-start;
+    background: linear-gradient(180deg, #f8e3a6, #f0d48a 30%, #d9b35c 70%, #b48d3e); color: #1b1508; border: 1px solid #b48d3e; }
+  .btn:hover { filter: brightness(1.06); }
+  table.cmp { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 15px; background: var(--card); border-radius: 8px; overflow: hidden; }
+  table.cmp th, table.cmp td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  table.cmp th { color: var(--gold); font-weight: 600; background: #171d29; }
+  table.cmp td:first-child { color: var(--muted); white-space: nowrap; }
+  table.cmp tr:last-child td { border-bottom: 0; }
+  table.cmp td.rec { background: rgba(217,179,92,.07); }
+  .stars { color: var(--gold); letter-spacing: 2px; }
+  .stars i { color: #3a4254; font-style: normal; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 14px; }
+  figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  figure img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+  figcaption { padding: 8px 12px 10px; font-size: 14px; color: #cfd5df; }
+  details { margin-top: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; }
+  summary { cursor: pointer; color: var(--text); font-weight: 600; }
+  details ul { color: #cfd5df; }
+  footer { max-width: 1480px; margin: 48px auto 40px; padding: 0 40px; color: var(--muted); font-size: 14px; }
+  .kc { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 3px; font: 600 12px Inter, sans-serif; background: rgba(6,8,12,.7); color: #c9d0da; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+  @media (max-width: 1100px) { .cards, .grid3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Бой и осада: четыре варианта</h1>
+  <p class="lead">Владелец: управление и бои топорные и некрасивые, непонятно, как работают осадные орудия, в бой можно вести только 12 человек. Хочется, чтобы прокачанное поселение переключалось на войну: тараны, катапульты, управляемая армия, красивые анимации. Ниже четыре принципиально разные системы, у каждой свой играбельный прототип на одном и том же поле: орочья крепость с частоколом, воротами, котлом с маслом, баллистой на угловой башне и волчьей вылазкой.</p>
+  <nav class="tabs"><a href="#variants">Варианты</a><a href="#compare">Сравнение</a><a href="#rec">Рекомендация</a><a href="#now">Как сейчас и откуда 12</a><a href="#details">Кадры</a><a href="README.md">README.md</a></nav>
+</header>
+<main>
+
+<div class="note">
+  <b>Как пользоваться.</b> Каждый прототип открывается двойным кликом, без интернета и установки. Внутри вводное окно с целью и подсказками, <span class="kc">F1</span> — все клавиши. Общее у всех: колесо — масштаб ×1…×4, <span class="kc">WASD</span>/стрелки/средняя кнопка — камера, <span class="kc">Пробел</span> — пауза (приказы можно давать на паузе), <span class="kc">[</span> <span class="kc">]</span> — скорость. Выберите машину и посмотрите карточку справа: она по пунктам объясняет, почему машина не едет или не стреляет.
+</div>
+
+<h2 id="variants">Четыре варианта</h2>
+<div class="cards">
+
+  <div class="vc">
+    <a class="shot" href="variant-a.html"><img src="img/a.png" alt="Вариант A"></a>
+    <div class="body">
+      <h3><b>A</b> · Полки и строи</h3>
+      <div class="tag">RTS в духе Total War и Mount &amp; Blade: 8 полков по 20, всего 160 бойцов</div>
+      <ul>
+        <li>Единица управления — полк со знаменем, общей моралью и строем.</li>
+        <li>ПКМ с протяжкой разворачивает строй по линии: длина — ширина фронта, сторона — куда смотреть; видны призраки мест.</li>
+        <li>Строи: линия, рассыпной, стена щитов, клин, колонна. Фланг и тыл больнее, двойной ПКМ — бегом.</li>
+        <li>Машины — отдельные «юниты» с расчётом из полка.</li>
+      </ul>
+      <div class="meta"><span class="chip">160 бойцов</span><span class="chip w">трудоёмкость L</span><span class="chip w">риск: давка у ворот, баланс фланга</span></div>
+      <div class="pc"><div class="plus"><b>Плюсы</b>Привычно, масштабно, зрелищно; почти всё нужное ядро уже есть (отряды, мораль, строй).</div><div class="minus"><b>Минусы</b>Осада остаётся «на глаз», машины требуют микроконтроля, новичку трудно.</div></div>
+      <a class="btn" href="variant-a.html">Открыть прототип A</a>
+    </div>
+  </div>
+
+  <div class="vc">
+    <a class="shot" href="variant-b.html"><img src="img/b.png" alt="Вариант B"></a>
+    <div class="body">
+      <h3><b>B</b> · Вождь и дружина</h3>
+      <div class="tag">Активный герой: вы ведёте вождя сами, 5 дружин, ≈90 бойцов</div>
+      <ul>
+        <li><span class="kc">WASD</span> — вождь, ЛКМ — удар в сторону курсора, камера следует.</li>
+        <li>Умения <span class="kc">1</span>–<span class="kc">4</span>: клич, натиск-рывок, залп стрелков по метке, стена щитов.</li>
+        <li>Дружинам — короткие команды: «За мной», «Встать», «В атаку», «На стену», «Таран — к воротам».</li>
+        <li>Аура вождя 8 клеток: мораль, потери бьют слабее. Павшего вождя уносят, дружины теряют дух.</li>
+      </ul>
+      <div class="meta"><span class="chip">≈90 бойцов</span><span class="chip w">трудоёмкость M–L</span><span class="chip r">риск: ощущение удара на тике 10 Гц, расходится с MVP («герой укрывается»)</span></div>
+      <div class="pc"><div class="plus"><b>Плюсы</b>Личное участие, мало микроконтроля, сильный «экшен» и кино.</div><div class="minus"><b>Минусы</b>Армия меньше и управляется грубо; осада сводится к «подойди и нажми»; спорит с решением про укрытие героя.</div></div>
+      <a class="btn" href="variant-b.html">Открыть прототип B</a>
+    </div>
+  </div>
+
+  <div class="vc">
+    <a class="shot" href="variant-c.html"><img src="img/c.png" alt="Вариант C"></a>
+    <div class="body">
+      <h3><b>C</b> · Пауза и план</h3>
+      <div class="tag">Тактическая пауза и осада-головоломка: 6 отрядов, ≈70 бойцов</div>
+      <ul>
+        <li>Бой начинается на паузе: цели машинам, маршруты из точек, приказы «по сигналу А/Б».</li>
+        <li>«Расчёт осады»: попадание, камни до пролома, время подхода тарана и башни, подавлен ли котёл.</li>
+        <li>Карта угроз: куда достают лучники со стены, круг баллисты, зона котла.</li>
+        <li>Автопауза на событиях: оттолкнули лестницу, пали ворота, дрогнул отряд.</li>
+      </ul>
+      <div class="meta"><span class="chip">≈70 бойцов</span><span class="chip g">трудоёмкость M</span><span class="chip w">риск: мало людей, медленный темп</span></div>
+      <div class="pc"><div class="plus"><b>Плюсы</b>Осада полностью понятна, числа видны заранее, легко ложится на детерминированный Core.</div><div class="minus"><b>Минусы</b>Против желания «больше людей», меньше эпика, часть игроков не любит паузу.</div></div>
+      <a class="btn" href="variant-c.html">Открыть прототип C</a>
+    </div>
+  </div>
+
+  <div class="vc rec">
+    <div class="ribbon">РЕКОМЕНДУЮ</div>
+    <a class="shot" href="variant-d.html"><img src="img/d.png" alt="Вариант D"></a>
+    <div class="body">
+      <h3><b>D</b> · Полководец (гибрид)</h3>
+      <div class="tag">Сборы войска в городе, 9 полков по 24, ≈230 бойцов, машины с карточкой готовности</div>
+      <ul>
+        <li><b>Сборы</b>: казармы и ополчение дают полки, мастерская — машины, склад — обоз. Видно, что городу остаётся.</li>
+        <li>Полки из A (протяжка, кольцо), активная пауза и сигналы из C, полоса этапов осады сверху.</li>
+        <li>Машины первого класса: карточка «почему не работает», траектория и круг разброса, пристрелка, обоз подвозит камни и строит лестницы, мантелеты, машины прямо в поле.</li>
+        <li>Вождь — знамя: стоит за полками, аура и два клича, без прямого управления.</li>
+      </ul>
+      <div class="meta"><span class="chip">≈230 бойцов</span><span class="chip w">трудоёмкость L–XL, но волнами</span><span class="chip g">риск: средний, ядро общее с A</span></div>
+      <div class="pc"><div class="plus"><b>Плюсы</b>Масштаб, понятная осада, мост «город → война», совпадает с решениями MVP и не требует героя-бойца.</div><div class="minus"><b>Минусы</b>Больше всего работы; нужен новый слой ИИ полков и переделка путей под сотни бойцов.</div></div>
+      <a class="btn" href="variant-d.html">Открыть прототип D</a>
+    </div>
+  </div>
+</div>
+
+<h2 id="compare">Сравнение</h2>
+<table class="cmp">
+  <tr><th></th><th>A · Полки и строи</th><th>B · Вождь и дружина</th><th>C · Пауза и план</th><th>D · Полководец</th></tr>
+  <tr><td>Размер войска</td><td>100–200</td><td>60–120</td><td>40–80</td><td class="rec">150–300</td></tr>
+  <tr><td>Единица управления</td><td>полк 20–24</td><td>вождь + дружина</td><td>отряд 10–12</td><td class="rec">полк 24 + машина + вождь-знамя</td></tr>
+  <tr><td>Главный ввод</td><td>рамка, ПКМ с протяжкой, кольцо</td><td>WASD, ЛКМ-удар, 1–4, Q/E/R/T</td><td>пауза, точки, сигналы А/Б</td><td class="rec">рамка, протяжка, кольцо, пауза, сигналы</td></tr>
+  <tr><td>Понятность осады</td><td><span class="stars">★★★<i>★★</i></span></td><td><span class="stars">★★<i>★★★</i></span></td><td><span class="stars">★★★★★</span></td><td class="rec"><span class="stars">★★★★<i>★</i></span></td></tr>
+  <tr><td>Зрелищность</td><td><span class="stars">★★★★<i>★</i></span></td><td><span class="stars">★★★★<i>★</i></span></td><td><span class="stars">★★<i>★★★</i></span></td><td class="rec"><span class="stars">★★★★★</span></td></tr>
+  <tr><td>Порог входа</td><td>средний</td><td>низкий</td><td>средний</td><td class="rec">средний (подсказки и пауза снимают)</td></tr>
+  <tr><td>Город → война</td><td>казарма = полк, мастерская</td><td>слава вождя = число дружин</td><td>специалисты, разведка для плана</td><td class="rec">экран сборов: казармы, ополчение, мастерская, обоз, что остаётся дома</td></tr>
+  <tr><td>Что менять в Core</td><td>полк-сущность, поля путей, мягкое расталкивание</td><td>ввод героя каждый тик, умения, ИИ дружин</td><td>сигналы, очереди, «расчёт» как чистые функции</td><td class="rec">A + сигналы из C + обоз + диагностика машин + сборы</td></tr>
+  <tr><td>Трудоёмкость</td><td>L (≈4 волны)</td><td>M–L (≈3–4 волны)</td><td>M (≈3 волны)</td><td class="rec">L–XL (≈6 волн, каждая играбельна)</td></tr>
+  <tr><td>Главный риск</td><td>давка, баланс фланга (уже ломал инварианты, ADR 0034)</td><td>удар «ватный» при 10 Гц, спор с MVP</td><td>мало людей, медленно</td><td class="rec">объём; производительность на 300+ (в прототипе 0,22 мс на тик)</td></tr>
+</table>
+
+<h2 id="rec">Рекомендация: D, волнами</h2>
+<div class="note">
+  <p style="margin-top:0"><b>Почему D.</b> Он закрывает все четыре жалобы разом: больше людей (полк 24, войско до 240 в крепости), управление на уровне полков, а не человечков, осада объясняет себя сама (карточка машины, траектория, этапы), а бой связан с городом через сборы. Ядро D — то же, что у A, поэтому A не теряется: D = A + пауза и сигналы из C + обоз и диагностика машин + сборы. Вождь остаётся знаменем, как решено в MVP: в бою он командует, а не рубится.</p>
+  <ol>
+    <li><b>Ядро полков</b> (Core, Opus): полк 24 вместо отряда 8, поля путей на полк в окне театра вместо A* на бойца, мягкое расталкивание в fixed-point, лимиты: войско вместо 12 спутников, казармы на полки. Стенд 200 на 150 укладывается в 8 мс.</li>
+    <li><b>Управление и вид</b> (Game): протяжка строя, кольцо, знамёна с силой и моралью, кадры удара и гибели в ArtGen, слой следов (кровь, камни, обломки).</li>
+    <li><b>Машины</b>: сборка катапульты 3–5 с вместо 37,5, камни из обоза, разброс с пристрелкой, API «почему не работает», осадная башня как связь в графе путей.</li>
+    <li><b>Сборы и обоз</b>: экран сборов, ополчение-полк с ценой для города, обоз со складом, полевая мастерская.</li>
+    <li><b>Сигналы, этапы, карта угроз</b>, кличи вождя.</li>
+    <li><b>Баланс</b>: бот-стенды, эталоны, «лучше замок».</li>
+  </ol>
+  Подробно, с путями к файлам Core и оценками, — в <a href="README.md">README.md</a>.
+</div>
+
+<h2 id="now">Как сейчас и откуда «12»</h2>
+<div class="note">
+  <ul>
+    <li><b>«12» берётся из двух мест сразу.</b> Первое — переход героя через карту мира: <code>data/balance/travel.json</code> → <code>maxCompanions: 12</code>, проверка в <code>src/Core/Travel/TravelRules.cs:519</code> (<code>TooManyCompanions</code>), окно <code>src/Game/World/TravelPanel.cs</code> пишет «N из 12» и отмечает только первых 12. Второе — казармы: 6/12/18 мест по уровню при лимите 0/1/2/3 казармы по эпохе (<code>data/buildings/buildings.json</code>), то есть одна казарма II — ровно 12 солдат, в деревне всего 6.</li>
+    <li><b>Поход</b> («Собрать войско», <code>src/Core/Raids/CampaignRules.cs</code>) уже берёт больше: 24/24/40/64 по эпохе с ополчением и расчётами (<code>factions.json playerRaidFightersByEra</code>), но набрать столько солдат негде, а в свободный переход идёт только дюжина.</li>
+    <li><b>Отряд — до 8</b> (<code>combat.json squads.squadMax</code>), складывается сам по казарме; приказ — не больше 64 бойцов (<code>maxCommandUnits</code>). Строй задаётся видом приказа (идти — линия, следовать — колонна), протяжки и разворота нет (<code>src/Core/Combat/Formations.cs</code>).</li>
+    <li><b>Каждый боец ищет путь сам</b> (A* с режимами «ворота закрыты/открыты», ADR 0033) и занимает целую клетку (<code>Occupancy.cs</code>, у цели не больше 4, у ворот двое) — отсюда давка и «стоят у ворот».</li>
+    <li><b>Машины непрозрачны</b>: катапульта собирается 37,5 с (<code>units.json packTicks 375</code>), каждый камень списывается со склада города (<code>siege.json shotCost</code>), расчёт должен стоять вплотную; разброса и траектории игрок не видит; осадной башни нет (v1). Состояния есть в <code>src/Game/Battle/EngineReadouts.cs</code>, но причин «почему не стреляет» — нет.</li>
+    <li><b>Управление</b> (<code>src/Game/Gameplay/CommandMode.cs</code>, <code>BattleCommandContext.cs</code>): выбор человека или рамкой, ПКМ по месту, кольцо по удержанию ПКМ или <span class="kc">Z</span>, клавиши H Q X E T Y. Всё это работает с отдельными бойцами, а не с полками.</li>
+  </ul>
+</div>
+
+<h2 id="details">Кадры из прототипов</h2>
+<div class="grid3">
+  <figure><img src="img/d-muster.png" alt=""><figcaption><b>D · сборы</b>: казармы и ополчение, мастерская машин, обоз; что остаётся городу.</figcaption></figure>
+  <figure><img src="img/a-catapult.png" alt=""><figcaption><b>Катапульта</b>: дальность 4–16, траектория, круг разброса с пристрелкой, «до пролома ≈ 4 камня».</figcaption></figure>
+  <figure><img src="img/a-ring.png" alt=""><figcaption><b>Кольцо приказов</b> у курсора: держать, атака, на стену, ворота, в расчёт, строй, отступить.</figcaption></figure>
+  <figure><img src="img/d-tower.png" alt=""><figcaption><b>Осадная башня</b> у частокола: мост опущен, по нему идут трое разом.</figcaption></figure>
+  <figure><img src="img/c.png" alt=""><figcaption><b>C · план</b>: карта угроз, приказы по сигналу, расчёт осады.</figcaption></figure>
+  <figure><img src="img/b.png" alt=""><figcaption><b>B · вождь</b>: аура, умения и команды дружинам одной полосой.</figcaption></figure>
+</div>
+
+<details><summary>Что именно есть в прототипах</summary>
+  <ul>
+    <li>Детерминированная симуляция на 10 тиков в секунду с seed (одинаковый бой при одинаковых приказах), интерполяция кадров между тиками.</li>
+    <li>Пути: поле расстояний на цель (два яруса: земля и верх стены) со связями-лестницами, ступенями, проломами и мостом башни; лестницы появляются и пропадают из графа на лету.</li>
+    <li>Бой: удары с замахом, стрелы по дуге с тенью, укрытие за зубцами и мантелетом, щиты, фланг и тыл, натиск волков, мораль полка (дрогнули, бегут, собрались).</li>
+    <li>Осада: катапульта (сборка, расчёт, камни, разброс, пристрелка, урон стене и людям), таран (крыша от стрел, котёл с маслом над воротами), лестницы (ставят, лезут по одному, отталкивают), осадная башня (мост, трое разом), мантелет, баллиста врага, пролом и рухнувшая башня, обоз (камни, стройка в поле).</li>
+    <li>Обратная связь: кровь и искры, пыль, щепки, дым, тряска экрана, следы на земле (тела, кровь, воронки), всплывающие числа, знамёна полков с силой и моралью, вести с переходом камеры, подсказка «что сделает ПКМ здесь».</li>
+  </ul>
+</details>
+</main>
+<footer>
+  Прототипы: <code>variant-a.html</code> … <code>variant-d.html</code>, общий код <code>js/sim.js</code> (симуляция без DOM, проверяется в node), <code>js/render.js</code> (пиксельная изометрия 32×16), <code>js/ui.js</code> (ввод и HUD), <code>css/hud.css</code> (токены «Хрусталь и золото» из <code>docs/ui-redesign/v2/FINAL-SPEC.md</code>). Код игры не менялся.
+</footer>
+</body>
+</html>

@@ -1,0 +1,974 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Как игра работает сейчас</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+/* Стили страницы аудита: только с префиксом .au- */
+.au-src { color: var(--dim); font-size: .8rem; }
+.au-src code { font-size: .78rem; background: rgba(255,255,255,.05); }
+.au-v { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; border: 1px solid; }
+.au-v.k { color: #8fbdf3; border-color: rgba(51,140,237,.55); background: rgba(51,140,237,.14); }
+.au-v.r { color: #f29a6b; border-color: rgba(231,102,36,.55); background: rgba(231,102,36,.14); }
+.au-v.x { color: #4fd1b4; border-color: rgba(0,168,136,.55); background: rgba(0,168,136,.14); }
+.au-v.s { color: #e8b44a; border-color: rgba(210,142,5,.55); background: rgba(210,142,5,.14); }
+.au-v.c { color: #f07fae; border-color: rgba(226,77,139,.55); background: rgba(226,77,139,.14); }
+.au-load { color: #ff9c94; font-weight: 700; font-size: .78rem; white-space: nowrap; }
+.au-slow { color: #b690e6; font-weight: 700; font-size: .78rem; white-space: nowrap; }
+.au-chart { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 6px; margin: 16px 0; }
+.au-chart svg { width: 100%; height: auto; display: block; }
+.au-chart .au-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .82rem; color: var(--muted); padding: 4px 4px 8px; }
+.au-chart .au-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.au-num { font-size: 1.7rem; overflow-wrap: anywhere; font-weight: 700; line-height: 1; color: var(--gold2); }
+.au-big { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.au-big > div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.au-big span { display: block; color: var(--muted); font-size: .82rem; margin-top: 4px; }
+.au-verdict { counter-reset: v; list-style: none; padding: 0; margin: 14px 0 4px; }
+.au-verdict li { counter-increment: v; position: relative; padding: 6px 0 6px 34px; border-top: 1px solid rgba(255,255,255,.08); }
+.au-verdict li::before { content: counter(v); position: absolute; left: 0; top: 7px; width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: #1b1608; font-weight: 700; font-size: .8rem; display: grid; place-items: center; }
+.au-find { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (max-width: 900px) { .au-find { grid-template-columns: 1fr; } }
+.au-find > div { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0; padding: 10px 14px; }
+.au-find b { color: var(--gold2); }
+details.au-d { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin: 12px 0; }
+details.au-d > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; color: var(--gold2); }
+details.au-d > div { padding: 0 12px 4px; }
+details.au-d > p { padding: 0 14px 12px; margin: 0; }
+.au-toc { columns: 2; column-gap: 28px; font-size: .92rem; }
+@media (max-width: 700px) { .au-toc { columns: 1; } }
+.au-toc li { break-inside: avoid; }
+td.au-c { white-space: nowrap; }
+</style>
+</head>
+<body data-page="audit">
+<main class="wrap">
+
+<!-- 1. ШАПКА -->
+<div class="hero">
+  <div class="eyebrow">Аудит · рабочее дерево ветки iteration-2 · 02.12.2026</div>
+  <h1>Как игра работает сейчас</h1>
+  <div class="motto">Мы прочитали всю игру и проверили, смотрит ли каждая механика на новую концепцию.</div>
+  <p class="lead">Шесть исследований (R1–R6) прошли код, данные, документы и снимки: ранняя игра, набеги и разведка, поздняя война, управление, зрелище и аудит всех систем. Здесь свод с источниками: каждое утверждение ссылается на отчёт и на файл. Это не сценарий переработки, а картина «как есть», на которую опираются все сценарии S1–S7.</p>
+  <div class="stats">
+    <div class="stat"><b>6 исследований</b><span>R1–R6, ≈ 340 КБ фактов</span></div>
+    <div class="stat"><b>97 систем</b><span>с вердиктом каждой</span></div>
+    <div class="stat"><b>≈ 94 тыс.</b><span>строк Core</span></div>
+    <div class="stat"><b>≈ 93 тыс.</b><span>строк Game (Godot)</span></div>
+    <div class="stat"><b>≈ 90 тыс.</b><span>строк тестов, 2 198 методов</span></div>
+  </div>
+  <h3 style="margin-top:22px">Главный вердикт в пяти строках</h3>
+  <ol class="au-verdict">
+    <li><b>Акт 1 заперт войной.</b> Механика стройки хорошая, но ратуша II и III требуют уровня вождя 4 и 6, а славу дают в основном набеги и походы. Без набегов даже бот «по задумке» за 60 дней доходит только до деревни или города. <span class="au-src">R1 П2, R6 строки 12, 35</span></li>
+    <li><b>Акт 2 расходится с замыслом в одной строке кода.</b> После любого боя лагерь-источник сам открывается в тумане (<code>trackRevealTiles</code>), а в «Итоге боя» ждёт кнопка «Ответный поход». Заготовки для разведчика уже есть: <code>LastRaid</code>, <code>Intel</code>, <code>Scouting</code>, <code>TravelRoute</code>. <span class="au-src">R2 P1, §2.1</span></li>
+    <li><b>Акт 3 есть как каркас, но без масштаба.</b> Орда приходит в 14–15 бойцов, поход вмещает до 64, жителей не больше 100, боевой лагерь орков не берётся ни одним составом (0 из 6). После победы игра ничего не предлагает. <span class="au-src">R3 П1–П6</span></li>
+    <li><b>Темп ломает дугу.</b> Осадные машины врага приходят в акт 2 (28–35-й день), а масштаб так и не приходит. Между вехами на днях 12–60 проходит 14–30 дней, то есть 3,5–7,5 часа игры без события. <span class="au-src">R6 §0 п. 2, 4</span></li>
+    <li><b>Кликов стало мало, знаний нужно много; мир красив вблизи, бой мелок.</b> 44 клавиши в городе, 9 значений ПКМ, 5 путей найма. Здания хороши на зуме 4, но бой выглядит как стычка 4 на 8, музыки нет, в арт впечатаны английские слова. <span class="au-src">R4 П1–П2, R5 П1–П7</span></li>
+  </ol>
+</div>
+
+<h2>Содержание</h2>
+<ol class="au-toc">
+  <li><a href="#glance">Игра сегодня одним взглядом</a></li>
+  <li><a href="#act1">Акт 1: стройка и экономика</a></li>
+  <li><a href="#act2">Акт 2: набеги и разведка</a></li>
+  <li><a href="#act3">Акт 3: поздняя война и мир врага</a></li>
+  <li><a href="#ui">Управление и интерфейс</a></li>
+  <li><a href="#vis">Красочность</a></li>
+  <li><a href="#systems">Аудит 97 систем против концепции</a></li>
+  <li><a href="#docs">Устаревшие документы, решения, мёртвый груз</a></li>
+  <li><a href="#surprise">Находки, которые удивили</a></li>
+  <li><a href="#mismatch">Что именно не совпадает с концепцией</a></li>
+  <li><a href="#caveats">Оговорки и что перемерить</a></li>
+</ol>
+
+<div class="callout">
+  <b>Как читать ссылки</b>
+  «R1 П2» значит «отчёт R1, проблема 2». «R6 стр. 58» значит «строка 58 таблицы систем R6». Пути к файлам даны от корня проекта. Отчёты лежат в <code>docs/concept-rework/_research/</code>. Время: игровой день = 9000 тиков = 15 минут реального времени на ×1, поэтому 90 дней ≈ 22,5 часа игры (<code>data/balance/time.json</code>).
+</div>
+
+<!-- 2. ОДНИМ ВЗГЛЯДОМ -->
+<h2 id="glance">Игра сегодня одним взглядом</h2>
+
+<p>Концепция владельца делит партию на три акта: стройка, набеги с разведкой, большая война. В игре сейчас три акта тоже читаются, но границы проведены календарём ИИ, а не развитием города. Вот что игрок реально делает в каждом из них.</p>
+
+<div class="acts">
+  <div class="a1"><span class="tag a1">Акт 1 · дни 0–14 · 0–3,5 ч</span>
+    <h4>Ждёт жителей и ищет славу</h4>
+    <p>Рубит дерево героем, ставит костёр, склад, дом и поле, ждёт утреннего броска на приход жителя (1–2 в сутки). Упирается в предел лагеря (4 жителя) и в 20 славы для ратуши I, за которой идёт к сундукам. После деревни открывается 16 зданий, 7 из них военные; цель «Дальше» сразу просит казарму и двух бойцов.</p>
+    <p class="small"><b>Мешает:</b> никто, кроме героя, не рубит и не копает («хочу» 0); с 3-го дня герой добывает в 5 раз медленнее без предупреждения; регуляторы разбросаны по пяти окнам. <span class="au-src">R1 §1.1, П1, П7</span></p>
+  </div>
+  <div class="a2"><span class="tag a2">Акт 2 · дни 14–45 · 3,5–11 ч</span>
+    <h4>Отбивает 3–4 орка и сразу знает, где лагерь</h4>
+    <p>Первый набег на 14–15,6-й день: 4 орка, письмо «их много», режим боя, итог. Лагерь-источник раскрывается сам, кнопка «Ответный поход» ведёт к готовой цели. Потом зима (дни 21–27) без набегов, первый поход на 31–35-й день. Лагеря орков к этому времени уже боевые и не берутся.</p>
+    <p class="small"><b>Мешает:</b> загадки «откуда пришли» нет; новичок по подсказкам не отбивает ни одного набега (0 из 4,8); таран и мантелет приходят в набегах на 28–35-й день. <span class="au-src">R2 P1–P6, R3 §1.6</span></p>
+  </div>
+  <div class="a3"><span class="tag a3">Акт 3 · дни 45–90 · 11–22,5 ч</span>
+    <h4>Отбивает Орду в 15 орков и берёт ослабленную твердыню</h4>
+    <p>Орду объявляют на 45–48-й день, она приходит через 5 дней (в зиму второго года) в 14–15 бойцов и отбивается с первого раза на 4 из 4 seed. Победа <code>conquer_orcs</code> на 55–65-й день, потом «Продолжить» без целей и угроз.</p>
+    <p class="small"><b>Мешает:</b> армия до 64 при 100 жителях; крепость у воюющего бота на 1 из 4 seed; катапульта в походе 0 из 4; люди никогда не нападают. <span class="au-src">R3 §1.1, §1.6, П1–П6</span></p>
+  </div>
+</div>
+
+<h3>Типовая партия на 90 дней: развитие против угрозы</h3>
+<div class="au-chart" role="img" aria-label="Две дорожки на 90 дней: вехи игрока и рост угрозы, с пустыми участками и местами расхождения с концепцией">
+  <div class="au-legend">
+    <span><i style="background:#338ced"></i>развитие игрока (боты design / design_ladder)</span>
+    <span><i style="background:#e76624"></i>угроза (ИИ орков)</span>
+    <span><i style="background:rgba(255,255,255,.08);border:1px solid #3b4a6b"></i>зима: набегов нет</span>
+    <span><i style="background:transparent;border:1px dashed #e2b95c"></i>пусто: нет вех</span>
+    <span><i style="background:#de6a62;border-radius:50%"></i>не совпадает с концепцией</span>
+  </div>
+  <svg viewBox="0 0 1000 330" xmlns="http://www.w3.org/2000/svg">
+    <!-- x = 70 + день * 10 -->
+    <!-- акты -->
+    <rect x="70" y="8" width="140" height="18" fill="rgba(111,191,115,.18)" rx="3"/><text x="140" y="21" text-anchor="middle" font-size="11" fill="#6fbf73">Акт 1 сейчас</text>
+    <rect x="212" y="8" width="308" height="18" fill="rgba(227,157,75,.16)" rx="3"/><text x="366" y="21" text-anchor="middle" font-size="11" fill="#e39d4b">Акт 2 сейчас</text>
+    <rect x="522" y="8" width="448" height="18" fill="rgba(222,106,98,.16)" rx="3"/><text x="746" y="21" text-anchor="middle" font-size="11" fill="#de6a62">Акт 3 сейчас</text>
+    <!-- зимы -->
+    <rect x="280" y="34" width="70" height="236" fill="rgba(255,255,255,.06)"><title>Зима 1: дни 21–27, набегов нет (time.json)</title></rect>
+    <rect x="560" y="34" width="70" height="236" fill="rgba(255,255,255,.06)"><title>Зима 2: дни 49–55, обычных набегов нет, но Орда приходит именно сюда</title></rect>
+    <rect x="840" y="34" width="70" height="236" fill="rgba(255,255,255,.06)"><title>Зима 3: дни 77–83</title></rect>
+    <text x="315" y="46" text-anchor="middle" font-size="10" fill="#9ba5ba">зима</text>
+    <text x="595" y="46" text-anchor="middle" font-size="10" fill="#9ba5ba">зима</text>
+    <text x="875" y="46" text-anchor="middle" font-size="10" fill="#9ba5ba">зима</text>
+    <!-- дорожки -->
+    <text x="8" y="95" font-size="12" fill="#e9e5d9">Игрок</text>
+    <line x1="70" y1="100" x2="970" y2="100" stroke="#2e3b57" stroke-width="2"/>
+    <text x="8" y="195" font-size="12" fill="#e9e5d9">Угроза</text>
+    <line x1="70" y1="200" x2="970" y2="200" stroke="#2e3b57" stroke-width="2"/>
+    <!-- пустые участки -->
+    <rect x="302" y="78" width="216" height="44" fill="none" stroke="#e2b95c" stroke-dasharray="5 4" rx="4"><title>Дни 23–45: цепь целей до «Города» пройдена, take_warcamp не выполняется, крепость ждёт 40 жителей; между целями 14–30 дней (R3 §1.3, R6 §0 п. 2). Поход внутри — действие бота, не цель</title></rect>
+    <text x="410" y="72" text-anchor="middle" font-size="10.5" fill="#e2b95c">пусто: 14–30 дней без новых целей</text>
+    <rect x="722" y="78" width="248" height="44" fill="none" stroke="#e2b95c" stroke-dasharray="5 4" rx="4"><title>После победы ничего не считается (PartyRules.cs:27–28)</title></rect>
+    <text x="846" y="72" text-anchor="middle" font-size="10.5" fill="#e2b95c">после победы целей нет</text>
+    <rect x="610" y="178" width="360" height="44" fill="none" stroke="#e2b95c" stroke-dasharray="5 4" rx="4"><title>После твердынь (38–40) угроза не растёт, Орда приходит один раз; если орки сожжены — угроз нет совсем (R3 П4)</title></rect>
+    <text x="790" y="240" text-anchor="middle" font-size="10.5" fill="#e2b95c">угроза больше не растёт, Орда один раз</text>
+    <!-- вехи игрока: полосы -->
+    <rect x="93" y="92" width="30" height="16" rx="4" fill="#338ced"><title>Деревня: 2,3–5,3-й день (design, 512)</title></rect>
+    <text x="108" y="128" text-anchor="middle" font-size="10.5" fill="#e9e5d9">деревня 2–5</text>
+    <rect x="240" y="92" width="60" height="16" rx="4" fill="#338ced"><title>Город: 17,3–23,5-й день (design, 512); сразу после уровня вождя 4</title></rect>
+    <text x="270" y="128" text-anchor="middle" font-size="10.5" fill="#e9e5d9">город 17–23</text>
+    <rect x="380" y="95" width="40" height="10" rx="3" fill="#338ced" opacity=".6"><title>Первый поход игрока: 31–35-й день, стоит 8–9 жителей (R3 §1.3)</title></rect>
+    <text x="400" y="141" text-anchor="middle" font-size="10" fill="#9ba5ba">поход 31–35</text>
+    <rect x="520" y="92" width="200" height="16" rx="4" fill="#338ced" opacity=".85"><title>Крепость: 45–65-й день на 1024 (W5F2-B4); у design_ladder на 1 из 4 seed за 90 дней</title></rect>
+    <text x="620" y="128" text-anchor="middle" font-size="10.5" fill="#e9e5d9">крепость 45–65 (часто никогда)</text>
+    <rect x="616" y="95" width="104" height="10" rx="3" fill="#6fbf73"><title>Победа conquer_orcs: 54,6–65-й день; design_ladder 2 из 4, design_raider 4 из 4</title></rect>
+    <text x="668" y="141" text-anchor="middle" font-size="10" fill="#9ba5ba">победа 55–65</text>
+    <!-- угроза -->
+    <rect x="210" y="192" width="16" height="16" rx="4" fill="#e76624"><title>Первый набег: 14–15,6-й день, 3–4 орка</title></rect>
+    <text x="200" y="228" text-anchor="middle" font-size="10.5" fill="#e9e5d9">набег 14</text>
+    <rect x="250" y="192" width="20" height="16" rx="4" fill="#e76624" opacity=".75"><title>Боевой лагерь орков (480 очков): 18–20-й день на 4 из 4 seed; походом не берётся (0 из 6)</title></rect>
+    <text x="262" y="246" text-anchor="middle" font-size="10.5" fill="#e9e5d9">боевой лагерь 18–20</text>
+    <rect x="350" y="192" width="70" height="16" rx="4" fill="#e76624"><title>Машины (таран, мантелет) в набегах: 28–35-й день (P12, 4/4 seed)</title></rect>
+    <text x="385" y="228" text-anchor="middle" font-size="10.5" fill="#e9e5d9">машины 28–35</text>
+    <rect x="450" y="192" width="20" height="16" rx="4" fill="#e76624" opacity=".75"><title>Твердыни: 38–40-й день; выше уровня нет</title></rect>
+    <text x="462" y="246" text-anchor="middle" font-size="10.5" fill="#e9e5d9">твердыня 38–40</text>
+    <rect x="520" y="192" width="80" height="16" rx="4" fill="#e76624"><title>Орда: объявлена 45–48-й день, приходит 50,5–53,5-й (в зиму), 14–15 бойцов, отбита 4 из 4</title></rect>
+    <text x="560" y="228" text-anchor="middle" font-size="10.5" fill="#e9e5d9">Орда 45–53</text>
+    <!-- несовпадения -->
+    <g font-size="10" fill="#1b1608" font-weight="700" text-anchor="middle">
+      <circle cx="180" cy="160" r="10" fill="#de6a62"><title>Город ждёт славы, а славу даёт набег 14-го дня: акт 1 не закончить без акта 2</title></circle><text x="180" y="164">1</text>
+      <circle cx="226" cy="160" r="10" fill="#de6a62"><title>Источник раскрыт сразу, кнопка «Ответный поход»: вместо разведчика</title></circle><text x="226" y="164">2</text>
+      <circle cx="385" cy="160" r="10" fill="#de6a62"><title>Осадные машины в акте 2, а не в акте 3</title></circle><text x="385" y="164">3</text>
+      <circle cx="560" cy="160" r="10" fill="#de6a62"><title>«Масштабное нападение» — 14–15 бойцов, меньше потолка обычного набега (40)</title></circle><text x="560" y="164">4</text>
+      <circle cx="760" cy="160" r="10" fill="#de6a62"><title>После победы и после сожжения орков мир без угроз и целей</title></circle><text x="760" y="164">5</text>
+    </g>
+    <!-- ось -->
+    <line x1="70" y1="272" x2="970" y2="272" stroke="#3b4a6b"/>
+    <g font-size="10.5" fill="#9ba5ba" text-anchor="middle">
+      <text x="70" y="288">0</text><text x="170" y="288">10</text><text x="270" y="288">20</text><text x="370" y="288">30</text><text x="470" y="288">40</text><text x="570" y="288">50</text><text x="670" y="288">60</text><text x="770" y="288">70</text><text x="870" y="288">80</text><text x="970" y="288">90</text>
+      <text x="170" y="303" fill="#727d94">2,5 ч</text><text x="370" y="303" fill="#727d94">7,5 ч</text><text x="570" y="303" fill="#727d94">12,5 ч</text><text x="770" y="303" fill="#727d94">17,5 ч</text><text x="970" y="303" fill="#727d94">22,5 ч</text>
+    </g>
+    <text x="520" y="322" text-anchor="middle" font-size="11" fill="#9ba5ba">игровой день · реальное время на ×1</text>
+  </svg>
+</div>
+<p class="au-src">Источники вех: деревня и город — бот design, карта 512, <code>docs/audit/sim/milestones.csv</code> (R1 §1.1); крепость — <code>_blockers.md</code> W5F2-B4, карта 1024 (R6 §0 п. 2); поход, лагеря, машины, Орда, победа — <code>PROGRESS-4b-notes.md</code>, <code>_blockers.md</code> W4B5, W5F2 (R3 §1.3, §1.6). Зима — дни 21–27 каждого 28-дневного года (<code>time.json</code>, <code>Seasons.cs:44-49</code>). Наведите на полосу, чтобы увидеть подробности.</p>
+
+<table>
+  <thead><tr><th>№ на графике</th><th>Где не совпадает</th><th>Источник</th></tr></thead>
+  <tbody>
+    <tr><td><span class="sc v1">1</span></td><td>Рост города держит слава, а первая крупная слава — отбитый набег (+40) на 14-м дне. Город наступает сразу после уровня 4, а не после 16 жителей.</td><td class="au-src">R1 П2; <code>buildings.json:457-497</code>; <code>chief.json:7-19</code></td></tr>
+    <tr><td><span class="sc v1">2</span></td><td>Лагерь-источник открывается в тумане в тик конца боя, кнопка «Ответный поход» уже в итоге.</td><td class="au-src">R2 P1; <code>BattleOutcomeRules.cs:87-97</code>; <code>BattleResultCard.cs:118</code></td></tr>
+    <tr><td><span class="sc v1">3</span></td><td>Таран, мантелет и волки приходят в акт 2 вместе с боевым лагерем.</td><td class="au-src">R6 стр. 48; <code>races.json:47-52</code></td></tr>
+    <tr><td><span class="sc v1">4</span></td><td>Финальное «масштабное» нападение меньше, чем потолок обычного набега.</td><td class="au-src">R3 П2; <code>raids.json:20</code>; W5F2-B1</td></tr>
+    <tr><td><span class="sc v1">5</span></td><td>После победы ничто не считается, Орда приходит один раз, люди не нападают.</td><td class="au-src">R3 П4, П6; <code>PartyRules.cs:27-28</code>; <code>HordeRules.cs:30-33</code></td></tr>
+  </tbody>
+</table>
+
+<!-- 3. АКТ 1 -->
+<h2 id="act1"><span class="tag a1">Акт 1</span> Стройка и экономика</h2>
+
+<h3>Первые 10 дней по минутам</h3>
+<p>Бот design на карте 512, seed 1001, правила из данных. Живой игрок медленнее: у бота полное знание правил. <span class="au-src">R1 §1.1</span></p>
+<div class="day">
+  <div class="hd"><span class="tag a1">Акт 1</span> Первые 2,5 часа на ×1</div>
+  <div class="row"><div class="t">0:00</div><div>Цель «Нарубите дерева» (5). Клик по дереву, 8 с на 5 дерева. Герой один и без вещей. <span class="au-src"><code>hero.json</code> startItems: [], <code>strings.csv:1075-1077</code></span></div></div>
+  <div class="row"><div class="t">0:20–4:00</div><div>Костёр (5), склад (30), дом (20), поле (15): 70 дерева, около 2 минут рубки. На каждое здание 4 клика: B, вкладка, плитка, место. Подсказка цели «B → Центр → Костёр» ведёт в несуществующую вкладку: костёр лежит в «Прочем». <span class="au-src">R1 §1.6 п. 7; <code>build_menu.json:12</code></span></div></div>
+  <div class="row"><div class="t">3:45</div><div>Первый бросок прихода в 06:00: места 50 + без набегов 20 + еда 25 → до 80 %. Бот получает первого жителя в 0,25 дня. <span class="au-src"><code>Arrivals.cs:139-146</code></span></div></div>
+  <div class="row"><div class="t">9:20</div><div>Второй бросок в 15:00, только если шанс не ниже 60 % и еды хватает на 3 дня. Значит, 1–2 жителя в сутки.</div></div>
+  <div class="row"><div class="t">15–35 мин</div><div>2–4 жителя: фермер по «авто-хочу» или разнорабочий. Лесорубов 0, пока игрок сам не откроет «Люди» (P) и не поставит «хочу». Разнорабочий деревья не рубит. <span class="au-src"><code>labor.json</code> wants; <code>JobRules.Labor.cs:226-267</code></span></div></div>
+  <div class="row"><div class="t">~30 мин</div><div>Предел лагеря — 4 жителя. Цель <code>need_fame</code>: «откройте сундук или руины». 4 жителя дают 12 славы, нужно 20. Герой уходит к точкам интереса (одна на 80×80 клеток). <span class="au-src"><code>strings.csv:1437-1439</code>; <code>MVP.md:45</code></span></div></div>
+  <div class="row"><div class="t">35 мин – 1:20</div><div>Ратуша I, деревня, радиус 80. Открывается 16 видов зданий, 7 из них военные и оборонные. Цель «Дальше» сразу просит казарму и 2 бойцов. <span class="au-src"><code>goals.json:179-186</code></span></div></div>
+  <div class="row"><div class="t">45 мин</div><div>Конец «основания»: герой добывает в 5 раз медленнее (5 дерева за 40 с вместо 8 с). Сообщения нет: в локали нет ни одной строки про «основание». <span class="au-src"><code>HeroDefinitions.cs:61-71</code>; R1 П11</span></div></div>
+  <div class="row"><div class="t">1:00–2:30</div><div>+1–2 жителя в сутки при достаточном урожае; мастерские по одному работнику; копим на ратушу II и ждём уровня вождя 4. Регуляторы: «+» в карточках, «хочу» в P, «держать» в K, заказы в карточке.</div></div>
+  <div class="row"><div class="t">к 2:30</div><div><b>Бот design:</b> 15 жителей, 112 «зданий», из них 81 клетка стены и 4 башни; дерева 174.<br><b>Бот-новичок</b> (делает только то, что пишет панель целей): 15 жителей, 18 зданий, дерева 39, лесорубов и каменщиков 0, простой 452 ‰, золото 1 508 лежит без дела. <span class="au-src"><code>runs/novice_hints_normal_s1001.csv</code>, дни 1–13</span></div></div>
+</div>
+
+<h3>Узкие места ресурсов по эпохам</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Эпоха</th><th>Чего не хватает</th><th>Почему</th><th>Источник</th></tr></thead>
+  <tbody>
+    <tr><td>лагерь</td><td>жителей (≤ 4), дерева после 3-го дня, камня для ратуши</td><td>предел эпохи; «хочу» лесорубов и каменщиков 0; герой ×0,2 после основания</td><td class="au-src"><code>eras.json:4-7</code>, <code>hero.json</code></td></tr>
+    <tr><td>лагерь → деревня</td><td>славы (20)</td><td>4 жителя дают 12, остальное — точки интереса вдали; у seed 2002 деревня только на 5,3-й день</td><td class="au-src"><code>chief.json</code> fame</td></tr>
+    <tr><td>деревня</td><td>рабочих рук, досок, блоков, золота, домов (предел 10)</td><td>мастерская на 1 работника; налог 1 золото за жителя, ратуша I налог не поднимает; улучшения II — 60 золота, ратуша II — 200; ранние деньги из сундуков</td><td class="au-src"><code>FoodSupply.cs:188-221</code>, <code>economy.json</code></td></tr>
+    <tr><td>деревня → город</td><td>славы (150)</td><td>без набегов и логов почти не набирается</td><td class="au-src">R1 П2</td></tr>
+    <tr><td>город → крепость</td><td>славы (330), 600 золота, 120 досок, 60 блоков, 40 жителей</td><td>на 1024 Орда с 50-го дня разоряет город раньше, чем всё сходится</td><td class="au-src"><code>_blockers.md:172</code></td></tr>
+    <tr><td>зима (дни 21–27)</td><td>еды и дров</td><td>поля не растут, порча 3 % в день, дрова 0,5 на жителя, работа ×0,7 без дров</td><td class="au-src"><code>time.json</code></td></tr>
+  </tbody>
+</table></div>
+<div class="callout warn"><b>Нехватка не от малой выработки</b>Лесоруб даёт 112 дерева в день, а здания лагеря стоят 5–30. Дефицит создают три вещи: никто не назначен, добыча стоит на лимите «держать», и работает одна мастерская с одним работником. Лесопилка I делает 15 досок в день, поэтому 120 досок для ратуши III — это 8 дней одной лесопилки. <span class="au-src">R1 §1.2, П13; <code>economy_tables.md:51-65</code></span></div>
+
+<h3>Почему город — коробка</h3>
+<div class="grid2">
+  <div>
+    <p><b>Что тянет внутрь стены.</b> Набег идёт к центру и уносит стеки со складов в радиусе 40 клеток (<code>RaidTactics.cs:31, 461-479</code>). Стены режут потери: без стен 416 ‰, частокол 176 ‰, камень 83 ‰ (<code>baseline.md:27-29</code>). Ходьба входит в цену работы (<code>JobBoard.cs:80-82</code>). Огня нет, вне стены строения не портятся, но и пользы там нет.</p>
+    <p><b>Пределы стены задают размер.</b> Стена 0/100/250/500 клеток по эпохам, ворота 0/2/4/6, башни 0/4/8/16. В деревне 100 клеток огораживают квадрат ≈ 28×28, это около 4 % территории радиуса 80. Застройка деревни до всех пределов (200–250 клеток) в квадрат помещается. Бот design так и строит: «square wall ring … radius = the farthest building + 3» (<code>StrategyBase.cs:647-673</code>), к 9-му дню сторона ≈ 21.</p>
+    <p><b>Лес закрывает землю.</b> Дерево или скала на клетке запрещают стройку (<code>Construction.cs:714-718</code>). После основания одно дерево — 5–11 минут работы. Лесоруб за каждое срубленное дерево сажает саженец в радиусе 6 внутри территории, через 3 дня это снова дерево (<code>regrowth.json</code>, <code>JobSearch.cs:81-95</code>). Команды «расчистить» нет.</p>
+    <p><b>Нечем сделать красиво.</b> Декора нет (в <code>buildings.json</code> нет такой категории), дороги игрок не строит, только тропы от ходьбы (решение a6, <code>MVP.md:53</code>). У здания один вид на уровень. Бонусов соседства нет. Перенос бесплатен, поэтому у планировки нет цены. Рынок и колодец есть в данных, но <code>playerBuildable: false</code>.</p>
+  </div>
+  <figure class="au-chart" style="margin-top:0">
+    <svg viewBox="0 0 340 384" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Территория деревни радиуса 80 и квадрат стены 28 на 28 в одном масштабе">
+      <text x="170" y="14" text-anchor="middle" font-size="11" fill="#6fbf73">территория деревни, r = 80</text>
+      <text x="170" y="378" text-anchor="middle" font-size="10" fill="#727d94">масштаб 1 клетка = 2 px; точки — лес</text>
+      <g transform="translate(0,22)">
+      <circle cx="170" cy="170" r="160" fill="rgba(111,191,115,.10)" stroke="#6fbf73" stroke-dasharray="4 4"><title>Территория деревни: радиус 80, ≈ 20 тыс. клеток</title></circle>
+      <circle cx="170" cy="170" r="96" fill="none" stroke="#6fbf73" stroke-opacity=".35" stroke-dasharray="2 5"><title>Территория лагеря: радиус 48</title></circle>
+      <rect x="142" y="142" width="56" height="56" fill="rgba(226,185,92,.25)" stroke="#e2b95c" stroke-width="2"><title>Предел стены деревни: 100 клеток ≈ квадрат 28×28 ≈ 4 % территории</title></rect>
+      <rect x="149" y="149" width="42" height="42" fill="none" stroke="#f3d58d" stroke-dasharray="3 2"><title>Что ставит бот design к 9-му дню: сторона ≈ 21</title></rect>
+      <circle cx="170" cy="170" r="3" fill="#f3d58d"/>
+      <g fill="#2b4a2b"><circle cx="70" cy="90" r="5"/><circle cx="84" cy="76" r="5"/><circle cx="96" cy="96" r="5"/><circle cx="250" cy="250" r="5"/><circle cx="262" cy="236" r="5"/><circle cx="240" cy="270" r="5"/><circle cx="270" cy="96" r="5"/><circle cx="60" cy="230" r="5"/><circle cx="76" cy="246" r="5"/><circle cx="230" cy="70" r="5"/><circle cx="110" cy="280" r="5"/></g>
+      <text x="170" y="104" text-anchor="middle" font-size="10" fill="#9ba5ba">лагерь, r = 48</text>
+      <text x="170" y="222" text-anchor="middle" font-size="11" fill="#e2b95c">стена: 100 клеток ≈ 4 %</text>
+      </g>
+    </svg>
+    <figcaption>Одна картинка вместо абзаца: даже у деревни стена может обнести только крошечный квадрат. Город ≈ 9 % территории, крепость ≈ 16 %. <span class="au-src">R1 §1.4, П4</span></figcaption>
+  </figure>
+</div>
+
+<h3>Ворота роста: слава вождя</h3>
+<div class="grid2">
+  <table>
+    <thead><tr><th>Переход</th><th class="n">Жителей</th><th class="n">Ур. вождя (слава)</th><th>Цена центра</th></tr></thead>
+    <tbody>
+      <tr><td>деревня (ратуша I)</td><td class="n">4</td><td class="n">2 (20)</td><td>40 дерева + 20 камня</td></tr>
+      <tr><td>город (ратуша II)</td><td class="n">16</td><td class="n">4 (150)</td><td>60 досок + 20 блоков + 200 золота</td></tr>
+      <tr><td>крепость (ратуша III)</td><td class="n">40</td><td class="n">6 (330)</td><td>120 досок + 60 блоков + 600 золота</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>За что слава</th><th class="n">Слава</th></tr></thead>
+    <tbody>
+      <tr><td>новый житель / сундук или руины</td><td class="n">3</td></tr>
+      <tr><td>крупная сделка (раз в день)</td><td class="n">5</td></tr>
+      <tr><td>место силы взято</td><td class="n">30</td></tr>
+      <tr><td><b>набег отбит</b></td><td class="n"><b>40</b></td></tr>
+      <tr><td><b>лагерь разграблен / сожжён</b></td><td class="n"><b>60 / 100</b></td></tr>
+    </tbody>
+  </table>
+</div>
+<p class="au-src"><code>buildings.json:403-506</code> (у ратуши только два требования: <code>population</code> и <code>hero_level</code>); <code>chief.json:7-19</code>. Итог по ботам без войны (512, 60 дней): design в мирном режиме — деревня ×2 и город ×2; с набегами — крепость ×4 (<code>summary.md:65,100,105-106</code>).</p>
+
+<h3>Клики на типовые действия</h3>
+<div class="scroll"><table class="matrix">
+  <thead><tr><th>Действие</th><th>Кликов</th><th>Что скрыто</th></tr></thead>
+  <tbody>
+    <tr><td>поставить здание</td><td>4</td><td>Shift — ещё одно; иначе режим выходит</td></tr>
+    <tr><td>стена с воротами</td><td>≈ 12</td><td>ворота только в линии стены, кольцо не замкнуть без ворот (<code>Enclosure.cs:8-23</code>)</td></tr>
+    <tr><td>улучшить</td><td>2</td><td>—</td></tr>
+    <tr><td>перенести / снести</td><td>4</td><td>спрятано в меню «…»</td></tr>
+    <tr><td>назначить работника</td><td>3 (+1)</td><td>снять конкретного нельзя: «−» снимает последнего (CTRL-027)</td></tr>
+    <tr><td>заказать партию</td><td>2</td><td>три значка режима без подписей</td></tr>
+    <tr><td>купить 30 дерева</td><td>3</td><td>только когда караван пришёл сам</td></tr>
+    <tr><td>нанять 6 солдат</td><td>2</td><td>навсегда (P-78/79), 5 входов в найм</td></tr>
+  </tbody>
+</table></div>
+<p class="au-src"><code>docs/iteration2/clicks.md:7-17</code> (смоуки 24.11, до UI v2); R4 §2. Метрика «6 солдат и поход» упала с 60–90 до 5 кликов: число кликов больше не узкое место, узкое место — знание.</p>
+
+<h3>Регуляторы-дубли</h3>
+<p>Чтобы деревня работала, игрок должен знать про девять «ручек», и они лежат в пяти местах. Каждая волна чинила свою жалобу отдельным регулятором, общей модели «что нужно городу» нет. <span class="au-src">R1 П7</span></p>
+<div class="scroll"><table>
+  <thead><tr><th>Регулятор</th><th>Где</th><th>Чем мешает</th></tr></thead>
+  <tbody>
+    <tr><td>«хочу N» по ремёслам, пресеты</td><td>хаб «Люди», <span class="kbd">P</span></td><td>лесорубы и каменщики по умолчанию 0</td></tr>
+    <tr><td>кто где работает, «Лучший для»</td><td>«Назначения», <span class="kbd">J</span></td><td>третий путь к одному и тому же</td></tr>
+    <tr><td>«держать N» склада</td><td>«Склад и торговля», <span class="kbd">K</span>/<span class="kbd">T</span></td><td>доски: держать 140 (<code>labor.json:20</code>)…</td></tr>
+    <tr><td>«держать N» мастерской, «сделать N», ∞, стоп</td><td>карточка здания</td><td>…а лесопилка по умолчанию держит 20 (<code>buildings.json:239</code>); ратуше II нужно 60. У мельницы и пекарни заказа нет вовсе</td></tr>
+    <tr><td>«+» у здания</td><td>карточка</td><td>берёт только свободного разнорабочего, иначе отказ <code>NoFreeLaborer</code></td></tr>
+    <tr><td>пределы эпохи, 5 ворот прихода, 9 слагаемых шанса, слава</td><td>верхняя панель, цели, «Вождь» <span class="kbd">C</span></td><td>правила видны только в реактивной цели, когда уже поздно</td></tr>
+  </tbody>
+</table></div>
+
+<!-- 4. АКТ 2 -->
+<h2 id="act2"><span class="tag a2">Акт 2</span> Набеги и разведка</h2>
+
+<h3>Конвейер набега от решения до итога</h3>
+<ol class="steps">
+  <li><b>Решение.</b> Раз в игровой час растёт «злость» орков: при старте −80 и пустых складах +8 в час, порог 1000 ± 20 %, то есть набег через 4–6 суток. Пауза: льгота до 10-го дня, первый набег не раньше 14-го при &lt; 5 жителях, зимой нет, кулдаун 3 суток, одновременно один набег. Богатство считается только по готовым товарам и 25 % казны. <span class="au-src"><code>RaidDecision.cs:44-121, 240-265</code>; <code>raids.json:10-14, 39</code></span></li>
+  <li><b>Состав.</b> Источник — всегда ближайший к игроку лагерь с достаточным гарнизоном. Сила = очки лагеря (120/210/330) × сложность × адаптация, но не больше потолка по жителям (90/150/300/600) и 60 % гарнизона. Сначала по плану добавляются машины, потом пехота по весам. Не больше 40 бойцов. Повадка — из постоянного «характера» лагеря. <span class="au-src"><code>RaidParty.cs:447-452, 523-594</code>; <code>AssaultCommander.cs:60-82</code></span></li>
+  <li><b>Предупреждение.</b> Слух за 48 ч: «охотники видели у границы костры» без стороны и метки. За 3 ч — письмо дозорного с направлением (8 сторон), составом и повадкой; фраза «их много» стоит в тексте всегда. Автопауза, кнопка «Бить в колокол», стрелка и таймер в HUD. <span class="au-src"><code>MomentWatcher.cs:166-201</code>; <code>RaidParty.cs:618-630</code>; <code>strings.csv:958</code></span></li>
+  <li><b>Приход.</b> Марш — запись на стратегическом слое: путь = прямая × 4 тика на клетку, маршрут по карте не ищется. Точка входа лежит на прямой «центр игрока → лагерь» в «радиус территории + 24». Бойцы появляются разом кольцами вокруг неё, сцена «Протрубил рог». <span class="au-src"><code>RaidParty.cs:211-273, 485-489, 633-691</code></span></li>
+  <li><b>Штурм.</b> Режим боя за 1 ч до прихода (расстановка на паузе). Командир штурма ИИ раздаёт роли: ворота, лестницы, пролом. Отход при силе &lt; 600 ‰ защитников или половине павших. Каждый уходящий уносит самый ценный стек в радиусе 40 или долю казны. <span class="au-src"><code>battle.json:8</code>; <code>AssaultCommander.cs:26-44</code>; <code>RaidTactics.cs:27-40</code></span></li>
+  <li><b>Итог.</b> «Отбит» при ≥ 50 % павших: слава 40, до 3 трофеев, пленные (30 % павших). Адаптация: сломанный набег делает следующие на 5 % сильнее. Выжившие «идут домой» таймером. Для исхода «сломлен, часть убежала» своего момента нет, и игрок получает письмо «Враг ушёл… закрома опустели», то есть победа выглядит как поражение. <span class="au-src"><code>RaidTactics.cs:201-280</code>; <code>RaidDecision.cs:214-233</code>; <code>MomentWatcher.cs:307-350</code></span></li>
+</ol>
+
+<div class="callout bad">
+  <b>Мгновенное раскрытие источника и кнопка «Ответный поход»</b>
+  В <code>RecordLastRaid</code> (<code>RaidTactics.cs:284-291</code>) и <code>BattleOutcomeRules.Apply</code> (<code>:87-94</code>) вызывается <code>world.Fog.Explore(source.X, source.Y, trackRevealTiles)</code>: круг радиусом 12 вокруг лагеря-источника (<code>raids.json:78</code>). Описание поля: «the player's scouts follow its track». Срабатывает <b>при любом исходе</b>, даже если набег не отбит. Тут же <code>Intel.OnBattleClosed</code> записывает разведку лагеря. Карточка «Итог боя» показывает «Ответный поход» (<code>BattleResultCard.cs:118</code>), то же в письмах (<code>LetterCard.cs:153</code>). Кнопка открывает карту мира на карточке цели с «Выступить». Цель «Разведайте лагерь орков» закрывается сама после первого боя (<code>GoalBoard.cs:374-379</code>). <span class="au-src">R2 §1.6 п. 2, §1.10, P1, P2</span>
+</div>
+<p>Даже без этой строки загадки почти нет: точка входа лежит строго на прямой к источнику, а источник — всегда ближайший лагерь. Стрелка «идут с северо-востока» указывает на лагерь с точностью ±22,5°, и следующие набеги идут с той же стороны. <span class="au-src">R2 P3; <code>RaidParty.cs:211-229</code></span></p>
+
+<h3>Следопыт: что умеет и чего нет</h3>
+<div class="grid2">
+  <div class="card a1">
+    <h4>Умеет</h4>
+    <ul>
+      <li>Хижина <code>scout_lodge</code>: 30 досок, 10 камня, 40 золота, с деревни, одна на город, 2 следопыта. <span class="au-src"><code>buildings.json:1381-1417</code></span></li>
+      <li>Приказ «Разведать» по известному лагерю: житель снимается с карты, путь — таймер 3 тика × расстояние в каждую сторону + 375 тиков наблюдения. Для лагеря в 240 клетках ≈ 4,8 игрового часа ≈ 3 реальные минуты. <span class="au-src"><code>Scouting.cs:17-38</code>; <code>campaign.json:69-70</code></span></li>
+      <li>Отчёт: гарнизон вилкой, стрелки, машины, ворота, стены, башни, признаки сбора. Разведка стареет на 25 ‰ в сутки. <span class="au-src"><code>Scouting.cs:203-238</code>; <code>Intel.cs:315-334</code></span></li>
+      <li>Детерминированная гибель: 10 %, при сборе набега 40 %. <span class="au-src"><code>Scouting.cs:265-285</code></span></li>
+      <li>Панель «кто в пути, сколько часов» и кнопка в карточке цели. <span class="au-src"><code>ScoutLodgePanel.cs:13-18</code>; <code>TargetCard.cs:208-242</code></span></li>
+    </ul>
+  </div>
+  <div class="card a3">
+    <h4>Не умеет</h4>
+    <ul>
+      <li>Искать неизвестное: приказ к неизвестному лагерю отклоняется (<code>UnknownCamp</code>, <code>Scouting.cs:114-117</code>). Поход и переход героя — тоже только в разведанное.</li>
+      <li>Быть на карте: позиции в пути нет, туман по дороге не открывается.</li>
+      <li>Идти по следу: следов нет. Налётчики появляются и исчезают у точки входа; тропы от ходьбы есть (<code>roads.json</code>), но за набег их не натаптывают, а марш вне карты не топчет вовсе.</li>
+      <li>Ошибаться и сомневаться: знание о месте лагеря бинарное (тайл центра разведан или нет).</li>
+      <li>Допрашивать пленных: в записи пленного поле <code>Settlement</code> значит «где держат», а не «откуда пришёл» (<code>FactionTable.cs:597</code>).</li>
+      <li>Ждать «пару дней»: самые длинные таймеры разведки сейчас ≈ 5 часов у следопыта и ≈ 2 суток у слуха.</li>
+      <li>Быть полезным до первого набега и после него: бот design хижину не строит вовсе. <span class="au-src">R2 P5</span></li>
+    </ul>
+  </div>
+</div>
+
+<h3>Ранние набеги в цифрах</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Стратегия</th><th>1-й набег: день, бойцов, жителей у игрока</th><th>Отбит</th><th>2-й</th><th>3-й</th></tr></thead>
+  <tbody>
+    <tr><td><code>design</code></td><td>13,9–15,5; 4 орка; 19–24</td><td>3 из 4</td><td>28,4–30,1; 3–4</td><td>34–39; 6–8</td></tr>
+    <tr><td><code>turtle</code></td><td>14–15,1; 4; 18–23</td><td>3 из 4</td><td>28–32; 3–4</td><td>34,7–40,5; 6</td></tr>
+    <tr><td><code>novice_hints</code></td><td>14,1–16,1; 4; 19–22</td><td><b>0 из 4</b></td><td>29–32; 3–4</td><td>37–41; 5–6</td></tr>
+    <tr><td><code>arbitrage</code> (без солдат)</td><td>18,6–20,2; 3</td><td>0</td><td>32–34; 2–3</td><td>40–43; 3</td></tr>
+  </tbody>
+</table></div>
+<p class="au-src"><code>docs/audit/sim/raids.csv</code>, normal, 4 seed, карта 512, 05.11 (R2 §1.11). Между первым и вторым набегом ≈ 14 дней: зима плюс кулдаун. Новичок по подсказкам проходит 4,8 набега за партию и не отбивает ни одного, у него 1–2 солдата (<code>summary.md:108</code>). Отпущенные пленные не меняют число набегов: 5,3 против 5,3 (<code>summary.md:77-78</code>).</p>
+
+<h3>Что можно переиспользовать для «разведчик находит источник»</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Заготовка</th><th>Где</th><th>Что даёт</th></tr></thead>
+  <tbody>
+    <tr><td><code>LastRaid {Source, Faction, EntryTile, EndTick, Outcome, Fallen}</code></td><td class="au-src"><code>Factions/LastRaid.cs:40</code>, сохраняется</td><td>связь «этот набег ↔ этот лагерь ↔ точка входа ↔ время»</td></tr>
+    <tr><td><code>PartyRecord.ReturnTick</code>, состояние <code>Returning</code></td><td class="au-src"><code>RaidTactics.cs:259-263</code></td><td>известно, когда и куда «идут домой» выжившие</td></tr>
+    <tr><td><code>Fog.Explore(x, y, r)</code></td><td class="au-src"><code>BattleOutcomeRules.cs:93</code></td><td>раскрытие можно перенести во времени, а не удалять</td></tr>
+    <tr><td><code>TravelRoute</code>: A* по клеткам 16×16 через весь мир, в том числе неразведанное</td><td class="au-src"><code>Travel/TravelRoute.cs:6-23</code></td><td>дешёвый маршрут на 2048² и точка на маршруте по доле времени</td></tr>
+    <tr><td><code>Scouting</code>, <code>ScoutTrip</code>, хвостовой блок v25</td><td class="au-src"><code>Scouting.cs</code>, <code>ScoutingState.cs</code></td><td>таймеры, гибель из seed, отчёт, UI «кто в пути»</td></tr>
+    <tr><td><code>IntelRecord</code> со старением</td><td class="au-src"><code>Intel.cs:43-85</code></td><td>готовый формат «что знаем о лагере»</td></tr>
+    <tr><td>постоянный характер лагеря</td><td class="au-src"><code>AssaultCommander.cs:60-82</code></td><td>«почерк» конкретного лагеря как улика</td></tr>
+    <tr><td>банда на логово появляется «со стороны лагеря»</td><td class="au-src"><code>LairRules.cs:42-50</code></td><td>образец появления врага с направлением на дом</td></tr>
+    <tr><td>тропы от ходьбы, атлас <code>trail_v0…v3</code></td><td class="au-src"><code>AgentMovement.cs:292</code>, <code>roads.json</code></td><td>физический след уже умеет появляться</td></tr>
+    <tr><td>письма с местом, слух «через N дней», вести из-за карты</td><td class="au-src"><code>MomentWatcher.ReadRumour</code>, <code>CampaignNews.cs:11-15</code></td><td>подача «гонец принёс отчёт»</td></tr>
+  </tbody>
+</table></div>
+<div class="callout"><b>Чего нет совсем</b>Физического пути набега по миру, поиска неизвестного, разведчика как сущности на карте, видимого волка-разведчика врага (в коде это флаг, в Game нет ни спрайта, ни события, <code>Intel.cs:391-417</code>), имён лагерей. Зато всё, что нужно для детерминированной версии, уже лежит в Core. <span class="au-src">R2 §2.4</span></div>
+
+<!-- 5. АКТ 3 -->
+<h2 id="act3"><span class="tag a3">Акт 3</span> Поздняя война и мир врага</h2>
+
+<h3>Цели партии и что после победы</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Цель</th><th>Вехи</th><th>Что с ней сейчас</th></tr></thead>
+  <tbody>
+    <tr><td><code>conquer_orcs</code> (по умолчанию)</td><td>отбить набег → разграбить лагерь → сжечь лагерь → отбить Орду → взять твердыню</td><td>цепочка с Ордой — предложение P-218, владелец не подтвердил; у <code>design_ladder</code> победа 2 из 4, у <code>design_raider</code> 4 из 4 (55–65-й день)</td></tr>
+    <tr><td><code>pacify_realm</code></td><td>набег → отношение с добрыми ≥ 50 → подчинить лагерь → все лагеря подчинены или сожжены</td><td>на 1024 после роста лагерей недостижима: <code>SubjugateAllScenarioTests</code> красный</td></tr>
+    <tr><td><code>become_king</code></td><td>деревня → город → крепость</td><td>война не нужна, но крепость упирается в славу 330</td></tr>
+  </tbody>
+</table></div>
+<p>После последней вехи панель пишет «Победа!» и «Игра идёт дальше: поселение ваше, новые цели — по желанию» (<code>strings.csv:1637-1652</code>). Дальше ничего не считается (<code>PartyRules.cs:27-28</code>), Орда второй раз не приходит («no Horde comes again», <code>HordeRules.cs:30-33</code>). <span class="au-src">R3 §1.1, П6</span></p>
+
+<h3>Потолки армии и масштаб событий</h3>
+<div class="au-big">
+  <div><div class="au-num">6/12/18</div><span>мест в казарме I/II/III, до 3 казарм</span></div>
+  <div><div class="au-num">24/24/40/64</div><span>потолок похода по эпохам</span></div>
+  <div><div class="au-num">8</div><span>бойцов в отряде (<code>combat.json:112</code>)</span></div>
+  <div><div class="au-num">70</div><span>солдат максимум при 100 жителях</span></div>
+  <div><div class="au-num">100</div><span>жителей всего (<code>economy.json:12</code>)</span></div>
+</div>
+<div class="au-chart" role="img" aria-label="Сравнение размеров: от первого набега в 4 орка до армии варианта D в 240 бойцов">
+  <div class="au-legend"><span><i style="background:#338ced"></i>число бойцов (сейчас)</span><span><i style="background:transparent;border:1px dashed #338ced"></i>вариант D, кода нет</span></div>
+  <svg viewBox="0 0 1000 310" xmlns="http://www.w3.org/2000/svg">
+    <!-- x = 300 + n * 2.6 -->
+    <g font-size="12" fill="#e9e5d9" text-anchor="end">
+      <text x="290" y="24">первый набег</text>
+      <text x="290" y="54">набег из твердыни</text>
+      <text x="290" y="84">Орда после калибровки</text>
+      <text x="290" y="114">Орда до калибровки</text>
+      <text x="290" y="144">потолок обычного набега</text>
+      <text x="290" y="174">поход в крепости</text>
+      <text x="290" y="204">все солдаты города</text>
+      <text x="290" y="234">потолок Орды</text>
+      <text x="290" y="264">армия D «Полководец»</text>
+    </g>
+    <g fill="#338ced">
+      <rect x="300" y="12" width="10.4" height="16" rx="3"><title>3–4 орка (raids.csv)</title></rect>
+      <rect x="300" y="42" width="31" height="16" rx="3"><title>≈ 10–12 воинов из 330–380 очков (R3 §1.6)</title></rect>
+      <rect x="300" y="72" width="39" height="16" rx="3"><title>14–15 бойцов (W5F2-B1)</title></rect>
+      <rect x="300" y="102" width="99" height="16" rx="3"><title>34–38 бойцов до калибровки 600 → 300 ‰</title></rect>
+      <rect x="300" y="132" width="104" height="16" rx="3"><title>maxFighters 40 (raids.json:20), обычным набегом не достигается</title></rect>
+      <rect x="300" y="162" width="166" height="16" rx="3"><title>FighterCap 64 (factions.json:25)</title></rect>
+      <rect x="300" y="192" width="182" height="16" rx="3"><title>54 в казармах + 8 гарнизон ратуши + 8 всадников</title></rect>
+      <rect x="300" y="222" width="208" height="16" rx="3"><title>Потолок Орды 80 (chief.json horde), не достигается</title></rect>
+    </g>
+    <rect x="300" y="252" width="624" height="16" rx="3" fill="rgba(51,140,237,.15)" stroke="#338ced" stroke-dasharray="5 3"><title>Армия до 240 в DESIGN-FINAL; требует 500 жителей</title></rect>
+    <g font-size="11.5" fill="#9ba5ba">
+      <text x="316" y="24">4</text><text x="337" y="54">10–12</text><text x="345" y="84">14–15</text><text x="405" y="114">34–38</text><text x="410" y="144">40</text><text x="472" y="174">64</text><text x="488" y="204">70</text><text x="514" y="234">80</text><text x="930" y="264">240</text>
+    </g>
+    <line x1="300" y1="6" x2="300" y2="276" stroke="#3b4a6b"/>
+    <text x="300" y="298" font-size="11" fill="#727d94">0</text>
+    <text x="560" y="298" font-size="11" fill="#727d94" text-anchor="middle">100</text>
+    <text x="820" y="298" font-size="11" fill="#727d94" text-anchor="middle">200</text>
+  </svg>
+</div>
+<p class="au-src">R3 §1.2, §1.5, §1.6, §2.2; <code>buildings.json</code>; <code>factions.json:25</code>; <code>raids.json:20</code>; W5F2-B1. Владелец: «в бой можно вести всего 12 человек» (<code>combat-redesign/README.md:5</code>). Проверки 12 спутников у похода нет, она есть только у перехода героя (<code>TravelRules.cs:516-521</code>).</p>
+
+<h3>Мир врага</h3>
+<div class="grid2">
+  <table>
+    <thead><tr><th>Уровень</th><th class="n">Гарнизон</th><th class="n">Набег</th><th>Когда</th></tr></thead>
+    <tbody>
+      <tr><td>лагерь орков</td><td class="n">240</td><td class="n">120</td><td>с начала</td></tr>
+      <tr><td>боевой лагерь</td><td class="n">480</td><td class="n">210</td><td>18–20-й день (пол 18)</td></tr>
+      <tr><td>твердыня</td><td class="n">900</td><td class="n">330</td><td>38–40-й день (пол 36)</td></tr>
+      <tr><td>люди: деревня / город / <b>замок</b></td><td class="n">300 / 600 / <b>1100</b></td><td class="n">—</td><td>0 / 10 / 22-й день по календарю</td></tr>
+    </tbody>
+  </table>
+  <div>
+    <ul>
+      <li><b>3 лагеря орков и 3 поселения людей на любой карте от 1024.</b> Генератор ставит площадки с плотностью 3 на миллион клеток (на 2048 до 12 на расу), но фракция берёт 3 ближайшие. <span class="au-src"><code>world.json:135-136</code>; <code>races.json:20,44</code>; <code>FactionRules.cs:119-147</code></span></li>
+      <li><b>Рост кончается к ~40-му дню:</b> выше твердыни уровня нет, новых лагерей нет, сожжённый не возвращается. <span class="au-src">R3 §1.6, П4</span></li>
+      <li><b>Орда</b> — с 45-го дня, письмо за 5 дней, каждый лагерь даёт 300 ‰ гарнизона, потолок 80. После калибровки 14–15 бойцов, отбита с первого раза 4 из 4. <span class="au-src"><code>HordeRules.cs</code>; W5F2-B1</span></li>
+      <li><b>Люди не нападают:</b> <code>raids: false</code>, только месть за уничтоженное поселение. Если орки сожжены, злость не копится: мир без угроз. <span class="au-src"><code>races.json:21</code>; <code>RaidDecision.cs:63-64</code></span></li>
+    </ul>
+  </div>
+</div>
+
+<h3>Баланс войны</h3>
+<table class="matrix">
+  <thead><tr><th>Проверка</th><th>Результат</th><th>Источник</th></tr></thead>
+  <tbody>
+    <tr><td>лагерь 240 штурмом / лестницами</td><td><span class="sc v3">4/6</span> · <span class="sc v1">0/6</span></td><td class="au-src"><code>baseline.md</code> §1</td></tr>
+    <tr><td>боевой лагерь 480 любым составом стенда</td><td><span class="sc v1">0/6</span></td><td class="au-src"><code>_blockers.md</code> W4A4-B3</td></tr>
+    <tr><td>подчинить все лагеря за 60 дней</td><td><span class="sc v1">0/4</span></td><td class="au-src">N25-1/2</td></tr>
+    <tr><td>катапульта игрока в походе</td><td><span class="sc v1">0/4</span></td><td class="au-src">W5F2-B6</td></tr>
+    <tr><td>крепость у <code>design_ladder</code> за 90 дней</td><td><span class="sc v1">1/4</span></td><td class="au-src">W4B5</td></tr>
+    <tr><td>машины дают выигрыш (P10)</td><td><span class="sc v2">35 vs 34</span> потерь</td><td class="au-src">W5F2-B5</td></tr>
+    <tr><td><code>conquer_orcs</code> у <code>design</code> на 1024/2048</td><td><span class="sc v1">0/4</span></td><td class="au-src">B5, W5F2-R2</td></tr>
+  </tbody>
+</table>
+<div class="callout bad"><b>Главный глагол поздней игры не работает</b>Город развит ровно тогда, когда война становится невыигрышной: после ~20-го дня лагеря боевые, после ~40-го — твердыни, поход стоит 7–12 жителей. Между ~20-м и ~45-м днём у воюющего игрока нет выигрышной цели. <span class="au-src">R3 П1, сводный диагноз</span></div>
+
+<h3>Что обещано и не сделано (акт 3)</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Обещание</th><th>Где</th><th>Сейчас</th></tr></thead>
+  <tbody>
+    <tr><td>Ворота можно запирать</td><td class="au-src"><code>GDD.md:168</code>, FR-BUILD-07</td><td>команды нет; <code>GateMode.Closed</code> — только режим поиска пути. При этом письмо дозорного велит «запирать ворота» (<code>strings.csv:958</code>)</td></tr>
+    <tr><td>Огонь, осадная башня, ров, ловушки</td><td class="au-src">ROADMAP <code>:29, :72</code></td><td>огонь выключен данными (<code>siege.json:25</code>), остального нет</td></tr>
+    <tr><td>Обоз, еда и мораль в походе, засады</td><td class="au-src">ROADMAP <code>:73</code>, FR-WAR-08</td><td><code>PartyRecord.Wagon</code> всегда пуст, еда — таймер ухода</td></tr>
+    <tr><td>Встреча армий на карте мира</td><td class="au-src">ROADMAP <code>:78</code></td><td><code>BattleKind.Field</code> зарезервирован, не открывается</td></tr>
+    <tr><td>Злые основывают новые лагеря</td><td class="au-src">ROADMAP <code>:58</code>, FR-FAC-02</td><td>нет</td></tr>
+    <tr><td>«Мир живёт без игрока: фракции растут, торгуют, воюют»</td><td class="au-src"><code>GDD.md:17</code></td><td>растут до 40-го дня, не торгуют и не воюют между собой</td></tr>
+    <tr><td>Крепость открывает элитные войска и Великие постройки</td><td class="au-src"><code>GDD.md:156</code></td><td>ратуша III не открывает ни одного нового здания</td></tr>
+    <tr><td>Договоры, перемирие, требование дани</td><td class="au-src">ROADMAP <code>:60</code>, <code>GDD.md:379</code></td><td>нет; с орками нет ни торговли, ни договоров</td></tr>
+    <tr><td>Воевода и вторая армия</td><td class="au-src"><code>06_plan.md:370</code></td><td>один поход за раз</td></tr>
+  </tbody>
+</table></div>
+
+<!-- 6. УПРАВЛЕНИЕ -->
+<h2 id="ui">Управление и интерфейс</h2>
+<p>Весь UI v2 (волны 1–8 от 28.11) не закоммичен и владельцем в игре не проверен. Город в покое стал заметно чище; бой, плотные окна на 1280×720 и толпы плашек остались слабым местом. <span class="au-src">R4, введение и §4</span></p>
+
+<div class="au-big">
+  <div><div class="au-num">44 / 25 / 5</div><span>физических клавиш: город / бой / карта</span></div>
+  <div><div class="au-num">55–60</div><span>поверхностей интерфейса (окон, панелей, карточек)</span></div>
+  <div><div class="au-num">9</div><span>значений ПКМ при выбранных бойцах</span></div>
+  <div><div class="au-num">5</div><span>путей нанять бойца</span></div>
+  <div><div class="au-num">9</div><span>входов в «Назначения»</span></div>
+  <div><div class="au-num">25 → 37</div><span>целей нажатия на экране в покое и при набеге</span></div>
+  <div><div class="au-num">10</div><span>обработчиков Esc в коде</span></div>
+  <div><div class="au-num">131</div><span>строка-причина «почему нельзя»</span></div>
+</div>
+<p class="au-src"><code>data/ui/keys.json</code>; <code>CommandMode.HintAt</code>; R4 §1.2–1.6, §3.1. Клавиши с двумя смыслами: Esc ×3, H (держать / летопись), R (отпустить / повернуть), T (на стену / склад). Единственный список клавиш — тултип «?», неполный и устаревший; вкладка «Управление» в настройках содержит один тумблер.</p>
+
+<div class="grid2">
+  <div class="card ux">
+    <h4>Одна функция — много входов</h4>
+    <ul class="small">
+      <li><b>Найм</b>: «Назначения → Армия», «Найм в казарму», карточка казармы, «Набрать отряд J», вкладка «Войско».</li>
+      <li><b>Работа жителей</b>: «хочу N», 3 пресета, «+/−», «Сменить J», перетаскивание, список в таблице «Люди».</li>
+      <li><b>Ополчение</b>: баннер набега, полоса боя, степпер «в поход», указ «Военное положение».</li>
+      <li><b>Тревога</b>: «Колокол» всегда в HUD, «Тревога» в групповой панели, и поднимается сама.</li>
+      <li><b>Склад</b>: K, T, док, клик по слоту, ссылка в карточке, кнопка в карточке.</li>
+      <li><b>Новости</b>: тосты, глашатай, письма, «Вести» и «Письма» (ведут в одно место), лента «Вождя».</li>
+    </ul>
+    <p class="au-src">R4 §1.6</p>
+  </div>
+  <div class="card ux">
+    <h4>Два управления в одном</h4>
+    <p class="small">Герой — аватар (WASD, ЛКМ/ПКМ по земле), армия — «выбрал и ткнул». ЛКМ по земле то ведёт героя, то только снимает выбор. Когда герой в укрытии, WASD перестают работать. Пока открыта любая вкладка «Мир и войско», мир не принимает ввод, а время идёт.</p>
+    <p class="small">Отбить набег можно без единого приказа (тревога ставит бойцов на посты сама), но об этом говорит только разовая подсказка первого боя. «Доверить командиру» в интерфейсе нет.</p>
+    <p class="au-src">R4 П3, П9; <code>PlayerInput.cs:222-247</code>; <code>AlarmRules.cs:29-35</code></p>
+  </div>
+</div>
+
+<details class="au-d">
+  <summary>Проблемы управления П1–П23 (сжато)</summary>
+  <div class="scroll"><table class="matrix">
+    <thead><tr><th>#</th><th>Проблема</th><th>Сер.</th></tr></thead>
+    <tbody>
+      <tr><td>П1</td><td style="text-align:left">44 клавиши, 4 перегружены, ПКМ — 9 значений</td><td><span class="sc v1">5</span></td></tr>
+      <tr><td>П2</td><td style="text-align:left">Одна функция — 4–9 входов (найм, назначения, склад, ополчение)</td><td><span class="sc v1">5</span></td></tr>
+      <tr><td>П3</td><td style="text-align:left">Герой-аватар и армия на тех же кнопках</td><td><span class="sc v2">4</span></td></tr>
+      <tr><td>П4</td><td style="text-align:left">Список клавиш спрятан и устарел; перепривязки нет</td><td><span class="sc v2">4</span></td></tr>
+      <tr><td>П5</td><td style="text-align:left">Бой: 6–7 приказов × 4 канала; нет делегирования и ×4</td><td><span class="sc v2">4</span></td></tr>
+      <tr><td>П6</td><td style="text-align:left">Боевой HUD и диалоги не переведены в v2</td><td><span class="sc v2">4</span></td></tr>
+      <tr><td>П7</td><td style="text-align:left">Тревожные вести с зелёной галочкой</td><td><span class="sc v2">4</span></td></tr>
+      <tr><td>П8</td><td style="text-align:left">Хабы закрывают 65–95 % экрана 1280×720, время идёт</td><td><span class="sc v3">3</span></td></tr>
+      <tr><td>П9</td><td style="text-align:left">Вкладки «Войско»/«Посольства» блокируют ввод мира</td><td><span class="sc v3">3</span></td></tr>
+      <tr><td>П10</td><td style="text-align:left">Над зданиями нет значков состояния</td><td><span class="sc v3">3</span></td></tr>
+      <tr><td>П11</td><td style="text-align:left">Плашки жителей сливаются в толпе</td><td><span class="sc v3">3</span></td></tr>
+      <tr><td>П12</td><td style="text-align:left">Длинные тосты об отрядах обрезаются</td><td><span class="sc v3">3</span></td></tr>
+      <tr><td>П13</td><td style="text-align:left">Спецификация и код расходятся в клавишах (Q/Z, J/P)</td><td><span class="sc v3">3</span></td></tr>
+      <tr><td>П14</td><td style="text-align:left">Карта мира: ромб в чёрном поле, «В пути» прячет мир</td><td><span class="sc v3">3</span></td></tr>
+      <tr><td>П15</td><td style="text-align:left">Стена с воротами ≈ 12 действий</td><td><span class="sc v3">3</span></td></tr>
+      <tr><td>П16</td><td style="text-align:left">Досье и «Вождь» — стены текста; «Выступить» золотом при «безнадёжно»</td><td><span class="sc v3">3</span></td></tr>
+      <tr><td>П17</td><td style="text-align:left">Свой караван не отправить</td><td><span class="sc v4">2</span></td></tr>
+      <tr><td>П18</td><td style="text-align:left">«Колокол» всегда на экране при автоматической тревоге</td><td><span class="sc v4">2</span></td></tr>
+      <tr><td>П19</td><td style="text-align:left">Зелёные «✓» там, где проблема</td><td><span class="sc v4">2</span></td></tr>
+      <tr><td>П20</td><td style="text-align:left">«Улучшить» не помещается в карточку на 1280</td><td><span class="sc v4">2</span></td></tr>
+      <tr><td>П21</td><td style="text-align:left">Снять конкретного работника нельзя</td><td><span class="sc v4">2</span></td></tr>
+      <tr><td>П22</td><td style="text-align:left">Письма не переживают загрузку; F5/F9 открывают окна</td><td><span class="sc v4">2</span></td></tr>
+      <tr><td>П23</td><td style="text-align:left">Английские надписи на спрайтах (SITE)</td><td><span class="sc v5">1</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="au-src">R4 §5.1. Серьёзность: 5 — мешает почти каждому игроку, 1 — косметика.</p>
+</details>
+
+<!-- 7. КРАСОЧНОСТЬ -->
+<h2 id="vis">Красочность</h2>
+<div class="grid3">
+  <div class="card vis">
+    <h4>Пайплайн</h4>
+    <p class="small">Весь арт рисует код: <code>tools/ArtGen</code>, 35 файлов, ≈ 15 800 строк. Атласы: 1 690 клеток, 4 095 кадров. Изометрия 2:1, тайл 32×16, кукла 32×32, фигура ≈ 20 px. Звук — 118 OGG собственного синтеза, 78 звуков, 92 события. Музыки нет: в <code>music.json</code> у всех пяти настроений <code>tracks: []</code>.</p>
+    <p class="au-src">R5 §1.1, §1.4</p>
+  </div>
+  <div class="card vis">
+    <h4>Что хорошо</h4>
+    <p class="small">Здания на зуме 4: фахверк, черепица, трубы с дымом, светящийся горн. Свет окон, тени облаков, ветер на кронах, 900 частиц, животные, паника и радость жителей, письма на пергаменте. Карточка здания UI v2 со сценами — самое «дорогое» место.</p>
+    <p class="au-src">R5 §2.1; <code>after_close0_z4.png</code></p>
+  </div>
+  <div class="card vis">
+    <h4>Что видно на снимках плохо</h4>
+    <p class="small">Город шахматкой тёмных отпечатков без улиц; толпа кашей на зуме 2; замок и каменная башня — серые кубы; зима — серый фильтр; бой — 6–8 фигур в пустом поле; итог боя — текстовое окно; сцена «Орда из тумана» не показывает орду.</p>
+    <p class="au-src">R5 §2–3; <code>b22_04_fight.png</code>, <code>cinema_04_horde.jpg</code></p>
+  </div>
+</div>
+
+<div class="grid2">
+  <div>
+    <h3>Главные дыры</h3>
+    <table>
+      <thead><tr><th>Дыра</th><th>Сер.</th><th>Цена</th></tr></thead>
+      <tbody>
+        <tr><td>Бои мелкие: 2–8 врагов, 4–12 своих</td><td><span class="sc v1">5</span></td><td>L</td></tr>
+        <tr><td>Поход невидим: экран «В пути», карта-ромб</td><td><span class="sc v2">4</span></td><td>M–L</td></tr>
+        <tr><td>Музыки нет</td><td><span class="sc v2">4</span></td><td>S при CC0</td></tr>
+        <tr><td>Бой без следов, тела гаснут за 8 с</td><td><span class="sc v2">4</span></td><td>M</td></tr>
+        <tr><td>Город — коробка: ни улиц, ни площади, ни садов</td><td><span class="sc v2">4</span></td><td>M–L</td></tr>
+        <tr><td>Эпохи не меняют облик; камень — кубы</td><td><span class="sc v3">3</span></td><td>M</td></tr>
+        <tr><td>Английские слова в арте: <code>SITE</code>, <code>CHEST</code>, <code>RUINS</code>…</td><td><span class="sc v3">3</span></td><td>S</td></tr>
+        <tr><td>Удар не читается: эффекты 2–6 px на фигуре 20 px</td><td><span class="sc v3">3</span></td><td>S–M</td></tr>
+        <tr><td>Стороны путаются: часть орков с синей обводкой</td><td><span class="sc v3">3</span></td><td>S–M</td></tr>
+        <tr><td>Звук синтетический, ни разу не прослушан человеком</td><td><span class="sc v3">3</span></td><td>M</td></tr>
+      </tbody>
+    </table>
+    <p class="au-src">R5 §4, П1–П17</p>
+  </div>
+  <div>
+    <h3>Быстрые победы (без правок Core)</h3>
+    <table>
+      <thead><tr><th>Что</th><th>Цена</th></tr></thead>
+      <tbody>
+        <tr><td>Б1 убрать английские подписи из клеток мест</td><td>S</td></tr>
+        <tr><td>Б2 временная CC0-музыка данными (после «да» по AG1)</td><td>S</td></tr>
+        <tr><td>Б3 тряска камеры от камня, обрушения, ворот</td><td>S</td></tr>
+        <tr><td>Б4 огонь и дым на разорённых хижинах</td><td>S</td></tr>
+        <tr><td>Б5 надписи над местом: «Ворота пали», «Пролом»</td><td>S</td></tr>
+        <tr><td>Б8 пресет <code>heroic_bright</code>, зима мягче</td><td>S</td></tr>
+        <tr><td>Б10 камера сцен «Орда» и «Новая эпоха» ближе</td><td>S</td></tr>
+        <tr><td>Б12 знамя над отрядом и колонной (<code>war_banner</code> уже есть)</td><td>S–M</td></tr>
+        <tr><td>Б11 цвет одежды по отряду через существующую перекраску</td><td>M</td></tr>
+        <tr><td>Б13 траектория и круг разброса катапульты</td><td>M</td></tr>
+        <tr><td>Б14 снять снимки UI v2 из движка в <code>docs/</code></td><td>S</td></tr>
+      </tbody>
+    </table>
+    <p class="au-src">R5 §5</p>
+  </div>
+</div>
+<div class="callout"><b>Прототип D против игры</b>У игры богаче рисунок мира, у прототипа <code>docs/combat-redesign</code> — постановка боя: 160–234 бойца, цвет у каждого полка, следы крови и гари, числа урона, тряска, полоса этапов осады. Фигуры там такие же маленькие. Зрелищность даёт масштаб и подсказки, а не качество рисунка. <span class="au-src">R5 §3.3</span></div>
+
+<!-- 8. АУДИТ СИСТЕМ -->
+<h2 id="systems">Аудит 97 систем против концепции</h2>
+<p>R6 прошёл каждую систему Core и Game и дал вердикт по отношению к трём актам. Вердикт — оценка соответствия концепции, а не качества кода.</p>
+
+<div class="au-big">
+  <div><div class="au-num" style="color:#8fbdf3">50</div><span>Оставить</span></div>
+  <div><div class="au-num" style="color:#e8b44a">21</div><span>Упростить</span></div>
+  <div><div class="au-num" style="color:#f29a6b">15</div><span>Переосмыслить</span></div>
+  <div><div class="au-num" style="color:#4fd1b4">5</div><span>Расширить / доделать</span></div>
+  <div><div class="au-num" style="color:#f07fae">6</div><span>Вырезать / отложить</span></div>
+  <div><div class="au-num" style="color:#ff9c94">15</div><span>с пометкой [нагрузка]</span></div>
+  <div><div class="au-num" style="color:#b690e6">5</div><span>с пометкой [тормоз]</span></div>
+</div>
+
+<div class="au-chart" role="img" aria-label="Вердикты 97 систем по основному акту">
+  <div class="au-legend">
+    <span><i style="background:#338ced"></i>Оставить</span>
+    <span><i style="background:#e76624"></i>Переосмыслить</span>
+    <span><i style="background:#00a888"></i>Расширить</span>
+    <span><i style="background:#d28e05"></i>Упростить</span>
+    <span><i style="background:#e24d8b"></i>Вырезать</span>
+  </div>
+  <svg viewBox="0 0 1000 200" xmlns="http://www.w3.org/2000/svg">
+    <!-- 1 система = 22 px, старт x=150 -->
+    <g font-size="12" fill="#e9e5d9" text-anchor="end">
+      <text x="140" y="30">Акт 1 (31)</text><text x="140" y="72">Акт 2 (27)</text><text x="140" y="114">Акт 3 (14)</text><text x="140" y="156">Общее (25)</text>
+    </g>
+    <!-- Акт 1: О14 П2 Р1 У13 В1 -->
+    <g>
+      <rect x="150" y="16" width="306" height="22" rx="3" fill="#338ced"><title>Акт 1 · Оставить: 14</title></rect>
+      <rect x="458" y="16" width="42" height="22" fill="#e76624"><title>Акт 1 · Переосмыслить: 2 (дороги, эпохи и ратуша)</title></rect>
+      <rect x="502" y="16" width="20" height="22" fill="#00a888"><title>Акт 1 · Расширить: 1 (приход странников)</title></rect>
+      <rect x="524" y="16" width="284" height="22" fill="#d28e05"><title>Акт 1 · Упростить: 13</title></rect>
+      <rect x="810" y="16" width="20" height="22" rx="3" fill="#e24d8b"><title>Акт 1 · Вырезать: 1 (часовня и роскошь)</title></rect>
+    </g>
+    <!-- Акт 2: О13 П6 Р1 У5 В2 -->
+    <g>
+      <rect x="150" y="58" width="284" height="22" rx="3" fill="#338ced"><title>Акт 2 · Оставить: 13</title></rect>
+      <rect x="436" y="58" width="130" height="22" fill="#e76624"><title>Акт 2 · Переосмыслить: 6 (рост лагерей, ответ на набег, следопыты, казарма, отряды, приказы)</title></rect>
+      <rect x="568" y="58" width="20" height="22" fill="#00a888"><title>Акт 2 · Расширить: 1 (показ боя)</title></rect>
+      <rect x="590" y="58" width="108" height="22" fill="#d28e05"><title>Акт 2 · Упростить: 5</title></rect>
+      <rect x="700" y="58" width="42" height="22" rx="3" fill="#e24d8b"><title>Акт 2 · Вырезать: 2 (помощь союзника, стрелы из досок)</title></rect>
+    </g>
+    <!-- Акт 3: О3 П3 Р3 У2 В3 -->
+    <g>
+      <rect x="150" y="100" width="64" height="22" rx="3" fill="#338ced"><title>Акт 3 · Оставить: 3</title></rect>
+      <rect x="216" y="100" width="64" height="22" fill="#e76624"><title>Акт 3 · Переосмыслить: 3 (чертёж катапульты, машины, занятость клеток)</title></rect>
+      <rect x="282" y="100" width="64" height="22" fill="#00a888"><title>Акт 3 · Расширить: 3 (Орда, поход, строй)</title></rect>
+      <rect x="348" y="100" width="42" height="22" fill="#d28e05"><title>Акт 3 · Упростить: 2</title></rect>
+      <rect x="392" y="100" width="64" height="22" rx="3" fill="#e24d8b"><title>Акт 3 · Вырезать: 3 (грамоты, разорение хижин, конница)</title></rect>
+    </g>
+    <!-- Общ: О20 П4 У1 -->
+    <g>
+      <rect x="150" y="142" width="438" height="22" rx="3" fill="#338ced"><title>Общее · Оставить: 20</title></rect>
+      <rect x="590" y="142" width="86" height="22" fill="#e76624"><title>Общее · Переосмыслить: 4 (слава, цели партии, лента целей, мягкое поражение)</title></rect>
+      <rect x="678" y="142" width="20" height="22" rx="3" fill="#d28e05"><title>Общее · Упростить: 1 (сохранения)</title></rect>
+    </g>
+    <g font-size="11" fill="#9ba5ba">
+      <text x="838" y="31">не оставить: 17 из 31</text>
+      <text x="750" y="73">не оставить: 14 из 27</text>
+      <text x="464" y="115">не оставить: 11 из 14</text>
+      <text x="706" y="157">не оставить: 5 из 25</text>
+    </g>
+    <text x="150" y="190" font-size="11" fill="#727d94">ширина сегмента = число систем; акт — первый указанный в R6 у системы</text>
+  </svg>
+</div>
+<p>Вывод из графика: <b>Акт 3 почти целиком под переделку</b> (11 из 14 систем), <b>Акт 1 — под упрощение</b> (13 «упростить»), а инфраструктура (генерация, симуляция, сохранения, UI, звук) почти вся остаётся. Концепция бьёт не по фундаменту, а по правилам и числам поверх него. <span class="au-src">R6 §2, подсчёт по столбцу «Акт»</span></p>
+
+<h3>Таблица систем, сгруппированная</h3>
+<p class="small muted">97 строк R6 сведены в 40 групп. Номера в скобках — строки таблицы R6 §2. Вердикт показан для каждой строки группы.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Группа (строки R6)</th><th>Акт</th><th>Вердикт</th><th>Суть</th></tr></thead>
+  <tbody>
+    <tr><td>Генерация мира, туман, ядро симуляции (1, 4, 7)</td><td class="au-c">Общ, А2</td><td><span class="au-v k">О ×3</span></td><td>Основа; без тумана нет «разведчик находит». Ночь в календаре — мёртвый код.</td></tr>
+    <tr><td>Ресурсы карты и отрастание (2)</td><td class="au-c">А1</td><td><span class="au-v k">О</span> данные</td><td>Медленная добыча — причина «трудно качать». Владелец сам просил замедлить (OD-B07), концепция просит обратного: менять числа.</td></tr>
+    <tr><td>Дороги из тропинок (3)</td><td class="au-c">А1</td><td><span class="au-v r">П</span></td><td>Решение a6 «игрок дороги не строит» отнимает инструмент облика города.</td></tr>
+    <tr><td>Миникарта, карта мира, камера (5, 6)</td><td class="au-c">Общ</td><td><span class="au-v k">О ×2</span> <span class="au-slow">[тормоз]</span></td><td>Миникарта на зуме 0,5: 1%-low 56–60 fps при цели 60.</td></tr>
+    <tr><td>Поиск пути (8)</td><td class="au-c">Общ</td><td><span class="au-v k">О</span>, для А3 расширить <span class="au-slow">[тормоз]</span></td><td>A* на каждого из 240 бойцов съест бюджет 8 мс; D опирается на поля путей.</td></tr>
+    <tr><td>Стройка, улучшение, перенос, запрет замуровать (9, 10, 14)</td><td class="au-c">А1</td><td><span class="au-v k">О ×3</span> <span class="au-load">[нагрузка] 9</span></td><td>Ядро акта 1 и понятный цикл. Два меню стройки (полка и кольцо) — лишнее.</td></tr>
+    <tr><td>Пределы зданий по эпохам (11)</td><td class="au-c">А1</td><td><span class="au-v s">У</span></td><td>Дома 4/10/24/50, склады 2/3/5/8: в лагере и деревне это и есть «коробка». Мешают малые числа и то, что предел виден поздно.</td></tr>
+    <tr><td>Эпохи и ратуша; слава и уровень вождя (12, 35)</td><td class="au-c">А1, Общ</td><td><span class="au-v r">П ×2</span></td><td>Рост города привязан к военной славе: акт 1 не закончить без актов 2–3.</td></tr>
+    <tr><td>Территория (13)</td><td class="au-c">А1</td><td><span class="au-v k">О</span></td><td>Вопрос MVP №1 «ограничивать ли» не закрыт.</td></tr>
+    <tr><td>Дома, казна и налог (15, 18)</td><td class="au-c">А1</td><td><span class="au-v k">О ×2</span></td><td>Налог в данных 1, а не «2 × уровень» из MVP и GDD.</td></tr>
+    <tr><td>Склады; лимиты «держать N» (16, 17)</td><td class="au-c">А1</td><td><span class="au-v s">У ×2</span> <span class="au-load">[нагрузка] 17</span></td><td>Склад I на 20 стеков, двор и отказы — заплатки. Три параллельные ручки производства плюс «хочу».</td></tr>
+    <tr><td>Мастерские и 4 цепочки, хлеб, еда (20, 21, 23)</td><td class="au-c">А1</td><td><span class="au-v k">О ×3</span></td><td>Объём нормальный, хлебу смысл даёт зима и припасы похода.</td></tr>
+    <tr><td>Рудник и аванпост с конвоем (22)</td><td class="au-c">А1</td><td><span class="au-v s">У</span> <span class="au-load">[нагрузка]</span></td><td>Владелец жаловался трижды; с гарантией жилы у старта аванпост нужен реже.</td></tr>
+    <tr><td>Зима (24)</td><td class="au-c">А1/А2</td><td><span class="au-v k">О</span> <span class="au-load">[нагрузка] порча</span></td><td>Даёт ритм и передышку от набегов; порча мало что даёт.</td></tr>
+    <tr><td>Таверна; часовня и роскошь; грамоты (25, 26, 27)</td><td class="au-c">А1, А3</td><td><span class="au-v s">У</span> <span class="au-v c">В ×2</span></td><td>Эффекты почти невидимы, боты не различают грамоты (P11). Таверна держится на чертеже катапульты, которую не используют.</td></tr>
+    <tr><td>Приход странников (28)</td><td class="au-c">А1</td><td><span class="au-v x">Р</span> <span class="au-slow">[тормоз]</span></td><td>1–2 в сутки и потолок 100 не дают ни развитого города, ни армии D (500 жителей не мерились).</td></tr>
+    <tr><td>Жители, разнорабочие и «хочу», доска задач, пресеты (29–32)</td><td class="au-c">А1, Общ</td><td><span class="au-v k">О ×3</span> <span class="au-v s">У</span> <span class="au-load">[нагрузка] 30</span> <span class="au-slow">[тормоз] 31</span></td><td>«Хочу» лесорубов 0 по умолчанию; четыре входа в одно действие. В походе тик скачет до 190–370 мс, 71 мс из них — работы.</td></tr>
+    <tr><td>Специалисты (33)</td><td class="au-c">А1</td><td><span class="au-v s">У</span> <span class="au-load">[нагрузка]</span></td><td>Три источника и разные цены на одного кузнеца.</td></tr>
+    <tr><td>Герой, таланты, вещи и ковка, указы (34, 36, 37, 38)</td><td class="au-c">А1, Общ</td><td><span class="au-v s">У ×3</span> <span class="au-v k">О</span> <span class="au-load">[нагрузка] 37</span></td><td>Герой без дела в 41–53 % решений; RPG-слой ковки мало связан с актами; откаты указов — лишняя арифметика.</td></tr>
+    <tr><td>Цели партии и мягкое поражение (39, 63)</td><td class="au-c">Общ</td><td><span class="au-v r">П ×2</span></td><td>Три цели против одной дуги; −50 % города за неотбитую Орду жёстко для «затягивает».</td></tr>
+    <tr><td>Лента целей (40)</td><td class="au-c">Общ</td><td><span class="au-v r">П</span></td><td>С 4-го дня ведёт в войну; разрывы между целями 14–30 дней.</td></tr>
+    <tr><td>Переход по карте мира (41)</td><td class="au-c">А2/А3</td><td><span class="au-v k">О</span></td><td>Спутников 12, потолок похода 64: числа не сходятся.</td></tr>
+    <tr><td>Сундуки и руины; места силы (42, 43)</td><td class="au-c">А1</td><td><span class="au-v k">О</span> <span class="au-v s">У</span> <span class="au-load">[нагрузка] 43</span></td><td>Места силы — третий источник угроз параллельно набегам и Орде при малом доходе.</td></tr>
+    <tr><td>Фракции, отношения, поселения ИИ (45, 46, 47)</td><td class="au-c">Общ, А2/А3</td><td><span class="au-v k">О ×3</span></td><td>Работают; 6 шаблонов поселений малы для масштабных осад.</td></tr>
+    <tr><td>Рост лагерей и технологии; чертёж катапульты (48, 44)</td><td class="au-c">А2/А3, А3</td><td><span class="au-v r">П ×2</span></td><td>Боевой лагерь к ~20-му дню приносит машины в акт 2; катапульту игрока ни один бот не довёз до похода.</td></tr>
+    <tr><td>Торговля, заказы, «друг» и «союз», пленные (49–52)</td><td class="au-c">А1, А2</td><td><span class="au-v s">У ×3</span> <span class="au-v c">В</span> <span class="au-load">[нагрузка] 49, 52</span></td><td>532 строки ради 4 ополченцев раз в 24 дня; пленные — решение после каждого набега ради отношений, которые не меняют число набегов.</td></tr>
+    <tr><td>Решение, состав, предупреждение, тактика, тревога, ополчение (53–57, 61)</td><td class="au-c">А2</td><td><span class="au-v k">О ×5</span> <span class="au-v s">У</span></td><td>Набег уже понятен и «сначала малый»; старт привязан к дню, а не к развитию города; машины приходят рано.</td></tr>
+    <tr><td>Ответ на набег; следопыты; разведданные (58, 59, 60)</td><td class="au-c">А2</td><td><span class="au-v r">П ×2</span> <span class="au-v k">О</span></td><td>Прямо противоречат акту 2; <code>LastRaidRecord</code> и <code>IntelRecord</code> — готовая основа следа.</td></tr>
+    <tr><td>Великая Орда (62)</td><td class="au-c">А3</td><td><span class="au-v x">Р</span></td><td>Единственное масштабное нападение — 14–15 бойцов.</td></tr>
+    <tr><td>Стены, пролом, лестницы, таран и котёл (64–67)</td><td class="au-c">А2/А3, А3</td><td><span class="au-v k">О ×4</span></td><td>Ядро обороны и осады.</td></tr>
+    <tr><td>Осадные машины; командир штурма ИИ (68, 69)</td><td class="au-c">А3, А2/А3</td><td><span class="au-v r">П</span> <span class="au-v k">О</span></td><td>«Непонятно, как работают осадные орудия»; командир штурма — лучшая часть ИИ.</td></tr>
+    <tr><td>Поход; режимы цели; подчинение; разорение хижин (70–73)</td><td class="au-c">А3</td><td><span class="au-v x">Р</span> <span class="au-v s">У ×2</span> <span class="au-v c">В</span> <span class="au-load">[нагрузка] 72</span></td><td>Каркас «пойти армией» есть, обоза нет; три режима плюс дань — выбор, которого концепция не просит.</td></tr>
+    <tr><td>Казарма и найм; тренировка; конница; жалованье и ропот (74, 75, 76, 19)</td><td class="au-c">А2/А3</td><td><span class="au-v r">П</span> <span class="au-v s">У ×2</span> <span class="au-v c">В</span> <span class="au-load">[нагрузка] 19</span></td><td>До 54 мест; «солдат навсегда» — вывод ИИ без подтверждения; у всадника нет арта; вторая мораль поверх боевой.</td></tr>
+    <tr><td>Боевая модель; стрелы из досок; занятость клеток (77, 78, 79)</td><td class="au-c">А2/А3</td><td><span class="au-v k">О</span> <span class="au-v c">В</span> <span class="au-v r">П</span> <span class="au-load">[нагрузка] 78</span></td><td>Ядро откалибровано; вор уносит доски — лучники без стрел; давка у ворот при сотне бойцов.</td></tr>
+    <tr><td>Отряды и мораль; приказы; строй и знамя (80, 81, 82)</td><td class="au-c">А2/А3</td><td><span class="au-v r">П ×2</span> <span class="au-v x">Р</span></td><td>Главная жалоба «топорно»; отряд 8 вместо полка; нет протяжки строя. Самый высокий риск: v25 → v26.</td></tr>
+    <tr><td>Режим боя; автобой (83, 84)</td><td class="au-c">А2/А3</td><td><span class="au-v s">У</span> <span class="au-v k">О</span> <span class="au-load">[нагрузка] 83</span></td><td>Полный режим с закрытием города на каждый набег в 4 орка; автобой есть в Core, нет в интерфейсе.</td></tr>
+    <tr><td>Показ боя; атмосфера; живой мир; звук; кино (85–89)</td><td class="au-c">Общ, А2/А3</td><td><span class="au-v x">Р</span> <span class="au-v k">О ×4</span> <span class="au-load">[нагрузка] 89</span></td><td>«Красиво» — прямое требование; растёт лавина писем (волна 6 добавила 14 видов).</td></tr>
+    <tr><td>UI v2; процедурный арт (90, 91)</td><td class="au-c">Общ</td><td><span class="au-v k">О ×2</span></td><td>Стиль выбран владельцем; нет арта всадника, заглушка SITE.</td></tr>
+    <tr><td>Сохранения; реплеи; контент и схемы (92, 93, 94)</td><td class="au-c">Общ</td><td><span class="au-v s">У</span> <span class="au-v k">О ×2</span></td><td>24 миграции при нуле игроков; 22 красных <code>Replay.*</code> от незакоммиченных правок.</td></tr>
+    <tr><td>Боты и аудит; смоуки и снимки; консоль (95, 96, 97)</td><td class="au-c">Общ</td><td><span class="au-v k">О ×3</span> <span class="au-slow">[тормоз] 95</span></td><td>Полный Simulation идёт 45 мин; пороги привязаны к нынешней «лестнице» и сломаются.</td></tr>
+  </tbody>
+</table></div>
+<p class="au-src">R6 §2; вердикты: <span class="au-v k">О</span> оставить, <span class="au-v s">У</span> упростить, <span class="au-v r">П</span> переосмыслить, <span class="au-v x">Р</span> расширить, <span class="au-v c">В</span> вырезать или отложить.</p>
+
+<div class="grid2">
+  <div class="card cut">
+    <h4>15 систем с пометкой [нагрузка]</h4>
+    <p class="small muted">Усложняют игру без пользы для концепции или требуют лишних решений.</p>
+    <ol class="small">
+      <li>9 — два меню стройки (полка и кольцо)</li>
+      <li>17 — четыре ручки производства</li>
+      <li>19 — вторая мораль (жалованье и ропот)</li>
+      <li>22 — конвой аванпоста</li>
+      <li>24 — порча еды зимой</li>
+      <li>30 — четыре входа в назначение</li>
+      <li>33 — три источника специалистов</li>
+      <li>37 — ковка вещей</li>
+      <li>43 — места силы как третий источник угроз</li>
+      <li>49 — сложный рынок</li>
+      <li>52 — решение о пленных после каждого набега</li>
+      <li>72 — содержание дани</li>
+      <li>78 — стрелы из досок</li>
+      <li>83 — полный режим боя на малый набег</li>
+      <li>89 — лавина писем и моментов</li>
+    </ol>
+  </div>
+  <div class="card" style="border-top:3px solid var(--vis)">
+    <h4>5 систем с пометкой [тормоз]</h4>
+    <p class="small muted">Производительность игры или разработки.</p>
+    <ol class="small">
+      <li>5 — миникарта на зуме 0,5: 56–60 fps при цели 60</li>
+      <li>8 — A* на каждого бойца не выдержит сотни (бюджет тика 8 мс)</li>
+      <li>28 — 500 жителей ни разу не мерились</li>
+      <li>31 — тик похода 190–370 мс, из них 71 мс — система работ (NB-4, не профилировано)</li>
+      <li>95 — полный прогон Simulation 45 минут</li>
+    </ol>
+    <p class="small">Без пометки, но со слабой отдачей: строки 25–27, 38, 50, 51, 71, 73, 75, 76. В Core около 70 игровых команд, и каждая подсистема тянет хвостовой блок сохранения, тесты и строки локали. <span class="au-src">R6 §0 п. 5, §7</span></p>
+  </div>
+</div>
+
+<div class="callout warn"><b>Цена переделки боя по D</b>Затронуты Combat 8,6 тыс. + Siege 5,5 тыс. + Battle 2,6 тыс. + поход 3,3 тыс. строк Core, около 15 тыс. строк тестов War и Battle, около 10 тыс. строк Game (CommandMode, CombatLayer, Ui/Battle), формат сохранения v26 с миграцией, переснятие всех эталонов и пороги бот-аудита. <span class="au-src">R6 §0 п. 6</span></div>
+
+<!-- 9. ДОКУМЕНТЫ -->
+<h2 id="docs">Устаревшие документы, решения, мёртвый груз</h2>
+
+<h3>Устаревшие места в документах: самое важное</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Файл и место</th><th>Что написано</th><th>Как на самом деле</th></tr></thead>
+  <tbody>
+    <tr><td><code>CLAUDE.md</code>, «Источники истины»</td><td>MVP.md и ROADMAP — источники истины</td><td>после утверждения концепции нужен новый источник</td></tr>
+    <tr><td><code>MVP.md:7, 27</code></td><td>финал MVP — свой набег на лагерь</td><td>в коде цепочка до Орды и твердыни (P-218); концепция: финал — большая война</td></tr>
+    <tr><td><code>MVP.md:29, 31</code></td><td>«Уже сделано M0, M1, M1.1», «первое дело — починить CI»</td><td>сделаны M2–M5, итерация 2, UI v2</td></tr>
+    <tr><td><code>MVP.md:72-90</code></td><td>таблица зданий с дубильней и ткацкой</td><td>24 строимых здания, другие; нет хижины следопытов, конюшни, таверны…</td></tr>
+    <tr><td><code>MVP.md:136-147</code>; <code>GDD.md:131-145</code></td><td>шесть цепочек, шерсть, уголь</td><td>4 цепочки, угля нет</td></tr>
+    <tr><td><code>MVP.md:149</code>; <code>GDD.md:255</code>; <code>requirements-index.md:91</code></td><td>налог 2 × уровень центра</td><td>1 за жителя (<code>economy.json</code>)</td></tr>
+    <tr><td><code>MVP.md:94, 299</code></td><td>строителей нет, стройка ≈ 10 с</td><td>разнорабочие помогают до 3 на площадку, стройка 10–30 с</td></tr>
+    <tr><td><code>MVP.md:159, 164</code></td><td>пень отрастает 10/30 дней; ягоды отрастают</td><td>саженец от лесоруба, дерево через 3 дня; ягоды не отрастают</td></tr>
+    <tr><td><code>MVP.md:211-213</code></td><td>черновик «злости» как предложение</td><td>модель V1-C, первый набег с 14-го дня, слух за 48 ч</td></tr>
+    <tr><td><code>MVP.md:248-252</code></td><td>три режима, окна «Жители, Склад, Фракции, Торговля»</td><td>5 хабов, «Назначения», кольца</td></tr>
+    <tr><td><code>MVP.md:294-310</code></td><td>13 «нерешённых» вопросов</td><td>большая часть решена; открыты №1 и №11</td></tr>
+    <tr><td><code>ROADMAP-v1-v2.md:17, 25, 72</code></td><td>осадные машины и их мастерская — v1</td><td>в MVP (итерация 2)</td></tr>
+    <tr><td><code>ROADMAP-v1-v2.md:30, 46, 47</code></td><td>аванпосты v2, указы v2, ночь в MVP</td><td>аванпост и 4 указа есть, ночи нет (P-40)</td></tr>
+    <tr><td><code>GDD.md:15-19</code></td><td>«первые 30–60 минут почти выживание», «набег как кульминация»</td><td>против концепции «легко управляемо» и «кульминация — война акта 3»</td></tr>
+    <tr><td><code>GDD.md:364-398</code>; <code>requirements-index.md:129-141</code></td><td>машины v1, отряд до 12, режим «Командование», FR-WAR-07/08 не сделаны</td><td>машины есть, отряд 8, режим боя по событию, разведка и припасы есть</td></tr>
+    <tr><td><code>requirements-index.md:36, 115-118, 235</code></td><td>FR-HERO-05 и FR-MOB-01…04 «не сделаны»</td><td>таланты, вещи и места силы сделаны в волнах 4–5</td></tr>
+    <tr><td><code>docs/adr/README.md:5-40</code></td><td>нет ADR 0030, 0032, 0033, 0036; почти все «предложено»</td><td>0030, 0032, 0033 есть; файла 0036 нет, а PROGRESS на него ссылается</td></tr>
+    <tr><td><code>iteration2/00_status.md</code> (весь)</td><td>срез 05.11: <code>wallDurability false</code>, катапульты нет, «около 12 лагерей на 2048»</td><td><code>wallDurability</code> true, катапульта есть, лагерей 3</td></tr>
+    <tr><td><code>open-questions.md</code> (680 строк)</td><td>блоки A–AW, многие «открыты»</td><td>многие решены кодом; AN1 «ополчение не ходит в поход» неверно (до 50 % жителей ходит)</td></tr>
+    <tr><td><code>strings.csv:1078, 300, 1149</code></td><td>«B → Центр», «Жители (J)», «пятая часть» фермеров</td><td>вкладка «Прочее», клавиша P, в данных 1 на 4 (а в комментарии <code>Wants.cs:28</code> — 1 на 6)</td></tr>
+  </tbody>
+</table></div>
+<p class="au-src">R6 §3; R1 §1.6; R3 П14; R4 П13.</p>
+
+<h3>17 решений [решено], которые стоит пересмотреть</h3>
+<details class="au-d" open>
+  <summary>Таблица: цитата, где записано и почему пересмотреть</summary>
+  <div class="scroll"><table>
+    <thead><tr><th>№</th><th>Где</th><th>Цитата</th><th>Почему пересмотреть</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class="au-src"><code>MVP.md:24, 219</code>; FR-HERO-12</td><td>«В осаде герой укрывается, игрок командует жителями мышью»</td><td>герой без дела 41–53 % решений; в D вождь на командном пункте</td></tr>
+      <tr><td>2</td><td class="au-src"><code>MVP.md:206</code> (OD-E01)</td><td>«у боя свой режим … стройка, ремёсла и торговля закрыты до итога»</td><td>полный режим на каждый малый набег ломает «просто»</td></tr>
+      <tr><td>3</td><td class="au-src"><code>MVP.md:221</code></td><td>«таран и мантелет с уровня 2, катапульта с уровня 3»</td><td>уровень 2 наступает к ~20-му дню: машины попадают в акт 2</td></tr>
+      <tr><td>4</td><td class="au-src"><code>MVP.md:227, 239</code></td><td>«Потолок похода — 24 / 40 / 64»; «отряд до 8 бойцов»</td><td>«собрать армию» акта 3; в D полк 24 и армия 48/120/240</td></tr>
+      <tr><td>5</td><td class="au-src"><code>MVP.md:236</code> (P-78…80)</td><td>«солдат не распускают, профессию солдату не сменить»</td><td>вывод ИИ без подтверждения владельца; при сотнях тяжело</td></tr>
+      <tr><td>6</td><td class="au-src"><code>MVP.md:229</code> (ADR 0030)</td><td>«Режимы: грабёж, уничтожение и подчинение»</td><td>лишние решения; сценарий подчинения красный</td></tr>
+      <tr><td>7</td><td class="au-src"><code>MVP.md:21, 210</code></td><td>«если с расой дружишь, набегов нет»</td><td>акт 2 обязателен; дружба с орками может отменить весь акт</td></tr>
+      <tr><td>8</td><td class="au-src"><code>MVP.md:226</code> (e3)</td><td>«герой идёт сам или отправляет жителя-разведчика»</td><td>оставить, но поменять смысл: разведчик ищет источник по следу</td></tr>
+      <tr><td>9</td><td class="au-src"><code>MVP.md:53</code> (a6)</td><td>«Дороги … не строятся игроком, а появляются сами»</td><td>нет инструмента облика города</td></tr>
+      <tr><td>10</td><td class="au-src"><code>MVP.md:124</code> (P-39)</td><td>«Носильщиков нет: каждый сам относит продукт на склад»</td><td>со складом на 20 стеков даёт забитый склад и заплатки</td></tr>
+      <tr><td>11</td><td class="au-src"><code>MVP.md:168</code> (P-75)</td><td>«Аванпост ставится на любой разведанной земле»</td><td>конвой — повторяющаяся жалоба, жила и так у старта</td></tr>
+      <tr><td>12</td><td class="au-src"><code>MVP.md:102-105</code> (a4)</td><td>«Лагерь 1–3, Деревня 4–15, Город 16–39, Крепость 40+»</td><td>развитый город и армия D требуют 100/250/500 жителей</td></tr>
+      <tr><td>13</td><td class="au-src"><code>buildings.json</code> town_hall (ADR 0026)</td><td>требование <code>hero_level</code> 2/4/6</td><td>рост города привязан к военной славе</td></tr>
+      <tr><td>14</td><td class="au-src"><code>MVP.md:130, 254</code> (P-40)</td><td>«Ночи нет … механизм сохранён в коде»</td><td>«красочно» и ночные вылазки D; мёртвый код в календаре</td></tr>
+      <tr><td>15</td><td class="au-src"><code>GDD.md:15-19</code> [GDD]</td><td>«Начать одному … первые 30–60 минут — почти выживание»</td><td>концепция: понятно и легко управляемо</td></tr>
+      <tr><td>16</td><td class="au-src">OD-B07 (17.10)</td><td>«дерево и камни слишком быстро добываются» (×0,25)</td><td>концепция просит обратного: не упираться в ресурсы</td></tr>
+      <tr><td>17</td><td class="au-src"><code>MVP.md:213</code></td><td>«Ответный поход после уничтожения лагеря через 3–7 дней»</td><td>оставить; уточнить, что кнопка игрока «Ответный поход» — другое и противоречит акту 2</td></tr>
+    </tbody>
+  </table></div>
+  <p class="au-src">R6 §4. Кроме них, сами ограничения «коробки» — пределы зданий (P-162), предел жителей и слава для ратуши (P-181), ослабленный герой (P-182), «хочу 0» (P-136) — в <code>gdd-change-proposals.md</code> до сих пор «открыто», владелец их явно не принимал (R1 §1.6 п. 3).</p>
+</details>
+
+<h3>Мёртвый груз</h3>
+<details class="au-d">
+  <summary>Что выключено или не используется (15 мест)</summary>
+  <div class="scroll"><table>
+    <thead><tr><th>Что</th><th>Где</th><th>Состояние</th></tr></thead>
+    <tbody>
+      <tr><td>Ночь</td><td class="au-src"><code>Calendar.cs:19-136</code>, <code>time.json</code> nightPermille 0</td><td>всегда «день», ветки живут в 4 местах</td></tr>
+      <tr><td>Огонь</td><td class="au-src"><code>siege.json</code> fire.enabled false; <code>races.json:52</code> fire_arrows</td><td>описан только в данных</td></tr>
+      <tr><td>Профессии <code>hunter</code>, <code>armorer</code></td><td class="au-src"><code>professions.json:9, 16</code></td><td>скрыты, <code>jobTypes: []</code>, но упомянуты в ополчении и цене похода</td></tr>
+      <tr><td>Колодец <code>well</code></td><td class="au-src"><code>buildings.json:1733</code></td><td><code>playerBuildable: false</code>, нигде не ставится</td></tr>
+      <tr><td>Дань игрока оркам</td><td class="au-src"><code>FactionTable.cs:216-245</code></td><td>всегда 0</td></tr>
+      <tr><td>Обоз</td><td class="au-src"><code>PartyRecord.Wagon</code></td><td>всегда <code>None</code></td></tr>
+      <tr><td>Фланг и тыл</td><td class="au-src"><code>combat.json</code> flank/rear 0</td><td>код есть, данные выключают</td></tr>
+      <tr><td>Помощь на поле</td><td class="au-src"><code>labor.json</code> fieldHelp false</td><td>ветка выключена</td></tr>
+      <tr><td>Бой армий в поле</td><td class="au-src"><code>BattleKind.Field</code></td><td>зарезервировано</td></tr>
+      <tr><td>Магия героя</td><td class="au-src"><code>hero.json</code> spellPower, knowledge</td><td>хранится и хэшируется, в правилах не участвует</td></tr>
+      <tr><td>Нулевые ручки</td><td class="au-src"><code>trade.json</code>, <code>raids.json</code></td><td>три параметра = 0, ни на что не влияют</td></tr>
+      <tr><td>Миграции v1 → v24</td><td class="au-src"><code>SaveMigrations.cs</code> 1 870 строк, 25 эталонов</td><td>игроков нет, груз до релиза</td></tr>
+      <tr><td>Часовня и «роскошь», грамоты</td><td class="au-src"><code>Luxury.cs</code>, <code>Charters*.cs</code></td><td>работают, эффекта не видно ни игроку, ни ботам</td></tr>
+      <tr><td>Делегирование боя</td><td class="au-src"><code>BattleDelegation.cs</code> 286 строк</td><td>есть в Core и в ботах, кнопки в игре нет</td></tr>
+      <tr><td>Архивные документы</td><td class="au-src"><code>design-overview.md</code>, <code>outdated-audit/</code>, <code>00_status.md</code></td><td>легко принять за действующие</td></tr>
+    </tbody>
+  </table></div>
+  <p class="au-src">R6 §6; делегирование — R4 §1.8 и проверка: <code>BattleDelegateCommand</code> вызывают только тесты и <code>StrategyBase.cs</code>, в <code>src/Game</code> ссылок нет.</p>
+</details>
+
+<h3>Обещано и не сделано, важно для концепции</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Что</th><th>Акт</th><th>Состояние</th></tr></thead>
+  <tbody>
+    <tr><td>Разведка по следу набега</td><td><span class="tag a2">2</span></td><td>«Разведать» умеет только известные лагеря</td></tr>
+    <tr><td>Пустая середина партии (цели P1, P2)</td><td><span class="tag all">все</span></td><td>4 дня до первых целей, 14–30 дней между целями — не достигнуто</td></tr>
+    <tr><td>Стоки золота (P7)</td><td><span class="tag a1">1</span></td><td>107–250 ‰ при цели 400; казна к 90-му дню 1,7–7,6 тыс.</td></tr>
+    <tr><td>Масштаб: осадная башня, обоз, полевая мастерская, ров, ловушки, огонь</td><td><span class="tag a3">3</span></td><td>всё v1</td></tr>
+    <tr><td>Катапульта игрока</td><td><span class="tag a3">3</span></td><td>крепость + чертёж, 0 из 4 в походе</td></tr>
+    <tr><td>Боевой лагерь берётся походом</td><td><span class="tag a3">3</span></td><td>0 из 6 составов стенда</td></tr>
+    <tr><td>Полевой ИИ</td><td><span class="tag a3">3</span></td><td>обход доминирует (750 ‰), сценарии 6 и 14 не добавлены</td></tr>
+    <tr><td>События с выбором, недельные события</td><td><span class="tag all">все</span></td><td>отложены в v1</td></tr>
+    <tr><td>Музыка, карта-пергамент, гербы, флаги, арт всадника</td><td><span class="tag all">все</span></td><td>нет</td></tr>
+    <tr><td>Красные проверки</td><td><span class="tag all">все</span></td><td>поле 281 ‰ (цель 350–550), <code>SubjugateAllScenarioTests</code>, P10, 22 <code>Replay.*</code></td></tr>
+    <tr><td>Взгляд владельца на визуальные волны 1a–6 и UI v2</td><td><span class="tag all">все</span></td><td>снимки ждут просмотра</td></tr>
+  </tbody>
+</table></div>
+<p class="au-src">R6 §5; R3 §2.</p>
+
+<!-- 10. НАХОДКИ -->
+<h2 id="surprise">Находки, которые удивили</h2>
+<p>Не очевидные факты, которые всплыли при чтении. Каждый перепроверен по первоисточнику (код или данные), а не только по отчётам.</p>
+<div class="au-find">
+  <div><b>1. Великая Орда приходит зимой.</b> Её объявляют на 45–48-й день, марш через 5 дней, приход на 50,5–53,5-й. Зима второго года — дни 49–55. Обычные набеги зимой запрещены, а в <code>HordeRules.cs</code> проверки сезона нет. Финал партии случается в единственное время года, когда игроку обещан отдых. <span class="au-src"><code>time.json</code>; <code>Seasons.cs:44-49</code>; <code>HordeRules.cs:159-185</code></span></div>
+  <div><b>2. В игре нет ни одного требования «нужно здание X».</b> Во всех 55 блоках <code>requirements</code> в <code>buildings.json</code> встречаются только <code>era</code>, <code>population</code> и <code>hero_level</code> (плюс <code>hall</code> у зданий ИИ). У ключа роста — ратуши — только жители и уровень вождя. Город не может «созреть» своей застройкой: его открывают слава и календарь. <span class="au-src"><code>buildings.json:403-506</code></span></div>
+  <div><b>3. Два «держать» у одного товара.</b> Склад держит доски до 140 (<code>labor.json:20</code>), лесопилка по умолчанию — до 20 (<code>buildings.json:239</code>). Ратуше II нужно 60. Лесопилка встаёт на 20, игрок видит «держать 140» в окне склада и не понимает, почему досок нет. <span class="au-src">R1 П8</span></div>
+  <div><b>4. «Доверить командиру» уже написано и не подключено.</b> <code>BattleDelegation.cs</code> (286 строк), команда <code>BattleDelegateCommand</code>, данные <code>delegateMaxSpeed: 4</code>. Её используют боты и тесты, а в <code>src/Game</code> нет ни одной ссылки. Готовая страховка новичка лежит без кнопки. <span class="au-src">R4 §1.8</span></div>
+  <div><b>5. Профессия <code>hunter</code> скрыта и ничего не делает.</b> <code>jobTypes: []</code>, <code>hidden: true</code>. При этом она стоит в очереди ополчения и в цене похода (45 золота в день за охотника, которого не бывает). <span class="au-src"><code>professions.json:9</code>; <code>combat.json:94</code>; <code>campaign.json:61</code></span></div>
+  <div><b>6. Миникарта показывает площадки, а не поселения.</b> Генератор ставит 3 площадки на миллион клеток: на 2048 это до 12 на расу. Метки рисуются по <code>map.SettlementSites</code>, как только клетка разведана, а поселений у расы 3. На большой карте может быть до 9 ложных «лагерей орков» (как они выглядят, надо проверить глазами). <span class="au-src"><code>MinimapView.cs:771-776</code>; <code>world.json:135-136</code></span></div>
+  <div><b>7. Замок людей сильнее твердыни орков и никогда не нападает.</b> Гарнизон 1 100 против 900, растёт по календарю с 22-го дня. Люди <code>raids: false</code>: самое сильное поселение мира стоит декорацией. <span class="au-src"><code>races.json:16-21, 40-42</code></span></div>
+  <div><b>8. Аудит ботов закрепляет ранние машины орков.</b> Метрика P12 строгая: таран в набеге ИИ к 40-му дню на ≥ 75 % seed, боевой лагерь с 18-го дня. Если перенести машины в акт 3, аудит упадёт. Пороги придётся переписать вместе с концепцией. <span class="au-src"><code>DesignAuditThresholds.cs:407-423</code>; <code>DesignAuditTests.Ladder.cs:160-184</code></span></div>
+  <div><b>9. Весь арт весит 41 МБ, потому что PNG пишется без сжатия.</b> <code>PngWriter</code> кладёт данные в «stored»-блоки zlib. Это в git, и каждый новый вариант жителей добавит ≈ 13 МБ. <span class="au-src"><code>tools/ArtGen/PngWriter.cs:34, 68</code>; <code>du src/Game/art</code></span></div>
+  <div><b>10. Дозорный всегда кричит «их много» и велит запирать ворота.</b> Фраза стоит в шаблоне письма при любом размере отряда, в том числе при 3 орках. А команды «запереть ворота» у игрока нет. <span class="au-src"><code>strings.csv:958</code>; R3 §1.5</span></div>
+  <div><b>11. Победа над набегом может прийти письмом о поражении.</b> Если набег сломлен, но кто-то убежал, момента «Набег отбит» нет, и игрок читает «Враг ушёл… закрома опустели» с печатью угрозы. <span class="au-src">R2 P7; <code>MomentWatcher.cs:307-350</code></span></div>
+  <div><b>12. Цель «Разведайте лагерь» выполняется сама.</b> Её закрывает запись разведки, которую пишет конец первого боя. Шаг разведки в цепочке целей пустой, хижина к первому походу не нужна. <span class="au-src">R2 P2; <code>GoalBoard.cs:374-379</code></span></div>
+  <div><b>13. Новичок, который слушается подсказок, не отбивает ни одного набега.</b> 0 из 4,8 за партию, 1–2 солдата. А первое письмо называет 4 орков «их много». <span class="au-src">R2 P6; <code>summary.md:108</code></span></div>
+  <div><b>14. Отпущенные пленные ничего не меняют.</b> В симуляции «отпускать» и «держать» дают одинаково 5,3 набега за партию; чтобы злость орков перестала расти, нужно +31 отношения, а одновременно держать можно только 3 пленных. <span class="au-src">R2 P8; <code>summary.md:77-78</code></span></div>
+  <div><b>15. Ратуша III не открывает ни одного здания.</b> Новых типов зданий по эпохам: 5 → +16 → +3 → 0. Чем дальше, тем больше нового приходится на войну, а у самой крепости нового нет вовсе. <span class="au-src">R1 §1.4; R3 П5</span></div>
+  <div><b>16. Новичок сидит без дерева с 1 500 золота.</b> Торговля могла бы спасти, но подсказки её не предлагают, а бот-новичок торговать не умеет. Ранняя нехватка и позднее изобилие золота существуют одновременно. <span class="au-src">R1 §1.2</span></div>
+</div>
+
+<!-- 11. НЕ СОВПАДАЕТ -->
+<h2 id="mismatch">Что именно не совпадает с концепцией</h2>
+<p>Сводка: что просит концепция, что есть сейчас и насколько далеко. Оценка совпадения: <span class="sc v5">5</span> совпадает, <span class="sc v1">1</span> противоречит.</p>
+<div class="scroll"><table class="matrix">
+  <thead><tr><th>Требование концепции</th><th style="text-align:left">Реальность</th><th>Совпадение</th><th style="text-align:left">Вердикт</th></tr></thead>
+  <tbody>
+    <tr><td colspan="4" style="text-align:left"><span class="tag a1">Акт 1</span></td></tr>
+    <tr><td>Понятный процесс стройки</td><td style="text-align:left">цикл «выбрал — поставил — построено» хороший, причина отказа у курсора; но кто рубит дерево, почему жители не идут и почему встала мастерская, нигде не сказано</td><td><span class="sc v3">3</span></td><td style="text-align:left">правила и подсказки, не механика (R1 П1, П11)</td></tr>
+    <tr><td>Легко управляемо</td><td style="text-align:left">9 регуляторов в 5 окнах, «хочу» 0 по умолчанию, два «держать»</td><td><span class="sc v2">2</span></td><td style="text-align:left">упростить (R6 стр. 17, 30)</td></tr>
+    <tr><td>Не «коробка из 4 стен»</td><td style="text-align:left">квадрат стены — самый выгодный план; вне стены нечего делать; лес зарастает; дорог и декора нет</td><td><span class="sc v1">1</span></td><td style="text-align:left">переосмыслить (R1 П4–П6, R6 стр. 3)</td></tr>
+    <tr><td>Не упирается в ресурсы</td><td style="text-align:left">упирается в пределы эпох, славу и одного работника на мастерскую; ресурсы сами по себе есть</td><td><span class="sc v2">2</span></td><td style="text-align:left">числа и ворота роста (R1 П2, П3, П13)</td></tr>
+    <tr><td colspan="4" style="text-align:left"><span class="tag a2">Акт 2</span></td></tr>
+    <tr><td>Набеги по мере развития</td><td style="text-align:left">по календарю: льгота до 10-го дня, первый с 14-го; размер растёт с жителями</td><td><span class="sc v3">3</span></td><td style="text-align:left">перенастроить (R6 стр. 53)</td></tr>
+    <tr><td>Сначала малые и простые</td><td style="text-align:left">3–4 орка, но новичок их не отбивает, а с 28-го дня в набегах таран и мантелет</td><td><span class="sc v3">3</span></td><td style="text-align:left">упростить, убрать машины (R2 P6, R6 стр. 48, 54)</td></tr>
+    <tr><td>После победы не атаковать сразу</td><td style="text-align:left">кнопка «Ответный поход» в итоге и в письме</td><td><span class="sc v1">1</span></td><td style="text-align:left">переосмыслить (R6 стр. 58)</td></tr>
+    <tr><td>Разведчик не по скрипту находит источник за пару дней</td><td style="text-align:left">источник раскрыт мгновенно; следопыт ходит только к известным, вне карты, за ≈ 5 ч</td><td><span class="sc v1">1</span></td><td style="text-align:left">переосмыслить, заготовки есть (R6 стр. 59–60)</td></tr>
+    <tr><td colspan="4" style="text-align:left"><span class="tag a3">Акт 3</span></td></tr>
+    <tr><td>Когда город развит, втягивают в бои</td><td style="text-align:left">война начинается на 14-й день и нужна для роста города; к 40-му угроза перестаёт расти</td><td><span class="sc v1">1</span></td><td style="text-align:left">переосмыслить дугу (R3 П4)</td></tr>
+    <tr><td>Масштабные нападения с осадными орудиями</td><td style="text-align:left">орудия есть, но рано; масштаба нет: Орда 14–15</td><td><span class="sc v2">2</span></td><td style="text-align:left">расширить Орду, перенести машины (R6 стр. 62, 48)</td></tr>
+    <tr><td>Собрать армию и пойти</td><td style="text-align:left">поход есть: сбор, лагерь, штурм, отчёт; потолок 64, боевой лагерь 0/6, поход скрыт экраном «В пути»</td><td><span class="sc v2">2</span></td><td style="text-align:left">расширить по D (R6 стр. 70, 74, 80, 81)</td></tr>
+    <tr><td>Интересно после победы</td><td style="text-align:left">«Продолжить» без целей и угроз</td><td><span class="sc v1">1</span></td><td style="text-align:left">переосмыслить цели партии (R6 стр. 39)</td></tr>
+    <tr><td colspan="4" style="text-align:left"><span class="tag all">Сквозное</span></td></tr>
+    <tr><td>Затягивает</td><td style="text-align:left">сильные письма, кино и летопись; но пустая середина 14–30 дней и ожидание в первые 12 дней</td><td><span class="sc v2">2</span></td><td style="text-align:left">ритм и цели (R6 §5 п. 4)</td></tr>
+    <tr><td>Просто в управлении</td><td style="text-align:left">клики сокращены (60–90 → 5), но 44 клавиши, 9 значений ПКМ, дубли входов, два управления в одном</td><td><span class="sc v3">3</span></td><td style="text-align:left">резать входы, а не добавлять (R4 П1–П3)</td></tr>
+    <tr><td>Красочно</td><td style="text-align:left">мир красив вблизи; бой мелкий, поход невидим, музыки нет, английские слова в кадре</td><td><span class="sc v2">2</span></td><td style="text-align:left">быстрые победы + масштаб (R5 §5)</td></tr>
+  </tbody>
+</table></div>
+
+<!-- 12. ОГОВОРКИ -->
+<h2 id="caveats">Оговорки и что перемерить</h2>
+<div class="grid2">
+  <div class="callout warn" style="margin-top:0">
+    <b>Свежесть цифр</b>
+    <ul class="small">
+      <li>Бот-прогоны в <code>docs/audit/sim/*</code> сняты <b>05.11.2026 на карте 512</b>, 60 дней, до волн 3b–5 и до UI v2. Темп на 1024/2048 — из <code>baseline.md</code> (05–06.11) и <code>_blockers.md</code> (24–25.11). Часть цифр взята из прогонов, CSV которых в репозитории нет.</li>
+      <li>Владелец по умолчанию играет на <b>2048</b>; пороги снимались на 512. Большая карта всё ухудшает: город на 15–44-й день, простой 280–317 ‰.</li>
+      <li><b>Игра, сборка, тесты и боты не запускались</b> ни в одном исследовании. «Что видно на экране» выведено из кода и неподвижных снимков; звук и анимация в движении не оценивались.</li>
+      <li>В рабочем дереве <b>незакоммиченные правки боя</b> (<code>Squads.cs</code>, <code>Morale.cs</code>, <code>Stances.cs</code>, <code>combat.json</code>, <code>raids.json</code>) и весь UI v2. Цифры данных взяты из рабочей копии; 22 <code>Replay.*</code> красные именно из-за них.</li>
+      <li>Снимков UI v2 из движка в <code>docs/</code> нет; R4 смотрел набор из скретч-папки, который может быть уже удалён.</li>
+    </ul>
+  </div>
+  <div class="callout gold" style="margin-top:0">
+    <b>Что стоит перемерить до решений</b>
+    <ul class="small">
+      <li>Полный прогон Simulation на <b>2048</b> после UI v2 и правок 6-M, 7-F (W5F2-R3): темп эпох, разрывы целей, исход Орды.</li>
+      <li>Бот-новичок на 2048: сидит ли он без дерева так же долго.</li>
+      <li>Стенд 500 жителей и 240 бойцов (тик, A*, система работ) — до любых обещаний по D.</li>
+      <li>Всплеск тика похода 190–370 мс (NB-4): профиль.</li>
+      <li>Проверка глазами: ложные метки площадок на миникарте, синие обводки у орков, «Emmet погиб» с галочкой, баллиста на башне.</li>
+      <li>Клики «поставить работника» и «что откроет ратуша II» (не измерены).</li>
+      <li>Снимки UI v2 из движка (<code>tools/ui-shots.sh</code>) в <code>docs/</code>.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="callout"><b>Что дальше</b>Эта страница описывает только «как есть». Варианты, что с этим делать, разобраны в сценариях <a href="s1-reform.html">S1</a>–<a href="s7-simple.html">S7</a>, общее для всех — в <a href="backbone.html">«Общее для всех»</a>, конкретные механики — в <a href="ideas.html">каталоге идей</a>.</div>
+
+<div class="foot">Источники: <code>docs/concept-rework/_research/R1-early-game.md</code> … <code>R6-systems-audit.md</code> (02.12.2026) и первоисточники в коде и данных, перепроверенные для раздела «Находки». Игра и тесты не запускались. Числа описывают текущее состояние, а не предложения.</div>
+</main>
+<script src="assets/nav.js"></script>
+</body>
+</html>

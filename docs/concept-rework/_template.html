@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S0 · Пример страницы сценария</title>
+<link rel="stylesheet" href="assets/style.css">
+<!-- Свои стили страницы допустимы, но коротко и только с префиксом класса сценария, например .s3-… -->
+</head>
+<body data-page="s1">
+<main class="wrap">
+
+<!-- 1. ШАПКА СЦЕНАРИЯ -->
+<div class="hero">
+  <div class="eyebrow">Сценарий S0 · пример</div>
+  <h1>Название сценария</h1>
+  <div class="motto">Один девиз в одну строку.</div>
+  <p class="lead">Две-три фразы: суть сценария и главный выбор, который он предлагает владельцу.</p>
+  <div class="stats">
+    <div class="stat"><b>6 волн</b><span>объём</span></div>
+    <div class="stat"><b>Средний</b><span>риск</span></div>
+    <div class="stat"><b>Акт 2</b><span>главный акцент</span></div>
+  </div>
+</div>
+
+<!-- Ссылки на идеи каталога: <a href="ideas.html#A2-02">A2-02</a> -->
+
+<h2>Суть в пяти строках</h2>
+<ul><li>…</li></ul>
+
+<!-- Три акта рядом -->
+<div class="acts">
+  <div class="a1"><span class="tag a1">Акт 1</span><h4>Заголовок</h4><p>Что меняется.</p></div>
+  <div class="a2"><span class="tag a2">Акт 2</span><h4>Заголовок</h4><p>Что меняется.</p></div>
+  <div class="a3"><span class="tag a3">Акт 3</span><h4>Заголовок</h4><p>Что меняется.</p></div>
+</div>
+
+<h2>День из жизни</h2>
+<div class="day">
+  <div class="hd"><span class="tag a1">Акт 1</span> Первый час партии</div>
+  <div class="row"><div class="t">0:00</div><div>Что видит и делает игрок. Конкретно, с числами.</div></div>
+  <div class="row"><div class="t">0:12</div><div>…</div></div>
+</div>
+
+<!-- Мокап экрана: схематично HTML/CSS или inline SVG -->
+<div class="mock">
+  <div class="cap"><span>Карта мира · поиск по следу</span><span>мокап</span></div>
+  <div class="scene map">
+    <div class="glass" style="display:inline-block">Следопыт Рэй · день 2 · «потерял след, кружит»</div>
+  </div>
+</div>
+
+<h2>Таблица «проблема → решение»</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Проблема (отчёт)</th><th>Решение</th><th>Идеи</th></tr></thead>
+  <tbody><tr><td>R1 П1: никто не рубит дерево</td><td>Добытчики по умолчанию</td><td><a href="ideas.html#A1-01">A1-01</a></td></tr></tbody>
+</table></div>
+
+<div class="callout warn"><b>Честно о минусах</b>Текст.</div>
+
+<h2>Волны работ</h2>
+<table>
+  <thead><tr><th>Волна</th><th>Что</th><th>Цена</th><th>Играбельный результат</th></tr></thead>
+  <tbody><tr><td>0</td><td>…</td><td><span class="tag cost s">S</span></td><td>…</td></tr></tbody>
+</table>
+
+<div class="foot">Все числа — [предложение], баланс живёт в data/*.json. Игра и тесты не запускались.</div>
+</main>
+<script src="assets/nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Каталог идей</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .ic-count { color: var(--muted); margin: 6px 0 10px; font-size: .92rem; }
+  .filters .grow { flex: 1 1 240px; min-width: 180px; }
+  .idea > summary .ttl { font-weight: 600; }
+  .idea > summary .meta { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; justify-content: flex-end; }
+  .idea > summary .mt { font-size: .72rem; color: var(--dim); display: inline-flex; gap: 4px; align-items: center; }
+  .idea[open] > summary { background: rgba(255,255,255,.03); border-radius: 10px 10px 0 0; }
+  .idea .body p { margin: .5em 0; }
+  .idea dd ul { margin: 0; padding-left: 1.1em; }
+  .idea .lensline { color: var(--dim); font-size: .8rem; margin-top: 8px; }
+  .idea .body .chip { display: inline-block; font-size: .78rem; padding: 1px 8px; margin: 2px 4px 2px 0; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line2); color: var(--muted); }
+  .ic-empty { padding: 24px; text-align: center; color: var(--muted); border: 1px dashed var(--line2); border-radius: 10px; }
+  .stat.lens b { font-size: 1.05rem; }
+  .tag.fate { font-weight: 600; letter-spacing: 0; }
+  .tag.f-core { background: rgba(111,191,115,.18); color: var(--good); border-color: rgba(111,191,115,.5); }
+  .tag.f-extra { background: rgba(106,169,230,.16); color: var(--info); border-color: rgba(106,169,230,.45); }
+  .tag.f-dup { background: rgba(255,255,255,.05); color: var(--muted); border-color: var(--line2); }
+  .tag.f-later { background: rgba(182,144,230,.14); color: var(--vis); border-color: rgba(182,144,230,.4); }
+  .tag.f-decision { background: rgba(227,157,75,.16); color: var(--warn); border-color: rgba(227,157,75,.45); }
+  .tag.f-skip { background: rgba(222,106,98,.14); color: var(--bad); border-color: rgba(222,106,98,.4); }
+  .idea .fateline { margin: .6em 0 .4em; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.04); border-left: 3px solid var(--line2); }
+  .idea .fateline.f-core { border-left-color: var(--good); } .idea .fateline.f-extra { border-left-color: var(--info); }
+  .idea .fateline.f-later { border-left-color: var(--vis); } .idea .fateline.f-decision { border-left-color: var(--warn); }
+  .idea .fateline.f-skip { border-left-color: var(--bad); }
+  .fate-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+  .fate-stats button { font: inherit; cursor: pointer; display: inline-flex; gap: 8px; align-items: baseline; padding: 6px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line2); color: var(--text); }
+  .fate-stats button b { font-size: 1.1rem; }
+  .fate-stats button span { font-size: .82rem; color: var(--muted); }
+  .fate-stats button.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(226,185,92,.3); }
+  @media (max-width: 700px) {
+    .idea > summary { grid-template-columns: 64px 1fr; }
+    .idea > summary .meta { grid-column: 1 / -1; justify-content: flex-start; }
+    .idea .body dl { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body data-page="ideas">
+<main class="wrap wide">
+
+<div class="hero">
+  <div class="eyebrow">Каталог</div>
+  <h1>Каталог идей</h1>
+  <p class="lead">Все идеи восьми линз в одном списке: ищите по тексту, фильтруйте по акту, линзе и стоимости, сортируйте по влиянию и риску. У каждой идеи есть постоянная ссылка вида <code>ideas.html#A2-02</code>. Бейдж справа показывает судьбу идеи в <a href="plan.html">плане по шагам</a>.</p>
+  <div class="stats" id="heroStats"></div>
+</div>
+
+<h3>Что стало с идеями</h3>
+<div class="fate-stats" id="fateStats" aria-label="Судьбы идей: нажмите, чтобы отфильтровать"></div>
+
+<div class="filters" id="filters">
+  <input id="fq" class="grow" type="search" placeholder="Поиск по тексту, id, тегам, файлам" aria-label="Поиск">
+  <select id="fact" aria-label="Акт">
+    <option value="">Акт: все</option>
+    <option value="1">Акт 1</option>
+    <option value="2">Акт 2</option>
+    <option value="3">Акт 3</option>
+  </select>
+  <select id="flens" aria-label="Линза"></select>
+  <select id="fcost" aria-label="Стоимость">
+    <option value="">Стоимость: любая</option>
+    <option value="S">S</option>
+    <option value="M">M</option>
+    <option value="L">L</option>
+    <option value="XL">XL</option>
+  </select>
+  <select id="ffate" aria-label="Судьба в плане">
+    <option value="">Судьба: все</option>
+    <option value="core">В плане (core)</option>
+    <option value="extra">Добавки к шагу</option>
+    <option value="dup">Дубли</option>
+    <option value="later">В запасе</option>
+    <option value="decision">Ждут решения</option>
+    <option value="skip">Не берём</option>
+  </select>
+  <button type="button" id="fpick" aria-pressed="false">Только лучшие</button>
+  <button type="button" id="fbold" aria-pressed="false">Только смелые</button>
+  <select id="fsort" aria-label="Сортировка">
+    <option value="num">Сортировка: по номеру</option>
+    <option value="impact">по влиянию (сначала высокое)</option>
+    <option value="risk">по риску (сначала низкий)</option>
+    <option value="cost">по стоимости (сначала дешёвые)</option>
+  </select>
+  <button type="button" id="freset">Сбросить</button>
+  <button type="button" id="fall">Раскрыть все</button>
+  <button type="button" id="fnone">Свернуть все</button>
+</div>
+<div class="ic-count" id="count" aria-live="polite"></div>
+<div id="list"></div>
+
+<div class="foot">Данные собираются скриптом <code>_ideas/build_ideas.py</code> из <code>_ideas/*.json</code>. Все числа и решения в идеях — [предложение], пока владелец не подтвердил.</div>
+</main>
+
+<script src="assets/ideas-data.js"></script>
+<script src="assets/fate-data.js"></script>
+<script src="assets/usage-data.js"></script>
+<script>
+(function () {
+  'use strict';
+  var IDEAS = window.IDEAS || [];
+  var USAGE = window.USAGE || {};
+  var FATE = window.FATE || {};
+  // fate status -> [filter/stat label, order]
+  var FATES = [
+    ['core', 'в плане'], ['extra', 'добавки к шагу'], ['dup', 'дубли'],
+    ['later', 'в запасе'], ['decision', 'ждут решения'], ['skip', 'не берём']
+  ];
+  function fateOf(id) { return FATE[id] || null; }
+  // Short badge text for the summary line.
+  function fateBadge(f) {
+    if (!f) return 'судьба не задана';
+    switch (f.s) {
+      case 'core': return 'в плане: шаг ' + f.step;
+      case 'extra': return 'добавка: шаг ' + f.step;
+      case 'dup': return 'дубль → ' + f.by;
+      case 'later': return 'в запасе';
+      case 'decision': return 'ждёт решения ' + (f.r || '');
+      case 'skip': return 'не берём';
+    }
+    return String(f.s);
+  }
+  // Longer label for the "Судьба:" line in the body.
+  function fateLong(f) {
+    if (!f) return 'не задана';
+    switch (f.s) {
+      case 'core': return 'в плане, шаг ' + f.step + ' (входит в сроки)';
+      case 'extra': return 'добавка к шагу ' + f.step + ' (по желанию, вне сроков)';
+      case 'dup': return 'дубль, главная идея ' + f.by;
+      case 'later': return 'в запасе, после шага 5 или при наличии сил';
+      case 'decision': return 'ждёт решения ' + (f.r || '') + (f.step ? ', при «да» — шаг ' + f.step : '');
+      case 'skip': return 'не берём';
+    }
+    return String(f.s);
+  }
+  var LENSES = [
+    ['A1', 'Акт 1'], ['A2', 'Акт 2'], ['A3', 'Акт 3'], ['UX', 'Интерфейс'],
+    ['VIS', 'Зрелище'], ['WLD', 'Мир'], ['PAC', 'Темп'], ['CUT', 'Вырезание']
+  ];
+  var SCEN = {
+    s1: ['S1', 's1-reform.html'], s2: ['S2', 's2-tracker.html'], s3: ['S3', 's3-city.html'],
+    s4: ['S4', 's4-commander.html'], s5: ['S5', 's5-world.html'], s6: ['S6', 's6-year.html'],
+    s7: ['S7', 's7-simple.html']
+  };
+  var COST_ORDER = { S: 1, M: 2, L: 3, XL: 4 };
+  var ID_RE = /\b(?:A[123]|UX|VIS|WLD|PAC|CUT)-\d+\b/g;
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function prefix(id) { return String(id).split('-')[0]; }
+  function num(id) { return parseInt(String(id).split('-')[1], 10) || 0; }
+  function lensIndex(id) {
+    for (var i = 0; i < LENSES.length; i++) if (LENSES[i][0] === prefix(id)) return i;
+    return 99;
+  }
+  function actTag(a) {
+    var s = el('span', 'tag ' + (a === 'all' ? 'all' : 'a' + a), a === 'all' ? 'Все акты' : 'Акт ' + a);
+    return s;
+  }
+  function meter(n, cls, label) {
+    var m = el('span', 'meter' + (cls ? ' ' + cls : ''));
+    m.title = label + ': ' + n + ' из 5';
+    m.setAttribute('role', 'img');
+    m.setAttribute('aria-label', label + ' ' + n + ' из 5');
+    for (var i = 1; i <= 5; i++) m.appendChild(el('i', i <= n ? 'on' : ''));
+    return m;
+  }
+  // Text with idea ids turned into anchor links; everything else stays plain text.
+  function linkify(parent, text, known) {
+    var last = 0, m;
+    ID_RE.lastIndex = 0;
+    while ((m = ID_RE.exec(text)) !== null) {
+      if (!known[m[0]]) continue;
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var a = el('a', null, m[0]);
+      a.href = '#' + m[0];
+      parent.appendChild(a);
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+  function addRow(dl, label, node) {
+    dl.appendChild(el('dt', null, label));
+    var dd = el('dd');
+    dd.appendChild(node);
+    dl.appendChild(dd);
+  }
+  function textNode(t) { return document.createTextNode(t); }
+
+  var known = {}, byId = {};
+  IDEAS.forEach(function (it) { known[it.id] = true; });
+
+  function buildIdea(it) {
+    var d = el('details', 'idea');
+    d.id = it.id;
+    var sm = el('summary');
+    sm.appendChild(el('span', 'iid', it.id));
+    sm.appendChild(el('span', 'ttl', it.title));
+    var meta = el('span', 'meta');
+    var fate = fateOf(it.id);
+    var fb = el('span', 'tag fate f-' + (fate ? fate.s : 'none'), fateBadge(fate));
+    fb.title = 'Судьба в плане: ' + fateLong(fate);
+    meta.appendChild(fb);
+    meta.appendChild(actTag(it.act));
+    meta.appendChild(el('span', 'tag cost ' + String(it.cost).toLowerCase(), it.cost));
+    if (it.pick) meta.appendChild(el('span', 'tag pick', 'лучшая'));
+    if (it.bold) meta.appendChild(el('span', 'tag bold', 'смелая'));
+    var mi = el('span', 'mt', 'влияние ');
+    mi.appendChild(meter(it.impact, '', 'Влияние'));
+    var mr = el('span', 'mt', 'риск ');
+    mr.appendChild(meter(it.risk, 'r', 'Риск'));
+    meta.appendChild(mi);
+    meta.appendChild(mr);
+    sm.appendChild(meta);
+    d.appendChild(sm);
+
+    var body = el('div', 'body');
+    var fl = el('p', 'fateline f-' + (fate ? fate.s : 'none'));
+    fl.appendChild(el('b', null, 'Судьба: '));
+    linkify(fl, fateLong(fate) + (fate && fate.why ? '. ' + fate.why : ''), known);
+    body.appendChild(fl);
+    body.appendChild(el('p', null, it.summary));
+    var dl = el('dl');
+    addRow(dl, 'Как', textNode(it.how));
+    addRow(dl, 'Зачем', textNode(it.why));
+    if (it.touches && it.touches.length) {
+      var ul = el('ul');
+      it.touches.forEach(function (t) { ul.appendChild(el('li', null, t)); });
+      addRow(dl, 'Затрагивает', ul);
+    }
+    if (it.removes) addRow(dl, 'Убирает', textNode(it.removes));
+    if (it.deps && it.deps.length) {
+      var du = el('ul');
+      it.deps.forEach(function (t) {
+        var li = el('li');
+        linkify(li, String(t), known);
+        du.appendChild(li);
+      });
+      addRow(dl, 'Зависит от', du);
+    }
+    if (it.tags && it.tags.length) {
+      var tg = el('span');
+      it.tags.forEach(function (t) { tg.appendChild(el('span', 'chip', t)); });
+      addRow(dl, 'Теги', tg);
+    }
+    var us = el('span');
+    var list = USAGE[it.id];
+    if (list && list.length) {
+      list.forEach(function (s, i) {
+        var key = String(s).toLowerCase(), sc = SCEN[key];
+        if (i) us.appendChild(textNode(', '));
+        if (sc) { var a = el('a', null, sc[0]); a.href = sc[1]; us.appendChild(a); }
+        else us.appendChild(textNode(String(s)));
+      });
+    } else us.appendChild(textNode('пока ни в одном'));
+    var usLine = el('p', 'small');
+    usLine.appendChild(el('span', 'muted', 'Используется в сценариях: '));
+    usLine.appendChild(us);
+    body.appendChild(dl);
+    body.appendChild(usLine);
+    body.appendChild(el('div', 'lensline', 'Линза: ' + it.lens));
+    d.appendChild(body);
+    return d;
+  }
+
+  // text used for search, built once per idea
+  var haystack = {};
+  IDEAS.forEach(function (it) {
+    var f = fateOf(it.id);
+    haystack[it.id] = [it.id, it.title, it.lens, it.summary, it.how, it.why, it.removes,
+      f ? fateLong(f) + ' ' + (f.why || '') : '',
+      (it.touches || []).join(' '), (it.deps || []).join(' '), (it.tags || []).join(' ')].join('\n').toLowerCase();
+  });
+
+  // hero stats
+  (function () {
+    var hs = $('heroStats');
+    function stat(big, small, cls) {
+      var s = el('div', 'stat' + (cls ? ' ' + cls : ''));
+      s.appendChild(el('b', null, String(big)));
+      s.appendChild(el('span', null, small));
+      hs.appendChild(s);
+    }
+    stat(IDEAS.length, 'идей всего');
+    LENSES.forEach(function (l) {
+      var n = IDEAS.filter(function (it) { return prefix(it.id) === l[0]; }).length;
+      stat(n, l[1] + ' · ' + l[0], 'lens');
+    });
+    stat(IDEAS.filter(function (i) { return i.pick; }).length, 'лучших');
+    stat(IDEAS.filter(function (i) { return i.bold; }).length, 'смелых');
+  })();
+
+  // fate summary counters; clicking one filters the list by that fate
+  var fateButtons = {};
+  (function () {
+    var box = $('fateStats');
+    FATES.forEach(function (p) {
+      var n = IDEAS.filter(function (it) { var f = fateOf(it.id); return f && f.s === p[0]; }).length;
+      var b = el('button');
+      b.type = 'button';
+      b.className = 'f-' + p[0];
+      b.appendChild(el('b', null, String(n)));
+      b.appendChild(el('span', null, p[1]));
+      b.title = 'Показать: ' + p[1];
+      b.addEventListener('click', function () {
+        state.fate = state.fate === p[0] ? '' : p[0];
+        syncControls(); render();
+      });
+      fateButtons[p[0]] = b;
+      box.appendChild(b);
+    });
+    var missing = IDEAS.filter(function (it) { return !fateOf(it.id); }).length;
+    if (missing) box.appendChild(el('span', 'small muted', 'без судьбы: ' + missing));
+  })();
+
+  // lens select
+  (function () {
+    var s = $('flens');
+    s.appendChild(new Option('Линза: все', ''));
+    LENSES.forEach(function (l) { s.appendChild(new Option(l[1] + ' (' + l[0] + ')', l[0])); });
+  })();
+
+  var listEl = $('list');
+  var nodes = {};
+  IDEAS.forEach(function (it) { nodes[it.id] = buildIdea(it); });
+
+  var state = { q: '', act: '', lens: '', cost: '', fate: '', pick: false, bold: false, sort: 'num' };
+
+  function cmp(a, b) {
+    var r = 0;
+    if (state.sort === 'impact') r = b.impact - a.impact;
+    else if (state.sort === 'risk') r = a.risk - b.risk;
+    else if (state.sort === 'cost') r = (COST_ORDER[a.cost] || 9) - (COST_ORDER[b.cost] || 9);
+    if (r) return r;
+    r = lensIndex(a.id) - lensIndex(b.id);
+    return r || num(a.id) - num(b.id);
+  }
+
+  function render() {
+    var terms = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+    var shown = IDEAS.filter(function (it) {
+      if (state.act && it.act !== state.act && it.act !== 'all') return false;
+      if (state.lens && prefix(it.id) !== state.lens) return false;
+      if (state.cost && it.cost !== state.cost) return false;
+      if (state.fate) { var f = fateOf(it.id); if (!f || f.s !== state.fate) return false; }
+      if (state.pick && !it.pick) return false;
+      if (state.bold && !it.bold) return false;
+      for (var i = 0; i < terms.length; i++) if (haystack[it.id].indexOf(terms[i]) < 0) return false;
+      return true;
+    }).sort(cmp);
+    var frag = document.createDocumentFragment();
+    shown.forEach(function (it) { frag.appendChild(nodes[it.id]); });
+    while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+    if (!shown.length) listEl.appendChild(el('div', 'ic-empty', 'Ничего не найдено. Ослабьте фильтры.'));
+    else listEl.appendChild(frag);
+    $('count').textContent = 'Найдено: ' + shown.length + ' из ' + IDEAS.length;
+  }
+
+  function syncControls() {
+    $('fq').value = state.q; $('fact').value = state.act; $('flens').value = state.lens;
+    $('fcost').value = state.cost; $('fsort').value = state.sort; $('ffate').value = state.fate;
+    [['fpick', state.pick], ['fbold', state.bold]].forEach(function (p) {
+      $(p[0]).classList.toggle('on', p[1]);
+      $(p[0]).setAttribute('aria-pressed', p[1] ? 'true' : 'false');
+    });
+    Object.keys(fateButtons).forEach(function (k) {
+      fateButtons[k].classList.toggle('on', state.fate === k);
+      fateButtons[k].setAttribute('aria-pressed', state.fate === k ? 'true' : 'false');
+    });
+  }
+  function resetState() {
+    state.q = ''; state.act = ''; state.lens = ''; state.cost = ''; state.fate = ''; state.pick = false; state.bold = false; state.sort = 'num';
+  }
+
+  $('fq').addEventListener('input', function () { state.q = this.value; render(); });
+  $('fact').addEventListener('change', function () { state.act = this.value; render(); });
+  $('flens').addEventListener('change', function () { state.lens = this.value; render(); });
+  $('fcost').addEventListener('change', function () { state.cost = this.value; render(); });
+  $('ffate').addEventListener('change', function () { state.fate = this.value; syncControls(); render(); });
+  $('fsort').addEventListener('change', function () { state.sort = this.value; render(); });
+  $('fpick').addEventListener('click', function () { state.pick = !state.pick; syncControls(); render(); });
+  $('fbold').addEventListener('click', function () { state.bold = !state.bold; syncControls(); render(); });
+  $('freset').addEventListener('click', function () { resetState(); syncControls(); render(); });
+  $('fall').addEventListener('click', function () {
+    var n = 0;
+    for (var c = listEl.firstChild; c; c = c.nextSibling) if (c.tagName === 'DETAILS' && n++ < 80) c.open = true;
+  });
+  $('fnone').addEventListener('click', function () {
+    for (var c = listEl.firstChild; c; c = c.nextSibling) if (c.tagName === 'DETAILS') c.open = false;
+  });
+
+  function goHash() {
+    var h = '';
+    try { h = decodeURIComponent(location.hash.replace(/^#/, '')); } catch (e) { h = ''; }
+    if (!h || !nodes[h]) return;
+    resetState(); syncControls(); render();
+    var n = nodes[h];
+    n.open = true;
+    n.scrollIntoView({ block: 'start' });
+  }
+  window.addEventListener('hashchange', goHash);
+
+  syncControls();
+  render();
+  goHash();
+})();
+</script>
+<script src="assets/nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S7 · Один жест</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+/* S7: только классы с префиксом .s7- */
+.s7-screen { position: relative; aspect-ratio: 16 / 9; min-height: 340px; overflow: hidden; font-size: .72rem; line-height: 1.35; color: #e9e5d9; background: #22361f; }
+.s7-screen > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.s7-p { position: absolute; }
+.s7-top { left: 0; right: 0; top: 0; height: 28px; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: rgba(12,18,32,.88); border-bottom: 1px solid rgba(255,255,255,.14); white-space: nowrap; overflow: hidden; }
+.s7-top.alarm { border-bottom: 2px solid #de6a62; }
+.s7-top b { color: #fff; font-weight: 600; }
+.s7-top .s7-r { margin-left: auto; display: flex; gap: 5px; }
+.s7-btn { display: inline-block; padding: 1px 7px; border: 1px solid rgba(255,255,255,.22); border-radius: 6px; background: rgba(255,255,255,.07); color: #f3d58d; font-size: .95em; white-space: nowrap; }
+.s7-btn.main { background: #e2b95c; color: #1b1608; font-weight: 700; border-color: #e2b95c; }
+.s7-btn.red { background: rgba(222,106,98,.28); color: #ffc0b9; border-color: rgba(222,106,98,.7); }
+.s7-btn.k::after { content: attr(data-k); margin-left: 5px; color: #9ba5ba; font-size: .85em; }
+.s7-card { background: rgba(16,24,42,.86); border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 5px 8px; margin-bottom: 5px; }
+.s7-card.bad { border-left: 3px solid #de6a62; } .s7-card.warn { border-left: 3px solid #e39d4b; } .s7-card.ok { border-left: 3px solid #6fbf73; } .s7-card.dim { color: #9ba5ba; }
+.s7-card.pin { border: 1px solid rgba(222,106,98,.75); background: rgba(58,20,24,.9); }
+.s7-adv { left: 10px; top: 36px; width: 36%; }
+.s7-news { right: 10px; top: 36px; width: 26%; }
+.s7-mini { right: 10px; bottom: 10px; width: 21%; height: 24%; background: rgba(10,16,28,.88); border: 1px solid rgba(255,255,255,.2); border-radius: 6px; overflow: hidden; }
+.s7-mini svg { width: 100%; height: 100%; display: block; }
+.s7-bot { left: 50%; transform: translateX(-50%); bottom: 10px; display: flex; gap: 6px; align-items: stretch; }
+.s7-left { left: 10px; top: 36px; width: 22%; }
+.s7-pose { background: rgba(16,24,42,.9); border: 1px solid rgba(255,255,255,.22); border-radius: 8px; padding: 5px 10px; text-align: center; min-width: 64px; }
+.s7-pose b { display: block; color: #fff; font-size: 1.05em; } .s7-pose span { color: #9ba5ba; }
+.s7-pose.on { border-color: #e2b95c; box-shadow: 0 0 0 1px #e2b95c inset; }
+.s7-pose.big { background: rgba(226,185,92,.18); border-color: #e2b95c; }
+.s7-cur { background: rgba(10,14,24,.9); border: 1px solid rgba(255,255,255,.3); border-radius: 6px; padding: 2px 7px; color: #fff; white-space: nowrap; }
+.s7-reg { display: grid; grid-template-columns: 18px 1fr; gap: 2px 6px; align-items: center; }
+.s7-reg i { display: block; width: 14px; height: 18px; background: #4f86c6; clip-path: polygon(0 0,100% 0,100% 70%,50% 100%,0 70%); }
+.s7-mbar { height: 4px; background: rgba(255,255,255,.15); border-radius: 2px; overflow: hidden; margin-top: 2px; } .s7-mbar > u { display: block; height: 100%; background: #6aa9e6; text-decoration: none; } .s7-mbar.hp > u { background: #de6a62; }
+.s7-zoom { left: 10px; bottom: 10px; display: flex; gap: 2px; }
+.s7-zoom span { padding: 1px 6px; border-radius: 4px; background: rgba(59,44,20,.18); border: 1px solid rgba(59,44,20,.35); color: #3b2c14; }
+.s7-zoom span.on { background: #3b2c14; color: #f3e6c4; }
+.s7-v { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; border: 1px solid; }
+.s7-v.keep { color: #9bd59e; border-color: rgba(111,191,115,.45); background: rgba(111,191,115,.12); }
+.s7-v.simp { color: #f3d58d; border-color: rgba(226,185,92,.5); background: rgba(226,185,92,.12); }
+.s7-v.cut { color: #ff9c94; border-color: rgba(222,106,98,.55); background: rgba(222,106,98,.14); }
+.s7-v.repl { color: #9cc8f0; border-color: rgba(106,169,230,.5); background: rgba(106,169,230,.12); }
+.s7-v.later { color: #b9c0cf; border-color: #3b4a6b; background: rgba(255,255,255,.05); }
+.s7-v.ext { color: #d2b8f2; border-color: rgba(182,144,230,.5); background: rgba(182,144,230,.12); }
+.s7-sys td { font-size: .84rem; padding: 5px 8px; }
+.s7-sys td:first-child { color: var(--dim); font-variant-numeric: tabular-nums; }
+.s7-sys td:nth-child(5) { color: #cfd6e4; }
+.s7-nw td:first-child { white-space: nowrap; }
+.s7-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; font-size: .85rem; color: var(--muted); }
+.s7-shelf { left: 50%; transform: translateX(-50%); bottom: 10px; display: flex; gap: 4px; background: rgba(16,24,42,.9); border: 1px solid rgba(255,255,255,.2); border-radius: 8px; padding: 4px 6px; }
+.s7-shelf span { padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,.07); }
+.s7-shelf span.on { background: rgba(226,185,92,.3); color: #fff; }
+@media (max-width: 700px) { .s7-screen { font-size: .6rem; } .s7-adv { width: 46%; } .s7-news { width: 40%; } }
+</style>
+</head>
+<body data-page="s7">
+<main class="wrap">
+
+<!-- 1. ШАПКА -->
+<div class="hero">
+  <div class="eyebrow">Сценарий S7 · простота управления прежде всего</div>
+  <h1>Один жест</h1>
+  <div class="motto">Если система не служит трём актам и не помогает играть, она уходит.</div>
+  <p class="lead">S7 улучшает игру вычитанием. Город по умолчанию ведёт староста, беды видны значками над крышами, мышь везде значит одно и то же, а два десятка подсистем, которых игрок почти не замечает, уходят вместе с цепочкой из 24 миграций сохранений. Это не отдельная игра, а уборка перед S2–S6: всё, что они строят, ляжет на код меньше на 8 тыс. строк, на 45 команд вместо 70 и на 15 ботов вместо 57.</p>
+  <p class="lead">Выбор для владельца: <b>сколько резать</b> (мягкая уборка, средняя, минимум или только интерфейс) и <b>когда</b>: до волны 0 варианта D или после.</p>
+  <div class="stats">
+    <div class="stat"><b>7 волн</b><span>объём (средняя уборка)</span></div>
+    <div class="stat"><b>Средний</b><span>риск: сохранения, боты</span></div>
+    <div class="stat"><b>Управление</b><span>главный акцент</span></div>
+    <div class="stat"><b>Акт 1 и 2</b><span>сильнее всего; акт 3 через D</span></div>
+    <div class="stat"><b>70 → 45</b><span>игровых команд Core</span></div>
+    <div class="stat"><b>44 → 18</b><span>клавиш в городе</span></div>
+  </div>
+</div>
+
+<!-- 2. СУТЬ -->
+<h2>Суть в пяти строках</h2>
+<ol>
+  <li><b>Одна грамматика ввода.</b> ЛКМ выбирает, ПКМ делает то, что нарисовано на курсоре, WASD двигают камеру. 18 клавиш с одним смыслом вместо 44 в городе и 25 в бою (<a href="ideas.html#UX-01">UX-01</a>, <a href="ideas.html#UX-03">UX-03</a>, <a href="ideas.html#UX-06">UX-06</a>).</li>
+  <li><b>Город работает сам.</b> Староста ставит лесорубов и работников мастерских, у каждого товара одно число «держать N», проблема здания видна значком над крышей, советник «Что мешает?» чинит её одной кнопкой (<a href="ideas.html#UX-09">UX-09</a>, <a href="ideas.html#CUT-01">CUT-01</a>, <a href="ideas.html#UX-07">UX-07</a>, <a href="ideas.html#UX-13">UX-13</a>).</li>
+  <li><b>Три окна и одна колонка вестей.</b> «Город», «Мир», «Летопись» вместо пяти хабов, девяти страниц и тринадцати вкладок. Карта мира не окно, а дальний зум той же камеры (<a href="ideas.html#UX-35">UX-35</a>, <a href="ideas.html#UX-17">UX-17</a>, <a href="ideas.html#UX-28">UX-28</a>).</li>
+  <li><b>Война тремя жестами.</b> Малый набег идёт прямо в городе без режима боя, большой бой — «кого, куда, как» и кнопка «Доверить командиру», после победы «Пустить по следу» вместо «Ответного похода» (<a href="ideas.html#CUT-20">CUT-20</a>, <a href="ideas.html#UX-20">UX-20</a>, <a href="ideas.html#UX-21">UX-21</a>, <a href="ideas.html#UX-39">UX-39</a>).</li>
+  <li><b>Безжалостная уборка.</b> 9 систем вырезаем, 30 упрощаем, 7 заменяем более простыми, формат сохранений сбрасываем до релиза. Core нетто минус 8 тыс. строк, тесты минус 10 тыс., 57 ботов превращаются в 15 (<a href="ideas.html#CUT-40">CUT-40</a>, <a href="ideas.html#CUT-38">CUT-38</a>, <a href="ideas.html#CUT-29">CUT-29</a>, <a href="ideas.html#CUT-36">CUT-36</a>).</li>
+</ol>
+
+<h3>Что игрок почувствует</h3>
+<div class="grid2">
+  <div class="card ux">
+    <h4>Плюсы, которые заметны сразу</h4>
+    <ul>
+      <li>Первые полчаса не нужно открывать ни одного окна: дерево рубят без «хочу», мастерская сама берёт работника.</li>
+      <li>«Почему стоит мельница?» читается с карты: над крышей колосок с чертой. Один клик, и в карточке кнопка «Поставить поле».</li>
+      <li>Пять орков у ворот не выдёргивают из стройки: город не закрывается, стражи сами встают на стену, справа висит одна закреплённая карточка.</li>
+      <li>Мышь в бою делает то же, что в городе. Не надо помнить, что H в городе то «держать», то «летопись».</li>
+      <li>Не надо знать, что такое грамота, ропот, двор склада, режим «подчинить» и почему лучники без стрел.</li>
+    </ul>
+  </div>
+  <div class="card cut">
+    <h4>Минусы, которые тоже заметны</h4>
+    <ul>
+      <li>Меньше мелких занятий в середине партии: нет заказов соседей, рынка с памятью, ковки, грамот. Если S2 и S6 не дадут разведку и события, будет пустее, чем сейчас.</li>
+      <li>Опытный игрок теряет тонкие ручки: «лесопилка делает ровно 15 и стоп», специализацию складов, ручной выбор режима похода.</li>
+      <li>Мирной победы «Стать королём» больше нет.</li>
+      <li>Старые сохранения не откроются (сброс формата до релиза).</li>
+    </ul>
+  </div>
+</div>
+
+<!-- 3. ТРИ АКТА -->
+<h2>Три акта</h2>
+<div class="acts">
+  <div class="a1"><span class="tag a1">Акт 1</span><h4>Город, который не надо настраивать</h4>
+    <p>Сейчас: «хочу» лесорубов 0, мастерские без «+» стоят, четыре ручки производства в трёх окнах, ратуша II и III ждут славы с войны, склад I забит на 2-й день (R1 П1, П2, П7, П8).</p>
+    <p>В S7: добытчики по умолчанию, одна ручка «держать N» на товар, староста с курсом «Рост / Запасы / Оборона / Поход», ратуша без славы, ёмкость склада в единицах. Проблемы видны значками, советник показывает одну главную помеху. Облик города и «не коробку» S7 не решает: это S3.</p>
+  </div>
+  <div class="a2"><span class="tag a2">Акт 2</span><h4>Набег без смены режима и след одним кликом</h4>
+    <p>Сейчас: каждый набег из 3–4 орков включает полный режим боя и закрывает город; после победы лагерь открывается сам, а кнопка «Ответный поход» ведёт к готовой цели (R2 P1, R6 строки 58, 83).</p>
+    <p>В S7: набег до 12 бойцов без машин отбивается прямо в городе по плану обороны из ратуши. После победы одна кнопка «Пустить по следу»: следопыт идёт по пути отхода, на карте растёт нить, через 0,5–2 дня письмо «Лагерь найден». Это минимальная версия следа; глубокую механику строит S2.</p>
+  </div>
+  <div class="a3"><span class="tag a3">Акт 3</span><h4>Армия тремя жестами</h4>
+    <p>Сейчас: приказы отдельным людям, 25 клавиш боя, старый боевой HUD, «Доверить командиру» написан в Core, но Game его не отправляет (R4 П5, П6).</p>
+    <p>В S7: «кого» (цифра, рамка, вся армия), «куда» (ПКМ с глаголом на курсоре), «как» (Держать, Наступать, Отходить). Строи, сигналы и кличи D живут в кольце. Боевой HUD в UI v2. Поход виден на карте-зуме, без экрана «В пути». Масштаб (полки, обоз, 240 бойцов) S7 не создаёт: это D и S4.</p>
+  </div>
+</div>
+
+<!-- 4. ДЕНЬ ИЗ ЖИЗНИ -->
+<h2>День из жизни</h2>
+<p class="muted">Карта 1024, режим управления «Спокойный», время реальное при ×1, если не сказано иначе. Все числа [предложение].</p>
+
+<div class="day">
+  <div class="hd"><span class="tag a1">Акт 1</span> Первый час партии: ни одного окна</div>
+  <div class="row"><div class="t">0:00 · д0 00:00</div><div>Вождь один у опушки. Советник слева вверху: «Нарубите 5 дерева: ПКМ по дереву». Наводим на дерево, курсор становится топором, у курсора строка «ПКМ: рубить». Один ПКМ, 8 секунд.</div></div>
+  <div class="row"><div class="t">0:15</div><div>Советник: «Дальше: костёр». Клавиша <span class="kbd">B</span>, плитка костра подсвечена, клик на землю. Два действия вместо четырёх: полка помнит последнюю вкладку.</div></div>
+  <div class="row"><div class="t">0:40–2:40</div><div>Склад, дом, поле. Shift ставит подряд. Советник каждый раз показывает следующий шаг кнопкой «Показать», которая открывает нужную плитку.</div></div>
+  <div class="row"><div class="t">3:45 · д0 06:00</div><div>Утренняя сводка в колонке справа: «День 1. +1 житель (шанс 70 %: места, еда, тишина). Еда на 4 дн.». Три слагаемых вместо девяти, их видно целиком. Житель сам стал фермером.</div></div>
+  <div class="row"><div class="t">18:45 · д1 06:00</div><div>Пришли двое (шанс выше 60 % даёт второго сразу, второго броска в 15:00 нет). Строка старосты в колонке: «Староста: +1 лесоруб — дерева на полдня». Игрок ничего не нажимал.</div></div>
+  <div class="row"><div class="t">24:20 · д1 15:00</div><div>Ставим лесопилку. Над крышей на 2 секунды вспыхивает красный значок «нет работника», и староста отдаёт ей свободного разнорабочего. Значок гаснет. Сейчас здесь нужно было бы открыть карточку и нажать «+».</div></div>
+  <div class="row"><div class="t">30:00 · д2 00:00</div><div>Советник: «Дальше: Ратуша I · дерево 31/40 · камень 12/20». Требования славы нет. Внизу советника серым: «камня хватит к 03:00».</div></div>
+  <div class="row"><div class="t">38:00 · д2 13:00</div><div>Ратуша I, деревня, радиус 80. Короткая сцена «Новая эпоха» (5 с). В полке открываются 9 мирных зданий; военные свёрнуты в группу «Оборона».</div></div>
+  <div class="row"><div class="t">45:00 · д3 00:00</div><div>Конец основания. Письмо «Основание кончилось: вождь теперь ведёт, а не рубит». В карточке вождя четыре кнопки: «Обойти город», «Повести войско», «Командный пункт», «В путь». Сейчас в этот момент добыча героя молча падает в 5 раз (R1 П11).</div></div>
+  <div class="row"><div class="t">50:00 · д3 08:00</div><div>Построили мельницу. Над ней жёлтый значок «колосок с чертой». Клик по значку: карточка с первой строкой «Нет пшеницы: нет пшеничного поля» и кнопкой «Поставить поле», которая открывает полку на нужной плитке.</div></div>
+  <div class="row"><div class="t">55:00</div><div>Советник: «Склад 85 %: держать дерево 400 или склад II». <span class="kbd">Tab</span> включает линзу «Склад»: видно, какие склады полны и куда несут. Ещё <span class="kbd">Tab</span> — линза «Работа»: двое праздных подсвечены.</div></div>
+  <div class="row"><div class="t">60:00</div><div>Итог часа: 7 жителей, 13 зданий, около 25 действий игрока, окон открыто 0 (по желанию «Город» один раз). Сейчас тот же час у бота-новичка: 15 зданий к 10-му дню, дерево 1–46, лесорубов 0, простой 452 ‰ (R1 §1.1).</div></div>
+</div>
+
+<div class="day">
+  <div class="hd"><span class="tag a2">Акт 2</span> Первый набег и поиск источника, дни 8–11</div>
+  <div class="row"><div class="t">д7 06:00</div><div>Утренняя сводка добавляет строку «Охотники видели костры на северо-востоке». Это слух за 48 ч, который есть и сейчас, но со стороной света (R2 P13).</div></div>
+  <div class="row"><div class="t">д8 18:00</div><div>Гонец: «4 орка, повадка "прямо", будут к утру». В колонке закреплённая карточка с таймером и строкой плана обороны: «Стражи 2 → ворота; ополчение, если врагов вдвое больше; ворота закрыть». План настроен один раз в ратуше и уже подсвечен в линзе «Оборона».</div></div>
+  <div class="row"><div class="t">д9 01:00</div><div>Игрок гнал время клавишей <span class="kbd">\</span> «ждать до утра» на ×8. Дозорный сбрасывает темп до ×1 и ставит паузу (автотормоз, <a href="ideas.html#UX-19">UX-19</a>). Пробел, игра идёт дальше.</div></div>
+  <div class="row"><div class="t">д9 01:40</div><div>Орки выходят у опушки. Режим боя не включается: 4 бойца меньше порога 12 и машин нет. Окна открыты, полка стройки работает, вверху тонкая красная полоса «Тревога».</div></div>
+  <div class="row"><div class="t">01:42</div><div>План срабатывает: стражи на стене у ворот, ворота закрыты. Врагов 4, наших 2 — вдвое больше, ополчение созвано само: «Ополчение: 4, 12 золота» с кнопкой «Распустить».</div></div>
+  <div class="row"><div class="t">01:44</div><div>Игрок может ничего не делать. Он жмёт <span class="kbd">1</span> (отряд стражей), наводит на орка — курсор-меч, строка «ПКМ: атаковать». ПКМ. Это тот же жест, что в большом бою.</div></div>
+  <div class="row"><div class="t">01:58</div><div>Двое орков пали, двое бегут. Вместо полноэкранного «Итога боя» в колонке карточка: «Набег отбит. Пали: 0. Двое бегут на восток» и главная кнопка «Пустить по следу». Лагерь в тумане не открывается.</div></div>
+  <div class="row"><div class="t">01:59</div><div>Один клик. Следопыт Агна (лучший свободный житель, хижина не обязательна, с хижиной быстрее) уходит с точки входа. На миникарте растёт пунктир. Закреплённая строка: «Агна идёт на восток, след свежий, ~1 д.» с «Показать» и «Отозвать».</div></div>
+  <div class="row"><div class="t">д9 12:00</div><div>Колёсиком отдаляем камеру дальше 0,5: мир плавно становится бумажной картой. Пунктир толще там, где след свежий; туман вдоль пути открыт полосой.</div></div>
+  <div class="row"><div class="t">д10 06:00</div><div>Сводка: «Агна: след ведёт в холмы». В 11:00 строка «След остыл у брода, ищет (≈3 ч)». На карте пунктирный круг у реки. Задержка вычисляется детерминированно от seed и номера набега, без нового потока случайности.</div></div>
+  <div class="row"><div class="t">д10 19:00</div><div>Письмо «Найден лагерь Чёрный Клык: около 18 бойцов, частокол». Кнопки «Показать» и «Собрать поход». Если пленный был взят, след находится на ~30 % быстрее (<a href="ideas.html#CUT-19">CUT-19</a>).</div></div>
+  <div class="row"><div class="t">д11 08:00</div><div>«Собрать поход» открывает экран сборов: отмечены все готовые бойцы, крупно светофор «Рискованно», ниже две кнопки «что поможет»: «+1 отряд через 2 д.», «таран из мастерской». «Выступить» контурная, не золотая (<a href="ideas.html#UX-36">UX-36</a>).</div></div>
+  <div class="row"><div class="t">итог</div><div>Набег отбит без режима боя и без обязательных приказов. Источник найден за 41 игровой час (1,7 дня) одним кликом. Сейчас: режим боя на весь экран, лагерь открывается сам, цель «Разведайте лагерь» закрывается сама (R2 P1, P2).</div></div>
+</div>
+
+<div class="day">
+  <div class="hd"><span class="tag a3">Акт 3</span> Большая война, дни 38–44 (с полками D; без D те же жесты для отрядов по 8)</div>
+  <div class="row"><div class="t">д36 06:00</div><div>Сводка: «Слух: орки трёх лагерей сходятся, видели тараны». Советник меняет «Дальше» на «Готовьтесь к Великой осаде: план обороны, камень на стены».</div></div>
+  <div class="row"><div class="t">д37 12:00</div><div>Открываем ратушу, страница «План обороны»: три участка стены, резерв — полк 3, вождь на башне у ворот, ополчение при перевесе врага ×1,5. Линза «Оборона» показывает дуги лучников и дыры.</div></div>
+  <div class="row"><div class="t">д38 04:00</div><div>Гонец: 60 бойцов, 2 тарана, мантелеты. Это выше порога, поэтому за 1 ч до прихода включается полный режим боя: окна прячутся, расстановка на паузе.</div></div>
+  <div class="row"><div class="t">04:01</div><div>Боевой HUD тех же четырёх зон, что и город: сверху этапы «Угроза · Расстановка · Бой · Итог», слева список полков, внизу три крупные кнопки поз, справа колонка вестей.</div></div>
+  <div class="row"><div class="t">04:02</div><div>Жест «кого»: <span class="kbd">2</span> — полк копейщиков. Жест «куда»: ПКМ с протяжкой за воротами — призраки строя шириной 12. Жест «как»: <span class="kbd">H</span> «Держать». Три действия на полк.</div></div>
+  <div class="row"><div class="t">04:03</div><div>Лучникам на стене делать нечего вручную: у их знамени щит «сам», их ведёт командир. Кнопка «Доверить командиру» внизу; новичок мог нажать её одну и смотреть.</div></div>
+  <div class="row"><div class="t">04:05</div><div>«Начать». Бой на ×1. Колонна справа: «Таран у восточных ворот». Наводим на таран — курсор-топор, строка «ПКМ: вылазка на таран». <span class="kbd">2</span>, ПКМ.</div></div>
+  <div class="row"><div class="t">04:11</div><div>Автопауза: «Ворота трещат». Пауза активная: <span class="kbd">`</span> выбирает всю армию, <span class="kbd">Q</span> «Наступать» — командиры полков сами решают, кого бить в своей зоне.</div></div>
+  <div class="row"><div class="t">04:30</div><div>Враг отходит. «Итог боя» в UI v2: картинка исхода, павшие поимённо, одна главная кнопка «Пустить по следу» (у Орды след ведёт к твердыне).</div></div>
+  <div class="row"><div class="t">д40</div><div>Поход. <span class="kbd">M</span> или колесо: дальний зум. Клик по твердыне, «Собрать поход», светофор «Равные», «Выступить». Знамя армии ползёт по карте на ×8, темп сам тормозит на вестях. Экрана «В пути» нет.</div></div>
+  <div class="row"><div class="t">д42</div><div>Подступы: пауза развёртывания. Те же три жеста. Мантелеты и таран — в кольце (<span class="kbd">Z</span> или удержание ПКМ), карточка машины «почему не стреляет» справа (<a href="ideas.html#UX-40">UX-40</a>).</div></div>
+  <div class="row"><div class="t">д42 итог</div><div>За весь штурм игрок использовал 9 клавиш: цифры, <span class="kbd">`</span>, <span class="kbd">H</span>, <span class="kbd">Q</span>, <span class="kbd">X</span>, <span class="kbd">Z</span>, Пробел, <span class="kbd">[</span> <span class="kbd">]</span>. В D без S7 к этому добавились бы ещё 15 клавиш строя, сигналов и кличей.</div></div>
+</div>
+
+<!-- 5. МОКАПЫ -->
+<h2>Мокапы экранов</h2>
+<p class="muted">Схемы 1280×720. Зоны одинаковы во всех контекстах: сверху тонкая полоса, слева советник или список полков, справа колонка вестей, внизу по центру то, что выбрано или открыто, справа внизу миникарта.</p>
+
+<div class="mock">
+  <div class="cap"><span>Мокап 1 · Город в покое · «Спокойный» режим</span><span>новая раскладка</span></div>
+  <div class="s7-screen">
+    <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="1280" height="720" fill="#2c4428"/>
+      <g fill="#35522f"><ellipse cx="360" cy="520" rx="280" ry="120"/><ellipse cx="900" cy="330" rx="300" ry="140"/></g>
+      <g fill="#1b3320"><circle cx="70" cy="200" r="28"/><circle cx="120" cy="250" r="24"/><circle cx="60" cy="310" r="26"/><circle cx="160" cy="320" r="22"/><circle cx="110" cy="390" r="28"/><circle cx="230" cy="270" r="20"/><circle cx="1180" cy="600" r="30"/><circle cx="1120" cy="650" r="26"/></g>
+      <path d="M640 390 L480 310 M640 390 L830 340 M640 390 L720 540 M640 390 L300 260" stroke="#9a8658" stroke-width="12" stroke-linecap="round" opacity=".45" fill="none"/>
+      <g><rect x="605" y="360" width="70" height="42" fill="#a77b4f"/><polygon points="595,362 640,328 685,362" fill="#6e3324"/><rect x="636" y="312" width="3" height="20" fill="#ddd"/><polygon points="639,312 656,317 639,322" fill="#e2b95c"/></g>
+      <g fill="#b48a5a"><rect x="545" y="430" width="34" height="24"/><rect x="590" y="455" width="34" height="24"/><rect x="680" y="440" width="34" height="24"/></g>
+      <g fill="#7a3b2a"><polygon points="541,432 562,414 583,432"/><polygon points="586,457 607,439 628,457"/><polygon points="676,442 697,424 718,442"/></g>
+      <g><rect x="445" y="285" width="66" height="36" fill="#9c7448"/><polygon points="438,287 478,262 518,287" fill="#5f2f22"/><circle cx="520" cy="312" r="9" fill="#6b5a3a"/></g>
+      <g><circle cx="478" cy="236" r="15" fill="#de6a62" stroke="#fff" stroke-width="2"/><circle cx="478" cy="231" r="4" fill="#fff"/><path d="M470 244 Q478 234 486 244 Z" fill="#fff"/></g>
+      <text x="498" y="240" fill="#fff" font-size="15" stroke="#000" stroke-width="3" paint-order="stroke">нет работника · 2 с, потом староста</text>
+      <g><rect x="800" y="318" width="54" height="38" fill="#b28c63"/><polygon points="794,320 827,294 860,320" fill="#6e3324"/><g stroke="#e9e5d9" stroke-width="4"><line x1="827" y1="300" x2="827" y2="260"/><line x1="807" y1="280" x2="847" y2="280"/></g></g>
+      <g><circle cx="880" cy="262" r="15" fill="#e39d4b" stroke="#fff" stroke-width="2"/><path d="M880 270 L880 253 M880 258 l-5 -4 M880 262 l5 -4 M880 266 l-5 -4" stroke="#fff" stroke-width="2" fill="none"/><line x1="870" y1="272" x2="890" y2="252" stroke="#fff" stroke-width="2.5"/></g>
+      <text x="900" y="266" fill="#fff" font-size="15" stroke="#000" stroke-width="3" paint-order="stroke">мельница: нет пшеницы</text>
+      <g><rect x="690" y="520" width="70" height="40" fill="#8e6b47"/><polygon points="684,522 725,498 766,522" fill="#55301f"/></g>
+      <g><circle cx="725" cy="478" r="13" fill="#5d6678" stroke="#cfd6e4" stroke-width="2"/><text x="725" y="483" fill="#e9e5d9" font-size="11" text-anchor="middle">zzz</text></g>
+      <g fill="#8fa24a" opacity=".85"><rect x="880" y="460" width="120" height="70"/></g>
+      <g stroke="#6d7d33" stroke-width="3"><line x1="880" y1="472" x2="1000" y2="472"/><line x1="880" y1="488" x2="1000" y2="488"/><line x1="880" y1="504" x2="1000" y2="504"/><line x1="880" y1="520" x2="1000" y2="520"/></g>
+      <g><circle cx="320" cy="250" r="7" fill="#f3d58d"/><rect x="316" y="257" width="8" height="14" fill="#f3d58d"/><line x1="330" y1="270" x2="330" y2="236" stroke="#ddd" stroke-width="2"/><polygon points="330,236 346,241 330,246" fill="#e2b95c"/></g>
+      <g transform="translate(250,205)"><path d="M0 0 L14 14 M10 -4 Q22 0 18 12 L8 4 Z" stroke="#fff" stroke-width="3" fill="#fff"/></g>
+    </svg>
+    <div class="s7-p s7-top"><span><b>День 3</b> · 08:20 · лето</span><span>❚❚ <b>×1</b> ×2 ×4 ×8 · ждать до…</span><span>Дерево <b>64</b> · Камень <b>22</b> · Еда <b>48</b> · Доски <b>9</b> · Золото <b>31</b> · Жители <b>7</b>/8</span><span class="s7-r"><span class="s7-btn k" data-k="P">Город</span><span class="s7-btn k" data-k="M">Мир</span><span class="s7-btn k" data-k="C">Летопись</span><span class="s7-btn k" data-k="F1">?</span></span></div>
+    <div class="s7-p s7-adv">
+      <div class="s7-card warn"><b>Мешает:</b> мельница стоит — нет пшеничного поля <span class="s7-btn main">Поставить поле</span></div>
+      <div class="s7-card"><b>Дальше:</b> склад II · доски 9/30 <span class="s7-btn">Показать</span> <span class="dim">ещё 1 ▾</span></div>
+    </div>
+    <div class="s7-p s7-news">
+      <div class="s7-card ok"><b>Утро, день 3.</b> +2 жителя (шанс 74 %: места, еда, тишина). Еда на 6 дн. Дерево +40 за день.</div>
+      <div class="s7-card dim">Староста: +1 лесоруб — дерева на полдня. <span class="s7-btn">вернуть мне</span></div>
+      <div class="s7-card dim">+3 сведения ▾</div>
+    </div>
+    <div class="s7-p s7-cur" style="left:22%;top:31%">ПКМ: рубить · вождь</div>
+    <div class="s7-p s7-mini"><svg viewBox="0 0 200 110" aria-hidden="true"><rect width="200" height="110" fill="#1a2a1a"/><circle cx="100" cy="58" r="22" fill="#2c4428"/><rect x="92" y="50" width="16" height="12" fill="#a77b4f"/><circle cx="84" cy="48" r="3" fill="#de6a62"/><circle cx="118" cy="52" r="3" fill="#e39d4b"/><rect x="60" y="30" width="80" height="50" fill="none" stroke="#fff" stroke-width="1.5"/></svg></div>
+  </div>
+</div>
+<p class="small muted">Нет дока из пяти хабов, ленты задач, кнопки «Колокол», глашатая по центру. Три кнопки окон живут в верхней полосе. Значки: красный — нет работника, жёлтый — нет сырья, серый «zzz» — запас набран, люди отдыхают (это не тревога). Тексты значков в игре появляются только при наведении; здесь подписаны для мокапа.</p>
+
+<div class="mock">
+  <div class="cap"><span>Мокап 2 · Малый набег прямо в городе · режим боя не включён</span><span>линза «Оборона»</span></div>
+  <div class="s7-screen">
+    <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="1280" height="720" fill="#243a22"/>
+      <g fill="#14281a"><circle cx="1090" cy="150" r="34"/><circle cx="1160" cy="200" r="30"/><circle cx="1220" cy="130" r="32"/><circle cx="1040" cy="90" r="26"/><circle cx="1210" cy="260" r="28"/></g>
+      <polyline points="420,250 820,250 860,300 860,520 420,520 420,250" fill="none" stroke="#8d8a80" stroke-width="12"/>
+      <rect x="846" y="350" width="28" height="50" fill="#243a22"/><rect x="846" y="350" width="28" height="50" fill="none" stroke="#c9a46a" stroke-width="4"/>
+      <g fill="#6f6c64"><rect x="808" y="236" width="26" height="26"/><rect x="848" y="506" width="26" height="26"/><rect x="408" y="236" width="26" height="26"/></g>
+      <g fill="none" stroke="#6aa9e6" stroke-dasharray="8 6" stroke-width="2" opacity=".8"><circle cx="821" cy="249" r="150"/><circle cx="861" cy="519" r="150"/></g>
+      <g fill="#4f86c6"><rect x="860" y="330" width="12" height="12"/><rect x="860" y="408" width="12" height="12"/><rect x="822" y="232" width="10" height="10"/><rect x="600" y="390" width="10" height="10"/><rect x="616" y="392" width="10" height="10"/><rect x="632" y="388" width="10" height="10"/><rect x="648" y="391" width="10" height="10"/></g>
+      <g fill="#de6a62"><polygon points="1030,300 1040,290 1050,300 1040,310"/><polygon points="1060,320 1070,310 1080,320 1070,330"/><polygon points="1010,340 1020,330 1030,340 1020,350"/><polygon points="1050,360 1060,350 1070,360 1060,370"/></g>
+      <path d="M1010 330 L900 370" stroke="#de6a62" stroke-width="4" stroke-dasharray="10 8" fill="none"/>
+      <g fill="#a77b4f"><rect x="600" y="340" width="60" height="38"/><rect x="480" y="300" width="40" height="28"/><rect x="520" y="430" width="40" height="28"/><rect x="700" y="440" width="40" height="28"/></g>
+      <text x="580" y="415" fill="#cfe0ff" font-size="15" stroke="#000" stroke-width="3" paint-order="stroke">ополчение 4</text>
+      <text x="900" y="300" fill="#cfe0ff" font-size="15" stroke="#000" stroke-width="3" paint-order="stroke">стражи на воротах (план)</text>
+    </svg>
+    <div class="s7-p s7-top alarm"><span><b>День 9</b> · 01:43 · <b style="color:#ffb3ab">Тревога</b> (сама)</span><span>❚❚ <b>×1</b> ×2 ×4 ×8</span><span>Дерево <b>210</b> · Камень <b>96</b> · Золото <b>118</b></span><span class="s7-r"><span class="s7-btn k" data-k="P">Город</span><span class="s7-btn k" data-k="M">Мир</span><span class="s7-btn k" data-k="C">Летопись</span></span></div>
+    <div class="s7-p s7-adv">
+      <div class="s7-card"><b>Линза «Оборона»</b> (<span class="kbd">Tab</span>): дуги башен, посты плана, дыра у южного угла.</div>
+    </div>
+    <div class="s7-p s7-news">
+      <div class="s7-card pin"><b>Набег · 4 орка · у ворот</b><br>План: стражи 2 → ворота · ворота закрыты · ополчение созвано (врагов вдвое больше)<br><span class="s7-btn">Доверить командиру ✓</span> <span class="s7-btn red">К обороне (полный режим)</span></div>
+      <div class="s7-card warn">Ополчение: 4 · 12 золота <span class="s7-btn">Распустить</span></div>
+      <div class="s7-card dim">Дозорный: идут прямо, без машин.</div>
+    </div>
+    <div class="s7-p s7-shelf"><span>Жильё</span><span>Еда</span><span>Ремёсла</span><span class="on">Оборона</span><span>Склад</span><span class="dim">стройка во время набега открыта</span></div>
+    <div class="s7-p s7-mini"><svg viewBox="0 0 200 110" aria-hidden="true"><rect width="200" height="110" fill="#1a2a1a"/><rect x="70" y="35" width="60" height="45" fill="none" stroke="#8d8a80" stroke-width="3"/><circle cx="160" cy="52" r="4" fill="#de6a62"/><circle cx="160" cy="52" r="10" fill="none" stroke="#de6a62"/><circle cx="133" cy="57" r="3" fill="#6aa9e6"/></svg></div>
+  </div>
+</div>
+<p class="small muted">Город не закрыт: окна, полка стройки, торговля работают. Одна закреплённая карточка вместо баннера, трёх тостов и групповой панели «никто не выбран» (снимок R4 08_alarm). Кнопка «К обороне» переключает в полный режим, если хочется командовать с паузой. Порог полного режима: больше 12 врагов, или есть машина, или это Орда [предложение].</p>
+
+<div class="mock">
+  <div class="cap"><span>Мокап 3 · Карта мира как дальний зум · нить следопыта</span><span>день 10, 11:00</span></div>
+  <div class="scene map" style="padding:0;min-height:0">
+    <div class="s7-screen" style="background:transparent;color:#3b2c14">
+      <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><pattern id="s7fog" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#b8a678"/><line x1="0" y1="0" x2="0" y2="10" stroke="#9c8a5e" stroke-width="3"/></pattern></defs>
+        <rect width="1280" height="720" fill="#dccaa0"/>
+        <polygon points="560,0 1280,0 1280,720 760,720 700,520 640,300" fill="url(#s7fog)" opacity=".75"/>
+        <path d="M340 470 C 470 440, 560 400, 660 380 C 720 368, 760 350, 780 330 C 830 280, 900 230, 1010 175" stroke="#dccaa0" stroke-width="70" fill="none" stroke-linecap="round"/>
+        <path d="M700 0 C 720 160, 760 300, 790 420 C 810 520, 860 620, 900 720" stroke="#7d9cb3" stroke-width="16" fill="none"/>
+        <g fill="none" stroke="#8a7650" stroke-width="2"><path d="M420 160 l20 -24 l20 24 M450 170 l20 -24 l20 24 M200 600 l20 -24 l20 24 M240 610 l20 -24 l20 24 M900 470 l20 -24 l20 24"/></g>
+        <g fill="#5f7a45"><circle cx="160" cy="240" r="8"/><circle cx="180" cy="260" r="8"/><circle cx="150" cy="280" r="8"/><circle cx="520" cy="560" r="8"/><circle cx="540" cy="580" r="8"/></g>
+        <g><rect x="318" y="450" width="44" height="34" fill="#7a5a36"/><polygon points="314,452 340,430 366,452" fill="#5a2a1a"/><text x="340" y="510" font-size="20" text-anchor="middle" fill="#3b2c14">Ваш город</text></g>
+        <g><circle cx="430" cy="455" r="8" fill="none" stroke="#7a2b1d" stroke-width="3"/><text x="444" y="448" font-size="16" fill="#7a2b1d">вход набега</text></g>
+        <path d="M430 455 C 520 420, 600 395, 660 380" stroke="#7a2b1d" stroke-width="7" stroke-dasharray="14 8" fill="none"/>
+        <path d="M660 380 C 720 368, 760 350, 780 330" stroke="#7a2b1d" stroke-width="5" stroke-dasharray="12 8" fill="none"/>
+        <circle cx="782" cy="332" r="38" fill="none" stroke="#7a2b1d" stroke-width="2" stroke-dasharray="6 6"/>
+        <text x="830" y="350" font-size="16" fill="#7a2b1d">след остыл у брода · ищет ≈3 ч</text>
+        <path d="M790 320 C 840 270, 900 230, 1010 175" stroke="#7a2b1d" stroke-width="2" stroke-dasharray="4 10" fill="none" opacity=".55"/>
+        <g><circle cx="782" cy="332" r="9" fill="#2f5d8a"/><text x="782" y="337" font-size="12" text-anchor="middle" fill="#fff">А</text></g>
+        <g opacity=".5"><rect x="996" y="160" width="28" height="22" fill="#5a2a1a"/><text x="1010" y="210" font-size="16" text-anchor="middle" fill="#3b2c14">? лагерь не найден</text></g>
+      </svg>
+      <div class="s7-p" style="left:10px;top:10px;width:34%"><div class="s7-card" style="color:#e9e5d9"><b>Следопыт Агна</b> · день 10, 11:00<br>Набег дня 9, двое беглецов · след остыл у брода<br>Найдёт ≈ к 19:00 · <span class="s7-btn">Показать</span> <span class="s7-btn">Отозвать</span></div></div>
+      <div class="s7-p" style="right:10px;top:10px;width:24%"><div class="s7-card" style="color:#e9e5d9"><b>Слои</b> (<span class="kbd">Tab</span>): места · свои · враги · следы · торговля</div></div>
+      <div class="s7-p s7-zoom"><span>0,5</span><span>1</span><span>2</span><span>3</span><span>4</span><span class="on">карта</span></div>
+    </div>
+  </div>
+</div>
+<p class="small muted">Колесо дальше ступени 0,5 растворяет мир в бумажную карту (<code>MapCanvas</code>, <code>FogPaper</code> уже есть). Ввод мира не блокируется, время идёт. Пунктир толще там, где след свежий; круг — место, где след остыл. Этой же картой поход и вождь идут без экрана «В пути»: знамя ползёт по маршруту <code>TravelRoute.TileAt</code>.</p>
+
+<div class="mock">
+  <div class="cap"><span>Мокап 4 · Боевой HUD в UI v2 · Великая осада, оборона</span><span>те же четыре зоны, что в городе</span></div>
+  <div class="s7-screen" style="background:#2d281d">
+    <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="1280" height="720" fill="#332d21"/>
+      <rect x="0" y="0" width="1280" height="380" fill="#3d3526"/>
+      <rect x="60" y="400" width="1160" height="22" fill="#8d8a80"/>
+      <rect x="610" y="396" width="70" height="30" fill="#5b4126" stroke="#c9a46a" stroke-width="3"/>
+      <g fill="#6f6c64"><rect x="560" y="384" width="36" height="46"/><rect x="694" y="384" width="36" height="46"/><rect x="200" y="384" width="36" height="46"/><rect x="1040" y="384" width="36" height="46"/></g>
+      <g><rect x="620" y="300" width="56" height="34" fill="#6b4a2a"/><rect x="612" y="310" width="72" height="8" fill="#3f2a16"/></g>
+      <g fill="#c4544c"><circle cx="560" cy="290" r="7"/><circle cx="580" cy="270" r="7"/><circle cx="600" cy="255" r="7"/><circle cx="700" cy="262" r="7"/><circle cx="720" cy="284" r="7"/><circle cx="745" cy="300" r="7"/><circle cx="520" cy="240" r="7"/><circle cx="790" cy="240" r="7"/><circle cx="830" cy="270" r="7"/><circle cx="480" cy="300" r="7"/><circle cx="660" cy="230" r="7"/><circle cx="880" cy="300" r="7"/></g>
+      <g><line x1="640" y1="470" x2="640" y2="440" stroke="#ddd" stroke-width="2"/><polygon points="640,440 662,446 640,452" fill="#4f86c6"/><rect x="590" y="470" width="100" height="14" fill="#4f86c6" opacity=".85"/></g>
+      <g><line x1="300" y1="470" x2="300" y2="440" stroke="#ddd" stroke-width="2"/><polygon points="300,440 322,446 300,452" fill="#4f86c6"/><rect x="250" y="470" width="100" height="14" fill="#4f86c6" opacity=".85"/></g>
+      <g fill="#4f86c6"><rect x="210" y="402" width="8" height="8"/><rect x="250" y="402" width="8" height="8"/><rect x="330" y="402" width="8" height="8"/><rect x="900" y="402" width="8" height="8"/><rect x="960" y="402" width="8" height="8"/><rect x="1050" y="372" width="8" height="8"/></g>
+      <g stroke="#e2b95c" stroke-width="2" stroke-dasharray="6 5" fill="none"><rect x="575" y="440" width="140" height="18"/></g>
+      <text x="720" y="452" font-size="14" fill="#f3d58d" stroke="#000" stroke-width="3" paint-order="stroke">протяжка: фронт 12</text>
+    </svg>
+    <div class="s7-p s7-top alarm"><span><b>Бой</b> · Угроза · Расстановка · <b style="color:#f3d58d">Бой</b> · Итог</span><span>04:11 · ❚❚ <b>пауза</b></span><span>Наши <b>46</b> · Враг <b>58</b> · Ворота <b>62 %</b></span></div>
+    <div class="s7-p s7-left">
+      <div class="s7-card"><div class="s7-reg"><i></i><div><b>1</b> Мечники · Держать<div class="s7-mbar hp"><u style="width:90%"></u></div><div class="s7-mbar"><u style="width:80%"></u></div></div></div></div>
+      <div class="s7-card" style="border-color:#e2b95c"><div class="s7-reg"><i></i><div><b>2</b> Копейщики · Вылазка<div class="s7-mbar hp"><u style="width:70%"></u></div><div class="s7-mbar"><u style="width:60%"></u></div></div></div></div>
+      <div class="s7-card"><div class="s7-reg"><i style="background:#6fbf73"></i><div><b>3</b> Лучники · <b>сам</b><div class="s7-mbar hp"><u style="width:95%"></u></div><div class="s7-mbar"><u style="width:90%"></u></div></div></div></div>
+      <div class="s7-card dim">Вождь · башня у ворот · аура 8</div>
+    </div>
+    <div class="s7-p s7-news">
+      <div class="s7-card pin"><b>Автопауза: ворота трещат</b><br>Таран у ворот, мантелет прикрывает. <span class="s7-btn">Показать</span></div>
+      <div class="s7-card warn">Полк 2 на вылазке: мораль 60 %</div>
+      <div class="s7-card dim">+2 сведения ▾</div>
+    </div>
+    <div class="s7-p s7-cur" style="left:53%;top:36%">ПКМ: вылазка на таран</div>
+    <div class="s7-p s7-bot">
+      <div class="s7-pose on"><b>Держать</b><span>H</span></div>
+      <div class="s7-pose"><b>Наступать</b><span>Q</span></div>
+      <div class="s7-pose"><b>Отходить</b><span>X</span></div>
+      <div class="s7-pose"><b>Кольцо</b><span>Z · удерж. ПКМ</span></div>
+      <div class="s7-pose big"><b>Доверить командиру</b><span>кнопка</span></div>
+    </div>
+  </div>
+</div>
+<p class="small muted">Нет отдельной <code>SquadPanel</code>, <code>BattleSquadBar</code>, тостов поверх панели отряда и системного диалога «Подтвердите». Строи, сигналы А/Б, кличи, лестницы, «по сигналу» D — секторы кольца, а не обязательные клавиши. Без полков D список слева показывает отряды по 8.</p>
+
+<!-- 6. ПРОБЛЕМА → РЕШЕНИЕ -->
+<h2>Проблема → решение</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Проблема (отчёт)</th><th>Решение в S7</th><th>Идеи</th></tr></thead>
+  <tbody>
+  <tr><td>R1 П1: по умолчанию никто не рубит, новичок 13 дней с 1–46 дерева</td><td>Добытчики по умолчанию в данных, затем староста</td><td><a href="ideas.html#CUT-02">CUT-02</a>, <a href="ideas.html#UX-10">UX-10</a>, <a href="ideas.html#UX-09">UX-09</a></td></tr>
+  <tr><td>R1 П2, R6 строки 12, 35: ратуша II–III ждёт славы с войны</td><td>Ратуша без славы, слава только опыт вождя</td><td><a href="ideas.html#CUT-05">CUT-05</a></td></tr>
+  <tr><td>R1 П3: малые пределы зданий и жителей по эпохам</td><td>Пределы только у военных зданий; предел жителей — дома</td><td><a href="ideas.html#CUT-05">CUT-05</a>, <a href="ideas.html#CUT-06">CUT-06</a></td></tr>
+  <tr><td>R1 П7, R6 строки 17, 30: четыре ручки производства в трёх окнах</td><td>Одна ручка «держать N» на товар; «хочу» и заказы выводятся</td><td><a href="ideas.html#CUT-01">CUT-01</a>, <a href="ideas.html#UX-12">UX-12</a></td></tr>
+  <tr><td>R1 П8: мастерская стоит без «+», лесопилка встаёт на 20</td><td>Работник приходит сам, одна цель запаса</td><td><a href="ideas.html#UX-11">UX-11</a>, <a href="ideas.html#CUT-03">CUT-03</a></td></tr>
+  <tr><td>R1 П9, R6 строка 40: после деревни цели только военные</td><td>Советник «Что мешает?» и одна дуга трёх актов</td><td><a href="ideas.html#UX-13">UX-13</a>, <a href="ideas.html#CUT-27">CUT-27</a></td></tr>
+  <tr><td>R1 П10, П11: ожидание, правила меняются молча</td><td>Утренняя сводка, «ждать до…» ×8, письмо о конце основания</td><td><a href="ideas.html#UX-18">UX-18</a>, <a href="ideas.html#UX-19">UX-19</a>, <a href="ideas.html#UX-02">UX-02</a></td></tr>
+  <tr><td>R1 П14, R4 П15: стена с воротами ≈ 12 действий</td><td>Стена контуром, ворота и башни сами</td><td><a href="ideas.html#UX-33">UX-33</a></td></tr>
+  <tr><td>R6 строка 16: склад I забит ко 2-му дню, двор и отказы — заплатки</td><td>Ёмкость в единицах, без двора и фильтров</td><td><a href="ideas.html#CUT-04">CUT-04</a></td></tr>
+  <tr><td>R2 P1, P2, R6 строка 58: источник открывается сам, «Ответный поход»</td><td>«Пустить по следу», минимальный след по пути отхода</td><td><a href="ideas.html#CUT-21">CUT-21</a>, <a href="ideas.html#UX-39">UX-39</a></td></tr>
+  <tr><td>R2 P6: новичок не отбил ни одного набега из 4,8</td><td>План обороны, «Доверить командиру», первый набег уроком</td><td><a href="ideas.html#UX-26">UX-26</a>, <a href="ideas.html#UX-21">UX-21</a>, <a href="ideas.html#UX-14">UX-14</a></td></tr>
+  <tr><td>R6 строка 83: полный режим боя на каждый малый набег</td><td>Набег до порога — в городе</td><td><a href="ideas.html#CUT-20">CUT-20</a>, <a href="ideas.html#UX-22">UX-22</a></td></tr>
+  <tr><td>R6 строка 48, §0 п. 4: машины и волки приходят в акт 2</td><td>Технологии лагеря после эпохи «город» игрока</td><td><a href="ideas.html#CUT-22">CUT-22</a></td></tr>
+  <tr><td>R4 П1: 44 клавиши, 4 перегруженные, ПКМ с 9 значениями</td><td>18 клавиш с одним смыслом, курсор-глагол, 7 значений ПКМ</td><td><a href="ideas.html#UX-03">UX-03</a>, <a href="ideas.html#UX-06">UX-06</a>, <a href="ideas.html#CUT-34">CUT-34</a></td></tr>
+  <tr><td>R4 П2: найм 5 входов, «Назначения» 9, ополчение 4</td><td>Одна функция — один вход</td><td><a href="ideas.html#UX-25">UX-25</a>, <a href="ideas.html#CUT-33">CUT-33</a>, <a href="ideas.html#CUT-17">CUT-17</a></td></tr>
+  <tr><td>R4 П3: герой-аватар и армия одновременно, WASD то герой, то нет</td><td>WASD всегда камера, вождь — выбираемое знамя</td><td><a href="ideas.html#UX-01">UX-01</a>, <a href="ideas.html#UX-02">UX-02</a></td></tr>
+  <tr><td>R4 П4: список клавиш спрятан в тултипе</td><td>Шпаргалка по удержанию F1 из <code>keys.json</code></td><td><a href="ideas.html#UX-05">UX-05</a></td></tr>
+  <tr><td>R4 П5, П6, R3 П8: бой топорный, HUD старый, делегирования нет</td><td>Три жеста, HUD v2, «Доверить командиру»</td><td><a href="ideas.html#UX-20">UX-20</a>, <a href="ideas.html#A3-24">A3-24</a>, <a href="ideas.html#UX-23">UX-23</a>, <a href="ideas.html#A3-26">A3-26</a></td></tr>
+  <tr><td>R4 П7, П11, П12: вести с ложными галочками, тосты поверх панелей</td><td>Одна колонка вестей с уровнями</td><td><a href="ideas.html#UX-16">UX-16</a>, <a href="ideas.html#UX-17">UX-17</a></td></tr>
+  <tr><td>R4 П8, П9: хабы закрывают 65–95 % экрана, «Войско» блокирует мир</td><td>Три окна по 60 % ширины, мир не блокируется</td><td><a href="ideas.html#UX-35">UX-35</a></td></tr>
+  <tr><td>R4 П10: о состоянии зданий на карте ничего</td><td>Значки над крышами, линзы на Tab</td><td><a href="ideas.html#UX-07">UX-07</a>, <a href="ideas.html#UX-08">UX-08</a></td></tr>
+  <tr><td>R4 П14, R5 П2: карта — ромб в чёрном поле, «В пути» прячет мир</td><td>Карта — дальний зум камеры</td><td><a href="ideas.html#UX-28">UX-28</a></td></tr>
+  <tr><td>R6 §0 п. 5, §7: 70 команд, 15 систем с [нагрузкой]</td><td>Вырезки и слияния: 45 команд</td><td><a href="ideas.html#CUT-38">CUT-38</a>, <a href="ideas.html#CUT-40">CUT-40</a></td></tr>
+  <tr><td>R6 строки 92, 95, §6: 24 миграции, 45-минутный Simulation, мёртвый груз</td><td>Сброс формата, 5 метрик, быстрый прогон, чистка</td><td><a href="ideas.html#CUT-29">CUT-29</a>, <a href="ideas.html#CUT-36">CUT-36</a>, <a href="ideas.html#CUT-30">CUT-30</a></td></tr>
+  <tr><td>R6 §3, R4 П13: документы описывают не ту игру</td><td>Один источник истины</td><td><a href="ideas.html#CUT-39">CUT-39</a></td></tr>
+  </tbody>
+</table></div>
+
+<div class="callout warn"><b>Чего S7 не закрывает</b>
+<ul>
+  <li><b>Масштаб акта 3</b> (R3 П1–П5): Орда 14–15 бойцов, армия до 64, жителей до 100, боевой лагерь не берётся. S7 только готовит управление; масштаб — D (S4).</li>
+  <li><b>«Коробка» и облик города</b> (R1 П4–П6, R5 П5–П6): дорог от игрока, декора, площади, облика эпох S7 не добавляет. Это S3.</li>
+  <li><b>Физический мир между поселениями</b> (R2 P3, P4): налётчики по-прежнему появляются у кромки, следов на земле нет. Минимальный след S7 — нить по маршруту, а не улики. Это S2.</li>
+  <li><b>Зрелище</b> (R5 П1, П3, П4): музыки, крови, пожаров, масштаба толпы S7 не даёт.</li>
+  <li><b>Затягивающая середина</b> (R6 §5 п. 4 и 13): S7 её скорее обедняет (уходят заказы, места силы, рынок). Без S2 или S6 пустая середина станет пустее.</li>
+  <li><b>Красные проверки боя</b>: поле <code>SiegeSimulationTests</code> 281 ‰ и P10 машин S7 не чинит; уходит только красный <code>SubjugateAllScenarioTests</code> вместе с подчинением.</li>
+</ul></div>
+
+<!-- 7. УПРАВЛЕНИЕ -->
+<h2>Управление и интерфейс</h2>
+
+<h3>7.1 Новая раскладка экрана</h3>
+<p>Четыре зоны на всех экранах. Игрок учит их один раз в городе, и бой выглядит так же.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Зона</th><th>Город</th><th>Малый набег</th><th>Бой (полный режим)</th><th>Карта (дальний зум)</th></tr></thead>
+  <tbody>
+  <tr><td>Верх, 28 px</td><td>дата, темп, 6 ресурсов, кнопки окон P M C и «?»</td><td>то же + красная полоса «Тревога»</td><td>этапы, часы, темп, силы сторон, прочность ворот</td><td>дата, темп, «ждать до…»</td></tr>
+  <tr><td>Слева</td><td>советник «Что мешает?» (2 строки, раскрывается)</td><td>советник или подпись линзы</td><td>список полков: знамя, сила, мораль, поза, «сам»</td><td>карточка выбранного следопыта или войска</td></tr>
+  <tr><td>Справа</td><td>колонка вестей 26 % ширины</td><td>закреплённая карточка набега сверху колонки</td><td>колонка вестей (автопауза, «ворота пали»)</td><td>колонка вестей, слои</td></tr>
+  <tr><td>Низ, центр</td><td>пусто; при выборе — групповая панель; по B — полка</td><td>полка стройки доступна</td><td>три позы, кольцо, «Доверить командиру»</td><td>лестница зума</td></tr>
+  <tr><td>Низ, справа</td><td>миникарта-пульт: свои, враги, проблемы</td><td>то же, кольцо набега</td><td>миникарта поля, горячие зоны</td><td>скрыта (вы и так на карте)</td></tr>
+  </tbody>
+</table></div>
+<p>Окна («Город», «Летопись») открываются справа на 60 % ширины, слева виден мир. В «Спокойном» режиме открытое окно ставит паузу (сейчас хабы игру не останавливают, <code>GameRoot.cs:353</code>).</p>
+
+<h3>7.2 Мышь: один язык во всех контекстах</h3>
+<div class="scroll"><table class="s7-nw">
+  <thead><tr><th>Жест</th><th>Город</th><th>Бой</th><th>Карта</th></tr></thead>
+  <tbody>
+  <tr><td>ЛКМ по объекту</td><td>выбрать, карточка</td><td>выбрать полк (весь)</td><td>выбрать место, карточка места</td></tr>
+  <tr><td>ЛКМ по пустой земле</td><td>снять выбор</td><td>снять выбор</td><td>снять выбор</td></tr>
+  <tr><td>Рамка ЛКМ</td><td>бойцы и вождь</td><td>полки (машины только с Ctrl)</td><td>—</td></tr>
+  <tr><td>Двойной ЛКМ</td><td>все такого типа на экране</td><td>все полки того же типа</td><td>камера туда, ближний зум</td></tr>
+  <tr><td>ПКМ</td><td>сделать то, что на курсоре; без выбора ведёт вождя</td><td>глагол на курсоре</td><td>вести выбранного туда (поход, путь вождя)</td></tr>
+  <tr><td>ПКМ с протяжкой</td><td>—</td><td>фронт: ширина и сторона (D)</td><td>—</td></tr>
+  <tr><td>Shift+ПКМ</td><td>в очередь</td><td>в очередь</td><td>точка пути</td></tr>
+  <tr><td>Удержание ПКМ</td><td>кольцо</td><td>кольцо (строи, сигналы, кличи, лестницы)</td><td>—</td></tr>
+  <tr><td>Колесо</td><td>зум 0,5…4, дальше — карта</td><td>зум в границах поля</td><td>зум карты, ближе — мир</td></tr>
+  <tr><td>Средняя кнопка, край, два пальца</td><td>сдвиг камеры</td><td>сдвиг</td><td>сдвиг</td></tr>
+  <tr><td>Долгое нажатие (трекпад)</td><td colspan="3">= ПКМ, включается раскладкой «Трекпад» (<a href="ideas.html#UX-38">UX-38</a>)</td></tr>
+  </tbody>
+</table></div>
+<p><b>Значения ПКМ: 9 → 7 глаголов отряда</b> (идти, атаковать, занять стену или башню, лестницы, пролом или таран, следовать, на службу) и 3 глагола вождя (собрать, открыть, войти). «Разорить» уходит вместе с <code>command_raze</code>, «вылазка на таран» становится обычной атакой. Каждый глагол — своя форма курсора (<a href="ideas.html#UX-06">UX-06</a>): меч, щит, лестница, таран, флаг, топор, ключ; перечёркнутый круг с причиной из Core — «нельзя».</p>
+
+<h3>7.3 Клавиши: полный перечень</h3>
+<div class="scroll"><table class="s7-nw">
+  <thead><tr><th>Клавиша</th><th>Смысл (один)</th><th>Город</th><th>Бой</th><th>Карта</th><th>Сейчас</th></tr></thead>
+  <tbody>
+  <tr><td><span class="kbd">Space</span></td><td>пауза (активная)</td><td>✓</td><td>✓</td><td>✓</td><td>так же</td></tr>
+  <tr><td><span class="kbd">[</span> <span class="kbd">]</span></td><td>темп медленнее / быстрее (до ×8)</td><td>✓</td><td>✓ (до ×2, делегированный до ×4)</td><td>✓</td><td>до ×4, в бою ×2</td></tr>
+  <tr><td><span class="kbd">\</span></td><td>ждать до… (утро, конец стройки, житель, весть)</td><td>✓</td><td>—</td><td>✓</td><td>нет</td></tr>
+  <tr><td><span class="kbd">Esc</span></td><td>назад: закрыть верхнее, иначе снять выбор, иначе меню</td><td>✓</td><td>✓</td><td>✓</td><td>3 смысла по состоянию</td></tr>
+  <tr><td><span class="kbd">Tab</span></td><td>«увидеть всё»: линзы / обзор поля / слои карты</td><td>✓</td><td>✓</td><td>✓</td><td>только бой</td></tr>
+  <tr><td><span class="kbd">F</span></td><td>камера к вождю; дважды — выбрать вождя</td><td>✓</td><td>✓</td><td>✓</td><td>камера к герою</td></tr>
+  <tr><td><span class="kbd">B</span></td><td>полка стройки</td><td>✓</td><td>—</td><td>—</td><td>так же (+ кольцо стройки)</td></tr>
+  <tr><td><span class="kbd">P</span></td><td>окно «Город» (ремёсла, склад, люди, торговля)</td><td>✓</td><td>—</td><td>✓</td><td>P — «Люди», J, K, T — другие</td></tr>
+  <tr><td><span class="kbd">M</span></td><td>«Мир»: прыжок на дальний зум и обратно</td><td>✓</td><td>—</td><td>✓</td><td>окно карты</td></tr>
+  <tr><td><span class="kbd">C</span></td><td>окно «Летопись» (вождь, вести, письма, справка)</td><td>✓</td><td>—</td><td>✓</td><td>C — вождь, H — летопись</td></tr>
+  <tr><td><span class="kbd">1</span>–<span class="kbd">9</span></td><td>отряд или полк; Ctrl — запомнить, Shift — добавить</td><td>✓</td><td>✓</td><td>✓ (войско в походе)</td><td>так же</td></tr>
+  <tr><td><span class="kbd">`</span></td><td>вся армия</td><td>✓</td><td>✓</td><td>✓</td><td>консоль (переезжает на Ctrl+`)</td></tr>
+  <tr><td><span class="kbd">H</span></td><td>Держать</td><td>✓</td><td>✓</td><td>—</td><td>H — держать или летопись</td></tr>
+  <tr><td><span class="kbd">Q</span></td><td>Наступать (бить в своей зоне)</td><td>✓</td><td>✓</td><td>—</td><td>атака</td></tr>
+  <tr><td><span class="kbd">X</span></td><td>Отходить к точке сбора / на службу</td><td>✓</td><td>✓</td><td>—</td><td>отступить; «отпустить» было на R</td></tr>
+  <tr><td><span class="kbd">Z</span></td><td>кольцо (как удержание ПКМ)</td><td>✓</td><td>✓</td><td>—</td><td>так же</td></tr>
+  <tr><td><span class="kbd">R</span></td><td>повернуть здание (только в стройке)</td><td>✓</td><td>—</td><td>—</td><td>R — повернуть или отпустить</td></tr>
+  <tr><td><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span>, стрелки</td><td>камера (не герой)</td><td>✓</td><td>✓</td><td>✓</td><td>в городе WASD ведут героя</td></tr>
+  <tr><td class="muted">Служебные</td><td colspan="5"><span class="kbd">F1</span> держать — шпаргалка (<a href="ideas.html#UX-05">UX-05</a>); <span class="kbd">F5</span>/<span class="kbd">F9</span> — быстрое сохранение и загрузка без окна; <span class="kbd">F2</span> язык; <span class="kbd">Ctrl</span>+<span class="kbd">`</span> консоль разработчика</td></tr>
+  </tbody>
+</table></div>
+<p><b>Уходят как клавиши</b> (остаются в кольце, карточках или ПКМ): J, K, O, V, T (торговля и «на стену»), Y, G, E, H-летопись, R-отпустить. В бою из раскладки D клавишами не становятся F (строй), B и C (кличи), J и K (сигналы), L (лестницы), O (карта угроз), P (стоп машин), V (по сигналу), M (следующая машина), Del, Backspace: всё это секторы кольца и кнопки панели выбора (<a href="ideas.html#UX-20">UX-20</a>, <a href="ideas.html#A3-24">A3-24</a>). Опытный игрок может вернуть любую клавишу через перепривязку (<a href="ideas.html#UX-04">UX-04</a>); по умолчанию её нет.</p>
+
+<figure>
+<svg viewBox="0 0 720 230" width="100%" role="img" aria-label="Число клавиш: сейчас, вариант D и S7">
+  <style>.s7c-t{font-size:13px;fill:#cfd6e4}.s7c-n{font-size:13px;fill:#fff;font-weight:700}</style>
+  <text x="0" y="22" class="s7c-t">Город сейчас (физических клавиш)</text><rect x="260" y="10" width="396" height="18" rx="3" fill="#de6a62"/><text x="664" y="24" class="s7c-n">44</text>
+  <text x="0" y="56" class="s7c-t">Город в S7</text><rect x="260" y="44" width="162" height="18" rx="3" fill="#6fbf73"/><text x="430" y="58" class="s7c-n">18</text>
+  <text x="0" y="98" class="s7c-t">Бой сейчас</text><rect x="260" y="86" width="225" height="18" rx="3" fill="#e39d4b"/><text x="493" y="100" class="s7c-n">25</text>
+  <text x="0" y="132" class="s7c-t">Бой в варианте D (без S7)</text><rect x="260" y="120" width="243" height="18" rx="3" fill="#de6a62"/><text x="511" y="134" class="s7c-n">27</text>
+  <text x="0" y="166" class="s7c-t">Бой в S7 (D + три жеста)</text><rect x="260" y="154" width="108" height="18" rx="3" fill="#6fbf73"/><text x="376" y="168" class="s7c-n">12</text>
+  <text x="0" y="208" class="s7c-t">Карта мира сейчас / в S7</text><rect x="260" y="196" width="45" height="18" rx="3" fill="#6aa9e6"/><text x="313" y="210" class="s7c-n">5 / 6 (общие с городом)</text>
+</svg>
+<figcaption>Клавиши, которые нужно знать. «Сейчас» — <code>data/ui/keys.json</code> (41 строка в городе, 26 в бою) и R4 П1; D — DESIGN-FINAL §2 по счёту <a href="ideas.html#UX-20">UX-20</a>. Камера WASD и стрелки в S7 не считаются: это общий язык жанра.</figcaption>
+</figure>
+
+<h3>7.4 Окна: три вместо пяти хабов</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Сейчас</th><th>Где в S7</th></tr></thead>
+  <tbody>
+  <tr><td>Хаб «Люди» (P) + «Назначения» (J) на 65 % экрана</td><td>«Город» → вкладка «По местам»; основное — портреты в карточке здания и полоса «свободные руки» (<a href="ideas.html#UX-34">UX-34</a>)</td></tr>
+  <tr><td>Хаб «Склад и торговля» (K, T), вкладки «Запасы / Склады / Мастера»</td><td>«Город»: одна строка на товар (запас, держать, кто делает, почему стоит) + торговля справа; «Склады» и «Мастера» исчезают с вырезками</td></tr>
+  <tr><td>Хаб «Мир и войско» (M, O, V), вкладки «Карта / Посольства / Войско»</td><td>«Мир» = дальний зум; фракции и войско — карточки на карте; сборы похода — один экран из карточки цели</td></tr>
+  <tr><td>Хаб «Вождь» (C, H) + «Летопись»</td><td>«Летопись»: вождь, таланты, дуга целей, вести, письма, справка</td></tr>
+  <tr><td>Полка или кольцо стройки (B)</td><td>Только полка</td></tr>
+  <tr><td>Лента задач, глашатай, тосты, письма по центру</td><td>Советник слева и колонка вестей справа</td></tr>
+  </tbody>
+</table></div>
+<p>Итог: 3 окна и около 7 страниц вместо 5 хабов, 9 страниц и 13 вкладок; поверхностей интерфейса ≈ 30 вместо 55–60 (R4 §1.4) [предложение].</p>
+
+<h3>7.5 Одна функция — один вход</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Функция</th><th>Сейчас входов</th><th>В S7</th></tr></thead>
+  <tbody>
+  <tr><td>Найм</td><td>5</td><td>карточка казармы «Нанять N / Распустить N» (<a href="ideas.html#CUT-17">CUT-17</a>)</td></tr>
+  <tr><td>Назначение работника</td><td>9 входов, 6 механизмов</td><td>сам; вручную — портрет в карточке или перетаскивание из «свободных рук»</td></tr>
+  <tr><td>Ополчение</td><td>4 места</td><td>правило в плане обороны + кнопка в закреплённой карточке набега</td></tr>
+  <tr><td>Тревога</td><td>«Колокол», «Тревога», автоматика</td><td>только автоматика; ручной колокол — в карточке ратуши</td></tr>
+  <tr><td>Склад</td><td>6 входов</td><td>P или клик по слоту ресурса</td></tr>
+  <tr><td>Вести</td><td>7 мест</td><td>колонка вестей; архив — «Летопись»</td></tr>
+  <tr><td>Цели</td><td>лента и «дорога вех»</td><td>вторая строка советника; дуга — в «Летописи»</td></tr>
+  <tr><td>Приказ отряду</td><td>ПКМ, клавиша, кольцо, кнопка</td><td>ПКМ (глагол) или три позы; остальное только в кольце</td></tr>
+  </tbody>
+</table></div>
+
+<h3>7.6 «Спокойный» и «Полный» режим управления</h3>
+<p>Выбирается при новой игре и меняется в любой момент; на силу врагов не влияет (<a href="ideas.html#UX-29">UX-29</a>). <b>Спокойный</b> (по умолчанию): староста включён с курсом «Рост», план обороны с автоополчением, малые набеги в городе, малые бои по умолчанию доверены командиру, открытое окно ставит паузу, «По местам» и ручные «держать» по отдельным товарам спрятаны под «Ещё». <b>Полный</b>: всё на виду, староста выключен (но советник и значки остаются), каждый набег можно открывать полным режимом.</p>
+
+<h3>7.7 Что добавляется взамен вырезанного</h3>
+<p>Правило S7: <b>убираем арифметику, а не решения</b>. Решения «где строить, что строить первым, когда воевать, кого послать, как штурмовать» остаются у игрока. Уходит то, где игрок крутит число, чтобы машина заработала.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Что уходит</th><th>Что встаёт на место</th><th>Как это проверить</th></tr></thead>
+  <tbody>
+  <tr><td>«Хочу N», три пресета, «держать» мастерской, «+»</td><td>Староста с курсом из 4 положений и булавками; одна ручка «держать N»</td><td>Бот-новичок со старостой догоняет бота <code>design</code> по жителям к 20-му дню (≥ 85 %)</td></tr>
+  <tr><td>Лента задач «Сейчас / Дальше»</td><td>Советник: одна главная помеха с кнопкой «Исправить» и следующий шаг дуги</td><td><code>GuidedStrategy</code> читает советника так же, как цели сейчас</td></tr>
+  <tr><td>Поиск простоя по окнам</td><td>Значки над зданиями из <code>BuildingStatuses.Of</code> (12 видов уже считаются) и линзы</td><td>Время «почему стоит» у живого тестера ≤ 10 с</td></tr>
+  <tr><td>Ручная оборона каждого набега</td><td>План обороны в ратуше (<a href="ideas.html#UX-26">UX-26</a>) и «Доверить командиру»</td><td>Новичок отбивает первый набег в ≥ 3 из 4 seed (сейчас 0 из 4)</td></tr>
+  <tr><td>Грамоты, указы с откатами, ковка</td><td>Ничего напрямую; «характер города» — в облике (S3), ритм решений — события S6</td><td>Метрика «решений в час» у <code>design</code> не ниже 80 % нынешней</td></tr>
+  <tr><td>Заказы соседей, доход мест силы</td><td>След набега (акт 2), события S6. Без них — честная потеря</td><td>Промежуток между вехами дуги ≤ 3 игровых дней</td></tr>
+  <tr><td>25 клавиш боя</td><td>Три жеста, кольцо, «Доверить командиру»</td><td>Смоук «штурм без единой клавиши, кроме цифр и H/Q/X» побеждает в стенде</td></tr>
+  </tbody>
+</table></div>
+
+<h3>7.8 Как не перегрузить игрока</h3>
+<ul>
+  <li><b>Обучение действием</b> (<a href="ideas.html#UX-14">UX-14</a>): около 20 подсказок «в момент» (первая мастерская, конец основания, склад 80 %, первая стена, первый слух), короче 90 знаков, со стрелкой на объект. Первый набег — 4 шага на паузе, которые можно пропустить.</li>
+  <li><b>Шпаргалка</b> по удержанию F1 строится из <code>keys.json</code> и поэтому не устаревает.</li>
+  <li><b>Подтверждения только для необратимого</b> (снос, сжечь лагерь); остальное сразу с «Отменить» в вести на 5 с (<a href="ideas.html#UX-24">UX-24</a>).</li>
+  <li><b>Одна карточка «почему не работает»</b> для машин, мастерских, ратуши и похода (<a href="ideas.html#UX-40">UX-40</a>).</li>
+</ul>
+
+<!-- 8. КРАСОЧНОСТЬ -->
+<h2>Красочность</h2>
+<p>S7 — самый скромный по краскам сценарий. Его красота — чистый кадр: меньше панелей поверх мира, нет тостов на панелях, один стиль. Всё зрелищное (музыка, кровь, пожары, облик эпох, масштаб армии) приходит из S3, S4 и линзы VIS.</p>
+<div class="grid3">
+  <div class="card a1"><h4>Акт 1</h4><p>Мир занимает 70–80 % экрана в покое; при открытом окне видно не меньше 40 % мира, а сейчас хаб оставляет 5–35 % (R4 П8). Значки над крышами пульсируют 10 с и затихают. Курсор-топор у дерева. Утренняя сводка со звуком петуха (звук есть в синтезе). Короткая сцена «Новая эпоха» ближе к городу (R5 Б10).</p></div>
+  <div class="card a2"><h4>Акт 2</h4><p>Тонкая красная полоса тревоги вместо смены режима, дуги башен в линзе «Оборона». Плавный переход мира в бумажную карту, растущая нить следопыта, круг «след остыл», письмо с сургучом «Лагерь найден».</p></div>
+  <div class="card a3"><h4>Акт 3</h4><p>Боевой HUD в стиле города, крупные кнопки поз, знамёна полков в списке. Знамя армии ползёт по карте на ×8 вместо чёрного экрана «В пути». Крупные надписи «Ворота пали» (R5 Б5) — общее со всеми сценариями.</p></div>
+</div>
+<div class="scroll"><table>
+  <thead><tr><th>Что</th><th>Цена</th><th>Почему</th></tr></thead>
+  <tbody>
+  <tr><td>Значки над зданиями (12 видов, 16×16)</td><td><span class="tag cost s">S</span></td><td>атлас иконок и <code>IconAtlas</code> есть (UI v2, 23+ портретов и иконок)</td></tr>
+  <tr><td>Курсоры-глаголы (10 штук, 32×32)</td><td><span class="tag cost s">S</span></td><td>те же иконки, <code>Input.SetCustomMouseCursor</code></td></tr>
+  <tr><td>Нить следопыта и круг «остыл» на карте и миникарте</td><td><span class="tag cost s">S</span></td><td>линия по точкам маршрута, как кольцо набега в <code>MinimapView.cs:521–547</code></td></tr>
+  <tr><td>Переход «мир → бумажная карта» на дальнем зуме</td><td><span class="tag cost m">M–L</span></td><td><code>MapCanvas</code>, <code>FogPaper</code> есть, но плавный переход и скрытие чанков новые; нужен стенд тика</td></tr>
+  <tr><td>Боевой HUD в UI v2</td><td><span class="tag cost m">M</span></td><td>компоненты Kit есть, рисуется один раз, если стиль один</td></tr>
+  <tr><td>Один стиль вместо двух</td><td>экономия</td><td>каждое новое окно рисуется и снимается один раз</td></tr>
+  </tbody>
+</table></div>
+
+<!-- 9. ВЫРЕЗАЕМ / УПРОЩАЕМ / РАСШИРЯЕМ -->
+<h2>Вырезаем, упрощаем, расширяем: все 97 систем R6</h2>
+<p>Номера строк — по таблице R6 §2. Вердикты S7 для «средней уборки». Экономия: строки Core (из R6 и <code>wc -l</code> по файлам), тестов, игровых команд, блоков сохранения. Потеря — что честно теряет игрок.</p>
+<div class="s7-legend"><span><span class="s7-v keep">Оставить</span> 46</span><span><span class="s7-v simp">Упростить</span> 30</span><span><span class="s7-v repl">Заменить</span> 7</span><span><span class="s7-v cut">Вырезать</span> 9</span><span><span class="s7-v later">Отложить до D</span> 1</span><span><span class="s7-v ext">Расширить</span> 4</span><span class="dim">У R6 было: оставить 50, упростить 21, переосмыслить 15, расширить 5, вырезать 6.</span></div>
+<div class="scroll"><table class="s7-sys">
+  <thead><tr><th>№</th><th>Система</th><th>Вердикт S7</th><th>Что делаем</th><th>Экономия</th><th>Потеря для игрока</th></tr></thead>
+  <tbody>
+  <tr><td>1</td><td>Генерация мира</td><td><span class="s7-v keep">Оставить</span></td><td>не трогаем</td><td>—</td><td>—</td></tr>
+  <tr><td>2</td><td>Ресурсы карты, отрастание</td><td><span class="s7-v keep">Оставить</span></td><td>данные: лесоруб быстрее, саженец не на месте стройки</td><td>данные</td><td>ранний дефицит как «урок»</td></tr>
+  <tr><td>3</td><td>Дороги из тропинок</td><td><span class="s7-v keep">Оставить</span></td><td>как есть; инструмент дорог — S3</td><td>—</td><td>облик S7 не решает</td></tr>
+  <tr><td>4</td><td>Туман войны</td><td><span class="s7-v keep">Оставить</span></td><td>основа следа</td><td>—</td><td>—</td></tr>
+  <tr><td>5</td><td>Миникарта и карта мира</td><td><span class="s7-v simp">Упростить</span></td><td>карта — дальний зум (<a href="ideas.html#UX-28">UX-28</a>), миникарта-пульт (<a href="ideas.html#UX-27">UX-27</a>)</td><td>Game: режим ввода <code>WorldMap</code> и окно <code>MapWindow</code> 619 → слой зума</td><td>отдельное окно с фильтрами</td></tr>
+  <tr><td>6</td><td>Камера и зум</td><td><span class="s7-v ext">Расширить</span></td><td>ступень «карта» после 0,5</td><td>Game +≈0,4 тыс.</td><td>—</td></tr>
+  <tr><td>7</td><td>Ядро симуляции</td><td><span class="s7-v keep">Оставить</span></td><td>ночь не трогаем (<a href="ideas.html#CUT-32">CUT-32</a>)</td><td>—</td><td>—</td></tr>
+  <tr><td>8</td><td>Поиск пути</td><td><span class="s7-v keep">Оставить</span></td><td>D расширит полями путей</td><td>—</td><td>—</td></tr>
+  <tr><td>9</td><td>Стройка</td><td><span class="s7-v simp">Упростить</span></td><td>только полка; стена контуром (<a href="ideas.html#CUT-34">CUT-34</a>, <a href="ideas.html#UX-33">UX-33</a>)</td><td>Game −357 (<code>BuildRing</code>), ветка смоука</td><td>эффектная стройка кольцом у курсора</td></tr>
+  <tr><td>10</td><td>Улучшение, перенос, снос</td><td><span class="s7-v keep">Оставить</span></td><td>+ Ctrl+Z для непочатой стройки</td><td>—</td><td>—</td></tr>
+  <tr><td>11</td><td>Пределы зданий по эпохам</td><td><span class="s7-v simp">Упростить</span></td><td>пределы только у стен, башен, казарм, осадных (<a href="ideas.html#CUT-05">CUT-05</a>)</td><td>данные</td><td>защита от «спама» домов</td></tr>
+  <tr><td>12</td><td>Эпохи и ратуша I–III</td><td><span class="s7-v simp">Упростить</span></td><td>ратуше не нужна слава</td><td>данные, −2 цели ленты</td><td>связь «воюешь — растёшь»</td></tr>
+  <tr><td>13</td><td>Территория</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>14</td><td>Запрет замуровывания</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>15</td><td>Дома</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>16</td><td>Склады</td><td><span class="s7-v simp">Упростить</span></td><td>ёмкость в единицах, без двора, отказов и фильтров (<a href="ideas.html#CUT-04">CUT-04</a>)</td><td>Core ≈ −0,4 тыс. · тесты −0,5…0,7 тыс. · команд −1</td><td>специализация складов; «вор уносит самый ценный стек»</td></tr>
+  <tr><td>17</td><td>Лимиты «держать N»</td><td><span class="s7-v repl">Заменить</span></td><td>одна ручка на товар, мастерские и добытчики выводятся (<a href="ideas.html#CUT-01">CUT-01</a>, <a href="ideas.html#UX-12">UX-12</a>)</td><td>Core ≈ −0,35 тыс. · команд −3 · ≈ 1,6 тыс. строк тестов переписать</td><td>«лесопилка делает ровно 15 и стоп»</td></tr>
+  <tr><td>18</td><td>Казна и налог</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>19</td><td>Жалованье и ропот</td><td><span class="s7-v simp">Упростить</span></td><td>одна мораль: долг снижает стартовую мораль, посты не бросают (<a href="ideas.html#CUT-15">CUT-15</a>)</td><td>Core ≈ −0,15 тыс.</td><td>жёсткое наказание за пустую казну</td></tr>
+  <tr><td>20</td><td>Мастерские и 4 цепочки</td><td><span class="s7-v keep">Оставить</span></td><td>работник приходит сам (<a href="ideas.html#UX-11">UX-11</a>)</td><td>—</td><td>—</td></tr>
+  <tr><td>21</td><td>Хлеб, мельница, поля</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>22</td><td>Рудник и аванпост с конвоем</td><td><span class="s7-v simp">Упростить</span></td><td>без конвоя: повозка раз в сутки (<a href="ideas.html#CUT-11">CUT-11</a>)</td><td>Core −0,4…0,6 тыс. · тесты ≈ −0,95 тыс.</td><td>управление конвоем (ваше решение P-96 от 28.10)</td></tr>
+  <tr><td>23</td><td>Еда и нехватка</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>24</td><td>Зима</td><td><span class="s7-v simp">Упростить</span></td><td>без порчи (<a href="ideas.html#CUT-10">CUT-10</a>)</td><td>Core −20…40</td><td>давление «запасы тают сами»</td></tr>
+  <tr><td>25</td><td>Таверна</td><td><span class="s7-v cut">Вырезать</span></td><td>здание облика без слуха и ветерана (<a href="ideas.html#CUT-07">CUT-07</a>)</td><td>Core −441 · Game −97 · тесты −277 · команд −2 · блок <code>tavern</code></td><td>путь к чертежу, ветеран в обход казармы, сток золота</td></tr>
+  <tr><td>26</td><td>Часовня и роскошь</td><td><span class="s7-v cut">Вырезать</span></td><td>здание без механики</td><td>Core −145</td><td>почти ничего: эффект не виден</td></tr>
+  <tr><td>27</td><td>Грамоты ратуши II</td><td><span class="s7-v cut">Вырезать</span></td><td>полезное — в базу ратуши II (<a href="ideas.html#CUT-26">CUT-26</a>)</td><td>Core ≈ −0,4 тыс. · Game −129 · тесты −265 · команд −1 · блок <code>charter</code></td><td>выбор «характера города»</td></tr>
+  <tr><td>28</td><td>Приход странников</td><td><span class="s7-v simp">Упростить</span></td><td>три слагаемых: места, еда, тишина (<a href="ideas.html#CUT-06">CUT-06</a>)</td><td>Core −150…200 · тесты ≈ −0,3 тыс.</td><td>рычаги пира и указа на приток</td></tr>
+  <tr><td>29</td><td>Жители и профессии</td><td><span class="s7-v keep">Оставить</span></td><td>окно «Люди» → вкладка «Город»</td><td>—</td><td>—</td></tr>
+  <tr><td>30</td><td>Разнорабочие и «хочу N»</td><td><span class="s7-v repl">Заменить</span></td><td>староста и умолчания (<a href="ideas.html#UX-09">UX-09</a>, <a href="ideas.html#CUT-02">CUT-02</a>)</td><td>Game −244 (<code>WantStrip</code>)</td><td>ручное «хочу» (остаётся булавка)</td></tr>
+  <tr><td>31</td><td>Доска задач</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>32</td><td>Пресеты работ</td><td><span class="s7-v repl">Заменить</span></td><td>курс старосты из 4 положений</td><td>Core ≈ −0,2 тыс. · Game −158 · команд −1</td><td>«Сначала еда» одной кнопкой (теперь сама при голоде)</td></tr>
+  <tr><td>33</td><td>Специалисты</td><td><span class="s7-v simp">Упростить</span></td><td>мастер учится в своём здании (<a href="ideas.html#CUT-13">CUT-13</a>)</td><td>Core −468 · тесты −517 · команд −2 · блок <code>specialists</code></td><td>«купил кузнеца за 200» в начале</td></tr>
+  <tr><td>34</td><td>Герой: тело и действия</td><td><span class="s7-v simp">Упростить</span></td><td>вождь-знамя после основания, WASD — камера, поля магии удалить (<a href="ideas.html#UX-02">UX-02</a>, <a href="ideas.html#UX-01">UX-01</a>)</td><td>Core ≈ −0,1 тыс.; Game: ветка «герой не в руках»</td><td>прямое управление аватаром клавишами</td></tr>
+  <tr><td>35</td><td>Слава и уровень вождя</td><td><span class="s7-v simp">Упростить</span></td><td>слава — опыт для талантов, не ключ к ратуше</td><td>данные</td><td>—</td></tr>
+  <tr><td>36</td><td>Таланты</td><td><span class="s7-v keep">Оставить</span></td><td>2–3 таланта переписать под удалённое</td><td>данные</td><td>—</td></tr>
+  <tr><td>37</td><td>Вещи и ковка</td><td><span class="s7-v simp">Упростить</span></td><td>вещи только из трофеев и находок (<a href="ideas.html#CUT-09">CUT-09</a>)</td><td>Core −150…200 · команд −1</td><td>цель «накопить слитков на меч вождя»</td></tr>
+  <tr><td>38</td><td>Указы</td><td><span class="s7-v simp">Упростить</span></td><td>один тумблер «Зов странников» с ценой в день (<a href="ideas.html#CUT-08">CUT-08</a>); в «Минимуме» вырезать</td><td>Core ≈ −0,15 тыс.</td><td>ритм «что включить на эту неделю»</td></tr>
+  <tr><td>39</td><td>Цели партии и поражение</td><td><span class="s7-v repl">Заменить</span></td><td>одна дуга «Летопись в трёх актах», один режим (<a href="ideas.html#CUT-27">CUT-27</a>, <a href="ideas.html#CUT-28">CUT-28</a>)</td><td>Core ≈ −0,26 тыс. · тесты ≈ −0,4 тыс. · команд −2</td><td>мирная победа «Стать королём», жёсткий режим</td></tr>
+  <tr><td>40</td><td>Лента целей</td><td><span class="s7-v repl">Заменить</span></td><td>советник «Что мешает?» (<a href="ideas.html#UX-13">UX-13</a>)</td><td>Game: <code>GoalPanel</code> 736 переписать</td><td>привычная пара «Сейчас / Дальше» (становится 2-й строкой советника)</td></tr>
+  <tr><td>41</td><td>Переход по карте</td><td><span class="s7-v simp">Упростить</span></td><td>без экрана «В пути» (<a href="ideas.html#UX-28">UX-28</a>)</td><td>Game −174 (<code>TravelScreen</code>)</td><td>ничего; риск тика на ×8</td></tr>
+  <tr><td>42</td><td>Сундуки и руины</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>43</td><td>Места силы</td><td><span class="s7-v simp">Упростить</span></td><td>разовая находка с охраной (<a href="ideas.html#CUT-25">CUT-25</a>)</td><td>Core −0,6…0,8 тыс. · тесты ≈ −0,25 тыс.</td><td>доход 3–12 в день, стычки за места</td></tr>
+  <tr><td>44</td><td>Чертёж катапульты</td><td><span class="s7-v cut">Вырезать</span></td><td>катапульта от уровня осадной мастерской</td><td>данные · команд −1</td><td>охота за чертежом</td></tr>
+  <tr><td>45</td><td>Фракции</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>46</td><td>Отношения</td><td><span class="s7-v keep">Оставить</span></td><td>минус 2 нулевые причины</td><td>—</td><td>—</td></tr>
+  <tr><td>47</td><td>Поселения ИИ</td><td><span class="s7-v keep">Оставить</span></td><td>рост — S5 и D</td><td>—</td><td>—</td></tr>
+  <tr><td>48</td><td>Рост лагерей, технологии</td><td><span class="s7-v simp">Упростить</span></td><td>машины и волки после эпохи «город» игрока (<a href="ideas.html#CUT-22">CUT-22</a>)</td><td>данные, метрика P12</td><td>«каждая эпоха меняет войну» в акте 2</td></tr>
+  <tr><td>49</td><td>Торговля</td><td><span class="s7-v simp">Упростить</span></td><td>постоянные цены, без памяти рынка (<a href="ideas.html#CUT-12">CUT-12</a>)</td><td>Core −0,7…0,9 тыс. · тесты ≈ −1 тыс. · команд −1 (купить и продать — одна)</td><td>игра на разнице цен</td></tr>
+  <tr><td>50</td><td>Заказы соседей</td><td><span class="s7-v cut">Вырезать</span></td><td><a href="ideas.html#CUT-14">CUT-14</a></td><td>Core −536 · тесты −443 · команд −1</td><td>занятие в пустой середине</td></tr>
+  <tr><td>51</td><td>«Друг» и «Союз»</td><td><span class="s7-v cut">Вырезать</span></td><td>помощь союзника уходит, скидка друга остаётся</td><td>Core −532 · тесты −421</td><td>4 стражника союзника раз в 24 дня</td></tr>
+  <tr><td>52</td><td>Пленные</td><td><span class="s7-v simp">Упростить</span></td><td>не выбор, а «язык» для следа (<a href="ideas.html#CUT-19">CUT-19</a>)</td><td>Core ≈ −0,15 тыс. · команд −2</td><td>мягкий рычаг отношений с орками</td></tr>
+  <tr><td>53</td><td>Решение о набеге</td><td><span class="s7-v keep">Оставить</span></td><td>данные: старт по развитию, а не по дню</td><td>данные</td><td>—</td></tr>
+  <tr><td>54</td><td>Состав набега</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>55</td><td>Предупреждение</td><td><span class="s7-v keep">Оставить</span></td><td>всё в колонке вестей, слух со стороной света</td><td>—</td><td>—</td></tr>
+  <tr><td>56</td><td>Тактика и итог набега</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>57</td><td>Тревога</td><td><span class="s7-v ext">Расширить</span></td><td>+ план обороны (<a href="ideas.html#UX-26">UX-26</a>); «Колокол» уходит из HUD</td><td>Core +≈0,35 тыс. · команд +1</td><td>—</td></tr>
+  <tr><td>58</td><td>Ответ на набег</td><td><span class="s7-v repl">Заменить</span></td><td>«Пустить по следу» (<a href="ideas.html#CUT-21">CUT-21</a>, <a href="ideas.html#UX-39">UX-39</a>)</td><td>Core −30…60</td><td>короткий путь к первому походу</td></tr>
+  <tr><td>59</td><td>Следопыты</td><td><span class="s7-v ext">Расширить</span></td><td>минимум: идёт по пути отхода к неизвестному лагерю; глубину строит S2</td><td>Core +≈0,4 тыс.</td><td>—</td></tr>
+  <tr><td>60</td><td>Разведданные</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>61</td><td>Ополчение</td><td><span class="s7-v keep">Оставить</span></td><td>один вход + правило плана</td><td>—</td><td>—</td></tr>
+  <tr><td>62</td><td>Великая Орда</td><td><span class="s7-v keep">Оставить</span></td><td>масштаб — S4 и D</td><td>—</td><td>—</td></tr>
+  <tr><td>63</td><td>Мягкое поражение</td><td><span class="s7-v simp">Упростить</span></td><td>без сноса зданий (<a href="ideas.html#CUT-28">CUT-28</a>)</td><td>Core ≈ −60</td><td>ставка для любителей риска</td></tr>
+  <tr><td>64</td><td>Стены, ворота, башни</td><td><span class="s7-v keep">Оставить</span></td><td>стена контуром</td><td>—</td><td>—</td></tr>
+  <tr><td>65</td><td>Прочность и пролом</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>66</td><td>Лестницы</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>67</td><td>Таран, котёл, вылазка</td><td><span class="s7-v keep">Оставить</span></td><td>переименовать <code>SortieRules</code> → <code>DefenseCommander</code></td><td>—</td><td>—</td></tr>
+  <tr><td>68</td><td>Осадная мастерская, машины</td><td><span class="s7-v keep">Оставить</span></td><td>+ карточка «почему не работает» (<a href="ideas.html#UX-40">UX-40</a>)</td><td>Game +≈0,3 тыс.</td><td>—</td></tr>
+  <tr><td>69</td><td>Командир штурма ИИ</td><td><span class="s7-v keep">Оставить</span></td><td>основа «Доверить командиру»</td><td>—</td><td>—</td></tr>
+  <tr><td>70</td><td>Поход игрока</td><td><span class="s7-v simp">Упростить</span></td><td>один экран сборов со светофором (<a href="ideas.html#UX-36">UX-36</a>); обоз — D</td><td>Game: <code>ArmyPane</code> + <code>TargetCard</code> → один экран</td><td>—</td></tr>
+  <tr><td>71</td><td>Режимы цели похода</td><td><span class="s7-v simp">Упростить</span></td><td>один исход «взять», «сжечь» — после взятия (<a href="ideas.html#CUT-24">CUT-24</a>)</td><td>команд −2</td><td>выбор режима до похода</td></tr>
+  <tr><td>72</td><td>Подчинение и дань</td><td><span class="s7-v cut">Вырезать</span></td><td><a href="ideas.html#CUT-24">CUT-24</a></td><td>Core −537 · тесты ≈ −1,05 тыс. (с красным <code>SubjugateAllScenarioTests</code>)</td><td>доход 15–60, мирная победа через дань</td></tr>
+  <tr><td>73</td><td>Разорение хижин</td><td><span class="s7-v cut">Вырезать</span></td><td><a href="ideas.html#CUT-24">CUT-24</a></td><td>Core −359 · команд −1 · ПКМ −1 значение</td><td>микротактика «кайт»</td></tr>
+  <tr><td>74</td><td>Казарма и найм</td><td><span class="s7-v simp">Упростить</span></td><td>найм только в казарме, обратимый (<a href="ideas.html#CUT-17">CUT-17</a>)</td><td>команд −1</td><td>вес решения «навсегда»</td></tr>
+  <tr><td>75</td><td>Тренировка и патруль</td><td><span class="s7-v simp">Упростить</span></td><td>солдат растёт в боях (<a href="ideas.html#CUT-16">CUT-16</a>)</td><td>Core −0,6…0,7 тыс.</td><td>подготовка гарнизона в мирное время</td></tr>
+  <tr><td>76</td><td>Конница</td><td><span class="s7-v later">Отложить до D</span></td><td>удалить сейчас, всадники — тип полка в D (<a href="ideas.html#CUT-23">CUT-23</a>)</td><td>Core −271 · Game −116 · тесты −166 · команд −1</td><td>единственный новый тип бойца эпохи «город»</td></tr>
+  <tr><td>77</td><td>Боевая модель</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>78</td><td>Стрелы из досок</td><td><span class="s7-v cut">Вырезать</span></td><td><a href="ideas.html#CUT-18">CUT-18</a></td><td>Core −98 · тесты −116</td><td>«ударь по складу — обезоружь лучников»</td></tr>
+  <tr><td>79</td><td>Занятость клеток</td><td><span class="s7-v keep">Оставить</span></td><td>D переделает</td><td>—</td><td>—</td></tr>
+  <tr><td>80</td><td>Отряды и мораль</td><td><span class="s7-v keep">Оставить</span></td><td>до полков D не трогаем</td><td>—</td><td>—</td></tr>
+  <tr><td>81</td><td>Приказы и управление</td><td><span class="s7-v simp">Упростить</span></td><td>три позы и ПКМ-глагол, остальное в кольце (<a href="ideas.html#UX-20">UX-20</a>)</td><td>Game: <code>CommandMode</code> ≈ 2 тыс. переписать</td><td>клавиши E, T, Y для тонких приказов</td></tr>
+  <tr><td>82</td><td>Строй и знамя</td><td><span class="s7-v keep">Оставить</span></td><td>протяжка — в D</td><td>—</td><td>—</td></tr>
+  <tr><td>83</td><td>Режим боя</td><td><span class="s7-v simp">Упростить</span></td><td>только штурм, Орда и набег выше порога (<a href="ideas.html#CUT-20">CUT-20</a>)</td><td>Game: условие; Core: порог в <code>CityPort</code></td><td>«каждый бой одинаков», урок режима на мелочи</td></tr>
+  <tr><td>84</td><td>Автобой</td><td><span class="s7-v ext">Расширить</span></td><td>подключить «Доверить командиру» (<a href="ideas.html#UX-21">UX-21</a>, <a href="ideas.html#A3-26">A3-26</a>)</td><td>Game +≈0,2 тыс.</td><td>—</td></tr>
+  <tr><td>85</td><td>Показ боя</td><td><span class="s7-v keep">Оставить</span></td><td>зрелище — S4</td><td>—</td><td>—</td></tr>
+  <tr><td>86</td><td>Атмосфера</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>87</td><td>Живой мир</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>88</td><td>Звук</td><td><span class="s7-v keep">Оставить</span></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td>89</td><td>Кино, письма, летопись</td><td><span class="s7-v simp">Упростить</span></td><td>одна колонка вестей, утренняя сводка (<a href="ideas.html#UX-17">UX-17</a>, <a href="ideas.html#UX-18">UX-18</a>)</td><td>Game: <code>HeraldBar</code>, <code>ToastHost</code> → одна колонка</td><td>глашатай по центру экрана</td></tr>
+  <tr><td>90</td><td>Интерфейс UI v2</td><td><span class="s7-v simp">Упростить</span></td><td>3 окна (<a href="ideas.html#UX-35">UX-35</a>), один стиль (<a href="ideas.html#CUT-35">CUT-35</a>)</td><td>Game: вторая тема, половина снимков стиля</td><td>выбор стиля</td></tr>
+  <tr><td>91</td><td>Процедурный арт</td><td><span class="s7-v keep">Оставить</span></td><td>+ значки и курсоры</td><td>ArtGen +≈0,2 тыс.</td><td>—</td></tr>
+  <tr><td>92</td><td>Сохранения</td><td><span class="s7-v repl">Заменить</span></td><td>сброс формата до релиза (<a href="ideas.html#CUT-29">CUT-29</a>)</td><td>Core −1 870 · тесты −4…5 тыс. · миграций 24 → 0 · эталонов .sav 25 → 1</td><td>ваши сохранения длинных партий</td></tr>
+  <tr><td>93</td><td>Реплеи и эталоны</td><td><span class="s7-v keep">Оставить</span></td><td>пересоздать один раз</td><td>—</td><td>—</td></tr>
+  <tr><td>94</td><td>Контент и схемы</td><td><span class="s7-v keep">Оставить</span></td><td>схемы вырезанного уходят</td><td>данные</td><td>—</td></tr>
+  <tr><td>95</td><td>Бот-стратегии и аудит</td><td><span class="s7-v simp">Упростить</span></td><td>5 метрик, ≈ 15 ботов (<a href="ideas.html#CUT-36">CUT-36</a>)</td><td>тесты −2…3 тыс. · Simulation 45 мин → ≤ 5 мин в цикле</td><td>широкая сетка ловли эксплойтов</td></tr>
+  <tr><td>96</td><td>Смоуки и снимки</td><td><span class="s7-v simp">Упростить</span></td><td>снимки списком данных, сквозной смоук (<a href="ideas.html#CUT-37">CUT-37</a>)</td><td>Game −4…6 тыс.</td><td>хитрые снимки редких состояний</td></tr>
+  <tr><td>97</td><td>Консоль и локализация</td><td><span class="s7-v keep">Оставить</span></td><td>консоль на Ctrl+`, ≈ −300 строк локали</td><td>—</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<h3>Мёртвый груз одним проходом (R6 §6, <a href="ideas.html#CUT-30">CUT-30</a>, <a href="ideas.html#CUT-31">CUT-31</a>)</h3>
+<p>Скрытые профессии <code>hunter</code> и <code>armorer</code>, здание <code>well</code>, магия героя (<code>spellPower</code>, <code>knowledge</code>), команда «Все к оружию» (<code>call_to_arms</code>, «stays for the replays only»), нулевая дань игрока оркам, нулевые ручки переманивания и <code>garrisonRegenDepletedPermille</code>, <code>fieldHelp</code>. <b>Не трогаем:</b> ночь, огонь, <code>PartyRecord.Wagon</code>, <code>BattleKind.Field</code> — это крючки D (<a href="ideas.html#CUT-32">CUT-32</a>). Правило на будущее: поле данных со значением 0, которое выключает ветку кода, живёт одну веху и записано в список разрешённых с владельцем и датой.</p>
+
+<h3>Итоговая смета (средняя уборка)</h3>
+<div class="grid3">
+  <div class="card cut"><div class="num">−8 тыс.</div><p>строк Core нетто: удаляется ≈ 10 тыс. (11 % из 94 тыс.), добавляется ≈ 2,5 тыс. (староста, советник, план обороны, минимальный след)</p></div>
+  <div class="card cut"><div class="num">−10 тыс.</div><p>строк тестов нетто: удаляется 12–15 тыс. (Save 4–5, войны и дипломатии ≈ 3, торговли ≈ 1, Strategies 2–3), добавляется ≈ 3 тыс.</p></div>
+  <div class="card cut"><div class="num">−3…6 тыс.</div><p>строк Game нетто: уходит 8–12 тыс. (снимки, смоуки вырезанного, панели, кольцо стройки, вторая тема), приходит 5–6 тыс. (карта-зум, колонка, HUD боя, значки, три окна)</p></div>
+  <div class="card ux"><div class="num">70 → 45</div><p>игровых команд Core: −22 удалены, −5 слиты, +2 новые (<code>set_steward_course</code>, <code>set_defense_plan</code>). <a href="ideas.html#CUT-38">CUT-38</a> насчитал 71; при пересчёте <code>give_item</code> оказался консольной, а <code>battle_delegate</code> игровой.</p></div>
+  <div class="card ux"><div class="num">24 → 0</div><p>миграций до первого публичного билда; эталонных сохранений 25 → 1; хвостовых блоков минус 6–8 (<code>charter</code>, <code>tavern</code>, <code>specialists</code>, <code>markets</code> и др.)</p></div>
+  <div class="card ux"><div class="num">57 → 15</div><p>бот-стратегий; P1–P14 → 5 метрик; «быстрый» Simulation ≤ 5 мин в <code>tools/test.sh</code>, полный — ночью</p></div>
+</div>
+
+<h2>Четыре степени радикальности</h2>
+<div class="scroll"><table>
+  <thead><tr><th></th><th>А. Мягкая уборка</th><th>Б. Средняя (рекомендую)</th><th>В. Минимум</th><th>Г. Только руль</th></tr></thead>
+  <tbody>
+  <tr><td>Что входит</td><td>Мёртвый груз, данные (<a href="ideas.html#CUT-02">CUT-02</a>, <a href="ideas.html#CUT-10">CUT-10</a>, <a href="ideas.html#CUT-18">CUT-18</a>, <a href="ideas.html#CUT-22">CUT-22</a>), бесспорные вырезки без замены (таверна, часовня, грамоты, ковка, конница), дешёвый интерфейс (значки, вести, «Доверить», дубли)</td><td>А + одна ручка и староста, склад, приход, вырезки дипломатии и подчинения, одна дуга, сброс формата, 3 окна, 18 клавиш, малый набег в городе, карта-зум, HUD боя</td><td>Б + указы целиком, аванпост целиком (территория дотягивается до жилы), места силы целиком, торговля только караваном, таверна и часовня как здания тоже уходят, один режим управления</td><td>Весь интерфейс Б (грамматика, 3 окна, значки, советник, староста, колонка), но Core не режем</td></tr>
+  <tr><td>Команд</td><td>70 → ≈ 59</td><td>70 → 45</td><td>70 → ≈ 38</td><td>70 → 72</td></tr>
+  <tr><td>Клавиш в городе</td><td>≈ 36 (дубли T, H-летопись, R-отпустить)</td><td>18</td><td>16</td><td>18</td></tr>
+  <tr><td>Окон</td><td>5 хабов</td><td>3</td><td>3</td><td>3</td></tr>
+  <tr><td>Core нетто</td><td>≈ −2,5 тыс.</td><td>≈ −8 тыс.</td><td>≈ −10 тыс.</td><td>≈ +2 тыс.</td></tr>
+  <tr><td>Миграции</td><td>остаются; каждая вырезка — своя миграция</td><td>сброс формата</td><td>сброс формата</td><td>остаются</td></tr>
+  <tr><td>Волн</td><td>2</td><td>7</td><td>8–9</td><td>4–5</td></tr>
+  <tr><td>Риск</td><td>низкий</td><td>средний</td><td>высокий: обеднение середины</td><td>средний: каждое окно и советник должны объяснять и грамоты, и ропот</td></tr>
+  <tr><td>Когда выбирать</td><td>если D начинается завтра и уборку некогда делать</td><td>если D и S2 идут следом и нужна чистая основа</td><td>если владелец хочет короткую партию на 6–8 часов</td><td>если жалко любую систему, но управление нужно уже сейчас</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Что уборка даёт другим сценариям</h2>
+<p>Это главный довод S7. Каждая следующая волна любого сценария платит за всё, что лежит в коде: блок сохранения и миграцию, тесты, ботов, снимки, строки локали. Уборка платится один раз.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Кому</th><th>Что получает от S7</th><th>Оценка выигрыша</th></tr></thead>
+  <tbody>
+  <tr><td><b>S4 Полководец (D)</b></td><td>Нет миграции v25 → v26 (риск 5 в DESIGN-FINAL §10). Уже сделана часть уборки самого D: одна мораль (D §8 п. 8), стрелы не считаются, всадники уйдут в полки, тренировка → ветераны. Готовы грамматика управления, HUD боя v2, «Доверить командиру». Нет подчинения, разорения и режимов похода, которые D иначе переделывал бы под полки.</td><td>≈ 1 волна из 10 [оценка]; каждая новая часть состояния D без хвостового блока и миграции — минус полдня-день</td></tr>
+  <tr><td><b>S2 Следопыт</b></td><td>Расчищено место: нет мгновенного раскрытия и «Ответного похода», пленный уже «язык», карта-зум показывает разведчика, колонка вестей держит закреплённую строку следа. Минимальный след S7 S2 заменяет своей механикой.</td><td>Волна «расчистка акта 2» уже сделана</td></tr>
+  <tr><td><b>S3 Город растёт</b></td><td>Нет славы у ратуши, склад простой, одна ручка производства, значки и советник. Староста S7 — основа старосты S3 (S3 добавляет облик и процветание). Таверна и часовня остаются зданиями для облика.</td><td>Экономика акта 1 упрощена до того, как на неё лягут облик и рост до 250–500 жителей</td></tr>
+  <tr><td><b>S5 Живой мир</b></td><td>Старая дипломатия (заказы, помощь союзника, подчинение, дань) убрана, а не переделывается. S5 строит новую на чистом месте.</td><td>Нет конфликта «чинить старое или писать новое»; но см. совместимость</td></tr>
+  <tr><td><b>S6 Летопись года</b></td><td>Одна дуга трёх актов — готовый каркас глав; колонка вестей и утренняя сводка — канал событий с выбором.</td><td>Каркас глав без трёх целей партии</td></tr>
+  <tr><td><b>Все</b></td><td>Быстрый Simulation ≤ 5 мин вместо 45; 15 ботов меряют три акта, а не старую лестницу (P7, P8, P11, P12 сейчас закрепляют то, что концепция убирает); один стиль — каждое окно рисуется и снимается один раз; документ «один источник истины» (<a href="ideas.html#CUT-39">CUT-39</a>).</td><td>DoD каждой волны короче; 22 красных <code>Replay.*</code> и <code>SubjugateAll</code> уходят при пересоздании</td></tr>
+  </tbody>
+</table></div>
+
+<!-- 10. УСТРОЙСТВО -->
+<h2>Устройство (для разработчиков)</h2>
+
+<h3>Новое</h3>
+<ul>
+  <li><b>Староста</b> — новый модуль <code>src/Core/Steward/</code> (<code>StewardRules.cs</code>, <code>StewardState.cs</code>). Система тика, срабатывает на границе игрового часа (375 тиков). Читает запасы, дефицит под очередь стройки и ближайшую цель дуги; меняет те же величины, что и команды игрока (цели запаса, назначение свободного разнорабочего). Не через очередь команд, а как система тика: реплею нужны только seed и команды игрока. Не делает необратимого: не нанимает, не сносит, не тратит золото. Не больше 2 изменений в час, изменение «хочу» только если дефицит держится 2 часа (гистерезис, чтобы не дёргал людей). Состояние: курс (4 значения) и булавки (товары и жители, закреплённые игроком).</li>
+  <li><b>Советник</b> — новый <code>src/Core/Advice/CityAdvisor.cs</code>: чистая функция «мир → до 3 помех с ключом текста, местом и командой исправления». Источники уже есть: <code>BuildingStatuses.Of</code>, <code>ArrivalOdds</code>, <code>FoodSupply</code>, <code>StorageAlerts</code>, дуга целей. Порядок важности — новый <code>data/balance/advisor.json</code>. Не хранится и не хешируется. Его читают Game и бот <code>GuidedStrategy</code>.</li>
+  <li><b>План обороны</b> — новый <code>src/Core/Raids/DefensePlan.cs</code>: правило ополчения (перевес врага в ‰), «закрыть ворота при тревоге», место вождя, резервный отряд. <code>AlarmRules</code> и <code>AlarmRules.Militia</code> читают его. Команда <code>set_defense_plan</code>.</li>
+  <li><b>Минимальный след</b> — расширение <code>Scouting</code>: цель поездки «последний набег» (<code>LastRaid.EntryTile → Source</code>), путь по <code>TravelRoute</code>, туман открывается полосой каждые N клеток через <code>Fog.Explore</code>, «остыл» — пауза из детерминированного хеша (seed, номер набега, участок), как гибель следопыта сейчас. Отказ <code>unknown_camp</code> для этой цели снимается. Новой команды нет: <code>scout_camp</code> получает вид цели.</li>
+  <li><b>Game</b> — новые: колонка вестей (заменяет <code>ToastHost</code>, <code>HeraldBar</code>, центр <code>LetterCard</code>), слой значков над зданиями в <code>BuildingLayer</code>, курсоры-глаголы, шпаргалка F1, дальний зум в <code>WorldCamera</code> с картой вместо окна, окна «Город» и «Летопись», боевой HUD v2, экран сборов похода.</li>
+</ul>
+
+<h3>Удаляется и сливается</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Группа</th><th>Команды</th><th>Код</th></tr></thead>
+  <tbody>
+  <tr><td>Удалить (22)</td><td><code>set_want</code>, <code>set_workshop_keep</code>, <code>set_workshop_order</code>, <code>set_work_priority</code>, <code>set_storage_filter</code>, <code>buy_rumour</code>, <code>hire_veteran</code>, <code>choose_charter</code>, <code>forge_gear</code>, <code>poach</code>, <code>hire_specialist</code>, <code>order_deliver</code>, <code>buy_engine_blueprint</code>, <code>captive_release</code>, <code>captive_ransom</code>, <code>release_camp</code>, <code>set_raid_mode</code>, <code>command_raze</code>, <code>train_rider</code>, <code>choose_goal</code>, <code>choose_mode</code>, <code>call_to_arms</code></td><td><code>Charters*</code>, <code>Tavern*</code>, <code>Luxury</code>, <code>AllyHelp*</code>, <code>OrderRules</code>, <code>NeighbourOrder</code>, <code>PoachRules</code>, <code>SettlementSpecialists</code>, <code>SubjugationRules</code>, <code>SubjugationCommands</code>, <code>RazeRules</code>, <code>CommandOrders.Raze</code>, <code>Stables</code>, <code>Ammo</code>, <code>ArmyMorale</code>, <code>MarketMemory</code>, <code>TownMarkets</code>, <code>Yards</code>, <code>StorageRefusal</code>, <code>WorkshopKeepState</code>, большая часть <code>JobRules.Train</code>, <code>SaveMigrations</code></td></tr>
+  <tr><td>Слить (−5)</td><td><code>assign_worker</code> + <code>assign_resident</code> + <code>set_profession</code> → одна с флагом «закрепить»; <code>set_garrison</code> + <code>recruit_soldier</code> → найм ±N; <code>trade_buy</code> + <code>trade_sell</code> → сделка ±N; <code>equip_gear</code> + <code>unequip_gear</code> → надеть (пусто = снять)</td><td><code>WorkCommands</code>, <code>DefenceCommands</code>, <code>TradeCommands</code>, <code>HeroCommands</code></td></tr>
+  <tr><td>Новые (+2)</td><td><code>set_steward_course</code>, <code>set_defense_plan</code></td><td>булавки — флагом в <code>set_stock_limit</code> и в слитой команде назначения</td></tr>
+  <tr><td>Game</td><td>—</td><td><code>BuildRing</code>, <code>TravelScreen</code>, <code>SquadPanel</code>, <code>BattleSquadBar</code>, <code>CharterPicker</code>, <code>TavernPanel</code>, <code>StablePanel</code>, <code>OutpostFullPanel</code>, <code>WantStrip</code>, <code>WorkPresets</code>, <code>GoalPanel</code> (в советника), вторая тема, ≈ 20 из 30 файлов <code>UiShots.*</code></td></tr>
+  </tbody>
+</table></div>
+
+<h3>Потоки RNG</h3>
+<p>S7 не заводит новых потоков. Староста, советник и план обороны целочисленные и без случайности; задержки следа — детерминированный хеш, как характер лагеря в <code>AssaultCommander.cs:60–82</code> и гибель следопыта. Поток <code>Events</code> не трогаем. Если S2 добавит блуждание и ложные следы, ему нужен свой новый поток <code>Tracking</code>.</p>
+
+<h3>Сохранения и миграции</h3>
+<ul>
+  <li>Новый ADR — поправка к ADR 0007: до первого публичного билда формат можно ломать без миграции при смене версии; старый файл получает понятный отказ «сохранение от старой сборки». После первого публичного билда правило 0007 снова строгое (<a href="ideas.html#CUT-29">CUT-29</a>).</li>
+  <li>Новая линия начинается с версии 100, чтобы не путать с v1–v25. Хвостовые блоки v25 (<code>scouting</code>, <code>engines</code>, <code>horde</code>, <code>eraFeast</code>) складываются в обычное тело. Состояние старосты и плана обороны — тоже в теле, без «пишется, только если используется» (ADR 0028 перестаёт быть обязательным до релиза).</li>
+  <li><code>SaveMigrations.cs</code> (1 870 строк) и 25 <code>Golden/save_v*.sav</code> удаляются, остаётся один эталон новой версии. Тесты миграций заменяются круговыми «записал → прочитал → тот же хеш» и <code>SaveFuzzTests</code>.</li>
+  <li>Делать до волны 0 D: тогда v26 из D не тянет миграцию.</li>
+</ul>
+
+<h3>Детерминизм, эталоны, боты</h3>
+<ul>
+  <li>Новые подсистемы хеша: <code>steward</code>, <code>defense_plan</code>; след — в существующем хеше <code>scouting</code>. Тесты: «одинаковый seed и команды → одинаковый хеш на 30 днях со старостой»; «староста никогда не выполняет необратимого» (свойство на 200 seed); «советник — чистая функция» (два вызова подряд без тика дают одно и то же).</li>
+  <li>Архитектурные тесты: число игровых <code>KindName</code> ≤ 46; число строк <code>keys.json</code> в контексте <code>city</code> ≤ 18 действий; список нулевых ручек.</li>
+  <li>Эталоны: сценарии M2–M4 и боты-эталоны пересоздаются один раз после сброса формата (основной поток, <code>UPDATE_GOLDEN=1</code>), затем <code>contentHash</code> после каждого слияния, как сейчас.</li>
+  <li>Боты: ≈ 15 стратегий (<code>design</code>, <code>novice_hints</code> со старостой, <code>max_pop</code>, <code>turtle</code>, <code>war_only</code>, <code>early_raid</code>, <code>idle</code>, <code>random</code>, 3–4 боевых стенда, 2–3 спама). Удаляются ботов «ради системы»: <code>design_bastion</code>, <code>design_raider</code>, <code>ladder_no_stable</code>, <code>ladder_no_tavern</code>, <code>subjugate_*</code>, <code>orders_helper</code>, <code>captives_*</code>, <code>design_ransom</code>, <code>design_edicts</code>, <code>design_iron</code>, <code>specialists</code>, <code>campaign_kite</code>, <code>arbitrage</code>. Эксплойт-боты можно оставить в ночном прогоне без порогов, как журнал.</li>
+  <li>Малый набег: порог живёт в Core (<code>data/balance/battle.json</code>, новое поле), потому что <code>CityPort</code> закрывает стройку и торговлю на время театра; <code>BattleModeRules.Opens</code> (<code>src/Game/Battle/BattleModeRules.cs:39</code>) читает тот же порог. Театр в Core открывается как прежде: потери, трофеи и <code>LastRaid</code> пишутся одинаково.</li>
+</ul>
+
+<!-- 11. ЧИСЛА -->
+<h2>Числа [предложение]</h2>
+<p class="muted">Всё ниже — предложения; в игру попадает только через <code>data/*.json</code> и пересчитывается ботами.</p>
+
+<h3>Управление</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Параметр</th><th>Сейчас</th><th>S7</th><th>Почему</th></tr></thead>
+  <tbody>
+  <tr><td>Клавиш в городе / бою / карте</td><td class="n">44 / 25 / 5</td><td class="n">18 / 12 / 6</td><td>R4 П1; D добавил бы до 27 в бою</td></tr>
+  <tr><td>Значений ПКМ у отряда</td><td class="n">9</td><td class="n">7</td><td>«разорить» уходит, «вылазка» = атака</td></tr>
+  <tr><td>Окон / страниц / вкладок</td><td class="n">5 / 9 / 13</td><td class="n">3 / ≈7 / 0</td><td>R4 §1.4</td></tr>
+  <tr><td>Целей нажатия на экране в покое / при набеге</td><td class="n">25 / 37</td><td class="n">≈ 19 / ≈ 24</td><td>R4 §1.5; выигрыш не в числе кнопок, а в том, что у каждой один смысл</td></tr>
+  <tr><td>Ширина окна</td><td>65–95 % экрана</td><td>≤ 60 % ширины</td><td>мир виден слева</td></tr>
+  <tr><td>Порог полного режима боя</td><td>любой набег</td><td>&gt; 12 врагов, или машина, или Орда</td><td>первые набеги — 3–4 орка (R2 §1.11)</td></tr>
+  <tr><td>Темп</td><td>×1, ×2, ×4</td><td>+ ×8 и «ждать до…» с автотормозом</td><td>R1 П10, CTRL-029</td></tr>
+  </tbody>
+</table></div>
+
+<h3>Город по умолчанию</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Параметр</th><th>Сейчас</th><th>S7</th><th>Почему</th></tr></thead>
+  <tbody>
+  <tr><td>Лесорубы по умолчанию (<code>labor.json</code>)</td><td>0</td><td>авто, 1 на 5 жителей</td><td>R1 П1</td></tr>
+  <tr><td>Каменщики</td><td>0</td><td>авто, 1 на 8</td><td>R1 П1</td></tr>
+  <tr><td>Держать дерево / камень</td><td class="n">200 / 120</td><td class="n">400 / 200</td><td>добыча не встаёт на 2-й день</td></tr>
+  <tr><td>Держать доски / блоки (единое, без <code>keepDefault</code> мастерской)</td><td>склад 140 / 60, мастерская 20</td><td class="n">60 / 30, плюс потребность очереди стройки</td><td>ратуше II нужно 60 досок (R1 П8)</td></tr>
+  <tr><td>Склад I / II / III</td><td>20 / 40 / 80 стеков</td><td>300 / 700 / 1 500 единиц (сырьё 1, изделие 2, оружие 5)</td><td><a href="ideas.html#CUT-04">CUT-04</a></td></tr>
+  <tr><td>Приход жителей</td><td>9 слагаемых, 5 ворот, 2 броска</td><td>места (до 50), еда на 3 дня (25), тишина 2 дня (20); ×10 ‰; при ≥ 600 ‰ приходят двое</td><td><a href="ideas.html#CUT-06">CUT-06</a></td></tr>
+  <tr><td>Ратуша II / III: требования</td><td>16 / 40 жителей + вождь 4 / 6 + 200 / 600 золота</td><td>16 / 40 жителей + материалы; золото 100 / 300</td><td>R1 П2, П12</td></tr>
+  <tr><td>Староста: такт, изменений в час, гистерезис</td><td>—</td><td>1 игровой час, ≤ 2, дефицит 2 ч</td><td>не дёргать жителей</td></tr>
+  <tr><td>Советник: помех на экране</td><td>—</td><td>1 главная + до 2 под «ещё»</td><td>одна главная мысль</td></tr>
+  </tbody>
+</table></div>
+
+<h3>Набег и след</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Параметр</th><th>Сейчас</th><th>S7</th><th>Почему</th></tr></thead>
+  <tbody>
+  <tr><td>Первый набег</td><td>с 14-го дня (при &lt; 5 жителях раньше)</td><td>не раньше 3 дней после деревни и 10 жителей, не раньше 6-го дня</td><td>«по мере развития»</td></tr>
+  <tr><td>Машины и волки в набегах</td><td>с уровня лагеря 2 (~20-й день)</td><td>после эпохи «город» игрока</td><td><a href="ideas.html#CUT-22">CUT-22</a></td></tr>
+  <tr><td>Ополчение по плану</td><td>только вручную</td><td>авто, если врагов ≥ 2× наших на постах (в ратуше 1,5×–3×)</td><td>R2 P6</td></tr>
+  <tr><td>След: время до находки</td><td>мгновенно</td><td>0,5–2 дня по расстоянию; «остыл» 2–4 ч на участок; с пленным −30 %</td><td>владелец: «через пару дней»</td></tr>
+  <tr><td>След остывает</td><td>—</td><td>если не послать за 3 дня, следопыт ищет вдвое дольше</td><td>причина послать сразу</td></tr>
+  </tbody>
+</table></div>
+
+<h3>Темп партии на 1024 (бот <code>design</code> / новичок)</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Веха</th><th>Сейчас</th><th>S7, цель</th></tr></thead>
+  <tbody>
+  <tr><td>Деревня</td><td>2–5 / 2,6 (512)</td><td>1,5–2,5 / ≤ 2,5</td></tr>
+  <tr><td>Город</td><td>15–44 / не доходит без набегов</td><td>8–12 / ≤ 14</td></tr>
+  <tr><td>Первый набег</td><td>14–16</td><td>8–12</td></tr>
+  <tr><td>Источник найден</td><td>сразу (скрипт)</td><td>на 0,5–2 дня позже набега</td></tr>
+  <tr><td>Крепость</td><td>36–74</td><td>не цель S7: зависит от D (потолки 100/250/500)</td></tr>
+  </tbody>
+</table></div>
+
+<!-- 12. ВОЛНЫ -->
+<h2>Волны работ</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Волна</th><th>Что</th><th>Цена</th><th>Зависит от</th><th>Играбельно после</th></tr></thead>
+  <tbody>
+  <tr><td>0. Мерка и решения</td><td>Снимок «до» на 1024 и 2048 (design, novice_hints, 4 seed); ADR о сбросе формата; документ-источник (<a href="ideas.html#CUT-39">CUT-39</a>); список «не резать вслепую»</td><td><span class="tag cost s">S</span></td><td>решения владельца</td><td>ничего нового, но есть с чем сравнивать</td></tr>
+  <tr><td>1. Сброс и данные</td><td><a href="ideas.html#CUT-29">CUT-29</a>, <a href="ideas.html#CUT-30">CUT-30</a>, <a href="ideas.html#CUT-31">CUT-31</a>; данные <a href="ideas.html#CUT-02">CUT-02</a>, <a href="ideas.html#CUT-05">CUT-05</a>, <a href="ideas.html#CUT-10">CUT-10</a>, <a href="ideas.html#CUT-18">CUT-18</a>, <a href="ideas.html#CUT-22">CUT-22</a>; одно пересоздание эталонов</td><td><span class="tag cost m">M</span></td><td>0</td><td>дерево рубят с первого дня, ратуша без славы, набеги акта 2 без машин</td></tr>
+  <tr><td>2. Одна ручка и староста</td><td><a href="ideas.html#CUT-01">CUT-01</a>, <a href="ideas.html#CUT-03">CUT-03</a>, <a href="ideas.html#CUT-04">CUT-04</a>, <a href="ideas.html#CUT-06">CUT-06</a>, <a href="ideas.html#UX-09">UX-09</a>, <a href="ideas.html#UX-11">UX-11</a>, <a href="ideas.html#UX-12">UX-12</a></td><td><span class="tag cost l">L</span></td><td>1</td><td>город работает без настроек (старые окна ещё живы)</td></tr>
+  <tr><td>3. Вырезки</td><td><a href="ideas.html#CUT-07">CUT-07</a>, <a href="ideas.html#CUT-08">08</a>, <a href="ideas.html#CUT-09">09</a>, <a href="ideas.html#CUT-12">12</a>, <a href="ideas.html#CUT-13">13</a>, <a href="ideas.html#CUT-14">14</a>, <a href="ideas.html#CUT-15">15</a>, <a href="ideas.html#CUT-16">16</a>, <a href="ideas.html#CUT-17">17</a>, <a href="ideas.html#CUT-23">23</a>, <a href="ideas.html#CUT-24">24</a>, <a href="ideas.html#CUT-25">25</a>, <a href="ideas.html#CUT-26">26</a>, <a href="ideas.html#CUT-27">27</a>, <a href="ideas.html#CUT-28">28</a>; новый бот-аудит из 5 метрик (<a href="ideas.html#CUT-36">CUT-36</a>)</td><td><span class="tag cost l">L</span></td><td>1 (формат)</td><td>меньше систем, одна дуга целей, быстрый Simulation</td></tr>
+  <tr><td>4. Экран</td><td><a href="ideas.html#UX-07">UX-07</a>, <a href="ideas.html#UX-13">13</a>, <a href="ideas.html#UX-16">16</a>, <a href="ideas.html#UX-17">17</a>, <a href="ideas.html#UX-18">18</a>, <a href="ideas.html#UX-24">24</a>, <a href="ideas.html#UX-25">25</a>, <a href="ideas.html#UX-33">33</a>, <a href="ideas.html#UX-34">34</a>, <a href="ideas.html#UX-35">35</a>; <a href="ideas.html#CUT-33">CUT-33</a>, <a href="ideas.html#CUT-34">34</a>, <a href="ideas.html#CUT-35">35</a></td><td><span class="tag cost l">L</span></td><td>2, 3</td><td>три окна, значки, советник, колонка вестей</td></tr>
+  <tr><td>5. Руки и набег</td><td><a href="ideas.html#UX-01">UX-01</a>, <a href="ideas.html#UX-03">03</a>, <a href="ideas.html#UX-05">05</a>, <a href="ideas.html#UX-06">06</a>, <a href="ideas.html#UX-14">14</a>, <a href="ideas.html#UX-21">21</a>, <a href="ideas.html#UX-22">22</a>, <a href="ideas.html#UX-26">26</a>, <a href="ideas.html#UX-29">29</a>; <a href="ideas.html#CUT-20">CUT-20</a>, <a href="ideas.html#CUT-21">CUT-21</a> + минимальный след, <a href="ideas.html#CUT-19">CUT-19</a></td><td><span class="tag cost l">M–L</span></td><td>4</td><td>малый набег в городе, «Пустить по следу», 18 клавиш</td></tr>
+  <tr><td>6. Карта и бой</td><td><a href="ideas.html#UX-28">UX-28</a>, <a href="ideas.html#UX-23">UX-23</a>, <a href="ideas.html#UX-36">UX-36</a>, <a href="ideas.html#UX-40">UX-40</a>, <a href="ideas.html#UX-20">UX-20</a> для отрядов по 8 (полки — с D)</td><td><span class="tag cost l">L</span></td><td>5</td><td>карта-зум, HUD боя v2, три жеста</td></tr>
+  <tr><td>7. Приёмка понятности</td><td><a href="ideas.html#CUT-37">CUT-37</a>, бот-новичок со старостой, смоук кликов, 5 живых тестеров по протоколу</td><td><span class="tag cost m">M</span></td><td>1–6 (частично параллельно)</td><td>цифры «до / после» для владельца</td></tr>
+  </tbody>
+</table></div>
+<p><b>Общая оценка:</b> 7 волн для средней уборки, по сложности между L и XL. <b>Раньше всего выпустить можно</b> волны 1–2: это почти «мягкая уборка плюс староста», город уже управляется сам. Волну 3 можно вести параллельно с волной 0 D (разные файлы), но формат (волна 1) обязательно до D.</p>
+
+<h3>Безопасный порядок и правило «одна волна — одна мерка»</h3>
+<ol class="steps">
+  <li><b>Сначала мерка, потом нож.</b> Новые 5 метрик и снимок «до» раньше любой вырезки: иначе нечем доказать, что не обеднили.</li>
+  <li><b>Формат раньше вырезок.</b> После сброса каждая вырезка не тянет свою миграцию. В «мягкой» уборке без сброса каждая вырезка = миграция v26, v27…</li>
+  <li><b>Данные раньше кода.</b> <a href="ideas.html#CUT-02">CUT-02</a>, <a href="ideas.html#CUT-05">CUT-05</a>, <a href="ideas.html#CUT-18">CUT-18</a>, <a href="ideas.html#CUT-22">CUT-22</a> проверяются одним прогоном ботов и откатываются правкой JSON.</li>
+  <li><b>Замена в той же волне, что и вырезка</b>: «хочу» уходит вместе со старостой, лента — вместе с советником, «Ответный поход» — вместе со следом.</li>
+  <li><b>Интерфейс после Core.</b> Три окна рисуются уже под урезанный набор систем, а не дважды.</li>
+  <li><b>Один файл — один агент</b> (правило проекта): <code>Simulation.cs</code>, <code>Save*</code>, <code>GameRoot</code> трогает только одна ветка за волну.</li>
+</ol>
+
+<div class="callout bad"><b>Где нельзя резать без замены</b>
+<ul>
+  <li><b>Ночь и огонь</b> — не резать вслепую (<a href="ideas.html#CUT-32">CUT-32</a>): ≈ 20 строк ночи дешевле держать, D строит на них ночные вылазки и пожары. Решить вместе с волнами 3 и 6 D. Удалить сейчас можно только технологию <code>fire_arrows</code>, которая не может выучиться.</li>
+  <li><b><code>PartyRecord.Wagon</code>, <code>BattleKind.Field</code></b> — крючки обоза и полевого боя D.</li>
+  <li><b>«Ответный поход»</b> — только в одной волне со следом. Без следа акт 2 теряет путь к первому походу и становится хуже, чем сейчас.</li>
+  <li><b>Пленные</b> — только вместе со следом: иначе это просто вырезка без смысла.</li>
+  <li><b>Тренировка</b> — только если «опыт за бой» уже есть, иначе у гарнизона нет мирной подготовки.</li>
+  <li><b>Слава у ратуши</b> — нужна другая причина воевать: след, трофеи, дуга целей. Иначе война станет необязательной.</li>
+  <li><b>Ропот</b> — одновременно поднять жалованье в данных, иначе золото копится ещё сильнее (P6, P7).</li>
+  <li><b>Заказы соседей и места силы</b> — середина пустеет. Без S2 или S6 промежуток между вехами (P2) станет хуже. Если S2 берёт банду места силы как улику, банду оставить.</li>
+  <li><b>Конница</b> — если D откладывается на месяцы, эпоха «город» остаётся без нового бойца. Тогда переносить в волну полков D.</li>
+  <li><b>Один стиль UI и сброс сохранений</b> — только решением владельца.</li>
+</ul></div>
+
+<!-- 13. РИСКИ И ПРИЁМКА -->
+<h2>Риски и приёмка</h2>
+<h3>Семь измеримых критериев</h3>
+<div class="scroll"><table>
+  <thead><tr><th>#</th><th>Критерий</th><th>Чем мерить</th><th>Сейчас</th><th>Цель [предложение]</th></tr></thead>
+  <tbody>
+  <tr><td>1</td><td>Новичок строит город</td><td>бот <code>novice_hints</code> читает советника, староста включён, 1024, 4 seed</td><td>город 23,5 (512), простой 452 ‰</td><td>деревня ≤ 2,5 дня, город ≤ 14, простой ≤ 200 ‰</td></tr>
+  <tr><td>2</td><td>Новичок отбивает набег</td><td>тот же бот</td><td>0 из 4 seed</td><td>≥ 3 из 4</td></tr>
+  <tr><td>3</td><td>Ручки не нужны</td><td>жители новичка к 20-му дню против <code>design</code></td><td>не мерилось</td><td>≥ 85 %</td></tr>
+  <tr><td>4</td><td>Мало действий</td><td><code>NewbieClicksSmoke</code> + новые сценарии</td><td>мастерская +3, стена ≈ 12, набег 2–6 + режим</td><td>мастерская 0, стена-прямоугольник ≤ 7, малый набег 0, «найти источник» 1</td></tr>
+  <tr><td>5</td><td>Мало знания</td><td>архитектурный тест на <code>keys.json</code>, <code>KindName</code>, счёт поверхностей</td><td>44 клавиши, 70 команд, 55–60 поверхностей</td><td>≤ 18, ≤ 46, ≤ 30</td></tr>
+  <tr><td>6</td><td>Быстрый первый результат</td><td>время от постройки мастерской до продукции (бот); «почему стоит» у живого тестера</td><td>пока игрок не нажмёт «+»; не мерилось</td><td>≤ 1 игровой час; ≤ 10 с</td></tr>
+  <tr><td>7</td><td>Игра не обеднела</td><td>«решений в час» у <code>design</code> (различимые команды и решения старосты по журналу); промежуток между вехами дуги</td><td>промежутки 14–30 дней на днях 12–60 (P2)</td><td>≥ 80 % нынешних решений в час; промежуток ≤ 3 дня</td></tr>
+  </tbody>
+</table></div>
+
+<h3>Как мерить понятность, а не только скорость</h3>
+<ul>
+  <li><b>Бот-новичок</b> делает только то, что пишет советник и что предлагает кнопка «Исправить». Если он отстаёт от <code>design</code>, значит советник молчит о важном — это баг советника, а не баланса.</li>
+  <li><b>Смоук кликов</b>: десять сценариев из R4 §2 (дом, работник, стена с воротами, тревога, ополчение, отряд, найм, торговля, поход, штурм) с порогами.</li>
+  <li><b>Время до первого результата</b>: первый житель, первая доска, первый отбитый набег, первый найденный лагерь — в игровых часах от старта, по журналу.</li>
+  <li><b>Пять живых тестеров</b> (протокол, не код): 20 минут без подсказок, затем 5 вопросов («почему стоит мельница», «как позвать ополчение», «где лагерь, который напал», «как выбрать всю армию», «что делает староста»). Ответ ≤ 10 с без открытия справки считается.</li>
+</ul>
+
+<h3>Что может сломаться</h3>
+<ul>
+  <li><b>Все пороги ботов и эталоны</b> — разом. Это ожидаемо, поэтому волна 0 и новый аудит раньше вырезок.</li>
+  <li><b>Староста спорит с игроком</b>: снимает фермера в мастерскую, пока игрок смотрит. Лечится булавками, гистерезисом и строкой в летописи «Староста: …» с кнопкой «вернуть мне».</li>
+  <li><b>Советник врёт или зацикливается</b> на одной помехе. Нужен тест «помеха после исправления исчезает за ≤ 2 игровых часа».</li>
+  <li><b>Малый набег становится скучным</b>: если план всё делает сам, игрок перестаёт смотреть. Порог полного режима — данные; можно поднять или опустить.</li>
+  <li><b>Тик на ×8 и дальнем зуме</b>: 80 тиков в секунду при походе с всплесками 190–370 мс (NB-4) не помещаются. Нужен стенд; иначе ×8 только в мирное время.</li>
+  <li><b>Сохранения владельца</b> от старой сборки не откроются.</li>
+</ul>
+
+<!-- 14. ПРОТИВ -->
+<h2>Против сценария (честно)</h2>
+<div class="grid2">
+  <div class="card cut">
+    <h4>Главные доводы против</h4>
+    <ul>
+      <li><b>Обеднение.</b> Девять систем уходят целиком. Часть из них закрывала пустую середину (заказы, места силы, рынок). Если S2 и S6 не придут сразу, игра станет проще и короче, но не интереснее.</li>
+      <li><b>S7 сам по себе не делает ни одного акта ярче.</b> Его ценность — в том, что придёт после. Как самостоятельный выпуск он слабее S2, S3 и S4.</li>
+      <li><b>Отменяет решения владельца</b> (список ниже), а не только выводы ИИ.</li>
+      <li><b>Новая автоматика — новый код.</b> Староста и советник — около 1,5 тыс. строк Core с риском «машина решает за меня».</li>
+      <li><b>Потеря вложенного труда</b>, оценка ниже.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Сколько работы уже вложено в вырезаемое</h4>
+    <p>Почти всё вырезаемое родилось 03–05.11 (волна 3: таверна, часовня, рынок с памятью; волна 4: места силы, специалисты; 5a: вещи; 5b: указы, цели партии, поражение; 6: пленные, подчинение, помощь союзника, заказы) и в ночь 24.11 (грамоты, конюшня), плюс M5 С4 (переманивание, 29.10). По строкам: ≈ 10 тыс. Core, 12–15 тыс. тестов, ≈ 5 тыс. Game — примерно 10 % всего кода проекта (277 тыс. строк) и 6–8 волн агентов с последующей калибровкой до конца ноября [оценка]. По R6 §5 п. 12 визуальные волны ещё не проверены глазами владельца: часть этих систем владелец, возможно, ни разу не видел в игре.</p>
+  </div>
+</div>
+
+<h3>Что скажет владелец (и что S7 отменяет из его решений)</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Решение владельца</th><th>Что делает S7</th><th>Как смягчить</th></tr></thead>
+  <tbody>
+  <tr><td>Вывоз аванпоста конвоем (28.10, P-96)</td><td>конвой заменяется повозкой раз в сутки</td><td>повозка видна на дороге — движение остаётся, микроменеджмент уходит</td></tr>
+  <tr><td>Два стиля «Хрусталь + Пергамент» (28.11)</td><td>один стиль для панелей, пергамент для бумаги</td><td>выбор, какой стиль главный, за владельцем (<a href="ideas.html#CUT-35">CUT-35</a> за «Хрусталь», <a href="ideas.html#VIS-39">VIS-39</a> за «Пергамент»)</td></tr>
+  <tr><td>Непрозрачный экран «В пути» (29.10)</td><td>поход идёт по карте-зуму</td><td>если тик не выдержит, экран возвращается как запасной</td></tr>
+  <tr><td>Режим боя по событию (OD-E01)</td><td>малые набеги без режима</td><td>порог в данных; «К обороне» включает режим вручную</td></tr>
+  <tr><td>«Дерево и камни слишком быстро» (17.10, OD-B07)</td><td>добыча снова быстрее, добытчики по умолчанию</td><td>концепция просит «не трудно качать»; цифры — данными</td></tr>
+  <tr><td>Гибрид A+B UI v2 с кольцом стройки опцией (28.11)</td><td>кольцо стройки уходит, 5 хабов → 3 окна</td><td>карточка здания, полка и кольцо приказов из v2 остаются</td></tr>
+  </tbody>
+</table></div>
+<p>Вероятная реакция: «резать — да, но мои решения сначала покажите в игре». Поэтому волна 0 и «мягкая уборка» не трогают ни одного решения владельца, а всё из таблицы выше вынесено в открытые вопросы.</p>
+
+<h3>Открытые вопросы владельцу</h3>
+<p class="muted">Не решаю сам; при выборе S7 собираются в <code>docs/open-questions.md</code> с пометкой [открыто].</p>
+<ol>
+  <li>Какая степень радикальности: А (мягкая), Б (средняя), В (минимум) или Г (только руль)? И делать уборку до волны 0 D или после?</li>
+  <li>Сброс формата сохранений до первого публичного билда: готовы потерять свои сохранения? С какой даты правило миграций снова строгое?</li>
+  <li>Один стиль панелей: «Хрусталь» или «Пергамент»? Или оставить оба с правилом «новое окно сразу в обоих»?</li>
+  <li>Малый набег без режима боя (пересмотр OD-E01): порог «больше 12 врагов или машина» подходит?</li>
+  <li>Мирная победа «Стать королём» уходит. Нужна ли настройка «мирная партия без набегов» (в <code>raids.json</code> есть <code>peaceful</code>)?</li>
+  <li>Вождь после основания не добывает руками, WASD двигают камеру. Вас устраивает герой как знамя, а не аватар?</li>
+  <li>Карта мира как дальний зум вместо окна и экрана «В пути» (пересмотр решения 29.10)?</li>
+  <li>Аванпост: повозка раз в сутки (Б) или убрать совсем и дотянуть территорию до жилы (В)?</li>
+</ol>
+
+<!-- 15. СОВМЕСТИМОСТЬ -->
+<h2>Совместимость</h2>
+<div class="scroll"><table class="matrix">
+  <thead><tr><th>Сценарий</th><th>Сочетание</th><th>Что берётся вместе</th><th>Где конфликт</th></tr></thead>
+  <tbody>
+  <tr><td><a href="s1-reform.html">S1 Тихая реформа</a></td><td><span class="sc v4">хорошо</span></td><td>Мягкая уборка (А) почти совпадает с S1: данные, дубли интерфейса, мёртвый груз</td><td>S1 избегает нового кода, а староста и советник S7 — новый код. Выбрать: S1 + S7-А или S7-Б целиком</td></tr>
+  <tr><td><a href="s2-tracker.html">S2 Следопыт</a></td><td><span class="sc v5">отлично</span></td><td>S7 расчищает акт 2 (<a href="ideas.html#CUT-21">CUT-21</a>, <a href="ideas.html#CUT-19">CUT-19</a>), даёт карту-зум и колонку вестей для следа. Минимальный след S7 заменяется механикой S2</td><td>Если S2 хочет банды мест силы и пленных как улики, их не резать, а переделать под S2</td></tr>
+  <tr><td><a href="s3-city.html">S3 Город растёт</a></td><td><span class="sc v4">хорошо</span></td><td>Староста, одна ручка, склад, ратуша без славы — общий фундамент; S3 добавляет облик и процветание</td><td>Новые инструменты S3 (дороги, декор, кварталы) обязаны войти в грамматику S7: полка, ЛКМ/ПКМ, без новых клавиш. Таверну и часовню S3 может вернуть как здания процветания</td></tr>
+  <tr><td><a href="s4-commander.html">S4 Полководец</a></td><td><span class="sc v5">отлично</span></td><td>Сброс формата перед v26, одна мораль, всадники в полках, HUD боя v2, «Доверить командиру», три жеста</td><td>27 клавиш D против 12 S7: по умолчанию побеждает S7, клавиши D уходят в кольцо и перепривязку. Сигналы А/Б — сектором кольца</td></tr>
+  <tr><td><a href="s5-world.html">S5 Живой мир</a></td><td><span class="sc v2">с оговорками</span></td><td>Колонка вестей выдержит больше событий мира; старая дипломатия убрана, а не латается</td><td>S5 может хотеть дань, заказы и союзников. S7 предлагает их вырезать и не переделывать; если S5 выбран, эти строки таблицы 97 меняются на «переделать в S5»</td></tr>
+  <tr><td><a href="s6-year.html">S6 Летопись года</a></td><td><span class="sc v4">хорошо</span></td><td>Одна дуга трёх актов — каркас глав; утренняя сводка — место для событий с выбором; S6 заполняет середину, которую S7 обедняет</td><td>Если S6 строит «род и наследие» на вещах или указах, ковку и указы не резать полностью</td></tr>
+  </tbody>
+</table></div>
+<p><b>Лучшая связка:</b> S7-Б как первая фаза, затем S4 (D) и S2 параллельно, затем S3 и S6. <b>Взаимоисключает</b> S7 только со «старой дипломатией» S5 и с идеей «оставить всё и только добавить».</p>
+
+<div class="foot">Все числа — [предложение], баланс живёт в <code>data/*.json</code>. Факты о коде взяты из R1–R6, <code>docs/PROGRESS.md</code>, <code>data/ui/keys.json</code> и <code>wc -l</code> по файлам Core на 02.12.2026. Игра, сборка и тесты не запускались.</div>
+</main>
+<script src="assets/nav.js"></script>
+</body>
+</html>

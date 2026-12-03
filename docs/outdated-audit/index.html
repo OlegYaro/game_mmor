@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аудит устаревшего: пункты и демо</title>
+<style>
+  :root { color-scheme: dark; --bg: #0e1118; --card: #151a24; --line: #262e3d; --text: #e8ebf0; --muted: #a9b2bf; --gold: #f0d48a; --red: #e07a6a; --green: #8fd19a; --blue: #8fb8e8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, "Segoe UI", Inter, sans-serif; }
+  header, main { max-width: 1280px; margin: 0 auto; padding: 0 32px; }
+  header { padding-top: 36px; }
+  h1 { margin: 0 0 8px; font-size: 30px; }
+  h2 { margin: 44px 0 6px; font-size: 22px; color: var(--gold); }
+  h3 { margin: 0 0 4px; font-size: 17px; }
+  p.lead { color: var(--muted); max-width: 940px; margin: 0 0 8px; }
+  code { background: #1b2230; padding: 1px 6px; border-radius: 4px; font-size: 14px; }
+  a { color: var(--gold); }
+  nav.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 0; }
+  nav.tabs a { padding: 8px 14px; border: 1px solid #2c3444; border-radius: 8px; color: #cfd5df; text-decoration: none; background: var(--card); font-size: 15px; }
+  nav.tabs a:hover { border-color: #d9b35c; color: #fff; }
+  .note { background: var(--card); border-left: 3px solid #d9b35c; padding: 10px 16px; border-radius: 4px; color: #cfd5df; max-width: 1000px; margin: 14px 0; font-size: 15px; }
+  button { font: inherit; font-size: 14px; color: var(--text); background: #1b2230; border: 1px solid #2c3444; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: #d9b35c; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.on { border-color: #d9b35c; background: #2a2514; color: var(--gold); }
+  input[type=text] { font: inherit; font-size: 14px; background: #0b0e14; border: 1px solid #2c3444; color: var(--text); border-radius: 6px; padding: 6px 10px; min-width: 220px; }
+  input[type=number] { font: inherit; width: 64px; background: #0b0e14; border: 1px solid #2c3444; color: var(--text); border-radius: 6px; padding: 3px 6px; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 14px 24px; margin: 18px 0 10px; align-items: center; }
+  .filters .grp { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .filters .grp > span { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; margin-right: 4px; }
+  #count { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+  .items { display: grid; gap: 10px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  .item summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; padding: 12px 16px; align-items: center; }
+  .item summary::-webkit-details-marker { display: none; }
+  .item .num { font-size: 20px; color: var(--gold); text-align: center; }
+  .item .ttl { font-weight: 600; }
+  .item .sub { color: var(--muted); font-size: 14px; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid #2c3444; color: #cfd5df; white-space: nowrap; }
+  .tag.S { color: var(--green); border-color: #35563c; }
+  .tag.M { color: var(--gold); border-color: #5a4c25; }
+  .tag.L { color: var(--red); border-color: #5d342d; }
+  .tag.dm { color: var(--blue); border-color: #2d4663; cursor: pointer; }
+  .item .body { padding: 2px 16px 14px 64px; color: #cfd5df; font-size: 15px; display: grid; gap: 8px; }
+  .item .body b { color: var(--gold); font-weight: 600; }
+  .item[open] { border-color: #3a4358; }
+
+  .demo { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-top: 16px; }
+  .demo h3 { font-size: 19px; color: var(--text); }
+  .demo .hint { color: var(--muted); font-size: 14px; margin-bottom: 12px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .side { background: #0f131c; border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+  .side .hd { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .side.was .hd { color: var(--red); }
+  .side.now .hd { color: var(--green); }
+  .metric { font-size: 14px; color: var(--muted); }
+  .metric b { color: var(--gold); font-size: 18px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .log { font-size: 13px; color: var(--muted); max-height: 110px; overflow: auto; background: #0b0e14; border-radius: 6px; padding: 6px 8px; min-height: 40px; }
+  .bar { height: 10px; background: #0b0e14; border-radius: 5px; overflow: hidden; border: 1px solid #262e3d; }
+  .bar i { display: block; height: 100%; background: var(--gold); transition: width .25s; }
+
+  /* demo 1 */
+  .screen { position: relative; height: 270px; background: linear-gradient(#1c2a22, #14201a); border-radius: 6px; overflow: hidden; border: 1px solid #262e3d; }
+  .zone { position: absolute; border: 1px dashed #3a4358; border-radius: 6px; font-size: 11px; color: #6c7686; padding: 2px 6px; background: rgba(10,14,20,.55); transition: border-color .2s, background .2s, color .2s; overflow: hidden; }
+  .zone.hit { border-color: var(--gold); background: rgba(70,56,20,.85); color: var(--text); border-style: solid; }
+  .zone.urgent.hit { border-color: var(--red); background: rgba(80,30,24,.9); }
+  .zone .line { display: block; color: var(--text); font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .feed { position: absolute; left: 8px; bottom: 8px; width: 55%; display: grid; gap: 4px; }
+  .feed .n { background: rgba(21,26,36,.95); border: 1px solid #3a4358; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+  .feed .n.u { border-color: var(--red); }
+  .feed .n:hover { border-color: var(--gold); }
+  .feed .n em { font-style: normal; color: var(--muted); margin-left: auto; font-size: 11px; }
+
+  /* demo 3 */
+  .bld { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; padding: 6px 8px; border: 1px solid #262e3d; border-radius: 6px; margin: 6px 0; }
+  .bld .slots { display: flex; gap: 6px; }
+  .slot { width: 44px; height: 44px; border: 1px dashed #4a5469; border-radius: 6px; display: grid; place-items: center; font-size: 11px; text-align: center; cursor: pointer; color: var(--muted); line-height: 1.1; }
+  .slot.full { border-style: solid; border-color: #5a4c25; color: var(--gold); background: #1b1810; }
+  .slot.pick { outline: 2px solid var(--gold); }
+  .res { display: inline-flex; gap: 4px; align-items: center; padding: 3px 8px; border: 1px solid #2c3444; border-radius: 99px; margin: 3px 4px 3px 0; font-size: 13px; cursor: pointer; background: #1b2230; }
+  .res.sel { border-color: var(--gold); color: var(--gold); }
+  .res small { color: var(--muted); }
+
+  /* demo 5 */
+  table.keys { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.keys td, table.keys th { border-bottom: 1px solid #262e3d; padding: 5px 8px; text-align: left; vertical-align: top; }
+  table.keys th { color: var(--muted); font-weight: 500; }
+  .kb { display: inline-block; min-width: 26px; text-align: center; padding: 1px 6px; border: 1px solid #4a5469; border-bottom-width: 3px; border-radius: 5px; background: #1b2230; font-size: 13px; }
+  .kb.pressed { border-color: var(--gold); color: var(--gold); }
+  .warn { color: var(--red); }
+  .ok { color: var(--green); }
+
+  /* demo 4 */
+  canvas { width: 100%; max-width: 440px; aspect-ratio: 2/1; image-rendering: pixelated; background: #0b0e14; border-radius: 6px; border: 1px solid #262e3d; display: block; }
+
+  @media (max-width: 900px) { .pair { grid-template-columns: 1fr; } .item summary { grid-template-columns: 28px 1fr; } .tags { grid-column: 2; justify-content: flex-start; } .item .body { padding-left: 16px; } header, main { padding: 0 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Что ещё устарело (без боёв и осад)</h1>
+  <p class="lead">22 пункта, ранжированы по пользе. Ниже фильтры и список; у шести самых заметных есть демо «было / стало», в которое можно потыкать. Это идея, а не готовый код: данные выдуманные, «было» повторяет то, что я нашёл в коде, «стало» мои макеты. Полная таблица с причинами и оговорками: <code>README.md</code> рядом.</p>
+  <nav class="tabs">
+    <a href="#list">Список</a><a href="#d1">Д1 Вести</a><a href="#d2">Д2 Торговля</a><a href="#d3">Д3 Назначения</a><a href="#d4">Д4 Сцены</a><a href="#d5">Д5 Клавиши</a><a href="#d6">Д6 Звук</a><a href="#dead">Мёртвые ключи</a>
+  </nav>
+</header>
+<main>
+
+<h2 id="list">Список</h2>
+<div class="filters">
+  <div class="grp"><span>Раздел</span><span id="f-cat"></span></div>
+  <div class="grp"><span>Труд</span><span id="f-eff"></span></div>
+  <div class="grp"><span>Риск</span><span id="f-risk"></span></div>
+  <div class="grp"><button id="f-demo">Только с демо</button><input type="text" id="f-q" placeholder="поиск по тексту"></div>
+</div>
+<div id="count"></div>
+<div class="items" id="items"></div>
+
+<h2>Демо</h2>
+<p class="lead">Слева «было» (как сейчас), справа «стало» (как предлагаю). Счётчики показывают, что реально выиграно.</p>
+
+<!-- D1 -->
+<div class="demo" id="d1">
+  <h3>Д1. Вести: семь каналов или один (пункт 1)</h3>
+  <div class="hint">Нажмите события. Слева каждое событие вылезает в своём месте экрана (как в игре: герольд, письмо, тост, панель целей, вести кампании, окно). Справа один столбец «Вести»; срочное закрепляется баннером. Клик по строке закрывает её.</div>
+  <div class="row" id="d1-btns"></div>
+  <div class="pair">
+    <div class="side was"><div class="hd"><span>Было</span><span class="metric">разных мест, куда смотреть: <b id="d1-wasn">0</b></span></div>
+      <div class="screen" id="d1-was">
+        <div class="zone urgent" data-z="herald" style="left:20%;right:20%;top:6px;height:32px">Герольд (HeraldBar)</div>
+        <div class="zone" data-z="toast" style="right:6px;top:44px;width:36%;height:84px">Тосты (ToastHost, NewsFeed)</div>
+        <div class="zone" data-z="goal" style="left:6px;top:44px;width:34%;height:70px">Панель целей (GoalPanel)</div>
+        <div class="zone" data-z="letter" style="left:30%;top:120px;width:40%;height:70px">Письмо (LetterCard)</div>
+        <div class="zone" data-z="campaign" style="left:6px;bottom:6px;width:36%;height:46px">Вести кампании</div>
+        <div class="zone urgent" data-z="popup" style="right:6px;bottom:6px;width:34%;height:46px">Окно «аванпост полон»</div>
+      </div></div>
+    <div class="side now"><div class="hd"><span>Стало</span><span class="metric">разных мест: <b id="d1-nown">0</b></span></div>
+      <div class="screen" id="d1-now">
+        <div class="zone urgent" data-z="pin" style="left:20%;right:20%;top:6px;height:32px">Закреплённое срочное</div>
+        <div class="zone" data-z="task" style="right:6px;top:44px;width:34%;height:48px">Лента задач: одна цель</div>
+        <div class="feed" id="d1-feed"></div>
+      </div></div>
+  </div>
+</div>
+
+<!-- D2 -->
+<div class="demo" id="d2">
+  <h3>Д2. Торговля: клики на каждый караван или правило (пункт 2)</h3>
+  <div class="hint">Лесопилке нужно дерево: -12 в день. Караван приходит по чётным дням, цена гуляет. Слева покупаете руками (кнопка активна, пока караван стоит). Справа задано правило. Нажмите «+10 дней» и сравните простой и клики.</div>
+  <div class="row"><button id="d2-day">+1 день</button><button id="d2-10">+10 дней</button><button id="d2-reset">Сброс</button>
+    <span class="metric">день <b id="d2-d">0</b>; цена сегодня <b id="d2-p">-</b>; караван <b id="d2-c">-</b></span></div>
+  <div class="pair">
+    <div class="side was"><div class="hd"><span>Было</span><span class="metric">клики <b id="d2-wc">0</b> · дни без дерева <b id="d2-wi">0</b></span></div>
+      <div class="metric">дерево <b id="d2-ws">40</b> · золото <b id="d2-wg">500</b></div><div class="bar"><i id="d2-wb" style="width:40%"></i></div>
+      <div class="row"><button id="d2-buy">Купить ×30</button></div><div class="log" id="d2-wl"></div></div>
+    <div class="side now"><div class="hd"><span>Стало</span><span class="metric">клики <b id="d2-nc">0</b> · дни без дерева <b id="d2-ni">0</b></span></div>
+      <div class="metric">дерево <b id="d2-ns">40</b> · золото <b id="d2-ng">500</b></div><div class="bar"><i id="d2-nb" style="width:40%"></i></div>
+      <div class="row">Держать не ниже <input type="number" id="d2-min" value="40"> докупать до <input type="number" id="d2-max" value="90"> цена не выше <input type="number" id="d2-cap" value="5"></div><div class="log" id="d2-nl"></div></div>
+  </div>
+</div>
+
+<!-- D3 -->
+<div class="demo" id="d3">
+  <h3>Д3. Назначения: слот и лицо или «Авто» (пункт 3)</h3>
+  <div class="hint">Слева: нажмите пустой слот, потом жителя (как сейчас в окне «Назначения»). Справа: включите «Авто» у здания или нажмите «Расставить лучших»; ручной слот не трогается. В скобках навык жителя к этому зданию.</div>
+  <div class="row"><button id="d3-reset">Сброс</button></div>
+  <div class="pair">
+    <div class="side was"><div class="hd"><span>Было</span><span class="metric">клики <b id="d3-wc">0</b></span></div><div id="d3-w"></div></div>
+    <div class="side now"><div class="hd"><span>Стало</span><span class="metric">клики <b id="d3-nc">0</b></span></div><div class="row"><button id="d3-best">Расставить лучших</button></div><div id="d3-n"></div></div>
+  </div>
+</div>
+
+<!-- D4 -->
+<div class="demo" id="d4">
+  <h3>Д4. Сцены карточки: чужая сцена или своя (пункт 4)</h3>
+  <div class="hint">Выберите здание. Слева сцена, которую карточка рисует сейчас (по категории: <code>SceneOf()</code>), справа сцена, которую здание заслуживает. Пиксели 4 px, цикл по времени.</div>
+  <div class="row" id="d4-btns"></div>
+  <div class="pair">
+    <div class="side was"><div class="hd"><span>Было</span><span class="metric" id="d4-wcap"></span></div><canvas id="d4-w" width="440" height="220"></canvas></div>
+    <div class="side now"><div class="hd"><span>Стало</span><span class="metric" id="d4-ncap"></span></div><canvas id="d4-n" width="440" height="220"></canvas></div>
+  </div>
+</div>
+
+<!-- D5 -->
+<div class="demo" id="d5">
+  <h3>Д5. Клавиши: один смысл на клавишу (пунктов 5 и 10)</h3>
+  <div class="hint">Выберите ситуацию и нажмите клавишу на клавиатуре или кнопкой. Слева значения из <code>data/ui/keys.json</code> сегодня (в том числе конфликты), справа предложение: хабы B J K M C, приказы через кольцо, WASD всегда камера.</div>
+  <div class="row" id="d5-state"></div>
+  <div class="row" id="d5-keys"></div>
+  <div class="pair">
+    <div class="side was"><div class="hd"><span>Было</span><span class="metric">конфликтных клавиш в таблице: <b id="d5-wn">0</b></span></div><div id="d5-wres" class="log" style="max-height:none"></div><div id="d5-wtab"></div></div>
+    <div class="side now"><div class="hd"><span>Стало</span><span class="metric">конфликтов: <b>0</b></span></div><div id="d5-nres" class="log" style="max-height:none"></div><div id="d5-ntab"></div></div>
+  </div>
+</div>
+
+<!-- D6 -->
+<div class="demo" id="d6">
+  <h3>Д6. Звук интерфейса: один клик или семейство сигналов (пункт 8)</h3>
+  <div class="hint">Звук синтезируется браузером (Web Audio), нужен включённый звук и клик по странице. В режиме «Было» любое действие даёт один и тот же щелчок; в режиме «Стало» у каждого свой короткий сигнал.</div>
+  <div class="row"><button id="d6-was" class="on">Было: один клик</button><button id="d6-now">Стало: семейство</button></div>
+  <div class="row" id="d6-btns"></div>
+  <div class="metric" id="d6-last">Нажмите действие.</div>
+</div>
+
+<h2 id="dead">Мёртвые ключи локали (выборка)</h2>
+<p class="lead">Скрипт нашёл ключи в <code>locale/strings.csv</code>, которых нет в <code>src</code> и <code>data</code> ни целиком, ни по собираемому префиксу. Ниже сгруппировано по остаткам удалённых окон; сверять перед удалением.</p>
+<div class="items" id="dead-list"></div>
+
+</main>
+
+<script>
+'use strict';
+/* ---------------- list ---------------- */
+const ITEMS = [
+ {c:'UI', t:'Семь каналов уведомлений одновременно', e:'L', r:'средний', d:'d1',
+  why:'HeraldBar, LetterCard, ToastHost+NewsFeed, CampaignNews, GoalPanel, HintBanner, StorageAlerts и отдельное окно OutpostFullPanel создаются в GameRoot.cs и MomentDirector.cs. GoalPanel 736 строк, ToastHost 350. DECISIONS и CONTROLS §3 требуют «Ленту задач + Вести (один столбец)».',
+  fix:'Один поток «Вести» с приоритетами и закреплением срочного; «Лента задач» с одной целью; остальные каналы становятся видами потока.'},
+ {c:'Автоматизация', t:'Торговля и найм только кликами', e:'M', r:'средний', d:'d2',
+  why:'В Core только разовые TradeBuy, TradeSell, HireSpecialist, Poach. Постоянных правил нет. clicks.md: 30 дерева = 3 клика, и так при каждом караване.',
+  fix:'Правила «держать не ниже N, докупать до M, не дороже X» и «купить кузнеца, если до Y золота»; исполняются при приходе каравана.'},
+ {c:'Автоматизация', t:'Расстановка работников вручную', e:'M', r:'средний', d:'d3',
+  why:'AssignWorkerCommand(Building, ±1), окно «Назначения» (1619 строк) с перетаскиванием. В макете есть «Лучший для места», автоподбора нет.',
+  fix:'Флажок «Авто» на здании и «Расставить лучших»; ручной слот приоритетнее.'},
+ {c:'Обратная связь', t:'Сцены карточки у 9 id из 31 здания', e:'M', r:'низкий', d:'d4',
+  why:'SceneArt.States: forge, mill, sawmill, field, house, barracks, hall, construct, bakery. SceneOf() выбирает по категории: плавильня рисуется кузницей, рудник и камнетёсная лесопилкой, склад, таверна, рынок, конюшня ратушей.',
+  fix:'Свои сцены для плавильни, рудника, камнетёса, склада, таверны, рынка, башни и осадной мастерской.'},
+ {c:'Управление', t:'Горячие клавиши: дубли и конфликты', e:'S', r:'низкий', d:'d5',
+  why:'keys.json (город): T = торговля и «занять стену», H = летопись и «держать», R = «отпустить» и «повернуть»; O, V, P, T, H остались, хотя CONTROLS говорит «внутренние переходы». CONTROLS пишет кольцо на Q, в данных кольцо на Z, а Q = «атака».',
+  fix:'Один смысл на клавишу в контексте; хабы только B J K M C; кольцо там, где написано в CONTROLS; таблица клавиш в настройках.'},
+ {c:'Данные и код', t:'Ночь выключена, остатки остались', e:'S', r:'низкий',
+  why:'time.json nightPermille 0, но карточка дома рисует «ночь» с 21 до 6 (InspectorPanel.Scene.cs), в ambience.json веса night и amb_night.ogg, в SettlementMaterializer.Life ветка ночи, Calendar.IsNight. Мир светлый, дом в карточке тёмный.',
+  fix:'Привязать сцену дома к Calendar.IsNight; слои ночи пометить «выключено данными» или убрать; решить судьбу кода ночи (MVP обещал оставить).'},
+ {c:'Данные и код', t:'~500 ключей локали без ссылок (178 ui.*)', e:'S', r:'низкий', d:'dead',
+  why:'Остатки удалённых окон: ui.production (15), ui.player_raid (15), ui.recruit (11), ui.picker (10), ui.window.*_button, ui.inspector, ui.storage, ui.build (19). Часть ключей (ui.scout.why, ui.stable.why, goal.*) собирается из строки.',
+  fix:'Удалить остатки; тест «ключ без ссылки» с списком префиксов-исключений.'},
+ {c:'Обратная связь', t:'Звук интерфейса: на всё один клик', e:'S', r:'низкий', d:'d6',
+  why:'sounds.json: 92 события, почти все игровые. Из интерфейса ui.click, goal.*, order.target, storage.warning, building.placed/done/refused. Нет звука хаба, улучшения, смены работника, пресета, кольца, отказа.',
+  fix:'8–10 коротких сигналов через UiSounds.Play, своя громкость категории.'},
+ {c:'Автоматизация', t:'Три разных «держать N»', e:'M', r:'средний',
+  why:'SetWantCommand («хочу N жителей»), SetStockLimitCommand (предел склада), SetWorkshopKeepCommand (держать в мастерской): три команды, три виджета, ADR 0021 и 0032 описывают по-разному.',
+  fix:'Один компонент «цель N» (счётчик-лента из карточки мастерской) и одна подпись режима везде.'},
+ {c:'Управление', t:'Шесть способов двигать героя и камеру', e:'M', r:'средний', d:'d5',
+  why:'WorldCamera: стрелки, край экрана, средняя кнопка, два пальца, колесо, F-следование. WASD ведёт героя в городе, но в бою те же WASD двигают камеру (keys.json). ЛКМ и ПКМ тоже ходят.',
+  fix:'Следование по умолчанию, WASD и стрелки всегда камера, герой ходит по клику; «вести героя клавишами» в настройках. [предложение]'},
+ {c:'Обратная связь', t:'Подсказки только про бой', e:'S–M', r:'низкий',
+  why:'hints.json: 6 записей, все фазы боя и штурма; HintBanner вызывается из GameRoot.Battle.cs. В городе подсказок по событию нет.',
+  fix:'6–8 подсказок города по условию (простаивает мастерская, нет склада, нет жилья), по одной, с «больше не показывать».'},
+ {c:'UI', t:'Четыре поверхности «куда идти» вокруг хаба «Мир и войско»', e:'M', r:'средний',
+  why:'TravelScreen 174, TravelPanel 237, PlaceCard 105, TargetCard 350 строк живут отдельно от хаба. TargetCard показывает и цели штурма: сверить с агентом боёв.',
+  fix:'Одна «карточка места» хаба с режимами «идти» и «досье».'},
+ {c:'Автоматизация', t:'Разведка вручную', e:'M', r:'средний',
+  why:'ScoutCommand(Lodge, Settlement): одна цель за раз, автопатруля вокруг территории нет (поиск по Core). [предложение]',
+  fix:'«Обход» по секторам: разведчик сам открывает туман до радиуса и пишет в «Вести».'},
+ {c:'Автоматизация', t:'Дальний вынос продукции', e:'M', r:'низкий',
+  why:'Носильщиков нет (P-39), каждый несёт на склад сам; при одном складе дальние ходят далеко. Цифр не мерил. [предложение]',
+  fix:'Статус «далеко до склада» на карточке и совет «поставить склад рядом» в «Вестях».'},
+ {c:'UI', t:'Две базы окон', e:'S–M', r:'средний',
+  why:'AssignmentsPanel : ToggleWindow, остальные KitWindow; взаимоисключение окон зашито в GameRoot.WireWindows (6 мест).',
+  fix:'«Назначения» на KitWindow; правило «одно большое окно» в одном месте.'},
+ {c:'Данные и код', t:'Тестовая обвязка внутри игровой сборки', e:'S–M', r:'низкий',
+  why:'UiShots*.cs 5942 строки, Smoke/* 71 файл и 12732 строки в src/Game. Попадают ли в экспорт, не проверял.',
+  fix:'Условная компиляция или отдельная сборка для режима разработчика; проверить размер экспорта.'},
+ {c:'Данные и код', t:'Мёртвый код и скрытое', e:'S', r:'низкий',
+  why:'Ui/TrendMark.cs (76 строк) без ссылок; скрытые профессии hunter и armorer «для старых сохранений». Скрипт нашёл много DTO без ссылок, но это десериализация.',
+  fix:'Удалить TrendMark; профессии убрать при следующей версии формата.'},
+ {c:'Документы', t:'ADR: статусы и индекс', e:'S', r:'низкий',
+  why:'0013–0031 «предложено» при готовой реализации; 0032–0034 «черновик/набросок»; README кончается на 0035; нет 0036 (на него ссылаются PROGRESS и вопросы), нет 0037, 0038 в индексе.',
+  fix:'Проставить «принято/заменено», дописать индекс, создать или убрать ссылки на 0036.'},
+ {c:'Документы', t:'Расхождения GDD, MVP и данных', e:'S–M', r:'низкий',
+  why:'Сезон: GDD «15 дней, год 60», time.json daysPerSeason 7. MVP: таблицы шести цепочек и зданий с дубильней и ткацкой не правлены (только заметка); раздел «Интерфейс» перечисляет окна до хабов; «Что ещё не решено» 13 пунктов, большинство закрыто.',
+  fix:'Страница «что в силе» в MVP, устаревшие таблицы перечеркнуть, сезон согласовать с владельцем.'},
+ {c:'Документы', t:'IMPLEMENTATION-MAP и CONTROLS отстали', e:'S', r:'низкий',
+  why:'Карта: «Портретов жителей нет вообще» (есть PortraitAtlas), WorkerPicker, RecruitPicker, ProductionWindow, «9 кнопок» уже изменены; CONTROLS: кольцо на Q, схемы A/B как открытый вопрос, хотя решено.',
+  fix:'Обновить обе, пометить «решено».'},
+ {c:'Документы', t:'Тяжёлые артефакты в git', e:'S', r:'средний',
+  why:'588 файлов скриншотов и макетов в индексе: iteration2/media 310 МБ, audit/screens 97 МБ, ui-redesign/mockups 92 МБ; пакет репозитория 332 МиБ.',
+  fix:'Оставить 10–20 ключевых, остальное в архив вне репозитория или Git LFS.'},
+ {c:'Документы', t:'Журналы разрослись', e:'S', r:'низкий',
+  why:'PROGRESS.md 552 КБ, open-questions.md 196 КБ, gdd-change-proposals.md 192 КБ, _blockers.md 100 КБ.',
+  fix:'Архив по итерациям, сверху «что в силе»; закрытые вопросы в архив.'}
+];
+const F = {cat:new Set(), eff:new Set(), risk:new Set(), demo:false, q:''};
+function uniq(a){ return [...new Set(a)]; }
+function chips(id, vals, key){
+  const box = document.getElementById(id);
+  vals.forEach(v => { const b = document.createElement('button'); b.textContent = v; b.onclick = () => { F[key].has(v) ? F[key].delete(v) : F[key].add(v); b.classList.toggle('on'); render(); }; box.appendChild(b); });
+}
+chips('f-cat', uniq(ITEMS.map(i => i.c)), 'cat');
+chips('f-eff', ['S','S–M','M','L'], 'eff');
+chips('f-risk', ['низкий','средний','высокий'], 'risk');
+document.getElementById('f-demo').onclick = e => { F.demo = !F.demo; e.target.classList.toggle('on', F.demo); render(); };
+document.getElementById('f-q').oninput = e => { F.q = e.target.value.toLowerCase(); render(); };
+function render(){
+  const root = document.getElementById('items'); root.innerHTML = '';
+  let n = 0;
+  ITEMS.forEach((it, i) => {
+    if (F.cat.size && !F.cat.has(it.c)) return;
+    if (F.eff.size && !F.eff.has(it.e)) return;
+    if (F.risk.size && !F.risk.has(it.r)) return;
+    if (F.demo && !it.d) return;
+    if (F.q && !(it.t + ' ' + it.why + ' ' + it.fix).toLowerCase().includes(F.q)) return;
+    n++;
+    const d = document.createElement('details'); d.className = 'item';
+    const effCls = it.e[0];
+    d.innerHTML = '<summary><div class="num">' + (i + 1) + '</div><div><div class="ttl"></div><div class="sub"></div></div><div class="tags"></div></summary><div class="body"><div><b>Почему.</b> <span class="w"></span></div><div><b>Что предлагаем.</b> <span class="f"></span></div></div>';
+    d.querySelector('.ttl').textContent = it.t;
+    d.querySelector('.sub').textContent = it.c;
+    d.querySelector('.w').textContent = it.why;
+    d.querySelector('.f').textContent = it.fix;
+    const tags = d.querySelector('.tags');
+    const add = (txt, cls, fn) => { const s = document.createElement('span'); s.className = 'tag ' + cls; s.textContent = txt; if (fn) s.onclick = ev => { ev.preventDefault(); fn(); }; tags.appendChild(s); };
+    add('труд ' + it.e, effCls); add('риск ' + it.r, '');
+    if (it.d) add(it.d === 'dead' ? 'список ключей' : 'демо ' + it.d.toUpperCase().replace('D', 'Д'), 'dm', () => document.getElementById(it.d).scrollIntoView({behavior:'smooth'}));
+    root.appendChild(d);
+  });
+  document.getElementById('count').textContent = 'Показано ' + n + ' из ' + ITEMS.length;
+}
+render();
+
+/* ---------------- dead keys ---------------- */
+const DEAD = [
+ ['ui.production.* (15)', 'title, help, filter.all/idle/working, empty, mode.make/keep/unlimited/stop, stock, worker, building, speed, working: окно «Производство» убрано (заказы в карточке).'],
+ ['ui.player_raid.* (15)', 'title, target, go_plunder, go_destroy, go_subjugate, call_off, hero_fights, hero_commands, hint, marching, engaged, party, garrison, durability, plunder_left: PlayerRaidPanel удалён. Граница с боем: проверить вместе с агентом боёв.'],
+ ['ui.recruit.* (11)', 'title, hint, warning, armed, works_at, distance, title_post, hint_post, post_note, from_barracks, via_barracks: RecruitPicker заменён «Назначениями».'],
+ ['ui.picker.* (10)', 'title, hint, skill, line, group.fit/laborer/change, ask_crew, col.now, col.distance: WorkerPicker заменён «Назначениями».'],
+ ['ui.window.*_button (12)', 'residents, storage, build, map, factions, trade, hero, production, chronicle (+hero_level, hero_talent, trade_here): девять кнопок окон заменены доком хабов.'],
+ ['ui.inspector.* (8)', 'level, state, progress, upgrade_cost, demolish_confirm, work, work.recipe, garrison.away: старый инспектор до единой карточки.'],
+ ['ui.storage.* (8) и ui.residents.job.* (8)', 'title, totals, col.backpack/storages/trend, list, row, yard; job.chop/plant/quarry/forage/farm/craft/mine/train: старые окна «Склад» и «Жители».'],
+ ['ui.build.* (19), build.hint.* (5), ui.hud.* (5), ui.command.* (5), ui.group.* (5)', 'остатки старого меню стройки, подсказок режима стройки, HUD и групповых приказов (последние два рядом с боем).'],
+ ['Динамические, не трогать без проверки', 'ui.scout.why.*, ui.stable.why.*, goal.*, talent.*: код собирает ключ из строки (LadderText.WhyKey и т.п.); скрипт мог пометить их мёртвыми, хотя это не так.']
+];
+document.getElementById('dead-list').innerHTML = DEAD.map(d => '<div class="item"><div class="body" style="padding:12px 16px"><div><b>' + d[0] + '</b></div><div>' + d[1] + '</div></div></div>').join('');
+
+/* ---------------- D1 ---------------- */
+const EV = [
+ {n:'Набег через 3 часа', u:1, was:['herald','letter'], now:'urgent'},
+ {n:'Склад почти полон', u:0, was:['toast'], now:''},
+ {n:'Пришёл странник', u:0, was:['toast'], now:''},
+ {n:'Цель выполнена', u:0, was:['goal','toast'], now:''},
+ {n:'Письмо от соседа', u:0, was:['letter'], now:''},
+ {n:'Аванпост полон', u:1, was:['popup','toast'], now:'urgent'},
+ {n:'Лагерь взят', u:0, was:['campaign','herald'], now:''}
+];
+const d1 = {was:new Set(), now:new Set(), seen:0};
+const d1btns = document.getElementById('d1-btns');
+EV.forEach(ev => { const b = document.createElement('button'); b.textContent = ev.n; b.onclick = () => d1fire(ev); d1btns.appendChild(b); });
+const rs = document.createElement('button'); rs.textContent = 'Сброс'; document.querySelectorAll('#d1 .zone').forEach(z => { z.dataset.t = z.textContent; });
+rs.onclick = () => { d1.was.clear(); d1.now.clear(); document.querySelectorAll('#d1 .zone').forEach(z => { z.classList.remove('hit'); z.textContent = z.dataset.t; }); document.getElementById('d1-feed').innerHTML = ''; d1num(); }; d1btns.appendChild(rs);
+function d1num(){ document.getElementById('d1-wasn').textContent = d1.was.size; document.getElementById('d1-nown').textContent = d1.now.size; }
+function d1fire(ev){
+  ev.was.forEach(z => {
+    const el = document.querySelector('#d1-was [data-z="' + z + '"]'); el.classList.add('hit');
+    const l = document.createElement('span'); l.className = 'line'; l.textContent = ev.n; el.appendChild(l);
+    while (el.querySelectorAll('.line').length > 3) el.querySelector('.line').remove();
+    d1.was.add(z);
+  });
+  const feed = document.getElementById('d1-feed'); const n = document.createElement('div'); n.className = 'n' + (ev.u ? ' u' : '');
+  n.innerHTML = '<span></span><em>' + (ev.u ? 'срочно' : 'сейчас') + '</em>'; n.firstChild.textContent = ev.n;
+  n.onclick = () => { n.remove(); };
+  feed.appendChild(n); d1.now.add('feed');
+  while (feed.children.length > 4) feed.firstChild.remove();
+  if (ev.u) { const p = document.querySelector('#d1-now [data-z="pin"]'); p.classList.add('hit'); p.textContent = 'Закреплено: ' + ev.n; d1.now.add('pin'); }
+  if (ev.n === 'Цель выполнена') { const t = document.querySelector('#d1-now [data-z="task"]'); t.classList.add('hit'); t.textContent = 'Лента задач: новая цель'; d1.now.add('task'); }
+  d1num();
+}
+
+/* ---------------- D2 ---------------- */
+const PRICES = [3,4,3,5,4,3,6,4,3,5,7,4,3,4,5,3,6,4,3,4];
+const d2 = {day:0, w:{s:40,g:500,c:0,i:0}, n:{s:40,g:500,c:0,i:0}};
+const $ = id => document.getElementById(id);
+function d2price(){ return PRICES[d2.day % PRICES.length]; }
+function d2caravan(){ return d2.day % 2 === 0; }
+function d2log(id, t){ const l = $(id); const p = document.createElement('div'); p.textContent = 'день ' + d2.day + ': ' + t; l.appendChild(p); l.scrollTop = l.scrollHeight; }
+function d2draw(){
+  $('d2-d').textContent = d2.day; $('d2-p').textContent = d2price(); $('d2-c').textContent = d2caravan() ? 'стоит' : 'нет';
+  [['w','w'],['n','n']].forEach(([k,p]) => { $('d2-'+p+'s').textContent = d2[k].s; $('d2-'+p+'g').textContent = d2[k].g; $('d2-'+p+'c').textContent = d2[k].c; $('d2-'+p+'i').textContent = d2[k].i; $('d2-'+p+'b').style.width = Math.min(100, d2[k].s) + '%'; });
+  $('d2-buy').disabled = !d2caravan() || d2.w.g < d2price() * 30;
+}
+function d2auto(){
+  if (!d2caravan()) return;
+  const min = +$('d2-min').value, max = +$('d2-max').value, cap = +$('d2-cap').value, price = d2price();
+  if (d2.n.s >= min) return;
+  if (price > cap) { d2log('d2-nl', 'пропуск: цена ' + price + ' выше ' + cap); return; }
+  const want = Math.max(0, max - d2.n.s), afford = Math.floor(d2.n.g / price), cnt = Math.min(want, afford);
+  if (cnt > 0) { d2.n.s += cnt; d2.n.g -= cnt * price; d2log('d2-nl', 'правило: куплено ' + cnt + ' по ' + price); }
+}
+function d2step(){
+  d2.day++;
+  [d2.w, d2.n].forEach(o => { o.s = Math.max(0, o.s - 12); });
+  if (d2caravan()) d2auto();
+  [d2.w, d2.n].forEach(o => { if (o.s <= 0) o.i++; });
+  d2draw();
+}
+$('d2-day').onclick = d2step;
+$('d2-10').onclick = () => { for (let i = 0; i < 10; i++) d2step(); };
+$('d2-buy').onclick = () => { const p = d2price(); d2.w.s += 30; d2.w.g -= p * 30; d2.w.c++; d2log('d2-wl', 'куплено 30 по ' + p); d2draw(); };
+$('d2-reset').onclick = () => { d2.day = 0; d2.w = {s:40,g:500,c:0,i:0}; d2.n = {s:40,g:500,c:0,i:0}; $('d2-wl').innerHTML = ''; $('d2-nl').innerHTML = ''; d2draw(); };
+d2draw();
+
+/* ---------------- D3 ---------------- */
+const BLD = [{id:'saw', n:'Лесопилка', k:'wood'}, {id:'mill', n:'Мельница', k:'food'}, {id:'forge', n:'Кузница', k:'smith'}, {id:'field', n:'Поле', k:'food'}];
+const RES = [{n:'Алден', wood:5, food:1, smith:2}, {n:'Хейл', wood:2, food:2, smith:6}, {n:'Мира', wood:1, food:6, smith:1}, {n:'Торн', wood:6, food:2, smith:2}, {n:'Эйлин', wood:2, food:5, smith:3}, {n:'Бран', wood:3, food:3, smith:4}];
+function d3make(){ return {slots:BLD.map(() => [null, null]), auto:BLD.map(() => false), manual:BLD.map(() => [false,false]), sel:null, clicks:0}; }
+const D3 = {w:d3make(), n:d3make()};
+function d3free(s){ const used = new Set(s.slots.flat().filter(x => x !== null)); return RES.map((r, i) => i).filter(i => !used.has(i)); }
+function d3autofill(s){
+  BLD.forEach((b, bi) => {
+    if (!s.auto[bi]) return;
+    for (let k = 0; k < 2; k++) {
+      if (s.slots[bi][k] !== null) continue;
+      const fr = d3free(s); if (!fr.length) return;
+      fr.sort((a, c) => RES[c][b.k] - RES[a][b.k]); s.slots[bi][k] = fr[0];
+    }
+  });
+}
+function d3draw(mode){
+  const s = D3[mode], root = $('d3-' + mode); root.innerHTML = '';
+  BLD.forEach((b, bi) => {
+    const row = document.createElement('div'); row.className = 'bld';
+    const left = document.createElement('div'); left.innerHTML = '<b></b>'; left.firstChild.textContent = b.n;
+    if (mode === 'n') { const a = document.createElement('button'); a.textContent = s.auto[bi] ? 'Авто: вкл' : 'Авто: выкл'; a.className = s.auto[bi] ? 'on' : ''; a.style.marginLeft = '8px'; a.onclick = () => { s.auto[bi] = !s.auto[bi]; s.clicks++; d3autofill(s); d3all(); }; left.appendChild(a); }
+    const slots = document.createElement('div'); slots.className = 'slots';
+    s.slots[bi].forEach((v, k) => {
+      const e = document.createElement('div'); e.className = 'slot' + (v !== null ? ' full' : '') + (s.sel && s.sel[0] === bi && s.sel[1] === k ? ' pick' : '');
+      e.textContent = v !== null ? RES[v].n + ' (' + RES[v][b.k] + ')' : '+';
+      e.onclick = () => { if (v !== null) { s.slots[bi][k] = null; s.clicks++; } else { s.sel = [bi, k]; s.clicks++; } d3all(); };
+      slots.appendChild(e);
+    });
+    row.appendChild(left); row.appendChild(slots); root.appendChild(row);
+  });
+  const fr = document.createElement('div'); fr.className = 'metric'; fr.textContent = 'Свободные: '; root.appendChild(fr);
+  d3free(s).forEach(i => {
+    const r = document.createElement('span'); r.className = 'res'; r.textContent = RES[i].n;
+    r.onclick = () => { if (!s.sel) return; s.slots[s.sel[0]][s.sel[1]] = i; s.sel = null; s.clicks++; d3all(); };
+    root.appendChild(r);
+  });
+  $('d3-' + mode + 'c').textContent = s.clicks;
+}
+function d3all(){ d3draw('w'); d3draw('n'); }
+$('d3-best').onclick = () => { const s = D3.n; s.clicks++; BLD.forEach((b, bi) => { for (let k = 0; k < 2; k++) { if (s.slots[bi][k] !== null) continue; const fr = d3free(s); if (!fr.length) return; fr.sort((a, c) => RES[c][b.k] - RES[a][b.k]); s.slots[bi][k] = fr[0]; } }); d3all(); };
+$('d3-reset').onclick = () => { D3.w = d3make(); D3.n = d3make(); d3all(); };
+d3all();
+
+/* ---------------- D4 ---------------- */
+const BL = [
+ {id:'smelter', n:'Плавильня', was:'forge', wn:'кузница'},
+ {id:'mine', n:'Рудник', was:'sawmill', wn:'лесопилка'},
+ {id:'stonecutter', n:'Каменотёсная', was:'sawmill', wn:'лесопилка'},
+ {id:'storage', n:'Склад', was:'hall', wn:'ратуша'},
+ {id:'tavern', n:'Таверна', was:'hall', wn:'ратуша'},
+ {id:'market', n:'Рынок', was:'hall', wn:'ратуша'}
+];
+let d4cur = BL[0];
+const U = 4;
+function px(c, x, y, w, h, col){ c.fillStyle = col; c.fillRect(x * U, y * U, w * U, h * U); }
+function sky(c, top, bot){ const g = c.createLinearGradient(0, 0, 0, 220); g.addColorStop(0, top); g.addColorStop(1, bot); c.fillStyle = g; c.fillRect(0, 0, 440, 220); px(c, 0, 42, 110, 13, '#2a2f24'); px(c, 0, 42, 110, 1, '#3d4630'); }
+const SC = {
+ hall(c, t){ sky(c, '#1c2433', '#2d3a4a'); px(c, 30, 22, 50, 20, '#8a7a5a'); px(c, 26, 16, 58, 7, '#7a3a30'); px(c, 52, 30, 8, 12, '#3a2a1c'); px(c, 38, 26, 6, 6, '#e8d28a'); px(c, 66, 26, 6, 6, '#e8d28a'); px(c, 55, 6, 1, 10, '#c9b78a'); const w = Math.floor(2 + 2 * Math.sin(t * 3)); px(c, 56, 6, 7 + w, 4, '#d9b35c'); },
+ forge(c, t){ sky(c, '#201a1a', '#33261f'); px(c, 14, 20, 26, 22, '#5a4a40'); px(c, 18, 28, 18, 14, '#1a1210'); const glow = 0.5 + 0.5 * Math.sin(t * 4); px(c, 20, 32, 14, 10, glow > .5 ? '#ff9a3a' : '#e0701c'); px(c, 52, 34, 22, 4, '#4a4f58'); px(c, 56, 38, 14, 4, '#363a42'); const a = Math.floor((t * 4) % 4); px(c, 76 - a, 22 + a * 2, 4, 4, '#8a6a3a'); px(c, 80 - a, 14 + a * 2, 2, 12, '#6a4a2a'); if (a === 3) { px(c, 60, 30, 2, 2, '#ffd46a'); px(c, 66, 28, 2, 2, '#ffb03a'); } },
+ sawmill(c, t){ sky(c, '#1b2a22', '#2a3d30'); px(c, 20, 30, 70, 12, '#6a5030'); px(c, 24, 24, 4, 6, '#4a3a20'); px(c, 80, 24, 4, 6, '#4a3a20'); const x = 30 + Math.floor((t * 10) % 40); px(c, x, 26, 3, 14, '#b8bcc4'); px(c, x + 3, 28, 2, 2, '#e8d9a8'); px(c, 10, 38, 14, 4, '#7a5a34'); },
+ smelter(c, t){ sky(c, '#1d1a22', '#352a2a'); px(c, 28, 14, 34, 28, '#4f4a50'); px(c, 32, 30, 26, 12, '#1a1214'); const f = Math.floor(2 * (0.5 + 0.5 * Math.sin(t * 5))); px(c, 34, 32 - f, 22, 10 + f, '#ff8a2a'); px(c, 38, 34, 14, 8, '#ffd04a'); px(c, 44, 6, 8, 10, '#3e3a40'); for (let i = 0; i < 4; i++) { const y = 4 - ((t * 6 + i * 3) % 12); px(c, 46 + (i % 2) * 2, y, 3, 3, 'rgba(180,180,190,' + (0.5 - i * 0.1) + ')'); } px(c, 72, 36, 14, 6, '#8a8e96'); px(c, 74, 34, 10, 2, '#c8ccd4'); },
+ mine(c, t){ sky(c, '#1a2230', '#26303c'); px(c, 10, 14, 80, 28, '#4a4a52'); px(c, 24, 8, 52, 10, '#3d3d45'); px(c, 34, 22, 26, 20, '#0b0b10'); px(c, 32, 20, 2, 22, '#6a4a2a'); px(c, 60, 20, 2, 22, '#6a4a2a'); px(c, 32, 20, 30, 2, '#6a4a2a'); px(c, 20, 40, 80, 1, '#8a8e96'); const x = 20 + Math.floor((t * 12) % 60); px(c, x, 35, 10, 5, '#7a5a34'); px(c, x + 1, 34, 8, 2, '#9ba0aa'); px(c, x + 1, 40, 3, 2, '#2a2a2a'); px(c, x + 6, 40, 3, 2, '#2a2a2a'); if (Math.floor(t * 3) % 2) px(c, 44, 26, 2, 2, '#ffe28a'); },
+ stonecutter(c, t){ sky(c, '#1f2630', '#2e3944'); px(c, 18, 30, 30, 12, '#8e939c'); px(c, 22, 24, 22, 6, '#a4a9b2'); px(c, 52, 34, 14, 8, '#6a6e76'); px(c, 52, 34, 14, 2, '#868b94'); const a = Math.floor((t * 5) % 2); px(c, 70 - a * 3, 24 + a * 3, 3, 12, '#6a4a2a'); px(c, 68 - a * 3, 22 + a * 3, 7, 3, '#c0c4cc'); if (a) { px(c, 58, 30, 2, 2, '#d0d4dc'); px(c, 62, 28, 2, 2, '#d0d4dc'); px(c, 55, 28, 1, 1, '#d0d4dc'); } px(c, 80, 38, 10, 4, '#7a7e86'); px(c, 84, 34, 8, 4, '#8e939c'); },
+ storage(c, t){ sky(c, '#1c2433', '#2b3646'); px(c, 24, 18, 60, 24, '#7a6444'); px(c, 20, 12, 68, 7, '#5a3a2c'); const open = Math.floor((t * 1.2) % 2); px(c, 44, 24, 20, 18, open ? '#14100c' : '#4a3622'); if (open) { px(c, 46, 34, 6, 8, '#a0803a'); px(c, 54, 30, 8, 12, '#8a6a34'); } px(c, 10, 36, 8, 6, '#8a6a34'); px(c, 12, 30, 8, 6, '#9a7a3c'); px(c, 90, 36, 8, 6, '#8a6a34'); const wx = 94 - Math.floor((t * 8) % 32); px(c, wx, 34, 4, 8, '#c9b78a'); px(c, wx - 1, 32, 6, 3, '#a0803a'); },
+ tavern(c, t){ sky(c, '#1d1a28', '#2f2838'); px(c, 24, 20, 56, 22, '#7a5a40'); px(c, 20, 12, 64, 9, '#6a3028'); px(c, 48, 28, 10, 14, '#3a2418'); px(c, 30, 26, 8, 8, '#ffd070'); px(c, 66, 26, 8, 8, '#ffd070'); const fl = Math.floor(t * 6) % 2; px(c, 88, 22, 2, 14, '#4a3a2a'); px(c, 86, 18, 6, 6, fl ? '#ffc04a' : '#ffa030'); px(c, 86, 8, 18, 8, '#c9a35a'); px(c, 88, 10, 14, 4, '#7a4a20'); const y = Math.floor(Math.sin(t * 3) * 1.5); px(c, 10, 34 + y, 8, 8, '#d9d0b0'); px(c, 10, 32 + y, 8, 3, '#fff6dc'); },
+ market(c, t){ sky(c, '#1c2a30', '#2d4148'); px(c, 18, 14, 74, 8, '#a83a3a'); for (let i = 0; i < 9; i++) if (i % 2) px(c, 18 + i * 8, 14, 8, 8, '#e8dcc0'); px(c, 20, 22, 2, 20, '#6a4a2a'); px(c, 88, 22, 2, 20, '#6a4a2a'); px(c, 22, 32, 66, 4, '#8a6a44'); px(c, 28, 28, 6, 4, '#d94a3a'); px(c, 36, 28, 6, 4, '#e0b43a'); px(c, 44, 28, 6, 4, '#7ab04a'); const cy = 12 - Math.abs(Math.floor(Math.sin(t * 4) * 10)); px(c, 96, 20 + (12 - cy), 4, 4, '#ffd46a'); px(c, 96, 20 + (12 - cy), 4, 1, '#fff2b0'); }
+};
+function d4draw(){
+  const t = performance.now() / 1000;
+  const w = $('d4-w').getContext('2d'), n = $('d4-n').getContext('2d');
+  SC[d4cur.was](w, t); SC[d4cur.id](n, t);
+  requestAnimationFrame(d4draw);
+}
+function d4pick(b){ d4cur = b; $('d4-wcap').textContent = 'рисуется: ' + b.wn; $('d4-ncap').textContent = 'своя сцена: ' + b.n; [...$('d4-btns').children].forEach(x => x.classList.toggle('on', x.dataset.id === b.id)); }
+BL.forEach(b => { const e = document.createElement('button'); e.textContent = b.n; e.dataset.id = b.id; e.onclick = () => d4pick(b); $('d4-btns').appendChild(e); });
+d4pick(BL[0]); d4draw();
+
+/* ---------------- D5 ---------------- */
+const STATES = {none:'ничего не выбрано', sel:'выбраны жители/бойцы', build:'режим стройки', battle:'бой (режим боя)'};
+const KEYS = ['T','H','R','Q','Z','W','V','O','P','B'];
+// [was text, conflict across states?, now text]
+const KB = {
+ T:{none:'Торговля', sel:'Занять стену', build:'Торговля', battle:'—'},
+ H:{none:'Летопись', sel:'Держать', build:'Летопись', battle:'Держать'},
+ R:{none:'—', sel:'Отпустить', build:'Повернуть здание', battle:'Отпустить'},
+ Q:{none:'—', sel:'Атака (CONTROLS обещает кольцо)', build:'—', battle:'Атака (CONTROLS обещает кольцо)'},
+ Z:{none:'—', sel:'Кольцо приказов', build:'—', battle:'—'},
+ W:{none:'Герой идёт вверх', sel:'Герой идёт вверх', build:'Герой идёт вверх', battle:'Камера вверх'},
+ V:{none:'Войско', sel:'Войско', build:'Войско', battle:'—'},
+ O:{none:'Фракции', sel:'Фракции', build:'Фракции', battle:'—'},
+ P:{none:'Жители', sel:'Жители', build:'Жители', battle:'—'},
+ B:{none:'Меню стройки', sel:'Меню стройки', build:'Закрыть стройку', battle:'—'}
+};
+const KN = {
+ T:{none:'—  (торговля внутри хаба K)', sel:'—', build:'—', battle:'—'},
+ H:{none:'—  (летопись внутри хаба C)', sel:'—', build:'—', battle:'—'},
+ R:{none:'—', sel:'—  (в кольце: «Отпустить»)', build:'Повернуть здание', battle:'—'},
+ Q:{none:'—', sel:'Кольцо приказов (как ПКМ)', build:'—', battle:'Кольцо приказов'},
+ Z:{none:'—', sel:'—', build:'—', battle:'—'},
+ W:{none:'Камера вверх', sel:'Камера вверх', build:'Камера вверх', battle:'Камера вверх'},
+ V:{none:'—  (армия внутри хаба M)', sel:'—', build:'—', battle:'—'},
+ O:{none:'—  (фракции внутри хаба M)', sel:'—', build:'—', battle:'—'},
+ P:{none:'—  (люди: хаб J)', sel:'—', build:'—', battle:'—'},
+ B:{none:'Меню стройки', sel:'Меню стройки', build:'Закрыть стройку', battle:'—'}
+};
+let d5state = 'none';
+function conflicts(){ let n = 0; KEYS.forEach(k => { const set = new Set(Object.values(KB[k]).filter(x => x !== '—')); if (set.size > 1 && k !== 'B') n++; }); return n; }
+function d5tab(id, map){
+  let h = '<table class="keys"><tr><th>Клавиша</th><th>' + Object.values(STATES).join('</th><th>') + '</th></tr>';
+  KEYS.forEach(k => { h += '<tr><td><span class="kb" data-k="' + k + '">' + k + '</span></td>' + Object.keys(STATES).map(s => '<td' + (s === d5state ? ' class="ok"' : '') + '>' + map[k][s] + '</td>').join('') + '</tr>'; });
+  $(id).innerHTML = h + '</table>';
+}
+function d5show(k){
+  document.querySelectorAll('#d5 .kb').forEach(e => e.classList.toggle('pressed', e.dataset.k === k));
+  const w = KB[k][d5state], n = KN[k][d5state];
+  const multi = new Set(Object.values(KB[k]).filter(x => x !== '—')).size > 1 && k !== 'B';
+  $('d5-wres').innerHTML = '<b>' + k + '</b> в ситуации «' + STATES[d5state] + '»: ' + w + (multi ? ' <span class="warn">(у этой клавиши другой смысл в другой ситуации)</span>' : '');
+  $('d5-nres').innerHTML = '<b>' + k + '</b> в ситуации «' + STATES[d5state] + '»: ' + n + ' <span class="ok">(смысл не меняется)</span>';
+}
+function d5init(){
+  const s = $('d5-state'); s.innerHTML = '';
+  Object.keys(STATES).forEach(k => { const b = document.createElement('button'); b.textContent = STATES[k]; b.className = k === d5state ? 'on' : ''; b.onclick = () => { d5state = k; d5init(); }; s.appendChild(b); });
+  const ks = $('d5-keys'); ks.innerHTML = '';
+  KEYS.forEach(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = () => d5show(k); ks.appendChild(b); });
+  d5tab('d5-wtab', KB); d5tab('d5-ntab', KN); $('d5-wn').textContent = conflicts();
+  $('d5-wres').textContent = 'Нажмите клавишу.'; $('d5-nres').textContent = 'Нажмите клавишу.';
+}
+d5init();
+document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const k = e.key.toUpperCase(); if (KEYS.includes(k)) { const r = $('d5').getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) d5show(k); } });
+
+/* ---------------- D6 ---------------- */
+let ac = null, d6mode = 'was';
+function ctx(){ if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); return ac; }
+function tone(f1, f2, dur, type, vol, when){ const a = ctx(), t = a.currentTime + (when || 0), o = a.createOscillator(), g = a.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f1, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur); g.gain.setValueAtTime(vol || .12, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + .02); }
+function noise(dur, f1, f2, vol){ const a = ctx(), n = a.sampleRate * dur, buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = a.createBufferSource(); s.buffer = buf; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(f1, a.currentTime); f.frequency.exponentialRampToValueAtTime(f2, a.currentTime + dur); const g = a.createGain(); g.gain.setValueAtTime(vol || .15, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur); s.connect(f); f.connect(g); g.connect(a.destination); s.start(); }
+const CLICK = () => tone(900, 600, .05, 'square', .06);
+const CUES = [
+ ['Открыть хаб', () => { tone(420, 640, .12, 'triangle', .1); tone(640, 840, .12, 'triangle', .08, .07); }],
+ ['Закрыть хаб', () => { tone(640, 380, .14, 'triangle', .1); }],
+ ['Назначить работника', () => { tone(520, 660, .1, 'sine', .14); tone(660, 780, .1, 'sine', .1, .06); }],
+ ['Улучшить здание', () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0, .18, 'triangle', .1, i * .07)); }],
+ ['Выбрать пресет', () => { tone(700, 0, .06, 'square', .06); tone(900, 0, .08, 'square', .06, .07); }],
+ ['Открыть кольцо приказов', () => { noise(.18, 400, 2400, .12); }],
+ ['Отказ (нет ресурсов)', () => { tone(150, 110, .22, 'sawtooth', .1); }],
+ ['Сделка с караваном', () => { tone(1200, 0, .05, 'sine', .1); tone(1600, 0, .08, 'sine', .1, .06); tone(1900, 0, .12, 'sine', .08, .12); }]
+];
+const d6b = $('d6-btns');
+CUES.forEach(([n, fn]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { try { (d6mode === 'was' ? CLICK : fn)(); $('d6-last').textContent = n + ': ' + (d6mode === 'was' ? 'щелчок ui.click' : 'свой сигнал'); } catch (err) { $('d6-last').textContent = 'Звук недоступен в этом браузере.'; } }; d6b.appendChild(b); });
+$('d6-was').onclick = () => { d6mode = 'was'; $('d6-was').classList.add('on'); $('d6-now').classList.remove('on'); };
+$('d6-now').onclick = () => { d6mode = 'now'; $('d6-now').classList.add('on'); $('d6-was').classList.remove('on'); };
+</script>
+</body>
+</html>

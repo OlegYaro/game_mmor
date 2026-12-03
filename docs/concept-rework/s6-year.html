@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S6 · Летопись года</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+/* Только стили страницы S6, все с префиксом .s6- */
+.s6-svg { width: 100%; height: auto; display: block; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; }
+.s6-svg text { fill: var(--text); font-size: 13px; }
+.s6-svg .mut { fill: var(--muted); font-size: 12px; }
+.s6-svg .dim { fill: var(--dim); font-size: 11px; }
+.s6-svg .big { font-size: 15px; font-weight: 700; }
+.s6-sp { fill: rgba(111,191,115,.30); stroke: var(--bg2); stroke-width: 2; }
+.s6-su { fill: rgba(226,185,92,.30); stroke: var(--bg2); stroke-width: 2; }
+.s6-au { fill: rgba(227,157,75,.34); stroke: var(--bg2); stroke-width: 2; }
+.s6-wi { fill: rgba(106,169,230,.28); stroke: var(--bg2); stroke-width: 2; }
+.s6-dot { fill: var(--gold2); stroke: var(--bg2); stroke-width: 2; }
+.s6-dot.red { fill: var(--a3); } .s6-dot.blue { fill: var(--ux); } .s6-dot.green { fill: var(--a1); }
+.s6-raidarc { fill: none; stroke: var(--a3); stroke-width: 3; stroke-dasharray: 2 5; stroke-linecap: round; }
+.s6-grid { stroke: var(--line); stroke-width: 1; }
+.s6-axis { stroke: var(--line2); stroke-width: 1; }
+.s6-new { fill: none; stroke: var(--gold); stroke-width: 2.5; stroke-linejoin: round; }
+.s6-old { fill: none; stroke: #8fa0bf; stroke-width: 2; stroke-dasharray: 6 5; stroke-linejoin: round; }
+.s6-band { fill: rgba(106,169,230,.10); }
+.s6-gap { fill: rgba(222,106,98,.10); }
+.s6-pt { fill: var(--gold); stroke: var(--bg2); stroke-width: 2; }
+.s6-pt:hover { r: 7; }
+.mock .scene.s6-hud { position: relative; min-height: 380px; }
+.s6-hud .top { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: rgba(10,14,26,.82); border-bottom: 1px solid rgba(255,255,255,.12); font-size: .8rem; flex-wrap: wrap; }
+.s6-chip { display: inline-block; padding: 2px 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); font-size: .78rem; white-space: nowrap; }
+.s6-chip.au { background: rgba(227,157,75,.22); border-color: rgba(227,157,75,.55); color: #ffd6a8; }
+.s6-chip.gold { background: rgba(226,185,92,.22); border-color: rgba(226,185,92,.55); color: var(--gold2); }
+.s6-chip.red { background: rgba(222,106,98,.22); border-color: rgba(222,106,98,.55); color: #ffc0ba; }
+.s6-chip.btn { background: var(--gold); color: #1b1608; font-weight: 700; border-color: var(--gold); }
+.s6-goals { position: absolute; left: 12px; top: 92px; width: 330px; }
+.s6-goals .g { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.s6-goals .g:last-child { border-bottom: 0; }
+.s6-goals .k { color: var(--gold2); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
+.s6-pending { position: absolute; right: 14px; top: 92px; width: 250px; }
+.s6-herald { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; width: 440px; text-align: center; }
+.s6-town { position: absolute; left: 380px; top: 150px; width: 240px; height: 120px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(205,170,110,.35), rgba(0,0,0,0) 70%); }
+.s6-letter { background: linear-gradient(180deg, #e9dcb8, #d8c493); color: #33260f; border-radius: 10px; padding: 18px 22px; max-width: 640px; margin: 18px auto; box-shadow: 0 8px 26px rgba(0,0,0,.45); border: 1px solid #b59a62; }
+.s6-letter h4 { color: #4a2f0c; margin: 0 0 4px; font-size: 1.1rem; }
+.s6-letter .from { font-size: .8rem; color: #6b5226; margin-bottom: 8px; }
+.s6-letter .body { font-style: italic; margin: 8px 0 12px; }
+.s6-opt { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: start; background: rgba(255,255,255,.45); border: 1px solid #b59a62; border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+.s6-opt .n { width: 22px; height: 22px; border-radius: 5px; background: #4a2f0c; color: #f3e3bd; font-weight: 700; display: grid; place-items: center; font-size: .8rem; }
+.s6-opt .c { font-size: .8rem; color: #6b3d14; white-space: nowrap; }
+.s6-opt .r { font-size: .82rem; color: #5a4520; }
+.s6-letter .ft { display: flex; justify-content: space-between; font-size: .76rem; color: #6b5226; margin-top: 10px; gap: 10px; flex-wrap: wrap; }
+.s6-council { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 12px; padding: 16px; }
+@media (max-width: 900px) { .s6-council { grid-template-columns: 1fr; } .s6-goals { position: static; width: auto; margin-top: 60px; } .s6-pending, .s6-herald { position: static; transform: none; width: auto; margin: 10px 0; } .s6-town { display: none; } }
+.s6-council .col { background: rgba(18,26,46,.78); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 10px 12px; font-size: .86rem; }
+.s6-council h5 { margin: 0 0 6px; color: var(--gold2); font-size: .82rem; text-transform: uppercase; letter-spacing: .06em; }
+.s6-card { border: 1px solid var(--line2); border-radius: 8px; padding: 7px 9px; margin: 6px 0; background: rgba(255,255,255,.04); }
+.s6-card.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(226,185,92,.25); }
+.s6-card b { display: block; font-size: .88rem; }
+.s6-card span { font-size: .78rem; color: var(--muted); }
+.s6-lb { background: #05070d; padding: 0; }
+.s6-lb .bar { height: 42px; background: #000; }
+.s6-lb .mid { padding: 34px 20px; text-align: center; background: radial-gradient(800px 200px at 50% 60%, rgba(227,157,75,.25), rgba(5,7,13,1) 70%); }
+.s6-lb .ch { font-size: .8rem; letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
+.s6-lb .nm { font-size: 2rem; font-weight: 700; color: #fff; margin: 6px 0; letter-spacing: .02em; }
+.s6-lb .sub { color: #d8cdb0; font-style: italic; max-width: 60ch; margin: 0 auto 14px; }
+.s6-ev { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.s6-ev h4 { margin: 0 0 2px; color: var(--gold2); }
+.s6-ev .meta { font-size: .78rem; color: var(--muted); margin-bottom: 6px; }
+.s6-ev .q { font-style: italic; color: #d9d3bf; border-left: 3px solid var(--gold); padding-left: 10px; margin: 6px 0; font-size: .92rem; }
+.s6-ev ul { margin: 6px 0; font-size: .9rem; }
+.s6-ev .act { font-size: .82rem; color: var(--muted); border-top: 1px dashed var(--line2); padding-top: 6px; margin-top: 6px; }
+.s6-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); margin: 6px 2px; }
+.s6-legend i { display: inline-block; width: 26px; height: 0; vertical-align: middle; margin-right: 6px; border-top: 3px solid var(--gold); }
+.s6-legend i.old { border-top: 2px dashed #8fa0bf; }
+.s6-legend i.band { height: 10px; border: 0; background: rgba(106,169,230,.25); }
+.s6-legend i.gap { height: 10px; border: 0; background: rgba(222,106,98,.22); }
+pre.s6-json { background: #0b1020; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-size: .8rem; line-height: 1.5; color: #d6dbe6; }
+</style>
+</head>
+<body data-page="s6">
+<main class="wrap">
+
+<!-- 1. ШАПКА -->
+<div class="hero">
+  <div class="eyebrow">Сценарий S6 · структура партии</div>
+  <h1>Летопись года</h1>
+  <div class="motto">Весной строим, летом идём, осенью держим стены, зимой садимся за летопись.</div>
+  <p class="lead">Сценарий отвечает на вопрос «почему хочется играть дальше». У партии появляются три главы с вехами и титулами, у года появляется форма из четырёх сезонов, а пустые недели середины заполняют события с выбором и короткие нити писем. Орда приходит каждую осень и растёт, поражение становится поворотом сюжета, а победа открывает эпилог. Выбор для владельца: строить ли «обёртку», которая ничего не чинит в бою и стройке сама, зато превращает три акта в одну историю с ритмом.</p>
+  <div class="stats">
+    <div class="stat"><b>10 волн</b><span>объём (7 своих + 3 общих)</span></div>
+    <div class="stat"><b>Средний</b><span>риск: формат, контент, тексты</span></div>
+    <div class="stat"><b>Ритм и мотивация</b><span>главный акцент</span></div>
+    <div class="stat"><b>Переходы I→II→III</b><span>на какие акты ставит</span></div>
+    <div class="stat"><b>~700 строк ru+en</b><span>новых текстов</span></div>
+  </div>
+</div>
+
+<h2>Суть в пяти строках</h2>
+<ul>
+  <li><b>Три главы вместо трёх целей.</b> «Костёр и кров», «Дым на горизонте», «Знамёна над долиной»: у каждой 4–6 вех, сцена-титул на входе и страница летописи на выходе (<a href="ideas.html#PAC-01">PAC-01</a>, <a href="ideas.html#CUT-27">CUT-27</a>, <a href="ideas.html#PAC-35">PAC-35</a>).</li>
+  <li><b>Год получает форму.</b> Весна для стройки, лето для походов, осень для урожая, ярмарки и набегов, зима для совета и передышки. Календарь уже совпадает с актами: первый набег приходит в первый день первой осени (<a href="ideas.html#PAC-03">PAC-03</a>, <a href="ideas.html#A3-40">A3-40</a>, <a href="ideas.html#PAC-04">PAC-04</a>).</li>
+  <li><b>Цели стали желаниями.</b> Замыслы трёх горизонтов (5 минут, сезон, год) заменяют ворота роста, а рост делится на две шкалы: славу вождя и достаток города (<a href="ideas.html#PAC-05">PAC-05</a>, <a href="ideas.html#PAC-34">PAC-34</a>, <a href="ideas.html#PAC-07">PAC-07</a>).</li>
+  <li><b>Середина живёт.</b> Колода событий с выбором и нити писем на новом потоке случайности <code>Stories</code>, а дирижёр ритма следит, чтобы после бури приходила передышка (<a href="ideas.html#PAC-08">PAC-08</a>, <a href="ideas.html#PAC-38">PAC-38</a>, <a href="ideas.html#WLD-31">WLD-31</a>).</li>
+  <li><b>У партии есть начало, кульминация и жизнь после конца.</b> Великая Орда каждую осень, «Пепелище» вместо отката −50 %, эпилог с новой угрозой, род и наследник (<a href="ideas.html#PAC-23">PAC-23</a>, <a href="ideas.html#PAC-26">PAC-26</a>, <a href="ideas.html#PAC-24">PAC-24</a>, <a href="ideas.html#PAC-19">PAC-19</a>).</li>
+</ul>
+
+<h3>Что игрок почувствует</h3>
+<ul>
+  <li>На 40-й минуте закрывается пролог, на экране титр «Глава I. Костёр и кров», и игрок видит, что ему осталось до конца главы: три вехи из четырёх.</li>
+  <li>Последний день лета. Охотник пишет, что видел дым над Бурыми холмами. Игрок знает, что осень — время набегов, и успевает поставить частокол у склада.</li>
+  <li>Первый день зимы. Игра встаёт на паузу: «Совет у очага». На экране год в трёх строках, двое павших по именам и выбор «Года камня» на весь следующий год. Игрок закрывает совет с ощущением, что у него есть план.</li>
+  <li>Вторая осень. Письмо «Гхаш Однорукий созывает Великую Орду» приходит не как неожиданность: игрок год готовился именно к этому дню.</li>
+  <li>Орда прорвалась. Половину складов не сносят: горит слобода за стеной, троих жителей уводят в плен, и появляется замысел «Вернуть своих». Хочется не загрузиться, а ответить.</li>
+  <li>После победы приходит письмо «С севера идут…», и кнопка «Продолжить» открывает четвёртую главу.</li>
+</ul>
+
+<!-- 3. ТРИ АКТА -->
+<h2>Три акта: что меняется</h2>
+<div class="acts">
+  <div class="a1"><span class="tag a1">Акт 1 · Глава I</span><h4>Костёр и кров</h4><p>Пролог «Костёр» на 3 дня основания с видимой полосой и письмом «поставь лесоруба» (<a href="ideas.html#PAC-37">PAC-37</a>). Лента целей ведёт по хозяйству, а не в казарму (<a href="ideas.html#A1-32">A1-32</a>). Ратуша II открывается достатком города, а не военной славой (<a href="ideas.html#PAC-34">PAC-34</a>). В главе I приходят беглецы, челобитные и находки, набегов нет до первой осени. Глава кончается Жатвой: хлеб на зиму и титр второй главы.</p></div>
+  <div class="a2"><span class="tag a2">Акт 2 · Глава II</span><h4>Дым на горизонте</h4><p>Набеги привязаны к сезонам: осенью злость выше, зимой следы на снегу и поиск источника (<a href="ideas.html#A2-35">A2-35</a>). Вместо кнопки «Ответный поход» игрок решает, что делать с набегом: расследовать, откупиться, торговать за оборону или строить стену. Послы, беглецы с сожжённых хуторов, вождь орков с именем и нить «Где Тобин?» связывают оборону с будущим походом. Лето второго года — сезон первого похода.</p></div>
+  <div class="a3"><span class="tag a3">Акт 3 · Глава III</span><h4>Знамёна над долиной</h4><p>Глава открывается объявлением Великой Орды в первый день осени. Орда приходит каждый год и растёт: 40, 80, 120 бойцов (<a href="ideas.html#PAC-23">PAC-23</a>). На Зимнем совете второго года игрок выбирает финал: «Покорить», «Мир под рукой» или «Корона» (<a href="ideas.html#PAC-02">PAC-02</a>). Летом третьего года идёт большой поход. После победы открывается эпилог с новым кланом с края карты (<a href="ideas.html#PAC-24">PAC-24</a>, <a href="ideas.html#A3-37">A3-37</a>).</p></div>
+</div>
+
+<!-- СЕРДЦЕ: ФОРМА ГОДА -->
+<h2>Форма года</h2>
+<p>Календарь уже готов: сезоны по 7 дней, год 28 дней, номер года и сезона считает <code>Calendar.At</code> (<code>src/Core/Simulation/Calendar.cs:116–137</code>), а начало сезона уже пишет событие <code>EconomyEventKind.SeasonBegan</code> (<code>src/Core/Economy/Seasons.cs:146</code>). Поэтому годовой круг почти не трогает формат сохранения: всё выводится из номера тика. Свои правила сейчас есть только у зимы (<code>data/balance/time.json</code>: у весны, лета и осени одно поле <code>id</code>).</p>
+
+<figure>
+<svg class="s6-svg" viewBox="0 0 760 580" role="img" aria-labelledby="s6c-t s6c-d">
+  <title id="s6c-t">Круг года: четыре сезона по 7 дней и события года</title>
+  <desc id="s6c-d">Весна дни 0–6, лето 7–13, осень 14–20, зима 21–27. На ободе отмечены праздники, ярмарка, набеги, Орда и Зимний совет.</desc>
+  <path class="s6-sp" d="M 380 90 A 200 200 0 0 1 580 290 L 500 290 A 120 120 0 0 0 380 170 Z"><title>Весна, дни 0–6: стройка +25 %, приход +15</title></path>
+  <path class="s6-su" d="M 580 290 A 200 200 0 0 1 380 490 L 380 410 A 120 120 0 0 0 500 290 Z"><title>Лето, дни 7–13: походы, путь ×1,15, фураж</title></path>
+  <path class="s6-au" d="M 380 490 A 200 200 0 0 1 180 290 L 260 290 A 120 120 0 0 0 380 410 Z"><title>Осень, дни 14–20: урожай, ярмарка, набеги, Орда</title></path>
+  <path class="s6-wi" d="M 180 290 A 200 200 0 0 1 380 90 L 380 170 A 120 120 0 0 0 260 290 Z"><title>Зима, дни 21–27: нет набегов, совет, следы на снегу</title></path>
+  <path class="s6-raidarc" d="M 380 80 A 210 210 0 1 1 170 290"><title>Набеги возможны весной, летом и осенью (в год 1 только с 14-го дня)</title></path>
+  <text class="big" x="493" y="172" text-anchor="middle">ВЕСНА</text><text class="mut" x="493" y="190" text-anchor="middle">дни 0–6</text>
+  <text class="big" x="493" y="398" text-anchor="middle">ЛЕТО</text><text class="mut" x="493" y="416" text-anchor="middle">дни 7–13</text>
+  <text class="big" x="267" y="398" text-anchor="middle">ОСЕНЬ</text><text class="mut" x="267" y="416" text-anchor="middle">дни 14–20</text>
+  <text class="big" x="267" y="172" text-anchor="middle">ЗИМА</text><text class="mut" x="267" y="190" text-anchor="middle">дни 21–27</text>
+  <text class="mut" x="437" y="248" text-anchor="middle">строим</text>
+  <text class="mut" x="437" y="340" text-anchor="middle">в походе</text>
+  <text class="mut" x="323" y="340" text-anchor="middle">держим стены</text>
+  <text class="mut" x="323" y="248" text-anchor="middle">совет</text>
+  <text x="380" y="284" text-anchor="middle" class="big">год = 28 дней</text>
+  <text x="380" y="303" text-anchor="middle" class="dim">7 ч на ×1 при дне 15 мин</text>
+  <!-- события на ободе -->
+  <circle class="s6-dot green" cx="380" cy="90" r="7"><title>День 0 весны: праздник «Сев» (со 2-го года)</title></circle>
+  <text x="380" y="62" text-anchor="middle">Сев · смена указа в силе</text>
+  <circle class="s6-dot green" cx="504.7" cy="133.6" r="6"><title>Весна: беглецы и челобитные чаще</title></circle>
+  <text x="520" y="118">беглецы, челобитные</text>
+  <circle class="s6-dot" cx="580" cy="290" r="6"><title>Начало лета</title></circle>
+  <text x="596" y="285">лето: сезон походов</text>
+  <circle class="s6-dot" cx="536.4" cy="414.7" r="6"><title>Лето: большой поход, руины, места силы</title></circle>
+  <text x="552" y="432">поход на найденный лагерь</text>
+  <circle class="s6-dot red" cx="380" cy="490" r="8"><title>День 14 (0 осени): год 1 — первый набег; год 2+ — объявление Великой Орды</title></circle>
+  <text x="380" y="516" text-anchor="middle">первый набег (год 1) · Орда объявлена (год 2+)</text>
+  <circle class="s6-dot" cx="293.2" cy="470.2" r="6"><title>2-й день осени: ярмарка у Старого брода</title></circle>
+  <text x="280" y="468" text-anchor="end">ярмарка</text>
+  <circle class="s6-dot red" cx="199.8" cy="376.8" r="8"><title>5-й день осени: Орда у стен</title></circle>
+  <text x="186" y="392" text-anchor="end">Орда у стен</text>
+  <circle class="s6-dot" cx="185" cy="334.5" r="6"><title>Последний день осени: «Жатва»</title></circle>
+  <text x="168" y="340" text-anchor="end">Жатва</text>
+  <circle class="s6-dot blue" cx="180" cy="290" r="8"><title>1-й день зимы: Зимний совет, итог года</title></circle>
+  <text x="162" y="294" text-anchor="end">Зимний совет</text>
+  <circle class="s6-dot blue" cx="223.6" cy="165.3" r="6"><title>Середина зимы: «Долгая ночь»</title></circle>
+  <text x="208" y="152" text-anchor="end">Долгая ночь</text>
+  <circle class="s6-dot blue" cx="293.2" cy="109.8" r="6"><title>Зима: следы на снегу держатся втрое дольше</title></circle>
+  <text x="285" y="84" text-anchor="end">поиск по следам на снегу</text>
+  <text class="dim" x="640" y="560" text-anchor="end">пунктир по краю: набеги возможны</text>
+</svg>
+<figcaption>Круг года [предложение]. Точки — фиксированные события календаря, они не тратят случайность. Между ними работает колода событий (раздел «Каркас событий»).</figcaption>
+</figure>
+
+<h3>Главы и их вехи</h3>
+<p>Глава открывается состоянием, привязанным к календарю: так игрок, который отстал, получает время, а тот, кто ушёл вперёд, не ждёт.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Глава</th><th>Открывается</th><th>Вехи [предложение]</th><th>Сцена-титул</th><th>Чем закрывается</th></tr></thead>
+  <tbody>
+    <tr><td><b>Пролог «Костёр»</b></td><td>день 0</td><td>костёр · дом · склад · поле · лесоруб</td><td>«Первый рассвет» (момент <code>first_dawn</code> уже есть)</td><td>конец основания, день 3</td></tr>
+    <tr><td><span class="tag a1">I</span> <b>Костёр и кров</b></td><td>после пролога</td><td>Деревня · 12 жителей · три ремесла работают · Жатва: хлеба на зиму</td><td>«Глава I. Костёр и кров» поверх вида деревни</td><td>первая осень, если есть деревня; иначе первая весна года 2</td></tr>
+    <tr><td><span class="tag a2">II</span> <b>Дым на горизонте</b></td><td>письмо о первом набеге (день ≥ 14)</td><td>Отбить первый набег · Найти, откуда пришли · Пережить зиму сытыми · Город · Ответить (поход, усмирение или мир) · Каменная стена</td><td>дым над холмами, имя вождя орков</td><td>первая осень, когда есть город и найден лагерь-источник; не позже осени года 3</td></tr>
+    <tr><td><span class="tag a3">III</span> <b>Знамёна над долиной</b></td><td>объявление Великой Орды</td><td>Отбить Орду · Выбрать финал на совете · Войско в два полка · Финал: твердыня / все лагеря усмирены / Великая постройка и крепость</td><td>знамёна Орды на горизонте, рог</td><td>победа → эпилог</td></tr>
+    <tr><td><b>IV. Эпилог</b> (по желанию)</td><td>3 дня после победы</td><td>Новая угроза · Орда года N · Великая постройка · Наследник</td><td>«С севера идут…»</td><td>кнопка «Передать летопись»</td></tr>
+  </tbody>
+</table></div>
+
+<h3>Кривая напряжения по трём главам</h3>
+<p>Это не замер, а заданная форма: так дирижёр событий и календарь должны раскачивать партию. Для сравнения пунктиром дана нынешняя партия по фактам из R1–R3: первый набег на 14–15-й день, второй на 28–32-й, третий на 34–40-й, Орда в 14–15 бойцов на 50–53-й день, после победы ничего.</p>
+<div class="s6-legend"><span><i></i>S6, задуманная форма</span><span><i class="old"></i>сейчас, по фактам R1–R3</span><span><i class="band"></i>зима</span><span><i class="gap"></i>нынешние штили 14–30 дней</span></div>
+<figure>
+<svg class="s6-svg" viewBox="0 0 900 320" role="img" aria-labelledby="s6t-t s6t-d">
+  <title id="s6t-t">Кривая напряжения на 84 дня (три года)</title>
+  <desc id="s6t-d">Ось X — игровые дни 0–84, ось Y — напряжение 0–1000. Пики S6: первый набег на 15-й день, первый поход на 38-й, Орда 40 бойцов на 47-й, поход на твердыню на 64-й, Орда 80 на 75-й. Нынешняя партия: пики на 15, 29, 36 и 51-й день и пустота после.</desc>
+  <rect class="s6-gap" x="216" y="30" width="117" height="230"/>
+  <rect class="s6-gap" x="567" y="30" width="303" height="230"/>
+  <rect class="s6-band" x="255" y="30" width="68.3" height="230"/>
+  <rect class="s6-band" x="528.3" y="30" width="68.4" height="230"/>
+  <rect class="s6-band" x="801.7" y="30" width="68.3" height="230"/>
+  <line class="s6-grid" x1="50" y1="145" x2="870" y2="145"/>
+  <line class="s6-grid" x1="50" y1="30" x2="870" y2="30"/>
+  <line class="s6-axis" x1="50" y1="260" x2="870" y2="260"/>
+  <line class="s6-axis" x1="186.7" y1="24" x2="186.7" y2="268"/>
+  <line class="s6-axis" x1="460" y1="24" x2="460" y2="268"/>
+  <text class="dim" x="44" y="264" text-anchor="end">0</text>
+  <text class="dim" x="44" y="149" text-anchor="end">500</text>
+  <text class="dim" x="44" y="34" text-anchor="end">1000</text>
+  <text class="mut" x="118" y="20" text-anchor="middle">Глава I</text>
+  <text class="mut" x="323" y="20" text-anchor="middle">Глава II</text>
+  <text class="mut" x="665" y="20" text-anchor="middle">Глава III → эпилог</text>
+  <text class="dim" x="50" y="282" text-anchor="middle">0</text>
+  <text class="dim" x="186.7" y="282" text-anchor="middle">14</text>
+  <text class="dim" x="323.3" y="282" text-anchor="middle">28</text>
+  <text class="dim" x="460" y="282" text-anchor="middle">42</text>
+  <text class="dim" x="596.7" y="282" text-anchor="middle">56</text>
+  <text class="dim" x="733.3" y="282" text-anchor="middle">70</text>
+  <text class="dim" x="870" y="282" text-anchor="middle">84</text>
+  <text class="mut" x="460" y="306" text-anchor="middle">игровые дни (год 1: 0–27, год 2: 28–55, год 3: 56–83)</text>
+  <polyline class="s6-old" points="50,246.2 147.6,241.6 186.7,232.4 196.4,145 216,225.5 255,237 313.6,237 333.1,172.6 352.6,225.5 401.4,168 421,225.5 489.3,191 547.9,87.5 567.4,214 616.2,227.8 635.7,191 655.2,232.4 733.3,237 870,241.6"/>
+  <polyline class="s6-new" points="50,241.6 79.3,227.8 108.6,232.4 137.9,214 167.1,191 196.4,110.5 216,163.4 235.5,140.4 255,191 294,209.4 323.3,186.4 352.6,149.6 381.9,172.6 421,117.4 450.2,156.5 460,99 508.8,41.5 528.3,168 567.4,200.2 596.7,172.6 635.7,135.8 674.8,71.4 704,140.4 733.3,85.2 782.2,30 811.4,163.4 870,191"/>
+  <circle class="s6-pt" cx="196.4" cy="110.5" r="5"><title>День 15: первый набег, 3–4 орка</title></circle>
+  <circle class="s6-pt" cx="255" cy="191" r="5"><title>День 21: Зимний совет года 1, передышка</title></circle>
+  <circle class="s6-pt" cx="421" cy="117.4" r="5"><title>День 38: первый поход на найденный лагерь</title></circle>
+  <circle class="s6-pt" cx="508.8" cy="41.5" r="5"><title>День 47: Великая Орда года 2, 40 бойцов</title></circle>
+  <circle class="s6-pt" cx="674.8" cy="71.4" r="5"><title>День 64: поход армии на твердыню</title></circle>
+  <circle class="s6-pt" cx="782.2" cy="30" r="5"><title>День 75: Орда года 3, 80 бойцов с машинами</title></circle>
+  <text x="200" y="102">первый набег</text>
+  <text x="413" y="108" text-anchor="end">первый поход</text>
+  <text x="514" y="44">Орда 40</text>
+  <text x="680" y="64">твердыня</text>
+  <text x="790" y="44">Орда 80</text>
+  <text class="mut" x="552" y="80">сейчас: Орда 14–15</text>
+  <text class="mut" x="720" y="256">сейчас: после победы пусто</text>
+</svg>
+<figcaption>Наведите на золотые точки, чтобы увидеть, что происходит. Красная заливка — промежутки, где у нынешней игры между значимыми событиями проходит 14–30 дней (R6 §0 п. 2, R3 1.3). Таблица тех же точек — в разделе «Расписание партии».</figcaption>
+</figure>
+
+<!-- 4. ДЕНЬ ИЗ ЖИЗНИ -->
+<h2>День из жизни</h2>
+<p class="small muted">Время реальное на ×1 при дне 15 минут; в скобках игровое. Все числа [предложение].</p>
+
+<div class="day">
+  <div class="hd"><span class="tag a1">Акт 1</span> Первый час: пролог и вход в главу I</div>
+  <div class="row"><div class="t">0:00 (д.0 00:00)</div><div>Летербокс, титр «Пролог. Костёр». Полоса основания в верхней панели: «Основание: 3 дня. Пока горит костёр основания, вождь рубит впятеро быстрее». Лента из трёх строк: «Сейчас: нарубите 5 дерева», «Сезон: весна, 6 дней», «Глава: пролог, 0 из 5».</div></div>
+  <div class="row"><div class="t">0:01</div><div>Клик по дереву, 8 с, костёр. Строка «Сейчас» меняется на «Дом», малая радость: искры и звук.</div></div>
+  <div class="row"><div class="t">0:06</div><div>Склад и поле. Строка «Сейчас» предлагает малый замысел: «Поле у реки» за +10 очков прихода утром. Игрок берёт его одним кликом.</div></div>
+  <div class="row"><div class="t">3:45 (д.0 06:00)</div><div>Первый житель. Весть у глашатая, без письма и без паузы.</div></div>
+  <div class="row"><div class="t">12:00 (д.0 19:00)</div><div>Первое событие с выбором, малое: «Челобитная Ольма: поставить склад у полей, носить далеко». Принять означает взять малый замысел на 3 дня. Игрок принимает.</div></div>
+  <div class="row"><div class="t">20:00 (д.1)</div><div>Трое жителей. Сезонный замысел на выбор из трёх: «Три ремесла работают», «Хлеба на зиму 200», «Частокол у склада». Игрок берёт «Три ремесла».</div></div>
+  <div class="row"><div class="t">33:00 (д.2 05:00)</div><div>Письмо: «Костёр основания догорает. Поставь лесоруба и каменщика, иначе вождю придётся рубить одному». Кнопка «Поставить» открывает «хочу» на нужной строке. Правило больше не меняется молча (R1 П11).</div></div>
+  <div class="row"><div class="t">40:00 (д.2 16:00)</div><div>Ратуша I, деревня. Сцена «Новая эпоха» уровня 3. Веха пролога закрыта, слава +20 (уровень 2 без сундука).</div></div>
+  <div class="row"><div class="t">45:00 (д.3 00:00)</div><div>Конец основания. Титр «Глава I. Костёр и кров» поверх вида деревни, три вехи главы на экране: «12 жителей», «Три ремесла», «Жатва». Строка «Глава: 0 из 4».</div></div>
+  <div class="row"><div class="t">52:00 (д.3 11:00)</div><div>Событие «Беглецы из Брэнхолла»: пятеро у ворот. Игрок выбирает «Взять кузнеца», хватает и еды, и мест. В карточке нового жителя: «беглец из Брэнхолла».</div></div>
+  <div class="row"><div class="t">58:00</div><div>Малый замысел «Склад у полей» закрыт: Ольм «доволен», достаток +15. Достаток в панели: 110 из 300 до ратуши II, рядом разложение по слагаемым.</div></div>
+  <div class="row"><div class="t">1:00</div><div>Игрок нажимает <span class="kbd">\</span> «Ждать до вести»: время идёт ×8 и само останавливается через 50 секунд, когда утром приходят двое.</div></div>
+</div>
+
+<div class="day">
+  <div class="hd"><span class="tag a2">Акт 2</span> Первая осень: набег, решение, зима</div>
+  <div class="row"><div class="t">д.12 10:00</div><div>Событие «Охотник видел костры»: «На Бурых холмах третий день дым». На миникарте сектор 60° в сторону холмов. Варианты: «Послать охотника посмотреть» (житель на 12 ч), «Удвоить дозор» (дозорный предупредит на 6 ч раньше), «Пусть горят».</div></div>
+  <div class="row"><div class="t">д.14 00:00</div><div>Смена сезона: плашка «Осень: урожай ×1,5, ярмарка через 2 дня, орки злее». Летербокс и титр «Глава II. Дым на горизонте». Вехи главы на экране.</div></div>
+  <div class="row"><div class="t">д.14 21:00</div><div>Письмо дозорного: 4 орка с северо-востока, повадка «прямо». Автопауза, расстановка, бой. Режим боя как сейчас или как в S4.</div></div>
+  <div class="row"><div class="t">д.15 01:00</div><div>Итог боя. Двое орков ушли раненые. Кнопки «Ответный поход» больше нет: вместо неё «Послать следопыта» и «Понял». Лагерь в тумане не раскрывается.</div></div>
+  <div class="row"><div class="t">д.15 06:00</div><div>Событие «Свежий след»: «Трое уходили к холмам, один хромал». Игрок шлёт двух охотников на день, на карте сужается сектор поиска.</div></div>
+  <div class="row"><div class="t">д.16 00:00</div><div>Ярмарка у Старого брода. Игрок выбирает «Торговцев»: кошелёк втрое больше, покупает 40 камня на частокол и «Ключи старой мельницы» (реликвия, хлеб +20 %) за 300 золота. Золото наконец уходит.</div></div>
+  <div class="row"><div class="t">д.17 14:00</div><div>Нить «Где Тобин?», письмо 1: сын мельничихи не вернулся с Сухого лога. Игрок отправляет следопыта, нить встаёт в строку «Сезон».</div></div>
+  <div class="row"><div class="t">д.18 20:00</div><div>Посол Клыкастых Урза: «Заплати, и десять дней мы не придём». Цены видны: 150 золота и 10 мечей. Игрок выбирает «Выгнать». Посол уходит по тропе, тропа отмечена: ещё одна улика.</div></div>
+  <div class="row"><div class="t">д.19 09:00</div><div>Нить, письмо 2: пряжка Тобина на привале, следы трёх орков к Бурым холмам. Сектор поиска сужается до круга 40 клеток.</div></div>
+  <div class="row"><div class="t">д.20 18:00</div><div>Праздник «Жатва»: 80 золота и по еде на жителя. Жители сходятся к ратуше, конфетти и костры, открытка в альбом. Веха главы I «Жатва» закрыта задним числом.</div></div>
+  <div class="row"><div class="t">д.21 00:00</div><div>Зимний совет, пауза. Год в трёх строках, один павший (Брен-лучник), выбор указа года «Год камня» и годового замысла «Каменная стена до Орды».</div></div>
+  <div class="row"><div class="t">д.24 12:00</div><div>Снег держит следы. Следопыт находит лагерь у Бурых холмов, сцена «Логово найдено», веха «Найти, откуда пришли». Нить, письмо 3: Тобина держат там, Гхаш просит 80 золота и 2 меча.</div></div>
+</div>
+
+<div class="day">
+  <div class="hd"><span class="tag a3">Акт 3</span> Вторая осень: Великая Орда и выбор финала</div>
+  <div class="row"><div class="t">д.42 00:00</div><div>Первый день осени года 2. Письмо «Гхаш Однорукий созывает Великую Орду. Через 5 дней». Летербокс: «Глава III. Знамёна над долиной». На карте мира у трёх лагерей разгораются костры сбора.</div></div>
+  <div class="row"><div class="t">д.42 08:00</div><div>Лента: «Сейчас: ров у восточных ворот», «Сезон: отбить Орду, 5 дней», «Глава: 0 из 4». Полоса готовности Орды в верхней панели.</div></div>
+  <div class="row"><div class="t">д.43 06:00</div><div>Событие «Наёмный капитан» на ярмарке: Ирвен и 24 копейщика на одну битву за 500 золота. Игрок платит: казна в 2 тысячи наконец работает.</div></div>
+  <div class="row"><div class="t">д.44 16:00</div><div>Событие «Хутор людей горит»: Верескова просит 8 воинов на 2 дня. Игрок отказывает, люди −5. Строка летописи: «отказал соседям накануне Орды».</div></div>
+  <div class="row"><div class="t">д.46 20:00</div><div>Знамение: хвостатая звезда. Выбор «Пир перед бурей»: мораль войска +15 на бой, −80 золота.</div></div>
+  <div class="row"><div class="t">д.47 04:00</div><div>Сцена «Рог». Орда: 40 бойцов, 2 тарана, мантелет, вождь Гхаш с личной стражей. Дозор указывает три фронта. Бой полками по S4.</div></div>
+  <div class="row"><div class="t">д.47 07:30</div><div>Восточные ворота пали. Автопауза, резерв Ирвена в пролом. Гхаш ранен и уходит; сцена «Орда разбита».</div></div>
+  <div class="row"><div class="t">д.47 09:00</div><div>Итог: павших 9, из них двое с прозвищами. Их имена высечены на Камне памяти у костра. Открытка «Год 2, осень. Орда Гхаша разбилась о Восточные ворота».</div></div>
+  <div class="row"><div class="t">д.48 12:00</div><div>Событие «Гхаш мёртв»: умер от раны, у Клыков смута. Выбор «Ударить сейчас» ставит замысел сезона «Поход на Бурые холмы, пока гарнизон −25 %», но зима через день.</div></div>
+  <div class="row"><div class="t">д.49 00:00</div><div>Зимний совет года 2 с четвёртой карточкой «Как закончить войну?»: «Покорить», «Мир под рукой», «Корона». Игрок выбирает «Покорить». Указ года — «Год обоза».</div></div>
+  <div class="row"><div class="t">д.63–66</div><div>Лето года 3: поход армии в 120 бойцов с обозом на твердыню Клыков, нить «Тобин» закрывается спасением: реликвия «Пряжка Тобина», следопыты +20 % к скорости.</div></div>
+  <div class="row"><div class="t">д.66 + 3 дня</div><div>Победа, страница летописи главы III. Через 3 дня: «С севера идут…». Кнопка «Продолжить» открывает эпилог «Пепел и новь».</div></div>
+</div>
+
+<!-- 5. МОКАПЫ -->
+<h2>Мокапы экранов</h2>
+
+<div class="mock">
+  <div class="cap"><span>Город · верхняя панель, лента трёх горизонтов, весть с выбором</span><span>мокап</span></div>
+  <div class="scene s6-hud">
+    <div class="top">
+      <span class="s6-chip">Год 1</span>
+      <span class="s6-chip au">Осень · день 3 из 7 — урожай ×1,5, орки злее</span>
+      <span class="s6-chip gold">Глава II · Дым на горизонте · 1 из 6</span>
+      <span class="s6-chip">Достаток 240 / 300</span>
+      <span class="s6-chip">Слава: Староста</span>
+      <span style="flex:1"></span>
+      <span class="s6-chip">⏸ ×1 ×2 ×4 ×8</span>
+      <span class="s6-chip btn">Ждать до вести \</span>
+    </div>
+    <div class="s6-town"></div>
+    <div class="glass s6-goals">
+      <div class="g"><div class="k">Сейчас</div><div>Частокол у склада: 12 из 20 клеток</div></div>
+      <div class="g"><div class="k">Сезон</div><div>«Где Тобин?»: следопыт в пути, 9 ч · осень кончится через 4 дня</div></div>
+      <div class="g"><div class="k">Глава</div><div>Найти, откуда пришли · сектор сужен до 40 клеток</div></div>
+    </div>
+    <div class="glass s6-pending"><b>Весть ждёт ответа</b> <span class="kbd">N</span><br>Посол Клыкастых у ворот.<br><span class="muted small">Без ответа через 24 ч: «Выгнать»</span></div>
+    <div class="glass s6-herald">Ярмарка у Старого брода до вечера · у Хельги прозвище «Стрелица»</div>
+  </div>
+</div>
+<p class="small muted">Три строки ленты (<a href="ideas.html#PAC-06">PAC-06</a>) заменяют «Сейчас / Дальше» и «дорогу вех» во «Вожде». Весть с выбором висит одна; остальные новости идут глашатаем без пауз.</p>
+
+<div class="mock">
+  <div class="cap"><span>Письмо с выбором · стиль «Пергамент»</span><span>мокап</span></div>
+  <div class="scene" style="background:linear-gradient(180deg,#1b2238,#121a2e)">
+    <div class="s6-letter">
+      <h4>Посол Клыкастых</h4>
+      <div class="from">Год 1, осень, день 5 · у северных ворот · говорит Урза за вождя Гхаша Однорукого</div>
+      <div class="body">«Ты убил четверых наших у своего частокола. Гхаш не забывает. Но Гхаш любит железо больше, чем месть. Дай мечей и золота — и десять дней мы не придём».</div>
+      <div class="s6-opt"><div class="n">1</div><div><b>Откупиться</b><div class="r">10 дней без набегов от Клыков. Лагерь крепнет: золото идёт в его рост.</div></div><div class="c">−150 зол. · −10 мечей</div></div>
+      <div class="s6-opt"><div class="n">2</div><div><b>Обменять пленных</b><div class="r">Отношение +15. Урза проговорится: вилка гарнизона лагеря в разведке.</div></div><div class="c">−2 пленных</div></div>
+      <div class="s6-opt"><div class="n">3</div><div><b>Выгнать</b><div class="r">Злость Клыков +20 %. Посол уходит своей тропой: на карте отметка направления.</div></div><div class="c">бесплатно</div></div>
+      <div class="ft"><span>Без ответа через 24 ч: «Выгнать»</span><span>Откуп в этой главе: 0 из 2</span><span>1 / 2 / 3 — выбрать · Esc — отложить</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="mock">
+  <div class="cap"><span>Зимний совет · первый день зимы года 2</span><span>мокап</span></div>
+  <div class="scene night">
+    <div class="s6-council">
+      <div class="col">
+        <h5>Год 2 в летописи</h5>
+        <div>Весна: <b>ратуша II, мы город</b>.</div>
+        <div>Лето: <b>сожгли лагерь у Бурых холмов</b>.</div>
+        <div>Осень: <b>Орда Гхаша разбилась о Восточные ворота</b>.</div>
+        <hr style="margin:8px 0">
+        <div class="muted">Жителей 38 → 74 · достаток 610 · слава: Владетель</div>
+        <div class="muted">Набегов 4, отбито 4 · павших 11</div>
+        <div style="margin-top:6px">Камень памяти: <b>Хельга Стрелица</b>, <b>Брен Камнерез</b> и ещё 9</div>
+        <div class="muted" style="margin-top:6px">Угрозы: Клыки в смуте; «Пасть» стала твердыней</div>
+      </div>
+      <div class="col">
+        <h5>Указ года (один)</h5>
+        <div class="s6-card"><b>Год плуга</b><span>урожай +20 %</span></div>
+        <div class="s6-card on"><b>Год обоза</b><span>припасы похода +50 %, обоз −25 % цены</span></div>
+        <div class="s6-card"><b>Год стен</b><span>каменные стены −25 % цены, ремонт ×2</span></div>
+        <h5 style="margin-top:10px">Замысел года</h5>
+        <div class="s6-card on"><b>Войско в три полка</b><span>слава 60, реликвия</span></div>
+        <div class="s6-card"><b>Ярмарочная площадь</b><span>слава 60, ярмарка ×1,5</span></div>
+      </div>
+      <div class="col">
+        <h5>Как закончить войну?</h5>
+        <div class="s6-card on"><b>Покорить</b><span>взять твердыню вождя Клыков. Нужно войско и обоз.</span></div>
+        <div class="s6-card"><b>Мир под рукой</b><span>усмирить или подчинить все лагеря, союз с людьми.</span></div>
+        <div class="s6-card"><b>Корона</b><span>крепость, Великая постройка и выстоять Орду года 3.</span></div>
+        <div class="muted small">Путь можно сменить до его первой вехи.</div>
+        <div style="margin-top:10px"><span class="s6-chip btn">Принять решения совета</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mock">
+  <div class="cap"><span>Сцена-титул главы · 3 секунды, пропуск любой клавишей</span><span>мокап</span></div>
+  <div class="scene s6-lb">
+    <div class="bar"></div>
+    <div class="mid">
+      <div class="ch">Глава II</div>
+      <div class="nm">Дым на горизонте</div>
+      <div class="sub">«Год 1, осень. Над Бурыми холмами третий день стоит дым. Охотники говорят: орки точат железо».</div>
+      <span class="s6-chip">Отбить первый набег</span> <span class="s6-chip">Найти, откуда пришли</span> <span class="s6-chip">Пережить зиму</span> <span class="s6-chip">Город</span> <span class="s6-chip">Ответить</span> <span class="s6-chip">Каменная стена</span>
+    </div>
+    <div class="bar"></div>
+  </div>
+</div>
+
+<!-- РАСПИСАНИЕ ПАРТИИ -->
+<h2>Расписание партии</h2>
+<p>Ниже полная партия по сезонам на три игровых года (дни 0–83) и длинная партия до 8-го года. Опорные факты из кода: первый набег не раньше 14-го дня (<code>raids.json:39</code>), это первый день осени года 1; зимой набегов нет (<code>RaidDecision.cs:53</code>); Орда объявляется не раньше 45-го дня (<code>chief.json:86</code>), то есть на 3-й день осени года 2, а с предупреждением в 5 дней приходит на 50–53-й день, уже зимой. <code>HordeRules</code> сезон не проверяет, поэтому сейчас Орда — единственный бой зимой. S6 переносит объявление на первый день осени, и Орда приходит на 5-й день осени.</p>
+
+<div class="scroll"><table>
+  <thead><tr><th>Год · сезон (дни)</th><th>Что происходит</th><th>Что делает игрок</th><th>События колоды</th><th>Набеги</th><th>Цель: замысел / веха</th></tr></thead>
+  <tbody>
+    <tr><td><b>1 · весна</b> (0–6)</td><td>Пролог 3 дня основания; деревня на 3–5-й день; титр главы I</td><td>костёр, дом, склад, поле, лесорубы; первые мастерские</td><td>челобитные (малые), беглецы с 4-го дня, находки в руинах</td><td>нет (льгота)</td><td>пролог · Деревня</td></tr>
+    <tr><td><b>1 · лето</b> (7–13)</td><td>рост до 12–16 жителей; герой у руин и мест силы; на 12-й день слух о кострах (за 48 ч)</td><td>цепочка хлеба, лесопилка, частокол у склада; разведка окрестностей</td><td>беглецы, купцы, «Охотник видел костры» (сектор)</td><td>нет</td><td>12 жителей · «Три ремесла»</td></tr>
+    <tr><td><b>1 · осень</b> (14–20)</td><td>титр главы II; урожай ×1,5; ярмарка на 16-й; Жатва на 20-й</td><td>отбивает первый набег; шлёт охотников и следопыта; тратит золото на ярмарке</td><td>«Свежий след», посол, нить «Тобин» 1–2, недород</td><td>1 (3–4 орка), иногда 2</td><td>Отбить набег · Жатва</td></tr>
+    <tr><td><b>1 · зима</b> (21–27)</td><td>Зимний совет на 21-й; Долгая ночь на 24-й; следы на снегу держатся втрое дольше</td><td>выбирает указ и замысел года; ведёт поиск; тренирует (×2)</td><td>«Дезертир», нить «Тобин» 3, хворь (редко)</td><td>нет</td><td>Пережить зиму · Найти, откуда пришли</td></tr>
+    <tr><td><b>2 · весна</b> (28–34)</td><td>Сев на 28-й; стройка +25 %; набеги возвращаются</td><td>ратуша II по достатку; каменная стена; первый полк</td><td>беглецы, челобитные «стена у моего дома», союз людей (если ≥ 30)</td><td>1 (≈ 6–7 бойцов, волки; машин нет)</td><td>Город · Каменная стена</td></tr>
+    <tr><td><b>2 · лето</b> (35–41)</td><td>сезон походов: путь ×1,15, фураж +50 %</td><td>первый поход на найденный лагерь, или усмирение, или откуп</td><td>«Купцы просят охраны», «Вождь умер», нить «Тобин» 4</td><td>1 + месть ×1,5 через 3–7 дней, если лагерь сожжён</td><td>Ответить · войско в 1 полк</td></tr>
+    <tr><td><b>2 · осень</b> (42–48)</td><td>объявление Орды на 42-й, титр главы III; ярмарка на 44-й; <b>Орда на 47-й (40 бойцов, тараны, мантелет)</b>; Жатва на 48-й</td><td>готовит стены и резерв; нанимает наёмников; держит осаду</td><td>знамение, наёмный капитан, хутор людей горит</td><td>только Орда</td><td>Отбить Орду</td></tr>
+    <tr><td><b>2 · зима</b> (49–55)</td><td>Зимний совет с выбором финала; Камень памяти; лечение</td><td>выбирает путь финала, указ «Год обоза» или «Год стен»</td><td>хворь после осады, смута у орков, «Свадьба» (наследник)</td><td>нет</td><td>Выбрать финал · два полка</td></tr>
+    <tr><td><b>3 · весна</b> (56–62)</td><td>Сев; крепость; Великая постройка (путь «Корона»)</td><td>собирает войско до 120, обоз, машины</td><td>посол людей «союз», беглецы, челобитные о сыновьях в войске</td><td>1–2 из твердынь (до 330 очков)</td><td>крепость / обоз на 3 дня</td></tr>
+    <tr><td><b>3 · лето</b> (63–69)</td><td>большой поход</td><td>ведёт армию на твердыню или по лагерям</td><td>перебежчик, засада на обоз, нить «Колокол из бронзы»</td><td>месть</td><td>Финал «Покорить» (≈ 64–68-й)</td></tr>
+    <tr><td><b>3 · осень</b> (70–76)</td><td>Орда года 3 на 75-й: 80 бойцов с катапультами; ярмарка</td><td>держит осаду; для «Короны» это финальная битва</td><td>знамение, наёмники</td><td>только Орда</td><td>Финал «Корона» / «Мир» (≈ 70–76-й)</td></tr>
+    <tr><td><b>3 · зима</b> (77–83)</td><td>через 3 дня после победы — «С севера идут…»; совет года 3</td><td>решает: эпилог или «Передать летопись»</td><td>наследник, родовая книга</td><td>нет</td><td>Эпилог (по желанию)</td></tr>
+  </tbody>
+</table></div>
+
+<h3>Длинная партия: годы 4–8 (эпилог и «Вольная земля»)</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Год</th><th>Угроза</th><th>Что нового</th><th>Чем занят игрок</th></tr></thead>
+  <tbody>
+    <tr><td>4 (84–111)</td><td>Клан Пепла занимает свободную площадку у края карты и растёт с уровня 2; Орда года 4 — 120 бойцов</td><td>площадки на 2048 уже сгенерированы (до 12 на расу), в игру сейчас попадают 3 (R3 1.6)</td><td>разведка нового клана с нуля, оборона второго фронта</td></tr>
+    <tr><td>5 (112–139)</td><td>Орда 160; если люди ≤ −50, королевство людей объявляет поход (S5, D §7.4)</td><td>Великая постройка, этапы 2–3; наследник принимает дело, если вождь пал</td><td>войско в 5 полков; стройка по сезонам; защита лесов постройки</td></tr>
+    <tr><td>6 (140–167)</td><td>«Чёрная цитадель» Клана Пепла (<a href="ideas.html#A3-37">A3-37</a>); Орда 200</td><td>требюше и осадная башня (S4)</td><td>второй большой поход</td></tr>
+    <tr><td>7–8 (168–223)</td><td>Орда упирается в потолок 240 и эпоху игрока</td><td>родовая книга; испытания открыты</td><td>«Передать летопись»: страница книги рода, конец партии по своей воле</td></tr>
+  </tbody>
+</table></div>
+<div class="callout warn"><b>Честно о длине</b>Три года на ×1 при дне 15 минут — это 21 час. С кнопкой «Ждать до вести» и ×2–×4 в тихие часы реально 12–15 часов. Сейчас победа приходит на 54–65-й день (R3 1.6), то есть 13,5–16 ч на ×1, а в S6 финал сдвигается на 64–76-й. Партия становится на 2–3 часа длиннее, зато без пустых недель. Если владельцу это много, есть «Короткая летопись» на 2 года: Орда года 2 становится финалом, финал выбирают в начале осени года 2. Второй рычаг — день в 10 минут (<a href="ideas.html#PAC-29">PAC-29</a>), но он трогает все константы в тиках, поэтому стоит в поздней волне и только после стенда.</div>
+
+<h3>Метроном: 5 минут, 30 минут, 3 часа</h3>
+<p>Ритм становится нормой, которую проверяют боты (<a href="ideas.html#PAC-30">PAC-30</a>). При дне 15 минут 5 минут — это 8 игровых часов, 30 минут — 2 игровых дня, 3 часа — 12 игровых дней.</p>
+<table>
+  <thead><tr><th>Горизонт</th><th>Чем заполнен</th><th>Источник в Core</th><th>Норма [предложение]</th></tr></thead>
+  <tbody>
+    <tr><td><b>5 минут</b></td><td>пришёл житель, достроено здание, малый замысел, челобитная, находка, прозвище</td><td><code>ResidentEvent</code>, <code>EconomyEvent</code>, стройка, новые события <code>Stories</code></td><td>не дольше 8 игровых часов без малой радости</td></tr>
+    <tr><td><b>30 минут</b></td><td>событие с выбором, слух или набег, смена сезона, ярмарка, праздник, письмо нити</td><td>дирижёр <code>Stories</code>, календарь, <code>FactionEvent</code></td><td>не дольше 2 игровых дней без значимой вести (сейчас 14–30 и 24–52 дня)</td></tr>
+    <tr><td><b>3 часа</b></td><td>веха главы, сезонный замысел, Зимний совет</td><td>новый <code>ChapterRules</code>, <code>PartyRules</code></td><td>не дольше 12 игровых дней между вехами главы</td></tr>
+  </tbody>
+</table>
+
+<!-- КАРКАС СОБЫТИЙ -->
+<h2>Каркас событий с выбором</h2>
+<p>Событие — это письмо с 2–3 вариантами, цена каждого видна заранее, а последствия выражены через системы, которые уже есть: казну, склад, жителей, отношения, туман, разведку, злость лагерей. Новой валюты нет. Решает новый дирижёр <code>EventDirector</code> раз в игровой час на новом потоке случайности <code>RngStreamId.Stories = 8</code>: поток <code>Events</code> (4) занят приходом жителей, а номера можно только дописывать (<code>src/Core/Determinism/RngStreamId.cs:4–6</code>, последний сейчас <code>Raid = 7</code>).</p>
+
+<h3>Схема данных: <code>data/events/events.json</code> (новый)</h3>
+<pre class="s6-json">{
+  "id": "envoy_fangs_ransom",          // уникальный id; в сохранении хранится индекс
+  "pool": "pressure",                   // pressure | relief | story | petition | thread
+  "chapters": [2],                      // в каких главах доступно
+  "seasons": ["autumn", "spring", "summer"],
+  "when": [                             // закрытый набор условий, все через И
+    { "kind": "raid_repelled_within_days", "value": 4 },
+    { "kind": "relation_at_most", "side": "evil", "value": -50 },
+    { "kind": "flag_not", "id": "fangs_ransom_paid" }
+  ],
+  "weight": 30,                         // вес в своём пуле
+  "cooldownDays": 8,                    // до повтора этого события
+  "maxPerChapter": 2,
+  "speaker": "orc_envoy",               // постоянный персонаж (имя из data/names)
+  "place": "gate_north",                // куда ведёт «Показать»
+  "expiresHours": 24,                   // через сколько выбирается default
+  "default": "drive_off",
+  "text": "event.envoy_fangs_ransom",   // ключ строки; варианты: .opt.<id>, .res.<id>
+  "options": [
+    { "id": "pay",
+      "cost":    [ { "item": "gold", "count": 150 }, { "item": "sword", "count": 10 } ],
+      "effects": [ { "kind": "raid_truce_days", "faction": "speaker", "value": 10 },
+                   { "kind": "camp_might", "value": 150 },
+                   { "kind": "flag_set", "id": "fangs_ransom_paid", "days": 20 } ],
+      "chronicle": "chronicle.ransom_paid" },
+    { "id": "swap_captives", "needs": [ { "kind": "captives_at_least", "value": 1 } ],
+      "effects": [ { "kind": "captives_release_all" }, { "kind": "relation", "value": 15 },
+                   { "kind": "intel_garrison", "target": "speaker_camp" } ] },
+    { "id": "drive_off",
+      "effects": [ { "kind": "anger_permille", "value": 200, "days": 10 },
+                   { "kind": "trail_hint", "target": "speaker_camp", "sectorDeg": 45, "lengthTiles": 60 } ] }
+  ]
+}</pre>
+<table>
+  <thead><tr><th>Часть</th><th>Закрытый набор [предложение]</th><th>Опирается на</th></tr></thead>
+  <tbody>
+    <tr><td>Условия <code>when</code>, <code>needs</code></td><td>глава, сезон, день не раньше, эпоха, жителей от/до, запас предмета, золото, отношение, флаг есть/нет, шаг нити, недавний набег, напряжение от/до, есть здание, стадия Орды, лагерь найден, пленные, специалист</td><td><code>Calendar</code>, <code>Construction.EraFor</code>, склад, <code>RelationRules</code>, <code>HordeRules.Stage</code>, <code>LastRaid</code>, <code>IsKnownCamp</code></td></tr>
+    <tr><td>Эффекты <code>effects</code></td><td>золото и предметы; жители +N (в обход утреннего броска, не выше предела эпохи); специалист; отношение; злость лагеря ‰ на N дней; перемирие на N дней; временный модификатор (приход, стройка, урожай, работа, тренировка, мораль на бой); флаг; шаг нити; подсказка следа (сектор); раскрыть круг тумана; разведка гарнизона; слава; реликвия; малый замысел; отложенное событие через N часов; хворь у N жителей</td><td><code>Treasury</code>, склад, <code>Arrivals</code>, <code>SettlementSpecialists</code>, <code>RaidDecision</code>, <code>Fog.Explore</code>, <code>Intel</code>, <code>ChiefRules</code>, виды эффектов указов (<code>arrival_points</code>, <code>build_permille</code>, <code>train_cycles</code>)</td></tr>
+    <tr><td>Пулы</td><td><code>pressure</code> (угрозы), <code>relief</code> (передышки), <code>story</code> (нейтральные), <code>petition</code> (малые просьбы), <code>thread</code> (шаги нитей, только по флагу)</td><td>дирижёр выбирает пул по напряжению</td></tr>
+  </tbody>
+</table>
+
+<h3>Дирижёр ритма</h3>
+<ul>
+  <li><b>Напряжение 0–1000</b> [предложение]: набег +300, Орда +500, павший житель +60, день голода +100, поражение +400; спадает на 60 в день. Хранится в блоке <code>stories</code>.</li>
+  <li><b>Выбор пула:</b> напряжение выше 600 — только <code>relief</code> (ярмарка, беглецы-мастера, богатый караван); ниже 200 и больше 2 дней без значимой вести — <code>pressure</code>; иначе <code>story</code> или <code>petition</code>. Это и есть «дирижёр» <a href="ideas.html#WLD-31">WLD-31</a>.</li>
+  <li><b>Бюджет:</b> не больше одного письма с выбором в игровые сутки; одна ожидающая весть за раз; не ближе 12 часов к объявленному набегу и не во время режима боя; хотя бы одно событие в каждом сезоне; петиции не чаще раза в 8 игровых часов.</li>
+  <li><b>Тянет случайность только дирижёр</b>, раз в час: «будет ли событие» и «какое по весу». Выбор игрока — команда <code>EventChooseCommand</code>, вариант по умолчанию по сроку случайности не тратит. Значит, реплей с теми же командами даёт тот же мир.</li>
+  <li><b>Календарь не играет в кости:</b> ярмарка, праздники, совет, Орда, титры глав — фиксированные события по дате и состоянию.</li>
+</ul>
+
+<h3>Двенадцать событий</h3>
+<div class="grid2">
+  <div class="s6-ev"><h4>1. Беглецы из Брэнхолла</h4><div class="meta">Главы I–II · кроме зимы · пул relief · после флага «люди потеряли хутор» вес ×3</div>
+    <div class="q">«У ворот пятеро с узлами. Говорят, деревню за рекой сожгли, а старосту увели. Просят крова».</div>
+    <ul><li><b>Принять всех</b>: −20 еды; +3–5 жителей сразу; флаг для нити «Староста Брэнхолла».</li><li><b>Взять кузнеца</b>: +1 специалист; люди +3.</li><li><b>Накормить и отпустить</b>: −20 хлеба; люди +5.</li><li><b>Прогнать</b>: строка летописи.</li></ul>
+    <div class="act">Акт 1: рывок роста вместо ожидания утра. Акт 2: знак, что за туманом идёт война.</div></div>
+  <div class="s6-ev"><h4>2. Посол Клыкастых</h4><div class="meta">Глава II · до 4 дней после отбитого набега · отношение ≤ −50 · не больше 2 за главу</div>
+    <div class="q">«Гхаш любит железо больше, чем месть. Дай мечей и золота, и десять дней мы не придём».</div>
+    <ul><li><b>Откупиться</b>: −150 золота, −10 мечей; перемирие 10 дней; лагерь +150 к росту.</li><li><b>Обменять пленных</b>: отношение +15; вилка гарнизона в разведке.</li><li><b>Выгнать</b>: злость +20 % на 10 дней; тропа посла видна на карте.</li></ul>
+    <div class="act">Акт 2→3: откуп покупает время на стену, но к Орде лагерь сильнее.</div></div>
+  <div class="s6-ev"><h4>3. Хворь в слободе</h4><div class="meta">Главы II–III · больше 3 жителей на дом или после осады · пул pressure</div>
+    <div class="q">«Кашляют уже четверо. Лекарь бы помог, да лекаря нет».</div>
+    <ul><li><b>Позвать лекаря с каравана</b>: −120 золота; срок вдвое короче; лекарь остаётся.</li><li><b>Закрыть ворота на 3 дня</b>: приход 0, караван уходит, хворь не растёт.</li><li><b>Работать как есть</b>: 3–6 жителей работают ×0,5 три дня.</li></ul>
+    <div class="act">Никто не умирает. Цена тесного города и долгой осады.</div></div>
+  <div class="s6-ev"><h4>4. Гхаш мёртв</h4><div class="meta">Главы II–III · вождь лагеря погиб в бою или срок 10–15 дней (решение в потоке <code>Factions</code>, письмо в <code>Stories</code>)</div>
+    <div class="q">«Охотники принесли весть: Гхаш Однорукий умер от раны. У Клыков делят власть».</div>
+    <ul><li><b>Дары новому вождю</b>: −100 золота; злость лагеря −50 %, отношение +20, окно мира.</li><li><b>Послать следопыта смотреть</b>: лагерь раскрыт в тумане, свежая разведка.</li><li><b>Ударить сейчас</b>: 5 дней гарнизон −25 %, замысел «Поход, пока смута».</li></ul>
+    <div class="act">Мост из обороны акта 2 в поход акта 3 (<a href="ideas.html#PAC-12">PAC-12</a>).</div></div>
+  <div class="s6-ev"><h4>5. Ярмарка у Старого брода</h4><div class="meta">Каждая осень, 2-й день · с ратушей I · календарь, выбор в письме</div>
+    <div class="q">«Купцы ставят шатры. Кого позвать на главную площадь?»</div>
+    <ul><li><b>Торговцев</b>: кошелёк ×3, цены −20 %, одна реликвия на продажу.</li><li><b>Наёмного капитана</b>: в главе II 8 стражей на 10 дней; в главе III полк 24 на одну битву или поход (400–800).</li><li><b>Состязания</b>: слава +15, приход +20 очков 2 дня.</li></ul>
+    <div class="act">Сток золота (R3 П10) и повод копить весь год (<a href="ideas.html#PAC-10">PAC-10</a>).</div></div>
+  <div class="s6-ev"><h4>6. Свежий след</h4><div class="meta">Глава II · 0–12 ч после набега, из которого ушли беглецы · пул story</div>
+    <div class="q">«Трое уходили к холмам, один хромал. Кровь на траве видна далеко».</div>
+    <ul><li><b>Охотников по следу</b>: 2 жителя на день; сектор поиска 60° на 40 клеток.</li><li><b>Засека на тропе</b>: −20 дерева; набег с этой стороны предупреждается на 6 ч раньше.</li><li><b>Не трогать</b>.</li></ul>
+    <div class="act">Улика для расследования S2; зимой работает лучше (<a href="ideas.html#A2-35">A2-35</a>).</div></div>
+  <div class="s6-ev"><h4>7. Недород</h4><div class="meta">Осень · поля без мельницы и пекарни, хлеба меньше чем на 10 дней</div>
+    <div class="q">«Колос пустой. До весны хлеба не хватит».</div>
+    <ul><li><b>Купить хлеб у каравана</b>: цена ×1,5.</li><li><b>Пайки</b>: еда −25 %, работа −10 % на 7 дней.</li><li><b>Посеять озимые</b>: −10 зерна; весной урожай +30 %.</li></ul>
+    <div class="act">Даёт смысл мельнице и Жатве; уход от голода, а не наказание (<a href="ideas.html#PAC-11">PAC-11</a>).</div></div>
+  <div class="s6-ev"><h4>8. Челобитная Ольма</h4><div class="meta">Глава I · пул petition · 25 видов просьб, срок 3 дня</div>
+    <div class="q">«Носить снопы до склада далеко, спина не казённая. Поставь склад у полей».</div>
+    <ul><li><b>Обещать</b>: малый замысел на 3 дня; выполнено — «доволен» (+5 % к работе на 5 дней), достаток +15, шанс прозвища.</li><li><b>Отказать</b>: ничего страшного.</li></ul>
+    <div class="act">Пятиминутная цель с лицом; ведёт к планировке, а не к стене (<a href="ideas.html#PAC-36">PAC-36</a>).</div></div>
+  <div class="s6-ev"><h4>9. Дезертир</h4><div class="meta">Глава II · есть пленный орк · не чаще раза за главу</div>
+    <div class="q">«Пленный Корг на ломаном: „Отпусти — покажу тропу к Клыкам"».</div>
+    <ul><li><b>Отпустить с проводником</b>: лагерь-источник раскрыт сразу, веха «Найти» закрыта.</li><li><b>В колодки</b>: круг 40 клеток вокруг лагеря; пленный остаётся до обмена.</li><li><b>Вернуть оркам</b>: отношение +15, флаг для посла.</li></ul>
+    <div class="act">Пленный перестаёт быть только монетой отношений (R2 P11).</div></div>
+  <div class="s6-ev"><h4>10. Хутор людей горит</h4><div class="meta">Главы II–III · орки напали на поселение людей · отношение с людьми ≥ 10</div>
+    <div class="q">«Гонец из Вересковой: орки жгут наши хутора. Пришли воинов или хлеба».</div>
+    <ul><li><b>Послать отряд на 2 дня</b>: город слабее; люди +15, слава +10.</li><li><b>Послать 40 хлеба</b>: люди +8.</li><li><b>Отказать</b>: люди −5; через 2 дня к воротам придут беглецы (событие 1).</li></ul>
+    <div class="act">Мир живёт без игрока (S5); союз людей нужен финалу «Мир под рукой».</div></div>
+  <div class="s6-ev"><h4>11. Наёмный капитан</h4><div class="meta">Глава III · за 2–5 дней до Орды или похода · пул relief</div>
+    <div class="q">«Ирвен Седой: двадцать четыре копья, одна битва, пятьсот монет вперёд. Торговаться не буду».</div>
+    <ul><li><b>Нанять</b>: −500 золота; полк на один бой или поход.</li><li><b>Нанять на сезон</b>: −900 золота; полк до зимы.</li><li><b>Отказать</b>.</li></ul>
+    <div class="act">Казна в тысячи становится армией акта 3 (<a href="ideas.html#PAC-27">PAC-27</a>).</div></div>
+  <div class="s6-ev"><h4>12. Знамение перед Ордой</h4><div class="meta">Глава III · за 1–3 дня до прихода Орды · один раз за Орду</div>
+    <div class="q">«Над холмами хвостатая звезда. Старики говорят — к большой крови».</div>
+    <ul><li><b>Пир перед бурей</b>: −80 золота, по еде на жителя; мораль войска +15 на бой.</li><li><b>Ночные работы на стене</b>: ремонт ×2 и стройка стен ×1,5 на 2 дня, потом работа ×0,8 на день.</li><li><b>Увести стариков и детей в лес</b>: при прорыве жители не гибнут, работа −30 % на 3 дня.</li></ul>
+    <div class="act">Последний выбор перед кульминацией; задаёт тон бою.</div></div>
+</div>
+
+<h3>Нить «Где Тобин?»: четыре письма</h3>
+<p>Нить — несколько событий пула <code>thread</code>, связанных флагами и сроками. Одна активна за раз, 8–12 нитей на партию. Эта соединяет оборону акта 2, расследование и поход акта 3 (<a href="ideas.html#PAC-38">PAC-38</a>).</p>
+<div class="timeline">
+  <div class="ev"><b>Письмо 1 · «Сухой лог»</b> (глава II, 0–3 дня после отбитого набега). Мельничиха Ауда: «Мой Тобин ушёл за хворостом к Сухому логу и не вернулся. Охотники видели там орочьи следы». <br>Варианты: <b>Послать следопыта</b> (житель на 1–2 дня, шаг 2 через 24–36 ч) · <b>Собрать охотников</b> (3 жителя на 12 ч, шаг 2 через 12 ч, но сектор шире) · <b>Ничего не поделать</b> (нить кончается, строка летописи «Ауда ждёт сына»).</div>
+  <div class="ev"><b>Письмо 2 · «Пряжка»</b>. Следопыт Рэй: «Нашёл сломанную вязанку и следы трёх орков к Бурым холмам. Тобин жив: на привале оставил свою пряжку». <br>Эффект: на карте круг 40 клеток вокруг лагеря-источника; если расследование S2 идёт, это засчитывается как улика. Варианты: <b>Идти дальше</b> (шаг 3 через 2–3 дня) · <b>Вернуться</b> (шаг 3 только после «Найти, откуда пришли»).</div>
+  <div class="ev"><b>Письмо 3 · «Выкуп»</b> (зима или весна). «Тобина держат у Клыков на Бурых холмах. Гхаш просит 80 золота и 2 меча. Или приходите сами». <br>Варианты: <b>Выкупить</b> (лагерь раскрыт, отношение +5, шаг 4 «вернулся») · <b>Придём сами</b> (замысел сезона «Вернуть своих»: поход на этот лагерь до конца лета) · <b>Отказать</b> (шаг 4 «потерян»).</div>
+  <div class="ev"><b>Письмо 4 · развязка</b>. «Вернулся»: Тобин рассказывает о лагере, разведка гарнизона со свежестью 100 %, прозвище «Тобин Вернувшийся». «Спасён в походе»: реликвия «Пряжка Тобина» (следопыты +20 % к скорости), слава +25. «Потерян»: имя Тобина на Камне памяти, Ауда уходит из города весной. Каждая развязка пишет строку летописи.</div>
+</div>
+
+<h3>Как события связывают акты</h3>
+<p>После первого набега у игрока четыре двери, и у каждой своя цена. Любая дверь ведёт в акт 3, но по-разному, поэтому выбор что-то значит.</p>
+<table>
+  <thead><tr><th>Дверь</th><th>Чем платит</th><th>Что получает сейчас</th><th>Что это значит в акте 3</th></tr></thead>
+  <tbody>
+    <tr><td><b>Расследовать</b> (следопыт, охотники, нить, дезертир)</td><td>люди уходят с работы на 1–2 дня, риск гибели следопыта</td><td>лагерь найден, разведка гарнизона</td><td>цель похода летом, точная оценка штурма, «Ударить в смуту»</td></tr>
+    <tr><td><b>Откупиться</b> (посол)</td><td>золото и мечи</td><td>10 дней без набегов</td><td>лагерь крепче к Орде; не больше 2 раз за главу, акт 2 не отменяется</td></tr>
+    <tr><td><b>Торговать</b> (ярмарка, караваны, наёмники)</td><td>казна</td><td>камень на стену, реликвия, стражи на 10 дней</td><td>наёмный полк на Орду или на поход</td></tr>
+    <tr><td><b>Строить</b> (замыслы «частокол», «каменная стена», «дозорная башня»)</td><td>ресурсы и время</td><td>набег бьёт слабее, достаток растёт</td><td>стены, которые держат Орду; путь «Корона»</td></tr>
+  </tbody>
+</table>
+
+<h3>Как не превратить всё в пёстрый ворох</h3>
+<ol class="steps">
+  <li><b>У главы 2–3 темы, у события одна из них.</b> Глава I: люди, земля, хлеб. Глава II: орки, след, соседи. Глава III: войско, осада, союз. Событие без темы главы в неё не попадает.</li>
+  <li><b>Постоянные лица.</b> 6–8 персонажей на партию: мельничиха Ауда, следопыт Рэй, купец Мадс, посол Урза, вождь Гхаш, капитан Ирвен, староста Брэнхолла. Новое имя появляется только с новой нитью.</li>
+  <li><b>Каждое последствие видно в мире.</b> Метка на карте, здание, житель с прозвищем, строка летописи. Если последствие только в цифре, событие вырезается.</li>
+  <li><b>Закрытый набор эффектов.</b> Около 20 видов эффектов из готовых систем. Новый вид эффекта означает решение, а не строчку в данных.</li>
+  <li><b>Одна весть с выбором за раз</b>, не больше одной в сутки, ни одной в бою. Остальное идёт глашатаем.</li>
+  <li><b>События заменяют, а не добавляют.</b> Решение о пленных после набега, заказы соседей, помощь союзника, грамоты и указы с откатами уходят в события и совет. Сейчас 83 вида моментов в <code>data/ui/cinema.json</code>; S6 добавляет письма с выбором, но сворачивает около 15 видов.</li>
+  <li><b>Проверка ботом.</b> Бот «всегда по умолчанию» и бот «случайно по seed» оба должны дойти до главы III. Если без внимания к событиям партия ломается, события слишком сильные.</li>
+</ol>
+
+<!-- ЭПИЛОГ -->
+<h3>Эпилог и «после победы»</h3>
+<p>Сейчас после победы ничего не считается (<code>PartyRules.cs:27–28</code>), Орда приходит один раз (<code>HordeRules.cs:32</code>), а если сожжены все лагеря орков, угроз нет совсем (R3 1.6). S6 даёт пять причин остаться:</p>
+<div class="grid3">
+  <div class="card a3"><h4>Новая угроза</h4><p>Через 3 дня после победы клан с края карты занимает пустую площадку генератора и растёт; если люди враждебны, приходит королевство людей (<a href="ideas.html#PAC-24">PAC-24</a>, <a href="ideas.html#A3-37">A3-37</a>).</p></div>
+  <div class="card a3"><h4>Орда каждую осень</h4><p>120, 160, 200, потом потолок по эпохе. Ежегодная кульминация, к которой готовишься весь год (<a href="ideas.html#PAC-23">PAC-23</a>).</p></div>
+  <div class="card a1"><h4>Великая постройка</h4><p>Собор, королевская стена, башня летописца или палаты: 4 этапа по сезону, набег может сжечь леса (<a href="ideas.html#PAC-28">PAC-28</a>).</p></div>
+  <div class="card pac"><h4>Род</h4><p>Наследник принимает дело, если вождь пал; родословная в летописи (<a href="ideas.html#PAC-19">PAC-19</a>). Конец партии — по своей воле, кнопкой «Передать летопись».</p></div>
+  <div class="card pac"><h4>Следующая партия</h4><p>Страница родовой книги, гербы и стартовые наследства без силы (<a href="ideas.html#PAC-20">PAC-20</a>), другой финал, испытания на 1–2 часа (<a href="ideas.html#PAC-21">PAC-21</a>, <a href="ideas.html#PAC-22">PAC-22</a>).</p></div>
+  <div class="card vis"><h4>Альбом рода</h4><p>Открытки ключевых моментов и фото-режим: партия, которую хочется показать (<a href="ideas.html#PAC-31">PAC-31</a>, <a href="ideas.html#VIS-34">VIS-34</a>).</p></div>
+</div>
+
+<div class="callout bad"><b>Честно: S6 почти не меняет бой и стройку</b>Этот сценарий — обёртка. Главы, сезоны и письма не делают управление полками удобнее, не дают разведчику искать след и не убирают «коробку» из стен. Если строить S6 один, игрок получит красивую рамку вокруг тех же проблем: Орду в 40 бойцов будут отбивать отрядами по 8 со старым боевым HUD (R4 П6), веха «Найти, откуда пришли» закроется сама после боя (R2 P2), а замыслы «каменная улица» упрутся в то, что дороги игрок не строит (R1 П6). S6 работает вместе с S4 (масштаб акта 3), с S2 хотя бы в облегчённом виде (след и поиск) и с правками S1 и S3 для акта 1. Его сила в том, что он объясняет, <i>когда</i> и <i>зачем</i> всё это происходит.</div>
+
+<!-- 6. ПРОБЛЕМА → РЕШЕНИЕ -->
+<h2>Проблема → решение</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Проблема (отчёт)</th><th>Решение в S6</th><th>Идеи</th></tr></thead>
+  <tbody>
+    <tr><td>Середина пустая: 14–30 дней между целями, 24–52 дня без значимого события (R6 §0 п. 2, R3 1.3, R6 §5 п. 4)</td><td>годовой круг, колода событий, нити, метроном с нормой «≤ 2 дня без вести»</td><td><a href="ideas.html#PAC-03">PAC-03</a>, <a href="ideas.html#PAC-08">PAC-08</a>, <a href="ideas.html#PAC-38">PAC-38</a>, <a href="ideas.html#PAC-30">PAC-30</a></td></tr>
+    <tr><td>Три цели партии против одной дуги из трёх актов (R6 строка 39)</td><td>одна дуга из трёх глав, финал выбирается на совете года 2</td><td><a href="ideas.html#PAC-01">PAC-01</a>, <a href="ideas.html#PAC-02">PAC-02</a>, <a href="ideas.html#CUT-27">CUT-27</a></td></tr>
+    <tr><td>После деревни цели только военные (R1 П9, R6 строка 40)</td><td>лента трёх горизонтов, хозяйственные вехи главы I, замыслы</td><td><a href="ideas.html#PAC-06">PAC-06</a>, <a href="ideas.html#A1-32">A1-32</a>, <a href="ideas.html#PAC-05">PAC-05</a></td></tr>
+    <tr><td>Рост города держит военная слава (R1 П2, R6 строки 12, 35)</td><td>две шкалы: слава вождя и достаток города; быстрая правка мирной славы</td><td><a href="ideas.html#PAC-34">PAC-34</a>, <a href="ideas.html#PAC-07">PAC-07</a></td></tr>
+    <tr><td>Ранняя игра — ожидание; правило основания меняется молча (R1 П10, П11)</td><td>пролог с полосой основания, «Ждать до вести», беглецы</td><td><a href="ideas.html#PAC-37">PAC-37</a>, <a href="ideas.html#UX-19">UX-19</a>, <a href="ideas.html#PAC-09">PAC-09</a></td></tr>
+    <tr><td>Ритм набегов не связан с игроком (R2 P9)</td><td>осень набегов, зима поиска, лето походов</td><td><a href="ideas.html#A3-40">A3-40</a>, <a href="ideas.html#A2-35">A2-35</a></td></tr>
+    <tr><td>Орда одна и маленькая, 14–15 бойцов; приходит зимой (R3 П2, R6 строка 62)</td><td>Орда каждую осень, растёт 40 → 80 → 120+</td><td><a href="ideas.html#PAC-23">PAC-23</a></td></tr>
+    <tr><td>Победа обрывает партию; после сожжения орков угроз нет (R3 П4, П6)</td><td>эпилог, новый клан, род</td><td><a href="ideas.html#PAC-24">PAC-24</a>, <a href="ideas.html#A3-37">A3-37</a>, <a href="ideas.html#PAC-19">PAC-19</a></td></tr>
+    <tr><td>Мягкое поражение −50 % всего (R6 строка 63)</td><td>«Пепелище»: дань, сгоревшая слобода, пленные и замысел «Вернуть своих»</td><td><a href="ideas.html#PAC-26">PAC-26</a>, <a href="ideas.html#CUT-28">CUT-28</a></td></tr>
+    <tr><td>Золото копится без цели, стоки 107–250 ‰ (R3 П10)</td><td>ярмарка, наёмники, откуп, праздники, выкуп</td><td><a href="ideas.html#PAC-10">PAC-10</a>, <a href="ideas.html#PAC-27">PAC-27</a>, <a href="ideas.html#PAC-14">PAC-14</a></td></tr>
+    <tr><td>Прогрессия вождя кончается; ковка мало связана с актами (R3 П11, R6 строка 37)</td><td>реликвии с историей, титулы, дело вождя в каждой главе</td><td><a href="ideas.html#PAC-17">PAC-17</a>, <a href="ideas.html#CUT-09">CUT-09</a>, <a href="ideas.html#PAC-35">PAC-35</a>, <a href="ideas.html#PAC-16">PAC-16</a></td></tr>
+    <tr><td>Лагеря безымянны; пленные только монета отношений (R2 P10, P11)</td><td>вожди с именами, «Дезертир», обмен пленных у посла</td><td><a href="ideas.html#PAC-12">PAC-12</a>, <a href="ideas.html#PAC-13">PAC-13</a></td></tr>
+    <tr><td>Письма не переживают загрузку, летопись вне сохранения (R4 П22)</td><td>скелет летописи в Core</td><td><a href="ideas.html#PAC-32">PAC-32</a></td></tr>
+    <tr><td>Жители — руки без судеб (R6 строка 89)</td><td>прозвища, ветераны, Камень памяти, именные полки</td><td><a href="ideas.html#PAC-18">PAC-18</a>, <a href="ideas.html#A3-28">A3-28</a></td></tr>
+    <tr class="dim"><td colspan="3"><b>Не закрывает:</b> мгновенное раскрытие лагеря и поиск по следу (R2 P1, P3, P5 — это S2); боевой лагерь, который не берётся, и потолок армии (R3 П1, П3 — S4); топорное управление боем (R3 П8, R4 П1, П5); «никто не рубит по умолчанию» и коробка из стен (R1 П1, П4, П5 — S1, S3); вид города и боя (R5).</td></tr>
+  </tbody>
+</table></div>
+
+<!-- 7. УПРАВЛЕНИЕ -->
+<h2>Управление и интерфейс</h2>
+<div class="grid2">
+  <div class="card ux"><h4>Остаётся и меняется</h4><ul>
+    <li>Лента целей: три строки «Сейчас / Сезон / Глава» вместо «Сейчас / Дальше».</li>
+    <li>Письмо (<code>LetterCard</code>) получает до трёх кнопок вариантов с ценой. Сейчас у карточки жёстко три кнопки «Понял», «Показать», «Ответный поход» (<code>LetterCard.cs:20–22</code>).</li>
+    <li>Верхняя панель: плашка сезона с его правилом, номер главы, достаток одной цифрой с разложением.</li>
+    <li>Летопись (<code>ChroniclePane</code>): вкладки «Главы», «Альбом», «Камень памяти».</li>
+  </ul></div>
+  <div class="card cut"><h4>Уходит</h4><ul>
+    <li>Выбор цели партии и режима в первый день, две красные кнопки «Сменить цель» в окне «Вождь» (R4 снимок h11).</li>
+    <li>«Дорога вех» во «Вожде» как дубль ленты.</li>
+    <li>Окно грамот <code>CharterPicker</code> и страница указов с откатами.</li>
+    <li>Кнопка «Ответный поход» в «Итоге боя» (вместе с S2).</li>
+  </ul></div>
+</div>
+<h4>Клавиши [предложение]</h4>
+<ul>
+  <li><span class="kbd">\</span> — «Ждать до вести»: ×8 с автостопом на любом письме, достройке, приходе жителя, пустой строке «Сейчас».</li>
+  <li><span class="kbd">N</span> — открыть ожидающую весть (в городе <code>N</code> сейчас свободна по <code>data/ui/keys.json</code>).</li>
+  <li><span class="kbd">1</span> <span class="kbd">2</span> <span class="kbd">3</span> — вариант в открытом письме (цифры в городе выбирают отряды, но при открытом письме ввод мира и так закрыт); <span class="kbd">Esc</span> — отложить.</li>
+  <li><span class="kbd">H</span> — Летопись, как сейчас; <span class="kbd">F12</span> — фото-режим.</li>
+</ul>
+<h4>Окна и нагрузка</h4>
+<p>Новое окно одно: Зимний совет, раз в игровой год, модальное, на паузе, 3–4 карточки выбора. Уходят окно грамот и страница указов, поэтому окон столько же. Чтобы не перегрузить: одна весть с выбором за раз; вариант по умолчанию через 24 игровых часа, если игрок не ответил; автопауза только для писем с выбором и только по настройке; все прочие новости идут глашатаем без пауз. В «Вольной земле» и при тумблере «Рассказчик: тихо» колода выдаёт вдвое меньше писем.</p>
+
+<!-- 8. КРАСОЧНОСТЬ -->
+<h2>Красочность</h2>
+<div class="acts">
+  <div class="a1"><span class="tag a1">Глава I</span><h4>Свет весны и праздник</h4><p>Свой цветовой грейд у каждого сезона (сейчас в <code>atmosphere.json</code> есть только зима). Сев и Жатва: жители сходятся к ратуше, костры, флаги, конфетти (реакции уже есть в <code>LifeEvents</code>/<code>LifeFx</code>). Титр пролога на рассвете.</p></div>
+  <div class="a2"><span class="tag a2">Глава II</span><h4>Дым и ярмарка</h4><p>Осенний грейд, дым над холмами у лагеря-источника, шатры ярмарки у склада (кадры <code>war_banner</code>, <code>tribute_banner</code> в атласе есть). Зимний совет у очага — тёплая сцена в синей ночи. Следы на снегу.</p></div>
+  <div class="a3"><span class="tag a3">Глава III</span><h4>Знамёна и камень</h4><p>Костры сбора Орды на карте мира, рог, знамёна вождя. Камень памяти у костра с именами. Открытки с подписью летописи в рамке «Пергамента». Великая постройка в лесах по этапам.</p></div>
+</div>
+<table>
+  <thead><tr><th>Что</th><th>Цена</th><th>Почему</th></tr></thead>
+  <tbody>
+    <tr><td>Грейды сезонов, титры глав, плашки сезона</td><td><span class="tag cost s">S</span></td><td>данные <code>atmosphere.json</code> и <code>cinema.json</code>, летербокс уже есть</td></tr>
+    <tr><td>Праздники на площади, ярмарочные шатры</td><td><span class="tag cost s">S</span>–<span class="tag cost m">M</span></td><td>есть реакции толпы и флаги; нужны 2–3 предмета ArtGen</td></tr>
+    <tr><td>Открытки и фото-режим</td><td><span class="tag cost m">M</span></td><td>только Game: <code>UiShots</code> уже умеет скрывать интерфейс</td></tr>
+    <tr><td>Камень памяти, постамент реликвий</td><td><span class="tag cost s">S</span></td><td>одно здание-декор в ArtGen</td></tr>
+    <tr><td>Великая постройка (4 этапа, крупный арт)</td><td><span class="tag cost l">L</span></td><td>большой спрайт ×4 стадии ×2 стиля</td></tr>
+    <tr><td>Музыка сезонов и тема Орды</td><td><span class="tag cost l">L</span></td><td>треков нет, только синтез (R6 строка 88)</td></tr>
+    <tr><td>Иллюстрации к письмам</td><td><span class="tag cost m">M</span></td><td>можно взять сцены карточек UI v2 (<code>src/Game/Ui/Scenes</code>) вместо новых картинок</td></tr>
+  </tbody>
+</table>
+
+<!-- 9. ВЫРЕЗАЕМ -->
+<h2>Вырезаем, упрощаем, расширяем</h2>
+<div class="scroll"><table>
+  <thead><tr><th>R6 №</th><th>Система</th><th>Вердикт S6</th><th>Что освобождается</th><th>Что теряется</th></tr></thead>
+  <tbody>
+    <tr><td>39</td><td>Цели партии и поражение</td><td>Переосмыслить: одна дуга, финал в главе III, «Пепелище»</td><td>выбор цели на 1-м дне, ветки <code>become_king</code> как отдельной партии</td><td>мирная партия с первой минуты (остаётся «Корона» в финале и режим «Вольная земля»)</td></tr>
+    <tr><td>40</td><td>Лента целей</td><td>Переосмыслить: три горизонта</td><td>военная лестница <code>goals.json:169–255</code></td><td>простая линейная подсказка «что дальше»</td></tr>
+    <tr><td>63</td><td>Мягкое поражение</td><td>Заменить «Пепелищем»</td><td><code>setback*Permille</code> 500</td><td>жёсткая цена ошибки</td></tr>
+    <tr><td>62</td><td>Великая Орда</td><td>Расширить: каждую осень, растёт</td><td>—</td><td>«одна большая битва» как уникальное событие</td></tr>
+    <tr><td>24</td><td>Зима</td><td>Расширить: совет, следы, праздник; порча остаётся</td><td>—</td><td>—</td></tr>
+    <tr><td>27</td><td>Грамоты ратуши II</td><td>Вырезать → «Указ года»</td><td><code>Charters*</code>, <code>charters.json</code>, <code>CharterPicker</code></td><td>выбор «стены или дружины» (боты его не различают)</td></tr>
+    <tr><td>38</td><td>Указы</td><td>Упростить: указ года; «Военное положение» — кнопкой тревоги</td><td>откаты 4–10 дней, «2 в силе»</td><td>гибкость «включил пир на 2 дня»</td></tr>
+    <tr><td>26</td><td>Часовня и роскошь</td><td>Механику вырезать → праздники календаря</td><td><code>Luxury.cs</code></td><td>почти ничего (эффект невидим)</td></tr>
+    <tr><td>37</td><td>Вещи и ковка</td><td>Ковку вырезать → реликвии</td><td>очередь ковки, спор слитков</td><td>цель «накопить на меч вождя»</td></tr>
+    <tr><td>12, 35</td><td>Эпохи и слава</td><td>Переосмыслить: достаток открывает эпохи, слава — вождя</td><td><code>hero_level</code> у ратуши II/III</td><td>«война качает город» как простая связь</td></tr>
+    <tr><td>50</td><td>Заказы соседей</td><td>Упростить → события-просьбы людей</td><td>таймер 4 дня с провалом −3</td><td>регулярность заказов</td></tr>
+    <tr><td>51</td><td>Помощь союзника</td><td>Вырезать → «союз» у посла людей (полк в поход)</td><td><code>AllyHelpRules</code> 436 строк</td><td>4 ополченца раз в 24 дня</td></tr>
+    <tr><td>52</td><td>Пленные</td><td>Упростить → события «Дезертир», обмен у посла</td><td>решение после каждого набега</td><td>—</td></tr>
+    <tr><td>25</td><td>Таверна</td><td>Упростить: слух о чертеже уходит на ярмарку</td><td>отдельная покупка слуха</td><td>второй путь к чертежу</td></tr>
+    <tr><td>28</td><td>Приход странников</td><td>Расширить: беглецы группами</td><td>—</td><td>—</td></tr>
+    <tr><td>89</td><td>Кино, письма, летопись</td><td>Расширить с бюджетом: скелет в Core, письма с выбором, ~15 видов моментов свернуть</td><td>файл-компаньон как единственное хранилище</td><td>—</td></tr>
+  </tbody>
+</table></div>
+
+<!-- 10. УСТРОЙСТВО -->
+<h2>Устройство (для разработчиков)</h2>
+<h3>Core</h3>
+<ul>
+  <li><b><code>Core/Stories</code> (новый модуль):</b> <code>EventDirector</code> (система по часам, как <code>RaidDecision</code>), <code>StoryState</code> (ожидающая весть, кулдауны, счётчики по главе, флаги, шаги нитей, напряжение), <code>EventEffects</code> (закрытый набор эффектов, только через существующие правила), <code>ThreadRules</code>.</li>
+  <li><b><code>Core/Chronicle</code> (новый):</b> журнал-скелет: вид (ushort), тик, клетка, до 4 id-аргументов, потолок 600 записей. Писатель подписан на уже существующие события (<code>FactionEvent</code>, <code>EconomyEvent</code>, <code>ResidentEvent</code>, события вождя). Тексты остаются в Game, как сейчас (<code>Chronicle.cs</code> хранит <code>TextLine</code> с ключом).</li>
+  <li><b><code>Heroes/ChapterRules</code> (новый, рядом с <code>PartyRules</code>):</b> глава, вехи, финал; проверка раз в игровой час. <code>PartyRules</code> теряет выбор цели, получает «Пепелище» вместо отката (<code>PartyRules.cs:454–516</code>).</li>
+  <li><b><code>Heroes/CouncilRules</code> (новый):</b> указ года, замысел года, финал; эффекты указов через нынешние виды (<code>arrival_points</code>, <code>build_permille</code>, <code>train_cycles</code>, <code>tax_per_resident</code> из <code>chief.json edicts</code>).</li>
+  <li><b><code>Factions/HordeRules</code>:</b> объявление в 1-й день осени каждого года от 2-го, номер последней Орды и год в <code>HordeState</code>; размер по таблице года, потолок по эпохе игрока.</li>
+  <li><b><code>Economy/Seasons</code>:</b> новые поля <code>SeasonDef</code> (стройка, приход, путь, фураж, урожай, злость, затухание следа); сейчас у записи 9 полей (<code>Definitions.cs:82–103</code>).</li>
+  <li><b>Команды:</b> <code>EventChooseCommand(instance, option)</code>, <code>CouncilChooseCommand(edict, design, finale)</code>, <code>ClaimDesignCommand(design)</code>, <code>WaitUntil</code> — только в Game (меняет число тиков за кадр, не мир).</li>
+</ul>
+<h3>Данные</h3>
+<ul>
+  <li><code>data/events/events.json</code> (новая папка), <code>data/balance/chapters.json</code>, <code>data/balance/council.json</code>, <code>data/heroes/relics.json</code>, раздел замыслов в <code>data/ui/goals.json</code> (или в новом <code>data/balance/designs.json</code>, если награды выдаёт Core), имена вождей и персонажей в <code>data/names/names.json</code>. Схемы через <code>tools/schemagen.sh</code>; проверка при загрузке: ссылки на флаги, нити и ключи строк существуют.</li>
+</ul>
+<h3>Случайность и детерминизм</h3>
+<ul>
+  <li>Новый поток <code>RngStreamId.Stories = 8</code>. Из него тянет только <code>EventDirector</code> в первый тик игрового часа: 1 бросок «будет ли», 1 бросок «какое». Смена вождя орков остаётся в потоке <code>Factions</code>, приход жителей в <code>Events</code>, поэтому колода не сдвигает набеги и странников.</li>
+  <li>Целые и промилле, без float. Вариант по умолчанию по сроку не тянет случайность.</li>
+  <li>Проверка: тест «два прогона с одинаковыми командами — одинаковый хэш состояния» с выбором в событиях; тест «добавили событие в данные — не сдвинулся поток Factions»; хэш блока <code>stories</code> входит в хэши подсистем реплея.</li>
+</ul>
+<h3>Сохранения и миграции</h3>
+<ul>
+  <li>Сейчас формат v25 (<code>SaveFormat.cs:112</code>), D планирует v26. Блоки S6: <code>stories</code>, <code>chronicle</code>, <code>chapters</code> (глава, вехи, совет, замыслы), поля <code>HordeState</code>, счётчик подвигов у жителя. Лучше одним подъёмом версии вместе с волной D или сразу после неё (v27), а не тремя.</li>
+  <li>Миграция: пустые <code>stories</code> и <code>chronicle</code>; глава выводится из состояния при загрузке (эпоха, отбитый набег, стадия Орды, взятые вехи старой цели); указ года пуст; старый файл летописи Game читается как раньше, просто не нужен для новых записей.</li>
+</ul>
+<h3>Game</h3>
+<ul>
+  <li><code>LetterCard</code>: список кнопок вариантов с ценой; <code>MomentWatcher</code> переводит события <code>Stories</code> в письма; новый экран совета; титры глав в <code>MomentDirector</code>; <code>GoalPanel</code> на три строки; <code>Hud</code>: сезон, глава, достаток, «Ждать до вести»; <code>ChroniclePane</code> читает скелет Core.</li>
+</ul>
+<h3>Эталоны и боты</h3>
+<ul>
+  <li>Все эталоны пересоздаются (новые блоки в хэше). Новый сценарий-эталон «Год» на 84 дня: бот <code>design</code> с политикой «всегда по умолчанию».</li>
+  <li>Политики событий у ботов: <code>default</code>, <code>greedy</code> (берёт ресурсы), <code>seeded</code> (выбор по seed бота). <code>GuidedStrategy</code> читает три строки ленты, как сейчас читает ленту.</li>
+  <li>Метрики P1 и P2 в <code>DesignAuditThresholds</code> переписываются под метроном; в <code>docs/iteration2/baseline_pace.py</code> добавляются «радостей в час» и «вестей в час».</li>
+</ul>
+
+<!-- 11. ЧИСЛА -->
+<h2>Числа [предложение]</h2>
+<h3>Темп по календарю</h3>
+<table>
+  <thead><tr><th>Веха</th><th class="n">Сейчас, день</th><th class="n">S6, день</th><th>Обоснование</th></tr></thead>
+  <tbody>
+    <tr><td>Деревня</td><td class="n">2–5</td><td class="n">2–4</td><td>пролог и письмо «поставь лесоруба»</td></tr>
+    <tr><td>Город</td><td class="n">15–44</td><td class="n">28–35 (весна года 2)</td><td>достаток 300 и 16 жителей вместо уровня 4</td></tr>
+    <tr><td>Первый набег</td><td class="n">14–16</td><td class="n">14–17</td><td>не трогаем, он уже на границе осени</td></tr>
+    <tr><td>Лагерь найден</td><td class="n">сразу после боя</td><td class="n">17–27</td><td>зима поиска (вместе с S2)</td></tr>
+    <tr><td>Первый поход</td><td class="n">30–35</td><td class="n">35–41 (лето года 2)</td><td>сезон походов</td></tr>
+    <tr><td>Великая Орда</td><td class="n">50–53, один раз</td><td class="n">47, 75, 103…</td><td>5-й день каждой осени с года 2</td></tr>
+    <tr><td>Победа</td><td class="n">54–65</td><td class="n">64–76</td><td>финал года 3; «Короткая летопись» — 47</td></tr>
+  </tbody>
+</table>
+
+<h3>Орда по годам</h3>
+<table>
+  <thead><tr><th>Год</th><th class="n">Бойцов</th><th>Машины</th><th>Нужно от боя</th></tr></thead>
+  <tbody>
+    <tr><td>2</td><td class="n">40 (сейчас 14–15)</td><td>2 тарана, мантелет</td><td>работает на нынешнем бое; лучше с S4</td></tr>
+    <tr><td>3</td><td class="n">80</td><td>+ 2 катапульты</td><td>потолок <code>horde.cap</code> 80 уже в данных; нужен стенд «80 на 80»</td></tr>
+    <tr><td>4</td><td class="n">120</td><td>+ осадная башня</td><td>полки S4</td></tr>
+    <tr><td>5 и дальше</td><td class="n">160 → 240</td><td>требюше</td><td>потолок по эпохе игрока, D §6.2</td></tr>
+  </tbody>
+</table>
+
+<h3>Сезоны</h3>
+<table>
+  <thead><tr><th>Сезон</th><th>Поля в <code>time.json</code></th><th>Против нынешнего</th></tr></thead>
+  <tbody>
+    <tr><td>Весна</td><td>стройка +25 %, приход +15 очков</td><td>сейчас пусто</td></tr>
+    <tr><td>Лето</td><td>путь ×1,15, фураж +50 %, находки в руинах ×1,5</td><td>сейчас пусто</td></tr>
+    <tr><td>Осень</td><td>последний сбор ×1,5, злость ×1,3, ярмарка</td><td>сейчас пусто</td></tr>
+    <tr><td>Зима</td><td>как сейчас (дрова 500 ‰, порча 30 ‰, путь 700 ‰, работа 700 ‰, без набегов) + тренировка ×2, след остывает ×0,3</td><td>расширяем</td></tr>
+  </tbody>
+</table>
+
+<h3>Колода, рост, поражение</h3>
+<table>
+  <thead><tr><th>Параметр</th><th>Значение</th><th>Против нынешнего</th></tr></thead>
+  <tbody>
+    <tr><td>Писем с выбором</td><td>≤ 1 в сутки; глава I 6–8, глава II 10–14, глава III 8–12</td><td>сейчас 0 (решения только о пленных)</td></tr>
+    <tr><td>Пул событий к релизу</td><td>36–40 событий + 8–10 нитей по 3–4 письма</td><td>за партию игрок видит ≈ половину</td></tr>
+    <tr><td>Напряжение</td><td>набег +300, Орда +500, павший +60; спад 60 в день; пороги 200 и 600</td><td>новое</td></tr>
+    <tr><td>Достаток для ратуши II / III</td><td>300 и 16 жителей / 600 и 40 жителей</td><td>сейчас уровень вождя 4 и 6 (150 и 330 славы)</td></tr>
+    <tr><td>Мирная слава</td><td>новый тип здания +5, зима без голода +25, замысел 10/25/60, ярмарка +10</td><td>сейчас житель +3, точка +3, набег 40</td></tr>
+    <tr><td>«Пепелище»</td><td>30 % казны; 2–5 ценных стеков; 3–6 зданий в руины (отстройка за ½ цены ×2 быстрее); 2–4 жителя в плен</td><td>сейчас −50 % стеков, казны и зданий (<code>chief.json:85</code>)</td></tr>
+    <tr><td>Ярмарка</td><td>кошелёк ×3 (120/250/400 по уровню), наёмный полк 400–800, реликвия 300–800</td><td>стоки 107–250 ‰ при цели 400</td></tr>
+    <tr><td>Откуп</td><td>150 золота + 10 мечей = 10 дней; не больше 2 за главу</td><td>сейчас откупа нет</td></tr>
+  </tbody>
+</table>
+
+<!-- 12. ВОЛНЫ -->
+<h2>Волны работ</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Волна</th><th>Что</th><th>Цена</th><th>Зависит от</th><th>Играбельно после неё</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td>Ритм без новых систем: лента по хозяйству (<a href="ideas.html#A1-32">A1-32</a>), письмо об основании (<a href="ideas.html#PAC-37">PAC-37</a>), мирная слава (<a href="ideas.html#PAC-07">PAC-07</a>), Орда объявляется осенью, «Ждать до вести» (<a href="ideas.html#UX-19">UX-19</a>)</td><td><span class="tag cost s">S</span></td><td>—</td><td>та же игра без военных целей на 35-й минуте и без Орды зимой</td></tr>
+    <tr><td>1</td><td>Летопись в Core (<a href="ideas.html#PAC-32">PAC-32</a>), главы и вехи (<a href="ideas.html#PAC-01">PAC-01</a>, <a href="ideas.html#CUT-27">CUT-27</a>), лента трёх горизонтов, титры</td><td><span class="tag cost m">M</span></td><td>0</td><td>партия из трёх глав, письма переживают загрузку</td></tr>
+    <tr><td>2</td><td>Каркас событий: <code>Stories</code>, дирижёр, письма с выбором, 8 первых событий, команды, блок сохранения</td><td><span class="tag cost l">L</span></td><td>1</td><td>середина с вестями раз в 1–2 дня</td></tr>
+    <tr><td>3</td><td>Годовой круг: поля сезонов, Зимний совет, указ года, праздники, ярмарка; грамоты и откаты указов вырезаны</td><td><span class="tag cost m">M</span></td><td>1</td><td>у года есть форма</td></tr>
+    <tr><td>4</td><td>Замыслы трёх горизонтов и достаток города (<a href="ideas.html#PAC-05">PAC-05</a>, <a href="ideas.html#PAC-34">PAC-34</a>)</td><td><span class="tag cost m">M</span>–<span class="tag cost l">L</span></td><td>1</td><td>акт 1 закрывается без войны</td></tr>
+    <tr><td>5</td><td>Контент: 30 событий, 6 нитей, вожди с именами, послы, беглецы, хворь; тексты ru/en</td><td><span class="tag cost l">L</span></td><td>2</td><td>акт 2 с выбором «расследовать / откупиться / торговать / строить»</td></tr>
+    <tr><td>6</td><td>Орда каждую осень, «Пепелище», финал на совете (<a href="ideas.html#PAC-23">PAC-23</a>, <a href="ideas.html#PAC-26">PAC-26</a>, <a href="ideas.html#PAC-02">PAC-02</a>)</td><td><span class="tag cost m">M</span></td><td>3; для Орды &gt; 80 — S4</td><td>кульминация каждый год</td></tr>
+    <tr><td>7</td><td>Ветераны, прозвища, Камень памяти, реликвии вместо ковки, титулы</td><td><span class="tag cost m">M</span></td><td>1</td><td>у людей и вождя есть история</td></tr>
+    <tr><td>8</td><td>Эпилог, новый клан, режимы партии, испытания</td><td><span class="tag cost l">L</span></td><td>6; лучше с S5</td><td>жизнь после победы</td></tr>
+    <tr><td>9</td><td>Род, наследник, родовая книга, открытки и фото-режим; метроном в ботах и пороги</td><td><span class="tag cost l">L</span></td><td>7, 8</td><td>повод начать вторую партию</td></tr>
+  </tbody>
+</table></div>
+<p><b>Итог:</b> около 10 волн, из них свои 7 (1–6 и часть 9), остальное делит с S4 и S5. Порядок: 0 → 1 → 3 → 2 → 6 → 4 → 5 → 7 → 8 → 9. Раньше всего выпускается волна 0: она дешёвая, почти целиком в данных и не трогает формат. После волн 0–3 уже видно, работает ли «форма года», до вложений в тексты.</p>
+
+<!-- 13. РИСКИ И ПРИЁМКА -->
+<h2>Риски и приёмка</h2>
+<h3>Критерии успеха</h3>
+<ol>
+  <li><b>Штиль:</b> на ботах <code>design</code> и <code>novice_hints</code> (1024 и 2048, 4 seed) самый длинный промежуток без значимой вести ≤ 2 игровых дня в днях 0–84. Сейчас 14–30 между целями и 24–52 без события.</li>
+  <li><b>Вехи:</b> между вехами главы ≤ 12 игровых дней; глава II открывается не позже 21-го дня, глава III не позже 76-го на 4 из 4 seed.</li>
+  <li><b>Орда:</b> приходит каждую осень с года 2, ни одна не приходит зимой, размер года 2 ≥ 35 бойцов.</li>
+  <li><b>Поражение без обвала:</b> после «Пепелища» бот <code>design</code> возвращает 90 % зданий за ≤ 5 дней и доходит до главы III.</li>
+  <li><b>Устойчивость к выбору:</b> бот «всегда по умолчанию» и бот «по seed» оба доходят до главы III к 56-му дню на 4 из 4 seed; разница в жителях к 56-му дню ≤ 25 %.</li>
+  <li><b>Разнообразие:</b> за 84 дня ≥ 18 разных событий, ни одно не повторяется в главе больше 2 раз, ≥ 2 нити закрыты.</li>
+  <li><b>Стоки золота:</b> доля дохода в стоках ≥ 400 ‰ (метрика P7) у <code>design</code> на 2048.</li>
+</ol>
+<p>И одна мера без бота: владелец играет главу II и отвечает на вопрос «хотелось ли дождаться осени».</p>
+
+<h3>Что может сломаться</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Риск</th><th>Насколько</th><th>Что делаем</th></tr></thead>
+  <tbody>
+    <tr><td><b>Core-хранилище событий.</b> Флаги строками разрастаются, сохранение тяжелеет, события ссылаются на исчезнувшие сущности (лагерь сожжён, житель умер, пока письмо ждёт)</td><td>средний</td><td>флаги как индексы из данных; потолок флагов и записей; при показе и при выборе условия перепроверяются, недоступный вариант серый с причиной; тест «событие на мёртвую цель»</td></tr>
+    <tr><td><b>Миграции.</b> S6 добавляет 3 блока как раз тогда, когда D поднимает формат до v26</td><td>высокий по времени</td><td>один подъём версии на обе переделки или S6 сразу после D; волна 0 формат не трогает</td></tr>
+    <tr><td><b>Баланс.</b> Беглецы, ярмарка и наёмники сдвигают экономику и пороги ботов; Орда каждый год может давать серию поражений</td><td>высокий</td><td>все числа в данных; отдельная волна метронома; «Пепелище» вместо отката; Орда года 2 ≤ 40 до прихода полков S4</td></tr>
+    <tr><td><b>Локализация.</b> ~40 событий × 8–10 строк + 30–40 писем нитей + совет, главы, реликвии ≈ 600–800 строк, это +25–30 % к <code>strings.csv</code> (сейчас 2 742 строки, ru и en)</td><td>высокий по объёму</td><td>единый шаблон строки события; тест контента «нет пустых en»; на этапе MVP можно выпускать en с меньшим пулом</td></tr>
+    <tr><td><b>Стоимость контента.</b> Каждое событие — текст, данные, проверка, тест-фикстура; нити надо читать целиком</td><td>высокий</td><td>черновики пишет модель, владелец правит 1–2 вечера на главу; пул растёт волнами, 8 событий хватает для проверки формы</td></tr>
+    <tr><td><b>Усталость от писем.</b> Владелец уже жаловался на лавину сообщений (R6 строка 89)</td><td>средний</td><td>бюджет «одно в сутки», сворачивание ~15 видов моментов, тумблер «Рассказчик: тихо»</td></tr>
+    <tr><td><b>Предсказуемость.</b> «Орда каждую осень» становится рутиной</td><td>средний</td><td>разные вожди, повадки и состав; «вызов» по желанию (<a href="ideas.html#PAC-15">PAC-15</a>); в эпилоге новый клан</td></tr>
+    <tr><td><b>Эталоны и полный Simulation</b> (45 мин) пересоздаются после каждой волны 1–6</td><td>средний</td><td>эталон «Год» короткий и отдельный; полный прогон только в конце этапа</td></tr>
+  </tbody>
+</table></div>
+
+<!-- 14. ПРОТИВ И ВОПРОСЫ -->
+<h2>Против сценария (честно)</h2>
+<ul>
+  <li><b>Он не чинит главного, на что жалуется владелец.</b> Управление боем, коробка из стен, разведчик по следу — это S4, S3, S2. Один S6 даст рамку вокруг тех же проблем.</li>
+  <li><b>Партия станет длиннее на 2–3 часа,</b> пусть и полнее. Для игры, где до крепости и так 11–16 часов на ×1, это спорно.</li>
+  <li><b>Он ведёт игрока за руку.</b> Главы, вехи и титры нравятся не всем строителям; «Вольная земля» спасает, но это второй режим, который надо тестировать.</li>
+  <li><b>Беговая дорожка контента.</b> Колоду надо пополнять, иначе ко второй партии события повторяются. Тексты на двух языках — постоянная цена любой правки.</li>
+  <li><b>Больше состояния и миграций</b> ровно в момент, когда формат и так ломает переделка боя.</li>
+  <li><b>Прямой выбор урезает старые ручки.</b> Грамоты, указы с откатами и выбор цели на старте уходят; кому-то они нравились.</li>
+</ul>
+
+<h2>Открытые вопросы владельцу</h2>
+<ol>
+  <li>Длина партии: три года по умолчанию или «Короткая летопись» на два года? И нужен ли день в 10 минут вместо 15?</li>
+  <li>Великая Орда каждую осень с года 2 — да, раз в два года или только когда вождь «раззадорен», как сейчас?</li>
+  <li>Финал выбирается на Зимнем совете года 2 из трёх путей, или оставить выбор цели на старте? Остаётся ли мирный финал «Корона»?</li>
+  <li>Поражение: «Пепелище» вместо −50 %, и что с жёстким режимом — убрать до релиза или сделать через наследника?</li>
+  <li>Письма с выбором: автопауза по умолчанию включена или выключена? Вариант по умолчанию через 24 игровых часа устраивает?</li>
+  <li>Указы и грамоты свернуть в один «Указ года» на совете?</li>
+  <li>Кто пишет тексты событий: черновик моделью и правка владельцем? Нужен ли английский к MVP полностью?</li>
+  <li>Режим «Вольная земля» (те же системы без глав) делать сразу или после «Летописи»?</li>
+</ol>
+
+<!-- 15. СОВМЕСТИМОСТЬ -->
+<h2>Совместимость</h2>
+<div class="scroll"><table class="matrix">
+  <thead><tr><th>Сценарий</th><th>Совместимость</th><th>Что берём вместе</th><th>Где спорят</th></tr></thead>
+  <tbody>
+    <tr><td><a href="s1-reform.html">S1 Тихая реформа</a></td><td><span class="sc v5">5</span></td><td>волна 0 S6 почти целиком лежит в S1: цели по хозяйству, мирная слава, письмо об основании</td><td>нет</td></tr>
+    <tr><td><a href="s2-tracker.html">S2 Следопыт</a></td><td><span class="sc v5">5</span></td><td>S2 даёт механику следа, S6 даёт время (осень набега, зима поиска, лето похода) и улики из событий: «Свежий след», «Дезертир», нить «Тобин»</td><td>кто владеет вехой «Найти, откуда пришли»: делаем её вехой главы, а проверку берём из S2</td></tr>
+    <tr><td><a href="s3-city.html">S3 Город растёт</a></td><td><span class="sc v4">4</span></td><td>достаток и процветание — одна шкала; челобитные ведут к декору и дорогам S3</td><td>не делать две шкалы процветания; берём версию S3, S6 только читает её</td></tr>
+    <tr><td><a href="s4-commander.html">S4 Полководец</a></td><td><span class="sc v5">5</span></td><td>S4 даёт масштаб Орды 80–240 и поход армии; S6 говорит, когда воевать: лето — поход, осень — Орда</td><td>общий подъём формата сохранений; без S4 Орда выше 80 не делается</td></tr>
+    <tr><td><a href="s5-world.html">S5 Живой мир</a></td><td><span class="sc v3">3</span></td><td>события мира (голод клана, смута, хутор горит) идут в колоду S6; эпилог с новым кланом — экспансия S5</td><td><b>две колоды событий делать нельзя</b>: один дирижёр, один поток <code>Stories</code>, общая схема</td></tr>
+    <tr><td><a href="s7-simple.html">S7 Один жест</a></td><td><span class="sc v2">2</span></td><td>вырезки грамот, указов, пленных, ковки совпадают</td><td>S7 убирает окна и сообщения, S6 добавляет письма с выбором и совет; вместе только с тихим рассказчиком и без отдельных окон</td></tr>
+  </tbody>
+</table></div>
+<p>Лучшая связка: <b>S1 + S6 + S4</b> (рамка, быстрые правки, масштаб) и облегчённый S2 для следа. S6 без S4 даёт годовой ритм, но кульминация в 40 бойцов будет мелкой; S6 без S2 оставляет веху «Найти, откуда пришли» пустой.</p>
+
+<div class="foot">Все числа — [предложение], баланс живёт в data/*.json. Факты о коде проверены чтением: <code>time.json</code>, <code>chief.json</code>, <code>raids.json</code>, <code>RngStreamId.cs</code>, <code>Calendar.cs</code>, <code>Seasons.cs</code>, <code>HordeRules.cs</code>, <code>Chronicle.cs</code>, <code>LetterCard.cs</code>, <code>SaveFormat.cs</code>, <code>cinema.json</code>, <code>keys.json</code>. Игра, сборка и тесты не запускались.</div>
+</main>
+<script src="assets/nav.js"></script>
+</body>
+</html>

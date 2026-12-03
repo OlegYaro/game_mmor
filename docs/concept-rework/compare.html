@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сравнение сценариев · Летопись рода</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="compare">
+<main class="wrap wide">
+
+<div class="hero">
+  <div class="eyebrow">Сравнение</div>
+  <h1>Семь сценариев рядом</h1>
+  <p class="lead">Оценки мои, по страницам сценариев и отчётам R1–R6. Это не измерения, а сравнительная прикидка: 5 — лучшее, 1 — худшее. По колонке «Дешевизна» 5 значит «дёшево», по «Безопасность» 5 значит «почти нельзя сломать».</p>
+</div>
+
+<h2>Матрица оценок</h2>
+<div class="scroll"><table class="matrix">
+<thead><tr><th>Сценарий</th><th>Акт 1<br>стройка</th><th>Акт 2<br>набеги и след</th><th>Акт 3<br>война</th><th>Просто<br>в управлении</th><th>Красочно</th><th>Затягивает</th><th>Дёшево</th><th>Безопасно</th><th>Живёт<br>один</th></tr></thead>
+<tbody>
+<tr><td><a href="s1-reform.html"><b>S1</b> Тихая реформа</a></td><td><span class="sc v4">4</span></td><td><span class="sc v3">3</span></td><td><span class="sc v2">2</span></td><td><span class="sc v3">3</span></td><td><span class="sc v2">2</span></td><td><span class="sc v2">2</span></td><td><span class="sc v5">5</span></td><td><span class="sc v5">5</span></td><td><span class="sc v5">5</span></td></tr>
+<tr><td><a href="s2-tracker.html"><b>S2</b> Следопыт</a></td><td><span class="sc v2">2</span></td><td><span class="sc v5">5</span></td><td><span class="sc v3">3</span></td><td><span class="sc v3">3</span></td><td><span class="sc v4">4</span></td><td><span class="sc v4">4</span></td><td><span class="sc v2">2</span></td><td><span class="sc v3">3</span></td><td><span class="sc v3">3</span></td></tr>
+<tr><td><a href="s3-city.html"><b>S3</b> Город растёт</a></td><td><span class="sc v5">5</span></td><td><span class="sc v3">3</span></td><td><span class="sc v3">3</span></td><td><span class="sc v4">4</span></td><td><span class="sc v5">5</span></td><td><span class="sc v4">4</span></td><td><span class="sc v1">1</span></td><td><span class="sc v2">2</span></td><td><span class="sc v3">3</span></td></tr>
+<tr><td><a href="s4-commander.html"><b>S4</b> Полководец</a></td><td><span class="sc v1">1</span></td><td><span class="sc v1">1</span></td><td><span class="sc v5">5</span></td><td><span class="sc v3">3</span></td><td><span class="sc v5">5</span></td><td><span class="sc v4">4</span></td><td><span class="sc v1">1</span><small class="dim"> (4Б: 2)</small></td><td><span class="sc v2">2</span></td><td><span class="sc v2">2</span></td></tr>
+<tr><td><a href="s5-world.html"><b>S5</b> Живой мир</a></td><td><span class="sc v1">1</span></td><td><span class="sc v4">4</span></td><td><span class="sc v4">4</span></td><td><span class="sc v2">2</span></td><td><span class="sc v3">3</span></td><td><span class="sc v5">5</span></td><td><span class="sc v2">2</span></td><td><span class="sc v2">2</span></td><td><span class="sc v2">2</span></td></tr>
+<tr><td><a href="s6-year.html"><b>S6</b> Летопись года</a></td><td><span class="sc v3">3</span></td><td><span class="sc v3">3</span></td><td><span class="sc v3">3</span></td><td><span class="sc v3">3</span></td><td><span class="sc v3">3</span></td><td><span class="sc v5">5</span></td><td><span class="sc v3">3</span></td><td><span class="sc v3">3</span></td><td><span class="sc v2">2</span></td></tr>
+<tr><td><a href="s7-simple.html"><b>S7</b> Один жест</a></td><td><span class="sc v3">3</span></td><td><span class="sc v2">2</span></td><td><span class="sc v2">2</span></td><td><span class="sc v5">5</span></td><td><span class="sc v1">1</span></td><td><span class="sc v2">2</span></td><td><span class="sc v3">3</span></td><td><span class="sc v3">3</span></td><td><span class="sc v4">4</span></td></tr>
+</tbody></table></div>
+<div class="callout"><b>Как читать</b>Нет сценария, который закрывает всё. Каждый «острый» (S2, S3, S4, S5) делает одну часть концепции отлично и оставляет остальное как есть. Поэтому в <a href="reco.html">рекомендации</a> предлагается не выбор одного, а маршрут из слоёв.</div>
+
+<h2>Что каждый сценарий говорит про вашу идею с разведчиком</h2>
+<div class="scroll"><table>
+<thead><tr><th>Сценарий</th><th>Как найти, откуда пришёл набег</th><th>«Не по скрипту»?</th><th>Реальное время «пары дней»</th></tr></thead>
+<tbody>
+<tr><td>S1</td><td>Команда «Пойти по следу»: на готовом следопыте (`ScoutTrip`), результат из хеша seed; три небольшие правки кода, иначе кнопка «Ответный поход» остаётся</td><td>Слабо: таймер с кубиком, итог известен заранее</td><td>0,8–2,1 суток: 12–32 мин на ×1, 3–8 мин на ×4</td></tr>
+<tr><td>S2</td><td>Налёт оставляет физический след на карте мира; следопыт читает его раз в игровой час, может потерять, кружить, нарваться на засаду; улики вычёркивают места-кандидаты</td><td>Да, честно: есть состояния, ветвление, ложные следы, допрос пленных</td><td>Свежий след: 17–25 игровых часов до стоянки, 33–48 до главного лагеря (11–16 и 22–32 мин на ×1)</td></tr>
+<tr><td>S3</td><td>Не меняет, берёт у S2; снимает только кнопку «Ответный поход»</td><td>—</td><td>—</td></tr>
+<tr><td>S4</td><td>Окно удара по ослабленному гарнизону и осадные дни после того, как лагерь известен</td><td>—</td><td>Поиск не описывает</td></tr>
+<tr><td>S5</td><td>Причина набега (голод, жадность, месть, амбиции, смута) определяет цель; разведчик и слухи с надёжностью определяют клан</td><td>Да, через клан и причину</td><td>Зависит от слухов и тропы войны</td></tr>
+<tr><td>S6</td><td>Письма с выбором после набега: расследовать, откупиться, торговать или строить; нить из 4 писем про пропавшего</td><td>Частично: сюжетные ветви, а не поиск по карте</td><td>Недели игровых писем</td></tr>
+<tr><td>S7</td><td>Кнопка «Пустить по следу» после победы вместо «Ответного похода»; один жест</td><td>Минимально</td><td>Как у S1</td></tr>
+</tbody></table></div>
+
+<h2>Цена и техническое влияние</h2>
+<div class="scroll"><table>
+<thead><tr><th>Сценарий</th><th>Объём</th><th>Формат сохранений</th><th>Новые потоки RNG</th><th>Арт (ArtGen)</th><th>Затрагивает боты и эталоны</th><th>Главный риск</th></tr></thead>
+<tbody>
+<tr><td>S1</td><td>8 волн, ≈ 4 недели; первый выпуск за 7–9 рабочих дней</td><td>v25 остаётся</td><td>нет</td><td>минимум (VIS-быстрые победы)</td><td>Метрики P12 бот-аудита закрепляют ранние машины орков: придётся править</td><td>Цифры «после» не измерены, нужен свежий прогон на 2048</td></tr>
+<tr><td>S2</td><td>9 волн (0–8), ≈ 18–26 недель одним потоком</td><td>4 новых блока сохранения</td><td>да (формат меняется: число потоков зашито)</td><td>средний: след, колонна, сцены</td><td>Да: туман после набега, RetaliationTests, CampaignSmoke</td><td>Поиск превращается в «длинную кнопку», цена на карте 2048 не измерена</td></tr>
+<tr><td>S3</td><td>10 волн (5 из них L)</td><td>новые блоки (Достаток, просьбы, дороги)</td><td>да (<code>City</code>)</td><td>≈ 280–350 клеток, ≈ 5 500 строк</td><td>Да: темп роста, простой, 500 жителей</td><td>Хрупкий баланс роста, 1 600 зданий-стен</td></tr>
+<tr><td>S4 · 4А</td><td>0 + 11 волн, ≈ 16,8 тыс. строк Core</td><td>v26, миграция v25 → v26</td><td>возможны</td><td>большой: цвета полков, следы, осада</td><td>Да: все эталоны, Golden, пороги</td><td>Поля путей, подклеточные позиции, город на 500</td></tr>
+<tr><td>S4 · 4Б</td><td>0 + 8 волн, ≈ 11,9 тыс. строк Core</td><td>v26</td><td>возможны</td><td>большой</td><td>Да</td><td>Давка у ворот при движении по клеткам</td></tr>
+<tr><td>S5</td><td>самый широкий; ядро 80/20 описано на странице</td><td>новые блоки (кланы, мир)</td><td>два новых (события мира, войны ИИ)</td><td>средний: облик кланов, планировка</td><td>Да: всё про фракции</td><td>Много контента и баланса, ничем не проверено</td></tr>
+<tr><td>S6</td><td>обёртка, число волн небольшое, но много текстов (≈ 700 строк ru+en)</td><td>блок событий и глав</td><td>да (<code>Stories</code>)</td><td>низкий</td><td>Цели партии, боты</td><td>Контент-нагрузка, письма с выбором ломают карточку письма</td></tr>
+<tr><td>S7</td><td>«средняя уборка»: Core −8 тыс. строк, тесты −10 тыс., команд 70 → 45</td><td>сброс до v1 (убирает 24 миграции)</td><td>нет</td><td>нет (вычитание)</td><td>Ботов 57 → 15, метрик P1–P14 → 5</td><td>«Обеднить» игру; часть решений владельца отменяется</td></tr>
+</tbody></table></div>
+
+<h2>Совместимость</h2>
+<div class="scroll"><table class="matrix">
+<thead><tr><th></th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>S5</th><th>S6</th><th>S7</th></tr></thead>
+<tbody>
+<tr><td><b>S1</b></td><td>—</td><td>✓ основа</td><td>✓ волна 0</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+<tr><td><b>S2</b></td><td>✓</td><td>—</td><td>✓</td><td>✓ лучшая пара</td><td>✓ лучшая пара</td><td>✓</td><td>~ спорит</td></tr>
+<tr><td><b>S3</b></td><td>✓</td><td>✓</td><td>—</td><td>✓ тыл для армии</td><td>✓</td><td>✓</td><td>~ философия</td></tr>
+<tr><td><b>S4</b></td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>✓ поверх S4</td><td>~ кто запускает Орду</td><td>✓ S7 помогает</td></tr>
+<tr><td><b>S5</b></td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>—</td><td>~ две колоды событий</td><td>~ вырезка дипломатии</td></tr>
+<tr><td><b>S6</b></td><td>✓</td><td>✓</td><td>✓</td><td>~</td><td>~</td><td>—</td><td>~ число писем</td></tr>
+<tr><td><b>S7</b></td><td>✓</td><td>~</td><td>~</td><td>✓</td><td>~</td><td>~</td><td>—</td></tr>
+</tbody></table></div>
+
+<div class="callout warn"><b>Технические столкновения между сценариями</b>
+<ul>
+<li><b>Потоки случайности.</b> S3 предлагает поток <code>City = 8</code>, S6 поток <code>Stories = 8</code>, S5 ещё два. Число потоков зашито как <code>RngStreamId.Raid + 1</code> (<code>RngStreams.cs:10</code>): каждое добавление меняет формат сохранений. Нужно ввести все потоки одной волной и пронумеровать заранее.</li>
+<li><b>Староста.</b> У S3 и S7 «староста» разный по размеру (S3 — курс из четырёх положений и булавки, S7 — минимальный). Брать один.</li>
+<li><b>Колода событий.</b> S5 и S6 делают одну и ту же вещь по-разному. Нужна одна колода с двумя наборами карт.</li>
+<li><b>Что запускает Орду.</b> S4 — готовность города, S5 — курултай, S6 — каждую осень. Выбрать одно.</li>
+<li><b>Ночь и огонь.</b> S4 строит на них ночные вылазки и осаду, а S7 хотел бы вырезать как мёртвый груз. Решать вместе с S4, а не вслепую.</li>
+<li><b>Метрика P12</b> (<code>DesignAuditThresholds.cs:407–420</code>) требует боевой лагерь с 18-го дня и таран к 40-му: любой сценарий, переносящий машины в акт 3, ломает этот аудит.</li>
+</ul></div>
+
+<h2>Кому какой сценарий подходит</h2>
+<div class="grid3">
+<div class="card a1"><h4>Нужен результат скоро</h4><p>S1, потом по слою из S2 и S7. Через 1–2 недели игра перестаёт упираться в ожидание, ратуша не требует войны, исчезает мгновенный «Ответный поход».</p></div>
+<div class="card a2"><h4>Нужно «сердце» игры</h4><p>S2 + S5. Это то, что запоминают: найти врага самому, у врага есть лицо и причина. Дорого, но уникально.</p></div>
+<div class="card a3"><h4>Нужен эпик и зрелище</h4><p>S4 (лучше 4Б) + S3 как тыл. Красиво, масштабно, но без S1/S2 акты 1 и 2 остаются как сейчас.</p></div>
+</div>
+
+<div class="foot">Оценки — моя сравнительная прикидка по страницам сценариев; измерений ботами нет. Игра и тесты не запускались.</div>
+</main>
+<script src="assets/nav.js"></script>
+</body>
+</html>
