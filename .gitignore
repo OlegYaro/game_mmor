@@ -22,6 +22,12 @@ TestResults/
 coverage/
 # Stray test log left by agent worktrees
 .logs-unused
+# UI v2 design mockups (about 200 MB of PNG), kept outside git by decision of 03.12.2026
+docs/ui-redesign/mockups/
+docs/ui-redesign/v2/styles/
+docs/ui-redesign/v2/schemes/
+# Coordination files of the two Claude sessions (rewritten constantly), kept outside git by decision of 03.12.2026
+docs/concept-rework/_coord/
 
 # Godot
 .godot/
