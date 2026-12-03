@@ -39,6 +39,7 @@ public static class UserSettings
     private const string BuildMenuKey = "build_menu";
     private const string PlatesKey = "plates_for_all";
     private const string WeatherKey = "weather";
+    private const string ShakeKey = "shake";
     private const string MapSection = "map";
     private const string MapLayerPrefix = "layer_";
     private const string KeysSection = "keys";
@@ -280,6 +281,23 @@ public static class UserSettings
         }
     }
 
+    /// <summary>«Тряска и вспышки» (Q25, UX-30): the camera's shake, the hold and flash of a blow, the lightning; all of it by default.</summary>
+    public static Game.World.ShakeLevel Shake { get; private set; } = Game.World.ShakeLevel.Full;
+
+    /// <summary>Raised after <see cref="Shake"/> changed.</summary>
+    public static event Action? ShakeChanged;
+
+    /// <summary>Sets «Тряска и вспышки» and saves.</summary>
+    public static void SetShake(Game.World.ShakeLevel level)
+    {
+        if (Shake != level)
+        {
+            Shake = level;
+            ShakeChanged?.Invoke();
+            Save();
+        }
+    }
+
     /// <summary>The volume (0 to 1) of a bus: music, ambience, effects or interface.</summary>
     public static float BusVolume(AudioBusKind bus) => _busVolumes[(int)bus];
 
@@ -327,6 +345,7 @@ public static class UserSettings
             BuildMenu = UiPrefs.BuildMenuOr(config.GetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenuMode.Shelf)).AsString());
             PlatesForAll = config.GetValue(Section, PlatesKey, false).AsBool();
             Weather = config.GetValue(Section, WeatherKey, true).AsBool();
+            Shake = Game.World.ShakeRules.FromInt(config.GetValue(Section, ShakeKey, 0).AsInt32());
             foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
             {
                 float value = config.GetValue(Section, BusKey(bus), _busDefaults[(int)bus]).AsSingle();
@@ -426,6 +445,7 @@ public static class UserSettings
         config.SetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenu));
         config.SetValue(Section, PlatesKey, PlatesForAll);
         config.SetValue(Section, WeatherKey, Weather);
+        config.SetValue(Section, ShakeKey, (int)Shake);
         if (_uiTheme is { } style)
         {
             config.SetValue(Section, UiThemeKey, UiPrefs.Id(style));

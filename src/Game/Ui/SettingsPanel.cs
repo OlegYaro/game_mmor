@@ -53,6 +53,7 @@ public partial class SettingsPanel : MenuWindow
     private Segmented _buildMenu = null!;
     private CheckButton _platesForAll = null!;
     private CheckButton _weather = null!;
+    private Segmented _shake = null!;
     private Segmented? _preset;
     private Label? _presetTip;
     private string[] _presetIds = [];
@@ -147,6 +148,9 @@ public partial class SettingsPanel : MenuWindow
     /// <summary>The «Погода» switch (Q22; smoke tests).</summary>
     public CheckButton WeatherBox => _weather;
 
+    /// <summary>The «Тряска и вспышки» choice (Q25; smoke tests): «полностью», «мягко», «нет».</summary>
+    public Segmented ShakeChoice => _shake;
+
     /// <summary>The «Трекпад: прокрутка — зум» switch (smoke tests).</summary>
     public CheckButton TrackpadZoomBox => _trackpadZoom;
 
@@ -229,6 +233,7 @@ public partial class SettingsPanel : MenuWindow
         _instantText.ButtonPressed = UserSettings.InstantText;
         _trackpadZoom.ButtonPressed = UserSettings.TrackpadScrollZooms;
         _weather.ButtonPressed = UserSettings.Weather;
+        _shake.Select((int)UserSettings.Shake);
         if (_preset is not null && Atmosphere.TryGetShared(out AtmosphereFile data, out _))
         {
             _preset.Select(Math.Max(0, Array.IndexOf(_presetIds, Atmosphere.UserPresetOr(data, data.DefaultPreset))));
@@ -254,6 +259,11 @@ public partial class SettingsPanel : MenuWindow
         // Q22 (VIS-19): rain, thunderstorms and blizzards, only the look.
         _weather = Switch("Weather", on => UserSettings.SetWeather(on));
         page.AddChild(MenuKit.Setting("ui.fx.weather.setting", _weather, "ui.fx.weather.setting_hint"));
+
+        // Q25 (UX-30): the camera's shake, the hold and flash of a blow and the lightning, all, softened or none.
+        _shake = new Segmented("Shake", ["ui.fx.shake.full", "ui.fx.shake.soft", "ui.fx.shake.off"]);
+        _shake.Chosen += index => Apply(() => UserSettings.SetShake(ShakeRules.FromInt(index)));
+        page.AddChild(MenuKit.Setting("ui.fx.shake.setting", _shake, "ui.fx.shake.setting_hint"));
 
         // The colour of the world: the presets of data/art/atmosphere.json, kept in the user's settings (not in a save).
         if (Atmosphere.TryGetShared(out AtmosphereFile data, out _))
@@ -557,6 +567,7 @@ public partial class SettingsPanel : MenuWindow
                 UserSettings.SetEffects(UserSettings.DefaultEffects);
                 UserSettings.SetColorPreset(string.Empty);
                 UserSettings.SetWeather(true);
+                UserSettings.SetShake(ShakeLevel.Full);
                 break;
             case 1:
                 UserSettings.SetUiTheme(ThemeConfig.Shared.DefaultStyle);

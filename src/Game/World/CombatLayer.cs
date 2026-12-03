@@ -486,7 +486,8 @@ public partial class CombatLayer : Node2D
         }
 
         double since = Now(fx) - fx.HitAt;
-        return since >= 0 && since < LifeMath.WhiteFlashSeconds
+        // Q25: at «Тряска и вспышки: нет» a blow keeps its red tint but never flashes white.
+        return since >= 0 && since < LifeMath.WhiteFlashSeconds && ShakeRules.WhiteFlash(Sim.UserSettings.Shake)
             ? new Color(2.5f, 2.5f, 2.5f) * tint
             : CreatureLook.HitModulate(since - LifeMath.WhiteFlashSeconds, tint);
     }
@@ -620,7 +621,7 @@ public partial class CombatLayer : Node2D
     private void Stop(Fx fx)
     {
         fx.StopAt = _clock;
-        fx.StopUntil = _clock + LifeMath.HitStopSeconds;
+        fx.StopUntil = _clock + (LifeMath.HitStopSeconds * ShakeRules.HitStop(Sim.UserSettings.Shake)); // Q25: «Тряска и вспышки».
     }
 
     // A shown enemy strikes: its strike cell plays once from the start, in step with the blow (not round and round).

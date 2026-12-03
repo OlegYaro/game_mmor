@@ -88,7 +88,8 @@ public partial class WeatherFx : Node2D
         }
 
         _strength = goal > _strength ? Math.Min(goal, _strength + (FadePerSecond * step)) : Math.Max(goal, _strength - (FadePerSecond * step));
-        if (_kind == WeatherKind.Storm && _strength > 0.6f)
+        // Q25: at «Тряска и вспышки: нет» the storm keeps its rain and dark sky but never strikes.
+        if (_kind == WeatherKind.Storm && _strength > 0.6f && ShakeRules.Lightning(Sim.UserSettings.Shake) > 0f)
         {
             _nextStrike -= step * _strength;
             if (_nextStrike <= 0f)
@@ -151,7 +152,7 @@ public partial class WeatherFx : Node2D
 
         if (_flash > 0f)
         {
-            DrawRect(rect, new Color(1f, 1f, 0.97f, _flash * FlashAlpha));
+            DrawRect(rect, new Color(1f, 1f, 0.97f, _flash * FlashAlpha * ShakeRules.Lightning(Sim.UserSettings.Shake)));
             if (_flash > 0.5f && _bolt.Length > 1)
             {
                 Vector2[] points = new Vector2[_bolt.Length];

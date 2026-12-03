@@ -57,6 +57,7 @@
     <Compile Include="../../src/Game/World/StreetRules.cs" Link="World/StreetRules.cs" />
     <Compile Include="../../src/Game/World/WeatherRules.cs" Link="World/WeatherRules.cs" />
     <Compile Include="../../src/Game/World/RaidOmenRules.cs" Link="World/RaidOmenRules.cs" />
+    <Compile Include="../../src/Game/World/ShakeRules.cs" Link="World/ShakeRules.cs" />
     <!-- The Godot-free logic of the cinema (ADR 0019); its data types come with SchemaGen, the UI atlas layout with ArtGen. -->
     <Compile Include="../../src/Game/Cinema/MomentWatcher.cs" Link="Cinema/MomentWatcher.cs" />
     <Compile Include="../../src/Game/Cinema/MomentText.cs" Link="Cinema/MomentText.cs" />

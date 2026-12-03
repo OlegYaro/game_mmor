@@ -68,7 +68,7 @@ public static class MenuSmoke
             root = GD.Load<PackedScene>("res://Gameplay/GameRoot.tscn").Instantiate<GameRoot>();
             owner.AddChild(root);
             root.Bind(host);
-            return CheckMainMenu(ui, host) ?? CheckPause(root, host) ?? CheckWeather(root) ?? CheckCredits(ui) ?? CheckLoading(ui) ?? Readability(ui, host, root);
+            return CheckMainMenu(ui, host) ?? CheckPause(root, host) ?? CheckWeather(root) ?? CheckShake(root) ?? CheckCredits(ui) ?? CheckLoading(ui) ?? Readability(ui, host, root);
         }
         finally
         {
@@ -265,6 +265,52 @@ public static class MenuSmoke
         }
 
         GD.Print("Smoke menu: a storm fades in and strikes lightning, a blizzard waits for it to fade, «Погода» off clears the sky");
+        return null;
+    }
+
+    // Q25 (UX-30): «Тряска и вспышки: нет» leaves the camera still and the storm without lightning; «мягко» shakes less than «полностью».
+    private static string? CheckShake(GameRoot root)
+    {
+        if (root.Weather is not { } weather || root.View?.Camera is not { } camera)
+        {
+            return "menu: no weather layer or camera for the shake check";
+        }
+
+        ShakeLevel kept = UserSettings.Shake;
+        float before = camera.Trauma;
+        try
+        {
+            UserSettings.SetShake(ShakeLevel.Off);
+            camera.AddTrauma(0.5f);
+            float off = camera.Trauma - before;
+            weather.Forced = new WeatherNow(WeatherKind.Storm, 1f);
+            int strikes = weather.Strikes;
+            for (int i = 0; i < 600; i++)
+            {
+                weather.Advance(0.05);
+            }
+
+            int struck = weather.Strikes - strikes;
+            UserSettings.SetShake(ShakeLevel.Soft);
+            float soft0 = camera.Trauma;
+            camera.AddTrauma(0.1f);
+            float soft = camera.Trauma - soft0;
+            UserSettings.SetShake(ShakeLevel.Full);
+            float full0 = camera.Trauma;
+            camera.AddTrauma(0.1f);
+            float full = camera.Trauma - full0;
+            if (off != 0f || struck != 0 || soft <= 0f || soft >= full)
+            {
+                return $"menu: shake «нет» added trauma {off} and struck {struck} times; «мягко» {soft}, «полностью» {full}";
+            }
+        }
+        finally
+        {
+            weather.Forced = null;
+            UserSettings.SetShake(kept);
+        }
+
+        GD.Print("Smoke menu: «Тряска и вспышки: нет» keeps the camera still and the storm dark without lightning, «мягко» shakes less");
         return null;
     }
 

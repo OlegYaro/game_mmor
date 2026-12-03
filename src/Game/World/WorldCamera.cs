@@ -409,7 +409,8 @@ public partial class WorldCamera : Camera2D
     }
 
     /// <summary>Adds shake trauma (clamped to 1): a broken gate 0.6, a fallen hero 0.8.</summary>
-    public void AddTrauma(float amount) => _trauma = Math.Clamp(_trauma + Math.Max(0f, amount), 0f, 1f);
+    public void AddTrauma(float amount) =>
+        _trauma = Math.Clamp(_trauma + (Math.Max(0f, amount) * ShakeRules.Trauma(Sim.UserSettings.Shake)), 0f, 1f); // Q25: «Тряска и вспышки».
 
     /// <summary>
     /// Slides the black bars in (<paramref name="on"/>) or out over <paramref name="seconds"/>; each bar is

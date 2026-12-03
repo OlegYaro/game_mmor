@@ -2862,6 +2862,11 @@ ui.fx.keys.settings.taken,"Клавиша {0} уже занята: «{1}». Сн
 ui.fx.keys.settings.reserved,Клавишу {0} назначить нельзя: она нужна игре.,{0} cannot be bound: the game needs it.
 ui.fx.weather.setting,Погода,Weather
 ui.fx.weather.setting_hint,"Дождь, гроза и метель над миром. Только вид: на работу и бой не влияют.","Rain, thunderstorms and blizzards over the world. Only the look: work and battle are not affected."
+ui.fx.shake.setting,Тряска и вспышки,Shake and flashes
+ui.fx.shake.setting_hint,"Дрожь экрана от ударов и обвалов, вспышка удара и молния. «Мягко» ослабляет их, «нет» убирает совсем.","The screen shaking from blows and collapses, the flash of a blow and lightning. «Soft» weakens them, «None» removes them."
+ui.fx.shake.full,Полностью,Full
+ui.fx.shake.soft,Мягко,Soft
+ui.fx.shake.off,Нет,None
 ui.fx.build.places,Места: +{0},Places: +{0}
 ui.fx.build.storage,Склад: +{0},Storage: +{0}
 ui.fx.build.done,Готово!,Done!
