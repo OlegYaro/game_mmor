@@ -203,6 +203,11 @@ public static class CombatSmoke
             return "combat: squad 2 raised no banner in its fight";
         }
 
+        if (CheckMinimapDesk(root, sim, world, guard) is { } deskMiss)
+        {
+            return "combat: " + deskMiss;
+        }
+
         int hits = layer.HitsSeen;
         if (hits == 0)
         {
@@ -228,7 +233,52 @@ public static class CombatSmoke
         }
 
         GD.Print($"Smoke combat: orc drawn, squad plaques, {hits} hits from the feed, bodies at least {least:0.00} px apart, "
-            + $"tunics by squad and a banner, fight resolved ({(enemyGone ? "orc" : "guard")} fell) OK");
+            + $"tunics by squad and a banner, minimap marks and right-click order, fight resolved ({(enemyGone ? "orc" : "guard")} fell) OK");
+        return null;
+    }
+
+    // Q19 (UX-27): the minimap marks the guard of squad 2 and, with the guard selected, a right click on it sends a move order;
+    // without a selection it sends nothing. Null when all is well (or the guard fell, then there is nobody to order).
+    private static string? CheckMinimapDesk(GameRoot root, CoreSimulation sim, GameWorld world, EntityId guard)
+    {
+        if (root.Minimap is not { } minimap || root.CommandMode is not { } mode)
+        {
+            return "the minimap or the army control is missing";
+        }
+
+        if (!world.Combatants.Has(guard) || !sim.Positions.TryGet(guard, out Position at))
+        {
+            return null;
+        }
+
+        sim.Step(10);
+        int tile = (at.TileY * world.Size) + at.TileX;
+        if (!sim.Positions.TryGet(guard, out at) || !minimap.Marks.Any(m => m.Kind == MinimapMarkKind.Own && m.Tile == (at.TileY * world.Size) + at.TileX))
+        {
+            return $"the minimap does not mark the guard of squad 2 ({minimap.Marks.Count} marks, guard at tile {tile})";
+        }
+
+        (int px, int py) = Core.Geometry.IsoProjection.TileCenter(at.TileX + 2, at.TileY);
+        Vector2 local = minimap.WorldToMinimap(new Vector2(px, py));
+        mode.ClearSelection();
+        if (minimap.OrderFrom(local))
+        {
+            return "a right click on the minimap sent an order with nobody selected";
+        }
+
+        // The army control learns its fighters in its frame (as CommandSmoke does).
+        mode._Process(0);
+        mode.Refresh();
+        mode.SetSelection([guard], add: false);
+        if (!minimap.OrderFrom(local) || mode.LastOrder.Kind != CombatOrderKind.Move)
+        {
+            Vector2 back = minimap.MinimapToWorld(local);
+            return $"a right click on the minimap sent no move order for the selected guard (last order {mode.LastOrder.Kind}, "
+                + $"selected {mode.Selected.Count}, running {mode.Simulation is not null}, minimap {minimap.Size}, local {local}, "
+                + $"world {back} for {px},{py}, wired {minimap.OrderAt is not null}, direct {mode.OrderToTile(at.TileX + 2, at.TileY)})";
+        }
+
+        mode.ClearSelection();
         return null;
     }
 

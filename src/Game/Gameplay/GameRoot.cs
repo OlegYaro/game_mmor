@@ -238,6 +238,12 @@ public partial class GameRoot : Node
             _commandMode = new CommandMode { Name = "CommandMode", GroundClick = OnGroundClick };
             _commandMode.HandsOffChanged += ApplyHandsOff;
             AddChild(_commandMode);
+            if (_minimapView is not null)
+            {
+                // Q19 (UX-27): a right click on the minimap orders the selected fighters there.
+                _minimapView.OrderAt = _commandMode.OrderToTile;
+            }
+
             var buildings = new BuildingLayer { Name = "BuildingLayer" };
             var overlay = new FootprintOverlay();
             _overlay = overlay;
