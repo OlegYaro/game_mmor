@@ -95,11 +95,14 @@ public partial class ResidentPlates : Control
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         Span<Resident> residents = world.Residents.Values;
         EntityId selected = _selection?.Selected ?? EntityId.None;
+        bool forAll = Game.Sim.UserSettings.PlatesForAll;
+        _seen.Clear();
+        _ranks.Clear();
         for (int i = 0; i < owners.Length; i++)
         {
             EntityId id = owners[i];
             Resident r = residents[i];
-            if (r.State == ResidentState.Leaving)
+            if (r.State == ResidentState.Leaving || !sim.Positions.TryGet(id, out Core.Entities.Position at))
             {
                 continue;
             }
@@ -115,18 +118,27 @@ public partial class ResidentPlates : Control
 
             bool hurt = max > 0 && hp < max;
             bool idle = !soldier && IsIdle(sim, id);
-            if (!Game.Sim.UserSettings.PlatesForAll && !soldier && !hurt && !idle && id != selected && id != _hover)
-            {
-                continue;
-            }
+            int rank = PlateCrowd.RankOf(id == selected || id == _hover, hurt, idle, soldier, forAll);
+            _seen.Add((id, hp, max, ResidentFaces.FightOf(r), soldier, idle));
+            _ranks.Add((at.TileX, at.TileY, rank));
+        }
 
-            _who.Add((id, hp, max, ResidentFaces.FightOf(r), soldier, idle));
+        // UX-37: in a crowd only those the player must know of keep a plate (PlateCrowd).
+        foreach (int i in PlateCrowd.Keep(_ranks, thin: !forAll))
+        {
+            (EntityId id, _, _, _, _, _) = _seen[i];
+            _who.Add(_seen[i]);
+            Resident r = world.Residents.Get(id);
             if (!_faces.TryGetValue(id, out var face) || face.Name != r.Name || face.Profession != r.Profession.Value)
             {
                 _faces[id] = (r.Name, r.Profession.Value, ResidentFaces.PortraitOf(sim, id));
             }
         }
     }
+
+    // Scan's scratch: every resident on the map with its plate's numbers, and its tile and rank for PlateCrowd.
+    private readonly List<(EntityId Id, int Hp, int MaxHp, int Fight, bool Soldier, bool Idle)> _seen = [];
+    private readonly List<(int TileX, int TileY, int Rank)> _ranks = [];
 
     public override void _Process(double delta)
     {
