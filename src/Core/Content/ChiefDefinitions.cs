@@ -18,7 +18,6 @@ namespace Core.Content;
 /// <param name="GearScore">Weights that rank two pieces of gear for one slot (the better one is worn when found).</param>
 /// <param name="CaptiveWaitDays">Days a freed captive waits at its place for a free house before it goes to the people (AP6).</param>
 /// <param name="PlaceRecoverDays">Days a place of power's guard needs to make up the fighters the player killed (AP5).</param>
-/// <param name="ForgeSmith">True: the forge works a blueprint only with a smith in its crew (wave 4, ECO-039).</param>
 /// <param name="Trophies">Gear a repelled raid leaves for the chief, one piece per repelled raid in this order (the trophies of the raid).</param>
 /// <param name="DuplicateGearGold">Gold into the treasury for a piece of gear the chief owns already (no clutter in the armory).</param>
 /// <param name="EdictsInForce">Wave 5b (К28): decrees that may be in force at once.</param>
@@ -40,7 +39,6 @@ public sealed record ChiefBalanceDef(
     GearScoreDef GearScore,
     [property: Range(0, 365)] [property: Description("Days a freed captive waits at its place for a free house (AP6).")] int CaptiveWaitDays,
     [property: Range(0, 365)] [property: Description("Days a place of power's guard needs to make up the fighters it lost (AP5).")] int PlaceRecoverDays,
-    [property: Description("True: the forge works a blueprint only with a smith in its crew.")] bool ForgeSmith,
     [property: Description("Gear a repelled raid leaves for the chief, one piece per repelled raid in this order.")] IReadOnlyList<string> Trophies,
     [property: Range(0, 100000)] [property: Description("Gold for a piece of gear the chief owns already.")] int DuplicateGearGold,
     [property: Range(1, 8)] [property: Description("Decrees that may be in force at once (wave 5b, К28).")] int EdictsInForce,
@@ -507,7 +505,6 @@ public static class GearSlots
 /// <param name="Health">Maximum health it adds.</param>
 /// <param name="Sight">Tiles of sight it adds.</param>
 /// <param name="SpeedPermille">Walking speed it adds, in thousandths.</param>
-/// <param name="Forge">How the forge makes it from its blueprint; null: found only.</param>
 public sealed record GearDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression(GearSlots.Pattern)] string Slot,
@@ -515,8 +512,7 @@ public sealed record GearDef(
     [property: Range(0, 100)] int Defense = 0,
     [property: Range(0, 10000)] int Health = 0,
     [property: Range(0, 64)] int Sight = 0,
-    [property: Range(0, 1000)] int SpeedPermille = 0,
-    GearForgeDef? Forge = null) : IContentDef
+    [property: Range(0, 1000)] int SpeedPermille = 0) : IContentDef
 {
     /// <summary>The score of the piece by <paramref name="weights"/> (higher is better).</summary>
     public long ScoreBy(GearScoreDef weights)
@@ -526,13 +522,6 @@ public sealed record GearDef(
             + ((long)SpeedPermille * weights.SpeedPermille);
     }
 }
-
-/// <summary>How the forge makes a piece of gear from its blueprint (wave 5a, AP11).</summary>
-/// <param name="Cost">Items taken from the storages (and gold from the treasury) when the order is given.</param>
-/// <param name="Hours">Game hours the smith works on it.</param>
-public sealed record GearForgeDef(
-    IReadOnlyList<ItemAmountDef> Cost,
-    [property: Range(1, 240)] int Hours) : IContentSection;
 
 /// <summary>File envelope for <c>data/balance/chief.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>

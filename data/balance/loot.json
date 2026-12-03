@@ -35,10 +35,11 @@
             { "item": "lumber", "weight": 3, "min": 8, "max": 16 },
             { "item": "ingot", "weight": 1, "min": 2, "max": 3 },
             { "item": "gear_road_boots", "weight": 1, "min": 1, "max": 1 },
-            { "item": "gear_seal_ring", "weight": 1, "min": 1, "max": 1 }
-          ],
-          "blueprintChancePermille": 350,
-          "blueprints": ["gear_iron_helm", "gear_mail_shirt", "gear_chief_sword"]
+            { "item": "gear_seal_ring", "weight": 1, "min": 1, "max": 1 },
+            { "item": "gear_iron_helm", "weight": 1, "min": 1, "max": 1 },
+            { "item": "gear_mail_shirt", "weight": 1, "min": 1, "max": 1 },
+            { "item": "gear_chief_sword", "weight": 1, "min": 1, "max": 1 }
+          ]
         }
       ],
       "lairs": {
@@ -68,7 +69,7 @@
             "incomeGold": 12,
             "arrivalPoints": 0,
             "captivePermille": 400,
-            "cache": { "goldMin": 40, "goldMax": 80, "items": [ { "item": "ingot", "weight": 1, "min": 4, "max": 6 } ], "blueprint": "gear_chief_sword" }
+            "cache": { "goldMin": 40, "goldMax": 80, "items": [ { "item": "ingot", "weight": 1, "min": 4, "max": 6 } ], "gear": "gear_chief_sword" }
           },
           {
             "id": "quarry",
@@ -101,7 +102,7 @@
             "incomeGold": 6,
             "arrivalPoints": 0,
             "captivePermille": 700,
-            "cache": { "goldMin": 40, "goldMax": 80, "items": [ { "item": "sword", "weight": 1, "min": 1, "max": 1 } ], "gear": "gear_oak_shield", "blueprint": "gear_mail_shirt" }
+            "cache": { "goldMin": 40, "goldMax": 80, "items": [ { "item": "sword", "weight": 1, "min": 1, "max": 1 } ], "gear": "gear_oak_shield" }
           }
         ],
         "captives": [ "blacksmith", "healer" ],

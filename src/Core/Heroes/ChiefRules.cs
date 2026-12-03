@@ -24,11 +24,10 @@ public enum ChiefEventKind : byte
     /// <summary>The chief owns the gear <see cref="ChiefEvent.Name"/> already: <see cref="ChiefEvent.Amount"/> gold instead.</summary>
     GearDuplicate = 4,
 
-    /// <summary>The blueprint of <see cref="ChiefEvent.Name"/> was found (from <see cref="ChiefEvent.Reason"/>).</summary>
+    /// <summary>The blueprint of the siege engine <see cref="ChiefEvent.Name"/> was found (from <see cref="ChiefEvent.Reason"/>).</summary>
     BlueprintFound = 5,
 
-    /// <summary>The smith works on <see cref="ChiefEvent.Name"/>; it is ready in <see cref="ChiefEvent.Amount"/> hours.</summary>
-    ForgeOrdered = 6,
+    // 6 was the forge's order (the forging of gear, cut in step 2, wave 2.2, CUT-09); the number stays free.
 
     /// <summary>The hero put on or took off gear by hand (<see cref="ChiefEvent.Name"/>, <see cref="ChiefEvent.Reason"/> the slot).</summary>
     GearChanged = 7,
@@ -541,10 +540,9 @@ public static class ChiefRules
             throw new ArgumentException("The chief's talents are unknown, repeated or more than the levels give.", nameof(state));
         }
 
-        if (!saved.Armory.All(Is<GearDef>) || !saved.Blueprints.All(Is<GearDef>) || saved.Blueprints.Zip(saved.Blueprints.Skip(1)).Any(p => p.First.Value >= p.Second.Value)
-            || !saved.ForgeOrders.All(o => Is<GearDef>(o.Gear) && o.ReadyTick > sim.Tick))
+        if (!saved.Armory.All(Is<GearDef>))
         {
-            throw new ArgumentException("The chief's armory, blueprints or forge orders are invalid.", nameof(state));
+            throw new ArgumentException("The chief's armory is invalid.", nameof(state));
         }
 
         int points = world.Pois.Count;

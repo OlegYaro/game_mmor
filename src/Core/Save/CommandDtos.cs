@@ -73,7 +73,6 @@ namespace Core.Save;
 [JsonDerivedType(typeof(ChooseTalentCommandDto), ChooseTalentCommand.KindName)]
 [JsonDerivedType(typeof(EquipGearCommandDto), EquipGearCommand.KindName)]
 [JsonDerivedType(typeof(UnequipGearCommandDto), UnequipGearCommand.KindName)]
-[JsonDerivedType(typeof(ForgeGearCommandDto), ForgeGearCommand.KindName)]
 [JsonDerivedType(typeof(DevFameCommandDto), DevFameCommand.KindName)]
 [JsonDerivedType(typeof(DevGearCommandDto), DevGearCommand.KindName)]
 [JsonDerivedType(typeof(IssueEdictCommandDto), IssueEdictCommand.KindName)]
@@ -176,9 +175,8 @@ public abstract record CommandDto
             ChooseTalentCommand c => new ChooseTalentCommandDto(c.Talent),
             EquipGearCommand c => new EquipGearCommandDto(c.Gear, c.Slot),
             UnequipGearCommand c => new UnequipGearCommandDto(c.Slot),
-            ForgeGearCommand c => new ForgeGearCommandDto(c.Gear),
             DevFameCommand c => new DevFameCommandDto(c.Amount),
-            DevGearCommand c => new DevGearCommandDto(c.Gear, c.Blueprint),
+            DevGearCommand c => new DevGearCommandDto(c.Gear),
             IssueEdictCommand c => new IssueEdictCommandDto(c.Edict),
             ChooseGoalCommand c => new ChooseGoalCommandDto(c.Goal),
             ChooseModeCommand c => new ChooseModeCommandDto(c.Mode),
@@ -791,14 +789,6 @@ public sealed record UnequipGearCommandDto(int Slot) : CommandDto
     public override ISimCommand ToCommand() => new UnequipGearCommand(Slot);
 }
 
-/// <summary>DTO of <see cref="ForgeGearCommand"/> (since format v24, wave 5a).</summary>
-/// <param name="Gear">Gear id.</param>
-public sealed record ForgeGearCommandDto(string Gear) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new ForgeGearCommand(Gear ?? string.Empty);
-}
-
 /// <summary>DTO of <see cref="DevFameCommand"/> (since format v24, wave 5a).</summary>
 /// <param name="Amount">Fame.</param>
 public sealed record DevFameCommandDto(int Amount) : CommandDto
@@ -809,11 +799,10 @@ public sealed record DevFameCommandDto(int Amount) : CommandDto
 
 /// <summary>DTO of <see cref="DevGearCommand"/> (since format v24, wave 5a).</summary>
 /// <param name="Gear">Gear id.</param>
-/// <param name="Blueprint">True: the blueprint.</param>
-public sealed record DevGearCommandDto(string Gear, bool Blueprint) : CommandDto
+public sealed record DevGearCommandDto(string Gear) : CommandDto
 {
     /// <inheritdoc />
-    public override ISimCommand ToCommand() => new DevGearCommand(Gear ?? string.Empty, Blueprint);
+    public override ISimCommand ToCommand() => new DevGearCommand(Gear ?? string.Empty);
 }
 
 /// <summary>DTO of <see cref="IssueEdictCommand"/> (format v24, wave 5b: a new command kind, no new format).</summary>

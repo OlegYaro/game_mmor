@@ -837,7 +837,7 @@ internal sealed class RunMetrics
         Add("day", sim.Now.Day);
         Add("era", _bot.Era.Id);
 
-        // Wave 5a (frame K-3): the chief's fame, level, talents, gear and blueprints.
+        // Wave 5a (frame K-3): the chief's fame, level, talents and gear.
         Add("fame", ChiefRules.Fame(sim));
         Add("hero_level", ChiefRules.Level(sim));
         Add("talents", world.Chief.Talents.Count);
@@ -845,7 +845,6 @@ internal sealed class RunMetrics
             b[..1].ToUpperInvariant() + world.Chief.Talents.Count(t => sim.Content.Get<TalentDef>(t).Branch == b).ToString(CultureInfo.InvariantCulture))));
         Add("gear_worn", GearRules.Worn(sim).Count());
         Add("gear_armory", world.Chief.Armory.Count);
-        Add("blueprints", world.Chief.Blueprints.Count);
         // Wave 5b: the party.
         Add("goal", Core.Heroes.PartyRules.Goal(sim).Id);
         Add("milestone", world.Chief.Milestone);

@@ -1514,7 +1514,7 @@ ui.hero.armory,Оружейная,Armory
 ui.hero.armory_empty,Запасных вещей нет: найденное лучше надетого вождь надевает сам.,No spare pieces: the chief puts on anything better than what he wears himself.
 ui.hero.armory_put_on,Щелчок — надеть (на место похуже),Click — put on (in place of the weaker piece)
 ui.hero.slot_empty,пусто,empty
-ui.hero.slot_empty_tip,"Вещи приходят из сундуков и руин, с мест силы, трофеями с отбитых набегов и из кузницы по чертежу.","Pieces come from chests and ruins, places of power, as trophies of repelled raids and from the forge by a blueprint."
+ui.hero.slot_empty_tip,"Вещи приходят из сундуков и руин, с мест силы и трофеями с отбитых набегов.","Pieces come from chests and ruins, places of power and as trophies of repelled raids."
 ui.hero.slot_take_off,Щелчок — снять в оружейную,Click — take off into the armory
 ui.hero.slot.head,Голова,Head
 ui.hero.slot.body,Тело,Body
@@ -1530,19 +1530,6 @@ ui.hero.gear.defense,защита +{0},defense +{0}
 ui.hero.gear.health,здоровье +{0},health +{0}
 ui.hero.gear.sight,обзор +{0},sight +{0}
 ui.hero.gear.speed,шаг +{0}%,pace +{0}%
-ui.hero.forge,Кузница: чертежи,The forge: blueprints
-ui.hero.forge_none,Чертежей нет: их находят в руинах и местах силы.,No blueprints: they are found in ruins and places of power.
-ui.hero.forge_idle,"Кузнец свободен: выберите, что выковать.",The smith is free: choose what to forge.
-ui.hero.forge_working,Кузнец куёт «{0}»: ещё {1} ч.,The smith forges {0}: {1} h more.
-ui.hero.forge_order,"Выковать «{0}» — {1}, {2} ч.","Forge {0} — {1}, {2} h"
-ui.hero.forge_ready,Щелчок — отдать кузнецу: цена спишется со складов и казны.,Click — give it to the smith: the cost comes from the storages and the treasury.
-ui.hero.forge_refusal.unknown,Эту вещь не выковать.,This piece cannot be forged.
-ui.hero.forge_refusal.no_blueprint,Нет чертежа.,No blueprint.
-ui.hero.forge_refusal.owned,Эта вещь у вождя уже есть или в работе.,"The chief has this piece already, or it is being forged."
-ui.hero.forge_refusal.busy,Кузнец занят другой вещью.,The smith works on another piece.
-ui.hero.forge_refusal.no_forge,Нужна кузница.,A forge is needed.
-ui.hero.forge_refusal.no_smith,В кузнице нет кузнеца: наймите его у каравана или освободите из плена.,No smith at the forge: hire one at a caravan or free one from captivity.
-ui.hero.forge_refusal.no_materials,Не хватает слитков или золота.,Not enough ingots or gold.
 talent.warlord_banner.name,Знамя вождя,The chief's banner
 talent.warlord_banner.desc,"Бойцы и ополчение в 6 клетках от вождя: атака +2, защита +2.","Fighters and militia within 6 tiles of the chief: attack +2, defense +2."
 talent.warlord_banner.style,"Вождь ведёт строй сам: выходите героем к воротам и к лестницам — там, где знамя, бой крепче.","The chief leads the line himself: take the hero to the gate and the ladders — where the banner stands, the fight is harder."
@@ -1602,10 +1589,8 @@ chronicle.talent_chosen,Вождь избрал путь: «{0}».,The chief cho
 herald.gear_worn,{0} надевает: {1},The {0} puts on: {1}
 herald.gear_armory,В оружейную: {1},To the armory: {1}
 chronicle.gear_found,У вождя новая вещь: {0}.,The chief has a new piece: {0}.
-herald.blueprint_found,Найден чертёж: {0}. Ковать в кузнице («Кузница: чертежи» в окне героя); нужен кузнец,A blueprint found: {0}. Forge it in the forge («The forge: blueprints» in the hero window); a smith is needed
+herald.blueprint_found,Найден чертёж: {0}. Строится в осадной мастерской,A blueprint found: {0}. The siege workshop can build it now
 chronicle.blueprint_found,Найден чертёж: {0}.,A blueprint was found: {0}.
-herald.blueprint_gold,"Найден чертёж, но все такие уже известны: {0} золота в казну","A blueprint found, but every one is known already: {0} gold for the treasury"
-chronicle.blueprint_gold,Чертёж уже известен: {0} золота.,The blueprint was known already: {0} gold.
 ui.hero.edicts,Указы вождя,The chief's decrees
 ui.hero.edicts_rule,"Указ стоит золота из казны, действует несколько часов и потом отдыхает. Одновременно в силе не больше {0}. Указ объявляется от костра или ратуши.","A decree costs gold from the treasury, lasts a few hours and then rests. At most {0} are in force at once. A decree is proclaimed from the campfire or the town hall."
 ui.hero.edict_card,"{0} · {1} зол. · {2} ч

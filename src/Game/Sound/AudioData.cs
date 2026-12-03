@@ -630,7 +630,7 @@ public static class AudioEventKeys
     /// <summary>Wave 5a: the hero put on a piece of gear (a buckle, a clink of mail).</summary>
     public const string GearWorn = "chief.gear";
 
-    /// <summary>Wave 5a: a blueprint or a piece for the armory was found.</summary>
+    /// <summary>Wave 5a: a piece for the armory or the blueprint of a siege engine was found.</summary>
     public const string ChiefFound = "chief.found";
 
     /// <summary>Wave 5a: a talent was taken.</summary>

@@ -400,8 +400,8 @@ internal static class LairRules
         world.AddLairEvent(sim.Tick, LairEventKind.Taken, point, poi.X, poi.Y, kind.Id, kind.IncomeGold, 0);
         sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "The player takes the {kind} at {x},{y}: {income} gold a day",
             LogField.Of("kind", kind.Id), LogField.Of("x", poi.X), LogField.Of("y", poi.Y), LogField.Of("income", kind.IncomeGold));
-        // Wave 5a (AP5, К-3): the place is the player's: its wound is over; a richer cache for the treasure seeker; its gear and
-        // blueprint go to the chief; the deed brings fame.
+        // Wave 5a (AP5, К-3): the place is the player's: its wound is over; a richer cache for the treasure seeker; its gear goes
+        // to the chief; the deed brings fame.
         world.Chief.WoundList.RemoveAll(w => w.Point == point);
         int at = lines.FindIndex(l => l.Item == FoodSupply.TaxItem);
         if (at >= 0)
@@ -413,11 +413,6 @@ internal static class LairRules
         if (kind.Cache.Gear is { } gear)
         {
             Heroes.GearRules.TryGive(sim, gear, kind.Id);
-        }
-
-        if (kind.Cache.Blueprint is { } blueprint)
-        {
-            Heroes.GearRules.LearnBlueprint(sim, blueprint, kind.Id);
         }
 
         Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.Place);

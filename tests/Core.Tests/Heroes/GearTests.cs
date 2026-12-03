@@ -11,8 +11,8 @@ namespace Core.Tests.Heroes;
 
 /// <summary>
 /// The hero's gear (wave 5a, MOT-009, CON-015, AP11; ADR 0026): nine slots and the armory; a piece is worn at once when its slot is
-/// empty or it is better, else it goes to the armory; a piece owned already is gold; the player swaps by hand; the forge makes a
-/// piece from its blueprint with a smith; a repelled raid leaves a trophy; gear adds to the hero's stats.
+/// empty or it is better, else it goes to the armory; a piece owned already is gold; the player swaps by hand; a repelled raid leaves
+/// a trophy; gear adds to the hero's stats.
 /// </summary>
 public sealed class GearTests
 {
@@ -22,12 +22,16 @@ public sealed class GearTests
 
     [Fact]
     [Trait("Req", "FR-HERO-04")]
-    public void TheGearDataFillsTheNineSlotsAndEveryBlueprintCanBeForged()
+    public void TheGearDataFillsTheNineSlotsAndEveryPieceCanBeFound()
     {
         ContentCatalog content = SimTestData.Real;
         Assert.Equal(["amulet", "body", "hands", "head", "legs", "ring", "shield", "weapon"], content.Gear.Select(g => g.Slot).Distinct().Order(StringComparer.Ordinal));
         Assert.InRange(content.Gear.Count, 10, 15);
-        Assert.All(content.Loot.Tables.SelectMany(t => t.Blueprints ?? []), b => Assert.NotNull(content.Gear.Single(g => g.Id == b).Forge));
+
+        // Step 2, wave 2.2 (CUT-09): no forge, so every piece comes from a chest or ruins, a place of power or a trophy.
+        HashSet<string> sources = [.. content.Loot.Tables.SelectMany(t => t.Items).Select(i => i.Item), .. content.Chief.Trophies];
+        sources.UnionWith(content.Loot.Lairs?.Kinds.Select(k => k.Cache.Gear).OfType<string>() ?? []);
+        Assert.All(content.Gear, g => Assert.Contains(g.Id, sources));
         Assert.All(content.Chief.Trophies, t => Assert.Contains(content.Gear, g => g.Id == t));
         Assert.True(GearSlots.Fits("ring", "ring1") && GearSlots.Fits("ring", "ring2") && GearSlots.Fits("head", "head"));
         Assert.False(GearSlots.Fits("ring", "amulet"));
@@ -44,7 +48,7 @@ public sealed class GearTests
         int weapon = SlotOf(sim, "weapon");
         GearRules.Give(sim, Id(sim, "gear_boar_spear"), "chest");
         Assert.Equal("gear_boar_spear", GearRules.WornIn(sim, weapon)!.Id);
-        GearRules.Give(sim, Id(sim, "gear_chief_sword"), "forge");
+        GearRules.Give(sim, Id(sim, "gear_chief_sword"), "ruins");
         Assert.Equal("gear_chief_sword", GearRules.WornIn(sim, weapon)!.Id);
         Assert.Equal([Id(sim, "gear_boar_spear")], world.Chief.Armory);
         GearRules.Give(sim, Id(sim, "gear_orc_cleaver"), "trophy"); // worse than the sword: to the armory
@@ -116,45 +120,23 @@ public sealed class GearTests
     [Fact]
     [Trait("Req", "FR-HERO-04")]
     [Trait("Req", "FR-NPC-14")]
-    public void TheForgeMakesAPieceFromItsBlueprintWithASmithAndTheCost()
+    public void APieceFoundWithoutAForgeIsWornAtOnceAndOneClickSwapsItBack()
     {
-        (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement(SimTestData.Real);
+        // Step 2, wave 2.2 (CUT-09): the forge makes no gear any more; a piece from a chest, ruins, a place or a trophy is worn at once
+        // without a forge or a smith, and the player swaps it with one command.
+        (Simulation sim, _) = JobTestWorld.NewSettlement(SimTestData.Real);
         GameWorld world = sim.World!;
-        const string Helm = "gear_iron_helm";
-        Assert.Equal(ForgeRefusal.Unknown, GearRules.CheckForge(sim, "gear_boar_spear")); // found only
-        Assert.Equal(ForgeRefusal.NoBlueprint, GearRules.CheckForge(sim, Helm));
-        Assert.True(GearRules.LearnBlueprint(sim, Helm, "ruins"));
-        Assert.False(GearRules.LearnBlueprint(sim, Helm, "ruins"));
-        Assert.Equal(ForgeRefusal.NoForge, GearRules.CheckForge(sim, Helm));
+        Assert.DoesNotContain(world.Buildings.Values.ToArray(), b => sim.Content.Get(b.Def).Id == sim.Content.Combat.ForgeBuilding);
+        int head = SlotOf(sim, "head");
+        Assert.True(GearRules.TryGive(sim, "gear_iron_helm", "ruins"));
+        Assert.Equal("gear_iron_helm", GearRules.WornIn(sim, head)!.Id);
+        Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.GearFound && e.Name == "gear_iron_helm" && e.Reason == "ruins" && e.Amount == 1);
 
-        Core.Tests.Buildings.BuildingTestWorld.Build(sim, "forge");
-        Assert.Equal(ForgeRefusal.NoSmith, GearRules.CheckForge(sim, Helm));
-        EntityId smith = JobTestWorld.SpawnIdle(sim, "blacksmith");
-        EntityId forge = world.Buildings.Entities.ToArray().Single(e => sim.Content.Get(world.Buildings.Get(e).Def).Id == "forge");
-        sim.Enqueue(new AssignResidentCommand(forge, smith));
+        GearRules.Give(sim, Id(sim, "gear_fur_hat"), "chest"); // worse: the armory
+        sim.Enqueue(new EquipGearCommand("gear_fur_hat", head));
         sim.Step();
-        Assert.Equal(ForgeRefusal.NoMaterials, GearRules.CheckForge(sim, Helm));
-
-        JobTestWorld.Fill(sim, storage, "ingot", 4);
-        world.Treasury += 40;
-        Assert.Equal(ForgeRefusal.None, GearRules.CheckForge(sim, Helm));
-        sim.Enqueue(new ForgeGearCommand(Helm));
-        sim.Step();
-        ForgeOrder order = Assert.Single(world.Chief.ForgeOrders);
-        Assert.Equal((0, 0), (JobTestWorld.Stored(sim, storage, "ingot"), world.Treasury));
-        Assert.Equal(ForgeRefusal.Owned, GearRules.CheckForge(sim, Helm));
-        Assert.True(GearRules.LearnBlueprint(sim, "gear_mail_shirt", "farmstead"));
-        Assert.Equal(ForgeRefusal.Busy, GearRules.CheckForge(sim, "gear_mail_shirt"));
-        sim.Enqueue(new ForgeGearCommand("gear_mail_shirt"));
-        sim.Step();
-        Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.Refused && e.Reason == "busy");
-
-        Residents.ResidentTestWorld.StepTo(sim, order.ReadyTick);
-        Assert.Empty(world.Chief.ForgeOrders);
-        Assert.Equal(Helm, GearRules.WornIn(sim, SlotOf(sim, "head"))!.Id);
-        Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.GearFound && e.Name == Helm && e.Reason == "forge");
-        Assert.Null(GearRules.NextBlueprint(sim, ["gear_iron_helm", "gear_mail_shirt"])); // both known
-        Assert.Equal("gear_chief_sword", GearRules.NextBlueprint(sim, ["gear_iron_helm", "gear_chief_sword"]));
+        Assert.Equal("gear_fur_hat", GearRules.WornIn(sim, head)!.Id);
+        Assert.Equal([Id(sim, "gear_iron_helm")], world.Chief.Armory);
     }
 
     [Fact]

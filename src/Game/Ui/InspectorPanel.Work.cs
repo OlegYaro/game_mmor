@@ -20,7 +20,7 @@ namespace Game.Ui;
 /// «∞», three mode glyphs («сделать N», «держать на складе N», «бесконечно»; the lit one pressed again stops the order) and what the
 /// order means now; the workers (one: a big portrait, the name, the skill and «Сменить J»; more: a row of portraits and empty places),
 /// the garrison (with «Нанять N бойцов J»; soldiers are never disbanded, a post sends its last soldier home with «−»), the dwellers of a
-/// house; for the forge the chief's blueprints, for a mine its vein. It also chooses the scene and its state line: what the building
+/// house; for a mine its vein. It also chooses the scene and its state line: what the building
 /// does, or why it stands with the remedy a click leads to. Everything shown is read from Core; the buttons only send commands, and
 /// whom to place is chosen in «Назначения» (<see cref="AssignmentsRequested"/>).
 /// </summary>
@@ -57,10 +57,6 @@ public partial class InspectorPanel
     private Label _dwellHead = null!;
     private HFlowContainer _dwellFlow = null!;
     private readonly List<PortraitSlot> _dwellSlots = [];
-    private VBoxContainer _forge = null!;
-    private HFlowContainer _forgeList = null!;
-    private Label _forgeStatus = null!;
-    private readonly List<KitButton> _forgeButtons = [];
     private string _workersText = string.Empty;
     private string? _reason;
     private string? _statusText;
@@ -107,15 +103,6 @@ public partial class InspectorPanel
     /// <summary>What the order means now («Держать на складе 6» and «есть 4, доделать 2»).</summary>
     public string OrderText => _modeText.Text + "\n" + _modeDetail.Text;
 
-    /// <summary>The blueprint buttons of the forge (iteration 2, И5 part 2), one per blueprint the chief knows, in order.</summary>
-    public IReadOnlyList<KitButton> ForgeButtons => [.. _forgeButtons.Where(b => b.Visible)];
-
-    /// <summary>True while the forge's blueprints are shown.</summary>
-    public bool ForgeVisible => _forge.Visible;
-
-    /// <summary>What the forge's smith does for the chief («Кузнец свободен…», «Кузнец куёт…»), empty when hidden.</summary>
-    public string ForgeStatusText => _forge.Visible ? _forgeStatus.Text : string.Empty;
-
     /// <summary>True while the work block (order, workers, garrison) is shown.</summary>
     public bool WorkVisible => _work.Visible;
 
@@ -152,7 +139,6 @@ public partial class InspectorPanel
         _work.AddChild(_resource);
         _note = new StatusLine("WorkNote", wrap: true);
         _work.AddChild(_note);
-        _work.AddChild(BuildForge());
         var holder = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         holder.AddChild(_work);
         holder.AddChild(BuildDwellers());
@@ -267,20 +253,6 @@ public partial class InspectorPanel
         return _dwell;
     }
 
-    // The forge's part (iteration 2, И5 part 2; it was the hero window's): what the smith forges and a button per blueprint.
-    private VBoxContainer BuildForge()
-    {
-        _forge = new VBoxContainer { Name = "Forge", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
-        Label heading = UiTheme.Label("ui.hero.forge", UiTheme.CapsLabel);
-        heading.Name = "ForgeHeading";
-        _forge.AddChild(heading);
-        _forgeStatus = Wrapped(small: true);
-        _forge.AddChild(_forgeStatus);
-        _forgeList = new HFlowContainer { Name = "Blueprints", MouseFilter = MouseFilterEnum.Ignore };
-        _forge.AddChild(_forgeList);
-        return _forge;
-    }
-
     // A button of a row height (the siege block's actions use it too).
     private static Button WorkButton(string key, Action onPressed, int minWidth)
     {
@@ -359,7 +331,6 @@ public partial class InspectorPanel
             ShowOrder(sim, def, building, shop, recipe);
         }
 
-        ShowForge(sim, world, def);
         ShowResource(world, content, building, kind);
         string? reason = garrison ? null : WorkshopUi.IdleReason(sim, Selected, building, kind, crew.Count, recipe, shop);
 
@@ -709,74 +680,6 @@ public partial class InspectorPanel
         && !Core.Combat.WeaponTiers.HasSmith(sim, sim.World!, Selected, work)
             ? BuildingText.Format(this, "ui.inspector.status.no_smith", Tr("profession." + work.Smith + ".name"), work.BaseTier)
             : null;
-
-    // The forge (iteration 2, И5 part 2): the chief's blueprints, one button each («Выковать …»), disabled with Core's reason,
-    // and what the smith forges now. Hidden for every other building.
-    private void ShowForge(Simulation sim, GameWorld world, BuildingDef def)
-    {
-        // The chief's blueprints show at the forge once there are any (a forge without them says nothing about them).
-        _forge.Visible = string.Equals(def.Id, sim.Content.Combat.ForgeBuilding, StringComparison.Ordinal)
-            && (world.Chief.Blueprints.Count > 0 || world.Chief.ForgeOrders.Count > 0);
-        if (!_forge.Visible)
-        {
-            return;
-        }
-
-        long ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
-        ChiefState chief = world.Chief;
-        SetText(_forgeStatus, chief.ForgeOrders.Count > 0
-            ? BuildingText.Format(this, "ui.hero.forge_working", Tr("gear." + sim.Content.Get(chief.ForgeOrders[0].Gear).Id + ".name"),
-                Math.Max(1, (chief.ForgeOrders[0].ReadyTick - sim.Tick + ticksPerHour - 1) / ticksPerHour))
-            : chief.Blueprints.Count == 0 ? Tr("ui.hero.forge_none") : Tr("ui.hero.forge_idle"));
-
-        IReadOnlyList<DefId> blueprints = chief.Blueprints;
-        while (_forgeButtons.Count < blueprints.Count)
-        {
-            int index = _forgeButtons.Count;
-            var button = new KitButton("ForgeBlueprint" + index.ToString(CultureInfo.InvariantCulture), ButtonKind.Secondary)
-            {
-                ThemeTypeVariation = UiTheme.CompactButton,
-                CustomMinimumSize = new Vector2(0, Tok.ButtonCompactHeight),
-            };
-            button.Pressed += () => OrderForge(index);
-            _forgeButtons.Add(button);
-            _forgeList.AddChild(button);
-        }
-
-        for (int i = 0; i < _forgeButtons.Count; i++)
-        {
-            KitButton button = _forgeButtons[i];
-            button.Visible = i < blueprints.Count;
-            if (!button.Visible)
-            {
-                continue;
-            }
-
-            // The button names the piece; its tooltip the whole order (the cost, the hours) and whether the smith takes it.
-            GearDef gear = sim.Content.Get<GearDef>(blueprints[i]);
-            SetText(button, Tr("gear." + gear.Id + ".name"));
-            button.Icon = UiTheme.Piece(UiAtlasLayout.GearIconId(gear.Id));
-            string order = BuildingText.Format(this, "ui.hero.forge_order", Tr("gear." + gear.Id + ".name"), BuildingText.FormatItems(this, sim.Content, gear.Forge!.Cost), gear.Forge.Hours);
-            ForgeRefusal refusal = GearRules.CheckForge(sim, gear.Id);
-            if (refusal == ForgeRefusal.None)
-            {
-                button.Enable();
-                button.TooltipText = order + "\n" + Tr("ui.hero.forge_ready");
-            }
-            else
-            {
-                button.Disable(order + "\n" + Tr("ui.hero.forge_refusal." + ForgeGearCommand.RefusalNames[(int)refusal]));
-            }
-        }
-    }
-
-    private void OrderForge(int index)
-    {
-        if (_host is { IsRunning: true } host && host.Simulation.World is { } world && index < world.Chief.Blueprints.Count)
-        {
-            host.Send(new ForgeGearCommand(host.Simulation.Content.Get(world.Chief.Blueprints[index]).Id));
-        }
-    }
 
     private void SendRecipe(string recipe)
     {

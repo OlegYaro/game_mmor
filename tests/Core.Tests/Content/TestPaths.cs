@@ -80,8 +80,6 @@ internal static class TestPaths
         {
             table!["itemChancePermille"] = 0;
             table["items"] = new System.Text.Json.Nodes.JsonArray();
-            table.AsObject().Remove("blueprints"); // wave 5a: they name gear
-            table.AsObject().Remove("blueprintChancePermille");
         }
 
         // Wave 4: and without the places of power (their caches and guards name items and units of the full data).

@@ -109,9 +109,6 @@ internal sealed record SettlerOptions
     /// <summary>Wave 5a: the talent branch the chief prefers (null: the first talent offered).</summary>
     public string? TalentBranch { get; init; }
 
-    /// <summary>Wave 5a (AP11): the smith forges the gear of every blueprint found, once the ingots and gold are spare.</summary>
-    public bool ForgeGear { get; init; } = true;
-
     /// <summary>
     /// Wave 5b (the goal «conquer the orcs»): after a raid is done, another sets out once the soldiers are home a day and the
     /// nearest camp still stands — the plundered camp is destroyed by the next one, then the next camp.
@@ -243,11 +240,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         if (_o.Goal is { } goal && bot.Tick == 0)
         {
             bot.Enqueue(new Core.Sim.ChooseGoalCommand(goal)); // wave 6: «Замирить край» is chosen before its first milestone
-        }
-
-        if (_o.ForgeGear)
-        {
-            ForgeGear(bot);
         }
 
         if (_o.Edicts)

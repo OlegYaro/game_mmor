@@ -124,11 +124,6 @@ public sealed record LootBalanceDef(
 /// Wave 4 (ECO-029: the reward grows with the distance): gold added per 100 tiles (Chebyshev) from the settlement center (the
 /// map's start without one), rounded down.
 /// </param>
-/// <param name="BlueprintChancePermille">
-/// Wave 5a (AP11): chance in thousandths that the point also holds a blueprint: the first of <paramref name="Blueprints"/> the
-/// chief does not know yet (none when it knows them all).
-/// </param>
-/// <param name="Blueprints">Gear ids whose blueprints the point may hold, in the order they are found.</param>
 public sealed record LootTableDef(
     [property: RegularExpression(LootBalanceDef.OpenablePoiPattern)] string Poi,
     [property: Range(0, 100000)] [property: Description("Least gold found (inclusive, provisional).")] int GoldMin,
@@ -136,11 +131,7 @@ public sealed record LootTableDef(
     [property: Range(0, 1000)] [property: Description("Chance in thousandths that one of the items is found as well (provisional).")] int ItemChancePermille,
     IReadOnlyList<LootItemDef> Items,
     [property: Range(0, 10000)] [property: Description("Wave 4 (ECO-029): gold added per 100 tiles from the settlement center (provisional).")]
-    int GoldPerHundredTiles = 0,
-    [property: Range(0, 1000)] [property: Description("Wave 5a (AP11): chance in thousandths of a blueprint as well (provisional).")]
-    int BlueprintChancePermille = 0,
-    [property: Description("Wave 5a: gear ids whose blueprints the point may hold, the first one not known yet is found.")]
-    IReadOnlyList<string>? Blueprints = null) : IContentSection;
+    int GoldPerHundredTiles = 0) : IContentSection;
 
 /// <summary>
 /// The blueprint of a siege engine (wave 4a, Б14; 05_progression §9 п. 6, 06_plan §5.2 «03 Q6»): it opens the engine

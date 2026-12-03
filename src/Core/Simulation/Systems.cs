@@ -247,11 +247,6 @@ internal sealed class ChiefSystem : ISimSystem
             return;
         }
 
-        if (world.Chief.ForgeOrders.Count > 0)
-        {
-            Core.Heroes.GearRules.CompleteForge(sim, world);
-        }
-
         int ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
         if (world.Chief.WaitingCaptives.Count > 0 && sim.Tick % ticksPerHour == 0)
         {

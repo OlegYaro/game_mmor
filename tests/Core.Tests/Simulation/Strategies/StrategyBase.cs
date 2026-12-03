@@ -46,32 +46,6 @@ internal abstract class StrategyBase : IStrategy
         Decide(bot);
     }
 
-    /// <summary>
-    /// Wave 5a (AP11): orders the first blueprint's gear the forge takes now, while the storages keep twice its ingots over (the
-    /// soldiers' weapons come first) and the treasury its gold and a reserve of 100.
-    /// </summary>
-    protected static void ForgeGear(BotContext bot)
-    {
-        Core.Sim.GameWorld world = bot.World;
-        if (world.Chief.ForgeOrders.Count > 0)
-        {
-            return;
-        }
-
-        foreach (Core.Content.DefId id in world.Chief.Blueprints)
-        {
-            Core.Content.GearDef gear = bot.Content.Get<Core.Content.GearDef>(id);
-            bool spare = gear.Forge!.Cost.All(c => c.Item == Core.Economy.FoodSupply.TaxItem
-                ? world.Treasury >= c.Count + 100
-                : bot.Stored(c.Item) >= c.Count * 2);
-            if (spare && Core.Heroes.GearRules.CheckForge(bot.Sim, gear.Id) == Core.Heroes.ForgeRefusal.None)
-            {
-                bot.Enqueue(new Core.Sim.ForgeGearCommand(gear.Id));
-                return;
-            }
-        }
-    }
-
     // Wave 5a: the chests and ruins the hero gave up on (unreachable) or opened, per bot.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BotContext, HashSet<int>> _sought = [];
 

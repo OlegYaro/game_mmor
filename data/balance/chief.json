@@ -22,7 +22,6 @@
       "gearScore": { "attack": 50, "defense": 50, "health": 2, "sight": 10, "speedPermille": 1 },
       "captiveWaitDays": 10,
       "placeRecoverDays": 4,
-      "forgeSmith": true,
       "trophies": ["gear_orc_fang", "gear_orc_cleaver"],
       "duplicateGearGold": 25,
       "edictsInForce": 2,

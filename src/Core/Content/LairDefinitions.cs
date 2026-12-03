@@ -198,13 +198,11 @@ public sealed record LairKindDef(
 /// <param name="GoldMax">Most gold.</param>
 /// <param name="Items">Every entry is found, its count rolled.</param>
 /// <param name="Gear">Wave 5a (MOT-009): a piece of gear the place holds for the hero; null: none.</param>
-/// <param name="Blueprint">Wave 5a (AP11): the gear whose blueprint the place holds (learnt once); null: none.</param>
 public sealed record LairCacheDef(
     [property: Range(0, 100000)] int GoldMin,
     [property: Range(0, 100000)] int GoldMax,
     IReadOnlyList<LootItemDef> Items,
-    [property: RegularExpression(ContentId.Pattern)] string? Gear = null,
-    [property: RegularExpression(ContentId.Pattern)] string? Blueprint = null) : IContentSection;
+    [property: RegularExpression(ContentId.Pattern)] string? Gear = null) : IContentSection;
 
 /// <summary>
 /// The weights of the estimate in words (wave 4): the guard's points (its units' power) against the player's force near the

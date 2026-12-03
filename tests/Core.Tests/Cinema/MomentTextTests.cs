@@ -51,7 +51,11 @@ public sealed partial class MomentTextTests
         {
             yield return new Moment(MomentKind.GearFound, 10) { Name = gear.Id, Reason = "chest", Amount = 1 };
             yield return new Moment(MomentKind.GearFound, 10) { Name = gear.Id, Reason = "trophy", Amount = 0 };
-            yield return new Moment(MomentKind.BlueprintFound, 10) { Name = gear.Id, Reason = "ruins" };
+        }
+
+        foreach (EngineBlueprintDef blueprint in Content.Loot.EngineBlueprintList)
+        {
+            yield return new Moment(MomentKind.BlueprintFound, 10) { Name = blueprint.Unit, Reason = "ruins" };
         }
         foreach (EdictDef edict in Content.Chief.Edicts)
         {

@@ -18,8 +18,7 @@ namespace Game.Ui;
 /// 5b ADR 0027): one page and the chronicle. The page has three zones under the road of the party's goal (its milestones as stations:
 /// passed, the next with its progress, the later ones; the outcome, the ruin clock and, while it may still change, the other goals).
 /// Left, the hero: the title and the level with the fame towards the next one (the tooltip names every deed and how much), the portrait
-/// between the equipment slots (a click takes a piece off), the armory under it (a click puts a piece on) and the forge's blueprints (a
-/// click orders, the tooltip says why not). Middle, the chief's strength as tiles (attack, defence, health, sight, step — the tooltip
+/// between the equipment slots (a click takes a piece off) and the armory under it (a click puts a piece on). Middle, the chief's strength as tiles (attack, defence, health, sight, step — the tooltip
 /// says where each comes from), the charter of the town hall in force, and the chronicle's last lines. Right, the decrees as scrolls (the
 /// price, the hours and what it does; in force or resting with the hours left, or why it cannot be proclaimed) with the militia last.
 /// Below, the talents as cards: those taken, the two offered at a new level (a click takes one), those still to come. The tab «Летопись»
@@ -42,7 +41,6 @@ public partial class HeroWindow : KitWindow
     private readonly List<Button> _offer = [];
     private readonly List<Button> _slots = [];
     private readonly List<Button> _armory = [];
-    private readonly List<Button> _forge = [];
     private readonly List<Button> _edicts = [];
     private readonly List<Button> _goals = [];
     private readonly List<Control> _taken = [];
@@ -63,8 +61,6 @@ public partial class HeroWindow : KitWindow
     private VBoxContainer _slotsRight = null!;
     private HFlowContainer _armoryRow = null!;
     private Label _armoryEmpty = null!;
-    private VBoxContainer _forgeList = null!;
-    private Label _forgeStatus = null!;
     private Label _goalTitle = null!;
     private Label _goalStep = null!;
     private HBoxContainer _road = null!;
@@ -239,7 +235,7 @@ public partial class HeroWindow : KitWindow
         page.AddChild(_goalRow);
     }
 
-    // The hero: title, level and fame; the portrait between the slots; the armory and the forge.
+    // The hero: title, level and fame; the portrait between the slots; the armory.
     private VBoxContainer BuildDoll()
     {
         var doll = new VBoxContainer { Name = "Doll", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, CustomMinimumSize = new Vector2(Tok.BuildingCardWidth, 0) };
@@ -279,12 +275,6 @@ public partial class HeroWindow : KitWindow
         doll.AddChild(_armoryEmpty);
         _armoryRow = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
         doll.AddChild(_armoryRow);
-        doll.AddChild(Caps("ui.hero.forge"));
-        _forgeStatus = UiTheme.Label(string.Empty, UiTheme.Muted);
-        _forgeStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        doll.AddChild(_forgeStatus);
-        _forgeList = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
-        doll.AddChild(_forgeList);
         return doll;
     }
 
@@ -399,7 +389,7 @@ public partial class HeroWindow : KitWindow
     /// <inheritdoc/>
     protected override void OnBound()
     {
-        foreach (Button b in _slots.Concat(_armory).Concat(_forge).Concat(_edicts).Concat(_goals))
+        foreach (Button b in _slots.Concat(_armory).Concat(_edicts).Concat(_goals))
         {
             b.QueueFree();
         }
@@ -411,7 +401,6 @@ public partial class HeroWindow : KitWindow
 
         _slots.Clear();
         _armory.Clear();
-        _forge.Clear();
         _edicts.Clear();
         _goals.Clear();
         _taken.Clear();
@@ -436,7 +425,7 @@ public partial class HeroWindow : KitWindow
 
         UpdateRecent();
 
-        // Rebuild only when something the window shows changed (a cheap signature of the chief, the gear and the forge).
+        // Rebuild only when something the window shows changed (a cheap signature of the chief and the gear).
         long signature = Signature(sim, world);
         if (!_languageDirty && signature == _shown)
         {
@@ -451,7 +440,6 @@ public partial class HeroWindow : KitWindow
         FillEdicts(sim, world);
         FillTalents(sim, world);
         FillGear(sim, world);
-        FillForge(sim, world);
         if (Tabs is { } tabs)
         {
             tabs.Tabs[ChiefTab].SetCount(ChiefRules.PendingChoices(sim));
@@ -1063,54 +1051,6 @@ public partial class HeroWindow : KitWindow
         }
     }
 
-    // ------------------------------------------------------------ forge
-
-    private void FillForge(CoreSimulation sim, GameWorld world)
-    {
-        long ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
-        _forgeStatus.Text = world.Chief.ForgeOrders.Count > 0
-            ? BuildingText.Format(this, "ui.hero.forge_working", Tr("gear." + sim.Content.Get(world.Chief.ForgeOrders[0].Gear).Id + ".name"),
-                Math.Max(1, (world.Chief.ForgeOrders[0].ReadyTick - sim.Tick + ticksPerHour - 1) / ticksPerHour))
-            : world.Chief.Blueprints.Count == 0 ? Tr("ui.hero.forge_none") : Tr("ui.hero.forge_idle");
-
-        IReadOnlyList<DefId> blueprints = world.Chief.Blueprints;
-        while (_forge.Count < blueprints.Count)
-        {
-            int index = _forge.Count;
-            Button b = GearButton();
-            b.Pressed += () => OrderForge(index);
-            _forge.Add(b);
-            _forgeList.AddChild(b);
-        }
-
-        for (int i = 0; i < _forge.Count; i++)
-        {
-            Button b = _forge[i];
-            b.Visible = i < blueprints.Count;
-            if (i >= blueprints.Count)
-            {
-                continue;
-            }
-
-            GearDef gear = sim.Content.Get<GearDef>(blueprints[i]);
-            ForgeRefusal refusal = GearRules.CheckForge(sim, gear.Id);
-            b.Text = BuildingText.Format(this, "ui.hero.forge_order", Tr("gear." + gear.Id + ".name"), BuildingText.FormatItems(this, sim.Content, gear.Forge!.Cost), gear.Forge.Hours);
-            b.Icon = UiTheme.Piece(UiAtlasLayout.GearIconId(gear.Id));
-            b.Disabled = refusal != ForgeRefusal.None;
-            b.TooltipText = GearTip(gear) + "\n" + (refusal == ForgeRefusal.None
-                ? Tr("ui.hero.forge_ready")
-                : Tr("ui.hero.forge_refusal." + ForgeGearCommand.RefusalNames[(int)refusal]));
-        }
-    }
-
-    private void OrderForge(int index)
-    {
-        if (Host is { IsRunning: true } host && host.Simulation.World is { } world && index < world.Chief.Blueprints.Count)
-        {
-            Send(new ForgeGearCommand(host.Simulation.Content.Get(world.Chief.Blueprints[index]).Id));
-        }
-    }
-
     // ------------------------------------------------------------ helpers
 
     private static Label Caps(string key)
@@ -1141,15 +1081,10 @@ public partial class HeroWindow : KitWindow
             }
         }
 
-        long forge = chief.ForgeOrders.Count == 0 ? -1 : chief.ForgeOrders[0].ReadyTick - sim.Tick;
-        long hours = forge < 0 ? -1 : forge / Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
-        // The storages' ingots decide the forge's buttons too: the tick in steps of 100 refreshes those now and then.
         long hash = chief.Fame;
         hash = (hash * 1_000_003) ^ chief.Talents.Count;
         hash = (hash * 1_000_003) ^ gear;
         hash = (hash * 1_000_003) ^ chief.Armory.Count;
-        hash = (hash * 1_000_003) ^ chief.Blueprints.Count;
-        hash = (hash * 1_000_003) ^ hours;
         hash = (hash * 1_000_003) ^ world.ReachedEra.Value;
         hash = (hash * 1_000_003) ^ world.Treasury;
         // Wave 5b: the decrees (count, and their hours through the tick below), the goal, the milestones, the outcome, the militia.

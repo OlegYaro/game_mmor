@@ -89,26 +89,14 @@ internal static class LootRules
             }
         }
 
-        // Wave 5a: the treasure seeker finds more gold; a blueprint maybe; opening is exploration and brings fame.
+        // Wave 5a: the treasure seeker finds more gold; opening is exploration and brings fame.
         int gold = lines.FindIndex(l => l.Item == FoodSupply.TaxItem);
         if (gold >= 0)
         {
             lines[gold] = (FoodSupply.TaxItem, (int)Math.Min(int.MaxValue, Heroes.ChiefRules.Scale(sim, TalentEffects.FindPermille, lines[gold].Count, up: false)));
         }
 
-        bool blueprintRolled = table.BlueprintChancePermille > 0 && sim.Rng[RngStreamId.Loot].ChancePermille(table.BlueprintChancePermille);
-        string? blueprint = blueprintRolled ? Heroes.GearRules.NextBlueprint(sim, table.Blueprints) : null;
         Grant(sim, world, hero, lines, kind, point.X, point.Y);
-        if (blueprint is not null)
-        {
-            Heroes.GearRules.LearnBlueprint(sim, blueprint, kind);
-        }
-        else if (blueprintRolled)
-        {
-            // Iteration 2 (I5): every blueprint of the list is known, so the roll pays gold instead of getting lost.
-            Heroes.GearRules.BlueprintExhausted(sim, kind);
-        }
-
         if (point.Kind == PoiKind.Ruins)
         {
             Heroes.GearRules.RollEngineBlueprint(sim, kind); // wave 4a (Б14): the catapult's blueprint from the ruins

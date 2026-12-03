@@ -97,27 +97,6 @@
                   "minimum": 0,
                   "maximum": 10000,
                   "description": "Wave 4 (ECO-029): gold added per 100 tiles from the settlement center (provisional)."
-                },
-                "blueprintChancePermille": {
-                  "type": "integer",
-                  "default": 0,
-                  "minimum": 0,
-                  "maximum": 1000,
-                  "description": "Wave 5a (AP11): chance in thousandths of a blueprint as well (provisional)."
-                },
-                "blueprints": {
-                  "type": [
-                    "array",
-                    "null"
-                  ],
-                  "items": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "default": null,
-                  "description": "Wave 5a: gear ids whose blueprints the point may hold, the first one not known yet is found."
                 }
               },
               "required": [
@@ -294,14 +273,6 @@
                           }
                         },
                         "gear": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "default": null,
-                          "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
-                        },
-                        "blueprint": {
                           "type": [
                             "string",
                             "null"

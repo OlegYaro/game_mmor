@@ -605,13 +605,6 @@ public sealed class ContentCatalog
             {
                 CheckTalent(file, index, talent, loaded, errors);
             }
-            else if (def is GearDef gear && gear.Forge is { } forge)
-            {
-                for (int i = 0; i < forge.Cost.Count; i++)
-                {
-                    CheckTarget<ItemDef>(file, $"$.items[{index}].forge.cost[{i}].item", gear.Id, forge.Cost[i].Item, "item", byId, errors);
-                }
-            }
             else if (def is ProfessionDef profession)
             {
                 CheckProfession(file, index, profession, errors);
@@ -720,12 +713,6 @@ public sealed class ContentCatalog
             {
                 CheckItemOrGear(file, $"$.items[{index}].tables[{i}].items[{k}].item", loot.Id, loot.Tables[i].Items[k].Item, byId, errors);
             }
-
-            IReadOnlyList<string> blueprints = loot.Tables[i].Blueprints ?? [];
-            for (int k = 0; k < blueprints.Count; k++)
-            {
-                CheckBlueprint(file, $"$.items[{index}].tables[{i}].blueprints[{k}]", loot.Id, blueprints[k], byId, errors);
-            }
         }
 
         for (int i = 0; i < loot.EngineBlueprintList.Count; i++)
@@ -782,11 +769,6 @@ public sealed class ContentCatalog
             {
                 CheckTarget<GearDef>(file, $"$.items[{index}].lairs.kinds[{i}].cache.gear", loot.Id, gear, "gear", byId, errors);
             }
-
-            if (lairs.Kinds[i].Cache.Blueprint is { } blueprint)
-            {
-                CheckBlueprint(file, $"$.items[{index}].lairs.kinds[{i}].cache.blueprint", loot.Id, blueprint, byId, errors);
-            }
         }
     }
 
@@ -799,16 +781,6 @@ public sealed class ContentCatalog
         }
 
         CheckTarget<ItemDef>(file, path, owner, target, "item", byId, errors);
-    }
-
-    // Wave 5a (AP11): a blueprint names a piece of gear the forge can make.
-    private static void CheckBlueprint(string file, string path, string owner, string target, Dictionary<string, IContentDef> byId, List<ContentError> errors)
-    {
-        CheckTarget<GearDef>(file, path, owner, target, "gear", byId, errors);
-        if (byId.TryGetValue(target, out IContentDef? found) && found is GearDef { Forge: null })
-        {
-            errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{owner}': the blueprint of '{target}' is useless, the forge cannot make it (no forge)."));
-        }
     }
 
     // Wave 5b: a milestone's era is an era, and its side is the side of some race (the camps of that side count).

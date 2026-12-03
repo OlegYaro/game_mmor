@@ -106,7 +106,7 @@ public static class ChiefSmoke
         }
 
         // A piece of gear: worn in its slot with its icon; a click on the slot takes it off into the armory.
-        host.Send(new DevGearCommand("gear_iron_helm", Blueprint: false));
+        host.Send(new DevGearCommand("gear_iron_helm"));
         sim.Step(2);
         window.Refresh();
         int head = sim.Content.Hero.EquipmentSlots.ToList().IndexOf("head");

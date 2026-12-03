@@ -3,11 +3,6 @@ using Core.Determinism;
 
 namespace Core.Heroes;
 
-/// <summary>A piece of gear the smith works on (wave 5a, AP11): ready at <paramref name="ReadyTick"/>.</summary>
-/// <param name="Gear">The gear.</param>
-/// <param name="ReadyTick">Tick the piece is ready and goes to the chief.</param>
-public readonly record struct ForgeOrder(DefId Gear, long ReadyTick);
-
 /// <summary>A freed captive waiting at its place for a free house (wave 5a, AP6).</summary>
 /// <param name="Point">Index of the place of power (point of interest).</param>
 /// <param name="Profession">The captive's profession.</param>
@@ -31,10 +26,10 @@ public readonly record struct EdictRecord(string Edict, long StartTick, long Unt
 
 /// <summary>
 /// The state of the hero as chief (wave 5a, frame K-3 «вождь», format v24, ADR 0026): fame (= the hero's experience; the level
-/// follows from it), the talents chosen in order, the spare gear of the armory, the blueprints known, the forge's orders, the
-/// captives waiting for a house, the wounds of the places of power, the day's big deals; and wave 5b: the decrees in force or at
-/// rest (<see cref="EdictRules"/>), the party's goal, mode, milestones and outcome, the ruin clock and the setbacks
-/// (<see cref="PartyRules"/>). The worn gear is the hero's <see cref="Inventory.Equipment"/>.
+/// follows from it), the talents chosen in order, the spare gear of the armory, the captives waiting for a house, the wounds of the
+/// places of power, the day's big deals; and wave 5b: the decrees in force or at rest (<see cref="EdictRules"/>), the party's goal,
+/// mode, milestones and outcome, the ruin clock and the setbacks (<see cref="PartyRules"/>). The worn gear is the hero's
+/// <see cref="Inventory.Equipment"/>. Step 2, wave 2.2 (CUT-09): the gear's blueprints and the forge's orders went with the forging.
 /// </summary>
 public sealed class ChiefState
 {
@@ -43,8 +38,6 @@ public sealed class ChiefState
 
     private readonly List<DefId> _talents = [];
     private readonly List<DefId> _armory = [];
-    private readonly List<DefId> _blueprints = [];
-    private readonly List<ForgeOrder> _forge = [];
     private readonly List<WaitingCaptive> _captives = [];
     private readonly List<PlaceWound> _wounds = [];
     private readonly List<EdictRecord> _edicts = [];
@@ -57,12 +50,6 @@ public sealed class ChiefState
 
     /// <summary>Spare gear (not worn), in the order it came.</summary>
     public IReadOnlyList<DefId> Armory => _armory;
-
-    /// <summary>Gear whose blueprints the chief knows, ascending by id value.</summary>
-    public IReadOnlyList<DefId> Blueprints => _blueprints;
-
-    /// <summary>The forge's orders, in the order they were given.</summary>
-    public IReadOnlyList<ForgeOrder> ForgeOrders => _forge;
 
     /// <summary>Captives waiting for a free house, in the order they were freed.</summary>
     public IReadOnlyList<WaitingCaptive> WaitingCaptives => _captives;
@@ -110,7 +97,7 @@ public sealed class ChiefState
     public bool EasyScouting { get; internal set; }
 
     /// <summary>True while every field has its default (a new game, or a save before format v24): then it adds nothing to the state hash.</summary>
-    public bool IsDefault => Fame == 0 && _talents.Count == 0 && _armory.Count == 0 && _blueprints.Count == 0 && _forge.Count == 0 && _captives.Count == 0
+    public bool IsDefault => Fame == 0 && _talents.Count == 0 && _armory.Count == 0 && _captives.Count == 0
         && _wounds.Count == 0 && BigDealDay == -1 && BigDeals == 0 && TrophiesGiven == 0 && _edicts.Count == 0 && Goal.Length == 0
         && Mode == DefaultMode && Milestone == 0 && Outcome == PartyRules.None && OutcomeTick == -1 && RuinSinceTick == -1 && Setbacks == 0 && !EasyScouting;
 
@@ -122,10 +109,6 @@ public sealed class ChiefState
     internal int EffectCacheCount { get; set; } = -1;
 
     internal List<DefId> ArmoryList => _armory;
-
-    internal List<DefId> BlueprintList => _blueprints;
-
-    internal List<ForgeOrder> ForgeList => _forge;
 
     internal List<WaitingCaptive> CaptiveList => _captives;
 
@@ -150,8 +133,6 @@ public sealed class ChiefState
         EffectCache = null;
         EffectCacheCount = -1;
         Reset(_armory, snapshot.Armory);
-        Reset(_blueprints, snapshot.Blueprints);
-        Reset(_forge, snapshot.ForgeOrders);
         Reset(_captives, snapshot.WaitingCaptives);
         Reset(_wounds, snapshot.Wounds);
         BigDealDay = snapshot.BigDealDay;
@@ -170,7 +151,7 @@ public sealed class ChiefState
     }
 
     /// <summary>A copy of everything for a save.</summary>
-    public ChiefSnapshot Snapshot() => new(Fame, [.. _talents], [.. _armory], [.. _blueprints], [.. _forge], [.. _captives], [.. _wounds], BigDealDay, BigDeals,
+    public ChiefSnapshot Snapshot() => new(Fame, [.. _talents], [.. _armory], [.. _captives], [.. _wounds], BigDealDay, BigDeals,
         TrophiesGiven, [.. _edicts], Goal, Mode, Milestone, Outcome, OutcomeTick, RuinSinceTick, Setbacks, EasyScouting);
 
     /// <summary>
@@ -191,14 +172,6 @@ public sealed class ChiefState
         writer.WriteInt32(Fame);
         WriteIds(writer, _talents);
         WriteIds(writer, _armory);
-        WriteIds(writer, _blueprints);
-        writer.WriteInt32(_forge.Count);
-        foreach (ForgeOrder order in _forge)
-        {
-            writer.WriteInt32(order.Gear.Value);
-            writer.WriteInt64(order.ReadyTick);
-        }
-
         writer.WriteInt32(_captives.Count);
         foreach (WaitingCaptive captive in _captives)
         {
@@ -265,8 +238,6 @@ public sealed class ChiefState
 /// <param name="Fame">Fame.</param>
 /// <param name="Talents">Chosen talents in order.</param>
 /// <param name="Armory">Spare gear in order.</param>
-/// <param name="Blueprints">Known blueprints, ascending.</param>
-/// <param name="ForgeOrders">The forge's orders.</param>
 /// <param name="WaitingCaptives">Captives waiting for a house.</param>
 /// <param name="Wounds">Wounds of the places of power, ascending by point.</param>
 /// <param name="BigDealDay">Day of the big deals.</param>
@@ -285,8 +256,6 @@ public sealed record ChiefSnapshot(
     int Fame,
     IReadOnlyList<DefId> Talents,
     IReadOnlyList<DefId> Armory,
-    IReadOnlyList<DefId> Blueprints,
-    IReadOnlyList<ForgeOrder> ForgeOrders,
     IReadOnlyList<WaitingCaptive> WaitingCaptives,
     IReadOnlyList<PlaceWound> Wounds,
     long BigDealDay,

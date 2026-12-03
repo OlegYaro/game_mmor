@@ -89,38 +89,6 @@ public sealed record UnequipGearCommand(int Slot) : ISimCommand
     }
 }
 
-/// <summary>The smith forges the piece <paramref name="Gear"/> from its blueprint (wave 5a, AP11, <see cref="GearRules.Forge"/>).</summary>
-/// <param name="Gear">Gear id.</param>
-public sealed record ForgeGearCommand(string Gear) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "forge_gear";
-
-    /// <summary>Save, event and translation names of <see cref="ForgeRefusal"/>, indexed by value.</summary>
-    public static IReadOnlyList<string> RefusalNames { get; } = ["none", "unknown", "no_blueprint", "owned", "busy", "no_forge", "no_smith", "no_materials"];
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        ForgeRefusal refusal = GearRules.Forge(sim, Gear);
-        if (refusal != ForgeRefusal.None)
-        {
-            ChiefRules.Refuse(sim, KindName, RefusalNames[(int)refusal]);
-        }
-    }
-
-    /// <summary>Writes the gear id.</summary>
-    public void WriteState(StateWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        writer.WriteString(Gear);
-    }
-}
-
 /// <summary>
 /// Developer command (console <c>chief fame N</c>, the smoke and the screenshots; wave 5a): the chief earns <paramref name="Amount"/>
 /// fame as for a deed of the console (levels and their events as usual).
@@ -159,12 +127,11 @@ public sealed record DevFameCommand(int Amount) : ISimCommand
 }
 
 /// <summary>
-/// Developer command (console <c>chief gear id</c>, <c>chief blueprint id</c>; wave 5a): the chief gets the piece of gear
-/// <paramref name="Gear"/> as if found (worn when better), or with <paramref name="Blueprint"/> its blueprint.
+/// Developer command (console <c>chief gear id</c>; wave 5a): the chief gets the piece of gear <paramref name="Gear"/> as if found
+/// (worn when better).
 /// </summary>
 /// <param name="Gear">Gear id.</param>
-/// <param name="Blueprint">True: the blueprint instead of the piece.</param>
-public sealed record DevGearCommand(string Gear, bool Blueprint) : ISimCommand
+public sealed record DevGearCommand(string Gear) : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
     public const string KindName = "dev_gear";
@@ -176,19 +143,17 @@ public sealed record DevGearCommand(string Gear, bool Blueprint) : ISimCommand
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        bool done = Blueprint ? GearRules.LearnBlueprint(sim, Gear, DevFameCommand.Deed) : GearRules.TryGive(sim, Gear, DevFameCommand.Deed);
-        if (!done)
+        if (!GearRules.TryGive(sim, Gear, DevFameCommand.Deed))
         {
-            ChiefRules.Refuse(sim, KindName, $"'{Gear}' is no gear{(Blueprint ? " or its blueprint is known" : string.Empty)}");
+            ChiefRules.Refuse(sim, KindName, $"'{Gear}' is no gear");
         }
     }
 
-    /// <summary>Writes the gear id and the flag.</summary>
+    /// <summary>Writes the gear id.</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
         writer.WriteString(Gear);
-        writer.WriteBool(Blueprint);
     }
 }
 

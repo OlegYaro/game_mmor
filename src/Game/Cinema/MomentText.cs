@@ -450,14 +450,8 @@ public static class MomentText
                 return Card(m, herald: TextLine.Of(m.Amount == 1 ? "herald.gear_worn" : "herald.gear_armory", ruler, gear), chronicle: TextLine.Of("chronicle.gear_found", gear),
                     mark: "mark_sword");
             case MomentKind.BlueprintFound:
-                if (m.Amount > 0)
-                {
-                    // Iteration 2 (I5): every blueprint of the place is known, the find pays gold.
-                    TextArg paid = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                    return Card(m, herald: TextLine.Of("herald.blueprint_gold", paid), chronicle: TextLine.Of("chronicle.blueprint_gold", paid), mark: "mark_sack");
-                }
-
-                TextArg plan = TextArg.Key("gear." + m.Name + ".name");
+                // Wave 4a (Б14): the blueprint of a siege engine (the gear's blueprints went with the forge in step 2, CUT-09).
+                TextArg plan = TextArg.Key("unit." + m.Name + ".name");
                 return Card(m, herald: TextLine.Of("herald.blueprint_found", plan), chronicle: TextLine.Of("chronicle.blueprint_found", plan), mark: "mark_sack");
             case MomentKind.LairDefended:
                 TextArg kept = TextArg.Key(LairKey(content, m.Name));

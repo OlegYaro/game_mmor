@@ -6,15 +6,15 @@ using Core.Sim;
 namespace Core.DevConsole;
 
 /// <summary>
-/// Console commands of the chief (wave 5a, NFR-07): chief [fame N | gear id | blueprint id | talent id]; wave 5b: party [goal id |
+/// Console commands of the chief (wave 5a, NFR-07): chief [fame N | gear id | talent id]; wave 5b: party [goal id |
 /// mode id | edict id | step | win | lose | setback].
 /// </summary>
 internal static partial class BuiltInCommands
 {
     private static void RegisterChief(DevConsole console)
     {
-        console.Register("chief", "chief [fame N | gear id | blueprint id | talent id]",
-            "The chief: level, fame and the next threshold, talents taken and offered, gear worn, the armory, blueprints and the forge. With 'fame N' the chief earns N fame, with 'gear id' he gets a piece of gear, with 'blueprint id' its blueprint, with 'talent id' he takes an offered talent (all as commands of the next tick).",
+        console.Register("chief", "chief [fame N | gear id | talent id]",
+            "The chief: level, fame and the next threshold, talents taken and offered, gear worn, the armory. With 'fame N' the chief earns N fame, with 'gear id' he gets a piece of gear, with 'talent id' he takes an offered talent (all as commands of the next tick).",
             Chief);
         console.Register("party", "party [goal id | mode id | edict id | step | win | lose | setback]",
             "The party (wave 5b): goal and milestones, mode, outcome, the ruin clock, the decrees in force and at rest. With 'goal id' or 'mode id' the party chooses (while it may), with 'edict id' the chief issues a decree, 'step' reaches the next milestone, 'win' the goal, 'lose' ends the party, 'setback' sets the settlement back as the soft mode does (all as commands of the next tick).",
@@ -87,7 +87,7 @@ internal static partial class BuiltInCommands
 
     private static ConsoleResult Chief(DevConsoleContext context, IReadOnlyList<string> args)
     {
-        const string UsageText = "Usage: chief [fame N | gear id | blueprint id | talent id]";
+        const string UsageText = "Usage: chief [fame N | gear id | talent id]";
         if (!TryGetWorld(context, out GameWorld? world))
         {
             return ConsoleResult.Fail("There is no world.");
@@ -102,14 +102,14 @@ internal static partial class BuiltInCommands
             {
                 case "fame" when int.TryParse(arg, NumberStyles.Integer, inv, out int amount) && amount > 0:
                     return ConsoleResult.Ok(string.Create(inv, $"{amount} fame queued for tick {sim.Enqueue(new DevFameCommand(amount)).ExecuteTick}"));
-                case "gear" or "blueprint":
+                case "gear":
                     if (!sim.Content.TryGet(arg, out GearDef _))
                     {
                         return ConsoleResult.Fail($"'{arg}' is no gear: {string.Join(", ", sim.Content.Gear.Select(g => g.Id))}");
                     }
 
-                    PendingCommand gear = sim.Enqueue(new DevGearCommand(arg, args[0] == "blueprint"));
-                    return ConsoleResult.Ok(string.Create(inv, $"{args[0]} {arg} queued for tick {gear.ExecuteTick}"));
+                    PendingCommand gear = sim.Enqueue(new DevGearCommand(arg));
+                    return ConsoleResult.Ok(string.Create(inv, $"gear {arg} queued for tick {gear.ExecuteTick}"));
                 case "talent":
                     return ConsoleResult.Ok(string.Create(inv, $"talent {arg} queued for tick {sim.Enqueue(new ChooseTalentCommand(arg)).ExecuteTick}"));
                 default:
@@ -131,8 +131,6 @@ internal static partial class BuiltInCommands
             string.Create(inv, $"bonus: attack +{bonus.Attack}, defense +{bonus.Defense}, health +{bonus.Health}, sight +{bonus.Sight}, speed +{bonus.SpeedPermille}‰"),
             "talents: " + Names(chief.Talents) + "; offered: " + (ChiefRules.Offer(sim) is { Count: > 0 } offer ? string.Join(" | ", offer.Select(t => t.Id)) : "none"),
             "gear worn: " + (GearRules.Worn(sim).Any() ? string.Join(", ", GearRules.Worn(sim).Select(g => g.Id)) : "none") + "; armory: " + Names(chief.Armory),
-            "blueprints: " + Names(chief.Blueprints) + "; forge: " + (chief.ForgeOrders.Count == 0 ? "idle"
-                : string.Create(inv, $"{sim.Content.Get(chief.ForgeOrders[0].Gear).Id} ready at tick {chief.ForgeOrders[0].ReadyTick}")),
             string.Create(inv, $"waiting captives: {chief.WaitingCaptives.Count}; wounded places: {chief.Wounds.Count}; trophies given: {chief.TrophiesGiven}"));
     }
 }

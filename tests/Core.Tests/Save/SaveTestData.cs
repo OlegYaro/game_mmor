@@ -622,7 +622,7 @@ internal static class SaveTestData
     /// A normal 128² game (it has points of interest); wood and stone given in tick 1; a campfire, a storage and a house near the hero;
     /// two farmers spawned; the chief earns the fame of level 4 and ten more (three choices) and takes the banner and the keen eye; the
     /// spear, the chief's sword and the silver ring come (the sword is worn, the spear goes to the armory) and the ring a second time
-    /// (gold instead); the mail shirt's blueprint is learnt and the smith works on it; a captive waits at the first point of interest and
+    /// (gold instead); the mail shirt comes from ruins (worn); a captive waits at the first point of interest and
     /// a guard there is 12 points short; 50 ticks on, the save is taken with one command pending: the third talent.
     /// </summary>
     public static Simulation BuildChiefSlice()
@@ -647,9 +647,7 @@ internal static class SaveTestData
             Assert.True(Core.Heroes.GearRules.TryGive(sim, gear, "chest"));
         }
 
-        Assert.True(Core.Heroes.GearRules.LearnBlueprint(sim, "gear_mail_shirt", "ruins"));
-        Assert.True(sim.Content.TryGetId("gear_mail_shirt", out DefId mail));
-        world.Chief.ForgeList.Add(new Core.Heroes.ForgeOrder(mail, sim.Tick + 900));
+        Assert.True(Core.Heroes.GearRules.TryGive(sim, "gear_mail_shirt", "ruins"));
         Assert.True(sim.Content.TryGetId("healer", out DefId healer));
         Assert.True(world.Pois.Count > 0);
         world.Chief.CaptiveList.Add(new Core.Heroes.WaitingCaptive(0, healer, sim.Tick + 5000));

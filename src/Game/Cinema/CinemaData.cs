@@ -135,7 +135,7 @@ public enum MomentKind
     /// <summary>Wave 5a: a piece of gear came to the chief (worn at once or to the armory).</summary>
     GearFound = 36,
 
-    /// <summary>Wave 5a (AP11): a blueprint was found: the smith can forge its piece.</summary>
+    /// <summary>Wave 4a (Б14): the blueprint of a siege engine was found: the workshop can build it.</summary>
     BlueprintFound = 37,
 
     /// <summary>Wave 5b (К28): the chief proclaimed a decree (the herald and the chronicle).</summary>

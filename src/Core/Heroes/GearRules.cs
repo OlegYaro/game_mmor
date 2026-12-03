@@ -1,4 +1,3 @@
-using Core.Buildings;
 using Core.Combat;
 using Core.Content;
 using Core.Economy;
@@ -8,41 +7,14 @@ using Core.Sim;
 
 namespace Core.Heroes;
 
-/// <summary>Why the forge does not take a blueprint order (<see cref="GearRules.CheckForge"/>). Append only.</summary>
-public enum ForgeRefusal : byte
-{
-    /// <summary>The order can be given.</summary>
-    None = 0,
-
-    /// <summary>The id is not a piece of gear the forge makes.</summary>
-    Unknown = 1,
-
-    /// <summary>The chief has not found its blueprint.</summary>
-    NoBlueprint = 2,
-
-    /// <summary>The chief owns the piece already, or the smith works on it.</summary>
-    Owned = 3,
-
-    /// <summary>The smith works on another piece.</summary>
-    Busy = 4,
-
-    /// <summary>No finished forge in the settlement.</summary>
-    NoForge = 5,
-
-    /// <summary>No forge has a smith in its crew (<see cref="ChiefBalanceDef.ForgeSmith"/>).</summary>
-    NoSmith = 6,
-
-    /// <summary>The storages and the treasury do not hold the cost.</summary>
-    NoMaterials = 7,
-}
-
 /// <summary>
 /// The hero's gear (wave 5a, MOT-009, CON-015, ADR 0026): nine slots (<see cref="HeroBalanceDef.EquipmentSlots"/>, the hero's
 /// <see cref="Inventory.Equipment"/>) and the armory of spare pieces (<see cref="ChiefState.Armory"/>). Gear is the hero's own, never a
-/// good of the storages. A piece comes from a chest or ruins, a place of power, a repelled raid (the trophies) or the forge (from
-/// its blueprint); without micromanagement it is worn at once when its slot is empty or it scores higher than the worn piece
+/// good of the storages. A piece comes from a chest or ruins, a place of power or a repelled raid (the trophies); without
+/// micromanagement it is worn at once when its slot is empty or it scores higher than the worn piece
 /// (<see cref="ChiefBalanceDef.GearScore"/>; the worn one goes to the armory), else it goes to the armory; a piece the chief owns
 /// already becomes gold. The player swaps by hand in the hero window (<see cref="EquipGearCommand"/>, <see cref="UnequipGearCommand"/>).
+/// Step 2, wave 2.2 (CUT-09): the forge makes no gear any more (no blueprints of gear, no forge orders).
 /// </summary>
 public static class GearRules
 {
@@ -79,7 +51,7 @@ public static class GearRules
         return sim.Content.Get(inventory.Equipment[slot].Item) as GearDef;
     }
 
-    /// <summary>True when the chief owns <paramref name="gear"/>: worn, in the armory or on the forge.</summary>
+    /// <summary>True when the chief owns <paramref name="gear"/>: worn or in the armory.</summary>
     public static bool Owns(Simulation sim, DefId gear)
     {
         ArgumentNullException.ThrowIfNull(sim);
@@ -88,7 +60,7 @@ public static class GearRules
             return false;
         }
 
-        if (world.Chief.Armory.Contains(gear) || world.Chief.ForgeOrders.Any(o => o.Gear == gear))
+        if (world.Chief.Armory.Contains(gear))
         {
             return true;
         }
@@ -172,27 +144,6 @@ public static class GearRules
     }
 
     /// <summary>
-    /// The chief learns the blueprint of <paramref name="gearId"/> found at <paramref name="source"/> (once; an event). False when it
-    /// knew it or the id is not gear.
-    /// </summary>
-    internal static bool LearnBlueprint(Simulation sim, string gearId, string source)
-    {
-        if (sim.World is not { } world || !sim.Content.TryGet(gearId, out GearDef _) || !sim.Content.TryGetId(gearId, out DefId gear)
-            || world.Chief.Blueprints.Contains(gear))
-        {
-            return false;
-        }
-
-        List<DefId> blueprints = world.Chief.BlueprintList;
-        int at = blueprints.FindIndex(b => b.Value > gear.Value);
-        blueprints.Insert(at < 0 ? blueprints.Count : at, gear);
-        world.AddChiefEvent(sim.Tick, ChiefEventKind.BlueprintFound, gearId, source, 0);
-        sim.Log.Write(sim.Tick, LogLevel.Info, ChiefRules.LogCategory, "The chief finds the blueprint of {gear} at {source}", LogField.Of("gear", gearId),
-            LogField.Of("source", source));
-        return true;
-    }
-
-    /// <summary>
     /// Wave 4a (Б14, И5 ч. 3, 05_progression §9 п. 6): a blueprint of the kind «engine» — the player learns the blueprint of the siege engine
     /// <paramref name="unitId"/> (<see cref="EngineBlueprintDef"/>), found at <paramref name="source"/> (the ruins, a taken camp); once, with a
     /// <see cref="ChiefEventKind.BlueprintFound"/> event naming the unit. It opens the engine at the workshop
@@ -229,115 +180,6 @@ public static class GearRules
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// A blueprint was found (<paramref name="source"/>) but the chief knows every one of the place's list (iteration 2, I5): the
-    /// roll is no loss, it is <see cref="ChiefBalanceDef.DuplicateGearGold"/> gold for the treasury, like a piece of gear owned
-    /// already. A <see cref="ChiefEventKind.BlueprintFound"/> event with the gold as its amount (a learned blueprint has 0) and a log line.
-    /// </summary>
-    internal static int BlueprintExhausted(Simulation sim, string source)
-    {
-        if (sim.World is not { } world)
-        {
-            return 0;
-        }
-
-        int gold = Treasury.Add(sim, sim.Content.Chief.DuplicateGearGold, LedgerFlow.Found);
-        world.AddChiefEvent(sim.Tick, ChiefEventKind.BlueprintFound, string.Empty, source, gold);
-        sim.Log.Write(sim.Tick, LogLevel.Info, ChiefRules.LogCategory, "The chief knows every blueprint of {source}: {gold} gold instead", LogField.Of("source", source),
-            LogField.Of("gold", gold));
-        return gold;
-    }
-
-    /// <summary>The first of <paramref name="blueprints"/> the chief does not know yet, or null.</summary>
-    public static string? NextBlueprint(Simulation sim, IReadOnlyList<string>? blueprints)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        foreach (string id in blueprints ?? [])
-        {
-            if (sim.Content.TryGetId(id, out DefId gear) && sim.World is { } world && !world.Chief.Blueprints.Contains(gear))
-            {
-                return id;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>Whether the forge takes an order for <paramref name="gearId"/> now (see <see cref="ForgeRefusal"/>).</summary>
-    public static ForgeRefusal CheckForge(Simulation sim, string gearId)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || !sim.Content.TryGet(gearId, out GearDef def) || def.Forge is null || !sim.Content.TryGetId(gearId, out DefId gear))
-        {
-            return ForgeRefusal.Unknown;
-        }
-
-        if (!world.Chief.Blueprints.Contains(gear))
-        {
-            return ForgeRefusal.NoBlueprint;
-        }
-
-        if (Owns(sim, gear))
-        {
-            return ForgeRefusal.Owned;
-        }
-
-        if (world.Chief.ForgeOrders.Count > 0)
-        {
-            return ForgeRefusal.Busy;
-        }
-
-        ForgeRefusal forge = ForgeState(sim, world);
-        if (forge != ForgeRefusal.None)
-        {
-            return forge;
-        }
-
-        return Construction.CanPay(sim, def.Forge.Cost) ? ForgeRefusal.None : ForgeRefusal.NoMaterials;
-    }
-
-    /// <summary>
-    /// Executes <see cref="ForgeGearCommand"/>: takes the cost (the storages and the treasury) and sets the smith to work; the piece
-    /// is ready in <see cref="GearForgeDef.Hours"/> game hours. False with the refusal otherwise.
-    /// </summary>
-    internal static ForgeRefusal Forge(Simulation sim, string gearId)
-    {
-        ForgeRefusal refusal = CheckForge(sim, gearId);
-        if (refusal != ForgeRefusal.None)
-        {
-            return refusal;
-        }
-
-        GameWorld world = sim.World!;
-        GearDef def = sim.Content.TryGet(gearId, out GearDef found) ? found : throw new InvalidOperationException("Checked gear is gone.");
-        sim.Content.TryGetId(gearId, out DefId gear);
-        BuildingRules.Spend(sim, def.Forge!.Cost);
-        long ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
-        world.Chief.ForgeList.Add(new ForgeOrder(gear, sim.Tick + (def.Forge.Hours * ticksPerHour)));
-        world.AddChiefEvent(sim.Tick, ChiefEventKind.ForgeOrdered, gearId, string.Empty, def.Forge.Hours);
-        sim.Log.Write(sim.Tick, LogLevel.Info, ChiefRules.LogCategory, "The smith forges {gear} ({hours} h)", LogField.Of("gear", gearId),
-            LogField.Of("hours", def.Forge.Hours));
-        return ForgeRefusal.None;
-    }
-
-    /// <summary>The forge's orders that are ready go to the chief (the <c>chief</c> system).</summary>
-    internal static void CompleteForge(Simulation sim, GameWorld world)
-    {
-        List<ForgeOrder> orders = world.Chief.ForgeList;
-        for (int i = 0; i < orders.Count;)
-        {
-            if (orders[i].ReadyTick > sim.Tick)
-            {
-                i++;
-                continue;
-            }
-
-            DefId gear = orders[i].Gear;
-            orders.RemoveAt(i);
-            Give(sim, gear, "forge");
-        }
     }
 
     /// <summary>
@@ -458,33 +300,5 @@ public static class GearRules
         }
 
         return best;
-    }
-
-    // A finished forge of the player's settlement, with a smith in its crew when the data asks for one.
-    private static ForgeRefusal ForgeState(Simulation sim, GameWorld world)
-    {
-        if (!sim.Content.TryGetId(sim.Content.Combat.ForgeBuilding, out DefId forge))
-        {
-            return ForgeRefusal.NoForge;
-        }
-
-        bool any = false;
-        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
-        Span<Building> buildings = world.Buildings.Values;
-        for (int i = 0; i < buildings.Length; i++)
-        {
-            if (buildings[i].Def != forge || buildings[i].Settlement != Building.PlayerSettlement || buildings[i].State == BuildingState.Constructing)
-            {
-                continue;
-            }
-
-            any = true;
-            if (!sim.Content.Chief.ForgeSmith || sim.Content.Combat.Specialists is not { } work || WeaponTiers.HasSmith(sim, world, owners[i], work))
-            {
-                return ForgeRefusal.None;
-            }
-        }
-
-        return any ? ForgeRefusal.NoSmith : ForgeRefusal.NoForge;
     }
 }

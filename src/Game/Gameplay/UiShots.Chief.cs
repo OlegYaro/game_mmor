@@ -12,7 +12,7 @@ namespace Game.Gameplay;
 /// <summary>
 /// Wave 5a screenshots (<c>UI_SHOTS_SCENE=chief</c>, ADR 0026): a fortress with the castle (the town hall III) and the barracks III
 /// next to the town of the atmosphere shots; the chief's button glowing over a pending talent; the hero window with its two
-/// talent cards; the window after the choice with gear worn, the armory and the forge's blueprints; the letter «Вождь возвысился»;
+/// talent cards; the window after the choice with gear worn and the armory; the letter «Вождь возвысился»;
 /// the arrival line at an era's cap. Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
@@ -65,16 +65,14 @@ public partial class UiShots
             await Frames(3);
             await Shot("w5a_03_hero_window_offer");
 
-            // A choice, gear from the map and a blueprint; the window again.
+            // A choice and gear from the map; the window again.
             hero.OfferButton(0).EmitSignal(BaseButton.SignalName.Pressed);
             foreach (string gear in new[] { "gear_iron_helm", "gear_wolf_cloak", "gear_boar_spear", "gear_silver_ring", "gear_road_boots", "gear_oak_shield" })
             {
-                _host.Send(new DevGearCommand(gear, Blueprint: false));
+                _host.Send(new DevGearCommand(gear));
             }
 
-            _host.Send(new DevGearCommand("gear_mail_shirt", Blueprint: true));
-            _host.Send(new DevGearCommand("gear_chief_sword", Blueprint: true));
-            _host.Send(new DevGearCommand("gear_fur_hat", Blueprint: false)); // worse than the helm: to the armory
+            _host.Send(new DevGearCommand("gear_fur_hat")); // worse than the helm: to the armory
             sim.Step(3);
             hero.Refresh();
             await Frames(3);

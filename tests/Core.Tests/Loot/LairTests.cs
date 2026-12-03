@@ -234,13 +234,13 @@ public sealed class LairTests
     }
 
     /// <summary>
-    /// Wave 5a (MOT-009, AP11): a taken place gives the chief its piece of gear and its blueprint and the fame of the deed; the
-    /// treasure seeker's talent makes its gold richer.
+    /// Wave 5a (MOT-009): a taken place gives the chief its piece of gear and the fame of the deed; the treasure seeker's talent makes
+    /// its gold richer. Step 2, wave 2.2 (CUT-09): no blueprints of gear, every place holds a piece.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-WORLD-07")]
     [Trait("Req", "FR-HERO-04")]
-    public void ATakenPlaceGivesTheChiefItsGearItsBlueprintAndFame()
+    public void ATakenPlaceGivesTheChiefItsGearAndFame()
     {
         (Simulation sim, int point) = NewGame();
         LairKindDef kind = LairSites.KindOf(sim, point);
@@ -248,18 +248,10 @@ public sealed class LairTests
         Take(sim, point);
         GameWorld world = sim.World!;
         Assert.Equal(fame + sim.Content.Chief.Fame.PlaceTaken, ChiefRules.Fame(sim));
-        if (kind.Cache.Gear is { } gear)
-        {
-            Assert.True(GearRules.Owns(sim, Id(sim, gear)));
-            Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.GearFound && e.Name == gear && e.Reason == kind.Id);
-        }
-
-        if (kind.Cache.Blueprint is { } blueprint)
-        {
-            Assert.Contains(Id(sim, blueprint), world.Chief.Blueprints);
-        }
-
-        Assert.True(kind.Cache.Gear is not null || kind.Cache.Blueprint is not null, $"{kind.Id}: every place holds something for the chief");
+        string gear = Assert.IsType<string>(kind.Cache.Gear);
+        Assert.True(GearRules.Owns(sim, Id(sim, gear)));
+        Assert.Contains(world.ChiefEvents, e => (e.Kind == ChiefEventKind.GearFound || e.Kind == ChiefEventKind.GearDuplicate) && e.Name == gear && e.Reason == kind.Id);
+        Assert.All(sim.Content.Loot.Lairs!.Kinds, k => Assert.NotNull(k.Cache.Gear));
     }
 
     private static DefId Id(Simulation sim, string id) => sim.Content.TryGetId(id, out DefId found) ? found : throw new InvalidOperationException(id);

@@ -368,10 +368,9 @@ public sealed class ChiefTests
         Assert.Null(restored.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
         Assert.Equal(SaveGame.ToBytes(sim), SaveGame.ToBytes(restored));
 
-        // The forge's order came; the captive still waits (the house is full).
-        Assert.Empty(restored.World!.Chief.ForgeOrders);
+        // The mail shirt from the ruins is worn; the captive still waits (the house is full).
         Assert.Contains(GearRules.Worn(restored), g => g.Id == "gear_mail_shirt");
-        Assert.Single(restored.World.Chief.WaitingCaptives);
+        Assert.Single(restored.World!.Chief.WaitingCaptives);
     }
 
     [Fact]
@@ -383,8 +382,6 @@ public sealed class ChiefTests
         Assert.False(Load(sim, c => c with { Talents = [.. c.Talents, c.Talents[0]] }));
         Assert.False(Load(sim, c => c with { Fame = 0 })); // two talents for level 1
         Assert.False(Load(sim, c => c with { Armory = [Id(sim, "wood")] }));
-        Assert.False(Load(sim, c => c with { Blueprints = [Id(sim, "gear_mail_shirt"), Id(sim, "gear_boar_spear")] }));
-        Assert.False(Load(sim, c => c with { ForgeOrders = [new ForgeOrder(Id(sim, "gear_mail_shirt"), 0)] }));
         Assert.False(Load(sim, c => c with { WaitingCaptives = [new WaitingCaptive(100_000, Id(sim, "healer"), 1)] }));
         Assert.False(Load(sim, c => c with { Wounds = [new PlaceWound(0, 0, 1)] }));
         Assert.False(Load(sim, c => c with { TrophiesGiven = 99 }));
