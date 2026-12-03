@@ -171,12 +171,13 @@ public sealed class EconomyContentTests
         Assert.Equal(1, economy.TaxPerResidentPerDay); // wave 3 (К8, К13): halved, the gold has to go somewhere first
         Assert.Equal(100, economy.MaxResidents);
         Assert.Equal(3, economy.ResidentStepTicks);
-        // Step 2, wave 2.3a (P-261): one morning roll of 850 ‰ while a place, food for 3 days and a quiet day are there; two at once
-        // below 20 residents (the former second roll at 15:00 of a young settlement).
+        // Step 2, wave 2.3a (P-261): one morning roll of 850 ‰ while a place, food for 3 days and quiet are there; two at once
+        // below 20 residents (the former second roll at 15:00 of a young settlement). Wave 2.3b: quiet is only "no raid on the map"
+        // (a day after each raid cost the novice ~9 residents by day 90).
         Assert.Equal(6, economy.ArrivalHour);
         Assert.Equal(850, economy.ArrivalChancePermille);
         Assert.Equal(3, economy.ArrivalFoodDays);
-        Assert.Equal(1, economy.ArrivalQuietDays);
+        Assert.Equal(0, economy.ArrivalQuietDays);
         Assert.Equal((2, 20), (economy.ArrivalGroupSize, economy.ArrivalGroupBelowResidents));
         Assert.Equal(10, economy.CarryCapacity);
         Assert.Equal(200, economy.ResidentGatherYieldPermille); // wave 3 (ECO-018): a fifth of the hero, exact for wood, stone and berries

@@ -1091,6 +1091,7 @@ ui.arrival.wait.place,Странники не придут: нет мест — 
 ui.arrival.wait.limit,"Предел эпохи: {0} жителей — больше примет {1}","The era's limit: {0} residents — {1} will take more"
 ui.arrival.wait.food,Странники не придут: мало еды,No wanderer will come: too little food
 ui.arrival.wait.quiet,Странники не придут: недавно был набег,No wanderer will come: a raid was too recent
+ui.arrival.wait.raid,"Странники не придут, пока идёт набег",No wanderer will come while a raid is on
 ui.arrival.rule,"Каждое утро в {0} приходят странники, если есть все три причины:","Every morning at {0} wanderers come when all three reasons hold:"
 ui.arrival.place.ok,"Места: свободно {0} (жителей {1} из {2}) — есть","Places: {0} free ({1} of {2} residents) — yes"
 ui.arrival.place.none,"Места: свободных нет — мешает, постройте дом","Places: none free — this blocks, build a house"
@@ -1099,6 +1100,8 @@ ui.arrival.food.ok,"Еда: {0} из {1} нужных на {2} дн. (запас
 ui.arrival.food.short,"Еда: {0} из {1} нужных на {2} дн. (запас {3} + урожай {4} в день) — мешает","Food: {0} of {1} needed for {2} days (stock {3} + harvest {4} a day) — this blocks"
 ui.arrival.quiet.ok,Тишина: набегов не было {0} дн. — есть,Quiet: no raid for {0} days — yes
 ui.arrival.quiet.raid,"Тишина: набег был меньше {0} дн. назад — мешает, переждите","Quiet: a raid less than {0} days ago — this blocks, wait"
+ui.arrival.quiet.none,Тишина: набега нет — есть,Quiet: no raid on the map — yes
+ui.arrival.quiet.on_map,"Тишина: идёт набег — мешает, отбейте его","Quiet: a raid is on — this blocks, beat it off"
 ui.arrival.group,"Пока жителей меньше {1}, приходят по {0}","While there are fewer than {1} residents, {0} come at once"
 ui.arrival.single,Приходят по одному,They come one at a time
 ui.arrival.bonus,"Указы: +{0}, таланты вождя: +{1} человек за утро","Decrees: +{0}, the chief's talents: +{1} people a morning"

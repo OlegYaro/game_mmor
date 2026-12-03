@@ -14,7 +14,7 @@
       "arrivalHour": 6,
       "arrivalChancePermille": 850,
       "arrivalFoodDays": 3,
-      "arrivalQuietDays": 1,
+      "arrivalQuietDays": 0,
       "arrivalGroupSize": 2,
       "arrivalGroupBelowResidents": 20,
       "carryCapacity": 10,

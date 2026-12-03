@@ -384,14 +384,18 @@ public sealed class RaidDecisionTests
         }
 
         StepUntil(sim, null);
+
+        // Step 2, wave 2.3b (P-261): the quiet reason holds as soon as the raid is off the map (arrivalQuietDays 0, no lost morning).
+        Assert.Equal(0, Data.Economy.ArrivalQuietDays);
+        Assert.True(Arrivals.ComputeOdds(sim).Quiet);
+
+        // Counting the days still works for a longer quiet.
         long ended = OrcState(sim).LastRaidEndTick;
-        int days = Data.Economy.ArrivalQuietDays;
+        int days = 2;
         Factions.FactionTestWorld.StepTo(sim, ended + ((long)days * sim.Calendar.TicksPerDay) - 1);
         Assert.False(RaidDecision.RaidFreeFor(sim, days));
-        Assert.False(Arrivals.ComputeOdds(sim).Quiet);
         sim.Step();
         Assert.True(RaidDecision.RaidFreeFor(sim, days));
-        Assert.True(Arrivals.ComputeOdds(sim).Quiet);
     }
 
     private static FactionState OrcState(Simulation sim) => sim.World!.Factions.States.First(s => s.Faction == Orc);

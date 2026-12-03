@@ -61,7 +61,7 @@ public static class SettlementText
 
         return !odds.Fed
             ? new StateLine(owner.Tr("ui.arrival.wait.food"), tip, true)
-            : new StateLine(owner.Tr("ui.arrival.wait.quiet"), tip, false);
+            : new StateLine(owner.Tr(sim.Content.Economy.ArrivalQuietDays > 0 ? "ui.arrival.wait.quiet" : "ui.arrival.wait.raid"), tip, false);
     }
 
     /// <summary>The orcs: calm, not yet, about when, coming, at the walls; the tooltip says what makes them come sooner.</summary>
@@ -127,7 +127,10 @@ public static class SettlementText
                 odds.FoodHave, odds.FoodNeeded, economy.ArrivalFoodDays, odds.Food, odds.Harvest));
         }
 
-        text.Append('\n').Append(BuildingText.Format(owner, odds.Quiet ? "ui.arrival.quiet.ok" : "ui.arrival.quiet.raid", economy.ArrivalQuietDays));
+        // Wave 2.3b: with 0 quiet days the reason is only "no raid on the map now".
+        text.Append('\n').Append(economy.ArrivalQuietDays > 0
+            ? BuildingText.Format(owner, odds.Quiet ? "ui.arrival.quiet.ok" : "ui.arrival.quiet.raid", economy.ArrivalQuietDays)
+            : owner.Tr(odds.Quiet ? "ui.arrival.quiet.none" : "ui.arrival.quiet.on_map"));
 
         text.Append('\n').Append(odds.Group > 1
             ? BuildingText.Format(owner, "ui.arrival.group", odds.Group, economy.ArrivalGroupBelowResidents)
