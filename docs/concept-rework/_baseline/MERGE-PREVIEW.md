@@ -1,70 +1,68 @@
-# Пробное слияние `parallel-fight-visuals` → `iteration-2` (03.12.2026, ночь)
+# Пробное слияние `parallel-fight-visuals` → `iteration-2` (03.12.2026, утро, обновлённая проба)
 
-Коротко: слияние готово в отдельной ветке `merge-preview`, коммит **`ac39b780`**. Ветка `iteration-2` не тронута (по-прежнему `f12b07e3`). Конфликт был один, в `locale/strings.csv`, решён без потерь. Сборка без предупреждений, смоук проходит. Красных тестов два, оба не от слияния: один давний (W3A5-1), второй пришёл с последним коммитом второй ветки (`1b4b8599`).
+Коротко: слияние обновлено до вершины второй ветки **`72976b77`** (Q1–Q26) и лежит в ветке `merge-preview`, коммит **`affeb57b`**. Ветка `iteration-2` не тронута (`07c9f901`). Новый конфликт был один, в `src/Game/Sim/UserSettings.cs`, решён без потерь. Сборка без предупреждений, смоук проходит, основной прогон тестов полностью зелёный. Красный один, давний (W3A5-1), в Simulation.
 
-Где лежит: worktree `/Users/krip/Gemini/Games/1/.claude/worktrees/merge-preview`, ветка `merge-preview`. Родители коммита слияния: `f12b07e3` (iteration-2) и `1b4b8599` (parallel-fight-visuals).
-
-## Что входит из второй ветки (12 коммитов, от `4d4609d`)
+Где лежит: worktree `/Users/krip/Gemini/Games/1/.claude/worktrees/merge-preview`, ветка `merge-preview`. История поверх прошлой пробы (`ac39b780`):
 
 | Коммит | Что |
 |---|---|
-| `dc7f37af` | «Доверить командиру» на R, тряска камеры от ударов по зданиям |
-| `484f927e` | огонь и дым на развалинах разорённых хижин |
-| `e237a6ab` | дым на развалинах не сбрасывается каждый кадр |
-| `12f33236` | вести без ложных галочек, тревожные поднимаются в «важное» (UX-16) |
-| `d2a570df` | «Улучшить» в карточке здания всегда видна (UX-32) |
-| `4a9710b9` | надписи над местом, сцены Рог и Эпоха, значки зданий, ×4 под командиром (UX-21) |
-| `40574617` | плашки толпы только у тех, о ком надо знать (UX-37) |
-| `981220cb` | шпаргалка клавиш, курсор-глагол, сочность стройки, боевой HUD UI v2, обрушение ворот |
-| `f0375f12` | цвета отрядов: туника и знамя (VIS-20) |
-| `2866d292` | миникарта как пульт, ПКМ — приказ идти (UX-27, Q19) |
-| `8961865f` | вкладка «Управление» в настройках, перепривязка клавиш (UX-04, Q20) |
-| `1b4b8599` | живая улица: дети, собака, загоны, тачки (VIS-16, Q21) |
+| `33e87ec4` | `Merge branch 'iteration-2' into merge-preview`: подтянут `07c9f901` (только документы `_baseline/*`), без конфликтов |
+| `affeb57b` | `merge: ветка parallel-fight-visuals (Q1–Q26) в iteration-2 (обновлённая проба)`, родители `33e87ec4` и `72976b77` |
 
-Всего относительно `iteration-2`: 102 файла, +6333 / −122 строки. Вторая ветка не меняла `src/Core`, баланс и эталоны. Из данных она трогала только `data/ui/*.json`, `data/schema/ui_*.schema.json` и `data/art/atlas.json`.
+`merge-preview` — потомок и `iteration-2` (`07c9f901`), и `parallel-fight-visuals` (`72976b77`), проверено `git merge-base --is-ancestor`. Поэтому в основном чекауте она вливается `--ff-only`.
 
-`1b4b8599` появился, пока я делал первую пробу (тогда вершиной был `8961865f`). Пробу я отменил и повторил уже на `1b4b8599`, чтобы коммит слияния был один.
+## Что добавилось из второй ветки с прошлой пробы (5 коммитов после `1b4b8599`)
 
-## Файлы, которые правили обе стороны, и как решено
+| Коммит | Что |
+|---|---|
+| `d2a9f0bf` | погода как вид: дождь, гроза, метель, с выключателем (VIS-19, Q22) |
+| `8539101c` | голоса толпы, лошади, телеги, пожар, свой рог (VIS-36, Q23) |
+| `ed104a15` | знамения перед набегом: дым на горизонте и вороны (VIS-37, Q24) |
+| `36885422` | «Тряска и вспышки» в настройках, свой знак «плохо» в строке состояния (UX-30, Q25) |
+| `72976b77` | момент славы: альбом снимков в летописи и фоторежим F12 (VIS-34, Q26) |
+
+Остальные 12 коммитов второй ветки (до `1b4b8599`) вошли ещё в прошлую пробу, их список был в прошлой версии этого отчёта (коммит `07c9f901`). Всего относительно `iteration-2`: 169 файлов, +9434 / −142. Вторая ветка по-прежнему не трогает `src/Core`, `tests/Core.Tests/Golden`, `tests/Core.Tests/Simulation`. Из данных она меняет только `data/ui/*.json`, `data/schema/ui_*.schema.json`, `data/art/atlas.json` и теперь ещё `data/audio/ambience.json`, `data/audio/sounds.json`. Единственный файл в итоге, который отличается от `iteration-2` и при этом не менялся во второй ветке, — моя починка `PngContentTests.cs` (см. ниже).
+
+## Конфликты и решения
 
 | Файл | Итог | Решение |
 |---|---|---|
-| `locale/strings.csv` | **конфликт** | Обе стороны дописали свои ключи в одно место конца файла. Оставлены оба блока подряд: сначала ключи iteration-2 (`ui.track.*`, `clan.*`, `letter.track.*`, `ui.newgame.scouting*` и др., 93 строки), потом ключи второй ветки (`ui.battle2.*`, `ui.fx.*`, 87 строк). Дублей ключей нет: проверил `cut -d, -f1 \| sort \| uniq -d`. Единственный «дубль» `{3}"` — хвост многострочного значения, он был и в iteration-2. Правки iteration-2 в старых строках (`ui.hud.speed_tooltip`, `letter.raid_warning.body`, `goal.scout_camp.why`, `ui.hint.raid_result`) сохранены. |
-| `tests/Core.Tests/Core.Tests.csproj` | слилось само | Есть обе части: `TrackText.cs` (iteration-2) и `PlateCrowd`, `KeySheet`, `CursorVerb`, `BuildJuice`, `CollapseFx`, `SquadColors`, `MinimapMarks`, `StreetRules`, `SceneAim`, `KeyRebind`, `BattleDelegate`, `DelegateRun`, `HitShake`, `RuinFire`, `BattleCallouts`, `BuildingBadges`. |
-| `src/Game/Gameplay/GameRoot.cs` | слилось само | Есть обе правки: «Пойти по следу» и тормоз ×8 (iteration-2), миникарта-приказ и `StreetLife` (вторая). |
-| `src/Game/Sim/UserSettings.cs` | слилось само | Есть оба: `WarpBrakeOnConstruction` (iteration-2) и секция `keys` с перепривязкой (вторая). |
-| `src/Game/Smoke/MenuSmoke.cs` | слилось само | Есть обе проверки: «Разведка» (iteration-2) и перепривязка клавиш (вторая). |
-| `src/Game/Ui/ToastHost.cs` | слилось само | Есть оба: счётчик `ImportantShown` (iteration-2) и место ленты в бою внизу справа, значки по `IconOf` (вторая). Правки не пересекаются по смыслу. |
+| `src/Game/Sim/UserSettings.cs` | **конфликт**, 3 куска | Обе стороны дописали настройку в одни и те же места: `iteration-2` — `WarpBrakeKey` / `WarpBrakeOnConstruction` (тормоз ×8 на стройке), вторая — `WeatherKey` / `Weather` (Q22) и `ShakeKey` / `Shake` (Q25). Во всех трёх местах (объявление ключа, чтение из конфига, запись) оставлены обе стороны подряд: сначала строка iteration-2, потом две строки второй ветки. |
+| `locale/strings.csv` | слилось само | Вторая ветка дописала 15 строк (погода, знамения, тряска, альбом). Дублей ключей нет (`cut -d, -f1 \| sort \| uniq -d` даёт только `{3}"` — хвост многострочного значения, он был и раньше). |
+| `src/Game/Gameplay/GameRoot.cs` | слилось само | Есть «Пойти по следу» и ×8 (iteration-2), `StreetLife` со звуком (Q23) и `WeatherFx` (Q22). |
+| `src/Game/Smoke/MenuSmoke.cs` | слилось само | Есть обе стороны: «Разведка» (iteration-2), перепривязка клавиш и новые проверки настроек второй ветки. |
+| `tests/Core.Tests/Core.Tests.csproj` | слилось само | Добавлены `WeatherRules`, `RaidOmenRules`, `ShakeRules`, `AlbumRules`; всё прежнее (`TrackText` из iteration-2 и 16 файлов второй ветки) на месте. |
 
-`SimulationHost.cs`, `src/Game/Cinema/*`, `data/ui/*.json` и атласы правила только вторая ветка, поэтому конфликтов в них нет.
+## Починка теста `PngContentTests` (одна строка)
 
-## Что пересоздано
+`Art.PngContentTests.TheCommittedAtlasesAreCompressed` был красным с `1b4b8599`: коммит «живой улицы» добавил атлас `src/Game/art/atlas_street.png`, а список `AtlasPaths()` в `tests/Core.Tests/Art/PngContentTests.cs` не дополнил. Вторая сессия поправить не может (лимит), поэтому я поправил прямо в коммите слияния `affeb57b`: в `AtlasPaths()` добавлен `StreetArt.AtlasPath` (после `PortraitArt.AtlasPath`). Тест зелёный. Если вторая сессия потом сделает ту же правку у себя, при следующем слиянии будет конфликт в одной строке, решается выбором любой из двух одинаковых строк.
 
-- **Атласы.** PNG взяты из второй ветки (конфликта не было). Потом прогнал `CONFIGURATION=Release tools/artgen.sh`: все атласы и `data/art/atlas.json` вышли побайтно такими же, git изменений не видит.
-- **Эталоны.** `UPDATE_GOLDEN=1 tools/test.sh --filter "FullyQualifiedName~Core.Tests.Replay"` (54 теста зелёные) не изменил ни одного файла в `tests/Core.Tests/Golden/`. `contentHash` тот же, хэши подсистем и bot-CSV тоже: вторая ветка не трогала данные, которые входят в хэш. Пересоздавать нечего, в коммите эталонов нет.
-- Сверил, что `src/Core`, `tests/Core.Tests/Simulation`, `DelegateScenarioTests.cs`, `Golden` и `data/` (кроме `data/ui`, `data/schema/ui_*`, `data/art`) после слияния побайтно совпадают с `iteration-2`.
+## Что пересоздано (ничего не изменилось)
 
-## Результаты проверок (на `ac39b780`)
+- **Атласы.** `CONFIGURATION=Release tools/artgen.sh`: все PNG, `data/art/atlas.json` и `data/art/atlas.schema.json` вышли побайтно теми же, git изменений не видит.
+- **Эталоны.** `UPDATE_GOLDEN=1 CONFIGURATION=Release tools/test.sh --filter "FullyQualifiedName~Core.Tests.Replay"` — 54 теста зелёные, ни один файл в `tests/Core.Tests/Golden/` не изменился: `contentHash`, хэши подсистем и bot-CSV те же. Новые `data/audio/*.json` в хэш содержимого не входят. В коммите эталонов нет.
+
+## Результаты проверок (на `affeb57b`)
 
 | Проверка | Итог |
 |---|---|
 | `CONFIGURATION=Release tools/build.sh` | собрано, **0 предупреждений, 0 ошибок** |
-| `CONFIGURATION=Release tools/test.sh --filter "Category!=Simulation&Category!=Benchmark"` | **3098 прошли, 1 упал, 6 пропущено** (всего 3105) |
+| `CONFIGURATION=Release tools/test.sh --filter "Category!=Simulation&Category!=Benchmark"` | **3115 прошли, 0 упало, 6 пропущено** (всего 3121) |
 | Simulation: `BotSimulationTests`, `OwnerRequestsEndToEndTests`, `DelegateScenarioTests`, `ForestBalanceTests` | **14 прошли, 1 упал** (всего 15) |
 | `tools/smoke.sh` | **OK** |
 
-Первая проба (вершина `8961865f`, без «живой улицы») давала 3095 / 0 / 6 и те же 14 / 1 в Simulation.
+Прошлая проба (`ac39b780`) давала 3098 / 1 / 6 и те же 14 / 1. Прогоны шли под замками `.tools/locks/tests` и `.tools/locks/godot`, замки сняты.
 
 ## Что красное и почему
 
-1. **`Art.PngContentTests.TheCommittedAtlasesAreCompressed`**. Красный пришёл с `1b4b8599` второй ветки и от слияния не зависит. Коммит добавил новый атлас `src/Game/art/atlas_street.png`, а список атласов в тесте (`AtlasPaths()` в `tests/Core.Tests/Art/PngContentTests.cs`) не дополнил. Этот тест не правила ни одна сторона, так что на самой `1b4b8599` он красный так же. Починка в одну строку: добавить `StreetArt.AtlasPath` в `AtlasPaths()`. Я её **не** делал. Пусть поправит вторая сессия в своей ветке, иначе её будущая правка может столкнуться с моей. В рабочей копии второй сессии сейчас незакоммичены правки `AtlasTests.cs`, но `PngContentTests.cs` среди них нет.
-2. **`BotSimulationTests.OrcsRaidTheSettlementOnTheirOwnAndMatchTheGolden(12)`**: «Soldiers were alive at the end of 3 of 8 raids». Давний известный красный (`docs/iteration2/_blockers.md`, W3A5-1 / W3B1-4), нужна перекалибровка сценария S8. Ядро, тесты и данные после слияния те же, что в `iteration-2`, поэтому там он падает точно так же.
+1. **`BotSimulationTests.OrcsRaidTheSettlementOnTheirOwnAndMatchTheGolden(residents: 12)`**: «Soldiers were alive at the end of 3 of 8 raids». Давний известный красный (`docs/iteration2/_blockers.md`, W3A5-1 / W3B1-4), нужна перекалибровка сценария S8. `src/Core`, Simulation-тесты и данные ядра после слияния те же, что в `iteration-2`, поэтому там он падает так же. От слияния не зависит.
 
 ## Чего в слиянии НЕТ
 
-- **Q17 «дворы»** (`YardLayer`, `YardRules`, `YardRulesTests`, правки `DecorArt`, `ObjectArt`, `atlas_objects.png`, `SettingsPanel`, `UserSettings`, `MenuSmoke`, `BuildingRenderSmoke` и др.). Это незакоммиченная работа в worktree второй сессии. По данным основного потока, Q17 меняет `contentHash`, так что после её коммита пробу надо повторить и эталоны пересоздать.
-- Всё, что вторая сессия закоммитит после `1b4b8599`.
-- Сгенерированные Godot `.uid` для девяти новых файлов второй ветки (`BattleDelegate.cs.uid`, `DelegateRun.cs.uid`, `SceneAim.cs.uid`, `CommandMode.Delegate.cs.uid`, `PlateCrowd.cs.uid`, `BattleCallouts.cs.uid`, `BuildingBadges.cs.uid`, `HitShake.cs.uid`, `RuinFire.cs.uid`). Во второй ветке они тоже не закоммичены. Я их не добавлял, чтобы не было конфликта «add/add», когда их закоммитит вторая сессия.
+- **Q17 «дворы»** (`YardLayer`, `YardRules`, правки `DecorArt`, `ObjectArt`, `atlas_objects.png` и др.). Это незакоммиченная работа второй сессии. По данным основного потока, Q17 меняет `contentHash`, так что после её коммита пробу надо повторить и эталоны пересоздать.
+- **Незакоммиченные `.cs.uid`**, которые Godot создал для новых файлов второй ветки: `BattleDelegate`, `DelegateRun`, `SceneAim`, `CommandMode.Delegate`, `PlateCrowd`, `BattleCallouts`, `BuildingBadges`, `HitShake`, `RuinFire`, а теперь ещё `AlbumRules`, `PhotoAlbum`, `PhotoMode`. Во второй ветке они тоже не закоммичены, я их не добавлял, чтобы потом не было конфликта add/add. Закоммиченные во второй ветке `.uid` (`WeatherFx`, `WeatherRules`, `RaidOmenRules`, `ShakeRules`) вошли со слиянием как есть.
+- **N-сводки** и прочая незакоммиченная работа второй сессии в её worktree.
+- Всё, что вторая сессия закоммитит после `72976b77`.
 
 ## Как слить утром
 
@@ -72,8 +70,8 @@
 
 ```
 cd /Users/krip/Gemini/Games/1
-git log --oneline -1 iteration-2            # должно быть f12b07e3
-git log --oneline -1 parallel-fight-visuals # должно быть 1b4b8599
+git log --oneline -1 iteration-2            # должно быть 07c9f901
+git log --oneline -1 parallel-fight-visuals # должно быть 72976b77
 ```
 
 **Если обе на месте**, в основном чекауте (там стоит `iteration-2`):
@@ -83,7 +81,7 @@ cd /Users/krip/Gemini/Games/1
 git merge --ff-only merge-preview
 ```
 
-Потом убрать временный worktree:
+Потом убрать временный worktree и ветку:
 
 ```
 git worktree remove --force .claude/worktrees/merge-preview
@@ -92,8 +90,9 @@ git branch -d merge-preview
 
 `--force` нужен из-за симлинка `.tools`, неотслеживаемых `.uid` и артефактов сборки.
 
-Перед `git merge` в основном чекауте посмотрите `git status`. Сейчас там незакоммичены файлы `docs/concept-rework/_coord/*`, `docs/ui-redesign/*` и этот отчёт. Слияние их не трогает (вторая ветка этих путей не меняет), fast-forward пройдёт.
+Перед `git merge` посмотрите `git status` в основном чекауте. Там незакоммичены `docs/concept-rework/_coord/*`, `docs/concept-rework/_screens/`, `docs/ui-redesign/*` и этот отчёт. Слияние этих путей не трогает, кроме самого отчёта: `merge-preview` содержит его прошлую версию из `07c9f901`, а она совпадает с той, что лежит в `iteration-2`, так что fast-forward пройдёт и правки в рабочей копии сохранятся. Если git всё же откажет из-за этого файла, закоммитьте отчёт в `iteration-2` после слияния или временно отложите его копию.
 
-**Если `iteration-2` ушла вперёд**, fast-forward не получится. Тогда пробу надо повторить: удалить worktree и ветку `merge-preview` (команды выше), заново выполнить шаги этой пробы от новой вершины `iteration-2`. Можно и прямо в основном чекауте: `git merge --no-ff parallel-fight-visuals`, конфликт в `strings.csv` решить так же (оба блока), затем build, test, smoke.
+**Когда пробу надо повторить.**
 
-**Если вперёд ушла `parallel-fight-visuals`** (например, закоммичен Q17), `merge-preview` можно влить как есть, а новые коммиты второй ветки домержить отдельно. Чище повторить пробу целиком. Для Q17 обязательно `UPDATE_GOLDEN=1` (меняется `contentHash`) и проверка, что `*.hashes.txt` и bot-CSV не поменялись.
+- `iteration-2` ушла вперёд от `07c9f901` (fast-forward не получится). В worktree `merge-preview` сделать `git merge iteration-2`, затем build, тесты, smoke. Если новые коммиты `iteration-2` трогают код или данные, а не только документы, проверить ещё `UPDATE_GOLDEN=1` по `Core.Tests.Replay`.
+- `parallel-fight-visuals` ушла вперёд от `72976b77`. `merge-preview` можно влить как есть, а новые коммиты домержить отдельно, но чище повторить: в worktree `merge-preview` выполнить `git merge --no-ff parallel-fight-visuals`, затем artgen, build, тесты, smoke. Если в новых коммитах есть Q17, обязательно `UPDATE_GOLDEN=1` (меняется `contentHash`) и проверка, что `*.hashes.txt` и bot-CSV не поменялись.

@@ -20,6 +20,11 @@ public sealed class DelegateScenarioTests(ITestOutputHelper output)
 {
     private static readonly ulong[] _seeds = [1001, 2002, 3003, 4004];
 
+    // How many seeds hold a campaign of both bots today: only 4004 (checked on 8 seeds, 1001…8008: no other seed has a campaign within 60 days
+    // on the 512² map). A sample this small guards only against both bots failing to come home from a campaign at all; it does not
+    // measure the 750 ‰ closely. Raise this constant when campaigns start to happen on more seeds; a lower count must fail the test.
+    private const int MinCampaignPairs = 1;
+
     private static readonly string[] _bots = ["design", "defend_delegate", "campaign_ladders", "assault_delegate"];
 
     [Fact]
@@ -66,7 +71,7 @@ public sealed class DelegateScenarioTests(ITestOutputHelper output)
             }
         }
 
-        Assert.True(pairs > 0, "both campaign bots come home from a campaign on at least one seed");
+        Assert.True(pairs >= MinCampaignPairs, $"both campaign bots come home from a campaign on at least {MinCampaignPairs} seed(s); this run had {pairs}");
         Assert.True(manualFirst * 1000 >= delegateFirst * 750,
             $"the manual assault loses {manualFirst} in its first campaigns, the delegate {delegateFirst}: at least 750 ‰ of it");
         Assert.Empty(runs.SelectMany(r => r.Bugs));
