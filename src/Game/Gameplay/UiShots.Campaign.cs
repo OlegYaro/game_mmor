@@ -16,9 +16,8 @@ namespace Game.Gameplay;
 /// wave 3b: the window «Войско», the target card of the world map, the muster's count, the battle mode at the approaches, the storm with
 /// the squads strip and the squad panel, the retreat's price, the second theatre (a raid on the city) and the defence with the storm's card;
 /// then as before: the war banner at the muster, the panel on the march,
-/// the column walking the last tiles, the field camp before the orc camp with the captain's letter, the storm, the raze hint over a hut
-/// (refused while the palisade is whole) and the razers, and the report's letter once the campaign is home. Not a test: the pictures are looked at by
-/// a person.
+/// the column walking the last tiles, the field camp before the orc camp with the captain's letter, the storm, and the report's letter once the
+/// campaign is home. Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
 {
@@ -31,9 +30,9 @@ public partial class UiShots
             CoreSimulation sim = _host.Simulation;
             _host.Send(new RevealAllCommand());
             sim.Step();
-            if (FindView(_root) is not { } view || _root.CommandMode is not { } mode || _root.Director is not { } director || view.Chunks.Art is not { } art)
+            if (FindView(_root) is not { } view || _root.CommandMode is not { } mode || _root.Director is not { } director)
             {
-                GD.PushError("UI_SHOTS campaign: no view, army control, director or art");
+                GD.PushError("UI_SHOTS campaign: no view, army control or director");
                 return;
             }
 
@@ -88,7 +87,7 @@ public partial class UiShots
             }
 
             SettlementRecord camp = camps[0];
-            await CampaignShots(sim, view, mode, art, camp);
+            await CampaignShots(sim, view, mode, camp);
         }
         catch (Exception e)
         {
@@ -96,7 +95,7 @@ public partial class UiShots
         }
     }
 
-    private async Task CampaignShots(CoreSimulation sim, WorldView view, CommandMode mode, WorldArt art, SettlementRecord camp)
+    private async Task CampaignShots(CoreSimulation sim, WorldView view, CommandMode mode, SettlementRecord camp)
     {
         GameWorld world = sim.World!;
         Position hero = sim.Positions.Get(world.HeroEntity);
@@ -200,35 +199,6 @@ public partial class UiShots
 
         await Frames(6);
         await Shot("w5b2_06_field_camp");
-
-        Step(sim, () => world.CombatEvents.Any(e => e.Kind == CombatEventKind.GateBroken && e.Reason == "enemy") || !CampaignRules.TryGet(world, out _), 2500);
-        List<EntityId> fighters = [.. PlayerRaidRules.Members(world).Where(m => m != world.HeroEntity && CombatRules.IsAlive(sim, m))];
-        EntityId hut = SettlementMaterializer.BuildingsOf(world, camp.Id)
-            .Where(b => Core.Buildings.Construction.DefOf(sim.Content, world.Buildings.Get(b)).Id == "orc_hut")
-            .OrderBy(b => CommandOrders.WhyNotRaze(sim, new UnitSelection(fighters), b) is null ? 0 : 1)
-            .FirstOrDefault();
-        if (hut != EntityId.None && fighters.Count > 0)
-        {
-            Building h = world.Buildings.Get(hut);
-            view.Camera.SetZoom(2f);
-            view.Camera.CenterOnTile(h.X, h.Y);
-            mode._Process(0);
-            mode.SetSelection(fighters, add: false);
-            await Frames(2);
-            Vector2 hutAt = Near(view.Camera.WorldToScreen(BuildingGeometry.TileTop(art, world, h.X, h.Y)), p => mode.TryEnemyHutAt(p, out EntityId picked) && picked == hut);
-            Hover(hutAt);
-            await Frames(6);
-            await Shot("w5b2_08_raze_hint");
-            mode.OrderAt(hutAt);
-            mode.ClearSelection();
-            Hover(new Vector2(40, 40));
-            Step(sim, () => world.CombatEvents.Any(e => e.Kind == CombatEventKind.Sortie) || !world.Buildings.Has(hut), 1500);
-            sim.Step(30);
-            view.Camera.SetZoom(4f);
-            view.Camera.CenterOnTile(h.X, h.Y);
-            await Frames(6);
-            await Shot("w5b2_09_raze");
-        }
 
         if (_root.Director is { } d)
         {

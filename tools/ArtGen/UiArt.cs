@@ -262,7 +262,7 @@ public static partial class UiArt
         c.Set(4, 6, Rgba.Hex(0xBFA06C));
     }
 
-    // The builder's hammer (a siege engine built, a hut razed): a steel head with a light top and a dark rim over a wooden handle.
+    // The builder's hammer (a siege engine built): a steel head with a light top and a dark rim over a wooden handle.
     private static void Hammer(Canvas c)
     {
         c.FillRect(5, 5, 2, 7, Rgba.Hex(0x9C7A4A));

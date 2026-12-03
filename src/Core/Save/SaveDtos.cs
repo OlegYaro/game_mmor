@@ -338,13 +338,12 @@ public sealed record RelationModifierDto(string Reason, int Param, int Delta, lo
 /// <param name="AssaultMode"><c>none</c>, <c>plunder</c>, <c>destroy</c> or <c>subjugate</c> (wave 6).</param>
 /// <param name="PlunderEndTick">Tick the running plunder (or the hold of a subjugation) ends; -1 when none runs.</param>
 /// <param name="Might">Might gathered from events (since v23, wave 2; 0 before).</param>
-/// <param name="RazedUntilTick">Its huts are razed until this tick; -1 while they stand (since v23, frame K-2).</param>
 /// <param name="Subjugation">
 /// The subjugation of wave 6: a v24 field with a natural default, written only while the settlement is subjugated; a file without it
 /// reads as free.
 /// </param>
 public sealed record SettlementRecordDto(int Id, string Faction, int X, int Y, string Level, int Garrison, int Treasury, string State,
-    long StateUntilTick, string AssaultMode, long PlunderEndTick, int Might, long RazedUntilTick,
+    long StateUntilTick, string AssaultMode, long PlunderEndTick, int Might,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SubjugationDto? Subjugation = null);
 
 /// <summary>The subjugation's fields of a settlement (wave 6, format v24 with a defaulting field).</summary>
@@ -416,11 +415,10 @@ public sealed record AssaultFrontDto(int Tile, string Tactic);
 /// <summary>The campaign's fields of a party (wave 5b-2, format v24 with a defaulting field).</summary>
 /// <param name="Outcome">Why it turns home: <c>none</c> while it goes on (<c>FactionNames.CampaignOutcomes</c>).</param>
 /// <param name="FoodTaken">Food units it took from the storages.</param>
-/// <param name="HutsRazed">Huts of the camp it razed.</param>
 /// <param name="Slain">Fighters of the target's faction killed while it was out.</param>
 /// <param name="AutoRetreatOff">True once the player called off the horn that sounded by itself.</param>
 /// <param name="HungryTick">Tick its food ran out; -1 while it has food.</param>
-public sealed record CampaignDto(string Outcome, int FoodTaken, int HutsRazed, int Slain, bool AutoRetreatOff, long HungryTick);
+public sealed record CampaignDto(string Outcome, int FoodTaken, int Slain, bool AutoRetreatOff, long HungryTick);
 
 /// <summary>Fighters of one unit in a party.</summary>
 /// <param name="Unit">Unit id.</param>

@@ -41,7 +41,6 @@ public enum StrengthBand : byte
 /// <param name="StayHome">The player's soldiers that stay at home.</param>
 /// <param name="RaidPossible">True when a raid on the settlement may come while the campaign is out (С19).</param>
 /// <param name="ArmyAway">True when the camp's own war party is out (a raid of it on its way or on the map): «лагерь ушёл в набег».</param>
-/// <param name="Razed">True while the camp's huts are razed (its garrison regrows slower).</param>
 /// <param name="IntelAgeTicks">
 /// Iteration 2 (Б10): ticks since the garrison was seen (0 while in sight); -1 when nothing is known of it — the range is then the garrison
 /// usual for a camp of its level, not its true one.
@@ -50,7 +49,7 @@ public enum StrengthBand : byte
 /// <param name="FoodNeed">Iteration 2 (Б9): food units the campaign takes for its supply days («72 еды на 3 дня»).</param>
 /// <param name="GateLevel">Iteration 2 (Б9): the level of the camp's gate (0 without one).</param>
 public sealed record CampaignEstimate(StrengthBand Band, int GarrisonLow, int GarrisonHigh, bool Seen, bool Walled, int Towers, bool Cauldron, int Fighters,
-    bool Ram, int FoodDays, int StayHome, bool RaidPossible, bool ArmyAway, bool Razed, long IntelAgeTicks = -1, IReadOnlyList<string>? Hints = null,
+    bool Ram, int FoodDays, int StayHome, bool RaidPossible, bool ArmyAway, long IntelAgeTicks = -1, IReadOnlyList<string>? Hints = null,
     long FoodNeed = 0, int GateLevel = 0)
 {
     /// <summary>Hint: what is known of the camp is old or nothing is — scout it first.</summary>
@@ -141,7 +140,6 @@ public sealed record CampaignEstimate(StrengthBand Band, int GarrisonLow, int Ga
             ? DaysLeft(sim, party, residents)
             : CampaignRules.FoodDays(sim, residents);
         bool armyAway = world.Factions.Parties.Any(p => p.Source == settlement && p.Kind != PartyKind.Player && p.State != PartyState.Scheduled);
-        bool razed = camp.RazedUntilTick != FactionTable.Never && sim.Tick < camp.RazedUntilTick;
         var hints = new List<string>();
         long stale = (long)rules.StaleIntelDays * sim.Calendar.TicksPerDay;
         if (age < 0 || (rules.StaleIntelDays > 0 && age > stale))
@@ -165,7 +163,7 @@ public sealed record CampaignEstimate(StrengthBand Band, int GarrisonLow, int Ga
         }
 
         return new CampaignEstimate(band, low, high, seen, walled, towers, template.GateCauldrons, fighters.Count, ram, foodDays,
-            CampaignRules.StayHome(sim, [.. fighters]), RaidPossibleWhileAway(sim), armyAway, razed, age, hints, CampaignRules.FoodNeed(sim, residents), gate);
+            CampaignRules.StayHome(sim, [.. fighters]), RaidPossibleWhileAway(sim), armyAway, age, hints, CampaignRules.FoodNeed(sim, residents), gate);
     }
 
     /// <summary>

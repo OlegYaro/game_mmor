@@ -74,33 +74,3 @@ public sealed record CampaignOrderCommand(string Order, int Tile = -1) : ISimCom
         writer.WriteInt32(Tile);
     }
 }
-
-/// <summary>
-/// Wave 5b-2 (07_critic_siege С13, С26: «разорить хижину», no fire): the <paramref name="Units"/> raze the hut
-/// <paramref name="Building"/> of a hostile camp (<see cref="CommandOrders.Raze"/>, <see cref="RazeRules"/>).
-/// </summary>
-/// <param name="Units">The fighters, at most <see cref="Content.CombatBalanceDef.MaxCommandUnits"/>.</param>
-/// <param name="Building">A hut of a hostile camp (<see cref="Content.CampaignBalanceDef.RazeBuildings"/>).</param>
-public sealed record CommandRazeCommand(UnitSelection Units, EntityId Building) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "command_raze";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        CommandOrders.Raze(sim, Units, Building);
-    }
-
-    /// <summary>Writes the fighters, then the building.</summary>
-    public void WriteState(StateWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        Units.WriteState(writer);
-        Building.WriteState(writer);
-    }
-}

@@ -3,8 +3,8 @@ namespace SfxGen;
 /// <summary>
 /// The thin campaign (wave 5b-2, ADR 0029; 06_siege_research §5.3): the war horn calling the soldiers to the banner, the drums and the
 /// tramp of the column setting out, the field camp pitched (pegs knocked in, canvas, a fire caught), the storm's horn and the shout, the
-/// falling horn of the withdrawal and a hut pulled down. Synthesis after Farnell (ADR 0017): the horn as a saw through formant
-/// filters, the drums from <see cref="Drum"/>, the feet and the thatch as grains.
+/// falling horn of the withdrawal. Synthesis after Farnell (ADR 0017): the horn as a saw through formant filters, the drums from
+/// <see cref="Drum"/>, the feet as grains.
 /// </summary>
 public static partial class Recipes
 {
@@ -110,22 +110,5 @@ public static partial class Recipes
         float[] low = WarHorn(rng, 82.4, 0.7, 0.03, 0.85);
         Dsp.Mix(x, low, 1.8, 0.6);
         return Dsp.Reverb(x, room: 0.8, damp: 0.55, wet: 0.26, tail: 0.7);
-    }
-
-    private static float[] HutCollapse(Rng rng, int variant)
-    {
-        // A hut pulled down: poles cracking, the frame giving way with a dull crash, thatch and hides sliding down in a rustle of grains.
-        double length = 2.4;
-        var x = Dsp.Silence(length);
-        for (int i = 0; i < 2; i++)
-        {
-            double at = i * rng.Range(0.15, 0.25);
-            Dsp.Mix(x, Dsp.Burst(rng, 0.2, rng.Range(1400, 2200), 1.1, 0.03), at, 0.55);
-            Dsp.Mix(x, Dsp.Modal(rng, 0.35, [new(rng.Range(150, 210), 1.0, 0.06), new(rng.Range(420, 520), 0.5, 0.03)]), at, 0.6);
-        }
-
-        Dsp.Mix(x, Drum(rng, 70, 38, 0.8, 0.22), 0.5, 0.85);
-        Dsp.Grains(x, rng, 0.55, 2.2, t => 160 * Math.Exp(-t / 0.5), 600, 4200, 2, 0.3);
-        return Dsp.Reverb(x, room: 0.55, damp: 0.55, wet: 0.16, tail: 0.4);
     }
 }

@@ -39,8 +39,13 @@ public enum CampaignEventKind : byte
     /// <summary>A raid on the settlement is announced while the campaign is out (<see cref="CampaignEvent.Ticks"/>: its arrival tick).</summary>
     HomeThreat = 11,
 
-    /// <summary>A hut of the camp was razed (<see cref="CampaignEvent.Tile"/>: its tile; <see cref="CampaignEvent.Reason"/>: <c>slowed</c> when it slowed the camp's regrowth).</summary>
-    HutRazed = 12,
+    /// <summary>
+    /// A building of a camp the player burnt down (<see cref="CampaignEvent.Settlement"/>: the camp; <see cref="CampaignEvent.Tile"/>: the
+    /// middle of its footprint): its burning ruins are drawn there. One per building but the fortifications, raised by
+    /// <see cref="PlunderRules"/> as the camp is destroyed, before it leaves the map; no news of its own (the camp's destruction has one).
+    /// Step 2 (CUT-24): number 12 was a hut razed by the player's order before.
+    /// </summary>
+    HutBurned = 12,
 
     /// <summary>The player called off the horn that sounded by itself: the storm goes on.</summary>
     HornCalledOff = 13,
@@ -58,13 +63,12 @@ public enum CampaignEventKind : byte
 /// <param name="Out">Soldiers that set out.</param>
 /// <param name="Lost">Soldiers killed.</param>
 /// <param name="Slain">Fighters of the target's faction killed while it was out.</param>
-/// <param name="HutsRazed">Huts razed.</param>
 /// <param name="Gold">Gold of the camp's treasury brought home.</param>
 /// <param name="Goods">Goods of the plunder brought home (units).</param>
 /// <param name="FoodTaken">Food units taken from the storages.</param>
 /// <param name="FoodEaten">Food units eaten on the way (the rest went back to the storages).</param>
 /// <param name="Ticks">How long it was out, from setting out to coming home.</param>
-public sealed record CampaignReport(int Settlement, byte Faction, string Outcome, int Out, int Lost, int Slain, int HutsRazed, int Gold, int Goods,
+public sealed record CampaignReport(int Settlement, byte Faction, string Outcome, int Out, int Lost, int Slain, int Gold, int Goods,
     int FoodTaken, int FoodEaten, long Ticks);
 
 /// <summary>

@@ -212,7 +212,7 @@ public static class CombatRules
         }
 
         world.CombatOrders.Set(entity, order);
-        if (order.Kind is CombatOrderKind.Move or CombatOrderKind.Objective or CombatOrderKind.Retreat or CombatOrderKind.Raze && order.Tile >= 0
+        if (order.Kind is CombatOrderKind.Move or CombatOrderKind.Objective or CombatOrderKind.Retreat && order.Tile >= 0
             && world.Movers.Has(entity) && sim.Positions.Has(entity))
         {
             world.Movers.Get(entity) = AgentMovement.TryPlan(sim, world, entity, order.Tile, 0, sprint: false, out Mover planned) ? planned : Mover.Idle;

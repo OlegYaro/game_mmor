@@ -148,7 +148,7 @@ public sealed class AudioRouter
     public static int BlowsPerCall(int blowsPerSecond) =>
         blowsPerSecond >= DinBlowsPerSecond ? 0 : Math.Min(MaxHitsPerCall, 1 + (Math.Max(0, blowsPerSecond) / 4));
 
-    // Wave 5b-2: the campaign's horn, drums, camp, storm, withdrawal, homecoming and razed huts (at their place when they have one).
+    // Wave 5b-2: the campaign's horn, drums, camp, storm, withdrawal and homecoming (the camp at its place when it has one).
     private void ReadCampaign(GameWorld world, List<AudioCue> cues)
     {
         foreach (Core.Raids.CampaignEvent e in world.CampaignEvents)
@@ -166,12 +166,11 @@ public sealed class AudioRouter
                 Core.Raids.CampaignEventKind.Assault => AudioEventKeys.CampaignAssault,
                 Core.Raids.CampaignEventKind.Withdraw => AudioEventKeys.CampaignWithdraw,
                 Core.Raids.CampaignEventKind.Report => AudioEventKeys.CampaignHome,
-                Core.Raids.CampaignEventKind.HutRazed => AudioEventKeys.HutRazed,
                 _ => null,
             };
             if (key is not null)
             {
-                cues.Add(e.Tile >= 0 && e.Kind is Core.Raids.CampaignEventKind.Camped or Core.Raids.CampaignEventKind.HutRazed
+                cues.Add(e.Tile >= 0 && e.Kind == Core.Raids.CampaignEventKind.Camped
                     ? new AudioCue(key, e.Tile % world.Size, e.Tile / world.Size)
                     : new AudioCue(key));
             }

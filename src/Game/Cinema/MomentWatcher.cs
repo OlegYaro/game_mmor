@@ -691,7 +691,7 @@ public sealed class MomentWatcher
                     {
                         Faction = faction,
                         Reason = r.Outcome,
-                        Numbers = [r.Out, r.Lost, r.Slain, r.HutsRazed, r.Gold, r.Goods, r.FoodEaten,
+                        Numbers = [r.Out, r.Lost, r.Slain, r.Gold, r.Goods, r.FoodEaten,
                             r.Ticks / Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay)],
                     });
                     break;
@@ -700,9 +700,6 @@ public sealed class MomentWatcher
                     break;
                 case CampaignEventKind.Hungry:
                     moments.Add(new Moment(MomentKind.CampaignHungry, e.Tick, x, y) { Faction = faction });
-                    break;
-                case CampaignEventKind.HutRazed:
-                    moments.Add(new Moment(MomentKind.HutRazed, e.Tick, x, y) { Faction = faction, Reason = e.Reason });
                     break;
             }
         }

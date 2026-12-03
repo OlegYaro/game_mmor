@@ -32,10 +32,6 @@ namespace Core.Content;
 /// <param name="WithdrawTicks">Longest wait for the soldiers to gather at the field camp before the way home.</param>
 /// <param name="HornTicks">The horn sounds at least this long before the way home: the player may still call it off with «Штурм!».</param>
 /// <param name="AwayWarnHours">A raid decided while the campaign is out is announced at least this many game hours ahead (С19).</param>
-/// <param name="RazeTicks">Ticks a fighter needs next to a hut of the camp to raze it (С13: no fire).</param>
-/// <param name="RazeRegenPermille">A razed camp's garrison regrows at this share, in thousandths...</param>
-/// <param name="RazeDays">...for this many days; razing again does not add up nor prolong it (С26).</param>
-/// <param name="RazeBuildings">Buildings of a hostile camp that can be razed (huts: not walls, gates or towers, С26).</param>
 /// <param name="CampSortieHours">The camp's garrison sorties against the field camp after this many game hours of camping (С27).</param>
 /// <param name="Estimate">How the strength is told in words (06 §3.5).</param>
 public sealed record CampaignBalanceDef(
@@ -55,10 +51,6 @@ public sealed record CampaignBalanceDef(
     [property: Range(0, 100000)] [property: Description("Longest wait at the field camp before the way home.")] int WithdrawTicks,
     [property: Range(0, 100000)] [property: Description("The horn sounds at least this long before the way home (it may be called off).")] int HornTicks,
     [property: Range(0, 1000)] [property: Description("A raid decided while the campaign is out is announced at least this many game hours ahead.")] int AwayWarnHours,
-    [property: Range(1, 100000)] [property: Description("Ticks a fighter needs at a hut to raze it.")] int RazeTicks,
-    [property: Range(0, 1000)] [property: Description("A razed camp's garrison regrows at this share, in thousandths.")] int RazeRegenPermille,
-    [property: Range(0, 100)] [property: Description("Days the razing slows the regrowth; it neither adds up nor prolongs.")] int RazeDays,
-    [property: Description("Buildings of a hostile camp that can be razed (huts only).")] IReadOnlyList<string> RazeBuildings,
     [property: Range(0, 1000)] [property: Description("Game hours of camping after which the camp sorties against the field camp.")] int CampSortieHours,
     [property: Description("How the strength is told in words.")] CampaignEstimateDef Estimate,
     [property: Range(0, 1000)]

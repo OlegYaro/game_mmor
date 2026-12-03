@@ -14,7 +14,7 @@ namespace Core.Tests.Save;
 
 /// <summary>
 /// Format v23, frame K-2 «война и мир» (wave 2, ADR 0022, 07_critic_siege С9): the whole shape of the war records — the raid's
-/// habit, losses and loot, the faction's adaptation, the camp's might and razing, the campaign's phase, camp,
+/// habit, losses and loot, the faction's adaptation, the camp's might, the campaign's phase, camp,
 /// supplies and wagon, the captives, a stone at a tile and the burning buildings — saves and loads whole, refuses what does
 /// not hold together, and enters the state hash only when used, so a game that never uses it keeps its hash.
 /// </summary>
@@ -42,7 +42,7 @@ public sealed class SaveWarFrameTests
             Supplies = [new Core.Trade.CaravanGoods(berries, 20)],
             Wagon = wagon,
         };
-        world.Factions.SettlementsList[0] = world.Factions.SettlementsList[0] with { RazedUntilTick = sim.Tick + 1000 };
+        world.Factions.SettlementsList[0] = world.Factions.SettlementsList[0] with { Might = world.Factions.SettlementsList[0].Might + 7 };
         world.Factions.CaptivesList.Add(new CaptiveRecord(1, Orc, FactionIds.Player, world.Factions.Settlements[0].Id, Id("unit_villager"), sim.Tick));
         world.Factions.NextCaptiveId = 2;
         world.Combat.BurningList.Add(new BurningRecord(storage, sim.Tick, sim.Tick + 600));
@@ -82,7 +82,7 @@ public sealed class SaveWarFrameTests
 
         PartyRecord party = world.Factions.Parties[0];
         world.Factions.PartiesList[0] = party with { Phase = CampaignPhase.None, PhaseTick = FactionTable.Never, CampTile = -1, Supplies = [], Wagon = EntityId.None };
-        world.Factions.SettlementsList[0] = world.Factions.SettlementsList[0] with { RazedUntilTick = FactionTable.Never };
+        world.Factions.SettlementsList[0] = world.Factions.SettlementsList[0] with { Might = world.Factions.SettlementsList[0].Might - 7 };
         world.Factions.CaptivesList.Clear();
         world.Factions.NextCaptiveId = FactionTable.FirstCaptiveId;
         world.Combat.BurningList.Clear();

@@ -149,7 +149,7 @@ public sealed class TributeHoldState : IStateHashable
 /// <see cref="PlunderRules.Subjugated"/> (a campaign turns home with <see cref="CampaignOutcome.Subjugated"/>). A subjugated camp sends
 /// no raid (only strategic camps do, and a faction whose every camp is subjugated or destroyed decides none), does not grow (level,
 /// might, garrison and treasury stand still), is no target of a raid or a campaign (<see cref="PlayerRaidRules.SubjugatedTarget"/>), opens
-/// its gates to the player, cannot be razed, and comes onto the map with its buildings only — nothing of it fights.</para>
+/// its gates to the player, and comes onto the map with its buildings only — nothing of it fights.</para>
 /// <para><b>Tribute</b> (<see cref="PayTribute"/>, the first tick of every game day): every camp subjugated before that tick pays
 /// <see cref="TributeOf"/> gold (<see cref="SubjugationDef.TributeGoldPerDayByLevel"/> by its level) into the player's treasury
 /// (<see cref="LedgerFlow.Tribute"/>), counted in <see cref="SettlementRecord.TributePaid"/>; one <see cref="FactionEventKind.TributePaid"/>

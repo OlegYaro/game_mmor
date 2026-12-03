@@ -62,11 +62,10 @@ internal static class TestPaths
         siege["items"]![0]!.AsObject().Remove("ballistaFit"); // wave 4a: it names a tower and ingots
         source.Add("balance/siege.json", siege.ToJsonString());
 
-        // The campaign (frame K-2, wave 5b-2) without the huts it razes: these sources hold no buildings (its estimate names the war
-        // files' units).
+        // The campaign (frame K-2, wave 5b-2) without its scouting (wave 4b: it names the scout lodge): these sources hold no buildings
+        // (its estimate names the war files' units).
         System.Text.Json.Nodes.JsonObject campaign = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/campaign.json")))!.AsObject();
-        campaign["items"]![0]!["razeBuildings"] = new System.Text.Json.Nodes.JsonArray();
-        campaign["items"]![0]!.AsObject().Remove("scouting"); // wave 4b: it names the scout lodge
+        campaign["items"]![0]!.AsObject().Remove("scouting");
         source.Add("balance/campaign.json", campaign.ToJsonString());
 
         // The raid balance (wave 2) without its goods: these sources hold only the soldiers' weapons as items.

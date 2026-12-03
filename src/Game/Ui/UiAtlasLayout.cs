@@ -117,7 +117,7 @@ public static class UiAtlasLayout
         ("mark_cross", 12, 12, 0, 0, 0, 0, false),
         ("mark_sack", 12, 12, 0, 0, 0, 0, false),
         ("mark_fire", 12, 12, 0, 0, 0, 0, false),
-        ("mark_hammer", 12, 12, 0, 0, 0, 0, false), // a siege engine built, a hut razed (MomentText); it was missing — the chronicle crashed
+        ("mark_hammer", 12, 12, 0, 0, 0, 0, false), // a siege engine built (MomentText); it was missing — the chronicle crashed
 
         // Wave 2b: the squads' banners over their formation (the squad's colour and number).
         ("banner_1", 12, 20, 0, 0, 0, 0, false),

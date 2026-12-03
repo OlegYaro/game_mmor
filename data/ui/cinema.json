@@ -40,8 +40,7 @@
       { "kind": "enemy_gate_broken", "value": 0.5 },
       { "kind": "oil_poured", "value": 0.2 },
       { "kind": "engine_destroyed", "value": 0.3 },
-      { "kind": "campaign_assault", "value": 0.25 },
-      { "kind": "hut_razed", "value": 0.15 }
+      { "kind": "campaign_assault", "value": 0.25 }
     ]
   },
   "herald": {
@@ -108,7 +107,6 @@
     { "kind": "campaign_report", "level": 2 },
     { "kind": "campaign_home_threat", "level": 2 },
     { "kind": "campaign_hungry", "level": 1 },
-    { "kind": "hut_razed", "level": 1 },
     { "kind": "subjugation_started", "level": 1 },
     { "kind": "camp_subjugated", "level": 2 },
     { "kind": "tribute_paid", "level": 1 },

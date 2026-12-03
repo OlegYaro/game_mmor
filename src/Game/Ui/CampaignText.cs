@@ -49,11 +49,6 @@ public static class CampaignText
         }
 
         helps.Add(tr(e.ArmyAway ? "ui.campaign.help.army_away_now" : "ui.campaign.help.army_away"));
-        if (e.Razed)
-        {
-            helps.Add(tr("ui.campaign.help.razed"));
-        }
-
         lines.Add(tr("ui.campaign.helps") + ": " + string.Join(", ", helps));
 
         // Wave 6: the third aim — what subjugating this camp gives (the tribute a day) and costs (the relation, the hold).

@@ -226,7 +226,7 @@ internal static class SaveMapper
         table.Settlements.Select(s => new SettlementRecordDto(s.Id, FactionIds.NameOf(content, s.Faction), s.X, s.Y,
             FactionIds.RaceOf(content, s.Faction).SettlementLevels[s.Level].Id, s.Garrison, s.Treasury,
             NameOf(FactionNames.SettlementStates, (int)s.State, "settlement state"), s.StateUntilTick,
-            NameOf(FactionNames.AssaultModes, (int)s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might, s.RazedUntilTick,
+            NameOf(FactionNames.AssaultModes, (int)s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might,
             s.HasSubjugationDefaults ? null : new SubjugationDto(s.SubjugatedSinceTick, s.TributePaid))).ToArray(),
         table.Parties.Select(p => new PartyDto(p.Id, FactionIds.NameOf(content, p.Faction), NameOf(FactionNames.PartyKinds, (int)p.Kind, "party kind"),
             p.Source, p.Target, p.Points, p.Composition.Select(c => new UnitCountDto(content.Get(c.Unit).Id, c.Count)).ToArray(),
@@ -236,7 +236,7 @@ internal static class SaveMapper
             NameOf(FactionNames.CampaignPhases, (int)p.Phase, "campaign phase"), p.PhaseTick, p.CampTile,
             p.SupplyList.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray(), p.Wagon == EntityId.None ? -1 : p.Wagon.Index,
             p.Wagon.Generation,
-            p.HasCampaignDefaults ? null : new CampaignDto(NameOf(FactionNames.CampaignOutcomes, (int)p.Outcome, "campaign outcome"), p.FoodTaken, p.HutsRazed,
+            p.HasCampaignDefaults ? null : new CampaignDto(NameOf(FactionNames.CampaignOutcomes, (int)p.Outcome, "campaign outcome"), p.FoodTaken,
                 p.Slain, p.AutoRetreatOff, p.HungryTick), p.Booked ? true : null,
             p.Assault is not { } assault ? null : new AssaultDto(assault.Fronts.Select(f => new AssaultFrontDto(f.Tile, Siege.Assault.AssaultTactics.NameOf(f.Tactic))).ToArray(),
                 assault.SinceTick, assault.ReviewTick, assault.ReviewCount, assault.Ladders, assault.Switches))).ToArray(),
@@ -670,7 +670,7 @@ internal static class SaveMapper
 
             settlements[i] = new SettlementRecord(s.Id, faction, s.X, s.Y, level, s.Garrison, s.Treasury,
                 (SettlementState)ValueOf(FactionNames.SettlementStates, s.State, "settlement state"), s.StateUntilTick,
-                (AssaultMode)ValueOf(FactionNames.AssaultModes, s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might, s.RazedUntilTick,
+                (AssaultMode)ValueOf(FactionNames.AssaultModes, s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might,
                 s.Subjugation?.SinceTick ?? FactionTable.Never, s.Subjugation?.TributePaid ?? 0);
         }
 
@@ -706,7 +706,6 @@ internal static class SaveMapper
                 {
                     Outcome = (CampaignOutcome)ValueOf(FactionNames.CampaignOutcomes, campaign.Outcome, "campaign outcome"),
                     FoodTaken = campaign.FoodTaken,
-                    HutsRazed = campaign.HutsRazed,
                     Slain = campaign.Slain,
                     AutoRetreatOff = campaign.AutoRetreatOff,
                     HungryTick = campaign.HungryTick,

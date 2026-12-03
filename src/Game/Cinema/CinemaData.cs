@@ -199,7 +199,7 @@ public enum MomentKind
 
     /// <summary>
     /// Wave 5b-2: the campaign is home (a letter, the report: <see cref="Moment.Reason"/> the outcome, <see cref="Moment.Numbers"/> out, lost,
-    /// slain, huts, gold, goods, food eaten, hours).
+    /// slain, gold, goods, food eaten, hours).
     /// </summary>
     CampaignReport = 57,
 
@@ -209,8 +209,7 @@ public enum MomentKind
     /// <summary>Wave 5b-2: the campaign's food ran out.</summary>
     CampaignHungry = 59,
 
-    /// <summary>Wave 5b-2: a hut of the camp was razed (<see cref="Moment.Reason"/> <c>slowed</c> when the camp regrows slower).</summary>
-    HutRazed = 60,
+    // 60 was a hut of a camp razed by the player (cut in step 2, wave 2.2, CUT-24); the number stays free.
 
     /// <summary>Wave 6: the garrison of a camp has fallen and the squad holds it to subjugate it (the herald: how long it takes, <see cref="Moment.AtTick"/>).</summary>
     SubjugationStarted = 61,

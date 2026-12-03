@@ -547,12 +547,7 @@ public sealed class ContentCatalog
             {
                 AddConsistency(file, index, campaign.CheckConsistency(), errors);
 
-                // Wave 5b-2: the huts that can be razed are buildings, the estimate's units are units.
-                for (int i = 0; i < (campaign.RazeBuildings ?? []).Count; i++)
-                {
-                    CheckTarget<BuildingDef>(file, $"$.items[{index}].razeBuildings[{i}]", campaign.Id, campaign.RazeBuildings![i], "building", byId, errors);
-                }
-
+                // Wave 5b-2: the estimate's units are units.
                 IReadOnlyList<UnitPowerDef> powers = campaign.Estimate?.Powers ?? [];
                 for (int i = 0; i < powers.Count; i++)
                 {

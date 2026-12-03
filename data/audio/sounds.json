@@ -1053,21 +1053,6 @@
       "positional": false,
       "loop": false,
       "duck": false
-    },
-    {
-      "id": "hut_collapse",
-      "bus": "sfx",
-      "files": [
-        "hut_collapse_1.ogg",
-        "hut_collapse_2.ogg"
-      ],
-      "volumeDb": -4,
-      "pitchJitter": 0.05,
-      "maxVoices": 2,
-      "cooldownMs": 500,
-      "positional": true,
-      "loop": false,
-      "duck": false
     }
 ,
     {
@@ -1465,10 +1450,6 @@
     {
       "event": "campaign.home",
       "sound": "goal_chime"
-    },
-    {
-      "event": "campaign.hut_razed",
-      "sound": "hut_collapse"
     },
     {
       "event": "faction.camp_subjugated",

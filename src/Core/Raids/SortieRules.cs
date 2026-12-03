@@ -42,9 +42,9 @@ public static class SortieRules
             return true; // a ladder may lean on a camp's wall, or be carried to it
         }
 
-        if (RazeRules.HasWork(world) || CampaignRules.TryGetCampSortie(sim, world, out _, out _))
+        if (CampaignRules.TryGetCampSortie(sim, world, out _, out _))
         {
-            return true; // wave 5b-2: a hut is being razed, or a field camp stands before its target long enough
+            return true; // wave 5b-2: a field camp stands before its target long enough
         }
 
         ReadOnlySpan<EntityId> owners = world.Combatants.Entities;
@@ -95,14 +95,10 @@ public static class SortieRules
             }
         }
 
-        // Wave 5b-2 (С26, С27): the razers of a hut draw a sortie of its camp, escorted or not, and so does a field camp that has
-        // stood before its target long enough.
-        foreach ((int settlement, EntityId lure) in Lures(sim, world))
+        // Wave 5b-2 (С27): a field camp that has stood before its target long enough draws a sortie of it, escorted or not.
+        if (CampaignRules.TryGetCampSortie(sim, world, out int target, out EntityId lure) && SendOut(sim, world, target, lure, rules, escortHolds: false))
         {
-            if (SendOut(sim, world, settlement, lure, rules, escortHolds: false))
-            {
-                drawn.Add((settlement, lure));
-            }
+            drawn.Add((target, lure));
         }
 
         CallBack(sim, world, drawn);
@@ -196,29 +192,6 @@ public static class SortieRules
         }
 
         return camps;
-    }
-
-    // Wave 5b-2: what draws a sortie besides an engine — every fighter of the player razing a hut (its camp's), then the member of a
-    // campaign its target sorties against from the field camp; in that order, entity order within.
-    private static List<(int Settlement, EntityId Lure)> Lures(Simulation sim, GameWorld world)
-    {
-        var lures = new List<(int, EntityId)>();
-        ReadOnlySpan<EntityId> owners = world.CombatOrders.Entities;
-        Span<CombatOrder> orders = world.CombatOrders.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            if (orders[i].Kind == CombatOrderKind.Raze && RazeRules.IsRazing(sim, owners[i]) && world.Buildings.TryGet(orders[i].Target, out Building hut))
-            {
-                lures.Add((hut.Settlement, owners[i]));
-            }
-        }
-
-        if (CampaignRules.TryGetCampSortie(sim, world, out int settlement, out EntityId target))
-        {
-            lures.Add((settlement, target));
-        }
-
-        return lures;
     }
 
     // Melee fighters of the camp at their posts go for the engine until the sortie is as large as the rules allow; false when the camp

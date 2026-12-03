@@ -30,7 +30,6 @@ public sealed class CampaignTests
         Assert.InRange(rules.CampHealPermille, 1, 500);
         EconomyBalanceDef economy = Core.Tests.Sim.SimTestData.Real.Economy;
         Assert.Equal(economy.FoodPerResidentPerDay + economy.Army!.ExtraFoodPerDay, rules.FoodPerFighterPerDay); // С28: the food only moves
-        Assert.Equal(["orc_hut"], rules.RazeBuildings);
         Assert.Equal(64, Core.Tests.Sim.SimTestData.Real.Factions.PlayerRaidFighters); // С5: the ceiling of the tick budget, in the data
         Assert.Equal([24, 24, 40, 64], Core.Tests.Sim.SimTestData.Real.Factions.PlayerRaidFightersByEra); // iteration 2 Б18: by the town hall
         Assert.True(rules.WalkTiles > rules.CampDistanceTiles);
@@ -329,79 +328,49 @@ public sealed class CampaignTests
         Assert.Contains(sim.World.CampaignEvents, e => e.Kind == CampaignEventKind.CampMoved);
     }
 
-    // С13, С26: the huts behind a whole palisade cannot be reached; once the gate is broken they can, and razers next to a hut draw a
-    // sortie of its camp; walls are no huts, the hero razes nothing.
+    // Step 2 (CUT-24): the fire of the razed huts moved onto the burnt camp. The camp's hall falls: every building of it but the
+    // fortifications — its huts and its hall — is told by one HutBurned event on the middle tile of its footprint, in entity order, at the
+    // tick of the destruction, before the buildings leave the map; the walls, the gate and the stairs leave no ruins.
     [Fact]
-    [Trait("Req", "FR-WAR-09")]
-    public void RazersDrawASortieAndOnlyReachableHutsCanBeRazed()
+    [Trait("Req", "FR-WAR-10")]
+    public void BurningACampDownLeavesTheRuinsOfItsHutsAndHall()
     {
-        (Simulation sim, _, SettlementRecord camp, _) = NewGame(guards: 6);
-        Start(sim, camp.Id);
-        StepUntil(sim, CampaignPhase.Camp);
+        (Simulation sim, _, SettlementRecord camp) = PlayerRaidTestWorld.NewGame();
         GameWorld world = sim.World!;
-        PartyRecord party = Party(sim);
+        PlayerRaidTestWorld.Materialize(sim, camp, distance: 11);
+        PlayerRaidTestWorld.KillGarrison(sim, camp.Id);
+        PlayerRaidTestWorld.Followers(sim, 1);
+        PlayerRaidTestWorld.Aim(sim, camp.Id, "destroy");
         List<EntityId> huts = Huts(sim, camp.Id);
         Assert.Equal(3, huts.Count);
-        var razers = new UnitSelection(Fighters(sim));
-        Assert.All(huts, h => Assert.Equal(CommandOrders.NoWayToHut, CommandOrders.WhyNotRaze(sim, razers, h))); // behind the whole palisade
-        EntityId wall = SettlementMaterializer.BuildingsOf(world, camp.Id).First(b => Core.Buildings.Construction.DefOf(sim.Content, world.Buildings.Get(b)).Id == "wall");
-        Assert.Equal(CommandOrders.NotAHut, CommandOrders.WhyNotRaze(sim, razers, wall));
-        Assert.Equal(CommandOrders.NoRazer, CommandOrders.WhyNotRaze(sim, new UnitSelection([world.HeroEntity]), huts[0]));
+        EntityId hall = PlunderRules.HallOf(sim, world, camp.Id);
+        List<EntityId> buildings = SettlementMaterializer.BuildingsOf(world, camp.Id);
+        List<int> burning = [.. buildings.Where(b => Core.Siege.SiegeHooks.WorkingLevel(sim.Content, world.Buildings.Get(b))?.Defense is null or { Kind: PlunderRules.HallKind })
+            .Select(b => MiddleTile(sim, b))];
+        List<int> fortifications = [.. buildings.Where(b => Core.Siege.SiegeHooks.WorkingLevel(sim.Content, world.Buildings.Get(b))?.Defense is { Kind: not PlunderRules.HallKind })
+            .Select(b => MiddleTile(sim, b))];
+        Assert.Contains(MiddleTile(sim, hall), burning);
+        Assert.All(huts, h => Assert.Contains(MiddleTile(sim, h), burning));
+        Assert.NotEmpty(fortifications);
+        long seen = world.LastCampaignEventSequence;
 
-        BreakTheGate(sim, camp.Id);
-        EntityId hut = huts.OrderBy(h => Distance(sim, h, party.CampTile)).First();
-        Assert.Null(CommandOrders.WhyNotRaze(sim, razers, hut));
-        long seen = world.CombatEvents.Count == 0 ? 0 : world.CombatEvents[^1].Sequence;
-        sim.Enqueue(new CommandRazeCommand(razers, hut));
+        Core.Siege.Fortifications.Damage(sim, hall, Core.Siege.Fortifications.MaxHp(sim, hall), world.HeroEntity);
         sim.Step();
-        Assert.All(Fighters(sim), f => Assert.Equal(CombatOrderKind.Raze, world.CombatOrders.Get(f).Kind));
-        CombatTestWorld.StepUntil(sim, () => world.CombatEvents.Any(e => e.Sequence > seen && e.Kind == CombatEventKind.Sortie), 2000);
+
+        Assert.Equal(SettlementState.Destroyed, PlayerRaidTestWorld.Record(sim, camp.Id).State);
+        Assert.Empty(SettlementMaterializer.BuildingsOf(world, camp.Id));
+        List<CampaignEvent> burnt = [.. world.CampaignEvents.Where(e => e.Sequence > seen && e.Kind == CampaignEventKind.HutBurned)];
+        Assert.Equal(burning, burnt.Select(e => e.Tile));
+        Assert.All(burnt, e => Assert.Equal((camp.Id, sim.Tick, string.Empty), (e.Settlement, e.Tick, e.Reason)));
+        Assert.DoesNotContain(burnt, e => fortifications.Contains(e.Tile));
     }
 
-    // С13, С26: a hut falls after the razers worked by it; the camp regrows slower for the days of the data, once — razing again neither
-    // adds up nor prolongs; the campaign counts the huts for its report.
-    [Fact]
-    [Trait("Req", "FR-WAR-09")]
-    public void RazingAHutSlowsTheCampOnce()
+    // The tile in the middle of a building's footprint.
+    private static int MiddleTile(Simulation sim, EntityId building)
     {
-        (Simulation sim, _, SettlementRecord camp, _) = NewGame(guards: 4);
-        Start(sim, camp.Id);
-        StepUntil(sim, CampaignPhase.Camp);
-        GameWorld world = sim.World!;
-        PlayerRaidTestWorld.KillGarrison(sim, camp.Id); // nobody sorties: the work alone
-        BreakTheGate(sim, camp.Id);
-        PartyRecord party = Party(sim);
-        var razers = new UnitSelection(Fighters(sim));
-        List<EntityId> huts = [.. Huts(sim, camp.Id).Where(h => CommandOrders.WhyNotRaze(sim, razers, h) is null).OrderBy(h => Distance(sim, h, party.CampTile))];
-        Assert.True(huts.Count >= 2);
-        sim.Enqueue(new CommandRazeCommand(razers, huts[0]));
-        sim.Step();
-        int took = CombatTestWorld.StepUntil(sim, () => !world.Buildings.Has(huts[0]), 4000);
-        Assert.True(took >= sim.Content.Campaign.RazeTicks, $"razed in {took} ticks");
-        SettlementRecord razed = PlayerRaidTestWorld.Record(sim, camp.Id);
-        long until = sim.Tick - 1 + ((long)sim.Content.Campaign.RazeDays * sim.Calendar.TicksPerDay);
-        Assert.InRange(razed.RazedUntilTick, until - 1, until + 1);
-        Assert.Equal(1, Party(sim).HutsRazed);
-        Assert.Contains(world.CampaignEvents, e => e.Kind == CampaignEventKind.HutRazed && e.Reason == CampaignRules.Slowed);
-        sim.Step();
-        Assert.All(Fighters(sim), f => Assert.NotEqual(CombatOrderKind.Raze, world.CombatOrders.TryGet(f, out CombatOrder o) ? o.Kind : CombatOrderKind.Follow));
-
-        sim.Enqueue(new CommandRazeCommand(new UnitSelection(Fighters(sim)), huts[1]));
-        sim.Step();
-        CombatTestWorld.StepUntil(sim, () => !world.Buildings.Has(huts[1]), 4000);
-        Assert.Equal(razed.RazedUntilTick, PlayerRaidTestWorld.Record(sim, camp.Id).RazedUntilTick); // not prolonged
-        Assert.Equal(2, Party(sim).HutsRazed);
-        Assert.Contains(world.CampaignEvents, e => e.Kind == CampaignEventKind.HutRazed && e.Reason.Length == 0);
-    }
-
-    // The camp's gate breaks (its health to 0, as a ram leaves it): the palisade is open.
-    private static void BreakTheGate(Simulation sim, int camp)
-    {
-        GameWorld world = sim.World!;
-        EntityId gate = SettlementMaterializer.BuildingsOf(world, camp).First(b => Core.Buildings.Construction.DefOf(sim.Content, world.Buildings.Get(b)).Levels[0].Defense?.Kind == "gate");
-        world.Durabilities.Get(gate) = new Core.Siege.Durability(0, sim.Tick);
-        world.Walls.Refresh(sim);
-        Assert.False(world.Walls.IsWhole(gate));
+        Core.Buildings.Building b = sim.World!.Buildings.Get(building);
+        (int width, int height) = Core.Buildings.Construction.FootprintOf(Core.Buildings.Construction.DefOf(sim.Content, b), b.Rotation);
+        return ((b.Y + (height / 2)) * sim.World.Size) + b.X + (width / 2);
     }
 
     // С27: a field camp that stands before its target long enough draws a sortie of its garrison — when the garrison's melee fighters are
@@ -588,11 +557,5 @@ public sealed class CampaignTests
         SaveLoadResult refused = SaveGame.Read(System.Text.Encoding.UTF8.GetBytes(bad), sim.Content);
         Assert.False(refused.Succeeded);
         Assert.Contains("campaign", refused.Error!.Message, StringComparison.Ordinal);
-    }
-
-    private static int Distance(Simulation sim, EntityId building, int tile)
-    {
-        Core.Buildings.Building b = sim.World!.Buildings.Get(building);
-        return AgentMovement.Distance(b.X, b.Y, tile % sim.World.Size, tile / sim.World.Size);
     }
 }

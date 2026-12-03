@@ -18,10 +18,6 @@
       "withdrawTicks": 750,
       "hornTicks": 125,
       "awayWarnHours": 24,
-      "razeTicks": 750,
-      "razeRegenPermille": 500,
-      "razeDays": 3,
-      "razeBuildings": [ "orc_hut" ],
       "campSortieHours": 6,
       "estimate": {
         "powers": [

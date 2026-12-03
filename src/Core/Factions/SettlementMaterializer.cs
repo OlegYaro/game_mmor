@@ -453,26 +453,6 @@ public static partial class SettlementMaterializer
         return garrison.Count + buildings.Count;
     }
 
-    /// <summary>
-    /// Wave 5b-2 (a hut razed, <see cref="Raids.RazeRules"/>): one building of a settlement on the map leaves it — its tiles are free, its
-    /// entity goes, the walking spots are worked out anew. It stands again when the settlement comes onto the map anew.
-    /// </summary>
-    internal static void RemoveBuilding(Simulation sim, GameWorld world, EntityId entity)
-    {
-        Building b = world.Buildings.Get(entity);
-        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
-        for (int ty = b.Y; ty < b.Y + height; ty++)
-        {
-            for (int tx = b.X; tx < b.X + width; tx++)
-            {
-                world.Tiles.Release(tx, ty, entity);
-            }
-        }
-
-        sim.Entities.Destroy(entity);
-        world.SettlementSpots.Remove(b.Settlement);
-    }
-
     // The fighters on their posts (ranged on the ranged posts, melee on the others, in layout order), the rest on free
     // tiles around the center; returns how many stand.
     private static int SpawnGarrison(Simulation sim, GameWorld world, SettlementRecord s, SettlementTemplateDef template, int turns, int cx, int cy,

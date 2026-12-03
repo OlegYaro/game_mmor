@@ -179,7 +179,6 @@ internal static class AuditReport
             ("campaign_fallbacks", last.Get("campaign_fallbacks")),
             ("campaign_lost", last.Get("campaign_lost")),
             ("campaign_slain", last.Get("campaign_slain")),
-            ("campaign_huts", last.Get("campaign_huts")),
             ("campaign_hours", last.Get("campaign_hours")),
             ("campaign_last", last.Get("campaign_last")),
             ("actions", Sum("actions").ToString(CultureInfo.InvariantCulture)),
@@ -356,8 +355,8 @@ internal static class AuditReport
         }
 
         // Wave 5b-2: the campaigns (only the strategies that went on one).
-        md.Append("\n## Походы (волна 5b-2)\n\n| стратегия | слож. | походов | вернулось | лагерь взят: день (k/n) | штурмов | отходов в лагерь | пало | сражено врагов | хижин разорено | часов в походе | последний исход |\n");
-        md.Append("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        md.Append("\n## Походы (волна 5b-2)\n\n| стратегия | слож. | походов | вернулось | лагерь взят: день (k/n) | штурмов | отходов в лагерь | пало | сражено врагов | часов в походе | последний исход |\n");
+        md.Append("|---|---|---|---|---|---|---|---|---|---|---|\n");
         foreach (var g in groups)
         {
             double C(string c) => g.Average(m => double.Parse(m.Summary.GetValueOrDefault(c, "0") is { Length: > 0 } v ? v : "0", CultureInfo.InvariantCulture));
@@ -368,7 +367,7 @@ internal static class AuditReport
 
             string last = string.Join(' ', g.GroupBy(m => m.Summary.GetValueOrDefault("campaign_last", "-") is { Length: > 0 } v ? v : "-").Select(e => e.Key + "×" + e.Count()));
             md.Append(string.Create(CultureInfo.InvariantCulture,
-                $"| {g.Key.Item1} | {g.Key.Item2} | {C("campaigns"):0.#} | {C("campaigns_home"):0.#} | {MilestoneCell(g, "campaign_took_camp")} | {C("campaign_storms"):0.#} | {C("campaign_fallbacks"):0.#} | {C("campaign_lost"):0.#} | {C("campaign_slain"):0.#} | {C("campaign_huts"):0.#} | {C("campaign_hours"):0} | {last} |\n"));
+                $"| {g.Key.Item1} | {g.Key.Item2} | {C("campaigns"):0.#} | {C("campaigns_home"):0.#} | {MilestoneCell(g, "campaign_took_camp")} | {C("campaign_storms"):0.#} | {C("campaign_fallbacks"):0.#} | {C("campaign_lost"):0.#} | {C("campaign_slain"):0.#} | {C("campaign_hours"):0} | {last} |\n"));
         }
 
         // Wave 6: the living world (orders, captives, subjugated camps, tribute) — strategies that met any of it.

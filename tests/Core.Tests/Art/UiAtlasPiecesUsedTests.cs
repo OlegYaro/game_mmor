@@ -6,7 +6,7 @@ namespace Core.Tests.Art;
 
 /// <summary>
 /// Every piece of the interface atlas the game names in its code exists in <see cref="UiAtlasLayout"/> (night check 01.12.2026): the
-/// chronicle's mark <c>mark_hammer</c> (a siege engine built, a hut razed) had no piece, and <see cref="UiAtlasLayout.Get"/> threw when
+/// chronicle's mark <c>mark_hammer</c> (a siege engine built) had no piece, and <see cref="UiAtlasLayout.Get"/> threw when
 /// «Вести» or «Летопись» showed such an entry — the game closed with the crash dialog. The ids are found by their prefixes
 /// (<c>mark_</c>, <c>seal_</c>, <c>cursor_</c>) and by the literal of every <c>UiTheme.Piece("…")</c>.
 /// </summary>

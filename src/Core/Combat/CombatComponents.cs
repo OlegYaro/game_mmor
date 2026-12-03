@@ -51,12 +51,7 @@ public enum CombatOrderKind : byte
     /// </summary>
     Ladder = 6,
 
-    /// <summary>
-    /// Wave 5b-2 (07_critic_siege С13, no fire): raze the hut <see cref="CombatOrder.Target"/> of an enemy camp — walk to the free
-    /// tile next to it in <see cref="CombatOrder.Tile"/> and work there <see cref="Content.CampaignBalanceDef.RazeTicks"/>, fighting only
-    /// what comes within reach; the time next to it runs from <see cref="CombatOrder.IssuedTick"/> (<see cref="Raids.RazeRules"/>).
-    /// </summary>
-    Raze = 7,
+    // 7 was razing the hut of an enemy camp (cut in step 2, wave 2.2, CUT-24); the number stays free (its save name «raze» went with it).
 }
 
 /// <summary>Stance of a fighter (<c>docs/research/command-mode.md</c>). Append only.</summary>
@@ -107,7 +102,7 @@ public static class CombatNames
     public static IReadOnlyList<string> CombatantFlags { get; } = ["climbing", "downed", "sheltered", "fleeing"];
 
     /// <summary>Names of <see cref="CombatOrderKind"/>.</summary>
-    public static IReadOnlyList<string> OrderKinds { get; } = ["move", "attack", "hold", "follow", "objective", "retreat", "ladder", "raze"];
+    public static IReadOnlyList<string> OrderKinds { get; } = ["move", "attack", "hold", "follow", "objective", "retreat", "ladder"];
 
     /// <summary>Names of <see cref="CombatStance"/>.</summary>
     public static IReadOnlyList<string> Stances { get; } = ["defend", "hold", "aggressive"];

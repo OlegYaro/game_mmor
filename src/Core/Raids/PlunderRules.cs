@@ -29,7 +29,8 @@ namespace Core.Raids;
 /// (<see cref="SettlementRecord.StateUntilTick"/>; it stays on the map while the hero is near). The raid ends.</para>
 /// <para><b>Destruction</b> (aim <c>destroy</c>): the fighters strike the camp's hall (the building whose level defends as a
 /// <c>hall</c>) like a gate (<see cref="Fortifications.TryStrikeGate"/>). At 0 the camp is destroyed: the relation gets
-/// <see cref="FactionBalanceDef.DestroyReason"/> (−80), its buildings and what is left of its garrison leave the map, the
+/// <see cref="FactionBalanceDef.DestroyReason"/> (−80), its buildings burn (<see cref="Burn"/>: a picture only) and leave the map with
+/// what is left of its garrison, the
 /// record is <see cref="SettlementState.Destroyed"/> with no garrison and no treasury (it sends no raid any more), and the
 /// faction plans its retaliation 3–7 days ahead (<see cref="RaidDecision.ScheduleRetaliation"/>, ×1.5). The raid ends.</para>
 /// <para><b>Subjugation</b> (aim <c>subjugate</c>, wave 6): the hold of <see cref="SubjugationRules"/>, started and stopped like the
@@ -251,6 +252,7 @@ public static class PlunderRules
             RelationRules.Add(sim, FactionIds.Player, camp.Faction, reason, camp.Id);
         }
 
+        int burnt = Burn(sim, world, camp.Id);
         int removed = SettlementMaterializer.RemoveFromMap(sim, world, camp);
         world.Factions.SettlementsList[index] = camp with
         {
@@ -269,9 +271,36 @@ public static class PlunderRules
         }
 
         Heroes.PartyRules.OnCampDestroyed(sim, camp.Faction); // wave 5b: milestones of the goal, the last camp wins the party
-        sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Settlement {id} of {faction} is destroyed ({removed} entities gone); retaliation planned: {planned}",
+        sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory,
+            "Settlement {id} of {faction} is destroyed ({removed} entities gone, {burnt} buildings burnt); retaliation planned: {planned}",
             LogField.Of("id", camp.Id), LogField.Of("faction", FactionIds.NameOf(content, camp.Faction)), LogField.Of("removed", removed),
-            LogField.Of("planned", retaliation ? "yes" : "no"));
+            LogField.Of("burnt", burnt), LogField.Of("planned", retaliation ? "yes" : "no"));
+    }
+
+    /// <summary>
+    /// The camp burns down (step 2, CUT-24: the fire of the razed huts moved here): every building of settlement
+    /// <paramref name="settlement"/> on the map but its fortifications (a defense other than the hall: walls, gates, towers, stairs) is
+    /// told to the view by a <see cref="CampaignEventKind.HutBurned"/> on the middle tile of its footprint, in entity order, so its
+    /// burning ruins are drawn there. Called before the buildings leave the map; presentation only. Returns how many burnt.
+    /// </summary>
+    internal static int Burn(Simulation sim, GameWorld world, int settlement)
+    {
+        int burnt = 0;
+        foreach (EntityId entity in SettlementMaterializer.BuildingsOf(world, settlement))
+        {
+            Building b = world.Buildings.Get(entity);
+            if (SiegeHooks.WorkingLevel(sim.Content, b)?.Defense is { Kind: not HallKind })
+            {
+                continue;
+            }
+
+            (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+            int tile = ((b.Y + (height / 2)) * world.Size) + b.X + (width / 2);
+            world.AddCampaignEvent(sim.Tick, CampaignEventKind.HutBurned, settlement, string.Empty, tile, 0);
+            burnt++;
+        }
+
+        return burnt;
     }
 
     // The garrison holds the camp while one of its melee fighters lives within the plunder radius: archers on towers (and

@@ -87,7 +87,6 @@ namespace Core.Save;
 [JsonDerivedType(typeof(BuildEngineCommandDto), BuildEngineCommand.KindName)]
 [JsonDerivedType(typeof(CampaignSetCommandDto), CampaignSetCommand.KindName)]
 [JsonDerivedType(typeof(CampaignOrderCommandDto), CampaignOrderCommand.KindName)]
-[JsonDerivedType(typeof(CommandRazeCommandDto), CommandRazeCommand.KindName)]
 [JsonDerivedType(typeof(ReleaseCampCommandDto), ReleaseCampCommand.KindName)]
 [JsonDerivedType(typeof(CaptiveReleaseCommandDto), CaptiveReleaseCommand.KindName)]
 [JsonDerivedType(typeof(CaptiveRansomCommandDto), CaptiveRansomCommand.KindName)]
@@ -186,7 +185,6 @@ public abstract record CommandDto
             BuildEngineCommand c => new BuildEngineCommandDto(c.Building.Index, c.Building.Generation, c.Unit),
             CampaignSetCommand c => new CampaignSetCommandDto(c.Settlement, c.Mode, Indices(c.Units), Generations(c.Units), c.Militia),
             CampaignOrderCommand c => new CampaignOrderCommandDto(c.Order, c.Tile),
-            CommandRazeCommand c => new CommandRazeCommandDto(Indices(c.Units), Generations(c.Units), c.Building.Index, c.Building.Generation),
             ReleaseCampCommand c => new ReleaseCampCommandDto(c.Settlement),
             CaptiveReleaseCommand c => new CaptiveReleaseCommandDto(c.Captive),
             CaptiveRansomCommand c => new CaptiveRansomCommandDto(c.Captive),
@@ -917,17 +915,6 @@ public sealed record CampaignOrderCommandDto(string Order, int Tile) : CommandDt
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new CampaignOrderCommand(Order ?? string.Empty, Tile);
-}
-
-/// <summary>DTO of <see cref="CommandRazeCommand"/> (format v24, wave 5b-2, without a bump).</summary>
-/// <param name="UnitIndices">Slot index of each fighter.</param>
-/// <param name="UnitGenerations">Generation of each fighter.</param>
-/// <param name="Index">Hut slot index.</param>
-/// <param name="Generation">Hut generation.</param>
-public sealed record CommandRazeCommandDto(IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations, int Index, int Generation) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new CommandRazeCommand(Units(UnitIndices, UnitGenerations), new EntityId(Index, Generation));
 }
 
 /// <summary>DTO of <see cref="ReleaseCampCommand"/> (format v24, wave 6, without a bump: older saves never hold it).</summary>

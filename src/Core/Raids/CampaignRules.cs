@@ -61,8 +61,7 @@ public sealed record CampaignMilitia(IReadOnlyList<EntityId> Villagers, int Room
 /// <para><b>Camp</b> (<see cref="CampaignPhase.Camp"/>): the fighters stand around the hero; a member within the camp's radius heals at
 /// <see cref="CampaignBalanceDef.CampHealPermille"/> of the barracks' rest, only while there is food, and nowhere else on the campaign
 /// (<see cref="HealsOnCampaign"/>, С27). After <see cref="CampaignBalanceDef.CampSortieHours"/> near the target its garrison sorties
-/// against the camp (<see cref="SortieRules"/>). Huts of the camp can be razed (<see cref="RazeRules"/>). The strength is told in
-/// words (<see cref="CampaignEstimate"/>).</para>
+/// against the camp (<see cref="SortieRules"/>). The strength is told in words (<see cref="CampaignEstimate"/>).</para>
 /// <para><b>Storm</b> (<see cref="CampaignPhase.Assault"/>, the order <c>assault</c>): the raid's assault (objectives on the gate, then the
 /// hall), its plunder, burning or (wave 6) the hold that subjugates the camp (<see cref="SubjugationRules"/>; a subjugated camp is no
 /// target, <see cref="PlayerRaidRules.SubjugatedTarget"/>). <c>camp</c> falls back to the field camp (or moves it), <c>withdraw</c> sounds the horn.</para>
@@ -142,9 +141,6 @@ public static partial class CampaignRules
 
     /// <summary>The orders of <see cref="CampaignOrderCommand"/>.</summary>
     public static IReadOnlyList<string> Orders { get; } = [AssaultOrder, CampOrder, WithdrawOrder, MarchOrder];
-
-    /// <summary><see cref="CampaignEventKind.HutRazed"/>'s reason when the razing slowed the camp's regrowth.</summary>
-    public const string Slowed = "slowed";
 
     /// <summary>The player's campaign (a party of kind <see cref="PartyKind.Player"/> with a phase), or false.</summary>
     public static bool TryGet(GameWorld world, out PartyRecord party)
@@ -697,16 +693,6 @@ public static partial class CampaignRules
         {
             PartyRecord party = world.Factions.PartiesList[index];
             world.Factions.PartiesList[index] = party with { GoldTaken = party.GoldTaken + gold, StacksTaken = party.StacksTaken + goods };
-        }
-    }
-
-    /// <summary>A hut of settlement <paramref name="settlement"/> was razed: the campaign on it counts it.</summary>
-    internal static void OnHutRazed(GameWorld world, int settlement)
-    {
-        int index = IndexOf(world);
-        if (index >= 0 && world.Factions.PartiesList[index] is { } party && party.Target == settlement)
-        {
-            world.Factions.PartiesList[index] = party with { HutsRazed = party.HutsRazed + 1 };
         }
     }
 

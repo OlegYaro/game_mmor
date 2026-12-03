@@ -47,7 +47,7 @@ public static class ObjectArt
     /// <summary>Wave 5b-2: the campaign's war banner.</summary>
     public const string WarBannerId = "war_banner";
 
-    /// <summary>Wave 5b-2: the rubble of a razed hut.</summary>
+    /// <summary>Wave 5b-2: the rubble of a hut of a burnt camp.</summary>
     public const string HutRubbleId = "hut_rubble";
 
     /// <summary>Wave 6: the banner of a subjugated camp (gold cloth with the player's blue coin).</summary>
@@ -198,7 +198,7 @@ public static class ObjectArt
 
         specs.Add(new Spec(EngineArt.RubbleId, CellSize, 1, 0, _ => EngineArt.Rubble()));
 
-        // Wave 5b-2 (CampaignArt), appended last: the field camp's tents and fire, the war banner, the rubble of a razed hut.
+        // Wave 5b-2 (CampaignArt), appended last: the field camp's tents and fire, the war banner, the rubble of a burnt hut.
         for (int v = 0; v < CampaignArt.TentVariants; v++)
         {
             int variant = v;

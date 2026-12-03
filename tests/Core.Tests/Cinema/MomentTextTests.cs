@@ -93,7 +93,7 @@ public sealed partial class MomentTextTests
         }
 
         // Wave 5b-2: the campaign — the camp's letter for every strength in words, guessed and counted; the withdrawal and the report for
-        // every outcome; the razed hut that slowed the camp.
+        // every outcome.
         foreach (Core.Raids.StrengthBand band in Enum.GetValues<Core.Raids.StrengthBand>())
         {
             string name = Game.Ui.CampaignText.BandName(band);
@@ -104,11 +104,9 @@ public sealed partial class MomentTextTests
         foreach (string outcome in Core.Factions.FactionNames.CampaignOutcomes.Skip(1))
         {
             yield return new Moment(MomentKind.CampaignWithdraw, 10) { Faction = "orc", Reason = outcome };
-            yield return new Moment(MomentKind.CampaignReport, 10, 3, 4) { Faction = "orc", Reason = outcome, Numbers = [10, 2, 7, 1, 120, 30, 48, 30] };
+            yield return new Moment(MomentKind.CampaignReport, 10, 3, 4) { Faction = "orc", Reason = outcome, Numbers = [10, 2, 7, 120, 30, 48, 30] };
             yield return new Moment(MomentKind.PlayerRaidEnded, 10) { Faction = "orc", Reason = outcome };
         }
-
-        yield return new Moment(MomentKind.HutRazed, 10, 3, 4) { Faction = "orc", Reason = Core.Raids.CampaignRules.Slowed };
 
         // Wave 6: a neighbour's order names a good or a lair; the ally's guards go home or turn back; a camp is subjugated with its numbers.
         foreach (OrderGoodDef good in Content.Orders.Goods)

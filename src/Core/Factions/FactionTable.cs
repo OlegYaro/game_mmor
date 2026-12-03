@@ -319,10 +319,6 @@ public sealed record RelationPair(byte A, byte B, IReadOnlyList<RelationModifier
 /// (<see cref="CampGrowthDef"/>); the settlement reaches a level once its might reaches the level's
 /// <see cref="SettlementLevelDef.Might"/>, before the level's day. 0 for a settlement without such events.
 /// </param>
-/// <param name="RazedUntilTick">
-/// Its huts are razed until this tick (format v23, frame K-2, wave 5b-2 «разорение хижин»: the garrison regrows slower); -1
-/// while they stand (always today: the campaign is switched off by the data).
-/// </param>
 /// <param name="SubjugatedSinceTick">
 /// Tick the player subjugated it (wave 6, <see cref="Raids.SubjugationRules"/>; a field with a natural default, format v24 without a
 /// bump); <see cref="FactionTable.Never"/> while it is free. A subjugated settlement is <see cref="SettlementState.Subjugated"/> off the
@@ -342,12 +338,11 @@ public readonly record struct SettlementRecord(
     AssaultMode AssaultMode,
     long PlunderEndTick,
     int Might = 0,
-    long RazedUntilTick = FactionTable.Never,
     long SubjugatedSinceTick = FactionTable.Never,
     int TributePaid = 0) : IStateHashable
 {
     /// <summary>True when the fields of format v23 have their defaults.</summary>
-    internal bool HasV23Defaults => Might == 0 && RazedUntilTick == FactionTable.Never;
+    internal bool HasV23Defaults => Might == 0;
 
     /// <summary>True while the player holds the settlement subjugated (wave 6): on the map or off it.</summary>
     public bool IsSubjugated => SubjugatedSinceTick != FactionTable.Never;
@@ -366,7 +361,6 @@ public readonly record struct SettlementRecord(
     internal void WriteV23(StateWriter writer)
     {
         writer.WriteInt32(Might);
-        writer.WriteInt64(RazedUntilTick);
     }
 
     /// <summary>Writes the fields before format v23 in declaration order, enums as one byte (the v23 ones: <see cref="WriteV23"/>).</summary>
@@ -437,7 +431,6 @@ public readonly record struct PartyUnitCount(DefId Unit, int Count) : IStateHash
 /// <param name="Wagon">The campaign's wagon (frame K-2; v1: the wagon is a later decision); <see cref="EntityId.None"/> without one.</param>
 /// <param name="Outcome">Why the player's campaign turns home (wave 5b-2, a field with a natural default); <see cref="CampaignOutcome.None"/> while it goes on.</param>
 /// <param name="FoodTaken">Food units the campaign took from the storages when it set out (wave 5b-2; the report tells what was eaten).</param>
-/// <param name="HutsRazed">Huts of the camp the campaign razed (wave 5b-2).</param>
 /// <param name="Slain">Fighters of the target's faction the campaign's war killed while it was out (wave 5b-2).</param>
 /// <param name="AutoRetreatOff">True once the player called off the horn that sounded by itself: it does not sound again in this campaign (wave 5b-2).</param>
 /// <param name="HungryTick">Tick the campaign's food ran out; <see cref="FactionTable.Never"/> while it has food (wave 5b-2).</param>
@@ -479,7 +472,6 @@ public sealed record PartyRecord(
     EntityId Wagon = default,
     CampaignOutcome Outcome = CampaignOutcome.None,
     int FoodTaken = 0,
-    int HutsRazed = 0,
     int Slain = 0,
     bool AutoRetreatOff = false,
     long HungryTick = FactionTable.Never,
@@ -493,7 +485,7 @@ public sealed record PartyRecord(
     public bool IsCampaign => Kind == PartyKind.Player && Phase != CampaignPhase.None;
 
     /// <summary>True when the campaign's fields of wave 5b-2 have their defaults (they are written and hashed only otherwise).</summary>
-    internal bool HasCampaignDefaults => Outcome == CampaignOutcome.None && FoodTaken == 0 && HutsRazed == 0 && Slain == 0 && !AutoRetreatOff
+    internal bool HasCampaignDefaults => Outcome == CampaignOutcome.None && FoodTaken == 0 && Slain == 0 && !AutoRetreatOff
         && HungryTick == FactionTable.Never;
 
     /// <summary>Writes the campaign's fields of wave 5b-2 in declaration order (the outcome as one byte).</summary>
@@ -501,7 +493,6 @@ public sealed record PartyRecord(
     {
         writer.WriteByte((byte)Outcome);
         writer.WriteInt32(FoodTaken);
-        writer.WriteInt32(HutsRazed);
         writer.WriteInt32(Slain);
         writer.WriteBool(AutoRetreatOff);
         writer.WriteInt64(HungryTick);
@@ -576,7 +567,7 @@ public sealed record PartyRecord(
         && SoldiersLost == other.SoldiersLost && ResidentsLost == other.ResidentsLost && GoldTaken == other.GoldTaken && StacksTaken == other.StacksTaken
         && FallenList.SequenceEqual(other.FallenList) && Phase == other.Phase
         && PhaseTick == other.PhaseTick && CampTile == other.CampTile && SupplyList.SequenceEqual(other.SupplyList) && Wagon == other.Wagon
-        && Outcome == other.Outcome && FoodTaken == other.FoodTaken && HutsRazed == other.HutsRazed && Slain == other.Slain
+        && Outcome == other.Outcome && FoodTaken == other.FoodTaken && Slain == other.Slain
         && AutoRetreatOff == other.AutoRetreatOff && HungryTick == other.HungryTick && Booked == other.Booked
         && Equals(Assault, other.Assault);
 
@@ -1041,7 +1032,7 @@ public sealed class FactionTable : IStateHashable
             bool ok = s.Id > previousId && FactionIds.IsAi(content, s.Faction) && s.X >= 0 && s.Y >= 0 && s.X < mapSize && s.Y < mapSize
                 && s.Level >= 0 && s.Level < FactionIds.RaceOf(content, s.Faction).SettlementLevels.Count && s.Garrison >= 0 && s.Treasury >= 0
                 && Enum.IsDefined(s.State) && Enum.IsDefined(s.AssaultMode) && s.StateUntilTick >= Never && s.PlunderEndTick >= Never
-                && s.Might >= 0 && s.RazedUntilTick >= Never && IsValidSubjugation(s);
+                && s.Might >= 0 && IsValidSubjugation(s);
             if (!ok)
             {
                 return $"settlement {s} is invalid or out of order";
@@ -1171,7 +1162,7 @@ public sealed class FactionTable : IStateHashable
             && p.FallenList.All(f => f.Count > 0 && f.Unit.Value >= 1 && f.Unit.Value <= content.Count && content.Get(f.Unit) is UnitDef)
             && p.FallenList.Zip(p.FallenList.Skip(1)).All(z => z.First.Unit.Value < z.Second.Unit.Value)
             && (p.Phase == CampaignPhase.None) == (p.PhaseTick == Never)
-            && Enum.IsDefined(p.Outcome) && p.FoodTaken >= 0 && p.HutsRazed >= 0 && p.Slain >= 0 && p.HungryTick >= Never
+            && Enum.IsDefined(p.Outcome) && p.FoodTaken >= 0 && p.Slain >= 0 && p.HungryTick >= Never
             && (p.IsCampaign || p.HasCampaignDefaults);
     }
 

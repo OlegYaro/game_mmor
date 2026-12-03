@@ -83,11 +83,6 @@ public sealed class CampaignTextTests
         {
             Assert.True(_strings.Value.ContainsKey("ui.campaign.refused." + refusal), refusal);
         }
-
-        foreach (string reason in new[] { Core.Combat.CommandOrders.NotAHut, Core.Combat.CommandOrders.NoRazer, Core.Combat.CommandOrders.NoWayToHut })
-        {
-            Assert.True(_strings.Value.ContainsKey("ui.command.reason." + reason), reason);
-        }
     }
 
     // Iteration 2 (Б9, Б10, Б11): the target card and the window «Войско» — the intel, the hints, the food and the way, the muster's count and

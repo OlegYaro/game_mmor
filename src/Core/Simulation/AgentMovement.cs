@@ -190,7 +190,7 @@ internal static class AgentMovement
 
         bool sent = world.CombatOrders.TryGet(entity, out Combat.CombatOrder order) && order.ByPlayer
             && (order.Kind is Combat.CombatOrderKind.Move or Combat.CombatOrderKind.Attack or Combat.CombatOrderKind.Objective
-                or Combat.CombatOrderKind.Ladder or Combat.CombatOrderKind.Raze
+                or Combat.CombatOrderKind.Ladder
                 || order is { Kind: Combat.CombatOrderKind.Hold, Stance: Combat.CombatStance.Aggressive });
         // Iteration 2 (Б4, Б5): an AI raider jumps once the commander made it a breacher (down from a breach's rubble) or a climber (down
         // inside from the wall top: a town without stairs, the hole S11) and on its withdrawal (out over the wall). Step 3a-2 held the

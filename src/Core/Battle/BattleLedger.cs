@@ -47,7 +47,10 @@ public enum BattleLedgerKind : byte
     /// <summary>A building (<see cref="BattleLedgerLine.Subject"/>) lost <see cref="BattleLedgerLine.Count"/> health through the port, <see cref="BattleLedgerLine.Value"/> left.</summary>
     BuildingHit = 12,
 
-    /// <summary>A building (<see cref="BattleLedgerLine.Subject"/>, a hut of a camp) was razed and left the map.</summary>
+    /// <summary>
+    /// A building (<see cref="BattleLedgerLine.Subject"/>) left the map during the battle; the result counts it lost. Step 2 (CUT-24): the
+    /// razed huts that wrote it are cut and no rule writes it now; the kind and its save name stay.
+    /// </summary>
     BuildingLost = 13,
 
     /// <summary>A captive (<see cref="BattleLedgerLine.Subject"/>) was taken from faction <see cref="BattleLedgerLine.Count"/> by faction <see cref="BattleLedgerLine.Value"/>.</summary>

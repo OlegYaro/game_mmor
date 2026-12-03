@@ -8,8 +8,9 @@ namespace Game.World;
 /// <summary>
 /// The sights of the thin campaign (wave 5b-2, ADR 0029; 06_siege_research §5.1): the war banner at the muster, the field camp before the
 /// target — three tents round a fire with the banner flapping by them — while the campaign camps, storms or gathers there, and the rubble of
-/// every hut it razed while its camp stands on the map. Decoration over Core's state and events: nothing here changes the game.
-/// VIS-06: fresh rubble burns with thick smoke, then smoulders with a thin one (<see cref="RuinFire"/>), so a burnt camp reads as burnt.
+/// every building of a camp the player burnt down (<see cref="CampaignEventKind.HutBurned"/>). Decoration over Core's state and events:
+/// nothing here changes the game. VIS-06: fresh rubble burns with thick smoke, then smoulders with a thin one (<see cref="RuinFire"/>), so a
+/// burnt camp reads as burnt.
 /// </summary>
 public partial class CampaignLayer : Node2D
 {
@@ -47,13 +48,13 @@ public partial class CampaignLayer : Node2D
     /// <summary>Tile offset of a subjugated camp's banner from the camp's center tile.</summary>
     public static readonly (int Dx, int Dy) TributeBannerPlace = (2, 2);
 
-    /// <summary>Rubble of razed huts drawn now.</summary>
+    /// <summary>Rubble of the buildings of burnt camps drawn now.</summary>
     public int RubbleCount => _rubble.Count;
 
-    /// <summary>Razed huts burning now (VIS-06).</summary>
+    /// <summary>Rubble burning now (VIS-06).</summary>
     public int BurningCount => _rubble.Values.Count(r => r.Stage == RuinStage.Burning);
 
-    /// <summary>Razed huts smoking now, burning or smouldering (VIS-06).</summary>
+    /// <summary>Rubble smoking now, burning or smouldering (VIS-06).</summary>
     public int SmokingCount => _rubble.Values.Count(r => r.Stage != RuinStage.Cold);
 
     /// <summary>Starts showing the campaign of <paramref name="simulation"/>; replaces any earlier binding.</summary>
@@ -208,12 +209,13 @@ public partial class CampaignLayer : Node2D
         }
     }
 
-    // A razed hut leaves rubble on its tile while its camp stands on the map; fresh rubble burns, then smoulders (VIS-06).
+    // A building of a camp burnt down leaves rubble on its tile (step 2, CUT-24: the fire of the razed huts moved here); fresh rubble burns,
+    // then smoulders (VIS-06). The rubble stays while the camp is gone and nothing has been built on its tile.
     private void UpdateRubble(GameWorld world)
     {
         foreach (CampaignEvent e in world.CampaignEvents)
         {
-            if (e.Sequence > _lastCampaign && e.Kind == CampaignEventKind.HutRazed && e.Tile >= 0 && _rubbleCell is not null && !_rubble.ContainsKey(e.Tile))
+            if (e.Sequence > _lastCampaign && e.Kind == CampaignEventKind.HutBurned && e.Tile >= 0 && _rubbleCell is not null && !_rubble.ContainsKey(e.Tile))
             {
                 Sprite2D sprite = NewSprite("HutRubble");
                 Vector2 at = Top(world, e.Tile % world.Size, e.Tile / world.Size);
@@ -227,7 +229,8 @@ public partial class CampaignLayer : Node2D
         foreach (int tile in _rubble.Keys.ToArray())
         {
             Ruin ruin = _rubble[tile];
-            if (!SettlementMaterializer.IsMaterialized(world, ruin.Settlement))
+            bool burnt = StrategicSettlements.TryGet(world, ruin.Settlement, out SettlementRecord camp) && camp.State == SettlementState.Destroyed;
+            if (!burnt || world.Tiles.IsOccupied(tile % world.Size, tile / world.Size))
             {
                 ruin.Free();
                 _rubble.Remove(tile);
@@ -319,7 +322,7 @@ public partial class CampaignLayer : Node2D
         sprite.Offset = -new Vector2(cell.Origin.X, cell.Origin.Y);
     }
 
-    // The rubble of one razed hut: its camp, when it was razed, where it lies, and its flame and smoke while it burns.
+    // The rubble of one burnt building: its camp, when it burnt, where it lies, and its flame and smoke while it burns.
     private sealed class Ruin(int settlement, long tick, Vector2 at, Sprite2D rubble)
     {
         public int Settlement { get; } = settlement;

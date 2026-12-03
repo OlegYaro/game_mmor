@@ -75,7 +75,6 @@ public static partial class Recipes
         new("campaign_camp", 1, false, 2.6, 3.3, CampaignCamp, -4),
         new("campaign_storm", 1, false, 2.4, 3.3, CampaignStorm, -1),
         new("campaign_retreat", 1, false, 2.6, 3.7, CampaignRetreat, -3),
-        new("hut_collapse", 2, false, 2.2, 3.0, HutCollapse, -3),
 
         // The living world (wave 6): subjugation, tribute, captives, orders, the ally's guards.
         new("camp_subjugated", 1, false, 3.0, 4.2, CampSubjugated, -2),

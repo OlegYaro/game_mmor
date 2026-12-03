@@ -301,9 +301,6 @@ public static class MomentText
                 };
             case MomentKind.CampaignHungry:
                 return Card(m, herald: TextLine.Of("herald.campaign_hungry"), chronicle: TextLine.Of("chronicle.campaign_hungry"), mark: "mark_sack");
-            case MomentKind.HutRazed:
-                return Card(m, herald: TextLine.Of(m.Reason == CampaignRules.Slowed ? "herald.hut_razed_slowed" : "herald.hut_razed", faction),
-                    chronicle: TextLine.Of("chronicle.hut_razed", faction), mark: "mark_hammer");
             case MomentKind.SubjugationStarted:
                 return Card(m, herald: TextLine.Of("herald.subjugation_started", faction, Hours(m.AtTick - m.Tick, ticksPerHour)),
                     chronicle: TextLine.Of("chronicle.subjugation_started", faction), mark: "mark_sword");
@@ -666,8 +663,8 @@ public static class MomentText
         }
     }
 
-    // Wave 5b-2: the campaign is home — the report (06 §3.7): how it ended, who went and who fell, the foes slain, the huts razed, the
-    // plunder, the food eaten, the hours out.
+    // Wave 5b-2: the campaign is home — the report (06 §3.7): how it ended, who went and who fell, the foes slain, the plunder, the food
+    // eaten, the hours out.
     private static MomentCard ReportCard(Moment m, TextArg ruler, TextArg faction)
     {
         string outcome = m.Reason.Length == 0 ? "withdrew" : m.Reason;
@@ -679,7 +676,7 @@ public static class MomentText
         {
             LetterTitle = TextLine.Of(won ? "letter.campaign_report.title_won" : "letter.campaign_report.title"),
             LetterBody = TextLine.Of("letter.campaign_report.body", ruler, faction, how, Number(N(0)), Number(N(1)), Number(N(2)), Number(N(3)), Number(N(4)),
-                Number(N(5)), Number(N(6)), Number(N(7))),
+                Number(N(5)), Number(N(6))),
             Signature = TextLine.Of("letter.sign.captain"),
             Seal = won ? SealKind.Good : SealKind.Threat,
         };

@@ -103,34 +103,6 @@
             "maximum": 1000,
             "description": "A raid decided while the campaign is out is announced at least this many game hours ahead."
           },
-          "razeTicks": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100000,
-            "description": "Ticks a fighter needs at a hut to raze it."
-          },
-          "razeRegenPermille": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000,
-            "description": "A razed camp's garrison regrows at this share, in thousandths."
-          },
-          "razeDays": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100,
-            "description": "Days the razing slows the regrowth; it neither adds up nor prolongs."
-          },
-          "razeBuildings": {
-            "type": "array",
-            "items": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "description": "Buildings of a hostile camp that can be razed (huts only)."
-          },
           "campSortieHours": {
             "type": "integer",
             "minimum": 0,
@@ -501,10 +473,6 @@
           "withdrawTicks",
           "hornTicks",
           "awayWarnHours",
-          "razeTicks",
-          "razeRegenPermille",
-          "razeDays",
-          "razeBuildings",
           "campSortieHours",
           "estimate"
         ],

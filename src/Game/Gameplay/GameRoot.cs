@@ -78,7 +78,7 @@ public partial class GameRoot : Node
     /// <summary>Wave 5b-1: the layer of the siege's sights (cauldrons, oil, stones, carried ladders).</summary>
     public SiegeLayer? SiegeLayer => _siege;
 
-    /// <summary>Wave 5b-2: the field camp, the war banner and the rubble of razed huts (smoke tests read it).</summary>
+    /// <summary>Wave 5b-2: the field camp, the war banner and the rubble of burnt camps (smoke tests read it).</summary>
     public CampaignLayer? CampaignLayer => _campaign;
 
     /// <summary>The raid part of the HUD (alarm, bell, announced raid); null before <see cref="_Ready"/>.</summary>

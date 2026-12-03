@@ -67,7 +67,7 @@ public sealed class SubjugationTests
         FactionSettlementView view = FactionsView.Build(sim).Single(f => f.Faction == camp.Faction).Settlements.Single(s => s.Id == camp.Id);
         Assert.Equal(("subjugated", SubjugationRules.TributeOf(sim.Content, after)), (view.State, view.TributePerDay));
 
-        // Off the map it is subjugated; back on it it stands without a fighter or a peaceful figure, with open gates and no hut to raze.
+        // Off the map it is subjugated; back on it it stands without a fighter or a peaceful figure, with open gates.
         sim.Enqueue(new DevKillCommand(guards[0]));
         HeroHome(sim);
         CombatTestWorld.StepUntil(sim, () => Record(sim, camp.Id).State != SettlementState.Active, sim.Content.Factions.DematerializeQuietTicks + 10);
@@ -81,7 +81,6 @@ public sealed class SubjugationTests
         Assert.NotEmpty(buildings);
         EntityId gate = buildings.First(b => Core.Buildings.Construction.DefOf(sim.Content, world.Buildings.Get(b)).Levels[0].Defense?.Kind == "gate");
         Assert.True(world.Walls.IsOpenTo(PathSide.Player, gate));
-        Assert.All(buildings, b => Assert.False(RazeRules.IsRazable(sim, b)));
     }
 
     // While a melee fighter of the garrison holds the camp the hold does not start; with nobody of the raid near it starts over.

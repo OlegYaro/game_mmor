@@ -204,21 +204,6 @@ public sealed class SettlementGrowthTests
         Assert.False(CampGrowth.AddCaptives(sim, world, camp, 1));
     }
 
-    // Frame K-2 (wave 5b-2, campaign.json): razed huts slow the garrison's regrowth to razeRegenPermille while they last.
-    [Fact]
-    [Trait("Req", "FR-FAC-09")]
-    public void RazedHutsSlowTheGarrisonsRegrowth()
-    {
-        Simulation sim = NewSmallGame();
-        FactionTable table = sim.World!.Factions;
-        StepTo(sim, TicksPerDay);
-        SetAll(table, s => s with { Garrison = 100, RazedUntilTick = s.Faction == Orc ? 3L * TicksPerDay : FactionTable.Never });
-        StepTo(sim, 2L * TicksPerDay);
-        Assert.Equal([130, 130, 130, 112, 112, 112], table.Settlements.Select(s => s.Garrison)); // 24 a day at half: 12
-        StepTo(sim, 4L * TicksPerDay);
-        Assert.Equal([190, 190, 190, 148, 148, 148], table.Settlements.Select(s => s.Garrison)); // half for the third day, whole on the fourth
-    }
-
     [Fact]
     [Trait("Req", "FR-FAC-09")]
     [Trait("Req", "FR-FAC-04")]

@@ -215,7 +215,6 @@ internal sealed class RunMetrics
     private int _campaignFallbacks;
     private int _campaignLost;
     private int _campaignSlain;
-    private int _campaignHuts;
     private int _campaignTaken;
     private long _campaignTicks;
     private string _campaignLast = string.Empty;
@@ -856,7 +855,6 @@ internal sealed class RunMetrics
         Add("campaign_fallbacks", _campaignFallbacks);
         Add("campaign_lost", _campaignLost);
         Add("campaign_slain", _campaignSlain);
-        Add("campaign_huts", _campaignHuts);
         Add("campaign_taken", _campaignTaken);
         Add("campaign_hours", _campaignTicks / Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay));
         Add("campaign_last", _campaignLast);
@@ -1271,7 +1269,6 @@ internal sealed class RunMetrics
                     _campaignsHome++;
                     _campaignLost += report.Lost;
                     _campaignSlain += report.Slain;
-                    _campaignHuts += report.HutsRazed;
                     _campaignTicks += report.Ticks;
                     _campaignLast = report.Outcome;
                     bool taken = report.Outcome is "plundered" or "destroyed" or "subjugated";

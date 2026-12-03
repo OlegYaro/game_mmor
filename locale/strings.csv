@@ -1751,7 +1751,7 @@ chronicle.cauldron_ready,Над воротами повесили котёл с 
 ui.campaign.go_plunder,В поход: грабить,Campaign: plunder
 ui.campaign.go_destroy,В поход: сжечь,Campaign: burn
 ui.campaign.storm,Штурм!,Storm!
-ui.campaign.storm.tip,"Трубить штурм: войско идёт на ворота, ваши приказы (лестница, таран, хижина) остаются в силе","Sound the storm: the army goes for the gate; your orders (ladder, ram, hut) stand"
+ui.campaign.storm.tip,"Трубить штурм: войско идёт на ворота, ваши приказы (лестница, таран) остаются в силе","Sound the storm: the army goes for the gate; your orders (ladder, ram) stand"
 ui.campaign.to_camp,В лагерь,To camp
 ui.campaign.to_camp.tip,Отойти в полевой лагерь: там лечат вполовину хуже казармы и только пока есть еда,"Fall back to the field camp: it heals half as well as a barracks, and only while there is food"
 ui.campaign.horn,Отход,Withdraw
@@ -1778,7 +1778,6 @@ ui.campaign.help.ram,таран (+),a ram (+)
 ui.campaign.help.soldiers,ещё бойцы (+),more soldiers (+)
 ui.campaign.help.army_away,лагерь уйдёт в набег (++),the camp's war party away (++)
 ui.campaign.help.army_away_now,войско лагеря сейчас в набеге (++),the camp's war party is away now (++)
-ui.campaign.help.razed,хижины разорены — гарнизон растёт медленнее,huts razed: the garrison regrows slower
 ui.campaign.due,через {0},in {0}
 ui.campaign.hungry,"Еда кончилась: никто не лечится, через сутки войско повернёт домой","The food is gone: nobody heals, in a day the army turns home"
 ui.campaign.food_left,Припасов на {0} дн. ({1} ед.),Food for {0} days ({1} units)
@@ -1838,11 +1837,6 @@ ui.campaign.refused.not_subjugated,Этот лагерь не покорён,Thi
 ui.campaign.refused.no_army,Нет солдат: наймите их в казарме,No soldiers: hire them at the barracks
 ui.campaign.held.before,"Дома тревога: сбор можно начать, выступим, когда она минует","Alarm at home: the muster may begin, the army sets out once it is over"
 ui.campaign.held.muster,"Ждём у знамени: выступим, когда минует тревога дома",Waiting at the banner: the army sets out once the alarm at home is over
-ui.command.hint.raze,"ПКМ: разорить хижину — гарнизон выйдет на вылазку, лагерь будет расти медленнее","RMB: raze the hut: the garrison sorties, the camp regrows slower"
-ui.command.hint.raze_refused,Хижину не разорить: {0},The hut cannot be razed: {0}
-ui.command.reason.not_a_hut,это не хижина вражеского лагеря,this is no hut of an enemy camp
-ui.command.reason.no_razer,разорять может только солдат,only a soldier can raze
-ui.command.reason.no_way_to_hut,к хижине не пройти — она за стеной,no way to the hut: it stands behind the wall
 event.faction.player_raid_ended.withdrew,Войско вернулось из похода,The army is back from the campaign
 event.faction.player_raid_ended.losses,Войско отступило после тяжёлых потерь,The army fell back after heavy losses
 event.faction.player_raid_ended.hero_down,Вождь пал — войско вернулось,The chief fell: the army came home
@@ -1852,8 +1846,8 @@ chronicle.campaign_set_out,Войско выступило в поход. Вра
 herald.campaign_camped,Лагерь разбит у вражеского частокола: {1}. Враг: {0}.,The camp is pitched before the enemy's palisade: {1}. The foe: {0}.
 chronicle.campaign_camped,Войско стало лагерем перед вражеским поселением. Враг: {0}.,The army camped before the enemy settlement. The foe: {0}.
 letter.campaign_camped.title,Лагерь разбит,The camp is pitched
-letter.campaign_camped.body_seen,"{0}, мы стали лагерем перед вражеским поселением (враг: {1}). Я сам считал: там {3} воинов. Силы — {2}. Скажите слово — и протрубим штурм; разорённые хижины выманят их из-за частокола.","{0}, we have camped before the enemy settlement (the foe: {1}). I counted them myself: {3} warriors. The strength is {2}. Say the word and we sound the storm; razed huts would draw them out of the palisade."
-letter.campaign_camped.body_guess,"{0}, мы стали лагерем перед вражеским поселением (враг: {1}). За частоколом, на глаз, {3}–{4} воинов. Силы — {2}. Скажите слово — и протрубим штурм; разорённые хижины выманят их из-за частокола.","{0}, we have camped before the enemy settlement (the foe: {1}). Behind the palisade, at a guess, {3}–{4} warriors. The strength is {2}. Say the word and we sound the storm; razed huts would draw them out of the palisade."
+letter.campaign_camped.body_seen,"{0}, мы стали лагерем перед вражеским поселением (враг: {1}). Я сам считал: там {3} воинов. Силы — {2}. Скажите слово — и протрубим штурм.","{0}, we have camped before the enemy settlement (the foe: {1}). I counted them myself: {3} warriors. The strength is {2}. Say the word and we sound the storm."
+letter.campaign_camped.body_guess,"{0}, мы стали лагерем перед вражеским поселением (враг: {1}). За частоколом, на глаз, {3}–{4} воинов. Силы — {2}. Скажите слово — и протрубим штурм.","{0}, we have camped before the enemy settlement (the foe: {1}). Behind the palisade, at a guess, {3}–{4} warriors. The strength is {2}. Say the word and we sound the storm."
 cinema.campaign.band.hopeless,безнадёжно,hopeless
 cinema.campaign.band.risky,опасно,risky
 cinema.campaign.band.even,равные силы,even
@@ -1867,7 +1861,7 @@ herald.campaign_home_won,Войско вернулось с победой: {1}!
 chronicle.campaign_home,Поход окончен: {1}. Враг: {0}.,The campaign is over: {1}. The foe: {0}.
 letter.campaign_report.title,Войско вернулось,The army is home
 letter.campaign_report.title_won,Войско вернулось с победой,The army is home in triumph
-letter.campaign_report.body,"{0}, поход окончен: {2} (враг: {1}). Вышло {3} бойцов, пало {4}. Врагов сражено: {5}, хижин разорено: {6}. Добыча: {7} золота и {8} товаров. Съели припасов: {9}, остаток вернули на склад. В походе были {10} ч.","{0}, the campaign is over: {2} (the foe: {1}). {3} fighters set out, {4} fell. Foes slain: {5}, huts razed: {6}. Plunder: {7} gold and {8} goods. Food eaten: {9}, the rest went back to the storage. We were out {10} hours."
+letter.campaign_report.body,"{0}, поход окончен: {2} (враг: {1}). Вышло {3} бойцов, пало {4}. Врагов сражено: {5}. Добыча: {6} золота и {7} товаров. Съели припасов: {8}, остаток вернули на склад. В походе были {9} ч.","{0}, the campaign is over: {2} (the foe: {1}). {3} fighters set out, {4} fell. Foes slain: {5}. Plunder: {6} gold and {7} goods. Food eaten: {8}, the rest went back to the storage. We were out {9} hours."
 herald.campaign_home_threat,"Гонец из дома: {0} идут на город, будут через {1} ч.!","A messenger from home: {0} march on the town, here in {1} hours!"
 chronicle.campaign_home_threat,"Пока войско было в походе, на город шли враги: {0}.","While the army was away, enemies marched on the town: {0}."
 letter.campaign_home_threat.title,Гонец из дома,A messenger from home
@@ -1875,9 +1869,6 @@ letter.campaign_home_threat.body,"{0}, беда: {1} идут на город, �
 letter.campaign_home_threat.sign,Гонец с северной дороги,The messenger from the road
 herald.campaign_hungry,Припасы кончились: раненые больше не лечатся,The food is gone: the wounded heal no more
 chronicle.campaign_hungry,У войска кончилась еда,The army ran out of food
-herald.hut_razed,Хижина разорена: {0} в ярости,A hut is razed: {0} are furious
-herald.hut_razed_slowed,Хижина разорена: {0} будут собираться медленнее,A hut is razed: {0} will regroup slower
-chronicle.hut_razed,Разорена хижина вражеского лагеря. Враг: {0}.,A hut of the enemy camp was razed. The foe: {0}.
 ui.campaign.title,Поход,Campaign
 ui.campaign.aim_plunder,Цель: грабить,Aim: plunder
 ui.campaign.aim_destroy,Цель: сжечь,Aim: burn

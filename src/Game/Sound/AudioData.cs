@@ -693,9 +693,6 @@ public static class AudioEventKeys
     /// <summary>Wave 5b-2: the campaign is home (the report).</summary>
     public const string CampaignHome = "campaign.home";
 
-    /// <summary>Wave 5b-2: a hut of a camp was razed.</summary>
-    public const string HutRazed = "campaign.hut_razed";
-
     /// <summary>Wave 6: a faction camp was subjugated (a low drum, a settling horn, the banner snapping up).</summary>
     public const string CampSubjugated = "faction.camp_subjugated";
 
@@ -751,7 +748,7 @@ public static class AudioEventKeys
         MilitiaCalled, MilitiaDismissed, WinterCame, ColdHouses, Grumbling, LairGuard, LairTaken, LairCaptive, LairThreat,
         LairDefended, LairPlundered, ChiefRose, GearWorn, ChiefFound, TalentChosen, EdictIssued, Milestone, PartyWon, PartyLost, Setback,
         Deserted, RamHit, StoneDropped, OilPoured, LadderPushed, EngineBuilt, EngineDestroyed, Sortie, CauldronReady, CampaignMustered,
-        CampaignSetOut, CampaignCamped, CampaignAssault, CampaignWithdraw, CampaignHome, HutRazed, CampSubjugated, TributePaid, CaptiveFreed,
+        CampaignSetOut, CampaignCamped, CampaignAssault, CampaignWithdraw, CampaignHome, CampSubjugated, TributePaid, CaptiveFreed,
         OrderNew, OrderDone, OrderFailed, AllyArrive, Parry, Din, Volley, BattleCry, Rout, BoltShot, CatapultHit, WallBreached,
     };
 }

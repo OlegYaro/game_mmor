@@ -21,15 +21,14 @@ public sealed partial class BattleBoundaryTests
     private static readonly string[] _raidTactics =
     [
         "src/Core/Raids/RaidTactics.cs", "src/Core/Raids/PlayerRaidRules.cs", "src/Core/Raids/SortieRules.cs", "src/Core/Raids/PlunderRules.cs",
-        "src/Core/Raids/RazeRules.cs", "src/Core/Raids/AlarmRules.cs", "src/Core/Raids/AlarmRules.Militia.cs",
-        "src/Core/Raids/CampaignRules.Supplies.cs",
+        "src/Core/Raids/AlarmRules.cs", "src/Core/Raids/AlarmRules.Militia.cs", "src/Core/Raids/CampaignRules.Supplies.cs",
     ];
 
     // The files whose storage calls step 3a-6 moved onto the port: none of them names the storages, the treasury or the yards again.
     private static readonly string[] _moved =
     [
-        "src/Core/Raids/PlunderRules.cs", "src/Core/Raids/RazeRules.cs", "src/Core/Raids/AlarmRules.cs",
-        "src/Core/Raids/AlarmRules.Militia.cs", "src/Core/Raids/CampaignRules.Supplies.cs",
+        "src/Core/Raids/PlunderRules.cs", "src/Core/Raids/AlarmRules.cs", "src/Core/Raids/AlarmRules.Militia.cs",
+        "src/Core/Raids/CampaignRules.Supplies.cs",
     ];
 
     // The economy's and the residents' state on the world.

@@ -3,7 +3,7 @@ namespace ArtGen;
 /// <summary>
 /// The art of the thin campaign (wave 5b-2, ADR 0029; 06_siege_research §5.1 «полевой лагерь: шатры, костёр, знамя»): two tents of the
 /// field camp, its fire, the campaign's war banner flapping on its pole (the muster at home and the camp before the target) and the rubble
-/// a razed hut leaves. Objects cells of 32×32, the ground point at the cell's bottom middle like the other objects.
+/// a hut of a burnt camp leaves. Objects cells of 32×32, the ground point at the cell's bottom middle like the other objects.
 /// </summary>
 public static class CampaignArt
 {
@@ -149,7 +149,7 @@ public static class CampaignArt
         return c;
     }
 
-    /// <summary>The rubble a razed hut leaves: broken poles, a torn hide, scattered thatch and a wisp of dust.</summary>
+    /// <summary>The rubble a burnt hut leaves: broken poles, a torn hide, scattered thatch and a wisp of dust.</summary>
     public static Canvas HutRubble()
     {
         Canvas c = new(ObjectArt.CellSize, ObjectArt.CellSize);

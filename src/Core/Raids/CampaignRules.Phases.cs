@@ -583,14 +583,13 @@ public static partial class CampaignRules
         }
 
         string outcome = NameOf(party.Outcome);
-        var report = new CampaignReport(party.Target, faction, outcome, party.InitialCount, party.SoldiersLost, party.Slain, party.HutsRazed, party.GoldTaken,
-            party.StacksTaken, party.FoodTaken, Math.Max(0, party.FoodTaken - returned), party.DepartTick == FactionTable.Never ? 0 : sim.Tick - party.DepartTick);
+        var report = new CampaignReport(party.Target, faction, outcome, party.InitialCount, party.SoldiersLost, party.Slain, party.GoldTaken, party.StacksTaken, party.FoodTaken, Math.Max(0, party.FoodTaken - returned), party.DepartTick == FactionTable.Never ? 0 : sim.Tick - party.DepartTick);
         world.AddCampaignEvent(sim.Tick, CampaignEventKind.Report, party.Target, outcome, party.EntryTile, report.Ticks, report);
         world.AddFactionEvent(sim.Tick, FactionEventKind.PlayerRaidEnded, faction, party.Target, outcome, 0, members.Count, CompassDirection.North, 0);
         sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory,
-            "The campaign ({id}) is home ({outcome}): {out} out, {lost} lost, {slain} slain, {huts} huts razed, {gold} gold, {goods} goods, {eaten} food eaten",
+            "The campaign ({id}) is home ({outcome}): {out} out, {lost} lost, {slain} slain, {gold} gold, {goods} goods, {eaten} food eaten",
             LogField.Of("id", party.Id), LogField.Of("outcome", outcome), LogField.Of("out", party.InitialCount), LogField.Of("lost", party.SoldiersLost),
-            LogField.Of("slain", party.Slain), LogField.Of("huts", party.HutsRazed), LogField.Of("gold", party.GoldTaken), LogField.Of("goods", party.StacksTaken),
+            LogField.Of("slain", party.Slain), LogField.Of("gold", party.GoldTaken), LogField.Of("goods", party.StacksTaken),
             LogField.Of("eaten", report.FoodEaten));
     }
 

@@ -86,7 +86,7 @@ public partial class CommandMode : Node
     [
         CommandMoveCommand.KindName, CommandAttackCommand.KindName, CommandHoldCommand.KindName, CommandReleaseCommand.KindName,
         CommandFollowCommand.KindName, HeroShelterCommand.KindName, CommandStationCommand.KindName, SetSquadCommand.KindName, ClearSquadCommand.KindName,
-        CommandLadderCommand.KindName, CommandBreachCommand.KindName, BuildEngineCommand.KindName, FitCauldronCommand.KindName, CommandRazeCommand.KindName,
+        CommandLadderCommand.KindName, CommandBreachCommand.KindName, BuildEngineCommand.KindName, FitCauldronCommand.KindName,
     ];
 
     private readonly List<SquadMember> _squad = [];
@@ -735,25 +735,10 @@ public partial class CommandMode : Node
         bool hero = enemy == EntityId.None && IsHeroAt(screen);
         bool gate = enemy == EntityId.None && !hero && TryEnemyGateAt(screen, out _);
         bool wall = enemy == EntityId.None && !hero && !gate && TryEnemyWallAt(screen, out _);
-        bool hut = enemy == EntityId.None && !hero && !gate && !wall && TryEnemyHutAt(screen, out _);
         bool station = enemy == EntityId.None && !hero && TryPlanStation(screen, out plan);
         bool garrison = enemy == EntityId.None && !hero && !station && TryGarrisonAt(screen, out _);
         bool ground = WorldPicker.TryPickStandTile(_view, screen, out _, out _);
-        return CommandSelection.TargetOf(true, enemy != EntityId.None, hero, station, garrison, ground, gate, wall, hut);
-    }
-
-    /// <summary>Wave 5b-2: a hut of a hostile camp drawn at a viewport position (a right click there razes it, <c>command_raze</c>).</summary>
-    public bool TryEnemyHutAt(Vector2 screen, out EntityId hut)
-    {
-        hut = EntityId.None;
-        if (_view is null || !Running || _host!.Simulation is not { World: { } world } sim || !WorldPicker.TryPickStandTile(_view, screen, out int tx, out int ty))
-        {
-            return false;
-        }
-
-        EntityId occupant = world.Tiles.GetOccupant(tx, ty);
-        hut = Core.Raids.RazeRules.IsRazable(sim, occupant) ? occupant : EntityId.None;
-        return hut != EntityId.None;
+        return CommandSelection.TargetOf(true, enemy != EntityId.None, hero, station, garrison, ground, gate, wall);
     }
 
     /// <summary>Wave 5b-1: the gate of an enemy settlement drawn at a viewport position (a right click there storms it).</summary>
@@ -816,31 +801,9 @@ public partial class CommandMode : Node
                 return Breach(screen);
             case CommandTarget.Ladder:
                 return Ladder(screen);
-            case CommandTarget.Raze:
-                return Raze(screen);
             default:
                 return false;
         }
-    }
-
-    // Wave 5b-2: the selection razes the hut under the cursor; a refusal is said at once (the reason from Core).
-    private bool Raze(Vector2 screen)
-    {
-        if (!TryEnemyHutAt(screen, out EntityId hut) || _host!.Simulation is not { } sim)
-        {
-            return false;
-        }
-
-        if (CommandOrders.WhyNotRaze(sim, new UnitSelection(_selected), hut) is { } why)
-        {
-            _host.ShowToast(Tr("ui.command.rejected") + ": " + Tr("ui.command.reason." + why));
-            return true;
-        }
-
-        _host.Send(new CommandRazeCommand(new UnitSelection(_selected), hut));
-        Flash(_view!.Camera.ScreenToWorld(screen), CombatOrderKind.Attack);
-        OrderSent?.Invoke();
-        return true;
     }
 
     // Wave 5b-1: the selection storms the enemy gate under the cursor.
@@ -1179,15 +1142,6 @@ public partial class CommandMode : Node
                 return _host!.Simulation is { } attacked && Core.Siege.SiegeWorks.IsEngine(attacked, enemy) ? "ui.command.hint.sortie" : "ui.command.hint.attack";
             case CommandTarget.Breach:
                 return "ui.command.hint.breach";
-            case CommandTarget.Raze:
-                if (_host!.Simulation is { } razing && TryEnemyHutAt(screen, out EntityId hutAt)
-                    && CommandOrders.WhyNotRaze(razing, new UnitSelection(_selected), hutAt) is { } razeWhy)
-                {
-                    _hintArgs = [Tr("ui.command.reason." + razeWhy)];
-                    return "ui.command.hint.raze_refused";
-                }
-
-                return "ui.command.hint.raze";
             case CommandTarget.Ladder:
                 if (_host!.Simulation is { } sim && TryEnemyWallAt(screen, out int wall)
                     && CommandOrders.WhyNotLadder(sim, new UnitSelection(_selected), wall) is { } why)

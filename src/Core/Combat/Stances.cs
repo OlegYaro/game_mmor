@@ -131,10 +131,6 @@ internal static class Stances
                     : new Conduct(true, hero, balance.LeashTiles, true, hero, balance.FollowTiles);
             case CombatOrderKind.Attack:
                 return new Conduct(true, -1, sight, true, -1);
-            case CombatOrderKind.Raze:
-                // Wave 5b-2: to the hut and work there; it fights what comes within its reach and does not chase (a sortie meets it at
-                // the hut, it is not drawn into the camp's gate).
-                return new Conduct(true, -1, Math.Max(1, reach), false, order.Tile);
             case CombatOrderKind.Ladder:
                 // Wave 5b-1: to the ladder's foot, up onto the wall once it stands; on the way it fights only what comes within reach.
                 return new Conduct(true, -1, Math.Max(1, reach), false, Siege.LadderOrders.StandTileOf(sim, world, order));

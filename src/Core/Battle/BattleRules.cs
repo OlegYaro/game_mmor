@@ -293,16 +293,6 @@ public static class BattleRules
         return true;
     }
 
-    /// <summary>A hut of a camp was razed (<see cref="RazeRules"/>): the open assault of its settlement writes it.</summary>
-    internal static void OnRazed(Simulation sim, EntityId building, int settlement)
-    {
-        if (sim.World is { } world && AssaultTheatre(world, settlement) is { } theatre)
-        {
-            theatre.Ledger.Add(new BattleLedgerLine(sim.Tick, BattleLedgerKind.BuildingLost, building, EntityId.None, default, 0, 0, BattleSide.Defender,
-                HitKind.Melee, string.Empty));
-        }
-    }
-
     /// <summary>
     /// «К обороне» (03 §17.2, the command <see cref="PrepareKind"/>; its command record and save DTO come with the save's wiring, step
     /// 3a-2): the city's defence in its threat goes into its deployment now, so the villagers take shelter earlier than
@@ -768,7 +758,7 @@ public static class BattleRules
         int[] routsBySide = new int[2];
         var joined = new List<BattleLedgerLine>();
         var hits = new SortedDictionary<int, (EntityId Building, int Before, int After)>();
-        var razed = new List<EntityId>();
+        var lost = new List<EntityId>();
         foreach (BattleLedgerLine line in ledger.Lines)
         {
             switch (line.Kind)
@@ -801,7 +791,7 @@ public static class BattleRules
                     hits[line.Subject.Index] = hits.TryGetValue(line.Subject.Index, out var h) ? h with { After = line.Value } : (line.Subject, line.Value + line.Count, line.Value);
                     break;
                 case BattleLedgerKind.BuildingLost:
-                    razed.Add(line.Subject);
+                    lost.Add(line.Subject);
                     break;
                 case BattleLedgerKind.RoutCause:
                     if (routsBySide[(int)line.Side]++ < content.Battle.RoutCausesShown && !routs.Contains(line.Name))
@@ -827,7 +817,7 @@ public static class BattleRules
 
         wounded.Sort((a, b) => a.Index.CompareTo(b.Index));
 
-        // The damage: the fortifications against their health at the start, then the other buildings struck and the huts razed.
+        // The damage: the fortifications against their health at the start, then the other buildings struck and the buildings lost.
         var damage = new List<BuildingDamage>();
         var fortSet = new HashSet<EntityId>(theatre.Setup.Fortifications);
         for (int i = 0; i < theatre.Setup.Fortifications.Count; i++)
@@ -851,9 +841,9 @@ public static class BattleRules
             }
         }
 
-        foreach (EntityId hut in razed)
+        foreach (EntityId building in lost)
         {
-            damage.Add(new BuildingDamage(hut, 0, 0, true, false));
+            damage.Add(new BuildingDamage(building, 0, 0, true, false));
         }
 
         // The engines: lost, taken by the other side, or whole.

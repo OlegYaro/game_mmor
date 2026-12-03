@@ -1,9 +1,9 @@
 namespace Game.World;
 
-/// <summary>What a razed hut's rubble shows (VIS-06): flames with thick smoke, then a thin smoke, then nothing but the rubble.</summary>
+/// <summary>What the rubble of a burnt hut shows (VIS-06): flames with thick smoke, then a thin smoke, then nothing but the rubble.</summary>
 public enum RuinStage
 {
-    /// <summary>Just razed: the fire burns and smokes thickly.</summary>
+    /// <summary>Just burnt down: the fire burns and smokes thickly.</summary>
     Burning = 0,
 
     /// <summary>The fire is out; the rubble smoulders with a thin smoke.</summary>
@@ -14,7 +14,7 @@ public enum RuinStage
 }
 
 /// <summary>
-/// VIS-06: how long a hut razed by the campaign burns and smoulders, in game hours from its <c>HutRazed</c> event. Counted in the
+/// VIS-06: how long a hut of a camp the player burnt down burns and smoulders, in game hours from its <c>HutBurned</c> event. Counted in the
 /// simulation's ticks, so the fire waits with the pause and runs with the speed. Godot-free for the tests.
 /// </summary>
 public static class RuinFire
@@ -25,11 +25,11 @@ public static class RuinFire
     /// <summary>Game hours the rubble smoulders after the fire.</summary>
     public const int SmoulderHours = 24;
 
-    /// <summary>The stage of rubble razed at <paramref name="razedTick"/> at <paramref name="now"/>, with <paramref name="ticksPerDay"/> ticks a day.</summary>
-    public static RuinStage StageAt(long razedTick, long now, int ticksPerDay)
+    /// <summary>The stage of rubble burnt at <paramref name="burntTick"/> at <paramref name="now"/>, with <paramref name="ticksPerDay"/> ticks a day.</summary>
+    public static RuinStage StageAt(long burntTick, long now, int ticksPerDay)
     {
         long hour = Math.Max(1, ticksPerDay / 24);
-        long age = Math.Max(0, now - razedTick);
+        long age = Math.Max(0, now - burntTick);
         return age < BurnHours * hour ? RuinStage.Burning
             : age < (BurnHours + SmoulderHours) * hour ? RuinStage.Smouldering
             : RuinStage.Cold;
