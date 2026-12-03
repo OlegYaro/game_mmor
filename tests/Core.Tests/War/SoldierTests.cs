@@ -42,13 +42,13 @@ public sealed class SoldierTests
             Assert.Equal(JobKind.None, JobTestWorld.JobOf(sim, guard).Kind);
         }
 
-        // A soldier may not be given ordinary work, nor anybody else training.
+        // A soldier takes no ordinary work, nobody else trains (no order may change that since step 2 wave 2.3в).
         EntityId farmer = JobTestWorld.Spawn(sim, "farmer");
-        sim.Enqueue(new SetWorkPriorityCommand(guard, "chop", 1));
-        sim.Enqueue(new SetWorkPriorityCommand(farmer, "train", 1));
         sim.Step();
         Assert.Equal(0, world.Residents.Get(guard).Priorities.Get(JobKind.Chop));
         Assert.Equal(0, world.Residents.Get(farmer).Priorities.Get(JobKind.Train));
+        Assert.False(WorkPriorities.Allows(sim.Content.Get<Core.Content.ProfessionDef>(world.Residents.Get(guard).Profession), JobKind.Chop));
+        Assert.False(WorkPriorities.Allows(sim.Content.Get<Core.Content.ProfessionDef>(world.Residents.Get(farmer).Profession), JobKind.Train));
 
         // In the garrison it walks to its drill tile next to the barracks and trains there.
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);

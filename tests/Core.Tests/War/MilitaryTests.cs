@@ -63,22 +63,19 @@ public sealed class MilitaryTests
     [Trait("Req", "FR-NPC-06")]
     public void NobodyBecomesASoldierByHand()
     {
-        (Simulation sim, _) = Barracks();
+        // Step 2 wave 2.3в: no order sets a profession; pinning a resident to a garrison is refused (soldiers are recruited with a
+        // weapon), and a soldier is pinned to no work.
+        (Simulation sim, EntityId barracks) = Barracks();
         GameWorld world = sim.World!;
         EntityId farmer = JobTestWorld.Spawn(sim, "farmer");
-        sim.Enqueue(new SetProfessionCommand(farmer, "guard"));
-        sim.Enqueue(new SetProfessionCommand(farmer, "archer"));
-        sim.Step();
+        Assert.Equal(BuildResult.NotAWorkplace, Buildings.BuildingTestWorld.Order(sim, new AssignResidentCommand(barracks, farmer)).Result);
         Assert.Equal(Id(sim, "farmer"), world.Residents.Get(farmer).Profession);
-        Assert.NotNull(JobRules.ProfessionRefusal(sim, world, farmer, "guard"));
-        Assert.Null(JobRules.ProfessionRefusal(sim, world, farmer, "lumberjack"));
 
-        // 25.10.2026: a soldier keeps its profession for good, by hand too.
+        // 25.10.2026: a soldier keeps its profession for good.
         EntityId guard = JobTestWorld.Spawn(sim, "guard");
-        sim.Enqueue(new SetProfessionCommand(guard, "lumberjack"));
-        sim.Step();
+        EntityId field = Buildings.BuildingTestWorld.Build(sim, "field", minDistance: 6);
+        Assert.Equal(BuildResult.NoFreeResident, Buildings.BuildingTestWorld.Order(sim, new AssignResidentCommand(field, guard)).Result);
         Assert.Equal(Id(sim, "guard"), world.Residents.Get(guard).Profession);
-        Assert.NotNull(JobRules.ProfessionRefusal(sim, world, guard, "lumberjack"));
     }
 
     [Fact]

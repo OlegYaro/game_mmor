@@ -11,9 +11,9 @@ using static Core.Tests.Jobs.JobTestWorld;
 namespace Core.Tests.Save;
 
 /// <summary>
-/// Saves with workshops (format v6, FR-SAVE-02/04, FR-ECO-02): orders, input buffers, craft jobs in every phase and their
-/// stock reservations are saved; a game saved in the middle of the work continues exactly like the uninterrupted one;
-/// damaged entries are rejected; v5 saves get their workshops through the migration.
+/// Saves with workshops (FR-SAVE-02/04, FR-ECO-02): recipes, input buffers, craft jobs in every phase and their stock
+/// reservations are saved (v101: a workshop has no order of its own, the hold of its product is); a game saved in the middle of
+/// the work continues exactly like the uninterrupted one; damaged entries are rejected.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class SaveWorkshopTests
@@ -21,20 +21,20 @@ public sealed class SaveWorkshopTests
     private static readonly Lazy<byte[]> _crafting = new(() => SaveGame.ToBytes(BuildCrafting(), new SaveWriteOptions(Indented: true)));
 
     /// <summary>
-    /// A sawmill with an order of 6 boards, a stonecutter with an order of 6 blocks and two craftsmen (one worker per
-    /// workshop, 25.10.2026); run until one craftsman runs a cycle while the other walks to the storage to fetch an input
-    /// (its stock reserved).
+    /// A sawmill and a stonecutter whose boards and blocks are held at 6 and two craftsmen (one worker per workshop,
+    /// 25.10.2026); run until one craftsman runs a cycle while the other walks to the storage to fetch an input (its stock
+    /// reserved).
     /// </summary>
     internal static Simulation BuildCrafting()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
-        EntityId sawmill = Build(sim, "sawmill");
-        EntityId stonecutter = Build(sim, "stonecutter");
+        Build(sim, "sawmill");
+        Build(sim, "stonecutter");
         Fill(sim, storage, "wood", 20);
         Fill(sim, storage, "stone", 20);
         EntityId[] crafters = [Spawn(sim, "craftsman"), Spawn(sim, "craftsman")];
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 6));
-        sim.Enqueue(new SetWorkshopOrderCommand(stonecutter, 6));
+        sim.Enqueue(new SetStockLimitCommand("lumber", 6));
+        sim.Enqueue(new SetStockLimitCommand("stone_block", 6));
         StepUntil(sim, () => crafters.Any(c => JobOf(sim, c) is { Kind: JobKind.Craft, Phase: JobPhase.Working })
             && crafters.Any(c => JobOf(sim, c).Phase == JobPhase.ToSource), limit: 100_000);
         return sim;
@@ -81,9 +81,9 @@ public sealed class SaveWorkshopTests
         JsonArray workshops = components["workshop"]!.AsArray();
         Assert.Equal(2, workshops.Count);
         JsonObject workshop = workshops[0]!.AsObject();
-        Assert.Equal(["index", "generation", "recipe", "ordered", "remaining", "buffer"], workshop.Select(p => p.Key));
-        Assert.Equal(("recipe_lumber", 6), ((string?)workshop["recipe"], (int)workshop["ordered"]!));
-        Assert.Equal(("recipe_stone_block", 6), ((string?)workshops[1]!["recipe"], (int)workshops[1]!["ordered"]!));
+        Assert.Equal(["index", "generation", "recipe", "buffer"], workshop.Select(p => p.Key));
+        Assert.Equal(["recipe_lumber", "recipe_stone_block"], workshops.Select(w => (string?)w!["recipe"]));
+        Assert.Contains(body["settlement"]!["stockLimits"]!.AsArray(), l => (string?)l!["limit"] == "lumber" && (int)l["hold"]! == 6);
         Assert.Contains(workshops, w => w!["buffer"]!.AsArray().Any(slot => (string?)slot!["item"] is "wood" or "stone"));
         JsonArray jobs = components["job"]!.AsArray();
         Assert.Contains(jobs, j => (string?)j!["kind"] == "craft" && (string?)j["phase"] == "working");
@@ -100,8 +100,6 @@ public sealed class SaveWorkshopTests
     [InlineData("workshop of the campfire")]
     [InlineData("workshop without its component")]
     [InlineData("workshop of a building under construction")]
-    [InlineData("remaining above the order")]
-    [InlineData("negative order")]
     [InlineData("recipe of another workshop with the buffer of its own")]
     [InlineData("unknown recipe")]
     [InlineData("foreign item in the buffer")]
@@ -133,8 +131,8 @@ public sealed class SaveWorkshopTests
 
     /// <summary>
     /// The data moved the bow from the sawmill to the forge (27.10.2026, ADR 0007): a save whose sawmill runs a bow cycle
-    /// (an order of 2, three boards in the buffer, its craftsman working) loads; the sawmill makes boards again without an
-    /// order, the boards go back to the storage, the craftsman's job and reservations end; it saves stably and works.
+    /// (three boards in the buffer, its craftsman working) loads; the sawmill makes boards again, the boards go back to the
+    /// storage, the craftsman's job and reservations end; it saves stably and works.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
@@ -145,7 +143,7 @@ public sealed class SaveWorkshopTests
         EntityId sawmill = Build(sim, "sawmill");
         Fill(sim, storage, "wood", 10);
         EntityId craftsman = Spawn(sim, "craftsman");
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 1));
+        sim.Enqueue(new SetStockLimitCommand("lumber", 1));
         StepUntil(sim, () => JobOf(sim, craftsman) is { Kind: JobKind.Craft, Phase: JobPhase.Working, CarryCount: 0 });
         int storedLumber = Stored(sim, storage, "lumber");
         int storedWood = Stored(sim, storage, "wood");
@@ -153,8 +151,6 @@ public sealed class SaveWorkshopTests
         {
             JsonObject shop = body["components"]!["workshop"]!.AsArray().Single(w => (int)w!["index"]! == sawmill.Index)!.AsObject();
             shop["recipe"] = "recipe_bow";
-            shop["ordered"] = 2;
-            shop["remaining"] = 2;
             shop["buffer"] = JsonNode.Parse("""[{"slot":0,"item":"lumber","count":3}]""");
         });
 
@@ -163,7 +159,7 @@ public sealed class SaveWorkshopTests
         Assert.True(loaded.Succeeded, loaded.Error?.Message);
         Simulation copy = loaded.Simulation!;
         Workshop workshop = copy.World!.Workshops.Get(sawmill);
-        Assert.Equal(("recipe_lumber", 0, 0), (copy.Content.Get(workshop.Recipe).Id, workshop.Ordered, workshop.Remaining));
+        Assert.Equal("recipe_lumber", copy.Content.Get(workshop.Recipe).Id);
         Assert.All(workshop.Buffer.Backpack, slot => Assert.True(slot.IsEmpty));
         Assert.Equal(storedLumber + 3, Stored(copy, storage, "lumber"));
         Assert.Equal(storedWood, Stored(copy, storage, "wood")); // the cycle's wood was replaced by the boards in the edit
@@ -172,7 +168,8 @@ public sealed class SaveWorkshopTests
         byte[] again = SaveGame.ToBytes(copy);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, Quiet).Simulation!));
 
-        copy.Enqueue(new SetWorkshopOrderCommand(sawmill, 1));
+        // One board more wanted than stored: the sawmill makes it by itself.
+        copy.Enqueue(new SetStockLimitCommand("lumber", storedLumber + 4));
         StepUntil(copy, () => Stored(copy, storage, "lumber") == storedLumber + 4);
     }
 
@@ -201,8 +198,6 @@ public sealed class SaveWorkshopTests
                 sawmill["state"] = "constructing";
                 sawmill["ticksLeft"] = 5;
                 break;
-            case "remaining above the order": workshop["remaining"] = (int)workshop["ordered"]! + 1; break;
-            case "negative order": workshop["ordered"] = -1; break;
             case "recipe of another workshop with the buffer of its own": workshop["recipe"] = (string?)workshop["recipe"] == "recipe_lumber" ? "recipe_stone_block" : "recipe_lumber"; break;
             case "unknown recipe": workshop["recipe"] = "recipe_gold"; break;
             case "foreign item in the buffer": workshop["buffer"]![0]!["item"] = "bread"; break;

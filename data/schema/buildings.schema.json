@@ -198,16 +198,6 @@
                       "minimum": 1,
                       "maximum": 1000,
                       "description": "Craft only (required there): work speed at this level in percent of the worker's own (100 normal, 150 one and a half times as fast); an upgrade never lowers it. Provisional."
-                    },
-                    "keepDefault": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ],
-                      "default": null,
-                      "minimum": 1,
-                      "maximum": 100000,
-                      "description": "Craft only, read at level 1 (iteration 2, В5): the «keep N» of a new workshop — it makes its product while the main storages hold fewer than N. Omitted: the settlement's stock limit hold of its product (labor.json, one hold per good), or no order when no item limit counts it. Provisional."
                     }
                   },
                   "required": [

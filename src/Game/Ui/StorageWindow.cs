@@ -614,10 +614,10 @@ public partial class StorageWindow : KitWindow
         }
     }
 
-    // A workshop order waits for it, or it is food and the food lasts fewer than two days.
+    // A workshop below its product's hold waits for it, or it is food and the food lasts fewer than two days.
     private bool IsShort(DefId item) => _shortItems.Contains(item.Value) || (_foodShort && _edibleItems.Contains(item.Value));
 
-    // The inputs the player's workshops with an order lack in the storages.
+    // The inputs the player's workshops whose product is below its hold lack in the storages.
     private void CollectShortages(CoreSimulation sim, GameWorld world)
     {
         _shortItems.Clear();
@@ -626,12 +626,13 @@ public partial class StorageWindow : KitWindow
         Span<Workshop> shops = world.Workshops.Values;
         for (int i = 0; i < owners.Length; i++)
         {
-            if (shops[i].Ordered == 0 || shops[i].Remaining == 0 || !world.Buildings.TryGet(owners[i], out Building building) || building.Settlement != Building.PlayerSettlement)
+            RecipeDef recipe = content.Get<RecipeDef>(shops[i].Recipe);
+            if (!world.Buildings.TryGet(owners[i], out Building building) || building.Settlement != Building.PlayerSettlement || Core.Jobs.JobBoard.CyclesWanted(sim, recipe) == 0)
             {
                 continue;
             }
 
-            foreach (ItemAmountDef input in content.Get<RecipeDef>(shops[i].Recipe).Inputs)
+            foreach (ItemAmountDef input in recipe.Inputs)
             {
                 if (content.TryGetId(input.Item, out DefId id) && Construction.CountAvailable(sim, id) < input.Count)
                 {

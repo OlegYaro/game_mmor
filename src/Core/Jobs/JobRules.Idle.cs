@@ -12,9 +12,8 @@ internal static partial class JobRules
     /// <summary>
     /// Why the own work of an idle <paramref name="resident"/> has no place for it (read-only, for <see cref="JobBoard.IdleReasonOf"/>,
     /// wave 1a UI-016): for the building work of its own work types (fields, mines, workshops), none of that kind stands
-    /// (<see cref="IdleCause.NoWorkplace"/>), every one is full (<see cref="IdleCause.WorkplacesFull"/>), or no workshop it may run
-    /// has an order (<see cref="IdleCause.NoOrder"/>); the first such reason in work type order, or none (gathering work, or a
-    /// place exists and it only waits for its next look).
+    /// (<see cref="IdleCause.NoWorkplace"/>) or every one is full (<see cref="IdleCause.WorkplacesFull"/>); the first such reason
+    /// in work type order, or none (gathering work, or a place exists and it only waits for its next look).
     /// </summary>
     internal static IdleReason IdleReasonOf(Simulation sim, GameWorld world, EntityId entity, Resident resident)
     {
@@ -39,7 +38,6 @@ internal static partial class JobRules
 
             int places = 0;
             int free = 0;
-            int ordered = 0;
             ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
             Span<Building> buildings = world.Buildings.Values;
             for (int i = 0; i < owners.Length; i++)
@@ -53,15 +51,9 @@ internal static partial class JobRules
 
                 places++;
                 free += Math.Max(0, slots - WorkCrews.Of(world, owners[i]).Count);
-                if (kind == JobKind.Craft && TryGetWorkshop(sim, world, owners[i], out _, out _, out Workshop shop, out RecipeDef? recipe)
-                    && WorkshopRules.CyclesLeft(shop) > 0 && MayCraft(sim, resident, recipe))
-                {
-                    ordered++;
-                }
             }
 
-            IdleCause cause = places == 0 ? IdleCause.NoWorkplace : free == 0 ? IdleCause.WorkplacesFull
-                : kind == JobKind.Craft && ordered == 0 ? IdleCause.NoOrder : IdleCause.None;
+            IdleCause cause = places == 0 ? IdleCause.NoWorkplace : free == 0 ? IdleCause.WorkplacesFull : IdleCause.None;
             if (cause != IdleCause.None)
             {
                 return new IdleReason(cause, kind);
@@ -86,11 +78,10 @@ internal static partial class JobRules
             var items = new List<DefId>();
             if (kind == JobKind.Craft)
             {
-                // Wave 1b (CTRL-022): the products of the ordered workshops the resident may run.
+                // Wave 1b (CTRL-022): the products of the workshops the resident may run.
                 foreach (EntityId owner in world.Buildings.Entities)
                 {
-                    if (TryGetWorkshop(sim, world, owner, out _, out _, out Workshop shop, out RecipeDef? recipe)
-                        && WorkshopRules.CyclesLeft(shop) > 0 && MayCraft(sim, resident, recipe) && recipe is not null)
+                    if (TryGetWorkshop(sim, world, owner, out _, out _, out _, out RecipeDef? recipe) && MayCraft(sim, resident, recipe) && recipe is not null)
                     {
                         items.Add(WorkshopRules.OutputOf(sim.Content, recipe));
                     }
@@ -138,7 +129,7 @@ internal static partial class JobRules
     /// <remarks>
     /// The own work is the work types the resident does first (priority 1, its profession's by default) and the work of
     /// the building it is assigned to. Items: the gathered item of a gathering type; the items of the active fields and
-    /// mines with something left (farm, mine); the products of the workshops with an order the resident may run (craft).
+    /// mines with something left (farm, mine); the products below their hold of the workshops the resident may run (craft).
     /// Planting yields nothing, so a lumberjack counts by its wood. Every job start already refuses work whose item no
     /// storage takes (TryStartGather, TryStartCycleWork, TryStartCraft); this names that reason.
     /// </remarks>
@@ -183,8 +174,8 @@ internal static partial class JobRules
                 ReadOnlySpan<EntityId> shops = world.Workshops.Entities;
                 for (int i = 0; i < shops.Length; i++)
                 {
-                    if (TryGetWorkshop(sim, world, shops[i], out _, out _, out Workshop shop, out RecipeDef? recipe)
-                        && WorkshopRules.CyclesLeft(shop) > 0 && MayCraft(sim, resident, recipe)
+                    if (TryGetWorkshop(sim, world, shops[i], out _, out _, out _, out RecipeDef? recipe)
+                        && WorkshopRules.CyclesWanted(sim, recipe) > 0 && MayCraft(sim, resident, recipe)
                         && !Fold(sim, WorkshopRules.OutputOf(sim.Content, recipe), StorageScope.Main, ref worst))
                     {
                         return StorageRefusal.None;

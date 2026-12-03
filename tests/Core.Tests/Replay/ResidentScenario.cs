@@ -42,12 +42,7 @@ internal static class ResidentScenario
         Simulation sim = Simulation.CreateNewGame(SimTestData.Real, Options);
         var recorder = new ReplayRecorder(sim);
 
-        // Wave 1b: the player wants one of each gathering trade, so the newcomers take them (without a want they are laborers).
-        foreach (string trade in new[] { "lumberjack", "farmer", "stonemason" })
-        {
-            recorder.Enqueue(new SetWantCommand(trade, 1));
-        }
-
+        // Step 2 wave 2.3в: the newcomers take the trades by the automatic want of the data (no order sets it).
         var script = new Script(sim);
         long doneTick = -1;
         while (doneTick < 0 || sim.Tick < doneTick + TailTicks)

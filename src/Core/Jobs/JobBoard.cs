@@ -16,8 +16,8 @@ namespace Core.Jobs;
 /// then by id (tile index or entity index). The first type of the first tier that has a candidate whose targets can all be
 /// reserved wins.</para>
 /// <para>Game notes: a resident's job and load are its <see cref="ResidentJob"/> in <see cref="GameWorld.Jobs"/>, its
-/// priorities <see cref="Resident.Priorities"/>; the held targets are <see cref="GameWorld.Reservations"/>. Orders:
-/// <see cref="SetWorkPriorityCommand"/>, <see cref="SetProfessionCommand"/>.</para>
+/// priorities <see cref="Resident.Priorities"/> (its profession's, step 2 wave 2.3в: no order changes them); the held targets
+/// are <see cref="GameWorld.Reservations"/>.</para>
 /// </remarks>
 public static class JobBoard
 {
@@ -193,6 +193,17 @@ public static class JobBoard
     {
         ArgumentNullException.ThrowIfNull(sim);
         return JobRules.FreeWorkerFor(sim, building);
+    }
+
+    /// <summary>
+    /// The cycles of <paramref name="recipe"/> the hold of its product still wants (step 2 wave 2.3в: a workshop's only order): 0
+    /// once the stock, the loads on their way counted, reached the hold ("hold 0" switches the workshop off); <see cref="int.MaxValue"/>
+    /// for "no limit". Read-only.
+    /// </summary>
+    public static int CyclesWanted(Simulation sim, RecipeDef recipe)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return WorkshopRules.CyclesWanted(sim, recipe);
     }
 
     /// <summary>

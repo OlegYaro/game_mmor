@@ -14,9 +14,8 @@ namespace Core.Jobs;
 /// </summary>
 /// <remarks>
 /// <para>An assignment ends when the building goes (demolition, cancelled construction: the component goes with the
-/// entity), when the resident leaves or is gone, when the player changes its profession by hand
-/// (<see cref="SetProfessionCommand"/>, even to the same one), when its priority for the building's job becomes 0 or its
-/// profession can no longer do it, and when the building's level has fewer slots than the crew (a cancelled upgrade): the
+/// entity), when the resident leaves or is gone, when its trade changes (a soldier's recruitment), when its priority for the
+/// building's job becomes 0 or its profession can no longer do it, and when the building's level has fewer slots than the crew (a cancelled upgrade): the
 /// last assigned go first. A move keeps the crew: the building keeps its entity, it only does not work while it moves, and
 /// the crew takes other work meanwhile; the player would otherwise assign the same residents again after every move.</para>
 /// <para>The job system checks every crew in each tick before any resident thinks (<see cref="PruneCrews"/>), so a save
@@ -108,7 +107,6 @@ internal static partial class JobRules
         if (!WorkCrews.CanWork(sim.Content, resident.Profession, def, kind))
         {
             ChangeTrade(sim, world, worker, sim.Content.Get<ProfessionDef>(profession), ProfessionChange.Assigned);
-            Residents.Wants.FollowHand(sim, world, resident.Profession, profession);
         }
 
         TakeIntoCrew(sim, world, entity, building, def, kind, worker, AssignWorkerCommand.KindName);
@@ -116,8 +114,8 @@ internal static partial class JobRules
 
     /// <summary>
     /// Step 1 of the concept rework (A1-05, CUT-03, UX-11): every tick, before anyone thinks, each finished workshop of the player
-    /// that would work but has nobody (its status is <see cref="BuildingStatusKind.NoWorkers"/>: an order or a keep it has not
-    /// reached, its product below the stock limit, its inputs at hand) and still asks for cycles takes the free laborer "+" would
+    /// that would work but has nobody (its status is <see cref="BuildingStatusKind.NoWorkers"/>: its product below its stock limit
+    /// "hold N", its inputs at hand) and still asks for cycles takes the free laborer "+" would
     /// take, in entity order: it becomes a craftsman of the workshop's crew (<see cref="ProfessionChange.Staffed"/>). Nothing
     /// happens while "+" would take a free craftsman (one in no crew already walks to any workshop with work) or the workshop
     /// needs a specialist, and a laborer is taken only while at least <see cref="LaborBalanceDef.WorkshopMinLaborers"/> free
@@ -148,7 +146,7 @@ internal static partial class JobRules
             }
 
             Economy.Workshop shop = world.Workshops.Get(entity);
-            if (sim.Content.Get(shop.Recipe) is not RecipeDef recipe || Economy.WorkshopKeepState.CyclesWanted(sim, shop, recipe) <= 0)
+            if (sim.Content.Get(shop.Recipe) is not RecipeDef recipe || Economy.WorkshopRules.CyclesWanted(sim, recipe) <= 0)
             {
                 continue;
             }
@@ -169,7 +167,6 @@ internal static partial class JobRules
 
             free--;
             ChangeTrade(sim, world, worker, sim.Content.Get<ProfessionDef>(profession), ProfessionChange.Staffed);
-            Residents.Wants.FollowHand(sim, world, Residents.Wants.LaborerId(sim.Content), profession);
 
             // As "+" does, without the command's building event (nobody pressed anything): the work's priority if it was 0, the
             // crew, other work left.
@@ -185,8 +182,8 @@ internal static partial class JobRules
         }
     }
 
-    // "−" took `worker` off a workplace's crew (wave 1b): a trade's resident goes back to the laborers and the trade's want
-    // follows; a specialist keeps its profession.
+    // "−" took `worker` off a workplace's crew (wave 1b): a trade's resident goes back to the laborers (a trade short of its
+    // automatic want may take it again); a specialist keeps its profession.
     private static void Release(Simulation sim, GameWorld world, EntityId worker)
     {
         if (!world.Residents.TryGet(worker, out Resident resident) || resident.State == ResidentState.Leaving)
@@ -202,7 +199,6 @@ internal static partial class JobRules
 
         DefId laborer = Residents.Wants.LaborerId(sim.Content);
         ChangeTrade(sim, world, worker, sim.Content.Get<ProfessionDef>(laborer), ProfessionChange.Released);
-        Residents.Wants.FollowHand(sim, world, resident.Profession, laborer);
     }
 
     /// <summary>The idle members of the crew of <paramref name="building"/> look for work in this tick (a new order waits for them).</summary>

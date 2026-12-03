@@ -330,27 +330,6 @@ internal static partial class JobRules
         return [.. found.Select(f => f.Candidate)];
     }
 
-    /// <summary>
-    /// Why <see cref="SetProfessionCommand"/> may not give <paramref name="profession"/> to <paramref name="entity"/>, or null
-    /// when it may: only ordinary professions; never a soldier's (soldiers are recruited, <see cref="RecruitSoldierCommand"/>);
-    /// and a soldier keeps its profession for good (25.10.2026: no disbanding).
-    /// </summary>
-    internal static string? ProfessionRefusal(Simulation sim, GameWorld world, EntityId entity, string profession)
-    {
-        if (!sim.Content.TryGet(profession, out ProfessionDef def) || !string.Equals(def.Kind, "ordinary", StringComparison.Ordinal))
-        {
-            return $"'{profession}' is not an ordinary profession";
-        }
-
-        if (WorkPriorities.IsSoldier(def))
-        {
-            return $"'{profession}' is a soldier's profession: soldiers are recruited in a garrison with a weapon";
-        }
-
-        bool soldier = world.Residents.TryGet(entity, out Resident resident) && WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession));
-        return soldier ? "a soldier serves for good: it is never disbanded" : null;
-    }
-
     /// <summary>Loads the saved garrison orders after the buildings, validating them.</summary>
     /// <exception cref="ArgumentException">An order belongs to no building, or its target is out of range.</exception>
     public static void RestoreGarrisonOrders(Simulation sim, WorldState state)
@@ -496,9 +475,6 @@ internal static partial class JobRules
             ChangeProfession(sim, world, soldier, profession);
             ref Resident changed = ref world.Residents.Get(soldier);
             changed = changed with { FormerProfession = resident.Profession };
-
-            // Wave 1b: the player took it from its trade by hand; that trade's want follows (it is not refilled).
-            Residents.Wants.FollowHand(sim, world, resident.Profession, id);
             Log(sim, LogLevel.Info, $"{soldier} is armed with {sim.Content.Get(weapon).Id} from storage {store} and becomes a {profession.Id}");
         }
         else

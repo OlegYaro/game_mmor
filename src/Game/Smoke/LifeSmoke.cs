@@ -95,15 +95,13 @@ public static class LifeSmoke
             return panicError;
         }
 
-        foreach (EntityId resident in sim.World!.Residents.Entities.ToArray())
+        // Everybody stands: every good held at 0 (step 2 wave 2.3в: the one production knob), so nothing is gathered, farmed or made.
+        foreach (Core.Content.StockLimitDef limit in sim.Content.Labor.StockLimits)
         {
-            foreach (Core.Jobs.JobKind kind in Core.Jobs.JobKinds.TierOrder)
-            {
-                host.Send(new SetWorkPriorityCommand(resident, Core.Jobs.JobKinds.NameOf(kind), 0));
-            }
+            host.Send(new SetStockLimitCommand(limit.Id, 0));
         }
 
-        for (int i = 0; i < 2000 && sim.World.Residents.Values.ToArray().Any(r => r.State != ResidentState.Idle); i++)
+        for (int i = 0; i < 2000 && sim.World!.Residents.Values.ToArray().Any(r => r.State != ResidentState.Idle); i++)
         {
             sim.Step();
         }

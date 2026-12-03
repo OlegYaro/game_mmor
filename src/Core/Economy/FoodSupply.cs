@@ -136,7 +136,7 @@ public static class FoodSupply
                 fieldFood = Math.Max(fieldFood, (long)yield * cropDef.FoodValue * ticksPerDay / Math.Max(1, cycle));
                 slots += work.Slots;
             }
-            else if (work.IsCraft && world.Workshops.TryGet(owners[i], out Workshop shop) && shop.HasOrder && sim.Content.Get(shop.Recipe) is RecipeDef recipe
+            else if (work.IsCraft && world.Workshops.TryGet(owners[i], out Workshop shop) && sim.Content.Get(shop.Recipe) is RecipeDef recipe
                 && sim.Content.TryGet(recipe.Output.Item, out ItemDef product) && product.FoodValue > 0)
             {
                 int crew = Jobs.WorkCrews.Of(world, owners[i]).Count;
@@ -179,6 +179,16 @@ public static class FoodSupply
     {
         long need = DailyNeed(sim);
         return need == 0 ? -1 : Stored(sim) / need;
+    }
+
+    /// <summary>
+    /// True while the settlement goes hungry (step 2 wave 2.3в, the automatic food priority that replaced the preset «Сначала
+    /// еда»): the last meal could not feed everybody (<see cref="GameWorld.DaysWithoutFood"/> above 0, the shortage of FR-ECO-10).
+    /// </summary>
+    public static bool IsHungry(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { DaysWithoutFood: > 0 };
     }
 
     /// <summary>

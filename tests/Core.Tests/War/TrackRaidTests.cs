@@ -422,8 +422,8 @@ public sealed class TrackRaidTests
     // the fog).
     private static (Simulation Sim, EntityId Lodge, SettlementRecord Camp) NewGame(ContentCatalog content, bool withLodge)
     {
-        Simulation sim = WithoutAutoWants(Simulation.CreateNewGame(content,
-            new NewGameOptions(FactionTestWorld.RealMap.Seed, FactionTestWorld.RealSize, Difficulty.Normal), null, FactionTestWorld.RealMap));
+        Simulation sim = Simulation.CreateNewGame(WithoutAutoWants(content),
+            new NewGameOptions(FactionTestWorld.RealMap.Seed, FactionTestWorld.RealSize, Difficulty.Normal), null, FactionTestWorld.RealMap);
         Build(sim, "campfire");
         EntityId storage = Build(sim, "storage");
         JobTestWorld.Fill(sim, storage, "berries", 400);

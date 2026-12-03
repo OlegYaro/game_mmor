@@ -140,8 +140,8 @@ public sealed class JobSelectionTests
 
     /// <summary>
     /// 27.10.2026 (owner's decision): fields are worked by farmers only. A lumberjack with nothing else to do stays off a free
-    /// field, the command refuses it a field priority, and even a priority written past the command (a save of an older
-    /// build) gives it no field job; a farmer takes the field at once.
+    /// field, and even a field priority written into its component (a save of an older build) gives it no field job; a farmer
+    /// takes the field at once.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-NPC-06")]
@@ -151,12 +151,7 @@ public sealed class JobSelectionTests
         EntityId field = Build(sim, "field");
         EntityId lumberjack = Spawn(sim, "lumberjack");
         ForbidAllWork(sim, lumberjack);
-
-        sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "farm", 1));
-        sim.Step();
-        Assert.Equal(0, sim.World!.Residents.Get(lumberjack).Priorities.Get(JobKind.Farm));
-        Assert.Contains(sim.Log.GetEvents(), e => e.Tick == sim.Tick && e.Level == Core.Logging.LogLevel.Warning
-            && e.Render().Contains("only farmers work fields", StringComparison.Ordinal));
+        Assert.Equal(0, WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(sim.World!.Residents.Get(lumberjack).Profession)).Get(JobKind.Farm));
 
         SetPriorities(sim, lumberjack, (JobKind.Farm, 1));
         for (int i = 0; i < 2000; i++)
@@ -172,14 +167,14 @@ public sealed class JobSelectionTests
 
     [Fact]
     [Trait("Req", "FR-NPC-06")]
-    public void PriorityZeroMeansNeverAndTheCommandEndsARunningJobOfThatType()
+    public void PriorityZeroMeansNeverAndAHigherOneTakesEffectAtTheNextLook()
     {
         (Simulation sim, _) = NewSettlement();
         EntityId lumberjack = Spawn(sim, "lumberjack");
         Assert.Equal(JobKind.Chop, JobOf(sim, lumberjack).Kind);
         SetPriorities(sim, lumberjack, (JobKind.Chop, 1)); // no planting either
 
-        sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "chop", 0));
+        SetPriority(sim, lumberjack, JobKind.Chop, 0);
         sim.Step();
 
         Assert.Equal(0, sim.World!.Residents.Get(lumberjack).Priorities.Get(JobKind.Chop));
@@ -189,49 +184,64 @@ public sealed class JobSelectionTests
         Assert.Equal(JobKind.None, JobOf(sim, lumberjack).Kind);
 
         // Another priority does not interrupt; a higher one takes effect at the next look.
-        sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "chop", 3));
-        sim.Step();
+        SetPriority(sim, lumberjack, JobKind.Chop, 3);
         StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.Chop);
-        sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "forage", 1));
+        SetPriority(sim, lumberjack, JobKind.Forage, 1);
         sim.Step();
         Assert.Equal(JobKind.Chop, JobOf(sim, lumberjack).Kind); // the running job is not pushed out
-
-        // Bad orders change nothing.
-        WorkPriorities before = sim.World.Residents.Get(lumberjack).Priorities;
-        sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "dance", 1));
-        sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "deliver", 1)); // delivering has no priority
-        sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "chop", 5));
-        sim.Enqueue(new SetWorkPriorityCommand(new EntityId(60, 1), "chop", 1));
-        sim.Step();
-        Assert.Equal(before, sim.World.Residents.Get(lumberjack).Priorities);
-        Assert.Equal(4, sim.Log.GetEvents().Count(e => e.Tick == sim.Tick && e.Level == Core.Logging.LogLevel.Warning && e.Category == "jobs"));
     }
 
+    /// <summary>
+    /// Step 2 wave 2.3в: the automatic food priority that replaced the preset «Сначала еда». While the settlement goes hungry (the
+    /// last meal could not feed everybody) a gathering trade's resident picks berries before its own work; a craftsman keeps to
+    /// its trade; fed again, the lumberjack chops again.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-NPC-06")]
+    [Trait("Req", "FR-ECO-10")]
+    public void WhileTheSettlementGoesHungryAGatheringTradePicksBerriesFirst()
+    {
+        (Simulation sim, _) = NewSettlement();
+        EntityId lumberjack = Spawn(sim, "lumberjack");
+        Assert.Equal(JobKind.Chop, JobOf(sim, lumberjack).Kind);
+        EntityId craftsman = Spawn(sim, "craftsman");
+        Assert.False(Core.Economy.FoodSupply.IsHungry(sim));
+
+        sim.World!.DaysWithoutFood = 1;
+        Assert.True(Core.Economy.FoodSupply.IsHungry(sim));
+        JobRules.HoldForCombat(sim, sim.World, lumberjack, sim.Tick); // the chop ends; the next look decides
+        StepUntil(sim, () => JobOf(sim, lumberjack).Kind != JobKind.None);
+        Assert.Equal(JobKind.Forage, JobOf(sim, lumberjack).Kind);
+        sim.Step(200);
+        Assert.NotEqual(JobKind.Forage, JobOf(sim, craftsman).Kind);
+
+        sim.World.DaysWithoutFood = 0;
+        StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.Chop, limit: 20_000);
+    }
+
+    /// <summary>
+    /// Step 2 wave 2.3в: no order sets a profession; pinning a resident to a workplace (<see cref="AssignResidentCommand"/>) gives
+    /// it the workplace's trade with that trade's priorities, ends its running job and says so in a resident event.
+    /// </summary>
     [Fact]
     [Trait("Req", "FR-NPC-02")]
     [Trait("Req", "FR-NPC-06")]
-    public void ANewProfessionResetsThePrioritiesAndEndsTheJobButSpecialistsCannotBeAssigned()
+    public void APinToAnotherTradesWorkplaceResetsThePrioritiesAndEndsTheJob()
     {
         (Simulation sim, _) = NewSettlement();
+        EntityId field = Build(sim, "field");
         EntityId resident = Spawn(sim, "lumberjack");
-        sim.Enqueue(new SetWorkPriorityCommand(resident, "forage", 2));
-        sim.Step();
+        Assert.Equal(JobKind.Chop, JobOf(sim, resident).Kind);
+        SetPriority(sim, resident, JobKind.Forage, 2);
 
-        sim.Enqueue(new SetProfessionCommand(resident, "builder"));
-        sim.Step();
+        Assert.Equal(Core.Buildings.BuildResult.Ok, Order(sim, new AssignResidentCommand(field, resident)).Result);
 
         Resident r = sim.World!.Residents.Get(resident);
-        Assert.Equal("builder", sim.Content.Get(r.Profession).Id);
+        Assert.Equal("farmer", sim.Content.Get(r.Profession).Id);
         Assert.Equal(WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(r.Profession)), r.Priorities);
-        // The chop ended; a builder has no job types of the board yet, so it does other work at the lowest tier (forage
-        // comes before chop in the type order).
-        Assert.Equal(JobKind.Forage, JobOf(sim, resident).Kind);
-        Assert.Equal(WorkPriorities.OtherWorkDefault, r.Priorities.Get(JobKind.Forage));
-
-        sim.Enqueue(new SetProfessionCommand(resident, "blacksmith"));
-        sim.Enqueue(new SetProfessionCommand(resident, "astronaut"));
-        sim.Step();
-        Assert.Equal("builder", sim.Content.Get(sim.World.Residents.Get(resident).Profession).Id);
+        Assert.NotEqual(JobKind.Chop, JobOf(sim, resident).Kind);
+        Assert.Contains(sim.World.ResidentEvents, e => e.Kind == ResidentEventKind.ProfessionChanged && e.Resident == resident && e.Profession == "farmer");
+        StepUntil(sim, () => JobOf(sim, resident) is { Kind: JobKind.Farm } job && job.Building == field);
     }
 
     [Fact]

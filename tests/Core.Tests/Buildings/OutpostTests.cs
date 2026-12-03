@@ -321,7 +321,7 @@ public sealed class OutpostTests
         Assert.Equal(14, disc.Radius);
 
         // Idle, it parks next to the outpost, not at the center.
-        sim.Enqueue(new SetWorkPriorityCommand(miner, JobKinds.NameOf(JobKind.Mine), 0));
+        Jobs.JobTestWorld.SetPriority(sim, miner, JobKind.Mine, 0);
         Jobs.JobTestWorld.StepUntil(sim, () => Jobs.JobTestWorld.JobOf(sim, miner).Kind == JobKind.None && !world.Movers.Get(miner).IsMoving
             && Jobs.JobTestWorld.JobOf(sim, miner).CarryCount == 0, 5000);
         sim.Step(50);
@@ -329,7 +329,7 @@ public sealed class OutpostTests
         Assert.True(DistanceToFootprint(sim, outpost, miner) <= 2, $"parks {DistanceToFootprint(sim, outpost, miner)} tiles from the outpost");
 
         // The alarm shelters it in the outpost, the nearest shelter.
-        sim.Enqueue(new SetWorkPriorityCommand(miner, JobKinds.NameOf(JobKind.Mine), 1));
+        Jobs.JobTestWorld.SetPriority(sim, miner, JobKind.Mine, 1);
         Jobs.JobTestWorld.StepUntil(sim, () => Jobs.JobTestWorld.JobOf(sim, miner).Kind == JobKind.Mine, 2000);
         sim.Enqueue(new SetAlarmCommand(true));
         Jobs.JobTestWorld.StepUntil(sim, () => world.Residents.Get(miner).State == ResidentState.Sheltered, 3000);

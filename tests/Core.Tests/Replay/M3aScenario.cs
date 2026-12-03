@@ -54,12 +54,7 @@ internal static class M3aScenario
         Simulation sim = Simulation.CreateNewGame(SimTestData.Real, Options);
         var recorder = new ReplayRecorder(sim);
 
-        // Wave 1b: the old automatic pattern for five (lumberjack, farmer, stonemason, lumberjack, farmer) as the player's wants.
-        foreach ((string trade, int want) in new[] { ("lumberjack", 2), ("farmer", 2), ("stonemason", 1) })
-        {
-            recorder.Enqueue(new SetWantCommand(trade, want));
-        }
-
+        // Step 2 wave 2.3в: the newcomers take the trades by the automatic want of the data (no order sets it).
         var script = new Script(sim);
         long doneTick = -1;
         while (doneTick < 0 || sim.Tick < doneTick + TailTicks)

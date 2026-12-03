@@ -358,11 +358,6 @@ public sealed class GoalBoard
                 target = world is null || !content.TryGetId(c.Id!, out DefId trade) ? 0 : Wants.CountOf(world, trade);
                 met = current >= target;
                 break;
-            case GoalConditionKind.Want:
-                target = world is null ? 1 : Math.Max(1, ((world.Residents.Count * (long)c.Count) + 999) / 1000);
-                current = world is null ? 0 : WantOf(sim, c.Id!);
-                met = current >= target;
-                break;
             case GoalConditionKind.BelowLimit:
                 current = world is null ? 0 : Construction.CountOwned(sim, c.Id!);
                 target = world is null || !content.TryGet(c.Id!, out BuildingDef limited) ? -1 : Construction.EraLimitOf(sim, limited);
@@ -393,12 +388,6 @@ public sealed class GoalBoard
                 current = Core.Economy.FoodSupply.Soldiers(sim);
                 target = 1;
                 met = current >= target || !Core.Raids.RaidDecision.RaidEndedWithin(sim, c.Count);
-                break;
-            case GoalConditionKind.Ordered:
-                int finished = 0;
-                current = world is null ? 0 : CountOrdered(sim, world, c.Id!, out finished);
-                target = finished;
-                met = current >= target;
                 break;
             case GoalConditionKind.Milestone:
                 Core.Heroes.MilestoneProgress progress = Core.Heroes.PartyRules.NextMilestone(sim) is { } next
@@ -475,30 +464,6 @@ public sealed class GoalBoard
         return (FoodSupply.Stored(sim), FoodSupply.DailyNeed(sim) * days);
     }
 
-    // Finished workshops of the type with an order, and how many are finished.
-    private static int CountOrdered(Simulation sim, GameWorld world, string buildingId, out int finished)
-    {
-        finished = 0;
-        int ordered = 0;
-        if (!sim.Content.TryGetId(buildingId, out DefId id))
-        {
-            return 0;
-        }
-
-        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
-        Span<Building> buildings = world.Buildings.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            if (buildings[i].Def == id && buildings[i].Settlement == Building.PlayerSettlement && world.Workshops.TryGet(owners[i], out Workshop shop))
-            {
-                finished++;
-                ordered += shop.HasOrder ? 1 : 0;
-            }
-        }
-
-        return ordered;
-    }
-
     // Finished buildings of the type at the level or higher (an upgrade under way counts at its old level).
     private static int CountAtLevel(Simulation sim, GameWorld world, string buildingId, int level)
     {
@@ -532,20 +497,6 @@ public sealed class GoalBoard
         }
 
         return places;
-    }
-
-    // The "want N" of the trade in the residents window (0 for a trade without a want).
-    private static int WantOf(Simulation sim, string profession)
-    {
-        foreach (WantView view in Wants.Capture(sim))
-        {
-            if (view.Profession == profession)
-            {
-                return view.Want;
-            }
-        }
-
-        return 0;
     }
 
     // Workers assigned to the finished buildings of the type, together.

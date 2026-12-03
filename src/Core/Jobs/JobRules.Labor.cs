@@ -88,7 +88,6 @@ internal static partial class JobRules
         if (!WorkCrews.CanWork(sim.Content, resident.Profession, def, kind))
         {
             ChangeTrade(sim, world, worker, sim.Content.Get<ProfessionDef>(profession), ProfessionChange.Picked);
-            Residents.Wants.FollowHand(sim, world, resident.Profession, profession);
         }
 
         TakeIntoCrew(sim, world, entity, building, def, kind, worker, AssignResidentCommand.KindName);
@@ -228,14 +227,13 @@ internal static partial class JobRules
     /// anybody gathers berries (fields are the farmers' only, the owner's rule of 27.10.2026); a laborer plants the saplings it owes (from its days as a
     /// lumberjack); a construction or upgrade site gets
     /// help; goods in a yard go to a storage with room. A resident holding a load no storage takes only builds. A trade's
-    /// resident whose every priority the player set to 0 is benched and does none.
+    /// resident without any priority (no order sets one since step 2 wave 2.3в: the state of a resident kept off all work) does
+    /// none.
     /// </summary>
     private static bool TryStartHandsWork(Simulation sim, GameWorld world, EntityId entity, Resident resident, ref ResidentJob job, ref int checkedTiles)
     {
         ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
         bool laborer = Residents.Wants.IsLaborer(sim.Content, resident.Profession);
-
-        // A trade's resident whose every priority the player set to 0 is benched: it does no hands work either.
         if (!MayDoHandsWork(profession) || (!laborer && resident.Priorities.Bits == 0) || !TrySpot(sim, world, entity, out Spot at))
         {
             return false;

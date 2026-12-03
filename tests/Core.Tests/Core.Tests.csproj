@@ -76,8 +76,6 @@
     <Compile Include="../../src/Game/World/BattleCallouts.cs" Link="World/BattleCallouts.cs" />
     <Compile Include="../../src/Game/World/BuildingBadges.cs" Link="World/BuildingBadges.cs" />
     <Compile Include="../../src/Game/World/CampSigns.cs" Link="World/CampSigns.cs" />
-    <!-- The Godot-free presets of the hub «Люди» that replaced the matrix of priorities (UI v2 wave 5, RES-03 removed). -->
-    <Compile Include="../../src/Game/Ui/WorkPresets.cs" Link="Ui/WorkPresets.cs" />
     <!-- The Godot-free geometry of the rings at the cursor and the orders of the ring of orders (UI v2 wave 6). -->
     <Compile Include="../../src/Game/Ui/RingMath.cs" Link="Ui/RingMath.cs" />
     <Compile Include="../../src/Game/Battle/RingOrders.cs" Link="Battle/RingOrders.cs" />

@@ -116,7 +116,6 @@ public sealed class ArmyTests
 
             Assert.Equal(BuildResult.NoDisband, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
             Assert.Equal(BuildResult.NoDisband, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(barracks, 1, false)).Result);
-            sim.Enqueue(new SetProfessionCommand(crew[0], "farmer"));
             sim.Step();
             Assert.Equal(crew, WorkCrews.Of(world, barracks));
             Assert.All(crew, s => Assert.Equal(Id(sim, "guard"), world.Residents.Get(s).Profession));

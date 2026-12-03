@@ -47,10 +47,13 @@ public sealed class StockLimitTests
             Assert.True(StockLimits.IndexOf(sim.Content, Item(sim, item)) >= 0, item);
         }
 
-        // Wave 1b (CTRL-022): the workshops' products have limits too; the weapons have none by default, gold never one.
+        // Wave 1b (CTRL-022): the workshops' products have limits too, gold never one. Step 2 wave 2.3в (CUT-01): the hold is a
+        // workshop's only order, so every product has a limit of its own with a hold above 0 (a new workshop works at once).
         Assert.Equal(140, HoldOf(sim, "lumber")); // wave 5a: the boards of the castle (120) fit under the default hold
-        Assert.Equal(-1, HoldOf(sim, "weapons"));
+        Assert.Equal((20, 20, 10, 5, 5), (HoldOf(sim, "flour"), HoldOf(sim, "bread"), HoldOf(sim, "ingot"), HoldOf(sim, "sword"), HoldOf(sim, "bow")));
+        Assert.Equal(-1, labor.LimitIndexOf("weapons"));
         Assert.True(StockLimits.IsWanted(sim, Item(sim, "sword")));
+        Assert.All(sim.Content.Recipes, r => Assert.True(StockLimits.IndexOf(sim.Content, Item(sim, r.Output.Item)) >= 0, r.Id));
         Assert.Equal(-1, StockLimits.IndexOf(sim.Content, Item(sim, "gold")));
     }
 

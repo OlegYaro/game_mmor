@@ -163,13 +163,9 @@ public partial class ResidentMessages : Node
             }
             else if (entry.Kind == ResidentEventKind.ProfessionChanged && entry.Change is ProfessionChange.Want or ProfessionChange.Assigned or ProfessionChange.Released or ProfessionChange.Staffed)
             {
-                // Wave 1b: "Farmer Eilin is a stonemason now (as you wanted)". A change the player made by hand in the residents
-                // window or the picker is not toasted again.
-                // A trade on its automatic want (farmers: one per six residents) says so instead of "as you wanted".
-                int trade = sim.Content.Labor.WantIndexOf(entry.Profession);
-                string key = entry.Change == ProfessionChange.Want && trade >= 0 && Core.Residents.Wants.IsAuto(sim, trade)
-                    ? "ui.event.trade.auto"
-                    : "ui.event.trade." + entry.Change.ToString().ToLowerInvariant();
+                // Wave 1b: "Laborer Eilin is a stonemason now (the town needs one)". A resident the player picked by hand is not
+                // toasted again. Step 2 wave 2.3в: every trade's want is automatic.
+                string key = entry.Change == ProfessionChange.Want ? "ui.event.trade.auto" : "ui.event.trade." + entry.Change.ToString().ToLowerInvariant();
                 Enqueue(string.Format(CultureInfo.InvariantCulture, Tr(key),
                     Tr("profession." + entry.FormerProfession + ".name"), string.IsNullOrEmpty(entry.Name) ? "?" : entry.Name,
                     Tr("profession." + entry.Profession + ".name").ToLowerInvariant()));

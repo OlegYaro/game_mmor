@@ -132,7 +132,7 @@ public sealed class ConstructionTests
     {
         var options = new NewGameOptions(HeroTestWorld.Seed, 64, Difficulty.Normal);
 
-        Assert.Null(NewGame().ComputeHashes().FindFirstMismatch(WithoutAutoWants(Simulation.CreateNewGame(SimTestData.Real, options)).ComputeHashes()));
+        Assert.Null(NewGame().ComputeHashes().FindFirstMismatch(Simulation.CreateNewGame(WithoutAutoWants(SimTestData.Real), options).ComputeHashes()));
         Assert.Throws<ArgumentException>(() => Simulation.CreateNewGame(SimTestData.Real, options with { Seed = options.Seed + 1 }, null, SharedMap));
         Assert.Throws<ArgumentException>(() => Simulation.CreateNewGame(SimTestData.Real, options with { MapSize = 128 }, null, SharedMap));
     }

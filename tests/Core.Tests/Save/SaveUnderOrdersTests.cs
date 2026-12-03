@@ -21,8 +21,7 @@ namespace Core.Tests.Save;
 [Collection(Collection)]
 public sealed class SaveUnderOrdersTests(ITestOutputHelper output)
 {
-    private static readonly string[] _jobTypes = ["chop", "plant", "quarry", "forage", "farm"];
-    private static readonly string[] _professions = ["builder", "lumberjack", "stonemason", "miner", "farmer", "guard"];
+    private static readonly string[] _limits = ["wood", "stone", "food", "lumber", "ore"];
 
     [Theory]
     [Trait("Category", "Simulation")]
@@ -102,8 +101,8 @@ public sealed class SaveUnderOrdersTests(ITestOutputHelper output)
             return Next(16) switch
             {
                 0 => storages.Length == 0 ? null : new SetStorageFilterCommand(Any(storages), Next(ItemCategories.AllMask + 1)),
-                1 or 2 => residents.Length == 0 ? null : new SetWorkPriorityCommand(Any(residents), Any(_jobTypes), Next(5)),
-                3 => residents.Length == 0 ? null : new SetProfessionCommand(Any(residents), Any(_professions)),
+                1 or 2 => new SetStockLimitCommand(Any(_limits), Next(4) == 0 ? -1 : Next(40)),
+                3 => residents.Length == 0 || buildings.Length == 0 ? null : new AssignResidentCommand(Any(buildings), Any(residents)),
                 4 => storages.Length < 2 ? null : new DemolishBuildingCommand(Any(storages)),
                 5 or 6 => new GiveItemCommand(Next(2) == 0 ? "wood" : "stone", 40),
                 7 => Place(sim, storages.Length < 3 ? "storage" : "house"),

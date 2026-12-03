@@ -97,11 +97,9 @@ internal static class SaveTestData
         sim.Enqueue(new SpawnResidentCommand("lumberjack"));
         sim.Enqueue(new SpawnResidentCommand("farmer"));
         sim.Step();
-        foreach (Core.Jobs.JobKind kind in Core.Jobs.JobKinds.WorkTypes)
-        {
-            sim.Enqueue(new SetWorkPriorityCommand(sim.World.Residents.Entities[0], Core.Jobs.JobKinds.NameOf(kind), 0));
-        }
 
+        // The first resident without any priority (the save keeps a resident's priorities; no order sets them since wave 2.3в).
+        Jobs.JobTestWorld.SetPriorities(sim, sim.World.Residents.Entities[0]);
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Residents.Count == 4, limit: 100_000);
         sim.Step(3);
         GameWorld world = sim.World!;
@@ -146,8 +144,8 @@ internal static class SaveTestData
     /// <summary>
     /// A normal 64² game; 150 wood, 20 stone and 30 berries given in tick 1; a campfire, a house, a storage, a wheat field and a mill
     /// built near the hero; a farmer, a lumberjack, a stonemason and a lumberjack spawned at the center; one worker assigned to the
-    /// wheat field and one to the mill, and the mill ordered without a limit; run until the miller works a cycle (at most 20 000
-    /// ticks), and the save is taken with a pending assignment of a second worker to the wheat field.
+    /// wheat field and one to the mill (it works by the hold of flour); run until the miller works a cycle (at most 20 000 ticks), and
+    /// the save is taken with a pending assignment of a second worker to the wheat field.
     /// </summary>
     public static Simulation BuildMillSlice()
     {
@@ -173,7 +171,6 @@ internal static class SaveTestData
         sim.Step();
         sim.Enqueue(new AssignWorkerCommand(field, 1));
         sim.Enqueue(new AssignWorkerCommand(mill, 1));
-        sim.Enqueue(new SetWorkshopOrderCommand(mill, Core.Economy.Workshop.Unlimited));
         sim.Step();
         StepAtMost(sim, () => sim.World!.Jobs.Values.ToArray().Any(j => j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working }), 20_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
@@ -263,8 +260,8 @@ internal static class SaveTestData
     /// <summary>
     /// A normal 64² game; wood and stone given in tick 1; a campfire and a storage near the hero; a sapling planted straight in the tile
     /// layer on the first free tile of the ring 3 around the hero; on day 2 (the sapling is a young tree) a lumberjack spawned; the save
-    /// is taken while it plants the sapling it owes for its first felled tree, with two commands pending: planting set to 0 for the
-    /// lumberjack (its job ends, the debt stays) and a second lumberjack.
+    /// is taken while it plants the sapling it owes for its first felled tree, with two commands pending: wood held at 0 (no more
+    /// felling, the debt stays) and a second lumberjack.
     /// </summary>
     public static Simulation BuildPlantingSlice()
     {
@@ -287,14 +284,14 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Jobs.Get(lumberjack) is { Kind: Core.Jobs.JobKind.Plant, Phase: Core.Jobs.JobPhase.Working },
             limit: 200_000);
         sim.Step(5);
-        sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "plant", 0));
+        sim.Enqueue(new SetStockLimitCommand("wood", 0));
         sim.Enqueue(new SpawnResidentCommand("lumberjack"));
         return sim;
     }
 
     /// <summary>
-    /// A normal 64² game; wood and stone given in tick 1; a campfire, a storage and a sawmill near the hero; the sawmill switched to bows
-    /// and ordered to make 2; wood and food held at 0; a lumberjack spawned, which quarries instead (its fallback work); the save is
+    /// A normal 64² game; wood and stone given in tick 1; a campfire, a storage and a sawmill near the hero; the sawmill asked for bows
+    /// (refused: the forge makes them), bows held at 2; wood and food held at 0; a lumberjack spawned, which quarries instead (its fallback work); the save is
     /// taken 200 ticks later with two commands pending: wood without a limit again and the sawmill back to boards.
     /// </summary>
     public static Simulation BuildBowSlice()
@@ -307,7 +304,7 @@ internal static class SaveTestData
         PlaceAndBuild(sim, "storage", 2);
         EntityId sawmill = PlaceAndBuild(sim, "sawmill", 2);
         sim.Enqueue(new SetWorkshopRecipeCommand(sawmill, "recipe_bow"));
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 2));
+        sim.Enqueue(new SetStockLimitCommand("bow", 2));
         sim.Enqueue(new SetStockLimitCommand("wood", 0));
         sim.Enqueue(new SetStockLimitCommand("food", 0));
         sim.Enqueue(new SpawnResidentCommand("lumberjack"));
@@ -355,10 +352,9 @@ internal static class SaveTestData
     /// <summary>
     /// A normal 64² game; wood, stone and boards given in tick 1; a campfire, a storage and a sawmill near the hero; the village era set
     /// straight into the world and the sawmill's upgrade to level 2 ordered (at most 10 000 ticks of it); 20 wood put into the storage; a
-    /// craftsman and a lumberjack spawned, the craftsman assigned to the sawmill with an unlimited order; the save is taken while it runs a
-    /// cycle (or 20 000 ticks later), with two commands pending:
-    /// a second worker for the sawmill (refused: one worker per workshop) and the craftsman's priority for chopping (refused: a craftsman
-    /// crafts only).
+    /// craftsman and a lumberjack spawned, the craftsman assigned to the sawmill, boards held without a limit; the save is taken while it
+    /// runs a cycle (or 20 000 ticks later), with two commands pending: a second worker for the sawmill (refused: one worker per
+    /// workshop) and boards held at 0 (the sawmill stops after its cycle).
     /// </summary>
     public static Simulation BuildWorkshopSlice()
     {
@@ -380,11 +376,11 @@ internal static class SaveTestData
         EntityId craftsman = Jobs.JobTestWorld.Spawn(sim, "craftsman");
         Jobs.JobTestWorld.Spawn(sim, "lumberjack");
         sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Core.Economy.Workshop.Unlimited));
+        sim.Enqueue(new SetStockLimitCommand("lumber", -1));
         sim.Step();
         StepAtMost(sim, () => world.Jobs.Get(craftsman) is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working }, 20_000);
         sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
-        sim.Enqueue(new SetWorkPriorityCommand(craftsman, "chop", 1));
+        sim.Enqueue(new SetStockLimitCommand("lumber", 0));
         return sim;
     }
 
@@ -535,10 +531,9 @@ internal static class SaveTestData
 
     /// <summary>
     /// A normal 64² game; wood and stone given in tick 1; a campfire, a storage and a field near the hero; 120 gold given (it goes to the
-    /// treasury); the wood limit set to 60 and the want of farmers to 1; a laborer and a lumberjack spawned (the laborer becomes the
-    /// wanted farmer); the storage filled with stone and 7 more stone left in its yard; a house placed and under construction; the save
-    /// is taken 40 ticks later with three commands pending: the ore limit 0, two stonemasons wanted, and the lumberjack picked for the
-    /// field.
+    /// treasury); the wood limit set to 60; two laborers and a lumberjack spawned (the automatic want makes a laborer a farmer); the
+    /// storage filled with stone and 7 more stone left in its yard; a house placed and under construction; the save is taken 40 ticks
+    /// later with three commands pending: the ore limit 0, the stone limit 80, and the lumberjack pinned to the field.
     /// </summary>
     public static Simulation BuildLaborSlice()
     {
@@ -551,7 +546,6 @@ internal static class SaveTestData
         EntityId storage = PlaceAndBuild(sim, "storage", 2);
         EntityId field = PlaceAndBuild(sim, "field", 2);
         sim.Enqueue(new SetStockLimitCommand("wood", 60));
-        sim.Enqueue(new SetWantCommand("farmer", 1));
         sim.Enqueue(new SpawnResidentCommand("builder"));
         sim.Enqueue(new SpawnResidentCommand("lumberjack"));
         sim.Enqueue(new SpawnResidentCommand("builder"));
@@ -563,7 +557,7 @@ internal static class SaveTestData
         sim.Step(40);
         EntityId lumberjack = sim.World.Residents.Entities.ToArray().Single(r => sim.Content.Get(sim.World.Residents.Get(r).Profession).Id == "lumberjack");
         sim.Enqueue(new SetStockLimitCommand("ore", 0));
-        sim.Enqueue(new SetWantCommand("stonemason", 2));
+        sim.Enqueue(new SetStockLimitCommand("stone", 80));
         sim.Enqueue(new AssignResidentCommand(field, lumberjack));
         return sim;
     }
@@ -658,7 +652,7 @@ internal static class SaveTestData
     }
 
     /// <summary>
-    /// Script of the golden sample of the current format (<c>Golden/save_v100.sav</c>, ADR 0040): the chief's game of
+    /// Script of the golden sample of the current format (<c>Golden/save_v101.sav</c>, ADR 0040): the chief's game of
     /// <see cref="BuildChiefSlice"/>, 40 more ticks on so the talent is chosen and the squads of the factions have formed.
     /// </summary>
     public static Simulation BuildGoldenSample()

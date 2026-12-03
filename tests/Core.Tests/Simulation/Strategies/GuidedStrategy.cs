@@ -75,7 +75,7 @@ internal sealed class GuidedStrategy : StrategyBase
                         continue;
                     }
 
-                    KeepMine(bot, MineReach, staff: true, postSoldier: false);
+                    KeepMine(bot, MineReach, postSoldier: false);
                     return true;
                 case GoalConditionKind.Building:
                     // Wave 3: "town hall II" is the next level of the one that stands (the inspector's Upgrade), not a second hall.
@@ -109,17 +109,15 @@ internal sealed class GuidedStrategy : StrategyBase
                 case GoalConditionKind.Places:
                     // "The farmers need more fields": the work place of the trade the hint names.
                     return Build(bot, c.Condition.Id == "farmer" ? "field" : c.Condition.Id!);
-                case GoalConditionKind.Want:
-                    // "Residents window → want": the count the panel names.
-                    return bot.SetWant(c.Condition.Id!, (int)c.Target);
                 case GoalConditionKind.StorageBelow:
                     return Build(bot, "storage");
                 case GoalConditionKind.BelowLimit:
                     // Wave 3: "upgrade the houses": the era allows no more of them.
                     return UpgradeOne(bot, c.Condition.Id!);
                 case GoalConditionKind.Harvest or GoalConditionKind.WinterFood:
-                    // Wave 3: "more farmers in the residents window, and fields for them" — a farmer more while the fields have a free
-                    // place, else a field while the era allows one; in winter the fields sleep and nothing helps by hand.
+                    // Wave 3: "more farmers, and fields for them" — a farmer more by a field's "+" while the fields have a free place
+                    // (step 2 wave 2.3в: no want to raise), else a field while the era allows one; in winter the fields sleep and
+                    // nothing helps by hand.
                     if (!Core.Economy.Seasons.FieldsGrow(bot.Sim))
                     {
                         continue;
@@ -127,7 +125,7 @@ internal sealed class GuidedStrategy : StrategyBase
 
                     int farmers = bot.CountProfession("farmer");
                     int places = bot.Own("field").Sum(bot.WorkSlots);
-                    if (farmers < places && farmers >= Wants.WantOf(bot.Sim, bot.Content.Labor.WantIndexOf("farmer")) && bot.SetWant("farmer", farmers + 1))
+                    if (farmers < places && farmers >= Wants.WantOf(bot.Sim, bot.Content.Labor.WantIndexOf("farmer")) && KeepFarmers(bot, farmers + 1))
                     {
                         return true;
                     }
@@ -139,20 +137,9 @@ internal sealed class GuidedStrategy : StrategyBase
 
                     continue;
                 case GoalConditionKind.Firewood:
-                    // Wave 3: "lumberjacks and a higher wood hold".
-                    if (bot.CountProfession("lumberjack") == 0 && bot.SetWant("lumberjack", 1))
-                    {
-                        return true;
-                    }
-
+                    // Wave 3: "firewood for the winter" (step 2 wave 2.3в: the lumberjacks come by themselves, no want to raise; the
+                    // novice leaves the hold as it is, like before): the hero chops.
                     Grind(bot, "wood", (int)Math.Max(10, c.Target - c.Current));
-                    return true;
-                case GoalConditionKind.Ordered:
-                    foreach (Core.Entities.EntityId shop in bot.Own(c.Condition.Id!))
-                    {
-                        bot.KeepWorkshop(shop);
-                    }
-
                     return true;
                 case GoalConditionKind.Militia:
                     // Concept rework 1b: "the orcs are at the walls — the raid panel's «Militia»", once per alarm.
@@ -358,7 +345,7 @@ internal sealed class GuidedStrategy : StrategyBase
         _ => null,
     };
 
-    // A workshop that stands gets a worker and an order; without one it is built first.
+    // A workshop that stands gets a worker; without one it is built first.
     private static bool Make(BotContext bot, string workshop)
     {
         if (bot.Count(workshop) == 0)
@@ -376,8 +363,7 @@ internal sealed class GuidedStrategy : StrategyBase
         {
             if (bot.World.Buildings.Get(shop).State == Core.Buildings.BuildingState.Active)
             {
-                bot.Staff(shop, 1, planned: false);
-                bot.KeepWorkshop(shop);
+                bot.Staff(shop, 1, planned: false); // it works by itself up to the data's hold of its product (step 2 wave 2.3в)
             }
         }
 

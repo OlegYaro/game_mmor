@@ -14,62 +14,43 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Ui;
 
 /// <summary>
-/// What the building card's order block and «Назначения» share about workshops (iteration 2, В5; UI v2 wave 4): the four order modes
-/// («Сделать N / Держать N / Бесконечно / Стоп») and the command of each, the time in game hours, the raw materials of one cycle, the
-/// icons, and the one reason a building with work makes nothing. Everything is read from Core; the card only sends commands.
+/// What the building card's hold block and «Назначения» share about workshops (iteration 2, В5; UI v2 wave 4; step 2 wave 2.3в: the
+/// four order modes are gone, a workshop follows the «держать N» of its product): what that hold means now, the time in game hours,
+/// the raw materials of one cycle, the icons, and the one reason a building with work makes nothing. Everything is read from Core; the
+/// card only sends commands.
 /// </summary>
 public static class WorkshopUi
 {
-    /// <summary>«Сделать N»: an order of N cycles (<see cref="SetWorkshopOrderCommand"/>).</summary>
-    public const int ModeMake = 0;
-
-    /// <summary>«Держать N»: keep N in the main storages (<see cref="SetWorkshopKeepCommand"/>).</summary>
-    public const int ModeKeep = 1;
-
-    /// <summary>«Бесконечно»: an unlimited order, stopped only by the storages and their stock limit.</summary>
-    public const int ModeUnlimited = 2;
-
-    /// <summary>«Стоп»: no order.</summary>
-    public const int ModeStop = 3;
-
-    /// <summary>The number an order starts with (the last one the player chose stays).</summary>
-    public const int DefaultAmount = 10;
-
-    /// <summary>The largest number of an order.</summary>
-    public const int MaxAmount = 999;
-
-    /// <summary>The reason key of a workshop keeping its stock (not a problem: the filter «стоят» leaves it out).</summary>
-    public const string KeepReached = "keep_reached";
-
     // Raw materials for fewer cycles than the two input sets a workshop's buffer holds are «мало».
     private const int LowSets = 2;
 
     private static readonly Dictionary<string, AtlasTexture> _icons = new(StringComparer.Ordinal);
 
-    /// <summary>The mode <paramref name="shop"/> is in: a keep, an unlimited order, an order (also a finished one), or none.</summary>
-    public static int ModeOf(Workshop shop) =>
-        shop.IsKeeping ? ModeKeep : shop.IsUnlimited ? ModeUnlimited : shop.Ordered > 0 ? ModeMake : ModeStop;
-
-    /// <summary>The command that puts <paramref name="building"/> into <paramref name="mode"/> with the number <paramref name="amount"/>.</summary>
-    public static ISimCommand CommandFor(EntityId building, int mode, long amount)
+    /// <summary>
+    /// What the hold <paramref name="hold"/> of the product of <paramref name="recipe"/> means now: «Держать на складе 140» with «есть
+    /// 60, доделать 80» (days of food for the food limit), «Держать 0 — мастерская стоит», or «Без предела».
+    /// </summary>
+    public static (string Text, string Detail) HoldWords(Node owner, CoreSimulation sim, StockLimitView view, int hold, RecipeDef recipe)
     {
-        int count = (int)Math.Clamp(amount, 1, MaxAmount);
-        return mode switch
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(recipe);
+        string item = BuildingText.ItemName(owner, sim.Content, recipe.Output.Item);
+        if (hold < 0)
         {
-            ModeMake => new SetWorkshopOrderCommand(building, count),
-            ModeKeep => new SetWorkshopKeepCommand(building, count),
-            ModeUnlimited => new SetWorkshopOrderCommand(building, Workshop.Unlimited),
-            _ => new SetWorkshopOrderCommand(building, 0),
-        };
-    }
-
-    /// <summary>Sends the command of <paramref name="mode"/> with <paramref name="amount"/> for <paramref name="building"/>.</summary>
-    public static void Send(SimulationHost? host, EntityId building, int mode, long amount)
-    {
-        if (host is { IsRunning: true } && building != EntityId.None)
-        {
-            host.Send(CommandFor(building, mode, amount));
+            return (BuildingText.Format(owner, "ui.card.hold.none", item), owner.Tr("ui.card.hold.none.detail"));
         }
+
+        if (hold == 0)
+        {
+            return (BuildingText.Format(owner, "ui.card.hold.off", item), owner.Tr("ui.card.hold.off.detail"));
+        }
+
+        string text = BuildingText.Format(owner, view.Def.IsFoodDays ? "ui.card.hold.days" : "ui.card.hold.on", hold, item);
+        long missing = view.Target < 0 ? 0 : Math.Max(0, view.Target - view.Stored);
+        string detail = view.Def.IsFoodDays
+            ? BuildingText.Format(owner, "ui.card.hold.days.detail", Math.Max(0, FoodSupply.DaysLeft(sim)))
+            : BuildingText.Format(owner, "ui.card.hold.detail", view.Stored, missing);
+        return (text, detail);
     }
 
     /// <summary>The ticks of one cycle of <paramref name="recipe"/> at the speed of <paramref name="b"/>'s level.</summary>
@@ -105,7 +86,8 @@ public static class WorkshopUi
     /// <summary>
     /// The key suffix (<c>ui.inspector.work.idle.*</c>) of the one reason a building with work makes nothing now, or null when
     /// someone works there or the reason is not known for sure (an input that the storages hold in too small amounts is not
-    /// reported). A workshop that keeps its stock says <see cref="KeepReached"/>.
+    /// reported). A workshop whose product is at its «держать N» says <c>limit_reached</c> (not a problem: the filter «стоят»
+    /// leaves it out).
     /// </summary>
     public static string? IdleReason(CoreSimulation sim, EntityId entity, Building building, JobKind kind, int crew, RecipeDef? recipe, Workshop shop)
     {
@@ -124,23 +106,13 @@ public static class WorkshopUi
                 return null;
             }
 
-            if (!shop.IsUnlimited && !shop.IsKeeping && shop.Remaining == 0)
-            {
-                return "no_order";
-            }
-
-            if (shop.IsKeeping && WorkshopKeepState.CyclesWanted(sim, shop, recipe) == 0)
-            {
-                return KeepReached;
-            }
-
-            output = recipe.Output.Item;
-
-            // Wave 1b (CTRL-022): the product reached its "hold N".
-            if (content.TryGetId(output, out DefId product) && !StockLimits.IsWanted(sim, product))
+            // Wave 1b (CTRL-022), step 2 wave 2.3в: the product reached its "hold N" (the loads on their way counted).
+            if (JobBoard.CyclesWanted(sim, recipe) == 0)
             {
                 return "limit_reached";
             }
+
+            output = recipe.Output.Item;
         }
         else if (kind == JobKind.Mine)
         {
@@ -177,11 +149,8 @@ public static class WorkshopUi
         return recipe is not null && LacksInput(sim, building, recipe, shop) ? "no_inputs" : null;
     }
 
-    /// <summary>
-    /// The phrase of <see cref="IdleReason"/> (a workshop names the input it waits for, a keep its number and stock), or null for
-    /// no reason.
-    /// </summary>
-    public static string? IdleText(Node owner, CoreSimulation sim, EntityId entity, string? reason, Workshop shop, RecipeDef? recipe)
+    /// <summary>The phrase of <see cref="IdleReason"/> (a workshop names the input it waits for), or null for no reason.</summary>
+    public static string? IdleText(Node owner, CoreSimulation sim, EntityId entity, string? reason)
     {
         ArgumentNullException.ThrowIfNull(owner);
         if (reason is null)
@@ -193,11 +162,6 @@ public static class WorkshopUi
             && sim.Content.TryGet(waits.Item, out ItemDef missing))
         {
             return BuildingText.Format(owner, "ui.inspector.work.idle.no_input_item", owner.Tr(missing.EffectiveNameKey));
-        }
-
-        if (reason == KeepReached && recipe is not null && sim.Content.TryGetId(recipe.Output.Item, out DefId output))
-        {
-            return BuildingText.Format(owner, "ui.inspector.work.idle.keep_reached", shop.Keep, WorkshopKeepState.Stocked(sim, output));
         }
 
         return owner.Tr("ui.inspector.work.idle." + reason);
@@ -220,7 +184,7 @@ public static class WorkshopUi
                 continue;
             }
 
-            long stock = WorkshopKeepState.Stocked(sim, id) + shop.Buffer.Count(id);
+            long stock = InMainStorages(sim, id) + shop.Buffer.Count(id);
             StatusKind here = stock < input.Count ? StatusKind.Bad : stock < (long)input.Count * LowSets ? StatusKind.Warn : StatusKind.Good;
             if (item.Length == 0 || here > kind)
             {
@@ -235,6 +199,24 @@ public static class WorkshopUi
             StatusKind.Warn => (kind, BuildingText.Format(owner, "ui.production.raw.low", name, have)),
             _ => (kind, BuildingText.Format(owner, "ui.production.raw.ok", name, have)),
         };
+    }
+
+    // What the player's main storages hold of `item` for the workshops (the inputs come from there only).
+    private static long InMainStorages(CoreSimulation sim, DefId item)
+    {
+        GameWorld world = sim.World!;
+        long count = 0;
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (buildings[i].Settlement == Building.PlayerSettlement && StorageScope.Main.Covers(sim.Content, buildings[i]))
+            {
+                count += Storages.AvailableFrom(sim, owners[i], item);
+            }
+        }
+
+        return count;
     }
 
     // True when a resident has a job at `building` (it fetches, makes or carries something for it).

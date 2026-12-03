@@ -40,7 +40,7 @@ public sealed class ForestBalanceTests(ITestOutputHelper output)
             lumberjacks.Add(Residents.ResidentTestWorld.Spawn(sim, "lumberjack"));
             if (!plant)
             {
-                sim.Enqueue(new SetWorkPriorityCommand(lumberjacks[^1], "plant", 0));
+                Jobs.JobTestWorld.SetPriority(sim, lumberjacks[^1], JobKind.Plant, 0);
             }
         }
 
@@ -49,7 +49,7 @@ public sealed class ForestBalanceTests(ITestOutputHelper output)
         {
             foreach (JobKind kind in JobKinds.WorkTypes.Where(k => k is not (JobKind.Chop or JobKind.Plant or JobKind.Train)))
             {
-                sim.Enqueue(new SetWorkPriorityCommand(lumberjack, JobKinds.NameOf(kind), 0));
+                Jobs.JobTestWorld.SetPriority(sim, lumberjack, kind, 0);
             }
         }
 

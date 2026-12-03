@@ -96,72 +96,6 @@ internal static partial class JobRules
         }
     }
 
-    /// <summary>Executes <see cref="SetWorkPriorityCommand"/>: a priority of 0 also ends a running job of that type.</summary>
-    public static void OrderSetPriority(Simulation sim, EntityId entity, string jobType, int priority)
-    {
-        if (!TryGetResident(sim, SetWorkPriorityCommand.KindName, entity, out GameWorld? world))
-        {
-            return;
-        }
-
-        if (!JobKinds.TryParseWorkType(jobType, out JobKind kind) || priority < 0 || priority > WorkPriorities.Max)
-        {
-            Log(sim, LogLevel.Warning, $"{SetWorkPriorityCommand.KindName} ignored: '{jobType}' {priority} is not a job type with a priority 0..{WorkPriorities.Max}");
-            return;
-        }
-
-        ref Resident resident = ref world.Residents.Get(entity);
-        ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
-        if (priority > 0 && !WorkPriorities.Allows(profession, kind))
-        {
-            // 24.10.2026: a soldier trains and does nothing else; nobody else trains. 25.10.2026: a craftsman only crafts.
-            // 27.10.2026: only farmers work fields.
-            string why = WorkPriorities.IsSoldier(profession) ? "a soldier takes no work but train"
-                : WorkPriorities.IsCraftsman(profession) ? "a craftsman takes no work but craft"
-                : kind == JobKind.Farm ? "only farmers work fields"
-                : "only soldiers train";
-            Log(sim, LogLevel.Warning, $"{SetWorkPriorityCommand.KindName} ignored: {why}");
-            return;
-        }
-
-        resident = resident with { Priorities = resident.Priorities.With(kind, priority) };
-        ref ResidentJob job = ref world.Jobs.Get(entity);
-        if (priority == 0 && job.Kind == kind)
-        {
-            End(sim, world, entity, ref job, "its priority is now 0");
-        }
-
-        Log(sim, LogLevel.Info, $"{entity} priority of {JobKinds.NameOf(kind)}: {priority}");
-    }
-
-    /// <summary>
-    /// Executes <see cref="SetProfessionCommand"/>: an ordinary profession only; the priorities become the new
-    /// profession's defaults, a running job ends (the load stays with the resident) and an assignment to a building ends.
-    /// </summary>
-    public static void OrderSetProfession(Simulation sim, EntityId entity, string profession)
-    {
-        if (!TryGetResident(sim, SetProfessionCommand.KindName, entity, out GameWorld? world))
-        {
-            return;
-        }
-
-        string? refusal = ProfessionRefusal(sim, world, entity, profession);
-        if (refusal is not null || !sim.Content.TryGet(profession, out ProfessionDef def))
-        {
-            Log(sim, LogLevel.Warning, $"{SetProfessionCommand.KindName} ignored: {refusal}");
-            return;
-        }
-
-        DefId former = world.Residents.Get(entity).Profession;
-        ChangeProfession(sim, world, entity, def);
-        Unassign(sim, world, entity, "its profession was changed by hand");
-        StepOffTower(sim, world, entity);
-        sim.Content.TryGetId(def.Id, out DefId now);
-        Residents.Wants.FollowHand(sim, world, former, now);
-        ResidentRules.ReportChange(sim, world, entity, former, ProfessionChange.ByHand);
-        Log(sim, LogLevel.Info, $"{entity} is now a {profession}");
-    }
-
     // A new profession: its default priorities, a running job ends (the load stays with the resident; a delivery under way goes
     // on, wave 1b). The former profession and the training cycles belong to the old one (a garrison sets the former profession
     // again after this).
@@ -680,6 +614,17 @@ internal static partial class JobRules
         }
 
         ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
+
+        // Step 2 wave 2.3в (the automatic food priority that replaced the preset «Сначала еда»): while the settlement goes hungry
+        // (FoodSupply.IsHungry), a gathering trade's resident picks berries before its own work. Farmers farm, laborers forage in
+        // their hands work anyway, craftsmen and soldiers keep to theirs, a resident kept off all work (no priority) too; a resident
+        // pinned to a building went there above.
+        if (MayDoHandsWork(profession) && resident.Priorities.Bits != 0 && !WorkPriorities.IsFarmer(profession)
+            && !Residents.Wants.IsLaborer(sim.Content, resident.Profession) && FoodSupply.IsHungry(sim)
+            && TryStartGather(sim, world, entity, JobKind.Forage, at, ref job, ref checkedTiles))
+        {
+            return true;
+        }
 
         // Planting is owed work (P-70): only a resident that felled trees plants, and then before the rest of that tier,
         // so a lumberjack alternates felling and replanting instead of planting only when nothing is left to fell.
@@ -1319,19 +1264,6 @@ internal static partial class JobRules
 
     private static DefId ItemId(ContentCatalog content, string item) =>
         content.TryGetId(item, out DefId id) ? id : throw new InvalidOperationException($"Item '{item}' is not in the content.");
-
-    private static bool TryGetResident(Simulation sim, string kind, EntityId entity, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out GameWorld? world)
-    {
-        world = sim.World;
-        if (world is not null && world.Residents.TryGet(entity, out Resident resident) && resident.State != ResidentState.Leaving)
-        {
-            return true;
-        }
-
-        Log(sim, LogLevel.Warning, $"{kind} ignored: {entity} is not a resident of the settlement");
-        world = null;
-        return false;
-    }
 
     private static void Log(Simulation sim, LogLevel level, string message) =>
         sim.Log.Write(sim.Tick, level, LogCategory, "{message}", LogField.Of("message", message));

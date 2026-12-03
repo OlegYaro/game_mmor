@@ -369,31 +369,30 @@ internal abstract class StrategyBase : IStrategy
     }
 
     /// <summary>
-    /// A player who does not plan the trades (wave 1b): wants a third of the residents each as lumberjacks, farmers and
-    /// stonemasons (what the automatic pattern gave before), rounded up, and leaves the rest to the laborers.
+    /// Step 2 wave 2.3в: no "want N" any more; the lumberjacks, farmers and stonemasons come by themselves (the automatic wants).
+    /// A planning player who wants more farmers than they give pins free hands to the fields by their "+" (one per decision)
+    /// while the farmers are fewer than <paramref name="farmers"/>; the miners come from the mines' "+" (<see cref="KeepMine"/>).
+    /// True when a command went out.
     /// </summary>
-    protected static void KeepNaiveWants(BotContext bot)
+    protected static bool KeepFarmers(BotContext bot, int farmers)
     {
-        int third = (bot.Population + 2) / 3;
-        bot.SetWant("lumberjack", third);
-        bot.SetWant("farmer", third);
-        bot.SetWant("stonemason", third);
-    }
+        if (bot.CountProfession("farmer") >= farmers)
+        {
+            return false;
+        }
 
-    /// <summary>
-    /// The residents window's "want N" (wave 1b): farmers, stonemasons, miners and lumberjacks (by default one in six of the
-    /// residents, at least one) as targets; free laborers take a short trade by themselves, the rest of the residents stay
-    /// laborers (they build, unload, help on the fields while food is short). Craftsmen come from the workshops' "+".
-    /// </summary>
-    protected static bool KeepProfessions(BotContext bot, int farmers, int stonemasons, int miners, int craftsmen, int lumberjacks = -1)
-    {
-        _ = craftsmen;
-        int lumber = lumberjacks >= 0 ? lumberjacks : Math.Max(1, bot.Population / 6);
-        bool changed = bot.SetWant("farmer", farmers);
-        changed |= bot.SetWant("stonemason", stonemasons);
-        changed |= bot.SetWant("miner", miners);
-        changed |= bot.SetWant("lumberjack", lumber);
-        return changed;
+        foreach (string id in new[] { "field", "wheat_field" })
+        {
+            foreach (EntityId field in bot.Own(id))
+            {
+                if (bot.Staff(field, bot.WorkSlots(field), planned: false))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -462,16 +461,13 @@ internal abstract class StrategyBase : IStrategy
     /// A mine on the nearest vein, staffed with miners: the hero explores the vein first; outside the territory an outpost
     /// goes next to it first (village era). False while it is not there yet.
     /// </summary>
-    protected bool KeepMine(BotContext bot, int maxDistance = 220, bool staff = true, bool postSoldier = true, int beyond = 0)
+    protected bool KeepMine(BotContext bot, int maxDistance = 220, bool postSoldier = true, int beyond = 0)
     {
-        // The crew by the mine's "+": with miners made in the residents window first, "+" takes a miner (its profession does
-        // the work). An outpost's convoy hauls the ore home only with crews and a soldier in the outpost's garrison.
+        // The crew by the mine's "+" (step 2 wave 2.3в: the only way to miners, no residents window's want). An outpost's convoy
+        // hauls the ore home only with crews and a soldier in the outpost's garrison.
         foreach (EntityId mine in bot.Own("mine"))
         {
-            if (staff || bot.CountProfession("miner") > 0)
-            {
-                bot.Staff(mine, bot.WorkSlots(mine));
-            }
+            bot.Staff(mine, bot.WorkSlots(mine));
         }
 
         OutpostNeedsSoldier = false;

@@ -32,11 +32,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(MoveBuildingCommandDto), MoveBuildingCommand.KindName)]
 [JsonDerivedType(typeof(DemolishBuildingCommandDto), DemolishBuildingCommand.KindName)]
 [JsonDerivedType(typeof(SpawnResidentCommandDto), SpawnResidentCommand.KindName)]
-[JsonDerivedType(typeof(SetWorkPriorityCommandDto), SetWorkPriorityCommand.KindName)]
-[JsonDerivedType(typeof(SetProfessionCommandDto), SetProfessionCommand.KindName)]
 [JsonDerivedType(typeof(SetStorageFilterCommandDto), SetStorageFilterCommand.KindName)]
 [JsonDerivedType(typeof(DepositHeroItemsCommandDto), DepositHeroItemsCommand.KindName)]
-[JsonDerivedType(typeof(SetWorkshopOrderCommandDto), SetWorkshopOrderCommand.KindName)]
 [JsonDerivedType(typeof(AssignWorkerCommandDto), AssignWorkerCommand.KindName)]
 [JsonDerivedType(typeof(OpenPointOfInterestCommandDto), OpenPointOfInterestCommand.KindName)]
 [JsonDerivedType(typeof(CommandMoveCommandDto), CommandMoveCommand.KindName)]
@@ -68,7 +65,6 @@ namespace Core.Save;
 [JsonDerivedType(typeof(TravelCommandDto), TravelCommand.KindName)]
 [JsonDerivedType(typeof(TravelCancelCommandDto), TravelCancelCommand.KindName)]
 [JsonDerivedType(typeof(SetStockLimitCommandDto), SetStockLimitCommand.KindName)]
-[JsonDerivedType(typeof(SetWantCommandDto), SetWantCommand.KindName)]
 [JsonDerivedType(typeof(AssignResidentCommandDto), AssignResidentCommand.KindName)]
 [JsonDerivedType(typeof(ChooseTalentCommandDto), ChooseTalentCommand.KindName)]
 [JsonDerivedType(typeof(EquipGearCommandDto), EquipGearCommand.KindName)]
@@ -91,7 +87,6 @@ namespace Core.Save;
 [JsonDerivedType(typeof(CaptiveReleaseCommandDto), CaptiveReleaseCommand.KindName)]
 [JsonDerivedType(typeof(CaptiveRansomCommandDto), CaptiveRansomCommand.KindName)]
 [JsonDerivedType(typeof(OrderDeliverCommandDto), OrderDeliverCommand.KindName)]
-[JsonDerivedType(typeof(Core.Economy.SetWorkshopKeepCommandDto), SetWorkshopKeepCommand.KindName)]
 [JsonDerivedType(typeof(PrepareBattleCommandDto), PrepareBattleCommand.KindName)]
 [JsonDerivedType(typeof(BattleDelegateCommandDto), BattleDelegateCommand.KindName)]
 [JsonDerivedType(typeof(GatherSquadCommandDto), GatherSquadCommand.KindName)]
@@ -129,11 +124,8 @@ public abstract record CommandDto
             MoveBuildingCommand c => new MoveBuildingCommandDto(c.Building.Index, c.Building.Generation, c.X, c.Y, c.Rotation),
             DemolishBuildingCommand c => new DemolishBuildingCommandDto(c.Building.Index, c.Building.Generation),
             SpawnResidentCommand c => new SpawnResidentCommandDto(c.Profession),
-            SetWorkPriorityCommand c => new SetWorkPriorityCommandDto(c.Resident.Index, c.Resident.Generation, c.JobType, c.Priority),
-            SetProfessionCommand c => new SetProfessionCommandDto(c.Resident.Index, c.Resident.Generation, c.Profession),
             SetStorageFilterCommand c => new SetStorageFilterCommandDto(c.Storage.Index, c.Storage.Generation, c.Categories),
             DepositHeroItemsCommand c => new DepositHeroItemsCommandDto(c.Storage.Index, c.Storage.Generation),
-            SetWorkshopOrderCommand c => new SetWorkshopOrderCommandDto(c.Building.Index, c.Building.Generation, c.Count),
             AssignWorkerCommand c => new AssignWorkerCommandDto(c.Building.Index, c.Building.Generation, c.Delta),
             OpenPointOfInterestCommand c => new OpenPointOfInterestCommandDto(c.X, c.Y),
             CommandMoveCommand c => new CommandMoveCommandDto(Indices(c.Units), Generations(c.Units), c.X, c.Y),
@@ -165,7 +157,6 @@ public abstract record CommandDto
             TravelCommand c => new TravelCommandDto(c.X, c.Y, Indices(c.Companions), Generations(c.Companions)),
             TravelCancelCommand => new TravelCancelCommandDto(),
             SetStockLimitCommand c => new SetStockLimitCommandDto(c.Limit, c.Hold),
-            SetWantCommand c => new SetWantCommandDto(c.Profession, c.Count),
             AssignResidentCommand c => new AssignResidentCommandDto(c.Building.Index, c.Building.Generation, c.Resident.Index, c.Resident.Generation),
             ChooseTalentCommand c => new ChooseTalentCommandDto(c.Talent),
             EquipGearCommand c => new EquipGearCommandDto(c.Gear, c.Slot),
@@ -188,7 +179,6 @@ public abstract record CommandDto
             CaptiveReleaseCommand c => new CaptiveReleaseCommandDto(c.Captive),
             CaptiveRansomCommand c => new CaptiveRansomCommandDto(c.Captive),
             OrderDeliverCommand c => new OrderDeliverCommandDto(c.Faction),
-            SetWorkshopKeepCommand c => new Core.Economy.SetWorkshopKeepCommandDto(c.Building.Index, c.Building.Generation, c.Count),
             PrepareBattleCommand => new PrepareBattleCommandDto(),
             BattleDelegateCommand c => new BattleDelegateCommandDto(c.Theatre, c.Squad, c.On),
             GatherSquadCommand c => new GatherSquadCommandDto(c.Squad),
@@ -461,27 +451,6 @@ public sealed record SpawnResidentCommandDto(string Profession) : CommandDto
     public override ISimCommand ToCommand() => new SpawnResidentCommand(Profession);
 }
 
-/// <summary>DTO of <see cref="SetWorkPriorityCommand"/>.</summary>
-/// <param name="Index">Resident entity slot index.</param>
-/// <param name="Generation">Resident entity generation.</param>
-/// <param name="Job">Job type name.</param>
-/// <param name="Priority">Priority 0 to 4.</param>
-public sealed record SetWorkPriorityCommandDto(int Index, int Generation, string Job, int Priority) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new SetWorkPriorityCommand(new EntityId(Index, Generation), Job, Priority);
-}
-
-/// <summary>DTO of <see cref="SetProfessionCommand"/>.</summary>
-/// <param name="Index">Resident entity slot index.</param>
-/// <param name="Generation">Resident entity generation.</param>
-/// <param name="Profession">Profession id.</param>
-public sealed record SetProfessionCommandDto(int Index, int Generation, string Profession) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new SetProfessionCommand(new EntityId(Index, Generation), Profession);
-}
-
 /// <summary>DTO of <see cref="SetStorageFilterCommand"/>.</summary>
 /// <param name="Index">Storage entity slot index.</param>
 /// <param name="Generation">Storage entity generation.</param>
@@ -499,16 +468,6 @@ public sealed record DepositHeroItemsCommandDto(int Index, int Generation) : Com
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new DepositHeroItemsCommand(new EntityId(Index, Generation));
-}
-
-/// <summary>DTO of <see cref="SetWorkshopOrderCommand"/>.</summary>
-/// <param name="Index">Workshop entity slot index.</param>
-/// <param name="Generation">Workshop entity generation.</param>
-/// <param name="Count">Cycles to run; -1 for an unlimited order.</param>
-public sealed record SetWorkshopOrderCommandDto(int Index, int Generation, int Count) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new SetWorkshopOrderCommand(new EntityId(Index, Generation), Count);
 }
 
 /// <summary>DTO of <see cref="AssignWorkerCommand"/>.</summary>
@@ -577,20 +536,11 @@ public sealed record SetWorkshopRecipeCommandDto(int Index, int Generation, stri
 
 /// <summary>DTO of <see cref="SetStockLimitCommand"/> (since format v22, wave 1b; it replaced v13's <c>set_gather_enabled</c>).</summary>
 /// <param name="Limit">Stock limit id.</param>
-/// <param name="Hold">The hold: -1 no limit, 0 gather none.</param>
+/// <param name="Hold">The hold: -1 no limit, 0 make none.</param>
 public sealed record SetStockLimitCommandDto(string Limit, int Hold) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new SetStockLimitCommand(Limit, Hold);
-}
-
-/// <summary>DTO of <see cref="SetWantCommand"/> (since format v22, wave 1b).</summary>
-/// <param name="Profession">Profession id of the trade.</param>
-/// <param name="Count">The want.</param>
-public sealed record SetWantCommandDto(string Profession, int Count) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new SetWantCommand(Profession, Count);
 }
 
 /// <summary>DTO of <see cref="AssignResidentCommand"/> (since format v22, wave 1b).</summary>

@@ -263,17 +263,14 @@ public enum IdleCause : byte
     /// <summary>Every such building has all its work slots taken.</summary>
     WorkplacesFull = 2,
 
-    /// <summary>A workshop has room, but none it may run has an order.</summary>
-    NoOrder = 3,
-
     /// <summary>
     /// Wave 1b: the stock limit of what its trade brings in is reached ("resting: wood enough, 200 of 200"); the resident does
     /// hands work when there is some. <see cref="IdleReason.Limit"/> names the limit.
     /// </summary>
-    LimitReached = 4,
+    LimitReached = 3,
 
     /// <summary>Wave 1b: a laborer without hands work: nothing to build, nothing waits in a yard, the food is not short.</summary>
-    NoHandsWork = 5,
+    NoHandsWork = 4,
 }
 
 /// <summary>The cause and the work it is about.</summary>

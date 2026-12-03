@@ -80,8 +80,8 @@ public sealed partial class LadderTextTests
         ContentCatalog content = SimTestData.WithFile("balance/campaign.json", json => json.Replace("\"lossPermille\": 100", "\"lossPermille\": 0", StringComparison.Ordinal)
             .Replace("\"gatheringLossPermille\": 400", "\"gatheringLossPermille\": 0", StringComparison.Ordinal));
         ScoutingDef rules = content.Campaign.Scouting!;
-        Simulation sim = WithoutAutoWants(Simulation.CreateNewGame(content,
-            new NewGameOptions(FactionTestWorld.RealMap.Seed, FactionTestWorld.RealSize, Difficulty.Normal), null, FactionTestWorld.RealMap));
+        Simulation sim = Simulation.CreateNewGame(WithoutAutoWants(content),
+            new NewGameOptions(FactionTestWorld.RealMap.Seed, FactionTestWorld.RealSize, Difficulty.Normal), null, FactionTestWorld.RealMap);
         Build(sim, "campfire");
         EntityId storage = Build(sim, "storage");
         JobTestWorld.Fill(sim, storage, "berries", 100);

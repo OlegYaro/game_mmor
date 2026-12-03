@@ -57,12 +57,6 @@ public enum GoalConditionKind
     Workers = 11,
 
     /// <summary>
-    /// The "want N" of trade <see cref="GoalCondition.Id"/> in the residents window at least <see cref="GoalCondition.Count"/>
-    /// permille of the residents, at least one (wave 1b: without a want the newcomers stay laborers).
-    /// </summary>
-    Want = 12,
-
-    /// <summary>
     /// Work places — slots of the finished buildings whose work trade <see cref="GoalCondition.Id"/> does — for every resident
     /// of that trade (wave 1b: farmers without a field slot only pick berries, and the bushes run out).
     /// </summary>
@@ -82,9 +76,6 @@ public enum GoalConditionKind
 
     /// <summary>Wave 3 (К15): food for the coming (or this) winter's days without harvest in the storages.</summary>
     WinterFood = 17,
-
-    /// <summary>Wave 3: every finished workshop of type <see cref="GoalCondition.Id"/> has an order (a new one has none).</summary>
-    Ordered = 18,
 
     /// <summary>
     /// Wave 3 (AO14): a soldier stands guard, or no raid ended within <see cref="GoalCondition.Count"/> days (step 2, wave 2.3a:
@@ -133,8 +124,8 @@ public enum GoalConditionKind
 
 /// <summary>One condition of a goal.</summary>
 /// <param name="Kind">What it counts.</param>
-/// <param name="Count">How many it needs (permille for <see cref="GoalConditionKind.StorageBelow"/> and <see cref="GoalConditionKind.Want"/>, days for <see cref="GoalConditionKind.FoodDays"/>).</param>
-/// <param name="Id">The item, building, era, profession or engine unit id it names (only <see cref="GoalConditionKind.Item"/>, <see cref="GoalConditionKind.Building"/>, <see cref="GoalConditionKind.Era"/>, <see cref="GoalConditionKind.Workers"/>, <see cref="GoalConditionKind.Want"/>, <see cref="GoalConditionKind.Places"/>, <see cref="GoalConditionKind.Blueprint"/>).</param>
+/// <param name="Count">How many it needs (permille for <see cref="GoalConditionKind.StorageBelow"/>, days for <see cref="GoalConditionKind.FoodDays"/>).</param>
+/// <param name="Id">The item, building, era, profession or engine unit id it names (only <see cref="GoalConditionKind.Item"/>, <see cref="GoalConditionKind.Building"/>, <see cref="GoalConditionKind.Era"/>, <see cref="GoalConditionKind.Workers"/>, <see cref="GoalConditionKind.Places"/>, <see cref="GoalConditionKind.Blueprint"/>).</param>
 /// <param name="Level">
 /// For <see cref="GoalConditionKind.Building"/>: only buildings at this level or higher count (town hall II for a town); for
 /// <see cref="GoalConditionKind.CampTaken"/>: only camps of this level or higher (2: a war camp).
@@ -212,8 +203,8 @@ public sealed record GoalsFile(
                 $"goals: '{goal.Id}' has 'when' but is neither a reactive warning nor a plan of the middle line.");
             foreach (GoalCondition c in goal.Conditions.Concat(goal.When ?? []))
             {
-                bool named = c.Kind is GoalConditionKind.Item or GoalConditionKind.Building or GoalConditionKind.Era or GoalConditionKind.Workers or GoalConditionKind.Want or GoalConditionKind.Places
-                    or GoalConditionKind.BelowLimit or GoalConditionKind.Ordered or GoalConditionKind.Blueprint;
+                bool named = c.Kind is GoalConditionKind.Item or GoalConditionKind.Building or GoalConditionKind.Era or GoalConditionKind.Workers or GoalConditionKind.Places
+                    or GoalConditionKind.BelowLimit or GoalConditionKind.Blueprint;
                 AudioJson.Require(named == !string.IsNullOrEmpty(c.Id), $"goals: a '{c.Kind}' condition of '{goal.Id}' {(named ? "needs" : "takes no")} id.");
                 AudioJson.Require(c.Level == 1 || c.Kind is GoalConditionKind.Building or GoalConditionKind.CampTaken,
                     $"goals: only a building or a camp condition of '{goal.Id}' takes a level.");

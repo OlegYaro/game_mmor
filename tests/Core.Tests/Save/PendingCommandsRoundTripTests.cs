@@ -25,8 +25,8 @@ public sealed class PendingCommandsRoundTripTests
             new TravelCommand(5, 6, new UnitSelection([farmer, guard])), new TravelCancelCommand(),
             new CommandStationCommand(units, hero), new SetSquadCommand(2, units), new ClearSquadCommand(2),
             new SetGarrisonCommand(hero, 2, true), new RecruitSoldierCommand(hero, farmer, "guard"), new DevTestRaidCommand(3, "east", true), new DevTestRaidCommand(5, "n", true, string.Empty, 2),
-            new SetWorkPriorityCommand(farmer, "chop", 2), new SetProfessionCommand(farmer, "guard"), new SetStorageFilterCommand(hero, 3),
-            new SetWorkshopOrderCommand(hero, 4), new SetWorkshopRecipeCommand(hero, "plank"), new SetStockLimitCommand("wood", 0), new SetWantCommand("farmer", 3), new AssignResidentCommand(hero, farmer),
+            new SetStorageFilterCommand(hero, 3), new SetWorkshopRecipeCommand(hero, "plank"), new SetStockLimitCommand("wood", 0), new SetStockLimitCommand("lumber", -1),
+            new AssignResidentCommand(hero, farmer),
             new DepositHeroItemsCommand(hero), new AssignWorkerCommand(hero, -1),
         ];
         foreach (ISimCommand command in commands)

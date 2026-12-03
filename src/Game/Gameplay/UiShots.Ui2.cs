@@ -72,9 +72,7 @@ public partial class UiShots
 
             if (built.TryGetValue("field", out EntityId field))
             {
-                _host.Send(new SetWantCommand("farmer", 0));
-                _host.Send(new SetWantCommand("lumberjack", sim.World!.Residents.Count));
-                sim.Step(20);
+                PinLaborersAway(field);
                 _root.Selection.Select(field);
                 var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
                 await Frames(2);
@@ -90,9 +88,6 @@ public partial class UiShots
                 }
 
                 _root.Selection.Clear();
-                _host.Send(new SetWantCommand("lumberjack", 0));
-                _host.Send(new SetWantCommand("farmer", Core.Content.LaborBalanceDef.AutoWant));
-                sim.Step();
             }
 
             var storage = _root.GetNode<StorageWindow>("Ui/Root/StorageWindow");

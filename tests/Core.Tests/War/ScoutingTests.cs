@@ -227,8 +227,8 @@ public sealed class ScoutingTests
     // A game on the shared 512² map with a campfire, a storage, a finished scout lodge and the first orc camp of the table.
     private static (Simulation Sim, EntityId Lodge, SettlementRecord Camp) NewGame(ContentCatalog content)
     {
-        Simulation sim = WithoutAutoWants(Simulation.CreateNewGame(content,
-            new NewGameOptions(FactionTestWorld.RealMap.Seed, FactionTestWorld.RealSize, Difficulty.Normal), null, FactionTestWorld.RealMap));
+        Simulation sim = Simulation.CreateNewGame(WithoutAutoWants(content),
+            new NewGameOptions(FactionTestWorld.RealMap.Seed, FactionTestWorld.RealSize, Difficulty.Normal), null, FactionTestWorld.RealMap);
         Build(sim, "campfire");
         EntityId storage = Build(sim, "storage");
         JobTestWorld.Fill(sim, storage, "berries", 100);

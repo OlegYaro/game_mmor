@@ -9,9 +9,9 @@ namespace Game.Gameplay;
 
 /// <summary>
 /// Iteration 2 wave 5-A screenshots (<c>UI_SHOTS_SCENE=residents</c>, В9, 04_ui_design.md §B5): a village of 30 residents in several
-/// trades, some without a house, the window «Жители» on «Люди», «Ремёсла», «Тонкая настройка» and the filter «Без дома», then the
-/// picker «Кого поставить?» at a field with no free laborer and its question about changing a trade. It prints whether the window's
-/// body needs its scroll bar on the tab «Люди» and «Ремёсла» (the goal: no scrolling at 1280×720). Not a test: a person looks at the pictures.
+/// trades and no laborer, some without a house, the window «Жители» and its filter «Без дома», then the picker «Кого поставить?» at a
+/// field (no free laborer: it pins a resident of another trade) and its question about changing a trade. It prints whether the
+/// window's body needs its scroll bar (the goal: no scrolling at 1280×720). Not a test: a person looks at the pictures.
 /// </summary>
 public partial class UiShots
 {
@@ -28,12 +28,10 @@ public partial class UiShots
             string[] trades = ["farmer", "lumberjack", "stonemason", "miner", "craftsman", "farmer", "lumberjack"];
             for (int i = 0; sim.World!.Residents.Count < ResidentsGoal; i++)
             {
-                _host.Send(new SpawnResidentCommand(i % 3 == 0 ? string.Empty : trades[i % trades.Length]));
+                _host.Send(new SpawnResidentCommand(trades[i % trades.Length]));
                 sim.Step();
             }
 
-            _host.Send(new SetWantCommand("lumberjack", 4));
-            _host.Send(new SetWantCommand("stonemason", 1));
             sim.Step(60);
 
             var window = _root.GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
@@ -41,12 +39,6 @@ public partial class UiShots
             await Shot("w5a_01_residents_people");
             ReportScroll(window, "people");
 
-            window.PressPreset(WorkPreset.Food);
-            sim.Step();
-            window.Refresh();
-            await Shot("w5a_02_residents_preset_food");
-            window.PressPreset(WorkPreset.Food);
-            sim.Step();
             window.ShowFilter(ResidentsWindow.FilterHomeless);
             await Shot("w5a_04_residents_homeless");
             window.ShowFilter(ResidentsWindow.FilterAll);
@@ -54,9 +46,7 @@ public partial class UiShots
 
             if (built.TryGetValue("field", out EntityId field))
             {
-                _host.Send(new SetWantCommand("farmer", 0));
-                _host.Send(new SetWantCommand("lumberjack", sim.World!.Residents.Count));
-                sim.Step(20);
+                PinLaborersAway(field);
                 _root.Selection.Select(field);
                 var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
                 await Frames(2);

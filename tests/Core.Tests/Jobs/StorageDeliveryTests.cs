@@ -107,7 +107,7 @@ public sealed class StorageDeliveryTests(ITestOutputHelper output)
     public void EveryKindOfWorkInAnEarlySettlementHandsItsLoadIn()
     {
         // The vein map: a campfire, the storage, a field, a mine on the ore vein and a sawmill with wood in the storage
-        // and an unlimited order.
+        // and boards held without a limit.
         (Simulation sim, EntityId storage) = MineJobTests.NewVeinSettlement();
         Build(sim, "field");
         (int mx, int my) = MineJobTests.MineSpot(sim);
@@ -115,7 +115,7 @@ public sealed class StorageDeliveryTests(ITestOutputHelper output)
         StepUntilActive(sim, mine);
         EntityId sawmill = Build(sim, "sawmill");
         Fill(sim, storage, "wood", 60);
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
+        sim.Enqueue(new SetStockLimitCommand("lumber", -1));
         sim.Step();
 
         // Two lumberjacks, a stonemason, three farmers and three builders; the sawmill takes the third builder by itself (step 1,

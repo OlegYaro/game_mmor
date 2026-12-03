@@ -278,8 +278,8 @@ public sealed class OrderTests
     public void ALairOrderIsDoneWhenItsLairIsTakenAndFallsBackToGoods()
     {
         ContentCatalog content = _dailyLairs.Value;
-        Simulation sim = BuildingTestWorld.WithoutAutoWants(Simulation.CreateNewGame(content,
-            new NewGameOptions(FactionTestWorld.RealMap.Seed, FactionTestWorld.RealSize, Difficulty.Normal), null, FactionTestWorld.RealMap));
+        Simulation sim = Simulation.CreateNewGame(BuildingTestWorld.WithoutAutoWants(content),
+            new NewGameOptions(FactionTestWorld.RealMap.Seed, FactionTestWorld.RealSize, Difficulty.Normal), null, FactionTestWorld.RealMap);
         BuildingTestWorld.Build(sim, "campfire");
         GameWorld world = sim.World!;
         EndGrace(sim);

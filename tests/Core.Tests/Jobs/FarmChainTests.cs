@@ -23,7 +23,7 @@ public sealed class FarmChainTests
         EntityId resident = Spawn(sim, profession);
         foreach (JobKind kind in JobKinds.WorkTypes)
         {
-            sim.Enqueue(new SetWorkPriorityCommand(resident, JobKinds.NameOf(kind), kind == only ? 1 : 0));
+            SetPriority(sim, resident, kind, kind == only ? 1 : 0);
         }
 
         sim.Step();
@@ -50,8 +50,8 @@ public sealed class FarmChainTests
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId field = Build(sim, "wheat_field");
-        EntityId mill = Build(sim, "mill");
-        EntityId bakery = Build(sim, "bakery");
+        Build(sim, "mill");
+        Build(sim, "bakery");
         WorkDef work = Construction.LevelOf(sim.Content, sim.World!.Buildings.Get(field)).Work!;
         Assert.Equal(new WorkDef("farm", 2, 900, "wheat", 4), work);
         long[] drift = Drift(sim);
@@ -61,15 +61,18 @@ public sealed class FarmChainTests
         Assert.Equal((field, Item(sim, "wheat")), (JobOf(sim, farmer).Building, JobOf(sim, farmer).CarryItem));
         StepUntil(sim, () => Stored(sim, storage, "wheat") == sim.Content.Economy.CarryCapacity / work.Yield!.Value * work.Yield.Value, 40_000); // a full load of whole cycles
 
+        // Step 2 wave 2.3в: no orders; the mill keeps the hold of flour (2 here) and the bakery bakes while the food is short of its
+        // hold, the miller running both.
         EntityId miller = SpawnOnly(sim, "craftsman", JobKind.Craft);
-        sim.Enqueue(new SetWorkshopOrderCommand(mill, 2));
-        sim.Enqueue(new SetWorkshopOrderCommand(bakery, 1));
+        sim.Enqueue(new SetStockLimitCommand("flour", 2));
         sim.Step();
-        StepUntil(sim, () => Stored(sim, storage, "bread") == 2, 40_000);
-        Assert.Equal(2L, sim.World.Ledger.Get(LedgerFlow.Produced, Item(sim, "flour")));
-        Assert.Equal(4L, sim.World.Ledger.Get(LedgerFlow.Consumed, Item(sim, "wheat")));
-        Assert.Equal(1L, sim.World.Ledger.Get(LedgerFlow.Consumed, Item(sim, "flour")));
-        StepUntil(sim, () => Stored(sim, storage, "flour") == 1);
+        StepUntil(sim, () => Stored(sim, storage, "bread") >= 2, 40_000);
+        EconomyLedger ledger = sim.World.Ledger;
+        long flour = ledger.Get(LedgerFlow.Produced, Item(sim, "flour"));
+        Assert.True(flour >= 1, $"flour {flour}");
+        Assert.Equal(2 * flour, ledger.Get(LedgerFlow.Consumed, Item(sim, "wheat")));
+        Assert.Equal(ledger.Get(LedgerFlow.Produced, Item(sim, "bread")), 2 * ledger.Get(LedgerFlow.Consumed, Item(sim, "flour")));
+        Assert.InRange(Stored(sim, storage, "flour"), 0, 2 + sim.Content.Economy.CarryCapacity); // never far above its hold
         Assert.Equal(JobKind.Craft, JobKinds.WorkTypes.Single(k => sim.World.Residents.Get(miller).Priorities.Get(k) == 1));
         Assert.Equal(drift, Drift(sim));
     }

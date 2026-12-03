@@ -1,14 +1,11 @@
 {
   "formatVersion": 1,
   "seed": 3801089,
-  "contentHash": "2147a4e086e99f95",
+  "contentHash": "8d0cdb34c95faa11",
   "endTick": 20361,
   "mapSize": 64,
   "difficulty": "normal",
   "commands": [
-    {"tick":1,"command":{"kind":"set_want","profession":"lumberjack","count":1}},
-    {"tick":1,"command":{"kind":"set_want","profession":"farmer","count":1}},
-    {"tick":1,"command":{"kind":"set_want","profession":"stonemason","count":1}},
     {"tick":1,"command":{"kind":"give_item","item":"wood","count":100}},
     {"tick":2,"command":{"kind":"give_item","item":"berries","count":40}},
     {"tick":3,"command":{"kind":"place_building","building":"campfire","x":30,"y":30,"rotation":0}},

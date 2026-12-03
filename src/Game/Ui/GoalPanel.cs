@@ -562,7 +562,7 @@ public partial class GoalPanel : PanelContainer
             {
                 GoalConditionKind.Building => Tr(BuildingText.NameKey(c.Condition.Id!)) + (c.Condition.Level > 1 ? " " + Roman(c.Condition.Level) : string.Empty),
                 GoalConditionKind.Item => BuildingText.ItemName(this, content, c.Condition.Id!),
-                GoalConditionKind.Want or GoalConditionKind.Places => Tr("profession." + c.Condition.Id + ".plural"),
+                GoalConditionKind.Places => Tr("profession." + c.Condition.Id + ".plural"),
                 GoalConditionKind.Workers => BuildingText.Format(this, "ui.goals.count.workers_of", Tr(BuildingText.NameKey(c.Condition.Id!))),
                 _ => Tr("ui.goals.count." + c.Condition.Kind.ToString().ToLowerInvariant()),
             };

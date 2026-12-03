@@ -34,7 +34,6 @@ public sealed class SaveCrewTests
         sim.Enqueue(new AssignWorkerCommand(field, 1));
         sim.Enqueue(new AssignWorkerCommand(field, 1));
         sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
         sim.Step();
         Assert.Equal(3, sim.World!.Crews.Values.ToArray().Sum(c => c.Workers.Count));
         StepUntil(sim, () => residents.Any(r => JobOf(sim, r) is { Kind: JobKind.Craft, Phase: JobPhase.Working })
@@ -82,7 +81,7 @@ public sealed class SaveCrewTests
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "FR-NPC-06")]
-    public void TheBodyHoldsTheCrewsInAssignmentOrderAndTheUnlimitedOrder()
+    public void TheBodyHoldsTheCrewsInAssignmentOrderAndTheWorkshopWithoutAnOrder()
     {
         JsonObject body = Body(_assigned.Value);
         JsonObject components = body["components"]!.AsObject();
@@ -92,7 +91,7 @@ public sealed class SaveCrewTests
         Assert.Equal(["index", "generation", "workerIndices", "workerGenerations"], crews[0]!.AsObject().Select(p => p.Key));
         Assert.Equal([2, 1], crews.Select(c => c!["workerIndices"]!.AsArray().Count).OrderDescending());
         JsonObject workshop = components["workshop"]!.AsArray().Single()!.AsObject();
-        Assert.Equal((-1, -1), ((int)workshop["ordered"]!, (int)workshop["remaining"]!));
+        Assert.Equal(["index", "generation", "recipe", "buffer"], workshop.Select(p => p.Key)); // v101: no order of its own
     }
 
     [Theory]
@@ -109,9 +108,8 @@ public sealed class SaveCrewTests
     [InlineData("member whose profession cannot do the work", "rew")]
     [InlineData("member with priority 0 for the work", "rew")]
     [InlineData("worker arrays of different lengths", "rew")]
-    [InlineData("unlimited order with cycles left", "Workshop of")]
-    [InlineData("cycles left of an unlimited order without one", "Workshop of")]
-    public void InconsistentCrewsAndOrdersAreRejected(string damage, string reason)
+    [InlineData("workshop on a building without craft work", "Workshop of")]
+    public void InconsistentCrewsAndWorkshopsAreRejected(string damage, string reason)
     {
         SaveLoadResult result = SaveGame.Read(Damage(damage), Quiet);
 
@@ -182,8 +180,10 @@ public sealed class SaveCrewTests
                 priorities.Remove(priorities.Single(p => (string?)p!["job"] == "craft"));
                 break;
             case "worker arrays of different lengths": fieldCrew["workerGenerations"]!.AsArray().RemoveAt(1); break;
-            case "unlimited order with cycles left": workshop["remaining"] = 3; break;
-            case "cycles left of an unlimited order without one": workshop["ordered"] = 5; break;
+            case "workshop on a building without craft work":
+                workshop["index"] = storage["index"]!.DeepClone();
+                workshop["generation"] = storage["generation"]!.DeepClone();
+                break;
             default: throw new ArgumentOutOfRangeException(nameof(damage));
         }
     });

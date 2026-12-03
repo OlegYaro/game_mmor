@@ -9,16 +9,17 @@ namespace Core.Jobs;
 
 /// <summary>
 /// The workshop job (<see cref="JobKind.Craft"/>, M3b, FR-ECO-02, ADR 0009): a worker holds a work slot of a workshop
-/// that has an order (<see cref="Workshop.Remaining"/> cycles, or an unlimited one, or a «держать N» whose stock is short:
-/// <see cref="WorkshopKeepState.CyclesWanted"/>, iteration 2) and either runs the recipe or fetches an input for it.
+/// whose product is short of its stock limit "hold N" (<see cref="WorkshopRules.CyclesWanted"/>, step 2 wave 2.3в) and either
+/// runs the recipe or fetches an input for it.
 /// </summary>
 /// <remarks>
-/// <para>Choice: among the workshops with a free slot, an order and something to do, the one with the lowest
+/// <para>Choice: among the workshops with a free slot, cycles wanted and something to do, the one with the lowest
 /// <see cref="JobBoard.Weight"/> (walk to it plus one cycle at the recipe skill's speed), ties to the lower entity
 /// index. A storage must take the output. A cycle comes first: a worker goes to run one when the buffer holds a free
-/// input set (one per worker already running a cycle, plus one) and the order has a cycle nobody runs yet. Otherwise it
+/// input set (one per worker already running a cycle, plus one) and a cycle is wanted that nobody runs yet. Otherwise it
 /// fetches the first input of which the buffer and the inputs on their way hold fewer than
-/// min(<see cref="WorkshopRules.BufferSets"/>, remaining) sets: it reserves that much stock (at most the free stock and
+/// min(<see cref="WorkshopRules.BufferSets"/>, cycles wanted) sets (the cycles wanted less the input sets the other workshops
+/// of the good hold, since one hold serves them all): it reserves that much stock (at most the free stock and
 /// <see cref="EconomyBalanceDef.CarryCapacity"/>) in the storage nearest to the workshop that has it
 /// (<see cref="ReservationLayer.Stock"/>) and walks there (<see cref="JobPhase.ToSource"/>).</para>
 /// <para>Fetching: at the storage the worker takes what is still there of the reserved amount (the stock reservation is
@@ -26,10 +27,10 @@ namespace Core.Jobs;
 /// into the buffer; then it runs a cycle at once if it may, otherwise the job ends and it looks again.</para>
 /// <para>Cycle: <see cref="RecipeDef.CycleTicks"/> at the worker's speed for the recipe's skill. The inputs stay in the
 /// buffer while it runs (a cancelled cycle loses nothing); at the end one input set is consumed
-/// (<see cref="LedgerFlow.Consumed"/>), the order counts down and the output goes into the worker's own load
-/// (<see cref="LedgerFlow.Produced"/>). The worker runs the next cycle while it may and one more output fits, then leaves
-/// the slot and delivers its load like a farmer (<see cref="JobKind.Deliver"/>).</para>
-/// <para>Nothing waits forever: no order, no input in any storage, no storage that takes the output, no free slot: no
+/// (<see cref="LedgerFlow.Consumed"/>) and the output goes into the worker's own load (<see cref="LedgerFlow.Produced"/>).
+/// The worker runs the next cycle while it may and one more output fits, then leaves the slot and delivers its load like a
+/// farmer (<see cref="JobKind.Deliver"/>).</para>
+/// <para>Nothing waits forever: the product at its hold, no input in any storage, no storage that takes the output, no free slot: no
 /// craft job is given (not even a fetch). A workshop that stops working (demolished, upgraded, moved) and a source
 /// storage that is no longer available end the job in the tick it happens; the worker keeps its load and delivers it.
 /// Leaving, a priority of 0 and a profession change end it the same way.</para>
@@ -72,7 +73,7 @@ internal static partial class JobRules
             }
 
             ReservationTarget slot = ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, shops[i]);
-            if (WorkshopRules.CyclesLeft(shop) == 0 || !HasOpenSlot(world, shops[i], entity, work.Slots) || world.Reservations.IsBanned(entity, slot, sim.Tick)
+            if (WorkshopRules.CyclesWanted(sim, recipe) == 0 || !HasOpenSlot(world, shops[i], entity, work.Slots) || world.Reservations.IsBanned(entity, slot, sim.Tick)
                 || !MayCraft(sim, resident, recipe))
             {
                 continue;
@@ -123,7 +124,7 @@ internal static partial class JobRules
         RecipeDef recipe, Spot at)
     {
         // Like gathering and farming: nothing is made (or fetched for) that no storage could take, nor what reached its stock
-        // limit (wave 1b, CTRL-022: "hold 100 lumber" pauses an unlimited order).
+        // limit (wave 1b, CTRL-022; step 2 wave 2.3в: the limit is the workshop's only order).
         DefId product = WorkshopRules.OutputOf(sim.Content, recipe);
         if (!StockLimits.IsWanted(sim, product) || Storages.FindNearest(sim, at.X, at.Y, product, entity, StorageScope.Main, out _) == EntityId.None)
         {
@@ -136,7 +137,7 @@ internal static partial class JobRules
         }
 
         int[] incoming = Incoming(sim, world, workshop, recipe);
-        int sets = Math.Min(WorkshopRules.BufferSets, WorkshopKeepState.CyclesWanted(sim, shop, recipe));
+        int sets = Math.Min(WorkshopRules.BufferSets, CyclesLeftTo(sim, world, workshop, recipe));
         if (!WorkshopRules.TryFindMissingInput(sim.Content, recipe, shop.Buffer, sets, incoming, out DefId item, out int missing))
         {
             return null;
@@ -208,8 +209,8 @@ internal static partial class JobRules
         }
     }
 
-    // A cycle is done: one input set is consumed, the order counts down, the output goes into the load; the next cycle
-    // runs while it may and one more output fits, else the worker delivers the load.
+    // A cycle is done: one input set is consumed, the output goes into the load; the next cycle runs while it may and one
+    // more output fits, else the worker delivers the load.
     private static void FinishCycle(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
     {
         RecipeDef recipe = RecipeAt(sim, world, job.Building);
@@ -228,15 +229,40 @@ internal static partial class JobRules
         LeaveToDeliver(sim, world, entity, ref job, "no storage has room for the product, or it reached its stock limit");
     }
 
-    // True when `entity` may start a cycle at `workshop` now: the order (or the «держать N»: the stock short of it, the loads
-    // already made counted) has a cycle the other running workers do not cover, the buffer holds one input set more than they
-    // work on, and one output fits into an empty load.
+    // True when `entity` may start a cycle at `workshop` now: the product's hold (the stock short of it, the loads already made
+    // counted) wants a cycle that the other workshops of the good and the other running workers here do not cover, the buffer
+    // holds one input set more than they work on, and one output fits into an empty load.
     private static bool CanRunCycle(Simulation sim, GameWorld world, EntityId entity, EntityId workshop, RecipeDef recipe)
     {
         Workshop shop = world.Workshops.Get(workshop);
         int others = CountWorking(world, workshop, entity);
-        return WorkshopKeepState.CyclesWanted(sim, shop, recipe) > others && recipe.Output.Count <= sim.Content.Economy.CarryCapacity
+        return CyclesLeftTo(sim, world, workshop, recipe) > others && recipe.Output.Count <= sim.Content.Economy.CarryCapacity
             && WorkshopRules.HasInputSets(sim.Content, recipe, shop.Buffer, others + 1);
+    }
+
+    // The cycles of the product's hold that `workshop` may plan (step 2 wave 2.3в: one hold serves every workshop of a good): the
+    // cycles wanted less those the other workshops of the good hold in hand, the whole input sets in their buffers and on their
+    // way to them. Without them two sawmills under a hold of one board would both make one.
+    private static int CyclesLeftTo(Simulation sim, GameWorld world, EntityId workshop, RecipeDef recipe)
+    {
+        int wanted = WorkshopRules.CyclesWanted(sim, recipe);
+        if (wanted is 0 or int.MaxValue)
+        {
+            return wanted;
+        }
+
+        DefId output = WorkshopRules.OutputOf(sim.Content, recipe);
+        ReadOnlySpan<EntityId> shops = world.Workshops.Entities;
+        Span<Workshop> values = world.Workshops.Values;
+        for (int i = 0; i < shops.Length && wanted > 0; i++)
+        {
+            if (shops[i] != workshop && sim.Content.Get(values[i].Recipe) is RecipeDef other && WorkshopRules.OutputOf(sim.Content, other) == output)
+            {
+                wanted -= WorkshopRules.SetsInHand(sim.Content, other, values[i].Buffer, Incoming(sim, world, shops[i], other));
+            }
+        }
+
+        return Math.Max(0, wanted);
     }
 
     // Residents running a cycle at `workshop`, `except` not counted.

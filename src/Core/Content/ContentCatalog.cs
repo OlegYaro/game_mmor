@@ -119,7 +119,7 @@ public sealed class ContentCatalog
     /// <summary>Travel across the world map (data/balance/travel.json, M5 slice C5).</summary>
     public TravelBalanceDef Travel { get; }
 
-    /// <summary>The laborers' pool, the "want N" per trade and the stock limits (data/balance/labor.json, wave 1b).</summary>
+    /// <summary>The laborers' pool, the trades' automatic want and the stock limits "hold N" (data/balance/labor.json, wave 1b).</summary>
     public LaborBalanceDef Labor { get; }
 
     /// <summary>The player's campaign (data/balance/campaign.json, frame K-2 of wave 2; switched off until wave 5b-2).</summary>
@@ -985,6 +985,18 @@ public sealed class ContentCatalog
             for (int k = 0; k < labor.StockLimits[i].Items.Count; k++)
             {
                 CheckTarget<ItemDef>(file, $"{root}.stockLimits[{i}].items[{k}]", labor.Id, labor.StockLimits[i].Items[k], "item", byId, errors);
+            }
+        }
+
+        // Step 2 wave 2.3в (CUT-01): a workshop has no order of its own, the hold of its product is its order; so every product has one
+        // (a product that is no item is the recipe's own reference error).
+        var held = new HashSet<string>(labor.StockLimits.SelectMany(l => l.Items), StringComparer.Ordinal);
+        foreach (RecipeDef recipe in byId.Values.OfType<RecipeDef>().Where(r => r.Outputs.Count > 0).OrderBy(r => r.Id, StringComparer.Ordinal))
+        {
+            if (!held.Contains(recipe.Output.Item) && byId.TryGetValue(recipe.Output.Item, out IContentDef? product) && product is ItemDef)
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{root}.stockLimits",
+                    $"The product '{recipe.Output.Item}' of recipe '{recipe.Id}' is in no stock limit: a workshop makes only what a hold counts."));
             }
         }
     }

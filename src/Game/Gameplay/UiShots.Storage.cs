@@ -36,14 +36,10 @@ public partial class UiShots
             }
 
             // Workers so that the buckets have something in them: wood and berries gathered, boards sawn.
+            // The sawmill works by itself up to the hold of boards.
             foreach (string profession in new[] { "lumberjack", "lumberjack", "lumberjack", "farmer", "farmer", "craftsman" })
             {
                 _host.Send(new SpawnResidentCommand(profession));
-            }
-
-            if (built.TryGetValue("sawmill", out EntityId sawmill))
-            {
-                _host.Send(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
             }
 
             sim.Step(StorageDays * sim.Calendar.TicksPerDay);

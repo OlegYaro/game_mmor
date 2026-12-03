@@ -162,12 +162,6 @@ public sealed record GarrisonDef(
 /// <c>craft</c> only (required there): the work speed at this level in percent of the worker's own (100: a cycle takes the
 /// recipe's ticks at the worker's skill speed, 150: one and a half times as fast; <see cref="Economy.WorkshopRules.SpeedPermille"/>).
 /// </param>
-/// <param name="KeepDefault">
-/// <c>craft</c> only, read at level 1 (iteration 2, В5, ONB-010): the «держать N» a new workshop starts with
-/// (<see cref="Economy.Workshop.Keep"/>); omitted, it starts with the settlement's hold of its product
-/// (<see cref="Economy.WorkshopKeepState.StartingKeep"/>, step 1 of the concept rework: one hold per good), or without an order when
-/// no item limit counts its product.
-/// </param>
 public sealed record WorkDef(
     [property: RegularExpression(JobTypes.Pattern)] string Job,
     [property: Range(1, 100)] int Slots,
@@ -182,10 +176,7 @@ public sealed record WorkDef(
     int? Yield = null,
     [property: Range(1, 1000)]
     [property: Description("Craft only (required there): work speed at this level in percent of the worker's own (100 normal, 150 one and a half times as fast); an upgrade never lowers it. Provisional.")]
-    int? CraftSpeedPercent = null,
-    [property: Range(1, 100000)]
-    [property: Description("Craft only, read at level 1 (iteration 2, В5): the «keep N» of a new workshop — it makes its product while the main storages hold fewer than N. Omitted: the settlement's stock limit hold of its product (labor.json, one hold per good), or no order when no item limit counts it. Provisional.")]
-    int? KeepDefault = null) : IContentSection
+    int? CraftSpeedPercent = null) : IContentSection
 {
     /// <summary>True for the workshop job: the recipe, not this section, gives the cycle, the inputs and the output.</summary>
     [JsonIgnore]
@@ -209,11 +200,6 @@ public sealed record WorkDef(
         else if (CraftSpeedPercent is not null && !IsCraft)
         {
             yield return ("craftSpeedPercent", $"Work of job '{Job}' has no craft speed (only craft work has); remove craftSpeedPercent.");
-        }
-
-        if (KeepDefault is not null && !IsCraft)
-        {
-            yield return ("keepDefault", $"Work of job '{Job}' keeps no stock (only craft work does); remove keepDefault.");
         }
 
         foreach ((string name, bool given, bool wanted, string source) in new[]

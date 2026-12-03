@@ -5,20 +5,23 @@ using System.Text.Json.Serialization;
 namespace Core.Content;
 
 /// <summary>
-/// The pool of laborers, the player's "want N" per trade and the stock limits "hold N" (wave 1b, 02.11.2026, ADR 0021;
-/// plan <c>docs/audit/03_plan.md</c> §2.B, К12), <c>data/balance/labor.json</c>. A newcomer joins the pool unless a trade
-/// the player wants is short; a trade whose stock reached its limit stops gathering, and its people do hands work
-/// (construction, unloading the storages' yards, planting, helping on a field while food is short) instead of digging
-/// another resource. All numbers are provisional.
+/// The pool of laborers, the automatic want of the gathering trades and the one production knob, the stock limit "hold N" of
+/// every good (wave 1b, 02.11.2026, ADR 0021; step 2 wave 2.3в, CUT-01: the player's "want N", the workshop's order and keep
+/// and the work presets are gone), <c>data/balance/labor.json</c>. A newcomer joins the pool unless a trade is short of its
+/// automatic want; a trade whose stock reached its limit stops gathering, a workshop whose product reached it stops making it,
+/// and their people do hands work (construction, unloading the storages' yards, planting, helping on a field while food is
+/// short) instead. All numbers are provisional.
 /// </summary>
 /// <param name="Id">Definition id.</param>
 /// <param name="LaborerProfession">
 /// The profession of the pool (an ordinary profession without job types of its own; <c>builder</c>, shown as "laborer"):
-/// newcomers, residents taken off a building with "−", and the surplus of a trade when the player lowers its want.
+/// newcomers and residents taken off a building with "−".
 /// </param>
-/// <param name="Wants">The trades the player sets "want N" for, in the order that breaks ties between equal shortages.</param>
-/// <param name="MaxWant">Largest "want N" the player may set for one trade.</param>
-/// <param name="StockLimits">The stock limits, in the order the storage window lists them; every item at most once.</param>
+/// <param name="Wants">The trades that take laborers by themselves, in the order that breaks ties between equal shortages.</param>
+/// <param name="StockLimits">
+/// The stock limits "hold N", in the order the storage window lists them; every item at most once, and every workshop product
+/// in one (the content check).
+/// </param>
 /// <param name="BuildHelpersPerSite">Laborers that may help at one construction site at once.</param>
 /// <param name="BuildActionTicks">Work ticks (at base speed) of one helper's action at a site.</param>
 /// <param name="BuildHelpPermille">Construction ticks one finished action takes off the site, in thousandths of <paramref name="BuildActionTicks"/>.</param>
@@ -30,9 +33,8 @@ namespace Core.Content;
 public sealed record LaborBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression(ContentId.Pattern)] [property: Description("Profession of the laborers' pool: an ordinary profession without job types of its own.")] string LaborerProfession,
-    [property: Description("Trades the player sets 'want N' for, in tie order; every profession at most once.")] IReadOnlyList<WantDef> Wants,
-    [property: Range(1, 1000)] [property: Description("Largest 'want N' of one trade.")] int MaxWant,
-    [property: Description("Stock limits 'hold N', in the storage window's order; every item in at most one limit.")] IReadOnlyList<StockLimitDef> StockLimits,
+    [property: Description("Trades that take laborers by themselves (automatic want), in tie order; every profession at most once.")] IReadOnlyList<WantDef> Wants,
+    [property: Description("Stock limits 'hold N', in the storage window's order; every item in at most one limit, every workshop product in one.")] IReadOnlyList<StockLimitDef> StockLimits,
     [property: Range(1, 16)] [property: Description("Laborers that may help at one construction site at once (provisional).")] int BuildHelpersPerSite,
     [property: Range(1, 100000)] [property: Description("Work ticks at base speed of one helper's action at a construction site (provisional).")] int BuildActionTicks,
     [property: Range(1, 100000)] [property: Description("Construction ticks one finished helper's action takes off the site, in thousandths of buildActionTicks (provisional).")] int BuildHelpPermille,
@@ -40,9 +42,6 @@ public sealed record LaborBalanceDef(
 {
     /// <summary>A stock limit that never stops anybody ("no limit").</summary>
     public const int Unlimited = -1;
-
-    /// <summary>A want that follows the trade's <see cref="WantDef.PerResidents"/> rule instead of a number.</summary>
-    public const int AutoWant = -1;
 
     /// <summary>Checks the cross-field rules that attributes cannot express (references are checked by the catalog).</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
@@ -61,20 +60,6 @@ public sealed record LaborBalanceDef(
                 yield return ($"wants[{i}].profession", "The laborers' own profession has no want.");
             }
 
-            if (Wants[i].Default > MaxWant)
-            {
-                yield return ($"wants[{i}].default", "A default want must not exceed maxWant.");
-            }
-
-            if (Wants[i].Default == AutoWant && Wants[i].PerResidents == 0)
-            {
-                yield return ($"wants[{i}].default", "An automatic default want (-1) needs perResidents.");
-            }
-
-            if (Wants[i].MinLaborers > 0 && Wants[i].PerResidents == 0)
-            {
-                yield return ($"wants[{i}].minLaborers", "minLaborers bounds an automatic want only; it needs perResidents.");
-            }
         }
 
         var limits = new HashSet<string>(StringComparer.Ordinal);
@@ -144,32 +129,26 @@ public sealed record LaborBalanceDef(
     }
 }
 
-/// <summary>A trade the player sets "want N" for (wave 1b).</summary>
+/// <summary>A trade that takes laborers by itself (wave 1b; step 2 wave 2.3в: the want is always the automatic one).</summary>
 /// <param name="Profession">The trade's profession (an ordinary profession with job types, no soldier, no craftsman).</param>
 /// <param name="Limit">
 /// The stock limit of what the trade brings in (<see cref="LaborBalanceDef.StockLimits"/>), or empty: a trade whose stock is
 /// furthest below its limit gets a free laborer first.
 /// </param>
-/// <param name="Default">
-/// The want of a new game; <see cref="LaborBalanceDef.AutoWant"/> (-1) for the automatic want of <paramref name="PerResidents"/>.
-/// </param>
 /// <param name="PerResidents">
 /// The automatic want (wave 1b, the owner's rule of 27.10.2026 "about six residents per farmer"): one of the trade per this many
-/// residents, rounded up; 0 for none. The player sees it in the residents window and may set a number instead (or go back to
-/// the automatic one); while it is automatic it is a floor, so a resident the player put into the trade by hand stays.
+/// residents, rounded up. It is a floor: a resident put into the trade by hand ("+", a picked resident) stays.
 /// </param>
 /// <param name="MinLaborers">
-/// Step 1 of the concept rework (P0-01, 02.12.2026): while the want is automatic, the trade never takes a free laborer that
-/// would leave fewer than this many free laborers, and a newcomer joins the laborers instead while they are fewer; so the
-/// automatic wants, rounded up and half as large again while their stock is short, never take the last hands of a small camp
-/// off its construction sites. 0: no floor. A number the player sets is obeyed as it is.
+/// Step 1 of the concept rework (P0-01, 02.12.2026): the trade never takes a free laborer that would leave fewer than this many
+/// free laborers, and a newcomer joins the laborers instead while they are fewer; so the automatic wants, rounded up and half as
+/// large again while their stock is short, never take the last hands of a small camp off its construction sites. 0: no floor.
 /// </param>
 public sealed record WantDef(
     [property: RegularExpression(ContentId.Pattern)] string Profession,
     [property: RegularExpression("^([a-z][a-z0-9_]*)?$")] [property: Description("Stock limit id of what the trade brings in, or empty.")] string Limit,
-    [property: Range(-1, 1000)] [property: Description("The want of a new game, -1 for the automatic one of perResidents (provisional).")] int Default,
-    [property: Range(0, 1000)] [property: Description("Automatic want: one of the trade per this many residents, rounded up; 0 for none (provisional).")] int PerResidents,
-    [property: Range(0, 1000)] [property: Description("While the want is automatic: free laborers the trade always leaves to the construction sites; 0 for none (provisional).")] int MinLaborers = 0);
+    [property: Range(1, 1000)] [property: Description("Automatic want: one of the trade per this many residents, rounded up (provisional).")] int PerResidents,
+    [property: Range(0, 1000)] [property: Description("Free laborers the trade always leaves to the construction sites; 0 for none (provisional).")] int MinLaborers = 0);
 
 /// <summary>A stock limit "hold N" (wave 1b, ECO-003, CTRL-006): gathering of its items stops while the stock reaches the hold.</summary>
 /// <param name="Id">Stable id (saved).</param>

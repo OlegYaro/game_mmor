@@ -16,16 +16,17 @@ namespace Core.Tests.Jobs;
 internal static class JobTestWorld
 {
     /// <summary>
-    /// The real data without arrivals (the morning chance 0), so only spawned residents live in the test settlements.
+    /// The real data without arrivals (the morning chance 0) and without the trades' automatic want, so only spawned residents live
+    /// in the test settlements and they keep the trades they were given.
     /// </summary>
-    private static readonly Lazy<ContentCatalog> _quiet = new(() => Residents.ResidentTestWorld.WithEconomy(Residents.ResidentTestWorld.NoArrivals));
+    private static readonly Lazy<ContentCatalog> _quiet = new(() => WithoutAutoWants(Residents.ResidentTestWorld.WithEconomy(Residents.ResidentTestWorld.NoArrivals)));
 
-    /// <summary>The real data, except that nobody arrives on their own.</summary>
+    /// <summary>The real data, except that nobody arrives on their own and no trade takes laborers by itself.</summary>
     public static ContentCatalog Quiet => _quiet.Value;
 
-    private static readonly Lazy<ContentCatalog> _quietArmed = new(() => Core.Tests.Sim.SimTestData.WithFiles(
+    private static readonly Lazy<ContentCatalog> _quietArmed = new(() => WithoutAutoWants(Core.Tests.Sim.SimTestData.WithFiles(
         ("balance/economy.json", Residents.ResidentTestWorld.NoArrivals),
-        ("balance/combat.json", json => json.Replace("\"baseTier\": 1,", "\"baseTier\": 3,", StringComparison.Ordinal))));
+        ("balance/combat.json", json => json.Replace("\"baseTier\": 1,", "\"baseTier\": 3,", StringComparison.Ordinal)))));
 
     /// <summary>
     /// <see cref="Quiet"/> where every forge arms by its level (wave 4: as if its smith were at it): the combat stands measure the
@@ -33,13 +34,13 @@ internal static class JobTestWorld
     /// </summary>
     public static ContentCatalog QuietArmed => _quietArmed.Value;
 
-    private static readonly Lazy<ContentCatalog> _openPlanting = new(() => Core.Tests.Sim.SimTestData.WithFiles(
+    private static readonly Lazy<ContentCatalog> _openPlanting = new(() => WithoutAutoWants(Core.Tests.Sim.SimTestData.WithFiles(
         ("balance/economy.json", Residents.ResidentTestWorld.NoArrivals),
         ("balance/regrowth.json", json => json
             .Replace("\"plantEdgeTrees\": 1", "\"plantEdgeTrees\": 0", StringComparison.Ordinal)
             .Replace("\"plantOnForestGround\": true", "\"plantOnForestGround\": false", StringComparison.Ordinal)
             .Replace("\"plantFarRadius\": 40", "\"plantFarRadius\": 0", StringComparison.Ordinal)
-            .Replace("\"plantBuildingDistance\": 12", "\"plantBuildingDistance\": 0", StringComparison.Ordinal))));
+            .Replace("\"plantBuildingDistance\": 12", "\"plantBuildingDistance\": 0", StringComparison.Ordinal)))));
 
     /// <summary>
     /// <see cref="Quiet"/> where a sapling may go to any free tile near its felled tree (the planting place of iteration 2: no
@@ -135,16 +136,28 @@ internal static class JobTestWorld
     }
 
     /// <summary>
-    /// Sets every priority of <paramref name="resident"/> to 0 through <see cref="SetWorkPriorityCommand"/> (one tick), which
-    /// also ends its running job: it then never works (by default every job type has a priority, ADR 0009).
+    /// The priority of one job type of <paramref name="resident"/>, straight into the component (step 2 wave 2.3в: no order sets a
+    /// priority any more); 0 ends a running job of that type at once, its load staying, as the removed order did.
+    /// </summary>
+    public static void SetPriority(Simulation sim, EntityId resident, JobKind kind, int priority)
+    {
+        ref Resident r = ref sim.World!.Residents.Get(resident);
+        r = r with { Priorities = r.Priorities.With(kind, priority) };
+        if (priority == 0 && JobOf(sim, resident).Kind == kind)
+        {
+            JobRules.HoldForCombat(sim, sim.World, resident, sim.Tick);
+        }
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="resident"/> off all work: every priority 0, straight into the component (step 2 wave 2.3в: no order
+    /// sets a priority any more), and a running job ends at once (its load stays, as a fight ends it); then one tick. A trade's
+    /// resident without any priority does no work, not even hands work (<see cref="JobRules"/>).
     /// </summary>
     public static void ForbidAllWork(Simulation sim, EntityId resident)
     {
-        foreach (JobKind kind in JobKinds.TierOrder)
-        {
-            sim.Enqueue(new SetWorkPriorityCommand(resident, JobKinds.NameOf(kind), 0));
-        }
-
+        SetPriorities(sim, resident);
+        JobRules.HoldForCombat(sim, sim.World!, resident, sim.Tick);
         sim.Step();
         Assert.Equal(JobKind.None, JobOf(sim, resident).Kind);
     }

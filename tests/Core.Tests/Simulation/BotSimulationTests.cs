@@ -69,9 +69,9 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The workshop variant (M3b, FR-ECO-02): a sawmill and a stonecutter kept busy with orders turn wood and stone into
-    /// boards and blocks every day until the products reach their stock limits (wave 1b, CTRL-022: "hold N" pauses an
-    /// unlimited order; nothing is made that no storage takes);
+    /// The workshop variant (M3b, FR-ECO-02): a sawmill and a stonecutter turn wood and stone into boards and blocks every day
+    /// until the products reach their stock limits (wave 1b, CTRL-022; step 2 wave 2.3в: the hold "hold N" is the workshops'
+    /// only order; nothing is made that no storage takes);
     /// every item is accounted for every day (consumed inputs, produced outputs, <see cref="BotSimulation.CheckInvariants"/>).
     /// </summary>
     [Theory]
@@ -85,8 +85,8 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
         BotScenario scenario = BotScenario.Load();
         BotRun run = RunAndCompare(scenario, residents, craft: scenario.Craft);
 
-        // Wave 1b (CTRL-022): the unlimited orders run until the products reach their "hold N" (nothing consumes them here),
-        // then the workshops pause; until then the sawmill makes boards every day.
+        // Wave 1b (CTRL-022): the workshops run until the products reach their "hold N" (nothing consumes them here), then they
+        // pause; until then the sawmill makes boards every day.
         Core.Content.LaborBalanceDef labor = SimTestData.Real.Labor;
         int lumberHold = labor.StockLimits[labor.LimitIndexOf("lumber")].Hold;
         int blockHold = labor.StockLimits[labor.LimitIndexOf("stone_block")].Hold;

@@ -186,28 +186,41 @@ public sealed class ArrivalTests
 
     [Fact]
     [Trait("Req", "FR-NPC-02")]
-    public void NewcomersFillTheWantedTradesThenJoinTheLaborers()
+    public void NewcomersFillTheShortTradesButLeaveTheLaborersTheirFloor()
     {
-        // Wave 1b (CTRL-001): no pattern any more. Without a want a newcomer is a laborer; with wants the short trade whose stock
-        // is furthest below its limit goes first (every stock is empty: the data order breaks the tie, farmer first), then the
-        // laborers again.
-        Simulation sim = NewResidentGame();
-        Settle(sim, houses: 1);
-        Assert.Equal("builder", sim.Content.Get(ResidentOf(sim, Spawn(sim)).Profession).Id);
-        foreach (string trade in new[] { "farmer", "lumberjack", "stonemason" })
+        // Step 2 wave 2.3в (CUT-01): the trades' want is automatic (labor.json: a farmer per 4 residents, a lumberjack per 5, a
+        // stonemason per 8, half as many again while their stock is short), so this test runs on the real labor data. The first
+        // newcomer is a mouth to feed: the farmers are short (no floor of laborers), and it comes as a farmer; the lumberjacks and
+        // stonemasons leave the laborers their floor.
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(Heroes.HeroTestWorld.Seed, 64, Difficulty.Normal), null,
+            Buildings.BuildingTestWorld.SharedMap);
+        Settle(sim, houses: 2);
+        EntityId first = Spawn(sim);
+        Assert.Equal("farmer", sim.Content.Get(ResidentOf(sim, first).Profession).Id);
+        sim.Step();
+        Assert.Equal("farmer", sim.Content.Get(ResidentOf(sim, first).Profession).Id);
+        string second = sim.Content.Get(ResidentOf(sim, Spawn(sim)).Profession).Id;
+        Assert.True(second is "builder" or "farmer", second); // no laborer yet: the wood and the stone wait for the floor
+
+        for (int i = 0; i < 6; i++)
         {
-            sim.Enqueue(new SetWantCommand(trade, 1));
+            Spawn(sim);
         }
 
         sim.Step();
-        // The laborer that was there takes the first short trade at once.
-        Assert.Equal("farmer", sim.Content.Get(sim.World!.Residents.Values[0].Profession).Id);
+        GameWorld world = sim.World!;
+        LaborBalanceDef labor = sim.Content.Labor;
+        int gatherers = 0;
+        for (int t = 0; t < labor.Wants.Count; t++)
+        {
+            // A newcomer or a laborer never makes a trade larger than its want (a want is a floor only for the player's own pins).
+            int have = Wants.CountOf(world, Jobs.JobTestWorld.Item(sim, labor.Wants[t].Profession));
+            Assert.True(have <= Wants.WantOf(sim, t), $"{labor.Wants[t].Profession}: {have} of want {Wants.WantOf(sim, t)}");
+            gatherers += labor.Wants[t].MinLaborers > 0 ? have : 0;
+        }
 
-        string[] professions = Enumerable.Range(0, 4)
-            .Select(_ => sim.Content.Get(ResidentOf(sim, Spawn(sim)).Profession).Id)
-            .ToArray();
-
-        Assert.Equal(["lumberjack", "stonemason", "builder", "builder"], professions);
+        // The lumberjacks and the stonemasons take a laborer only while two stay for the building sites (step 1, P0-01).
+        Assert.True(gatherers == 0 || Wants.FreeLaborers(sim, world) >= labor.Wants.Max(w => w.MinLaborers));
         Assert.Equal("blacksmith", sim.Content.Get(ResidentOf(sim, Spawn(sim, "blacksmith")).Profession).Id);
     }
 

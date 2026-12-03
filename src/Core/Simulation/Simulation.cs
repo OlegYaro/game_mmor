@@ -195,7 +195,7 @@ public sealed class Simulation : IStateHashable
         if (map is not null)
         {
             World = new GameWorld(map, mapHash, Entities, ResidentRules.FirstEra(content), content.Roads, content.Count);
-            World.SetLabor(Economy.StockLimits.DefaultHolds(content), Residents.Wants.DefaultWants(content));
+            World.SetHolds(Economy.StockLimits.DefaultHolds(content));
         }
 
         _systems = systems.ToArray();
@@ -482,7 +482,7 @@ public sealed class Simulation : IStateHashable
                     World.LastLeaveDay, World.Workshops.GetEntries(), World.Crews.GetEntries(), World.Pois.CopyOpenedTiles(),
                     World.Combatants.GetEntries(), World.CombatOrders.GetEntries(), World.PartyMembers.GetEntries(), World.Durabilities.GetEntries(),
                     World.Ladders.GetEntries(), World.Factions.CaptureState(), World.Combat.CaptureState(), World.GarrisonOrders.GetEntries(),
-                    new LaborState(World.Treasury, World.StockHolds.ToArray(), World.Wants.ToArray(), World.Yard.ToArray()), World.Chief.Snapshot()));
+                    new LaborState(World.Treasury, World.StockHolds.ToArray(), World.Yard.ToArray()), World.Chief.Snapshot()));
     }
 
     /// <summary>Queues a command for tick <c><see cref="Tick"/> + 1</c> (also when called from inside a step).</summary>

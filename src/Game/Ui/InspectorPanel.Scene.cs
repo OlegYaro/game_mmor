@@ -97,9 +97,10 @@ public partial class InspectorPanel
 
         if (_reason is not null)
         {
-            bool keep = _reason == WorkshopUi.KeepReached;
+            // A workshop whose product is at its «держать N» is no problem: the hold is right above, in the card.
+            bool keep = _reason == "limit_reached" && _recipe is not null;
             StatusKind kind = keep ? StatusKind.Info : _reason == "limit_reached" ? StatusKind.Warn : StatusKind.Bad;
-            _fix = Remedy(sim, world, _reason);
+            _fix = keep ? null : Remedy(sim, world, _reason);
             _ribbon.Set(kind, icon, _statusText ?? string.Empty, string.Empty, string.Empty, -1, _fix is not null);
             _mark.Set(keep ? StatusKind.Info : kind, keep ? MarkGlyph.Check : MarkGlyph.Pause, icon);
             return;
@@ -118,13 +119,7 @@ public partial class InspectorPanel
         {
             int permille = WorkshopProgress.Of(sim, Selected)?.Permille ?? 0;
             string item = BuildingText.ItemName(this, content, recipe.Output.Item);
-            string detail = OrderMode switch
-            {
-                WorkshopUi.ModeMake => BuildingText.Format(this, "ui.production.counter", _shop.Ordered - _shop.Remaining, _shop.Ordered),
-                WorkshopUi.ModeKeep => BuildingText.Format(this, "ui.card.mode.keep", _shop.Keep),
-                _ => Tr("ui.card.mode.unlimited"),
-            };
-            _ribbon.Set(StatusKind.Good, WorkshopUi.ItemIcon(recipe.Output.Item), BuildingText.Format(this, "ui.card.state.making", item), detail, Percent(permille), permille, false);
+            _ribbon.Set(StatusKind.Good, WorkshopUi.ItemIcon(recipe.Output.Item), BuildingText.Format(this, "ui.card.state.making", item), _modeText.Text, Percent(permille), permille, false);
         }
         else
         {

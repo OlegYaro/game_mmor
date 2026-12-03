@@ -36,7 +36,7 @@ public sealed class MineJobTests
     /// </summary>
     public static (Simulation Sim, EntityId Storage) NewVeinSettlement()
     {
-        Simulation sim = WithoutAutoWants(Simulation.CreateNewGame(Quiet, new NewGameOptions(VeinSeed, 64, Difficulty.Normal), null, _map.Value));
+        Simulation sim = Simulation.CreateNewGame(WithoutAutoWants(Quiet), new NewGameOptions(VeinSeed, 64, Difficulty.Normal), null, _map.Value);
         sim.Enqueue(new RevealAllCommand());
         sim.Step();
         Build(sim, "campfire");
@@ -66,7 +66,7 @@ public sealed class MineJobTests
         EntityId resident = Spawn(sim, profession);
         foreach (JobKind kind in JobKinds.WorkTypes)
         {
-            sim.Enqueue(new SetWorkPriorityCommand(resident, JobKinds.NameOf(kind), kind == JobKind.Mine ? 1 : 0));
+            SetPriority(sim, resident, kind, kind == JobKind.Mine ? 1 : 0);
         }
 
         sim.Step();

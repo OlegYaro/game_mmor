@@ -291,10 +291,15 @@ public sealed class RecipeContentTests
         Assert.Null(catalog.RecipeOf("mine"));
         Assert.True(catalog.TryGet("wheat_field", out BuildingDef wheat));
         Assert.Equal(new WorkDef("farm", 2, 900, "wheat", 4), wheat.Levels[0].Work);
-        // Iteration 2 (В5): what a new workshop keeps.
-        foreach ((string id, int keep) in new[] { ("smelter", 10), ("forge", 5), ("mill", 20), ("bakery", 20) })
+        // Step 2 wave 2.3в (CUT-01): a workshop keeps nothing of its own; the old keeps of iteration 2 are the holds of the products.
+        foreach (string id in new[] { "smelter", "forge", "mill", "bakery" })
         {
-            Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100, KeepDefault: keep), catalog.Buildings.Single(b => b.Id == id).Levels[0].Work);
+            Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100), catalog.Buildings.Single(b => b.Id == id).Levels[0].Work);
+        }
+
+        foreach ((string limit, int hold) in new[] { ("ingot", 10), ("sword", 5), ("bow", 5), ("flour", 20) })
+        {
+            Assert.Equal(hold, catalog.Labor.StockLimits[catalog.Labor.LimitIndexOf(limit)].Hold);
         }
         Assert.Equal(["mine"], catalog.Professions.Single(p => p.Id == "miner").JobTypes);
     }
@@ -490,4 +495,24 @@ public sealed class RecipeContentTests
     }
 
     private static JsonObject Amount(string item, int count) => new() { ["item"] = item, ["count"] = count };
+
+    /// <summary>
+    /// Step 2 wave 2.3в (CUT-01): a workshop has no order of its own, the stock limit "hold N" of its product is its order; so the
+    /// data refuses a recipe whose product no limit counts, and every product of the real data has one.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-ECO-02")]
+    public void EveryProductOfARecipeIsInAStockLimit()
+    {
+        ContentCatalog real = RealCatalog();
+        Assert.All(real.Recipes, r => Assert.Contains(real.Labor.StockLimits, l => l.Items.Contains(r.Output.Item)));
+
+        ContentLoadResult result = LoadWith("balance/labor.json", items =>
+        {
+            JsonArray limits = items[0]!["stockLimits"]!.AsArray();
+            limits.Remove(limits.Single(l => (string?)l!["id"] == "sword"));
+        });
+        AssertSingleError(result, ContentErrorKind.Validation, "$.items[0].stockLimits", "balance/labor.json");
+        Assert.Contains("'sword' of recipe 'recipe_sword'", result.Errors[0].Message, StringComparison.Ordinal);
+    }
 }

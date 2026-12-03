@@ -57,7 +57,8 @@ public partial class UiShots
                 return;
             }
 
-            // Inputs in the storage, craftsmen at the sawmill and the forge, the forge on a batch of swords, the stonecutter stopped.
+            // Inputs in the storage, craftsmen at the sawmill and the forge, the forge on its hold of swords, the stonecutter stopped
+            // by «держать 0» of the blocks.
             Give("wood", 80);
             Give("ingot", 30);
             Give("sword", 2);
@@ -68,8 +69,7 @@ public partial class UiShots
             sim.Step(2);
             _host.Send(new AssignWorkerCommand(sawmill, 1));
             _host.Send(new AssignWorkerCommand(forge, 1));
-            _host.Send(new SetWorkshopOrderCommand(forge, 6));
-            _host.Send(new SetWorkshopOrderCommand(stonecutter, 0));
+            _host.Send(new SetStockLimitCommand("stone_block", 0));
             if (built.TryGetValue("field", out EntityId field))
             {
                 _host.Send(new AssignWorkerCommand(field, 1));
@@ -88,8 +88,8 @@ public partial class UiShots
             await Card(built.GetValueOrDefault("town_hall"), "c08_card_town_hall");
             await Card(built.GetValueOrDefault("barracks"), "c09_card_barracks");
 
-            // The forge asleep: its order stopped.
-            _host.Send(new SetWorkshopOrderCommand(forge, 0));
+            // The forge asleep: «держать 0» swords.
+            _host.Send(new SetStockLimitCommand("sword", 0));
             sim.Step(30);
             await Card(forge, "c10_card_forge_sleep");
 

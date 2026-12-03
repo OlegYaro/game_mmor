@@ -40,7 +40,7 @@ public sealed class SpecialistWorkTests
         JobTestWorld.Spawn(sim, "craftsman");
         Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(forge, 1)).Result);
         JobTestWorld.Fill(sim, storage, "ingot", 4);
-        sim.Enqueue(new SetWorkshopOrderCommand(forge, 1));
+        sim.Enqueue(new SetStockLimitCommand("sword", 1));
         sim.Step();
         Assert.Equal(Work.BaseTier, WeaponTiers.ForgeLevel(sim, Building.PlayerSettlement));
         Assert.Equal(new BuildingStatus(BuildingStatusKind.NoSmith, "blacksmith", Work.BaseTier), BuildingStatuses.Of(sim, forge));

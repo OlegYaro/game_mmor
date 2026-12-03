@@ -13,31 +13,32 @@ using static Core.Tests.Jobs.JobTestWorld;
 namespace Core.Tests.Jobs;
 
 /// <summary>
-/// Workshops (M3b, FR-ECO-02, ADR 0009): the player orders "make N"; craft workers fetch the recipe's inputs from the
+/// Workshops (M3b, FR-ECO-02, ADR 0009; step 2 wave 2.3в, CUT-01): a workshop makes its product while the product's stock limit
+/// "hold N" asks for it (the one production knob, no order of its own); craft workers fetch the recipe's inputs from the
 /// storages into the workshop's buffer, run the cycles at the recipe skill's speed and deliver the output like farmers.
-/// Nothing is given without an order, an input or room for the output; demolitions and departures free every reservation.
+/// Nothing is given at the hold, without an input or room for the output; demolitions and departures free every reservation.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class CraftJobTests
 {
-    // A settlement with a storage holding `wood` wood and a finished workshop of `building`, stopped (iteration 2, В5: a new
-    // workshop keeps a stock of its data; these tests give their own orders, WorkshopKeepTests the keep).
+    // A settlement with a storage holding `wood` wood and a finished workshop of `building`, switched off by «держать 0» of its
+    // product (these tests set the hold themselves; none of the products is in stock, so a hold of N makes N).
     private static (Simulation Sim, EntityId Storage, EntityId Workshop) NewWorkshop(string building = "sawmill", int wood = 10, ContentCatalog? content = null)
     {
         (Simulation sim, EntityId storage) = NewSettlement(content);
         EntityId workshop = Build(sim, building);
-        OrderMake(sim, workshop, 0);
+        Hold(sim, workshop, 0);
         Fill(sim, storage, "wood", wood);
         return (sim, storage, workshop);
     }
 
-    // A resident of `profession` that does nothing but craft (the orders also end a job it took when it came).
+    // A resident of `profession` that does nothing but craft (ending a job it took when it came).
     private static EntityId SpawnCrafter(Simulation sim, string profession = "craftsman")
     {
         EntityId resident = Spawn(sim, profession);
         foreach (JobKind kind in JobKinds.WorkTypes)
         {
-            sim.Enqueue(new SetWorkPriorityCommand(resident, JobKinds.NameOf(kind), kind == JobKind.Craft ? 1 : 0));
+            SetPriority(sim, resident, kind, kind == JobKind.Craft ? 1 : 0);
         }
 
         sim.Step();
@@ -45,11 +46,17 @@ public sealed class CraftJobTests
         return resident;
     }
 
-    private static void OrderMake(Simulation sim, EntityId workshop, int count)
+    // The hold of the product of `workshop`'s recipe now (one tick).
+    private static void Hold(Simulation sim, EntityId workshop, int hold)
     {
-        sim.Enqueue(new SetWorkshopOrderCommand(workshop, count));
+        sim.Enqueue(new SetStockLimitCommand(LimitOf(sim, workshop), hold));
         sim.Step();
     }
+
+    private static string LimitOf(Simulation sim, EntityId workshop) =>
+        sim.Content.Labor.StockLimits[StockLimits.IndexOf(sim.Content, WorkshopRules.OutputOf(sim.Content, sim.Content.Get<RecipeDef>(ShopOf(sim, workshop).Recipe)))].Id;
+
+    private static int CyclesWanted(Simulation sim, EntityId workshop) => JobBoard.CyclesWanted(sim, sim.Content.Get<RecipeDef>(ShopOf(sim, workshop).Recipe));
 
     private static Workshop ShopOf(Simulation sim, EntityId workshop) => sim.World!.Workshops.Get(workshop);
 
@@ -81,7 +88,7 @@ public sealed class CraftJobTests
         Assert.Null(WorkshopProgress.Of(sim, EntityId.None));
 
         EntityId craftsman = SpawnCrafter(sim);
-        OrderMake(sim, sawmill, 3);
+        Hold(sim, sawmill, 3);
         Assert.Null(WorkshopProgress.Of(sim, sawmill)); // fetching the input, not working yet
 
         StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.Working);
@@ -102,13 +109,13 @@ public sealed class CraftJobTests
 
     [Fact]
     [Trait("Req", "FR-ECO-02")]
-    public void AFinishedWorkshopGetsAnEmptyBufferForTwoInputSetsAndNoOrder()
+    public void AFinishedWorkshopGetsItsRecipeAndAnEmptyBufferForTwoInputSetsAndNothingElse()
     {
         (Simulation sim, _, EntityId sawmill) = NewWorkshop();
         RecipeDef lumber = RecipeOf(sim, "sawmill");
 
         Workshop shop = ShopOf(sim, sawmill);
-        Assert.Equal((sim.Content.Get(shop.Recipe).Id, 0, 0), ("recipe_lumber", shop.Ordered, shop.Remaining));
+        Assert.Equal(new Workshop(Item(sim, "recipe_lumber"), WorkshopRules.BufferFor(sim.Content, lumber)), shop);
         Assert.Single(shop.Buffer.Backpack); // 2 sets of 2 wood fit one stack of 100
         Assert.Empty(shop.Buffer.Equipment);
         Assert.Equal(0, shop.Buffer.UsedStacks);
@@ -128,25 +135,29 @@ public sealed class CraftJobTests
 
     [Fact]
     [Trait("Req", "FR-ECO-02")]
-    public void AnOrderSetsTheCyclesZeroCancelsAndBadOrdersAreIgnored()
+    public void TheHoldOfTheProductSetsTheCyclesTheStockCountsAndBadHoldsAreIgnored()
     {
         (Simulation sim, EntityId storage, EntityId sawmill) = NewWorkshop();
 
-        OrderMake(sim, sawmill, 5);
-        Assert.Equal((5, 5), (ShopOf(sim, sawmill).Ordered, ShopOf(sim, sawmill).Remaining));
-        OrderMake(sim, sawmill, 2); // replaces the order
-        Assert.Equal((2, 2), (ShopOf(sim, sawmill).Ordered, ShopOf(sim, sawmill).Remaining));
-        OrderMake(sim, sawmill, -2); // -1 is the unlimited order
-        Assert.Equal((2, 2), (ShopOf(sim, sawmill).Ordered, ShopOf(sim, sawmill).Remaining));
-        OrderMake(sim, sawmill, int.MinValue);
-        Assert.Equal((2, 2), (ShopOf(sim, sawmill).Ordered, ShopOf(sim, sawmill).Remaining));
-        OrderMake(sim, storage, 3); // not a workshop
-        Assert.False(sim.World!.Workshops.Has(storage));
-        OrderMake(sim, sawmill, 0);
-        Assert.Equal((0, 0), (ShopOf(sim, sawmill).Ordered, ShopOf(sim, sawmill).Remaining));
+        Hold(sim, sawmill, 5);
+        Assert.Equal(5, CyclesWanted(sim, sawmill));
+        Hold(sim, sawmill, 2); // replaces the hold
+        Assert.Equal(2, CyclesWanted(sim, sawmill));
+        Hold(sim, sawmill, -2); // -1 is "no limit"
+        Assert.Equal(2, CyclesWanted(sim, sawmill));
+        Hold(sim, sawmill, int.MinValue);
+        Assert.Equal(2, CyclesWanted(sim, sawmill));
+        Fill(sim, storage, "lumber", 1); // the stock counts: one board more to make
+        Assert.Equal(1, CyclesWanted(sim, sawmill));
+        Fill(sim, storage, "lumber", 4); // past the hold: none
+        Assert.Equal(0, CyclesWanted(sim, sawmill));
+        Hold(sim, sawmill, 0);
+        Assert.Equal(0, CyclesWanted(sim, sawmill));
+        Hold(sim, sawmill, -1);
+        Assert.Equal(int.MaxValue, CyclesWanted(sim, sawmill));
 
         var core = new Simulation(1, sim.Content);
-        core.Enqueue(new SetWorkshopOrderCommand(sawmill, 1));
+        core.Enqueue(new SetStockLimitCommand("lumber", 1));
         core.Step(); // no world: ignored
     }
 
@@ -174,22 +185,23 @@ public sealed class CraftJobTests
     }
 
     /// <summary>
-    /// The whole chain of one order: the craftsman fetches two input sets (reserving the stock), runs two cycles, delivers
-    /// two boards, fetches the last set and delivers the third board. Every item is accounted for at every tick.
+    /// The whole chain of one hold: the craftsman fetches two input sets (reserving the stock), runs two cycles, delivers
+    /// two boards, fetches the last set and delivers the third board. Every item is accounted for at every tick; the boards in
+    /// the craftsman's load count towards the hold, so it never makes one too many.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-ECO-02")]
     [Trait("Req", "FR-NPC-06")]
     [Trait("Req", "FR-NPC-07")]
-    public void AnOrderOfThreeTurnsSixWoodIntoThreeBoardsInTheStorage()
+    public void AHoldOfThreeTurnsSixWoodIntoThreeBoardsInTheStorage()
     {
         (Simulation sim, EntityId storage, EntityId sawmill) = NewWorkshop();
         RecipeDef lumber = RecipeOf(sim, "sawmill");
         EntityId craftsman = SpawnCrafter(sim);
         sim.Step(50);
-        Assert.Equal(JobKind.None, JobOf(sim, craftsman).Kind); // no order, no work
+        Assert.Equal(JobKind.None, JobOf(sim, craftsman).Kind); // hold 0, no work
 
-        OrderMake(sim, sawmill, 3);
+        Hold(sim, sawmill, 3);
         StepUntil(sim, () => JobOf(sim, craftsman).Kind == JobKind.Craft);
 
         // First a fetch: the storage's stock is reserved (2 sets of 2 wood) together with a work slot.
@@ -214,17 +226,17 @@ public sealed class CraftJobTests
         Assert.Equal((0, 4), (JobOf(sim, craftsman).CarryCount, ShopOf(sim, sawmill).Buffer.Count(Item(sim, "wood"))));
         Assert.Equal(ResidentState.Working, sim.World.Residents.Get(craftsman).State);
 
-        // A finished cycle consumes one set, counts the order down and puts a board into the load; the next cycle follows.
+        // A finished cycle consumes one set and puts a board into the load (it counts towards the hold); the next cycle follows.
         StepUntil(sim, () => JobOf(sim, craftsman).IsCarrying);
         Assert.Equal((JobKind.Craft, JobPhase.Working, Item(sim, "lumber"), 1), (JobOf(sim, craftsman).Kind, JobOf(sim, craftsman).Phase,
             JobOf(sim, craftsman).CarryItem, JobOf(sim, craftsman).CarryCount));
         Assert.Equal(lumber.CycleTicks * JobBoard.BaseSpeedPermille, JobOf(sim, craftsman).WorkLeft);
-        Assert.Equal((2, 2), (ShopOf(sim, sawmill).Buffer.Count(Item(sim, "wood")), ShopOf(sim, sawmill).Remaining));
+        Assert.Equal((2, 2), (ShopOf(sim, sawmill).Buffer.Count(Item(sim, "wood")), CyclesWanted(sim, sawmill)));
         Assert.Equal((2L, 1L), (sim.World.Ledger.Get(LedgerFlow.Consumed, Item(sim, "wood")), sim.World.Ledger.Get(LedgerFlow.Produced, Item(sim, "lumber"))));
 
         // Out of inputs: the slot goes and two boards are delivered.
         StepUntil(sim, () => JobOf(sim, craftsman).Kind == JobKind.Deliver);
-        Assert.Equal((2, 1), (JobOf(sim, craftsman).CarryCount, ShopOf(sim, sawmill).Remaining));
+        Assert.Equal((2, 1), (JobOf(sim, craftsman).CarryCount, CyclesWanted(sim, sawmill)));
         Assert.False(sim.World.Reservations.IsReserved(slot));
 
         // The last cycle needs one set only: two wood are fetched, not four.
@@ -235,15 +247,21 @@ public sealed class CraftJobTests
         {
             sim.Step();
             AssertBalanced(sim, drift);
-            Assert.True(sim.Tick < 30_000, "the order is not done");
+            Assert.True(sim.Tick < 30_000, "the hold is not reached");
         }
 
         StepUntil(sim, () => JobOf(sim, craftsman).Kind == JobKind.None);
-        Assert.Equal((0, 3, 4, 0), (ShopOf(sim, sawmill).Remaining, ShopOf(sim, sawmill).Ordered, Stored(sim, storage, "wood"), ShopOf(sim, sawmill).Buffer.UsedStacks));
+        Assert.Equal((0, 4, 0), (CyclesWanted(sim, sawmill), Stored(sim, storage, "wood"), ShopOf(sim, sawmill).Buffer.UsedStacks));
         Assert.Equal((6L, 3L), (sim.World.Ledger.Get(LedgerFlow.Consumed, Item(sim, "wood")), sim.World.Ledger.Get(LedgerFlow.Produced, Item(sim, "lumber"))));
         Assert.Empty(sim.World.Reservations.Reservations);
         sim.Step(200);
-        Assert.Equal(JobKind.None, JobOf(sim, craftsman).Kind); // the order is done
+        Assert.Equal(JobKind.None, JobOf(sim, craftsman).Kind); // the hold is reached
+
+        // A board taken from the stock is made again: the hold is a stock, not a count of cycles.
+        ref Inventory boards = ref sim.World.Inventories.Get(storage);
+        boards = boards.Remove(Item(sim, "lumber"), 1, out _);
+        StepUntil(sim, () => Stored(sim, storage, "lumber") == 3 && JobOf(sim, craftsman).Kind == JobKind.None);
+        Assert.Equal((8L, 4L), (sim.World.Ledger.Get(LedgerFlow.Consumed, Item(sim, "wood")), sim.World.Ledger.Get(LedgerFlow.Produced, Item(sim, "lumber"))));
     }
 
     [Fact]
@@ -259,7 +277,7 @@ public sealed class CraftJobTests
         skills[mining] = 10; // crafting stays 0
         ref Resident resident = ref sim.World!.Residents.Get(mason);
         resident = resident with { Skills = SkillSet.From(skills) };
-        OrderMake(sim, stonecutter, 1);
+        Hold(sim, stonecutter, 1);
 
         StepUntil(sim, () => JobOf(sim, mason).Phase == JobPhase.Working);
         int before = JobOf(sim, mason).WorkLeft;
@@ -281,7 +299,7 @@ public sealed class CraftJobTests
         // No wood anywhere: no fetch, no slot held.
         (Simulation sim, EntityId storage, EntityId sawmill) = NewWorkshop(wood: 0);
         EntityId craftsman = SpawnCrafter(sim);
-        OrderMake(sim, sawmill, 2);
+        Hold(sim, sawmill, 2);
         sim.Step(300);
         Assert.Equal(JobKind.None, JobOf(sim, craftsman).Kind);
         Assert.Empty(sim.World!.Reservations.Reservations);
@@ -309,8 +327,7 @@ public sealed class CraftJobTests
         (Simulation sim, EntityId storage, EntityId sawmill) = NewWorkshop(wood: 9);
         EntityId other = Build(sim, "sawmill");
         EntityId[] crafters = [SpawnCrafter(sim), SpawnCrafter(sim), SpawnCrafter(sim)];
-        OrderMake(sim, sawmill, 2);
-        OrderMake(sim, other, 2);
+        Hold(sim, sawmill, 4); // one hold for both: boards
         DefId wood = Item(sim, "wood");
         ReservationTarget stock = ReservationTarget.OfBuilding(ReservationLayer.Stock, storage);
         bool bothWorked = false;
@@ -347,7 +364,7 @@ public sealed class CraftJobTests
     {
         (Simulation sim, EntityId storage, EntityId sawmill) = NewWorkshop();
         EntityId craftsman = SpawnCrafter(sim);
-        OrderMake(sim, sawmill, 5);
+        Hold(sim, sawmill, 5);
         StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.Working);
         Assert.Equal(4, ShopOf(sim, sawmill).Buffer.Count(Item(sim, "wood")));
         long[] drift = Drift(sim);
@@ -376,7 +393,7 @@ public sealed class CraftJobTests
         EntityId second = Build(sim, "storage");
         Fill(sim, second, "wood", 10);
         EntityId craftsman = SpawnCrafter(sim);
-        OrderMake(sim, sawmill, 1);
+        Hold(sim, sawmill, 1);
         StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.ToSource);
         EntityId source = JobOf(sim, craftsman).Storage;
         EntityId other = source == first ? second : first;
@@ -397,7 +414,7 @@ public sealed class CraftJobTests
     {
         (Simulation sim, EntityId storage, EntityId sawmill) = NewWorkshop(wood: 4);
         EntityId craftsman = SpawnCrafter(sim);
-        OrderMake(sim, sawmill, 2);
+        Hold(sim, sawmill, 2);
         StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.ToSource);
         ref Inventory stock = ref sim.World!.Inventories.Get(storage);
         stock = stock.Remove(Item(sim, "wood"), 4, out _); // spent elsewhere (e.g. a construction) meanwhile
@@ -415,10 +432,10 @@ public sealed class CraftJobTests
     {
         (Simulation sim, EntityId storage, EntityId sawmill) = NewWorkshop();
         EntityId craftsman = SpawnCrafter(sim);
-        OrderMake(sim, sawmill, 4);
+        Hold(sim, sawmill, 4);
         StepUntil(sim, () => JobOf(sim, craftsman) is { Phase: JobPhase.ToTarget, CarryCount: > 0 });
 
-        sim.Enqueue(new SetWorkPriorityCommand(craftsman, "craft", 0));
+        SetPriority(sim, craftsman, JobKind.Craft, 0);
         sim.Step();
         Assert.Equal(JobKind.Deliver, JobOf(sim, craftsman).Kind); // ended, then it delivers the wood it carried
         Assert.DoesNotContain(sim.World!.Reservations.HeldBy(craftsman), r => r.Target.Layer != ReservationLayer.Storage);
@@ -441,7 +458,7 @@ public sealed class CraftJobTests
     {
         (Simulation sim, _, EntityId sawmill) = NewWorkshop();
         EntityId craftsman = SpawnCrafter(sim);
-        OrderMake(sim, sawmill, 3);
+        Hold(sim, sawmill, 3);
         StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.Working);
         Workshop before = ShopOf(sim, sawmill);
 
@@ -454,7 +471,7 @@ public sealed class CraftJobTests
         Assert.Equal(JobKind.None, JobOf(sim, craftsman).Kind);
         Assert.Equal(before, ShopOf(sim, sawmill));
         StepUntilActive(sim, sawmill);
-        Assert.Equal(before, ShopOf(sim, sawmill)); // the move keeps the order and the inputs
+        Assert.Equal(before, ShopOf(sim, sawmill)); // the move keeps the recipe and the inputs
         StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.Working);
     }
 
@@ -478,7 +495,7 @@ public sealed class CraftJobTests
 
         (Simulation sim, _, EntityId sawmill) = NewWorkshop(content: content);
         EntityId craftsman = SpawnCrafter(sim);
-        OrderMake(sim, sawmill, 1);
+        Hold(sim, sawmill, 1);
         sim.Step(200);
         Assert.Equal(JobKind.None, JobOf(sim, craftsman).Kind);
 
@@ -500,8 +517,8 @@ public sealed class CraftJobTests
             Spawn(sim, "craftsman");
             Spawn(sim, "craftsman");
             Spawn(sim, "lumberjack");
-            sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 6));
-            sim.Enqueue(new SetWorkshopOrderCommand(stonecutter, 4));
+            sim.Enqueue(new SetStockLimitCommand("lumber", 6));
+            sim.Enqueue(new SetStockLimitCommand("stone_block", 4));
             return sim;
         }
 
@@ -527,17 +544,18 @@ public sealed class CraftJobTests
         Fill(sim, storage, "ingot", 40);
         long[] drift = Drift(sim);
         EntityId crafter = SpawnCrafter(sim);
-        OrderMake(sim, forge, 3);
+        Hold(sim, forge, 3);
         StepUntil(sim, () => !ShopOf(sim, forge).Buffer.Backpack.All(s => s.IsEmpty));
 
-        // The switch clears the order, sends the waiting ingots back to the storage and ends the job there.
+        // The switch sends the waiting ingots back to the storage and ends the job there; the forge now follows the bows' hold.
         int waiting = ShopOf(sim, forge).Buffer.Count(Item(sim, "ingot"));
         int stored = Stored(sim, storage, "ingot");
         sim.Enqueue(new SetWorkshopRecipeCommand(forge, "recipe_bow"));
         sim.Step();
         Workshop shop = ShopOf(sim, forge);
         RecipeDef bow = sim.Content.RecipesOf("forge").Single(r => r.Id == "recipe_bow");
-        Assert.Equal(("recipe_bow", 0, 0), (sim.Content.Get(shop.Recipe).Id, shop.Ordered, shop.Remaining));
+        Assert.Equal("recipe_bow", sim.Content.Get(shop.Recipe).Id);
+        Assert.Equal("bow", LimitOf(sim, forge));
         Assert.Equal(WorkshopRules.BufferFor(sim.Content, bow), shop.Buffer);
         Assert.True(Stored(sim, storage, "ingot") >= stored + waiting - JobOf(sim, crafter).CarryCount);
         Assert.NotEqual(JobKind.Craft, JobOf(sim, crafter).Kind);
@@ -554,10 +572,10 @@ public sealed class CraftJobTests
         sim.Enqueue(new SetWorkshopRecipeCommand(storage, "recipe_bow")); // not a workshop: ignored
         sim.Step();
 
-        // Boards in the storage, two bows ordered: they are made and stored.
+        // Two bows held, boards in the storage: they are made and stored.
+        Hold(sim, forge, 2);
         Fill(sim, storage, "lumber", 6);
         drift = Drift(sim);
-        OrderMake(sim, forge, 2);
         StepUntil(sim, () => Stored(sim, storage, "bow") == 2, 20_000);
         Assert.Equal(0, Stored(sim, storage, "lumber"));
         Assert.Equal(2L, sim.World!.Ledger.Get(LedgerFlow.Produced, Item(sim, "bow")));

@@ -88,20 +88,19 @@ public sealed record WorldState(
     Heroes.ChiefSnapshot? Chief = null);
 
 /// <summary>
-/// The settlement state of wave 1b (format v22, ADR 0021): gold outside the storages, the stock limits "hold N", the
-/// "want N" per trade and the goods waiting in the storages' yards.
+/// The settlement state of wave 1b (ADR 0021): gold outside the storages, the stock limits "hold N" (step 2 wave 2.3в: the
+/// one production knob) and the goods waiting in the storages' yards.
 /// </summary>
 /// <param name="Treasury">Gold of the settlement (<see cref="GameWorld.Treasury"/>).</param>
 /// <param name="Holds">
 /// The hold of every stock limit of <see cref="Content.LaborBalanceDef.StockLimits"/>, in its order, or empty for the data's
 /// defaults (a v21 save that switched nothing off).
 /// </param>
-/// <param name="Wants">The want of every trade of <see cref="Content.LaborBalanceDef.Wants"/>, in its order, or empty for the defaults.</param>
 /// <param name="Yard">The yards' goods, by storage entity index, then item value.</param>
-public sealed record LaborState(int Treasury, IReadOnlyList<int> Holds, IReadOnlyList<int> Wants, IReadOnlyList<YardEntry> Yard)
+public sealed record LaborState(int Treasury, IReadOnlyList<int> Holds, IReadOnlyList<YardEntry> Yard)
 {
     /// <summary>No gold, the data's defaults, empty yards.</summary>
-    public static LaborState Empty { get; } = new(0, [], [], []);
+    public static LaborState Empty { get; } = new(0, [], []);
 }
 
 /// <summary>
@@ -136,7 +135,7 @@ public readonly record struct YardEntry(EntityId Storage, DefId Item, int Count)
 /// <para>Work (ADR 0009): each resident's job, load and priorities in <see cref="Jobs"/> and <see cref="Resident.Priorities"/>,
 /// the held targets in <see cref="Reservations"/>; storage filters
 /// in <see cref="StorageFilters"/> (read-only rules in <see cref="Storages"/>); workshops (orders, input buffers) in
-/// <see cref="Workshops"/>, ordered with <see cref="SetWorkshopOrderCommand"/>; the residents assigned to a building (<see cref="AssignWorkerCommand"/>) in <see cref="Crews"/>; a mine's stock is the vein's in the tiles (<see cref="Buildings.Mines"/>). Food and tax: <see cref="DaysWithoutFood"/>,
+/// <see cref="Workshops"/>, run by the stock limits (<see cref="SetStockLimitCommand"/>); the residents assigned to a building (<see cref="AssignWorkerCommand"/>) in <see cref="Crews"/>; a mine's stock is the vein's in the tiles (<see cref="Buildings.Mines"/>). Food and tax: <see cref="DaysWithoutFood"/>,
 /// the daily outcome in <see cref="EconomyEvents"/>, the numbers in <see cref="FoodSupply"/>.</para>
 /// <para>War (M4, ADR 0014): who can be hurt and how much health it has in <see cref="Combatants"/> (the hero and every
 /// resident have one), orders in <see cref="CombatOrders"/>, raid fighters' parties in <see cref="PartyMembers"/>, gate and
@@ -187,7 +186,6 @@ public sealed class GameWorld
 
     // Wave 1b (format v22): the stock limits and wants in data order, the yards by (storage index, item value).
     private readonly List<int> _holds = [];
-    private readonly List<int> _wants = [];
     private readonly List<YardEntry> _yard = [];
 
     // Day of the last "nowhere to put" warning per item (presentation, like the events: not saved, not hashed).
@@ -480,15 +478,9 @@ public sealed class GameWorld
 
     /// <summary>
     /// The hold of every stock limit (<see cref="Content.LaborBalanceDef.StockLimits"/> order; -1 no limit); set by
-    /// <see cref="SetStockLimitCommand"/>. Saved (format v22) and hashed. Rules: <see cref="Economy.StockLimits"/>.
+    /// <see cref="SetStockLimitCommand"/>, the one production knob. Saved and hashed. Rules: <see cref="Economy.StockLimits"/>.
     /// </summary>
     public IReadOnlyList<int> StockHolds => _holds;
-
-    /// <summary>
-    /// The player's "want N" of every trade (<see cref="Content.LaborBalanceDef.Wants"/> order), set by <see cref="SetWantCommand"/>.
-    /// Saved (format v22) and hashed. Rules: <see cref="Residents.Wants"/>.
-    /// </summary>
-    public IReadOnlyList<int> Wants => _wants;
 
     /// <summary>
     /// Goods waiting in the storages' yards (wave 1b, ECO-053), by storage entity index then item value. Saved (format v22) and
@@ -496,20 +488,15 @@ public sealed class GameWorld
     /// </summary>
     public IReadOnlyList<YardEntry> Yard => _yard;
 
-    /// <summary>Sets the holds and the wants to <paramref name="holds"/> and <paramref name="wants"/> (new game, load).</summary>
-    internal void SetLabor(IReadOnlyList<int> holds, IReadOnlyList<int> wants)
+    /// <summary>Sets the holds to <paramref name="holds"/> (new game, load).</summary>
+    internal void SetHolds(IReadOnlyList<int> holds)
     {
         _holds.Clear();
         _holds.AddRange(holds);
-        _wants.Clear();
-        _wants.AddRange(wants);
     }
 
     /// <summary>Sets the hold of stock limit <paramref name="index"/>.</summary>
     internal void SetHold(int index, int hold) => _holds[index] = hold;
-
-    /// <summary>Sets the want of trade <paramref name="index"/>.</summary>
-    internal void SetWant(int index, int want) => _wants[index] = want;
 
     /// <summary>How many <paramref name="item"/> wait in the yard of <paramref name="storage"/>.</summary>
     public int YardCount(EntityId storage, DefId item)
@@ -803,8 +790,8 @@ public sealed class GameWorld
     internal Dictionary<int, Factions.SettlementSpots> SettlementSpots { get; } = [];
 
     /// <summary>
-    /// Writes the food state (days without food, the last leave day), then wave 1b's state: the treasury, the holds and the
-    /// wants (count, then each), the yards (count, then storage, item value and count of each).
+    /// Writes the food state (days without food, the last leave day), then wave 1b's state: the treasury, the holds (count, then
+    /// each), the yards (count, then storage, item value and count of each).
     /// </summary>
     internal void WriteEconomyState(StateWriter writer)
     {
@@ -815,12 +802,6 @@ public sealed class GameWorld
         foreach (int hold in _holds)
         {
             writer.WriteInt32(hold);
-        }
-
-        writer.WriteInt32(_wants.Count);
-        foreach (int want in _wants)
-        {
-            writer.WriteInt32(want);
         }
 
         writer.WriteInt32(_yard.Count);

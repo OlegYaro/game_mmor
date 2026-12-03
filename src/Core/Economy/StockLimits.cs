@@ -2,6 +2,7 @@ using Core.Buildings;
 using Core.Content;
 using Core.Entities;
 using Core.Heroes;
+using Core.Jobs;
 using Core.Logging;
 using Core.Sim;
 
@@ -20,12 +21,13 @@ public readonly record struct StockLimitView(int Index, StockLimitDef Def, int H
 }
 
 /// <summary>
-/// The stock limits "hold N" (wave 1b, ECO-003, CTRL-005, CTRL-006, CTRL-022; replaces the on/off gathering toggles of P-77):
-/// for every limit of <see cref="LaborBalanceDef.StockLimits"/> the player sets a hold (<see cref="SetStockLimitCommand"/>);
-/// while the stock of its items in the storages (and their yards) is at least the hold, nobody starts or continues
-/// gathering, farming or mining them, and the trade's people do hands work instead of digging another resource
-/// (<see cref="Jobs.JobRules"/>). A food limit is days of the settlement's food need. The holds are state
-/// (<see cref="GameWorld.StockHolds"/>, format v22); everything else is read-only rules.
+/// The stock limits "hold N" (wave 1b, ECO-003, CTRL-005, CTRL-006, CTRL-022; replaces the on/off gathering toggles of P-77;
+/// step 2 wave 2.3в, CUT-01: the one production knob, one number per good): for every limit of
+/// <see cref="LaborBalanceDef.StockLimits"/> the player sets a hold (<see cref="SetStockLimitCommand"/>); while the stock of its
+/// items in the storages (and their yards) is at least the hold, nobody starts or continues gathering, farming or mining them,
+/// no workshop makes them (<see cref="Missing"/>), and their people do hands work instead (<see cref="Jobs.JobRules"/>). A food
+/// limit is days of the settlement's food need. The holds are state (<see cref="GameWorld.StockHolds"/>); everything else is
+/// read-only rules.
 /// </summary>
 public static class StockLimits
 {
@@ -130,8 +132,56 @@ public static class StockLimits
     }
 
     /// <summary>
+    /// How many units the stock of <paramref name="item"/>'s limit still lacks to reach its hold (items, or food units for a food
+    /// limit): the target minus the stock (<see cref="Stored"/>) minus the loads of the limit's items on their way to a storage
+    /// (<see cref="OnTheWay"/>), so the workshops of a good never overshoot its hold by the loads their workers carry. 0 or less
+    /// once the hold is reached; <see cref="long.MaxValue"/> when no limit counts the item or its limit is "no limit".
+    /// </summary>
+    public static long Missing(Simulation sim, DefId item)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        int index = IndexOf(sim.Content, item);
+        long target = index < 0 ? -1 : Target(sim, index);
+        return target < 0 ? long.MaxValue : target - Stored(sim, index) - OnTheWay(sim, index);
+    }
+
+    /// <summary>
+    /// The units of limit <paramref name="index"/> in loads on their way to a storage: being delivered, or held by a craft worker
+    /// while it runs the next cycle (an input carried to a workshop is not stock).
+    /// </summary>
+    public static long OnTheWay(Simulation sim, int index)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return 0;
+        }
+
+        StockLimitDef def = sim.Content.Labor.StockLimits[index];
+        long units = 0;
+        foreach (ResidentJob job in world.Jobs.Values)
+        {
+            if (job.CarryCount > 0 && (job.Kind == JobKind.Deliver || job is { Kind: JobKind.Craft, Phase: JobPhase.Working }))
+            {
+                units += Units(sim.Content, def, job.CarryItem, job.CarryCount, index);
+            }
+        }
+
+        return units;
+    }
+
+    /// <summary>The units <paramref name="count"/> of <paramref name="item"/> add to its limit: items, or food units for a food limit (0 without a limit).</summary>
+    public static long UnitsOf(ContentCatalog content, DefId item, int count)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        int index = IndexOf(content, item);
+        return index < 0 ? 0 : Units(content, content.Labor.StockLimits[index], item, count, index);
+    }
+
+    /// <summary>
     /// True while the settlement still wants <paramref name="item"/>: no limit counts it, the limit is "no limit", or its stock
-    /// is below the hold. Gathering, farming and mining of an item that is not wanted neither starts nor goes on.
+    /// is below the hold. Gathering, farming and mining of an item that is not wanted neither starts nor goes on, and no
+    /// workshop makes it.
     /// </summary>
     public static bool IsWanted(Simulation sim, DefId item)
     {
@@ -197,9 +247,10 @@ public static class StockLimits
 
     /// <summary>
     /// Executes <see cref="SetStockLimitCommand"/>: the hold of limit <paramref name="limitId"/> becomes <paramref name="hold"/>
-    /// (-1 no limit, 0 gather none, up to the limit's <see cref="StockLimitDef.Max"/>). When the stock now reaches it, every job
-    /// gathering its items ends at once: a worker with a load delivers it, one without looks for other work. Ignored (logged)
-    /// without a world, for an unknown limit or a hold out of range.
+    /// (-1 no limit, 0 make none, up to the limit's <see cref="StockLimitDef.Max"/>). When the stock now reaches it, every job
+    /// gathering its items ends at once: a worker with a load delivers it, one without looks for other work; otherwise the idle
+    /// crews of the workshops that make its goods look for work at once. Ignored (logged) without a world, for an unknown limit
+    /// or a hold out of range.
     /// </summary>
     public static void OrderSet(Simulation sim, string limitId, int hold)
     {
@@ -229,15 +280,24 @@ public static class StockLimits
                 }
             }
         }
+        else
+        {
+            // Step 2 wave 2.3в: the hold is the workshops' only order; the idle crews of those that make its goods look for work at once.
+            foreach (EntityId workshop in world.Workshops.Entities)
+            {
+                if (sim.Content.Get(world.Workshops.Get(workshop).Recipe) is RecipeDef recipe && IndexOf(sim.Content, WorkshopRules.OutputOf(sim.Content, recipe)) == index)
+                {
+                    Jobs.JobRules.WakeCrew(sim, world, workshop);
+                }
+            }
+        }
 
         Log(sim, LogLevel.Info, $"stock limit {limitId}: hold {(hold < 0 ? "no limit" : hold.ToString(System.Globalization.CultureInfo.InvariantCulture))}");
     }
 
     /// <summary>
-    /// Loads the saved holds and wants (<see cref="WorldState.Labor"/>): one hold per limit of the data (-1 or 0..max) and one
-    /// want per trade (0..<see cref="LaborBalanceDef.MaxWant"/>, or -1 for an automatic one), or none for the data's defaults;
-    /// the treasury at least 0.
-    /// The yards are loaded by <see cref="Yards.Restore"/>.
+    /// Loads the saved holds (<see cref="WorldState.Labor"/>): one hold per limit of the data (-1 or 0..max), or none for the
+    /// data's defaults; the treasury at least 0. The yards are loaded by <see cref="Yards.Restore"/>.
     /// </summary>
     /// <exception cref="ArgumentException">A count or a value does not fit the data.</exception>
     internal static void Restore(Simulation sim, WorldState state)
@@ -246,12 +306,10 @@ public static class StockLimits
         LaborBalanceDef labor = sim.Content.Labor;
         LaborState saved = state.Labor ?? LaborState.Empty;
         IReadOnlyList<int> holds = saved.Holds.Count == 0 ? DefaultHolds(sim.Content) : saved.Holds;
-        IReadOnlyList<int> wants = saved.Wants.Count == 0 ? Residents.Wants.DefaultWants(sim.Content) : saved.Wants;
-        if (holds.Count != labor.StockLimits.Count || wants.Count != labor.Wants.Count || saved.Treasury < 0)
+        if (holds.Count != labor.StockLimits.Count || saved.Treasury < 0)
         {
             throw new ArgumentException(
-                $"The settlement has {holds.Count} stock limits and {wants.Count} wants, the data {labor.StockLimits.Count} and {labor.Wants.Count}; treasury {saved.Treasury}.",
-                nameof(state));
+                $"The settlement has {holds.Count} stock limits, the data {labor.StockLimits.Count}; treasury {saved.Treasury}.", nameof(state));
         }
 
         for (int i = 0; i < holds.Count; i++)
@@ -262,16 +320,7 @@ public static class StockLimits
             }
         }
 
-        for (int i = 0; i < wants.Count; i++)
-        {
-            bool auto = wants[i] == LaborBalanceDef.AutoWant && labor.Wants[i].PerResidents > 0;
-            if ((wants[i] < 0 || wants[i] > labor.MaxWant) && !auto)
-            {
-                throw new ArgumentException($"Want {wants[i]} of '{labor.Wants[i].Profession}' is out of range 0..{labor.MaxWant} (or -1 when automatic).", nameof(state));
-            }
-        }
-
-        world.SetLabor(holds, wants);
+        world.SetHolds(holds);
         world.Treasury = saved.Treasury;
         Yards.Restore(sim, saved.Yard);
     }

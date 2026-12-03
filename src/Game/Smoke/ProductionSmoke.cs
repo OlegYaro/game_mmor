@@ -13,11 +13,12 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Smoke;
 
 /// <summary>
-/// Production part of the smoke test (iteration 2, В5, 04_ui_design.md §C4 items 3 and 4; UI v2 wave 4): in a village with a working
-/// sawmill and a standing stonecutter «Назначения» (J) shows the stonecutter with its reason under «Стоят» and both workshops under
-/// «Мастерские» (the old window «Производство»); the building card orders with its ribbon («держать 7»), the lit mode pressed again
-/// stops the order, a batch takes two clicks — the building, then «сделать»; the cycle time is in game hours, not seconds; a new
-/// workshop shows the keep of its data. Returns null when everything passed, otherwise the reason.
+/// Production part of the smoke test (iteration 2, В5, 04_ui_design.md §C4 items 3 and 4; UI v2 wave 4; step 2 wave 2.3в, CUT-01: one
+/// production knob): a new workshop works at once by the «держать N» of its product; in a village with a working sawmill and a
+/// stonecutter switched off by «держать 0» of the blocks, «Назначения» (J) leaves the stonecutter out of «Стоят» (it waits on purpose)
+/// and shows both workshops under «Мастерские»; the building card shows the hold of its product and changes it in two clicks — the
+/// building, then «−» — the same number the storage window shows; the cycle time is in game hours, not seconds. Returns null when
+/// everything passed, otherwise the reason.
 /// </summary>
 public static class ProductionSmoke
 {
@@ -92,18 +93,18 @@ public static class ProductionSmoke
             return "production: the workshops were not built";
         }
 
-        // A new workshop keeps the stock of its data or the settlement's hold of its product (ONB-010: it works without an order).
-        int keep = WorkshopKeepState.StartingKeep(sim, Construction.DefOf(sim.Content, world.Buildings.Get(sawmill)));
-        if (keep <= 0 || world.Workshops.Get(sawmill).Keep != keep)
+        // A new workshop works by the hold of its product at once (ONB-010: no order to give first).
+        Core.Content.RecipeDef recipe = sim.Content.Get<Core.Content.RecipeDef>(world.Workshops.Get(sawmill).Recipe);
+        if (Core.Jobs.JobBoard.CyclesWanted(sim, recipe) <= 0)
         {
-            return $"production: a new sawmill keeps {world.Workshops.Get(sawmill).Keep}, the data says {keep}";
+            return "production: a new sawmill wants no cycle under the hold of its boards";
         }
 
-        // Wood for the sawmill in the storage, a craftsman at it; the stonecutter is stopped, so it stands («нет заказа»).
+        // Wood for the sawmill in the storage, a craftsman at it; the stonecutter is switched off by «держать 0» of the blocks.
         EntityId storage = world.Buildings.Entities.ToArray().FirstOrDefault(b => Storages.IsAvailableStorage(sim, b));
         BuildingUiSmoke.Give(host, "wood", 60);
         host.Send(new DepositHeroItemsCommand(storage));
-        host.Send(new SetWorkshopOrderCommand(stonecutter, 0));
+        host.Send(new SetStockLimitCommand("stone_block", 0));
         host.Send(new SpawnResidentCommand("craftsman"));
         sim.Step(2);
         host.Send(new AssignWorkerCommand(sawmill, 1));
@@ -113,7 +114,8 @@ public static class ProductionSmoke
     }
 
     // «Найти стоящую мастерскую» (the old window «Производство» is the filter «Мастерские» of «Назначения», UI v2 wave 4): J opens the
-    // panel, «Стоят» shows the stonecutter with its reason, «Мастерские» both workshops; J closes it again.
+    // panel; «Стоят» leaves out both workshops (the sawmill works, the stonecutter is switched off on purpose), «Мастерские» shows both,
+    // the stonecutter with «держать 0»; J closes it again.
     private static string? CheckAssignments(SimulationHost host, GameRoot root, EntityId sawmill, EntityId stonecutter)
     {
         if (root.Assignments is not { } panel)
@@ -128,79 +130,71 @@ public static class ProductionSmoke
         }
 
         panel.ShowFilter(AssignmentsPanel.FilterIdle);
-        WorkColumn? standing = panel.Columns.FirstOrDefault(c => c.Building == stonecutter);
-        if (standing is null || standing.StateText != panel.Tr("ui.assign.reason.no_order") || panel.Columns.Any(c => c.Building == sawmill))
+        if (panel.Columns.Any(c => c.Building == stonecutter || c.Building == sawmill))
         {
-            return $"production: «Стоят» must show the stonecutter with its reason, and only standing places ('{standing?.StateText}')";
+            return "production: «Стоят» must leave out a working sawmill and a stonecutter switched off by «держать 0»";
         }
 
         panel.ShowFilter(AssignmentsPanel.FilterWorkshops);
-        if (panel.Columns.Count != 2)
+        WorkColumn? off = panel.Columns.FirstOrDefault(c => c.Building == stonecutter);
+        if (panel.Columns.Count != 2 || off is null || !off.StateText.Contains(panel.Tr("ui.assign.state.off"), StringComparison.Ordinal))
         {
-            return $"production: «Мастерские» must show both workshops ({panel.Columns.Count})";
+            return $"production: «Мастерские» must show both workshops, the stonecutter switched off ({panel.Columns.Count}, '{off?.StateText}')";
         }
 
         panel._UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.J, PhysicalKeycode = Key.J });
         return panel.IsOpen ? "production: J did not close «Назначения»" : null;
     }
 
-    // The card's order: the time in game hours, «держать 7» from the ribbon, the lit mode again stops it, «сделать» in two clicks.
+    // The card's hold: the time in game hours, the «держать N» of the product (the storage window's number), «−» in two clicks — the
+    // building, then the button — lowers the settlement's hold by one step, «держать 0» switches the sawmill off.
     private static string? CheckCard(SimulationHost host, GameRoot root, EntityId sawmill)
     {
+        CoreSimulation sim = host.Simulation;
         var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         root.Selection.Select(sawmill);
         inspector.Refresh();
         string time = inspector.OrderTimeText;
         if (!inspector.RecipeVisible || time.Length == 0 || time.EndsWith(" с", StringComparison.Ordinal) || time.EndsWith(" s", StringComparison.Ordinal))
         {
-            return $"production: the card shows no order or the cycle time '{time}' is not in game hours";
+            return $"production: the card shows no hold or the cycle time '{time}' is not in game hours";
         }
 
-        // The ribbon's 7 keeps the mode the sawmill is in (it keeps its stock from the start).
-        inspector.AmountRibbon.Press(7);
-        host.Simulation.Step(2);
-        Workshop shop = host.Simulation.World!.Workshops.Get(sawmill);
-        if (shop.Keep != 7 || shop.Ordered != 0)
+        int limit = sim.Content.Labor.LimitIndexOf("lumber");
+        int hold = StockLimits.HoldOf(sim, limit);
+        if (inspector.HoldCell is not { } cell || inspector.HoldLimit != "lumber" || cell.HoldText != hold.ToString(System.Globalization.CultureInfo.InvariantCulture))
         {
-            return $"production: the ribbon's 7 gave keep {shop.Keep}, order {shop.Ordered}";
+            return $"production: the sawmill's card must show «держать {hold}» of the boards ({inspector.HoldLimit}, '{inspector.HoldCell?.HoldText}')";
         }
 
-        inspector.PressMode(WorkshopUi.ModeKeep);
-        host.Simulation.Step(2);
-        if (host.Simulation.World.Workshops.Get(sawmill).HasOrder)
-        {
-            return "production: the lit «держать» pressed again left an order";
-        }
-
-        inspector.Refresh();
-        if (inspector.OrderMode != WorkshopUi.ModeStop)
-        {
-            return $"production: the card shows mode {inspector.OrderMode} after the stop";
-        }
-
-        // «Заказать партию» = 2: the building, then «сделать» with the ribbon's number.
+        // «Держать меньше» = 2 clicks: the building, then «−».
         int clicks = 0;
         root.Selection.Clear();
         root.Selection.Select(sawmill);
         clicks++;
         inspector.Refresh();
-        inspector.PressMode(WorkshopUi.ModeMake);
+        inspector.HoldCell!.Stepper.Press(up: false);
         clicks++;
-        host.Simulation.Step(2);
-        shop = host.Simulation.World.Workshops.Get(sawmill);
-        if (clicks != 2 || shop.Ordered != 7 || shop.Keep != 0)
+        sim.Step(2);
+        int lowered = hold - sim.Content.Labor.StockLimits[limit].Step;
+        if (clicks != 2 || StockLimits.HoldOf(sim, limit) != lowered)
         {
-            return $"production: two clicks must order 7 (ordered {shop.Ordered}, keep {shop.Keep})";
+            return $"production: two clicks must hold {lowered} boards (hold {StockLimits.HoldOf(sim, limit)})";
         }
 
+        // «Выключить без сноса»: «держать 0»; the card says the workshop stands on purpose.
+        host.Send(new SetStockLimitCommand("lumber", 0));
+        sim.Step(2);
         inspector.Refresh();
-        if (inspector.OrderMode != WorkshopUi.ModeMake || inspector.OrderAmount != 7 || inspector.Ribbon.Text.Length == 0)
+        if (!inspector.OrderText.Contains(inspector.Tr("ui.card.hold.off.detail"), StringComparison.Ordinal))
         {
-            return $"production: the card shows mode {inspector.OrderMode}, amount {inspector.OrderAmount}, state '{inspector.Ribbon.Text}'";
+            return $"production: «держать 0» must switch the sawmill off ('{inspector.OrderText}')";
         }
 
+        host.Send(new SetStockLimitCommand("lumber", hold));
+        sim.Step(2);
         root.Selection.Clear();
-        GD.Print("Smoke production: J opens «Назначения» with «Стоят» and «Мастерские», the card keeps 7 and stops, a batch in 2 clicks, time in hours OK");
+        GD.Print("Smoke production: a new workshop works by its hold; J: «Стоят» and «Мастерские»; the card's «держать N» in 2 clicks, «держать 0» switches off, time in hours OK");
         return null;
     }
 

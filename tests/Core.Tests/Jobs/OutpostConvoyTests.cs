@@ -287,7 +287,7 @@ public sealed class OutpostConvoyTests
         EntityId smith = Assert.Single(WorkCrews.Of(world, smelter));
         JobTestWorld.Fill(sim, storage, "wood", 10);
         JobTestWorld.Fill(sim, outpost, "ore", 20);
-        sim.Enqueue(new SetWorkshopOrderCommand(smelter, 1));
+        sim.Enqueue(new SetStockLimitCommand("ingot", 1));
 
         // Ore only in the outpost: the smelter's worker never fetches it.
         for (int i = 0; i < 600; i++)

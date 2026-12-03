@@ -185,12 +185,11 @@ public sealed class WorkCrewTests
         Assert.Equal(BuildResult.SlotsFull, Assign(sim, sawmill).Result);
         EntityId free = new[] { a, b, c, d }.Single(r => !crew.Contains(r) && !CrewOf(sim, sawmill).Contains(r));
         Assert.Equal(Laborer, ProfessionOf(sim, free));
-        Assert.Equal(2, sim.World!.Wants[sim.Content.Labor.WantIndexOf("farmer")]); // "+" made the want cover them
+        Assert.All(crew, r => Assert.Equal("farmer", ProfessionOf(sim, r))); // "+" pins a laborer: it takes the field's trade
 
         Assert.Equal(BuildResult.Ok, Assign(sim, field, -1).Result);
         Assert.Equal([crew[0]], CrewOf(sim, field));
-        Assert.Equal(Laborer, ProfessionOf(sim, crew[1])); // wave 1b: back to the laborers, and the want follows
-        Assert.Equal(1, sim.World.Wants[sim.Content.Labor.WantIndexOf("farmer")]);
+        Assert.Equal(Laborer, ProfessionOf(sim, crew[1])); // wave 1b: unpinned, back to the laborers
         Assert.Equal(BuildResult.Ok, Assign(sim, field, -1).Result);
         Assert.False(sim.World!.Crews.Has(field));
         Assert.Equal(BuildResult.NoAssignedWorker, Assign(sim, field, -1).Result);
@@ -241,22 +240,23 @@ public sealed class WorkCrewTests
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId own = Build(sim, "sawmill");
         EntityId other = Build(sim, "sawmill", minDistance: 8);
+        sim.Enqueue(new SetStockLimitCommand("lumber", 0)); // nothing to make yet
         Fill(sim, storage, "wood", 40);
         EntityId worker = SpawnIdle(sim, "craftsman");
         Assert.Equal(BuildResult.Ok, Assign(sim, own).Result);
         Assert.Equal([worker], CrewOf(sim, own));
         EntityId outsider = SpawnIdle(sim, "craftsman");
-        sim.Enqueue(new SetWorkPriorityCommand(outsider, "craft", 1));
+        SetPriority(sim, outsider, JobKind.Craft, 1);
         Settle(sim);
         PutAt(sim, outsider, other, 1);
         PutAt(sim, worker, other, 1);
         Position spot = sim.Positions.Get(worker);
         Assert.True(RingOf(sim, own, spot.TileX, spot.TileY) > 1); // the other sawmill is nearer
 
-        // The order wakes the crew: in the same tick the worker takes its own workshop, the other craftsman the nearer one.
+        // The hold of boards raised wakes the crews: in the same tick the worker takes its own workshop, the other craftsman the
+        // nearer one.
         sim.World!.Jobs.Get(outsider) = JobOf(sim, outsider) with { NextThinkTick = sim.Tick + 1 };
-        sim.Enqueue(new SetWorkshopOrderCommand(other, 3));
-        sim.Enqueue(new SetWorkshopOrderCommand(own, 3));
+        sim.Enqueue(new SetStockLimitCommand("lumber", 6));
         sim.Step();
 
         Assert.Equal((JobKind.Craft, own), (JobOf(sim, worker).Kind, JobOf(sim, worker).Building));
@@ -273,7 +273,7 @@ public sealed class WorkCrewTests
         Assert.Equal(BuildResult.Ok, Assign(sim, sawmill).Result);
         Assert.Equal("craftsman", ProfessionOf(sim, worker));
 
-        // No order and no other workshop: a craftsman takes no other work (25.10.2026), it waits, still assigned.
+        // No wood and no other workshop: a craftsman takes no other work (25.10.2026), it waits, still assigned.
         for (int i = 0; i < 1000; i++)
         {
             sim.Step();
@@ -283,7 +283,7 @@ public sealed class WorkCrewTests
         Assert.Equal([worker], CrewOf(sim, sawmill));
 
         Fill(sim, storage, "wood", 10);
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 2));
+        sim.Enqueue(new SetStockLimitCommand("lumber", 2));
         StepUntil(sim, () => JobOf(sim, worker).Kind == JobKind.Craft);
         Assert.Equal(sawmill, JobOf(sim, worker).Building);
         StepUntil(sim, () => Stored(sim, storage, "lumber") == 2, limit: 40_000);
@@ -315,7 +315,7 @@ public sealed class WorkCrewTests
         Assert.Contains(a, CrewOf(sim, field));
         Assert.Contains(b, CrewOf(sim, field));
         EntityId outsider = SpawnIdle(sim, "farmer");
-        sim.Enqueue(new SetWorkPriorityCommand(outsider, "farm", 1));
+        SetPriority(sim, outsider, JobKind.Farm, 1);
         world.Jobs.Get(outsider) = JobOf(sim, outsider) with { NextThinkTick = sim.Tick + 1 };
         sim.Step(50);
         Assert.NotEqual(JobKind.Farm, JobOf(sim, outsider).Kind); // hands work at most (wave 1b: berries while food is short)
@@ -362,9 +362,7 @@ public sealed class WorkCrewTests
         Assert.Equal(EntityId.None, WorkCrews.WorkplaceOf(sim.World, crew[1]));
         Assert.Equal("farmer", ProfessionOf(sim, crew[1]));
 
-        // A building under construction takes a crew; cancelling it ends the crew too. (The farmer that left was refilled from
-        // the laborers, as the want of two farmers asks, wave 1b; one more laborer is needed for the sawmill.)
-        Assert.Equal(2, sim.World.Wants[sim.Content.Labor.WantIndexOf("farmer")]);
+        // A building under construction takes a crew; cancelling it ends the crew too.
         SpawnIdle(sim, Laborer);
         GiveCost(sim, "sawmill", 1);
         (int sx, int sy) = FindSpot(sim, "sawmill");
@@ -378,27 +376,22 @@ public sealed class WorkCrewTests
 
     [Fact]
     [Trait("Req", "FR-NPC-06")]
-    public void AProfessionChangeByHandAPriorityOfZeroOrAGoneResidentEndTheAssignment()
+    public void APinElsewhereOrAGoneResidentEndTheAssignment()
     {
         (Simulation sim, _) = NewSettlement();
         EntityId sawmill = Build(sim, "sawmill");
+        EntityId other = Build(sim, "stonecutter", minDistance: 6);
         EntityId resident = SpawnIdle(sim, "craftsman");
 
-        // Even to the same profession.
+        // Pinned to another workshop: it leaves the first crew.
         Assign(sim, sawmill);
-        sim.Enqueue(new SetProfessionCommand(resident, "craftsman"));
-        sim.Step();
+        Assert.Equal(BuildResult.Ok, Order(sim, new AssignResidentCommand(other, resident)).Result);
         Assert.Empty(CrewOf(sim, sawmill));
+        Assert.Equal([resident], CrewOf(sim, other));
+        Assert.Equal(BuildResult.Ok, Assign(sim, other, -1).Result);
 
         Assign(sim, sawmill);
-        sim.Enqueue(new SetWorkPriorityCommand(resident, "chop", 0)); // another job: the assignment stays
-        sim.Step();
         Assert.Equal([resident], CrewOf(sim, sawmill));
-        sim.Enqueue(new SetWorkPriorityCommand(resident, "craft", 0));
-        sim.Step();
-        Assert.Empty(CrewOf(sim, sawmill));
-
-        Assign(sim, sawmill);
         sim.Enqueue(new DestroyEntityCommand(resident));
         sim.Step();
         Assert.False(sim.World!.Residents.Has(resident));
@@ -457,13 +450,13 @@ public sealed class WorkCrewTests
         Assert.False(WorkCrews.CanWork(sim.Content, sim.World.Residents.Get(craftsman).Profession, SawmillDef(sim), JobKind.Craft));
 
         Fill(sim, storage, "wood", 4);
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 1));
+        sim.Enqueue(new SetStockLimitCommand("lumber", 1));
         StepUntil(sim, () => Stored(sim, storage, "lumber") == 1);
     }
 
     [Fact]
     [Trait("Req", "FR-ECO-02")]
-    public void AnUnlimitedOrderRunsWhileThereAreInputsAndZeroEndsIt()
+    public void NoLimitRunsWhileThereAreInputsAndHoldZeroSwitchesTheWorkshopOff()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId sawmill = Build(sim, "sawmill");
@@ -472,29 +465,28 @@ public sealed class WorkCrewTests
         Assign(sim, sawmill);
         sim.World!.Residents.Get(worker) = sim.World.Residents.Get(worker) with { Priorities = default(WorkPriorities).With(JobKind.Craft, 1) };
 
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
+        sim.Enqueue(new SetStockLimitCommand("lumber", -1));
         sim.Step();
-        Workshop shop = sim.World.Workshops.Get(sawmill);
-        Assert.Equal((Workshop.Unlimited, Workshop.Unlimited, true), (shop.Ordered, shop.Remaining, shop.IsUnlimited));
+        RecipeDef recipe = sim.Content.Get<RecipeDef>(sim.World.Workshops.Get(sawmill).Recipe);
+        Assert.Equal(int.MaxValue, JobBoard.CyclesWanted(sim, recipe));
 
-        // Six boards from twelve wood; the order never counts down, and the worker waits without inputs.
+        // Six boards from twelve wood; without a limit the workshop never stops by itself, and the worker waits without inputs.
         StepUntil(sim, () => Stored(sim, storage, "lumber") == 6, limit: 60_000);
         sim.Step(100);
-        Assert.Equal((Workshop.Unlimited, JobKind.None, 0), (sim.World.Workshops.Get(sawmill).Remaining, JobOf(sim, worker).Kind, Stored(sim, storage, "wood")));
+        Assert.Equal((JobKind.None, 0), (JobOf(sim, worker).Kind, Stored(sim, storage, "wood")));
 
         // New wood: it goes on by itself.
         Fill(sim, storage, "wood", 4);
         StepUntil(sim, () => Stored(sim, storage, "lumber") == 8, limit: 60_000);
-        Assert.Equal(Workshop.Unlimited, sim.World.Workshops.Get(sawmill).Remaining);
 
-        // 0 ends it: the wood stays.
+        // «Держать 0» switches it off without pulling it down: the wood stays.
         Fill(sim, storage, "wood", 4);
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 0));
+        sim.Enqueue(new SetStockLimitCommand("lumber", 0));
         sim.Step();
-        Assert.Equal((0, 0, false), (sim.World.Workshops.Get(sawmill).Ordered, sim.World.Workshops.Get(sawmill).Remaining,
-            sim.World.Workshops.Get(sawmill).IsUnlimited));
+        Assert.Equal(0, JobBoard.CyclesWanted(sim, recipe));
+        Assert.True(sim.World.Workshops.Has(sawmill));
         sim.Step(3000);
-        Assert.Equal(8, Stored(sim, storage, "lumber"));
+        Assert.Equal((8, 4), (Stored(sim, storage, "lumber"), Stored(sim, storage, "wood")));
     }
 
     [Fact]
@@ -515,7 +507,7 @@ public sealed class WorkCrewTests
             sim.Enqueue(new AssignWorkerCommand(sawmill, 1)); // refused: one worker per workshop
             sim.Enqueue(new AssignWorkerCommand(field, 1));
             sim.Enqueue(new AssignWorkerCommand(field, 1));
-            sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
+            sim.Enqueue(new SetStockLimitCommand("lumber", -1));
             return sim;
         }
 
@@ -543,7 +535,7 @@ public sealed class WorkCrewTests
     [Trait("Req", "FR-NPC-06")]
     [Trait("Req", "FR-ECO-02")]
     [Trait("Req", "NFR-04")]
-    public void AReplayOfAssignmentsAndAnUnlimitedOrderReproducesTheGame()
+    public void AReplayOfAssignmentsAndAHoldWithoutALimitReproducesTheGame()
     {
         Simulation sim = Simulation.CreateNewGame(Quiet, new NewGameOptions(Heroes.HeroTestWorld.Seed, 64, Difficulty.Normal));
         var recorder = new ReplayRecorder(sim);
@@ -568,7 +560,7 @@ public sealed class WorkCrewTests
         sim.Step();
         recorder.Enqueue(new AssignWorkerCommand(sawmill, 1));
         recorder.Enqueue(new AssignWorkerCommand(sawmill, 1)); // refused (one worker per workshop), replayed all the same
-        recorder.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
+        recorder.Enqueue(new SetStockLimitCommand("lumber", -1));
         sim.Step(2500);
         recorder.Enqueue(new AssignWorkerCommand(sawmill, -1));
         sim.Step(250);
@@ -579,7 +571,7 @@ public sealed class WorkCrewTests
 
         ReplayFile replay = ReplayFile.Parse(recorder.ToReplay().ToJson());
         Assert.Contains(replay.Commands, c => c.Command.Equals(new AssignWorkerCommand(sawmill, -1)));
-        Assert.Contains(replay.Commands, c => c.Command.Equals(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited)));
+        Assert.Contains(replay.Commands, c => c.Command.Equals(new SetStockLimitCommand("lumber", -1)));
         ReplayPlayer player = ReplayPlayer.Start(replay, Quiet);
         player.RunToEnd();
 

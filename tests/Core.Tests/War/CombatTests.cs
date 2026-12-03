@@ -413,10 +413,9 @@ public sealed class CombatTests
         Assert.All(residents.Except(crew), r => Assert.Equal(Id(sim, "unit_villager"), CombatantOf(sim, r).Unit));
 
         // The share of health is kept when the unit changes: a farmer at half health becomes a guard at half health. (A
-        // guard is no longer made by hand, 24.10.2026: set_profession refuses it; the profession is set straight here.)
+        // guard is made only by recruiting, 24.10.2026; the profession is set straight here.)
         EntityId hurt = residents.Except(crew).First();
         CombatRules.Damage(sim, hurt, 20, EntityId.None);
-        sim.Enqueue(new SetProfessionCommand(hurt, "guard"));
         sim.Step();
         Assert.Equal(Id(sim, "farmer"), world.Residents.Get(hurt).Profession);
         ref Core.Residents.Resident made = ref world.Residents.Get(hurt);

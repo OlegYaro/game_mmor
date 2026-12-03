@@ -15,10 +15,10 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The work of the building card (FR-NPC-06, FR-ECO-02, ADR 0009, ADR 0010; UI v2 wave 4, CONTROLS §4.1 п. 4–5): for a workshop the
-/// order — a tile per recipe of its type (the chosen one glows; P-76: the sawmill makes boards or bows), the quantity ribbon 1…10 and
-/// «∞», three mode glyphs («сделать N», «держать на складе N», «бесконечно»; the lit one pressed again stops the order) and what the
-/// order means now; the workers (one: a big portrait, the name, the skill and «Сменить J»; more: a row of portraits and empty places),
+/// The work of the building card (FR-NPC-06, FR-ECO-02, ADR 0009, ADR 0010; UI v2 wave 4, CONTROLS §4.1 п. 4–5): for a workshop a
+/// tile per recipe of its type (the chosen one glows; P-76: the forge makes swords or bows) and the one production knob, «держать N» of
+/// its product (step 2 wave 2.3в, CUT-01: the same number as in the storage window, <see cref="StockHoldCell"/>; «держать 0» switches
+/// the workshop off without pulling it down) with what it means now; the workers (one: a big portrait, the name, the skill and «Сменить J»; more: a row of portraits and empty places),
 /// the garrison (with «Нанять N бойцов J»; soldiers are never disbanded, a post sends its last soldier home with «−»), the dwellers of a
 /// house; for a mine its vein. It also chooses the scene and its state line: what the building
 /// does, or why it stands with the remedy a click leads to. Everything shown is read from Core; the buttons only send commands, and
@@ -29,6 +29,9 @@ public partial class InspectorPanel
     private const int BigPortrait = 64;
     private const int SkillMarks = 5;
 
+    // A hold just sent is shown until Core has it, at most this long (e.g. on pause).
+    private const ulong PendingHoldMsec = 3000;
+
     private VBoxContainer _work = null!;
     private VBoxContainer _order = null!;
     private Label _orderHead = null!;
@@ -36,11 +39,13 @@ public partial class InspectorPanel
     private HBoxContainer _tiles = null!;
     private readonly List<(Button Tile, string Recipe)> _recipeTiles = [];
     private string _tilesFor = string.Empty;
-    private OrderRibbon _amountRibbon = null!;
-    private readonly ModeButton[] _modes = new ModeButton[3];
+    private HBoxContainer _holdRow = null!;
+    private StockHoldCell? _hold;
+    private string _holdLimit = string.Empty;
+    private (int Hold, int From, ulong Until)? _pendingHold;
+    private int _shownHold;
     private Label _modeText = null!;
     private Label _modeDetail = null!;
-    private long _amount = WorkshopUi.DefaultAmount;
     private Label _crewHead = null!;
     private HBoxContainer _bigRow = null!;
     private PortraitSlot _bigFace = null!;
@@ -65,7 +70,6 @@ public partial class InspectorPanel
     private int _slotCount;
     private bool _garrison;
     private RecipeDef? _recipe;
-    private Workshop _shop;
 
     /// <summary>The recipe tiles of a workshop, in <see cref="ContentCatalog.RecipesOf"/> order.</summary>
     public IReadOnlyList<Button> RecipeButtons => [.. _recipeTiles.Select(t => t.Tile)];
@@ -88,25 +92,22 @@ public partial class InspectorPanel
     /// <summary>«Нанять N бойцов J» of a barracks.</summary>
     public KitButton HireButton => _hire;
 
-    /// <summary>The quantity ribbon of the order.</summary>
-    public OrderRibbon AmountRibbon => _amountRibbon;
+    /// <summary>The «держать N» control of the workshop's product, or null for a building that is no workshop.</summary>
+    public StockHoldCell? HoldCell => _order.Visible ? _hold : null;
 
-    /// <summary>The order mode shown (<see cref="WorkshopUi.ModeMake"/> … <see cref="WorkshopUi.ModeStop"/>).</summary>
-    public int OrderMode { get; private set; } = WorkshopUi.ModeStop;
+    /// <summary>The stock limit the card's «держать N» sets (the product's), or empty.</summary>
+    public string HoldLimit => _order.Visible ? _holdLimit : string.Empty;
 
-    /// <summary>The number of the order shown.</summary>
-    public long OrderAmount => _amountRibbon.Value;
-
-    /// <summary>The cycle time of the recipe made now, in game hours and minutes («2 ч 30 мин»); empty without an order.</summary>
+    /// <summary>The cycle time of the recipe made now, in game hours and minutes («2 ч 30 мин»).</summary>
     public string OrderTimeText { get; private set; } = string.Empty;
 
-    /// <summary>What the order means now («Держать на складе 6» and «есть 4, доделать 2»).</summary>
+    /// <summary>What the hold means now («Держать на складе 140: доски» and «есть 60, доделать 80 · сырьё …»).</summary>
     public string OrderText => _modeText.Text + "\n" + _modeDetail.Text;
 
-    /// <summary>True while the work block (order, workers, garrison) is shown.</summary>
+    /// <summary>True while the work block (hold, workers, garrison) is shown.</summary>
     public bool WorkVisible => _work.Visible;
 
-    /// <summary>True while the workshop's order is shown.</summary>
+    /// <summary>True while the workshop's recipes and hold are shown.</summary>
     public bool RecipeVisible => _order.Visible;
 
     /// <summary>The workers line: «Работники N/M» and the names, one per line after the first.</summary>
@@ -127,9 +128,6 @@ public partial class InspectorPanel
     /// <summary>The dweller slots of a house as shown.</summary>
     public IReadOnlyList<PortraitSlot> Dwellers => [.. _dwellSlots.Where(s => s.Visible)];
 
-    /// <summary>Presses mode <paramref name="mode"/> as its glyph does (the lit one stops the order).</summary>
-    public void PressMode(int mode) => OnMode(mode);
-
     private VBoxContainer BuildWork()
     {
         _work = new VBoxContainer { Name = "Work", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
@@ -145,13 +143,15 @@ public partial class InspectorPanel
         return holder;
     }
 
-    // «ЗАКАЗ»: the recipe tiles, the ribbon, the three modes and what the order means.
+    // «ДЕРЖАТЬ НА СКЛАДЕ»: the recipe tiles, the product's «держать N» and what it means now.
     private Control BuildOrder()
     {
         _order = new VBoxContainer { Name = "Order", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _orderHead = UiTheme.Label("ui.card.order", UiTheme.CapsLabel);
+        _orderHead = UiTheme.Label("ui.card.hold", UiTheme.CapsLabel);
         _orderHead.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _orderHead.TooltipText = "ui.card.hold.tip";
+        _orderHead.MouseFilter = MouseFilterEnum.Pass;
         _speed = UiTheme.Label(string.Empty, UiTheme.Muted, HorizontalAlignment.Right);
         _speed.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         head.AddChild(_orderHead);
@@ -159,32 +159,15 @@ public partial class InspectorPanel
         _order.AddChild(head);
         _tiles = new HBoxContainer { Name = "Recipes", MouseFilter = MouseFilterEnum.Ignore };
         _order.AddChild(_tiles);
-        _amountRibbon = new OrderRibbon { Name = "Amount", TooltipText = "ui.card.ribbon.tip" };
-        _amountRibbon.AmountChosen += OnAmount;
-        _amountRibbon.UnlimitedChosen += () => Send(WorkshopUi.ModeUnlimited, _amount);
-        _order.AddChild(_amountRibbon);
-        var modes = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        var glyphs = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
-        string[] tips = ["ui.card.mode.make.tip", "ui.card.mode.keep.tip", "ui.card.mode.unlimited.tip"];
-        for (int i = 0; i < _modes.Length; i++)
-        {
-            int mode = i;
-            _modes[i] = new ModeButton((ModeGlyph)i, tips[i]) { Name = "Mode" + i.ToString(CultureInfo.InvariantCulture), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-            _modes[i].Pressed += () => OnMode(mode);
-            glyphs.AddChild(_modes[i]);
-        }
-
-        modes.AddChild(glyphs);
-        var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _holdRow = new HBoxContainer { Name = "Hold", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+        _order.AddChild(_holdRow);
         _modeText = UiTheme.Label(string.Empty, UiTheme.Strong);
         _modeText.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         _modeDetail = UiTheme.Label(string.Empty, UiTheme.Muted);
         _modeDetail.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         _modeDetail.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        words.AddChild(_modeText);
-        words.AddChild(_modeDetail);
-        modes.AddChild(words);
-        _order.AddChild(modes);
+        _order.AddChild(_modeText);
+        _order.AddChild(_modeDetail);
         _order.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, Tok.SpaceS) });
         return _order;
     }
@@ -277,7 +260,6 @@ public partial class InspectorPanel
         _reason = null;
         _statusText = null;
         _recipe = null;
-        _shop = default;
         bool active = building.State == BuildingState.Active;
         int slots = 0;
         JobKind kind = JobKind.None;
@@ -318,7 +300,7 @@ public partial class InspectorPanel
         bool craft = kind == JobKind.Craft && world.Workshops.TryGet(Selected, out _);
         Workshop shop = craft ? world.Workshops.Get(Selected) : default;
         RecipeDef? recipe = craft ? content.Get<RecipeDef>(shop.Recipe) : null;
-        (_recipe, _shop) = (recipe, shop);
+        _recipe = recipe;
         _order.Visible = recipe is not null;
         _speed.Visible = craft && Construction.LevelOf(content, building).Work?.CraftSpeedPercent is not null;
         if (_speed.Visible)
@@ -350,8 +332,8 @@ public partial class InspectorPanel
             return;
         }
 
-        // Wave 1b: a workshop names the input it waits for ("Waits: no stone"); iteration 2: a keep that is reached is no problem.
-        _statusText = WorkshopUi.IdleText(this, sim, Selected, reason, shop, recipe);
+        // Wave 1b: a workshop names the input it waits for ("Waits: no stone"); a product at its hold is no problem.
+        _statusText = WorkshopUi.IdleText(this, sim, Selected, reason);
 
         // Wave 4: a forge without its smith says so under any other reason (the state line names only the first).
         if (SmithNote(sim, content, building, def) is { } smithNote)
@@ -501,7 +483,7 @@ public partial class InspectorPanel
         AssignmentsRequested?.Invoke(Selected);
     }
 
-    // The order of a workshop: the tiles, the ribbon and the mode.
+    // A workshop: the recipe tiles and the «держать N» of its product.
     private void ShowOrder(Simulation sim, BuildingDef def, Building building, Workshop shop, RecipeDef recipe)
     {
         ContentCatalog content = sim.Content;
@@ -530,39 +512,37 @@ public partial class InspectorPanel
             tile.SetPressedNoSignal(string.Equals(id, recipe.Id, StringComparison.Ordinal));
         }
 
-        int mode = WorkshopUi.ModeOf(shop);
-        OrderMode = mode;
         OrderTimeText = WorkshopUi.Duration(this, sim, WorkshopUi.CycleTicks(content, building, recipe));
-        long stocked = content.TryGetId(recipe.Output.Item, out DefId output) ? WorkshopKeepState.Stocked(sim, output) : 0;
-        long value = mode switch
+        StockLimitView view = StockLimits.Capture(sim)[StockLimits.IndexOf(content, content.TryGetId(recipe.Output.Item, out DefId output) ? output : default)];
+        if (_hold is null || !string.Equals(_holdLimit, view.Def.Id, StringComparison.Ordinal))
         {
-            WorkshopUi.ModeMake => shop.Ordered,
-            WorkshopUi.ModeKeep => shop.Keep,
-            _ => 0,
-        };
-        if (value > 0)
-        {
-            _amount = value;
+            _hold?.QueueFree();
+            _hold = new StockHoldCell(view.Def);
+            _hold.HoldChosen += SendHold;
+            _holdRow.AddChild(_hold);
+            _holdLimit = view.Def.Id;
+            _pendingHold = null;
         }
 
-        _amountRibbon.Set(value, mode == WorkshopUi.ModeUnlimited, true);
-        for (int i = 0; i < _modes.Length; i++)
+        int hold = view.Hold;
+        _shownHold = view.Hold;
+        if (_pendingHold is { } pending)
         {
-            _modes[i].SetPressedNoSignal(i == mode);
-            _modes[i].QueueRedraw();
+            // The pressed number shows until the simulation takes it; a hold changed meanwhile from elsewhere (the storage window, a
+            // command) wins at once.
+            if (pending.Hold == view.Hold || pending.From != view.Hold || Time.GetTicksMsec() >= pending.Until)
+            {
+                _pendingHold = null;
+            }
+            else
+            {
+                hold = pending.Hold;
+            }
         }
 
+        _hold.Show(view, hold);
         (StatusKind rawKind, string raw) = WorkshopUi.Raw(this, sim, shop, recipe);
-        string item = BuildingText.ItemName(this, content, recipe.Output.Item);
-        (string text, string detail) = mode switch
-        {
-            WorkshopUi.ModeMake => (BuildingText.Format(this, "ui.card.mode.make", shop.Ordered),
-                BuildingText.Format(this, "ui.card.mode.make.detail", shop.Ordered - shop.Remaining, shop.Ordered)),
-            WorkshopUi.ModeKeep => (BuildingText.Format(this, "ui.card.mode.keep", shop.Keep),
-                BuildingText.Format(this, "ui.card.mode.keep.detail", stocked, Math.Max(0, shop.Keep - stocked))),
-            WorkshopUi.ModeUnlimited => (Tr("ui.card.mode.unlimited"), Tr("ui.production.unlimited_note")),
-            _ => (Tr("ui.card.mode.stop"), BuildingText.Format(this, "ui.card.mode.stop.detail", item)),
-        };
+        (string text, string detail) = WorkshopUi.HoldWords(this, sim, view, hold, recipe);
         SetText(_modeText, text);
         SetText(_modeDetail, detail + " · " + raw);
         _modeDetail.ThemeTypeVariation = rawKind switch
@@ -638,29 +618,16 @@ public partial class InspectorPanel
         SizeFlagsVertical = SizeFlags.ShrinkCenter,
     };
 
-    // A number of the ribbon: the mode stays (make or keep), a stopped or endless order becomes «сделать N».
-    private void OnAmount(long amount)
+    // The card's «держать N»: the same command as the storage window's (one number per good); shown at once, until Core has it.
+    private void SendHold(int hold)
     {
-        _amount = Math.Clamp(amount, 1, WorkshopUi.MaxAmount);
-        int mode = OrderMode is WorkshopUi.ModeMake or WorkshopUi.ModeKeep ? OrderMode : WorkshopUi.ModeMake;
-        Send(mode, _amount);
-    }
-
-    // A mode glyph: the lit one stops the order, another takes the ribbon's number.
-    private void OnMode(int mode)
-    {
-        Send(mode == OrderMode ? WorkshopUi.ModeStop : mode, _amount);
-    }
-
-    private void Send(int mode, long amount)
-    {
-        WorkshopUi.Send(_host, Selected, mode, amount);
-        OrderMode = mode;
-        if (_host is { IsRunning: true } host && host.Scheduler.IsPaused)
+        if (_host is not { IsRunning: true } host || _holdLimit.Length == 0)
         {
-            // On pause Core steps only when asked: show the choice at once.
-            _amountRibbon.Set(mode is WorkshopUi.ModeMake or WorkshopUi.ModeKeep ? amount : 0, mode == WorkshopUi.ModeUnlimited, true);
+            return;
         }
+
+        host.Send(new SetStockLimitCommand(_holdLimit, hold));
+        _pendingHold = (hold, _shownHold, Time.GetTicksMsec() + PendingHoldMsec);
     }
 
     // ◆◆◆◇◇ for a skill.

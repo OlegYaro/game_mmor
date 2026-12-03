@@ -1,3 +1,4 @@
+using System.Globalization;
 using Core.Buildings;
 using Core.Content;
 using Core.Economy;
@@ -301,13 +302,15 @@ public static class WindowsUiSmoke
             return "windows ui: a house must not show the work block";
         }
 
-        // Iteration 2 (В5), UI v2 wave 4: a new sawmill keeps the stock of its data («держать на складе N»), shown by the card's order.
+        // Step 2 wave 2.3в: a new sawmill works by the settlement's «держать N» of boards, shown in its card.
         inspector.Show(sawmill);
-        if (!inspector.WorkVisible || inspector.WorkersText.Length == 0 || !inspector.RecipeVisible || inspector.OrderMode != WorkshopUi.ModeKeep
-            || inspector.OrderAmount != world.Workshops.Get(sawmill).Keep || inspector.IdleText.Length == 0
+        int boards = sim.Content.Labor.LimitIndexOf("lumber");
+        int hold = StockLimits.HoldOf(sim, boards);
+        if (!inspector.WorkVisible || inspector.WorkersText.Length == 0 || !inspector.RecipeVisible || inspector.HoldLimit != "lumber"
+            || inspector.HoldCell?.HoldText != hold.ToString(CultureInfo.InvariantCulture) || inspector.IdleText.Length == 0
             || !inspector.RemoveWorkerButton.Disabled || inspector.AddWorkerButton.Disabled)
         {
-            return $"windows ui: the sawmill's card is wrong (workers '{inspector.WorkersText}', mode {inspector.OrderMode}, idle '{inspector.IdleText}')";
+            return $"windows ui: the sawmill's card is wrong (workers '{inspector.WorkersText}', hold {inspector.HoldLimit} '{inspector.HoldCell?.HoldText}', idle '{inspector.IdleText}')";
         }
 
         inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
@@ -324,43 +327,31 @@ public static class WindowsUiSmoke
             return $"windows ui: a sawmill with its one worker must shut '+' and show its speed ('{inspector.SpeedText}')";
         }
 
-        inspector.PressMode(WorkshopUi.ModeUnlimited);
+        // The card's «+» of the hold raises the settlement's hold of boards by one step (the storage window shows the same number).
+        inspector.HoldCell!.Stepper.Press(up: true);
         sim.Step(2);
         inspector.Refresh();
-        if (!world.Workshops.Get(sawmill).IsUnlimited || inspector.OrderMode != WorkshopUi.ModeUnlimited || !inspector.AmountRibbon.Unlimited
-            || !inspector.OrderText.Contains(inspector.Tr("ui.production.unlimited_note"), StringComparison.Ordinal))
+        int raised = hold + sim.Content.Labor.StockLimits[boards].Step;
+        if (StockLimits.HoldOf(sim, boards) != raised || inspector.HoldCell.HoldText != raised.ToString(CultureInfo.InvariantCulture))
         {
-            return $"windows ui: «∞» did not make the order unlimited ('{inspector.OrderText}')";
+            return $"windows ui: the card's «+» of the hold gave {StockLimits.HoldOf(sim, boards)} (expected {raised})";
         }
 
-        // The ribbon's 5 on an endless order: «сделать 5».
-        inspector.AmountRibbon.Press(5);
+        // «Держать 0» switches the sawmill off; «−» frees its worker, and the card says the boards are at their hold.
+        host.Send(new SetStockLimitCommand("lumber", 0));
         sim.Step(2);
-        inspector.Refresh();
-        if (world.Workshops.Get(sawmill).Ordered != 5 || inspector.OrderMode != WorkshopUi.ModeMake || inspector.OrderAmount != 5)
-        {
-            return "windows ui: the ribbon's 5 did not order 5 cycles";
-        }
-
-        // The lit mode pressed again stops the order.
-        inspector.PressMode(WorkshopUi.ModeMake);
-        sim.Step(2);
-        inspector.Refresh();
-        if (world.Workshops.Get(sawmill).HasOrder || inspector.OrderMode != WorkshopUi.ModeStop)
-        {
-            return $"windows ui: the lit «сделать» pressed again did not remove the order (mode {inspector.OrderMode})";
-        }
-
         inspector.RemoveWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step(2);
         inspector.Refresh();
-        if (WorkCrews.Of(world, sawmill).Count != 0 || inspector.IdleText != inspector.Tr("ui.inspector.work.idle.no_order"))
+        if (WorkCrews.Of(world, sawmill).Count != 0 || inspector.IdleText != inspector.Tr("ui.inspector.work.idle.limit_reached"))
         {
             return $"windows ui: '-' did not free the worker or the idle reason is wrong ('{inspector.IdleText}')";
         }
 
+        host.Send(new SetStockLimitCommand("lumber", hold));
+        sim.Step(2);
         inspector.Hide();
-        GD.Print("Smoke work block: workers, orders and idle reason OK");
+        GD.Print("Smoke work block: workers, the hold of the product and idle reason OK");
         return null;
     }
 
@@ -438,48 +429,10 @@ public static class WindowsUiSmoke
         EntityId first = world.Residents.Entities.ToArray()
             .First(r => WorkPriorities.Allows(sim.Content.Get<ProfessionDef>(world.Residents.Get(r).Profession), JobKind.Chop));
         ResidentsWindow.Row? row = residents.RowOf(first);
-        if (row is null || row.NameText.Length == 0 || row.StateText.Length == 0 || row.HomeText.Length == 0 || row.Profession.Text.Length == 0
+        if (row is null || row.NameText.Length == 0 || row.StateText.Length == 0 || row.HomeText.Length == 0 || row.ProfessionText.Length == 0
             || !row.HasFace || residents.SummaryText.Length == 0)
         {
             return "windows ui: a resident row (face, name, trade, state, home) or the summary is empty";
-        }
-
-        // UI v2 wave 5 (RES-03 removed): «Строить» puts wood and stone first for everybody of a trade who may take them, the trade second;
-        // the laborers stay on the building sites.
-        EntityId worker = Worker();
-        if (worker == EntityId.None)
-        {
-            host.Send(new SpawnResidentCommand("lumberjack"));
-            sim.Step();
-            worker = Worker();
-        }
-
-        residents.PressPreset(WorkPreset.Build);
-        sim.Step(2);
-        residents.Refresh();
-        int after = worker == EntityId.None ? -1 : world.Residents.Get(worker).Priorities.Get(JobKind.Chop);
-        if (after != WorkPresets.FocusTier || WorkPresets.Current(sim) != WorkPreset.Build || residents.CurrentPreset != WorkPreset.Build)
-        {
-            return $"windows ui: «Строить» left chop at {after} (expected {WorkPresets.FocusTier}), lit {residents.CurrentPreset}";
-        }
-
-        residents.PressPreset(WorkPreset.Build);
-        sim.Step(2);
-        residents.Refresh();
-
-        // The profession drop-down: an ordinary profession other than the current one.
-        // 25.10.2026: the list holds no soldier's profession (soldiers are recruited), so its items are the working ones.
-        List<ProfessionDef> ordinary = sim.Content.Professions.Where(p => p.Kind == "ordinary" && !WorkPriorities.IsSoldier(p)).ToList();
-        DefId current = world.Residents.Get(first).Profession;
-        int pick = ordinary.FindIndex(p => sim.Content.TryGetId(p.Id, out DefId id) && id != current);
-        row.Profession.EmitSignal(MenuButton.SignalName.AboutToPopup);
-        row.Profession.GetPopup().EmitSignal(PopupMenu.SignalName.IdPressed, (long)pick);
-        sim.Step(2);
-        residents.Refresh();
-        DefId chosen = world.Residents.Get(first).Profession;
-        if (!sim.Content.TryGetId(ordinary[pick].Id, out DefId expectedProfession) || chosen != expectedProfession)
-        {
-            return "windows ui: the profession drop-down did not change the profession";
         }
 
         string? refusal = CheckRefusal(host, root, residents, first, store);
@@ -512,15 +465,8 @@ public static class WindowsUiSmoke
         }
 
         residents._UnhandledInput(key);
-        GD.Print($"Smoke residents window: {Residents} rows, preset «Строить» chop {after}, profession changed OK");
+        GD.Print($"Smoke residents window: {Residents} rows with faces, names, trades, states and homes OK");
         return residents.IsOpen ? "windows ui: P did not close the residents window" : null;
-
-        // A resident of a trade that may chop (a laborer keeps the building sites under «Строить»).
-        EntityId Worker() => world.Residents.Entities.ToArray().FirstOrDefault(r =>
-        {
-            ProfessionDef p = sim.Content.Get<ProfessionDef>(world.Residents.Get(r).Profession);
-            return WorkPriorities.ForProfession(p).Bits != 0 && WorkPriorities.Allows(p, JobKind.Chop);
-        }, EntityId.None);
     }
 
     // The embassies (UI v2 wave 5: the tab «Посольства» of the hub «Мир и войско»): the O key and the hub's page open it, it lists both

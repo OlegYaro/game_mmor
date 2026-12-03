@@ -51,7 +51,7 @@ public sealed class SaveResidentTests
         Simulation sim = BuildSettlement();
         byte[] bytes = SaveGame.ToBytes(sim);
 
-        SaveLoadResult loaded = SaveGame.Read(bytes, Certain);
+        SaveLoadResult loaded = SaveGame.Read(bytes, sim.Content); // the test world's content (no automatic trades)
 
         Assert.True(loaded.Succeeded, loaded.Error?.Message);
         Simulation copy = loaded.Simulation!;

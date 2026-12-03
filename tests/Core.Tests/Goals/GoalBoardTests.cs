@@ -168,17 +168,17 @@ public sealed class GoalBoardTests
     }
 
     [Fact]
-    public void AFieldWithFewFarmersAsksForAWantOfAFifthOfTheResidentsUntilItIsSet()
+    public void AFieldWithAFarmerAsksForNoWantAnyMore()
     {
-        // Wave 1b: the farmers' want is automatic (one per five residents, the owner's rule of about six); a player who set it lower is asked
-        // for farmers in the residents window once a field stands, and the warning is ticked off once the want is set.
+        // Step 2 wave 2.3в (CUT-01): the farmers' want is automatic and no order sets it, so the panel's old warning «Мало фермеров —
+        // добавьте «хочу»» is gone; a field with its farmer is ticked off without any want.
+        Assert.DoesNotContain(Data.Goals, g => g.Id == "need_farmers");
         Simulation sim = NewGame();
         var board = new GoalBoard(Data);
         Build(sim, "campfire");
         Build(sim, "storage");
         Build(sim, "house");
         Build(sim, "field");
-        sim.Enqueue(new SetWantCommand("farmer", 0));
         for (int i = 0; i < 7; i++)
         {
             sim.Enqueue(new SpawnResidentCommand());
@@ -187,33 +187,21 @@ public sealed class GoalBoardTests
         sim.Step();
         FillFood(sim); // wave 3: a hungry settlement hears about food first
         board.Update(sim);
-        Assert.NotEqual("need_farmers", board.ShortGoal?.Def.Id); // the field's worker first
+        Assert.Equal("need_farmer", board.ShortGoal?.Def.Id); // the field's worker first
 
         EntityId field = sim.World!.Buildings.Entities.ToArray().First(b => sim.Content.Get(sim.World.Buildings.Get(b).Def).Id == "field");
         sim.Enqueue(new AssignWorkerCommand(field, 1));
         sim.Step();
         board.Update(sim);
-        Assert.Equal("need_farmers", board.ShortGoal?.Def.Id);
-        Assert.Equal((1, 2), (board.ShortGoal!.Conditions[0].Current, board.ShortGoal.Conditions[0].Target)); // want 1 of ⌈7/5⌉
-
-        sim.Enqueue(new SetWantCommand("farmer", 2));
-        sim.Step();
-        board.Update(sim);
-        Assert.NotEqual("need_farmers", board.ShortGoal?.Def.Id);
-
-        // The automatic want keeps one per five residents: no warning either.
-        sim.Enqueue(new SetWantCommand("farmer", -1));
-        sim.Step();
-        board.Update(sim);
-        Assert.NotEqual("need_farmers", board.ShortGoal?.Def.Id);
+        Assert.NotEqual("need_farmer", board.ShortGoal?.Def.Id);
     }
 
     /// <summary>
     /// Wave 3: the new warnings measure what the rules ask: a short harvest past the camp (the newcomers' gate), firewood and food for
-    /// the coming winter, the era's house limit, a workshop without an order.
+    /// the coming winter, the era's house limit.
     /// </summary>
     [Fact]
-    public void TheWinterTheHarvestTheLimitAndTheOrderWarningsMeasureTheRules()
+    public void TheWinterTheHarvestAndTheLimitWarningsMeasureTheRules()
     {
         Simulation sim = NewGame(Core.Tests.Sim.SimTestData.WinterFirst);
         var board = new GoalBoard(Data);
@@ -302,7 +290,6 @@ public sealed class GoalBoardTests
         Build(sim, "storage");
         Build(sim, "house");
         Build(sim, "field");
-        sim.Enqueue(new SetWantCommand("farmer", 3));
         for (int i = 0; i < 3; i++)
         {
             sim.Enqueue(new SpawnResidentCommand("farmer"));

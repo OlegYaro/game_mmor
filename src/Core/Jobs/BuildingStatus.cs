@@ -18,38 +18,38 @@ public enum BuildingStatusKind : byte
     /// <summary>A field, mine or workshop with nobody at work and nobody assigned.</summary>
     NoWorkers = 2,
 
-    /// <summary>A workshop with an order waits for an input no storage holds (<see cref="BuildingStatus.Item"/>).</summary>
+    /// <summary>A workshop whose product is below its hold waits for an input no storage holds (<see cref="BuildingStatus.Item"/>).</summary>
     WaitsForInput = 3,
 
-    /// <summary>A workshop without an order.</summary>
-    NoOrder = 4,
-
     /// <summary>A mine whose vein is empty.</summary>
-    VeinEmpty = 5,
+    VeinEmpty = 4,
 
-    /// <summary>A field, mine or workshop whose item reached its stock limit (<see cref="BuildingStatus.Limit"/>): its workers rest.</summary>
-    LimitReached = 6,
+    /// <summary>
+    /// A field, mine or workshop whose item reached its stock limit "hold N" (<see cref="BuildingStatus.Limit"/>; a workshop of a
+    /// good held at 0 is switched off this way): its workers rest.
+    /// </summary>
+    LimitReached = 5,
 
     /// <summary>A storage whose every stack is used.</summary>
-    StorageFull = 7,
+    StorageFull = 6,
 
     /// <summary>Goods wait in a storage's yard (<see cref="BuildingStatus.Count"/>): laborers unload them when there is room.</summary>
-    YardWaiting = 8,
+    YardWaiting = 7,
 
     /// <summary>
     /// Wave 4 (SIM-009): an outpost whose garrison has no soldier and no barracks has one free: its convoy cannot leave ("needs 1
     /// guard — assign one").
     /// </summary>
-    OutpostNoEscort = 9,
+    OutpostNoEscort = 8,
 
     /// <summary>Wave 4: an outpost without a soldier of its own; a soldier of a barracks escorts its convoy.</summary>
-    OutpostBarracksEscort = 10,
+    OutpostBarracksEscort = 9,
 
     /// <summary>
     /// Wave 4 (ECO-039): a forge above the base tier without the smith at it: its weapons are of the base tier
     /// (<see cref="BuildingStatus.Count"/>).
     /// </summary>
-    NoSmith = 11,
+    NoSmith = 10,
 }
 
 /// <summary>The status line of a building (<see cref="BuildingStatuses.Of"/>).</summary>
@@ -129,18 +129,19 @@ public static class BuildingStatuses
         return IsUnmanned(world, building) ? new BuildingStatus(BuildingStatusKind.NoWorkers) : default;
     }
 
-    // A workshop: no order, its product at its stock limit (CTRL-022), an input no main storage holds (and the buffer lacks),
-    // nobody at work.
+    // A workshop: its product at its stock limit "hold N" (CTRL-022; the loads on their way counted), an input no main storage
+    // holds (and the buffer lacks), nobody at work.
     private static BuildingStatus CraftStatus(Simulation sim, GameWorld world, EntityId building, Building b, BuildingDef def)
     {
-        if (!world.Workshops.TryGet(building, out Economy.Workshop shop) || WorkshopRules.CyclesLeft(shop) <= 0)
+        if (!world.Workshops.TryGet(building, out Economy.Workshop shop))
         {
-            return new BuildingStatus(BuildingStatusKind.NoOrder);
+            return default;
         }
 
         RecipeDef? recipe = sim.Content.TryGet(sim.Content.Get(shop.Recipe).Id, out RecipeDef r) ? r : WorkshopRules.RecipeOf(sim.Content, def);
-        if (recipe is not null && WorkshopRules.OutputOf(sim.Content, recipe) is var product && !StockLimits.IsWanted(sim, product))
+        if (recipe is not null && WorkshopRules.CyclesWanted(sim, recipe) == 0)
         {
+            DefId product = WorkshopRules.OutputOf(sim.Content, recipe);
             return new BuildingStatus(BuildingStatusKind.LimitReached, sim.Content.Get(product).Id, Limit: StockLimits.IndexOf(sim.Content, product));
         }
 

@@ -8,7 +8,8 @@ namespace Core.Save;
 /// <c>'\n'</c>. Compact JSON never contains a raw newline, so the first <c>'\n'</c> always ends the header. The rest
 /// of the file is the body (<see cref="SaveBodyDto"/>) encoded as the header's <c>codec</c> says.</para>
 /// <para>Until the first public build the format has no migrations (ADR 0040): a change of the body or the header changes
-/// the format in place and the golden sample of the current format is made again (<c>UPDATE_GOLDEN=1</c>). From the first
+/// the format in place, or bumps <see cref="CurrentVersion"/> when the owner asks for it (v101), and the golden sample of the
+/// current format is made again (<c>UPDATE_GOLDEN=1</c>); an older file is refused, never migrated. From the first
 /// public build on, every change bumps <see cref="CurrentVersion"/> and comes with a migration from the previous version and
 /// a sample file of it, as ADR 0007 says.</para>
 /// </remarks>
@@ -21,9 +22,11 @@ public static class SaveFormat
     /// <remarks>
     /// The format was reset on 03.12.2026 (concept rework step 2, wave 2.1, ADR 0040): the versions 1 to 25 and their chain
     /// of 24 migrations are gone, and the number jumped to 100 so that it never meets an old one. Files of the versions
-    /// below 100 were written by the builds before the reset and do not open.
+    /// below 100 were written by the builds before the reset and do not open. v101 (step 2 wave 2.3в, 03.12.2026, one
+    /// production knob): the trades' "want N" (<c>settlement.wants</c>), the workshops' order (<c>ordered</c>,
+    /// <c>remaining</c>) and keep (<c>workshopKeep</c>) are gone; a v100 file is refused like any older one, without a migration.
     /// </remarks>
-    public const int CurrentVersion = 100;
+    public const int CurrentVersion = 101;
 
     /// <summary>Date of the format reset (ADR 0040), for logs and the player's message about an old file.</summary>
     public const string ResetDate = "03.12.2026";

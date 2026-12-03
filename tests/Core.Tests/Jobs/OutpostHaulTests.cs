@@ -70,7 +70,7 @@ public sealed class OutpostHaulTests
         EntityId second = JobTestWorld.SpawnIdle(sim, "miner");
         sim.Positions.Get(second) = sim.Positions.Get(miner);
         world.Movers.Get(second) = Mover.Idle;
-        sim.Enqueue(new SetWorkPriorityCommand(second, JobKinds.NameOf(JobKind.Mine), 1));
+        JobTestWorld.SetPriority(sim, second, JobKind.Mine, 1);
         sim.Enqueue(new SetStockLimitCommand("food", 0)); // no berries as hands work (wave 1b), so it stands idle
         sim.Step(100);
         Assert.Equal(JobKind.None, JobTestWorld.JobOf(sim, second).Kind);

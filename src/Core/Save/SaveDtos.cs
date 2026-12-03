@@ -550,21 +550,15 @@ public sealed record PoisDto(IReadOnlyList<int> Opened);
 /// <param name="DaysWithoutFood">Days in a row the settlement could not eat its fill; 0 without a shortage.</param>
 /// <param name="LastLeaveDay">Day the last hungry resident left in the current shortage; -1 when none did.</param>
 /// <param name="Treasury">The settlement's gold outside the storages (format v22, wave 1b); 0 without a world.</param>
-/// <param name="StockLimits">The holds of the stock limits "hold N" in data order (format v22; the gathering toggles of v13–v21 before); empty without a world.</param>
-/// <param name="Wants">The "want N" of the trades in data order (format v22); empty without a world.</param>
+/// <param name="StockLimits">The holds of the stock limits "hold N" in data order (the one production knob, v101); empty without a world.</param>
 /// <param name="Yard">Goods waiting in the storages' yards by storage then item (format v22); empty without a world.</param>
 public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay, int Treasury, IReadOnlyList<StockLimitDto> StockLimits,
-    IReadOnlyList<WantDto> Wants, IReadOnlyList<YardEntryDto> Yard);
+    IReadOnlyList<YardEntryDto> Yard);
 
 /// <summary>A stock limit "hold N" (format v22).</summary>
 /// <param name="Limit">Stock limit id.</param>
-/// <param name="Hold">The hold: -1 no limit, 0 gather none; a food limit counts days.</param>
+/// <param name="Hold">The hold: -1 no limit, 0 make none; a food limit counts days.</param>
 public sealed record StockLimitDto(string Limit, int Hold);
-
-/// <summary>A trade's "want N" (format v22).</summary>
-/// <param name="Profession">Profession id of the trade.</param>
-/// <param name="Count">The want.</param>
-public sealed record WantDto(string Profession, int Count);
 
 /// <summary>Goods waiting in a storage's yard (format v22).</summary>
 /// <param name="Index">Storage slot index.</param>
@@ -688,9 +682,6 @@ public sealed record EntitiesDto(IReadOnlyList<int> Generations, IReadOnlyList<b
 /// <param name="Durability">Durability components in ascending entity index order (since v10).</param>
 /// <param name="Ladder">Ladder components in ascending entity index order (since v10).</param>
 /// <param name="GarrisonOrder">Garrison order components in ascending entity index order (since v11).</param>
-/// <param name="WorkshopKeep">
-/// Iteration 2 (В5): the «держать N» of the workshops that have one, ascending; a v24 field with a natural default, absent: every keep 0.
-/// </param>
 public sealed record ComponentsDto(
     IReadOnlyList<PositionEntryDto> Position,
     IReadOnlyList<RevealerEntryDto> Revealer,
@@ -708,8 +699,7 @@ public sealed record ComponentsDto(
     IReadOnlyList<PartyMemberEntryDto> PartyMember,
     IReadOnlyList<DurabilityEntryDto> Durability,
     IReadOnlyList<LadderEntryDto> Ladder,
-    IReadOnlyList<GarrisonOrderEntryDto> GarrisonOrder,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Economy.WorkshopKeepDto>? WorkshopKeep = null);
+    IReadOnlyList<GarrisonOrderEntryDto> GarrisonOrder);
 
 /// <summary>One combatant with its owner (M4, format v10).</summary>
 /// <param name="Index">Owner slot index.</param>
@@ -946,17 +936,15 @@ public sealed record JobEntryDto(
 /// <param name="Categories">Allowed category names in category order (resource, food, material, currency); may be empty.</param>
 public sealed record StorageFilterEntryDto(int Index, int Generation, IReadOnlyList<string> Categories);
 
-/// <summary>A workshop (FR-ECO-02): the player's order and the inputs waiting in its buffer.</summary>
+/// <summary>A workshop (FR-ECO-02): its recipe and the inputs waiting in its buffer (v101: no order of its own).</summary>
 /// <param name="Index">Owner slot index.</param>
 /// <param name="Generation">Owner generation.</param>
 /// <param name="Recipe">Recipe id of the workshop type.</param>
-/// <param name="Ordered">Cycles the player ordered last; 0 without an order; -1 for an unlimited order (since v7).</param>
-/// <param name="Remaining">Cycles of that order still to finish, 0 to <paramref name="Ordered"/>; -1 with an unlimited order.</param>
 /// <param name="Buffer">
 /// Non-empty buffer stacks in ascending slot order; the number of stacks follows from the recipe (two input sets), so it
 /// is not saved.
 /// </param>
-public sealed record WorkshopEntryDto(int Index, int Generation, string Recipe, int Ordered, int Remaining, IReadOnlyList<ItemSlotDto> Buffer);
+public sealed record WorkshopEntryDto(int Index, int Generation, string Recipe, IReadOnlyList<ItemSlotDto> Buffer);
 
 /// <summary>The residents assigned to a building (FR-NPC-06, format v7), as two parallel arrays in assignment order.</summary>
 /// <param name="Index">Building slot index.</param>

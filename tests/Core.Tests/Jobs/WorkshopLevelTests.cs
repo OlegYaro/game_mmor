@@ -55,7 +55,7 @@ public sealed class WorkshopLevelTests
         EntityId sawmill = Build(sim, "sawmill");
         Fill(sim, storage, "wood", 60);
         EntityId craftsman = Spawn(sim, "craftsman");
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
+        sim.Enqueue(new SetStockLimitCommand("lumber", -1));
         sim.Step();
         BuildingDef def = sim.Content.Get<BuildingDef>(BuildingOf(sim, sawmill).Def);
         int own = JobBoard.SkillSpeedPermille(sim, sim.World!.Residents.Get(craftsman), CraftingSkill);
@@ -75,7 +75,7 @@ public sealed class WorkshopLevelTests
         Assert.Equal(percent2, WorkshopRules.SpeedPercentOf(sim.Content, BuildingOf(sim, sawmill)));
         Assert.Equal(own * percent2 / 100, OneTickOfWork(sim, craftsman));
         Assert.Equal("recipe_lumber", sim.Content.Get(sim.World.Workshops.Get(sawmill).Recipe).Id); // the same recipe
-        Assert.True(sim.World.Workshops.Get(sawmill).IsUnlimited); // and the same order
+        Assert.Equal(int.MaxValue, JobBoard.CyclesWanted(sim, sim.Content.Get<RecipeDef>(sim.World.Workshops.Get(sawmill).Recipe))); // and the same hold
 
         // Level 3 (town era): faster again, still one worker.
         ReachEra(sim, "town");
@@ -139,8 +139,8 @@ public sealed class WorkshopLevelTests
         Assert.Equal(BuildResult.SlotsFull, Order(sim, new AssignWorkerCommand(sawmill, 1)).Result);
         EntityId assigned = Assert.Single(WorkCrews.Of(sim.World!, sawmill));
 
-        // With an order and two idle craftsmen only one ever holds the work slot; the assigned one works.
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
+        // With boards wanted and two idle craftsmen only one ever holds the work slot; the assigned one works.
+        sim.Enqueue(new SetStockLimitCommand("lumber", -1));
         ReservationTarget slot = ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, sawmill);
         bool assignedWorked = false;
         for (int i = 0; i < 3000; i++)
@@ -198,15 +198,9 @@ public sealed class WorkshopLevelTests
         EntityId craftsman = Spawn(sim, "craftsman");
         EntityId lumberjack = Spawn(sim, "lumberjack");
 
-        // The order to gather is refused, the priority stays 0.
-        foreach (string job in new[] { "chop", "quarry", "forage", "farm", "mine", "plant" })
-        {
-            sim.Enqueue(new SetWorkPriorityCommand(craftsman, job, 1));
-        }
-
-        sim.Step();
-        Assert.Equal(WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(sim.World!.Residents.Get(craftsman).Profession)),
-            sim.World.Residents.Get(craftsman).Priorities);
+        // Its own priorities hold no gathering.
+        WorkPriorities own = sim.World!.Residents.Get(craftsman).Priorities;
+        Assert.All(new[] { JobKind.Chop, JobKind.Quarry, JobKind.Forage, JobKind.Farm, JobKind.Mine, JobKind.Plant }, kind => Assert.Equal(0, own.Get(kind)));
 
         // Even with every priority set behind the rules' back (an old save, a test), no workshop: the craftsman stays idle
         // while there is wood, stone, berries and a field to work.
@@ -237,8 +231,9 @@ public sealed class WorkshopLevelTests
         Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(sawmill, 1)).Result);
         Assert.Equal([craftsman], WorkCrews.Of(sim.World!, sawmill));
 
-        // The sawmill has no order; the stonecutter has one: the craftsman crafts there and stays in the sawmill's crew.
-        sim.Enqueue(new SetWorkshopOrderCommand(stonecutter, 1));
+        // No boards wanted, one block: the craftsman crafts at the stonecutter and stays in the sawmill's crew.
+        sim.Enqueue(new SetStockLimitCommand("lumber", 0));
+        sim.Enqueue(new SetStockLimitCommand("stone_block", 1));
         StepUntil(sim, () => JobOf(sim, craftsman) is { Kind: JobKind.Craft, Phase: JobPhase.Working });
         Assert.Equal(stonecutter, JobOf(sim, craftsman).Building);
         Assert.Equal([craftsman], WorkCrews.Of(sim.World!, sawmill));
@@ -246,21 +241,23 @@ public sealed class WorkshopLevelTests
 
         // Once its own workshop has work, it works there again.
         Fill(sim, storage, "wood", 4);
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 1));
+        sim.Enqueue(new SetStockLimitCommand("lumber", 1));
         StepUntil(sim, () => JobOf(sim, craftsman) is { Kind: JobKind.Craft, Phase: JobPhase.Working } && JobOf(sim, craftsman).Building == sawmill);
     }
 
     [Fact]
     [Trait("Req", "FR-NPC-07")]
-    public void AResidentMadeACraftsmanDropsItsGatheringAtOnce()
+    public void AResidentPinnedToAWorkshopDropsItsGatheringAtOnce()
     {
         (Simulation sim, _) = NewSettlement();
+        EntityId sawmill = Build(sim, "sawmill");
+        sim.Enqueue(new SetStockLimitCommand("lumber", 0)); // nothing to make there
         EntityId resident = Spawn(sim, "lumberjack");
         StepUntil(sim, () => JobOf(sim, resident).Kind == JobKind.Chop && !JobOf(sim, resident).IsCarrying);
 
-        sim.Enqueue(new SetProfessionCommand(resident, "craftsman"));
-        sim.Step();
+        Assert.Equal(BuildResult.Ok, Order(sim, new AssignResidentCommand(sawmill, resident)).Result);
 
+        Assert.Equal("craftsman", sim.Content.Get(sim.World!.Residents.Get(resident).Profession).Id);
         Assert.Equal(JobKind.None, JobOf(sim, resident).Kind);
         for (int i = 0; i < 500; i++)
         {

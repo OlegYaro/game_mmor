@@ -117,7 +117,7 @@ public sealed class OwnerRequestsEndToEndTests
         Fill(sim, storage, "ore", 6);
         long oreUsed = Flow(sim, LedgerFlow.Consumed, "ore");
         long woodUsed = Flow(sim, LedgerFlow.Consumed, "wood");
-        Run(console, sim, $"order {smelter.Index} 2");
+        Run(console, sim, "limit ingot 2"); // step 2 wave 2.3в: two ingots wanted, by the hold of the product
         StepUntil(sim, () => StoredEverywhere(sim, "ingot") >= 2, 10_000);
         Assert.Equal(4, Flow(sim, LedgerFlow.Consumed, "ore") - oreUsed);
         Assert.Equal(2, Flow(sim, LedgerFlow.Consumed, "wood") - woodUsed);
@@ -131,7 +131,7 @@ public sealed class OwnerRequestsEndToEndTests
         Assert.Contains(console.Execute($"recipe {forge.Index}").Lines, l => l.Contains("recipe_bow: 3 lumber -> 1 bow", StringComparison.Ordinal));
         Run(console, sim, $"recipe {forge.Index} recipe_bow");
         Fill(sim, storage, "lumber", 6);
-        Run(console, sim, $"order {forge.Index} 2");
+        Run(console, sim, "limit bow 2");
         StepUntil(sim, () => StoredEverywhere(sim, "bow") >= 2, 10_000);
         Assert.Equal(2, Flow(sim, LedgerFlow.Produced, "bow"));
 
@@ -158,11 +158,12 @@ public sealed class OwnerRequestsEndToEndTests
             + $"bows {Flow(sim, LedgerFlow.Produced, "bow")}; 4 boards {slow} ticks at I, {fast} at II; tick {sim.Tick}");
     }
 
-    // Orders `count` boards at the sawmill and returns the ticks until they are produced.
+    // The boards held without a limit: the ticks until the sawmill has made `count` more.
     private static int TicksForBoards(Simulation sim, ConsoleType console, EntityId sawmill, int count)
     {
+        Assert.True(sim.World!.Workshops.Has(sawmill));
+        Run(console, sim, "limit lumber none");
         long made = Flow(sim, LedgerFlow.Produced, "lumber");
-        Run(console, sim, $"order {sawmill.Index} {count}");
         return StepUntil(sim, () => Flow(sim, LedgerFlow.Produced, "lumber") >= made + count, 20_000);
     }
 
@@ -195,18 +196,11 @@ public sealed class OwnerRequestsEndToEndTests
     [Trait("Req", "FR-SAVE-02")]
     public void TheWoodToggleStopsAndResumesTheLumberjackThroughASaveAndAReplay()
     {
-        // Only commands from tick 0 (a replay must rebuild everything): the real map, a campfire and a storage, a lumberjack
-        // that only chops.
+        // Only commands from tick 0 (a replay must rebuild everything): the real map, a campfire and a storage, a lumberjack (it
+        // fells and replants). The test world's content has no automatic trades (WithoutAutoWants), and the replay runs on it too.
         Simulation sim = FactionTestWorld.NewRealGame();
         var recorder = new ReplayRecorder(sim);
         recorder.Enqueue(new RevealAllCommand());
-        // The test world has no automatic wants (WithoutAutoWants sets them straight, outside the commands): the same by command for
-        // the replay too. Since step 1 of the concept rework (P-239) the lumberjacks and the stonemasons are automatic as well as the
-        // farmers, and a replay that kept them automatic went its own way.
-        foreach (WantDef want in sim.Content.Labor.Wants.Where(w => w.Default == LaborBalanceDef.AutoWant))
-        {
-            recorder.Enqueue(new SetWantCommand(want.Profession, 0));
-        }
         foreach (string id in new[] { "campfire", "storage" })
         {
             BuildingDef def = sim.Content.Get<BuildingDef>(Item(sim, id));
@@ -226,12 +220,6 @@ public sealed class OwnerRequestsEndToEndTests
         recorder.Enqueue(new SpawnResidentCommand("lumberjack"));
         sim.Step();
         EntityId lumberjack = Residents.ResidentTestWorld.Newest(sim);
-        foreach (JobKind kind in JobKinds.WorkTypes.Where(k => k != JobKind.Chop && k != JobKind.Train))
-        {
-            recorder.Enqueue(new SetWorkPriorityCommand(lumberjack, JobKinds.NameOf(kind), 0));
-        }
-
-        recorder.Enqueue(new SetWorkPriorityCommand(lumberjack, "chop", 1));
         StepUntil(sim, () => Flow(sim, LedgerFlow.Gathered, "wood") > 0, 5000);
 
         // Hold 0 (wave 1b, the stock limit that replaced the toggle): no more chopping, also after a save and load in the middle.
@@ -313,13 +301,13 @@ public sealed class OwnerRequestsEndToEndTests
         Assert.Equal(BuildResult.NoDisband, LastEvent(sim).Result);
         console.Execute($"garrison {barracks.Index} 1"); // refused by the console or by Core; either way nobody leaves
         sim.Step();
-        console.Execute($"setprofession {recruits[0].Index} farmer");
-        sim.Step();
         Assert.Equal(recruits, WorkCrews.Of(world, barracks));
         Assert.Equal("guard", sim.Content.Get<ProfessionDef>(world.Residents.Get(recruits[0]).Profession).Id);
 
-        // Craftsmen with no order anywhere and ordinary workers; farmers, lumberjacks and miners keep editable priorities.
+        // Craftsmen at a sawmill whose boards are held at 0 (nothing to make) and ordinary workers; farmers, lumberjacks and miners
+        // may take any work but training, the fields being the farmers' only.
         Build(sim, "sawmill");
+        Run(console, sim, "limit lumber 0");
         EntityId[] craftsmen = [Spawn(sim, "craftsman"), Spawn(sim, "craftsman")];
         EntityId lumberjack = Spawn(sim, "lumberjack");
         EntityId farmer = Spawn(sim, "farmer");
@@ -332,12 +320,9 @@ public sealed class OwnerRequestsEndToEndTests
                 // 27.10.2026: fields are for farmers only.
                 Assert.Equal(kind != JobKind.Train && (kind != JobKind.Farm || worker == farmer), WorkPriorities.Allows(profession, kind));
             }
-
-            Run(console, sim, $"setpriority {worker.Index} quarry 2");
-            Assert.Equal(2, world.Residents.Get(worker).Priorities.Get(JobKind.Quarry));
         }
 
-        Run(console, sim, $"setpriority {craftsmen[0].Index} forage 1");
+        Assert.False(WorkPriorities.Allows(sim.Content.Get<ProfessionDef>(world.Residents.Get(craftsmen[0]).Profession), JobKind.Forage));
         Assert.Equal(0, world.Residents.Get(craftsmen[0]).Priorities.Get(JobKind.Forage));
 
         // Two game days: soldiers only train, craftsmen never gather, the lumberjack chops. Wave 3 (К8): the soldiers are paid

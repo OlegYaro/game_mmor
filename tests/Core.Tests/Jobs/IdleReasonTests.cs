@@ -31,18 +31,18 @@ public sealed class IdleReasonTests
 
     [Fact]
     [Trait("Req", "FR-NPC-06")]
-    public void ACraftsmanAtAWorkshopWithoutAnOrderIsToldToOrder()
+    public void ACraftsmanAtAWorkshopWhoseProductIsAtItsHoldRests()
     {
         (Simulation sim, _) = NewSettlement();
         EntityId craftsman = Spawn(sim, "craftsman");
         sim.Step(2);
         Assert.Equal(new IdleReason(IdleCause.NoWorkplace, JobKind.Craft), JobBoard.IdleReasonOf(sim, craftsman));
 
-        // Iteration 2 (В5): a new workshop keeps a stock of its data; the player stops it.
-        EntityId sawmill = Build(sim, "sawmill");
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 0));
+        // Step 2 wave 2.3в: a workshop has no order of its own; «держать 0» of its product switches it off.
+        Build(sim, "sawmill");
+        sim.Enqueue(new SetStockLimitCommand("lumber", 0));
         sim.Step(2);
-        Assert.Equal(new IdleReason(IdleCause.NoOrder, JobKind.Craft), JobBoard.IdleReasonOf(sim, craftsman));
+        Assert.Equal(new IdleReason(IdleCause.LimitReached, JobKind.Craft, sim.Content.Labor.LimitIndexOf("lumber")), JobBoard.IdleReasonOf(sim, craftsman));
     }
 
     [Fact]

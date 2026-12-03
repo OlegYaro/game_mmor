@@ -105,13 +105,13 @@ public static class ResidentSmoke
         messages.Poll(ResidentMessages.GapSeconds);
         toasts.Clear();
 
-        // One farmer wanted (not the automatic want, which would make the laborer a farmer while the food is short).
-        host.Send(new SetWantCommand("farmer", 1));
+        // Nobody works (see HoldNoFood); with no food to hold, the food is never short, so the farmers' automatic want stays one
+        // per four residents and the laborer stays a laborer.
+        HoldNoFood(host, sim);
         host.Send(new SpawnResidentCommand("farmer"));
         host.Send(new SpawnResidentCommand("blacksmith"));
         host.Send(new SpawnResidentCommand("builder"));
         sim.Step(3);
-        ForbidAllWork(host, sim);
         layer.Sync();
         messages.Poll(ResidentMessages.GapSeconds);
         string? error = CheckSprites(sim, layer, art);
@@ -287,71 +287,26 @@ public static class ResidentSmoke
         return null;
     }
 
-    // Iteration 2, В9 (04_ui_design §C4 п. 6): changing a profession takes J, the field of the row and its item = 3 clicks (was 4), the
-    // window opens on «Люди»; «Ремёсла» changes a want and says who goes back to the laborers; «Тонкая настройка» swaps the state
-    // columns for the matrix of priorities; the filters thin the rows.
+    // Iteration 2, В9 (04_ui_design §C4); step 2 wave 2.3в: the hub «Люди» opens on the residents with their faces, states and
+    // trades (shown, not chosen: no «хочу» strip, no presets, no drop-down — a resident is pinned in a building's card); the
+    // filters thin the rows.
     private static string? CheckWindow(SimulationHost host, GameRoot root)
     {
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
         var window = root.GetNode<Game.Ui.ResidentsWindow>("Ui/Root/ResidentsWindow");
         window.Close();
-        window.Open(); // the key J: one click
-        int clicks = 1;
+        window.Open();
         EntityId first = world.Residents.Entities[0];
-        if (window.RowOf(first) is not { } row || row.StateText.Length == 0 || !row.HasFace || !window.WantStrip.IsVisibleInTree())
+        if (window.RowOf(first) is not { } row || row.StateText.Length == 0 || !row.HasFace
+            || row.ProfessionText != window.Tr("profession." + sim.Content.Get(world.Residents.Get(first).Profession).Id + ".name"))
         {
-            return "residents: the hub «Люди» must open with the trades' gauges and the residents with their faces and states";
+            return "residents: the hub «Люди» must open with the residents, their faces, states and trades";
         }
 
-        List<Core.Content.ProfessionDef> ordinary = sim.Content.Professions
-            .Where(p => p.Kind == "ordinary" && !Core.Jobs.WorkPriorities.IsSoldier(p)).ToList();
-        DefId current = world.Residents.Get(first).Profession;
-        int pick = ordinary.FindIndex(p => sim.Content.TryGetId(p.Id, out DefId id) && id != current);
-        clicks++;
-        row.Profession.EmitSignal(MenuButton.SignalName.AboutToPopup); // the field
-        clicks++;
-        row.Profession.GetPopup().EmitSignal(PopupMenu.SignalName.IdPressed, (long)pick); // the item
-        sim.Step(2);
-        window.Refresh();
-        if (clicks != 3 || sim.Content.Get(world.Residents.Get(first).Profession).Id != ordinary[pick].Id
-            || row.Profession.Text != window.Tr("profession." + ordinary[pick].Id + ".name"))
+        if (window.FindChild("Trades", true, false) is not null || window.FindChild("Presets", true, false) is not null)
         {
-            return $"residents: changing the profession took {clicks} clicks (goal 3) and gave '{sim.Content.Get(world.Residents.Get(first).Profession).Id}'";
-        }
-
-        Game.Ui.WantStrip wants = window.WantStrip;
-        if (!wants.Visible || wants.Trades.Count == 0 || !wants.CountText(0).Contains('/', StringComparison.Ordinal) || wants.PoolText.Length == 0)
-        {
-            return "residents: the tab «Ремёсла» shows no cards of the wants";
-        }
-
-        int want = Core.Residents.Wants.WantOf(sim, 0);
-        wants.Press(0, up: true);
-        sim.Step();
-        wants.Press(0, up: false);
-        sim.Step();
-        if (Core.Residents.Wants.WantOf(sim, 0) != want)
-        {
-            return $"residents: «+» and «−» of the first card left the want {Core.Residents.Wants.WantOf(sim, 0)} (was {want})";
-        }
-
-        // UI v2 wave 5: the matrix of priorities is gone; a preset sets everybody's work, pressed again it goes back to the trades.
-        window.PressPreset(Game.Ui.WorkPreset.Food);
-        sim.Step();
-        window.Refresh();
-        if (Game.Ui.WorkPresets.Current(sim) != Game.Ui.WorkPreset.Food || window.CurrentPreset != Game.Ui.WorkPreset.Food
-            || !window.PresetButton(Game.Ui.WorkPreset.Food).ButtonPressed)
-        {
-            return $"residents: «Сначала еда» did not set everybody's work (now {Game.Ui.WorkPresets.Current(sim)})";
-        }
-
-        window.PressPreset(Game.Ui.WorkPreset.Food);
-        sim.Step();
-        window.Refresh();
-        if (Game.Ui.WorkPresets.Current(sim) != Game.Ui.WorkPreset.Trade || window.PresetButton(Game.Ui.WorkPreset.Food).ButtonPressed)
-        {
-            return "residents: «Сначала еда» pressed again did not bring the trades back";
+            return "residents: the hub «Люди» still has the «хочу» strip or the presets";
         }
 
         window.ShowFilter(Game.Ui.ResidentsWindow.FilterHomeless);
@@ -363,24 +318,16 @@ public static class ResidentSmoke
             return $"residents: the filter «Без дома» shows {shown} rows for {homeless} homeless, «Все» {window.ShownRows} of {world.Residents.Count}";
         }
 
-        GD.Print($"Smoke residents window: change profession = {clicks} clicks (goal 3, was 4), wants, presets, filters OK");
+        GD.Print("Smoke residents window: residents with faces, states and trades, no «хочу» strip or presets, filters OK");
         return null;
     }
 
-    // Without this the residents would forage berries and feed themselves (a trade's resident with priorities left, a laborer as
-    // hands work while food is short, wave 1b); the hunger check below needs them idle: every priority 0 benches a trade, the
-    // food limit 0 gives the laborer no food help.
-    private static void ForbidAllWork(SimulationHost host, CoreSimulation sim)
+    // Without this the residents would farm and forage berries and feed themselves (the farmer, a laborer as hands work while food
+    // is short, wave 1b); the hunger check below needs them idle: «держать 0» of the food stops the fields and the berries (step 2
+    // wave 2.3в: the one production knob).
+    private static void HoldNoFood(SimulationHost host, CoreSimulation sim)
     {
         host.Send(new SetStockLimitCommand("food", 0));
-        foreach (EntityId resident in sim.World!.Residents.Entities.ToArray())
-        {
-            foreach (Core.Jobs.JobKind kind in Core.Jobs.JobKinds.TierOrder)
-            {
-                host.Send(new SetWorkPriorityCommand(resident, Core.Jobs.JobKinds.NameOf(kind), 0));
-            }
-        }
-
         sim.Step();
     }
 

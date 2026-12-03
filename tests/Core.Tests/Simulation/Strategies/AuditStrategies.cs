@@ -110,8 +110,6 @@ internal sealed class GreedyStrategy : StrategyBase
 
     protected override void Decide(BotContext bot)
     {
-        KeepNaiveWants(bot); // wave 1b: a player who sets the wants once, a third each, like the old automatic pattern
-
         if (!FoundCamp(bot))
         {
             return;
@@ -276,8 +274,6 @@ internal sealed class SpamStrategy(string target, bool village, bool residents =
 
     protected override void Decide(BotContext bot)
     {
-        KeepNaiveWants(bot); // wave 1b: a player who sets the wants once, a third each, like the old automatic pattern
-
         if (!FoundCamp(bot))
         {
             return;
@@ -333,8 +329,6 @@ internal sealed class SpamStrategy(string target, bool village, bool residents =
 /// </summary>
 internal sealed class RandomStrategy : StrategyBase
 {
-    private static readonly string[] _professions = ["lumberjack", "farmer", "stonemason", "miner", "craftsman", "builder"];
-    private static readonly string[] _jobs = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train"];
     private static readonly string[] _gatherable = ["wood", "stone", "berries"];
     private static readonly string[] _limits = ["wood", "stone", "food", "wheat", "ore"];
     private static readonly string[] _modes = ["plunder", "destroy", "none"];
@@ -430,18 +424,15 @@ internal sealed class RandomStrategy : StrategyBase
                 bot.Enqueue(new HireSpecialistCommand(rng.Pick(bot.Content.Trade.Specialists).Profession));
                 break;
             case 14:
-                if (AnyResident() is var r1 && r1 != EntityId.None)
+                // Step 2 wave 2.3в: a pin is the only order that gives a resident a trade.
+                if (AnyOwn() is var pin && pin != EntityId.None && AnyResident() is var r1 && r1 != EntityId.None)
                 {
-                    bot.Enqueue(new SetProfessionCommand(r1, rng.Pick(_professions)));
+                    bot.Enqueue(new AssignResidentCommand(pin, r1));
                 }
 
                 break;
             case 15:
-                if (AnyResident() is var r2 && r2 != EntityId.None)
-                {
-                    bot.Enqueue(new SetWorkPriorityCommand(r2, rng.Pick(_jobs), rng.Range(0, 4)));
-                }
-
+                bot.Enqueue(new SetStockLimitCommand(rng.Pick(bot.Content.Labor.StockLimits).Id, rng.Range(-1, 300)));
                 break;
             case 16:
                 if (AnyOwn() is var s && s != EntityId.None)
@@ -453,7 +444,7 @@ internal sealed class RandomStrategy : StrategyBase
             case 17:
                 if (AnyOwn() is var w && w != EntityId.None)
                 {
-                    bot.Enqueue(rng.Chance(700) ? new SetWorkshopOrderCommand(w, rng.Range(-1, 30))
+                    bot.Enqueue(rng.Chance(700) ? new SetStockLimitCommand(rng.Pick(bot.Content.Labor.StockLimits).Id, rng.Range(-1, 30))
                         : new SetWorkshopRecipeCommand(w, rng.Pick(bot.Content.Recipes).Id));
                 }
 
@@ -539,8 +530,6 @@ internal sealed class ArbitrageStrategy : StrategyBase
 
     protected override void Decide(BotContext bot)
     {
-        KeepNaiveWants(bot); // wave 1b: a player who sets the wants once, a third each, like the old automatic pattern
-
         if (!FoundCamp(bot))
         {
             return;
@@ -610,8 +599,6 @@ internal sealed class PoiHunterStrategy : StrategyBase
 
     protected override void Decide(BotContext bot)
     {
-        KeepNaiveWants(bot); // wave 1b: a player who sets the wants once, a third each, like the old automatic pattern
-
         if (!FoundCamp(bot))
         {
             return;

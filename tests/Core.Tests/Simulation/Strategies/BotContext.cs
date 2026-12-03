@@ -296,7 +296,6 @@ internal sealed class BotContext
         _reserved.Clear();
         _pendingRects.Clear();
         _pendingRecruits.Clear();
-        ClearPendingProfessions();
         _pendingPurse = 0;
         _decisionKinds.Clear();
     }
@@ -589,7 +588,7 @@ internal sealed class BotContext
         // workshop takes a hand while the farmers are short of their want, nor a farmer the want needs. A player who only presses
         // "+" (planned: false, the novice of the goals panel) takes the free laborer whatever the fields need.
         int farmerWant = Core.Residents.Wants.WantOf(Sim, Content.Labor.WantIndexOf("farmer"));
-        if (planned && CountProfession("farmer") < farmerWant)
+        if (planned && (CountProfession("farmer") < farmerWant || (!IsField(building) && FloorWaits())))
         {
             return false;
         }
@@ -618,6 +617,35 @@ internal sealed class BotContext
         return true;
     }
 
+    private const int FloorWaitsBelow = 12;
+
+    private bool IsField(EntityId building) => WorkCrews.TryGetWork(Content, World.Buildings.Get(building), out JobKind kind, out _) && kind == JobKind.Farm;
+
+    // Step 2 wave 2.3в (no "want N" to set any more): true while a trade with a floor of free laborers (wood, stone) has nobody yet
+    // although the settlement wants it, and the free laborers are no more than that floor, so it cannot take one; a planning
+    // player then leaves the laborers to it instead of taking one by the "+" of a workshop or a mine (the camp's first lumberjack
+    // and stonemason; the farmers have no floor and go first anyway). Past the camp (FloorWaitsBelow residents) it never waits: a
+    // trade the farmers keep short of laborers would hold every workshop back.
+    private bool FloorWaits()
+    {
+        if (Population >= FloorWaitsBelow)
+        {
+            return false;
+        }
+
+        IReadOnlyList<WantDef> wants = Content.Labor.Wants;
+        int free = Core.Residents.Wants.FreeLaborers(Sim, World);
+        for (int i = 0; i < wants.Count; i++)
+        {
+            if (wants[i].MinLaborers > 0 && free <= wants[i].MinLaborers && CountProfession(wants[i].Profession) == 0 && Core.Residents.Wants.WantOf(Sim, i) > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // True when a resident of `profession` can leave it: its trade has no want or more residents than the want.
     private bool Spare(DefId profession)
     {
@@ -642,61 +670,55 @@ internal sealed class BotContext
     }
 
     /// <summary>
-    /// Keeps a workshop on <paramref name="recipe"/> (null: its first) with an unlimited order, paused (order 0) while one of its
-    /// inputs is short for a build of this decision (<see cref="ShortItems"/>).
+    /// Keeps a workshop on <paramref name="recipe"/> (null: its first) and its product without a limit (step 2 wave 2.3в: the
+    /// product's "hold N" is the workshop's only order), at «держать 0» while one of its inputs is short for a build of this
+    /// decision (<see cref="ShortItems"/>). The food limit (days of food, not items) keeps its hold: the bakery bakes up to it.
     /// </summary>
     public void KeepWorkshop(EntityId building, string? recipe = null)
     {
-        if (!World.Workshops.TryGet(building, out Workshop workshop))
+        if (ProductLimit(building, recipe) is not { } limit)
         {
             return;
+        }
+
+        // A careful player stops a workshop whose input a build of this decision lacks (the sawmill would eat the house's wood).
+        SetHold(limit.Id, IsStarving(building) ? 0 : -1);
+    }
+
+    /// <summary>
+    /// Like <see cref="KeepWorkshop"/>, but the product's hold is its stock and <paramref name="want"/> more (wave 2: the bows for
+    /// the archers the towers need, not the whole lumber of the town); 0 when an input is short.
+    /// </summary>
+    public void KeepWorkshopUpTo(EntityId building, string recipe, int want)
+    {
+        if (ProductLimit(building, recipe) is not { } limit)
+        {
+            return;
+        }
+
+        SetHold(limit.Id, IsStarving(building) ? 0 : (int)Math.Min(limit.Max, Core.Economy.StockLimits.Stored(Sim, Content.Labor.LimitIndexOf(limit.Id)) + Math.Max(0, want)));
+    }
+
+    // The stock limit of the product of `building` once it runs `recipe` (switching it first: null until the switch took effect);
+    // null for no workshop or a food-days limit.
+    private StockLimitDef? ProductLimit(EntityId building, string? recipe)
+    {
+        if (!World.Workshops.TryGet(building, out Workshop workshop))
+        {
+            return null;
         }
 
         if (recipe is not null && Content.Get(workshop.Recipe).Id != recipe)
         {
             Enqueue(new SetWorkshopRecipeCommand(building, recipe));
-            return;
+            return null;
         }
 
-        // A careful player pauses a workshop whose input a build of this decision lacks (the sawmill would eat the house's wood).
-        RecipeDef current = Content.Get<RecipeDef>(workshop.Recipe);
-        bool starving = current.Inputs.Any(i => ShortItems.Contains(i.Item));
-        if (starving && workshop.Ordered != 0)
-        {
-            Enqueue(new SetWorkshopOrderCommand(building, 0));
-        }
-        else if (!starving && workshop.Ordered != Workshop.Unlimited)
-        {
-            Enqueue(new SetWorkshopOrderCommand(building, Workshop.Unlimited));
-        }
+        int index = Core.Economy.StockLimits.IndexOf(Content, WorkshopRules.OutputOf(Content, Content.Get<RecipeDef>(workshop.Recipe)));
+        return index < 0 || Content.Labor.StockLimits[index].IsFoodDays ? null : Content.Labor.StockLimits[index];
     }
 
-    /// <summary>
-    /// Like <see cref="KeepWorkshop"/>, but the workshop makes only <paramref name="want"/> more (wave 2: the bows for the archers
-    /// the towers need, not the whole lumber of the town); 0 pauses it.
-    /// </summary>
-    public void KeepWorkshopUpTo(EntityId building, string recipe, int want)
-    {
-        if (!World.Workshops.TryGet(building, out Workshop workshop))
-        {
-            return;
-        }
-
-        if (Content.Get(workshop.Recipe).Id != recipe)
-        {
-            Enqueue(new SetWorkshopRecipeCommand(building, recipe));
-            return;
-        }
-
-        RecipeDef current = Content.Get<RecipeDef>(workshop.Recipe);
-        int order = current.Inputs.Any(i => ShortItems.Contains(i.Item)) ? 0 : Math.Max(0, want);
-        // A finished order of the same size is placed again (wave 3: one bow made, the archer fell, the next bow was never ordered).
-        if ((workshop.Ordered != order && (order == 0 || workshop.Remaining == 0 || workshop.Ordered == Workshop.Unlimited))
-            || (order > 0 && workshop.Remaining == 0 && workshop.Ordered == order))
-        {
-            Enqueue(new SetWorkshopOrderCommand(building, order));
-        }
-    }
+    private bool IsStarving(EntityId building) => Content.Get<RecipeDef>(World.Workshops.Get(building).Recipe).Inputs.Any(i => ShortItems.Contains(i.Item));
 
     /// <summary>
     /// Recruits a free resident into <paramref name="garrison"/> as <paramref name="profession"/> (guard: sword, archer: bow)
@@ -757,66 +779,6 @@ internal sealed class BotContext
         Enqueue(new SetStockLimitCommand(limit, hold));
         return true;
     }
-
-    /// <summary>
-    /// The residents window's "want N" (wave 1b): sets the want of <paramref name="profession"/> to <paramref name="count"/>
-    /// (set_want) when it is another; true when a command went out.
-    /// </summary>
-    public bool SetWant(string profession, int count)
-    {
-        int index = Content.Labor.WantIndexOf(profession);
-        int clamped = Math.Clamp(count, 0, Content.Labor.MaxWant);
-        if (index < 0 || World.Wants[index] == clamped)
-        {
-            return false;
-        }
-
-        Enqueue(new SetWantCommand(profession, clamped));
-        return true;
-    }
-
-    private readonly HashSet<EntityId> _pendingProfession = [];
-
-    /// <summary>
-    /// The residents window: gives one resident of the first of <paramref name="from"/> that has one (an idle one first) the
-    /// profession <paramref name="to"/> (set_profession; the game's "+" at a building picks the nearest free resident
-    /// instead, whatever its profession). False when nobody of those professions is there.
-    /// </summary>
-    public bool Reassign(string to, params string[] from)
-    {
-        foreach (string source in from)
-        {
-            DefId id = Id(source);
-            EntityId pick = EntityId.None;
-            ReadOnlySpan<EntityId> residents = World.Residents.Entities;
-            Span<Resident> values = World.Residents.Values;
-            for (int i = 0; i < residents.Length; i++)
-            {
-                if (values[i].Profession != id || values[i].State is ResidentState.Arriving or ResidentState.Leaving
-                    || _pendingProfession.Contains(residents[i]))
-                {
-                    continue;
-                }
-
-                if (pick == EntityId.None || World.Jobs.Get(residents[i]).Kind == JobKind.None)
-                {
-                    pick = residents[i];
-                }
-            }
-
-            if (pick != EntityId.None)
-            {
-                Enqueue(new SetProfessionCommand(pick, to));
-                _pendingProfession.Add(pick);
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Clears the professions given in earlier decisions from the pending list (they took effect).</summary>
-    private void ClearPendingProfessions() => _pendingProfession.Clear();
 
     /// <summary>Soldiers (guards and archers) of the player.</summary>
     public int Soldiers()

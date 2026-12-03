@@ -296,7 +296,7 @@ public partial class ResidentPlates : Control
             return true;
         }
 
-        return JobBoard.IdleReasonOf(sim, resident).Cause is IdleCause.NoWorkplace or IdleCause.WorkplacesFull or IdleCause.NoOrder;
+        return JobBoard.IdleReasonOf(sim, resident).Cause is IdleCause.NoWorkplace or IdleCause.WorkplacesFull;
     }
 
     private Plate? PlateAt(Vector2 point)

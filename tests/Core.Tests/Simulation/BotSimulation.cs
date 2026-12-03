@@ -77,7 +77,7 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
             root.TryGetProperty("craft", out JsonElement craft)
                 ? new BotCraftDemand(
                     [.. craft.GetProperty("workshops").EnumerateArray().Select(w => w.GetString()!)],
-                    craft.GetProperty("order").GetInt32(),
+                    craft.TryGetProperty("hold", out JsonElement craftHold) ? craftHold.GetInt32() : null,
                     craft.GetProperty("storageCategory").GetString()!,
                     craft.GetProperty("workersPerWorkshop").GetInt32(),
                     [.. craft.GetProperty("give").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
@@ -89,12 +89,11 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
                     [.. chains.GetProperty("farms").EnumerateArray().Select(w => w.GetString()!)],
                     chains.GetProperty("mine").GetString()!,
                     [.. chains.GetProperty("workshops").EnumerateArray().Select(w => w.GetString()!)],
-                    chains.GetProperty("order").GetInt32(),
+                    chains.TryGetProperty("hold", out JsonElement chainsHold) ? chainsHold.GetInt32() : null,
                     [.. chains.GetProperty("storages").EnumerateArray().Select(c => c.GetString()!)],
                     [.. chains.GetProperty("roles").EnumerateArray().Select(r => new BotRole(
                         r.GetProperty("profession").GetString()!,
-                        r.GetProperty("count").GetInt32(),
-                        [.. r.GetProperty("jobs").EnumerateArray().Select(j => j.GetString()!)]))],
+                        r.GetProperty("count").GetInt32()))],
                     [.. chains.GetProperty("give").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
                     [.. chains.GetProperty("stock").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
                     [.. chains.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())],
@@ -136,18 +135,16 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
 /// <paramref name="Give"/>, builds one of each of <paramref name="Workshops"/> and a second storage that takes only
 /// <paramref name="StorageCategory"/> (the products: the first storage is full of wood and stone by day 2, and nothing
 /// is made that no storage takes), assigns <paramref name="WorkersPerWorkshop"/> residents to each workshop with
-/// <see cref="AssignWorkerCommand"/> (the nearest free ones; they become craftsmen) and tells them to do nothing else (the
-/// gatherers soon all hold loads no full storage takes, and a resident with a load does not craft), and orders each
-/// workshop to make <paramref name="Order"/> items; whenever a limited order is done it orders the same again (a player
-/// who keeps the workshops busy). The other residents also craft at the fallback priority when their own work runs out.
+/// <see cref="AssignResidentCommand"/> (the first residents in entity order; they become craftsmen, who craft only), and
+/// sets the stock limit of each workshop's product to <paramref name="Hold"/> (step 2 wave 2.3в: the one production knob).
 /// </summary>
 /// <param name="Workshops">Workshop building ids.</param>
-/// <param name="Order">Cycles per order; <see cref="Economy.Workshop.Unlimited"/> (-1) for an unlimited order.</param>
+/// <param name="Hold">The hold of the workshops' products; -1 for no limit, null for the data's.</param>
 /// <param name="StorageCategory">The one item category the second storage takes.</param>
-/// <param name="WorkersPerWorkshop">Residents assigned to each workshop, with every other work priority 0.</param>
+/// <param name="WorkersPerWorkshop">Residents pinned to each workshop.</param>
 /// <param name="Give">Materials for the workshops and the storage, given after the setup.</param>
 /// <param name="Residents">Settlement sizes of this variant, one run each.</param>
-internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order, string StorageCategory, int WorkersPerWorkshop,
+internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int? Hold, string StorageCategory, int WorkersPerWorkshop,
     IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents);
 
 /// <summary>
@@ -157,16 +154,16 @@ internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order
 /// center, one of each of <paramref name="Workshops"/> and one storage per category of <paramref name="Storages"/>
 /// (taking only that category) away from the center, hands <paramref name="Stock"/> (if any) in at the first of those
 /// storages (what the map lacks near the start; nothing since coal left), gives
-/// the residents the <paramref name="Roles"/> in order (profession, and priority 0 for every job type not listed), and
-/// orders each workshop to make <paramref name="Order"/> items, again whenever an order is done.
+/// the residents of the <paramref name="Roles"/> in order to the workplaces of their trade, and sets the stock limit of each
+/// workshop's product to <paramref name="Hold"/> (but the food limit: the bakery bakes up to the data's food days).
 /// </summary>
 /// <param name="Seed">World seed of this variant.</param>
 /// <param name="Farms">Farm buildings (the wheat field).</param>
 /// <param name="Mine">The mine building, placed on the vein nearest to the center.</param>
 /// <param name="Workshops">Workshop building ids.</param>
-/// <param name="Order">Cycles per order.</param>
+/// <param name="Hold">The hold of the workshops' products; -1 for no limit, null for the data's.</param>
 /// <param name="Storages">One storage per item category, taking only it.</param>
-/// <param name="Roles">Professions and job types of the residents, in resident order; the counts add up to the residents.</param>
+/// <param name="Roles">Trades of the residents, in resident order; the counts add up to the residents.</param>
 /// <param name="Give">Materials for the buildings, given after the setup.</param>
 /// <param name="Stock">Items handed in at the first chain storage after the buildings are done.</param>
 /// <param name="Residents">Settlement sizes of this variant, one run each.</param>
@@ -175,7 +172,7 @@ internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order
 /// the center's territory, so the mine stands on the outpost's land; null: never. The seed's vein is inside, so the golden
 /// run places none.
 /// </param>
-internal sealed record BotChainsDemand(ulong Seed, IReadOnlyList<string> Farms, string Mine, IReadOnlyList<string> Workshops, int Order,
+internal sealed record BotChainsDemand(ulong Seed, IReadOnlyList<string> Farms, string Mine, IReadOnlyList<string> Workshops, int? Hold,
     IReadOnlyList<string> Storages, IReadOnlyList<BotRole> Roles, IReadOnlyList<(string Item, int Count)> Give,
     IReadOnlyList<(string Item, int Count)> Stock, IReadOnlyList<int> Residents, string? Outpost = null);
 
@@ -215,11 +212,13 @@ internal sealed record BotRaidDemand(ulong Seed, int MapSize, Difficulty Difficu
 /// <param name="Looted">Times a raider took loot (a stack or gold), whether it got away with it or the loot came back (wave 2).</param>
 internal sealed record BotRaid(long Warned, long Arrived, int Fighters, int Points, long Ended, int Stacks, bool Beaten, int SoldiersAtEnd = -1, int Looted = 0);
 
-/// <summary>Residents the bot gives a profession and the job types they do (every other job type gets priority 0).</summary>
-/// <param name="Profession">Profession id.</param>
-/// <param name="Count">How many residents.</param>
-/// <param name="Jobs">Job types they keep (at the profession's default priority).</param>
-internal sealed record BotRole(string Profession, int Count, IReadOnlyList<string> Jobs);
+/// <summary>
+/// Residents the bot pins to the chain's workplaces of a trade (step 2 wave 2.3в: no order sets a profession or a priority; a
+/// pin gives the workplace's trade and its default priorities).
+/// </summary>
+/// <param name="Profession">Profession id: the trade of the workplaces they are pinned to.</param>
+/// <param name="Count">How many residents, as far as those workplaces have slots.</param>
+internal sealed record BotRole(string Profession, int Count);
 
 /// <summary>
 /// The building demand of the scenario (section <c>build</c>): M3a has no consumers of wood and stone yet, so without it
@@ -326,7 +325,6 @@ internal static class BotSimulation
         EntityId barracks = raid is not null ? SetupGuards(sim, raid) : EntityId.None;
 
         var raids = new List<BotRaid>();
-        int order = craft?.Order ?? chains?.Order ?? 0;
         long setupTicks = sim.Tick;
         GameWorld world = sim.World!;
         int ticksPerDay = sim.Calendar.TicksPerDay;
@@ -389,8 +387,6 @@ internal static class BotSimulation
             {
                 OrderBuildings(sim, build, built);
             }
-
-            OrderWorkshops(sim, workshops, order);
 
             if (sim.Now.TickOfDay != 0)
             {
@@ -468,11 +464,7 @@ internal static class BotSimulation
         GameWorld world = sim.World!;
         if (raid.Barracks is not { } barracksId)
         {
-            foreach (EntityId resident in world.Residents.Entities.ToArray().Take(raid.Guards))
-            {
-                sim.Enqueue(new SetProfessionCommand(resident, "guard"));
-            }
-
+            // Nobody becomes a guard by hand (24.10.2026): without a barracks the settlement meets the raid as it is.
             sim.Step();
             return EntityId.None;
         }
@@ -482,22 +474,28 @@ internal static class BotSimulation
             sim.Enqueue(new SpawnResidentCommand());
         }
 
-        // Wave 3: a farmer more for each extra field — the soldiers eat twice (К8) and the winter grows nothing (К15).
-        int farmers = Wants.WantOf(sim, sim.Content.Labor.WantIndexOf("farmer"));
-        sim.Enqueue(new SetWantCommand("farmer", farmers + raid.ExtraFields));
-
         Building center = world.Buildings.Get(Construction.FindCenter(sim));
         BuildingDef field = sim.Content.Get<BuildingDef>(Jobs.JobTestWorld.Item(sim, "field"));
+        var fields = new List<EntityId>();
         for (int i = 0; i < raid.ExtraFields; i++)
         {
             GiveLevel(sim, field, 1);
             Place(sim, "field", (center.X, center.Y));
+            fields.Add(world.BuildingEvents[^1].Building);
         }
 
         GiveLevel(sim, sim.Content.Get<BuildingDef>(Jobs.JobTestWorld.Item(sim, barracksId)), 1);
         Place(sim, barracksId, (center.X, center.Y), WorkshopDistance);
         EntityId barracks = world.BuildingEvents[^1].Building;
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Values.ToArray().All(b => b.State == BuildingState.Active), limit: 3000);
+
+        // Wave 3: a farmer more for each extra field — the soldiers eat twice (К8) and the winter grows nothing (К15). Step 2 wave
+        // 2.3в: no want to raise any more; the bot pins a free laborer to each extra field with its "+".
+        foreach (EntityId extra in fields)
+        {
+            sim.Enqueue(new AssignWorkerCommand(extra, 1));
+        }
+
         // Wave 3: the soldiers' wages for the run (К8: a soldier pays no tax and costs 1 + 1 per center level a day; unpaid, one
         // leaves a day) — the savings a player's trade would bring — and the archers' arrows, boards in the storage (К10).
         sim.Enqueue(new GiveItemCommand("gold", RaidWagesGold));
@@ -892,16 +890,9 @@ internal static class BotSimulation
         foreach (EntityId workshop in workshops)
         {
             Assert.Equal(craft.WorkersPerWorkshop, WorkCrews.Of(world, workshop).Count);
-            foreach (EntityId resident in WorkCrews.Of(world, workshop))
-            {
-                foreach (JobKind kind in JobKinds.WorkTypes.Where(k => k != JobKind.Craft))
-                {
-                    sim.Enqueue(new SetWorkPriorityCommand(resident, JobKinds.NameOf(kind), 0));
-                }
-            }
         }
 
-        OrderWorkshops(sim, workshops, craft.Order);
+        HoldProducts(sim, workshops, craft.Hold);
         return workshops;
     }
 
@@ -926,10 +917,12 @@ internal static class BotSimulation
         }
 
         Place(sim, chains.Mine, (vein.X, vein.Y), minDistance: 0);
+        var workplaces = new List<EntityId> { world.BuildingEvents[^1].Building };
 
         foreach (string id in chains.Farms)
         {
             Place(sim, id, (center.X, center.Y), WorkshopDistance);
+            workplaces.Add(world.BuildingEvents[^1].Building);
         }
 
         var workshops = new List<EntityId>();
@@ -965,25 +958,45 @@ internal static class BotSimulation
             sim.Enqueue(new DepositHeroItemsCommand(storages[0]));
         }
 
+        // Step 2 wave 2.3в: no order sets a profession; the residents of each role, in order, are pinned to the workplaces of its
+        // trade as far as their slots go (the rest of a role keeps the trade the settlement gave it).
         EntityId[] residents = world.Residents.Entities.ToArray();
         Assert.Equal(residents.Length, chains.Roles.Sum(r => r.Count));
+        workplaces.AddRange(workshops);
         int next = 0;
         foreach (BotRole role in chains.Roles)
         {
-            for (int i = 0; i < role.Count; i++, next++)
+            int left = role.Count;
+            foreach (EntityId place in workplaces)
             {
-                sim.Enqueue(new SetProfessionCommand(residents[next], role.Profession));
-                foreach (JobKind kind in JobKinds.WorkTypes.Where(k => !role.Jobs.Contains(JobKinds.NameOf(k))))
+                Building building = world.Buildings.Get(place);
+                if (!WorkCrews.TryGetWork(sim.Content, building, out JobKind kind, out int slots) || TradeOf(sim, building, kind) != role.Profession)
                 {
-                    sim.Enqueue(new SetWorkPriorityCommand(residents[next], JobKinds.NameOf(kind), 0));
+                    continue;
+                }
+
+                for (int slot = 0; slot < slots && left > 0; slot++, left--)
+                {
+                    sim.Enqueue(new AssignResidentCommand(place, residents[next++]));
                 }
             }
+
+            next += left;
         }
 
         sim.Step();
         Assert.All(chains.Stock, s => Assert.True(Jobs.JobTestWorld.Stored(sim, storages[0], s.Item) == s.Count, $"{s.Item} was not handed in."));
-        OrderWorkshops(sim, workshops, chains.Order);
+        HoldProducts(sim, workshops, chains.Hold);
         return workshops;
+    }
+
+    // The trade a workplace makes of a resident pinned there: its specialist, or the profession of its job type.
+    private static string TradeOf(Simulation sim, Building building, JobKind kind)
+    {
+        DefId specialist = WorkCrews.SpecialistOf(sim.Content, Construction.DefOf(sim.Content, building));
+        return specialist != default ? sim.Content.Get(specialist).Id
+            : WorkCrews.TryGetProfessionFor(sim.Content, kind, out DefId profession) ? sim.Content.Get(profession).Id
+            : string.Empty;
     }
 
     // P-58: an outpost next to a far vein, its cost given first (the chain materials are counted for the chain buildings).
@@ -999,15 +1012,29 @@ internal static class BotSimulation
         Place(sim, outpost, vein, minDistance: 0);
     }
 
-    // Every workshop whose order is done gets the same order again (executed in the next tick); an unlimited order is never done.
-    private static void OrderWorkshops(Simulation sim, IReadOnlyList<EntityId> workshops, int order)
+    // The stock limit of each workshop's product gets `hold` (executed in the next tick), once: a hold is a stock the workshops keep
+    // by themselves. The food limit keeps the data's (food days, not items); null keeps the data's for all.
+    private static void HoldProducts(Simulation sim, IReadOnlyList<EntityId> workshops, int? hold)
     {
+        if (hold is not { } value)
+        {
+            return;
+        }
+
+        var limits = new SortedSet<int>();
         foreach (EntityId workshop in workshops)
         {
-            if (sim.World!.Workshops.Get(workshop).Remaining == 0)
+            Core.Content.RecipeDef recipe = sim.Content.Get<Core.Content.RecipeDef>(sim.World!.Workshops.Get(workshop).Recipe);
+            int index = StockLimits.IndexOf(sim.Content, WorkshopRules.OutputOf(sim.Content, recipe));
+            if (index >= 0 && !sim.Content.Labor.StockLimits[index].IsFoodDays)
             {
-                sim.Enqueue(new SetWorkshopOrderCommand(workshop, order));
+                limits.Add(index);
             }
+        }
+
+        foreach (int index in limits)
+        {
+            sim.Enqueue(new SetStockLimitCommand(sim.Content.Labor.StockLimits[index].Id, value));
         }
     }
 
@@ -1065,13 +1092,8 @@ internal static class BotSimulation
         Heroes.HeroTestWorld.StepUntil(sim, () => !world.Movers.Get(world.HeroEntity).IsMoving, limit: 2000);
         sim.Enqueue(new DepositHeroItemsCommand(storage));
 
-        // Wave 1b: the old automatic pattern (lumberjack, farmer, stonemason in turn) as the player's wants, so the newcomers
-        // take the same trades; the stock limits are the data's.
-        foreach ((string trade, int offset) in new[] { ("lumberjack", 0), ("farmer", 1), ("stonemason", 2) })
-        {
-            sim.Enqueue(new SetWantCommand(trade, (residents + 2 - offset) / 3));
-        }
-
+        // Step 2 wave 2.3в: no wants to set; the newcomers take the trades the settlement asks for by itself (the automatic
+        // wants of the data), and the stock limits are the data's.
         for (int i = 0; i < residents; i++)
         {
             sim.Enqueue(new SpawnResidentCommand());

@@ -42,7 +42,7 @@ public enum ProfessionChange : byte
     /// <summary>No change (every other event kind).</summary>
     None = 0,
 
-    /// <summary>The player's "want N" (<see cref="Sim.SetWantCommand"/>): a laborer took a trade that was short, or a resident beyond the want went to another trade or back to the laborers.</summary>
+    /// <summary>A trade short of its automatic want (<see cref="Wants"/>) took a free laborer.</summary>
     Want = 1,
 
     /// <summary>"+" at a building took a free laborer (<see cref="Sim.AssignWorkerCommand"/>).</summary>
@@ -54,11 +54,8 @@ public enum ProfessionChange : byte
     /// <summary>"−" at a building sent it back to the laborers.</summary>
     Released = 4,
 
-    /// <summary>The player changed its profession in the residents window (<see cref="Sim.SetProfessionCommand"/>).</summary>
-    ByHand = 5,
-
     /// <summary>A workshop that had nobody took this free laborer by itself (step 1 of the concept rework, A1-05).</summary>
-    Staffed = 6,
+    Staffed = 5,
 }
 
 /// <summary>

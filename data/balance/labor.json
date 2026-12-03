@@ -5,23 +5,23 @@
       "id": "labor",
       "laborerProfession": "builder",
       "wants": [
-        { "profession": "farmer", "limit": "food", "default": -1, "perResidents": 4 },
-        { "profession": "lumberjack", "limit": "wood", "default": -1, "perResidents": 5, "minLaborers": 2 },
-        { "profession": "stonemason", "limit": "stone", "default": -1, "perResidents": 8, "minLaborers": 2 },
-        { "profession": "miner", "limit": "ore", "default": 0, "perResidents": 0 }
+        { "profession": "farmer", "limit": "food", "perResidents": 4 },
+        { "profession": "lumberjack", "limit": "wood", "perResidents": 5, "minLaborers": 2 },
+        { "profession": "stonemason", "limit": "stone", "perResidents": 8, "minLaborers": 2 }
       ],
-      "maxWant": 100,
       "stockLimits": [
         { "id": "wood", "items": [ "wood" ], "unit": "items", "hold": 200, "step": 50, "max": 5000 },
         { "id": "stone", "items": [ "stone" ], "unit": "items", "hold": 120, "step": 40, "max": 5000 },
-        { "id": "food", "items": [ "berries", "vegetable", "bread" ], "unit": "food_days", "hold": 12, "step": 1, "max": 60 },
+        { "id": "food", "items": [ "berries", "vegetable" ], "unit": "food_days", "hold": 12, "step": 1, "max": 60 },
         { "id": "wheat", "items": [ "wheat" ], "unit": "items", "hold": 300, "step": 50, "max": 5000 },
         { "id": "ore", "items": [ "ore" ], "unit": "items", "hold": 200, "step": 50, "max": 5000 },
         { "id": "lumber", "items": [ "lumber" ], "unit": "items", "hold": 140, "step": 20, "max": 5000 },
         { "id": "stone_block", "items": [ "stone_block" ], "unit": "items", "hold": 60, "step": 20, "max": 5000 },
-        { "id": "flour", "items": [ "flour" ], "unit": "items", "hold": 60, "step": 20, "max": 5000 },
-        { "id": "ingot", "items": [ "ingot" ], "unit": "items", "hold": 40, "step": 10, "max": 5000 },
-        { "id": "weapons", "items": [ "sword", "bow" ], "unit": "items", "hold": -1, "step": 5, "max": 1000 }
+        { "id": "flour", "items": [ "flour" ], "unit": "items", "hold": 20, "step": 10, "max": 5000 },
+        { "id": "bread", "items": [ "bread" ], "unit": "items", "hold": 20, "step": 10, "max": 5000 },
+        { "id": "ingot", "items": [ "ingot" ], "unit": "items", "hold": 10, "step": 5, "max": 5000 },
+        { "id": "sword", "items": [ "sword" ], "unit": "items", "hold": 5, "step": 1, "max": 1000 },
+        { "id": "bow", "items": [ "bow" ], "unit": "items", "hold": 5, "step": 1, "max": 1000 }
       ],
       "buildHelpersPerSite": 3,
       "buildActionTicks": 50,

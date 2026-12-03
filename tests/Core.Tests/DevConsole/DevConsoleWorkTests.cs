@@ -53,24 +53,19 @@ public sealed class DevConsoleWorkTests
     [Fact]
     [Trait("Req", "NFR-07")]
     [Trait("Req", "FR-NPC-06")]
-    public void SetProfessionAndSetPriorityQueueTheirCommands()
+    public void TheRemovedProductionKnobsAreNoConsoleCommands()
     {
+        // Step 2 wave 2.3в (CUT-01): one knob, «limit»; the trade, the priorities, the wants and the workshop orders have no command.
         (Simulation sim, _) = NewSettlement();
         ConsoleType console = Console(sim);
         EntityId resident = Spawn(sim, "lumberjack");
+        foreach (string line in new[] { $"setprofession {resident.Index} farmer", $"setpriority {resident} chop 2", "want stonemason 2", "order 1 2" })
+        {
+            Assert.False(console.Execute(line).Success, line);
+        }
 
-        ConsoleResult profession = console.Execute($"setprofession {resident.Index} Farmer");
-        Assert.True(profession.Success, profession.Text);
-        Assert.Equal($"profession farmer for {resident} queued for tick {sim.Tick + 1} (see 'jobs' for the result)", profession.Text);
-        Assert.Equal(new SetProfessionCommand(resident, "farmer"), Assert.Single(sim.PendingCommands).Command);
-        sim.Step();
-
-        ConsoleResult priority = console.Execute($"setpriority {resident} CHOP 2");
-        Assert.True(priority.Success, priority.Text);
-        Assert.Equal($"priority chop=2 for {resident} queued for tick {sim.Tick + 1} (see 'jobs' for the result)", priority.Text);
-        sim.Step();
-        Assert.Equal(2, sim.World!.Residents.Get(resident).Priorities.Get(JobKind.Chop));
-        Assert.Equal("farmer", sim.Content.Get(sim.World.Residents.Get(resident).Profession).Id);
+        Assert.Empty(sim.PendingCommands);
+        Assert.Equal("lumberjack", sim.Content.Get(sim.World!.Residents.Get(resident).Profession).Id);
     }
 
     [Fact]
@@ -83,23 +78,16 @@ public sealed class DevConsoleWorkTests
 
         Assert.False(console.Execute("jobs now").Success);
         Assert.False(console.Execute("food today").Success);
-        Assert.False(console.Execute("setprofession 1").Success);
-        Assert.Equal($"'{storage.Index}' is not a resident. Type 'residents' for a list.", console.Execute($"setprofession {storage.Index} farmer").Text);
-        Assert.False(console.Execute("setprofession 7v9 farmer").Success);
-        Assert.StartsWith("'blacksmith' is not an ordinary profession. Ordinary professions: builder, craftsman, farmer, ", console.Execute($"setprofession {resident} blacksmith").Text,
-            StringComparison.Ordinal);
-        Assert.StartsWith("'guard' is a soldier's profession", console.Execute($"setprofession {resident} guard").Text, StringComparison.Ordinal); // 24.10.2026        Assert.False(console.Execute($"setpriority {resident} chop").Success);
-        Assert.Equal("Unknown job type 'dance'. Job types: farm, craft, forage, chop, quarry, mine, plant, train.", console.Execute($"setpriority {resident} dance 1").Text);
-        Assert.StartsWith("Unknown job type 'deliver'.", console.Execute($"setpriority {resident} deliver 1").Text, StringComparison.Ordinal); // no priority
-        Assert.False(console.Execute($"setpriority {resident} chop 5").Success);
-        Assert.False(console.Execute($"setpriority {resident} chop x").Success);
+        Assert.False(console.Execute("workshops now").Success);
+        Assert.Equal($"'{storage.Index}' is not a resident. Type 'residents' for a list.", console.Execute($"recruit {storage.Index} {storage.Index} guard").Text);
+        Assert.False(console.Execute($"recruit {storage.Index} 7v9 guard").Success);
+        Assert.False(console.Execute($"recruit {storage.Index} {resident}").Success);
         Assert.Empty(sim.PendingCommands);
 
         ConsoleType core = Console(new Simulation(1, SimTestData.Real));
         Assert.False(core.Execute("jobs").Success);
         Assert.False(core.Execute("food").Success);
-        Assert.False(core.Execute("setprofession 1 farmer").Success);
-        Assert.False(core.Execute("setpriority 1 chop 1").Success);
+        Assert.False(core.Execute("workshops").Success);
     }
 
     [Fact]
@@ -160,40 +148,36 @@ public sealed class DevConsoleWorkTests
     [Fact]
     [Trait("Req", "NFR-07")]
     [Trait("Req", "FR-ECO-02")]
-    public void OrderListsTheWorkshopsAndQueuesAnOrder()
+    public void WorkshopsListsTheWorkshopsWithTheCyclesTheirHoldWants()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         ConsoleType console = Console(sim);
-        Assert.Equal(["workshops 0"], console.Execute("order").Lines);
+        Assert.Equal(["workshops 0"], console.Execute("workshops").Lines);
         EntityId sawmill = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "sawmill");
-        sim.Enqueue(new Core.Sim.SetWorkshopOrderCommand(sawmill, 0)); // iteration 2 (В5): a new workshop keeps a stock; stopped here
+        Assert.True(console.Execute("limit lumber 2").Success); // the workshop's only order: the hold of its product
         sim.Step();
         Fill(sim, storage, "wood", 10);
         EntityId craftsman = Spawn(sim, "craftsman");
 
-        ConsoleResult queued = console.Execute($"order {sawmill} 2");
-        Assert.True(queued.Success, queued.Text);
-        Assert.Equal($"order 2 at {sawmill} queued for tick {sim.Tick + 1} (see 'order' for the result)", queued.Text);
         StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.ToSource);
-        Assert.Equal(["workshops 1", $"{sawmill} sawmill recipe_lumber: ordered 2, left 2 | inputs none | crew none"], console.Execute("order").Lines);
+        Assert.Equal(["workshops 1", $"{sawmill} sawmill recipe_lumber -> lumber: 2 cycles wanted | inputs none | crew none"], console.Execute("workshops").Lines);
         Assert.Contains(console.Execute("jobs").Lines, l => l.Contains($"craft to_source at {sawmill} <- storage {storage}", StringComparison.Ordinal));
         Assert.Contains(console.Execute("jobs").Lines, l => l == $"reserved stock of {storage} by {craftsman}: 4 wood");
         StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.Working);
-        Assert.Equal($"{sawmill} sawmill recipe_lumber: ordered 2, left 2 | inputs 4 wood | crew none", console.Execute("order").Lines[1]);
+        Assert.Equal($"{sawmill} sawmill recipe_lumber -> lumber: 2 cycles wanted | inputs 4 wood | crew none", console.Execute("workshops").Lines[1]);
 
-        Assert.False(console.Execute("order 1").Success);
-        Assert.Equal($"'{storage.Index}' is not a finished workshop. Type 'order' for a list.", console.Execute($"order {storage.Index} 1").Text);
-        Assert.False(console.Execute($"order {sawmill} -1").Success);
-        Assert.False(console.Execute($"order {sawmill} many").Success);
-        Assert.False(console.Execute("order 999 1").Success);
-        Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("order").Success);
+        Assert.True(console.Execute("limit lumber none").Success);
+        sim.Step();
+        Assert.StartsWith($"{sawmill} sawmill recipe_lumber -> lumber: no limit |", console.Execute("workshops").Lines[1], StringComparison.Ordinal);
+        Assert.Equal($"'{storage.Index}' is not a finished workshop. Type 'workshops' for a list.", console.Execute($"recipe {storage.Index}").Text);
+        Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("workshops").Success);
     }
 
     [Fact]
     [Trait("Req", "NFR-07")]
     [Trait("Req", "FR-ECO-02")]
     [Trait("Req", "FR-NPC-06")]
-    public void OrderInfKeepsAWorkshopRunningAndAssignAddsAndTakesOffWorkers()
+    public void AssignPinsAndUnpinsWorkers()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         ConsoleType console = Console(sim);
@@ -201,16 +185,12 @@ public sealed class DevConsoleWorkTests
         Fill(sim, storage, "wood", 10);
         EntityId resident = SpawnIdle(sim, Laborer); // "+" takes a laborer only (wave 1b)
 
-        ConsoleResult unlimited = console.Execute($"order {sawmill} inf");
-        Assert.True(unlimited.Success, unlimited.Text);
-        Assert.Equal($"order inf at {sawmill} queued for tick {sim.Tick + 1} (see 'order' for the result)", unlimited.Text);
         ConsoleResult assign = console.Execute($"assign {sawmill} +1");
         Assert.True(assign.Success, assign.Text);
         Assert.Equal($"assign +1 at {sawmill} queued for tick {sim.Tick + 1} (see 'buildings' for the result)", assign.Text);
         sim.Step();
-        Assert.Equal($"{sawmill} sawmill recipe_lumber: ordered inf | inputs none | crew {resident}", console.Execute("order").Lines[1]);
+        Assert.EndsWith($"| crew {resident}", console.Execute("workshops").Lines[1], StringComparison.Ordinal);
         Assert.Contains(console.Execute("jobs").Lines, l => l.StartsWith($"{resident} ", StringComparison.Ordinal) && l.EndsWith($" | assigned to {sawmill}", StringComparison.Ordinal));
-        Assert.True(console.Execute($"order {sawmill} INF").Success);
 
         Assert.True(console.Execute($"assign {sawmill} -1").Success);
         sim.Step();
@@ -222,15 +202,15 @@ public sealed class DevConsoleWorkTests
         Assert.False(console.Execute($"assign {sawmill} 0").Success);
         Assert.False(console.Execute($"assign {sawmill} plus").Success);
         Assert.False(console.Execute("assign 999 1").Success);
-        Assert.False(console.Execute($"order {sawmill} infinity").Success);
     }
 
     [Fact]
     [Trait("Req", "NFR-07")]
     [Trait("Req", "FR-ECO-01")]
-    public void LimitAndWantListAndSetTheStockLimitsAndTheTrades()
+    public void LimitListsAndSetsTheHoldsAndListsTheTradesAutomaticWant()
     {
-        // Wave 1b: the console counterparts of the storage window's limits and the residents window's wants.
+        // Wave 1b: the console counterpart of the storage window's limits; step 2 wave 2.3в: the one production knob, the trades'
+        // want is automatic and only listed.
         (Simulation sim, _) = NewSettlement();
         ConsoleType console = Console(sim);
         string[] limits = console.Execute("limit").Lines.ToArray();
@@ -250,14 +230,13 @@ public sealed class DevConsoleWorkTests
         Assert.False(console.Execute("limit wood lots").Success);
         Assert.Contains("is not a stock limit", console.Execute("limit planks 5").Text, StringComparison.Ordinal);
 
-        Assert.Equal(["farmer: want 0, have 0", "lumberjack: want 0, have 0", "stonemason: want 0, have 0", "miner: want 0, have 0"], console.Execute("want").Lines);
-        Assert.True(console.Execute("want stonemason 2").Success);
-        sim.Step();
-        Assert.Contains("stonemason: want 2, have 0", console.Execute("want").Lines);
-        Assert.False(console.Execute("want guard 1").Success);
-        Assert.False(console.Execute("want stonemason").Success);
         Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("limit").Success);
-        Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("want").Success);
+
+        // The real data's trades follow the population: none in a new game without residents, then one farmer per four.
+        Simulation real = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(Heroes.HeroTestWorld.Seed, 64, Difficulty.Normal), null,
+            Core.Tests.Buildings.BuildingTestWorld.SharedMap);
+        string[] trades = [.. Console(real).Execute("limit").Lines.Skip(real.Content.Labor.StockLimits.Count)];
+        Assert.Equal(["farmer: want 0 (automatic), have 0", "lumberjack: want 0 (automatic), have 0", "stonemason: want 0 (automatic), have 0"], trades);
     }
 
     [Fact]
@@ -273,7 +252,7 @@ public sealed class DevConsoleWorkTests
 
         ConsoleResult queued = console.Execute($"recipe {forge} recipe_bow");
         Assert.True(queued.Success, queued.Text);
-        Assert.Equal($"recipe recipe_bow at {forge} queued for tick {sim.Tick + 1} (see 'order' for the result)", queued.Text);
+        Assert.Equal($"recipe recipe_bow at {forge} queued for tick {sim.Tick + 1} (see 'workshops' for the result)", queued.Text);
         sim.Step();
         Assert.Equal("* recipe_bow: 3 lumber -> 1 bow", console.Execute($"recipe {forge}").Lines[1]);
 

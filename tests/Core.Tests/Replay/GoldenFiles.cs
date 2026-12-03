@@ -16,7 +16,7 @@ namespace Core.Tests.Replay;
 /// to the simulation, the hash layout, or data/), run:</para>
 /// <code>UPDATE_GOLDEN=1 tools/test.sh          (Windows: $env:UPDATE_GOLDEN=1; tools/test.ps1)</code>
 /// <para>then review the diff and commit it. Since the save format reset of 03.12.2026 (ADR 0040) there is one save sample, of the
-/// current format (<c>save_v100.sav</c>); UPDATE_GOLDEN=1 writes it again like the replays (never in CI). From the first public build
+/// current format (<c>save_v101.sav</c>); UPDATE_GOLDEN=1 writes it again like the replays (never in CI). From the first public build
 /// on, the samples of past formats come back and are never overwritten (ADR 0007).</para>
 /// </remarks>
 internal static class GoldenFiles

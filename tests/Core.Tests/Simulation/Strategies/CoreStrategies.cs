@@ -27,8 +27,8 @@ internal sealed record SettlerOptions
     public required string Description { get; init; }
 
     /// <summary>
-    /// Workers of the workshops and the mine by the building's "+" (wave 1b: it takes a free laborer only) and the wants a third
-    /// each (the old automatic pattern) instead of planned trades.
+    /// Workers of the workshops and the mine by the building's "+" (wave 1b: it takes a free laborer only) and the automatic
+    /// trades as they come (no farmers pinned to the fields) instead of planned trades.
     /// </summary>
     public bool Naive { get; init; }
 
@@ -187,8 +187,8 @@ internal enum CaptivePolicy
 /// residents come and take the auto professions, fields for the farmers, houses ahead of the newcomers, the town hall at 4
 /// residents (village), sawmill and stonecutter, barracks, then at 8 residents the iron chain (mine on the nearest vein, an
 /// outpost first when it lies outside, smelter, forge on swords), a wall ring with corner towers and a gate at 10, swordsmen
-/// as the swords come, archers up the towers, the town hall II at 16; professions by the residents window (farmers for
-/// food, miners and craftsmen for the finished buildings, the rest lumberjacks); the surplus of wood and stone goes to the
+/// as the swords come, archers up the towers, the town hall II at 16; the trades come by themselves (step 2 wave 2.3в), the
+/// bot pins farmers to the fields for the food and miners and craftsmen to their buildings; the surplus of wood and stone goes to the
 /// caravans; once enough soldiers stand the hero leads them on the nearest orc camp (plunder, then destroy). The hero chops
 /// wood or quarries stone up to a stock cap whenever it has nothing else to do. <see cref="SettlerOptions"/> switch parts.
 /// </summary>
@@ -202,9 +202,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
     };
 
     private static readonly string[] _militaryGoods = ["sword", "bow", "ingot", "ore"];
-
-    // The trades the wants share out, and the laborers (craftsmen, soldiers and specialists are placed by their buildings).
-    private static readonly string[] _ordinary = ["lumberjack", "farmer", "stonemason", "miner", "builder"];
 
     private readonly SettlerOptions _o = options;
     private bool _founded;
@@ -277,8 +274,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         }
 
         bot.Plans = !_o.Naive;
-        int workshops = ActiveCount(bot, "sawmill", "stonecutter", "smelter", "forge");
-        int miners = ActiveCount(bot, "mine") * 2;
         if (!_o.Naive)
         {
             // Wave 3: the farmers the food needs: everyone's meal and a newcomer's (soldiers eat more), times 1.4 for the winter
@@ -287,21 +282,14 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             int farmers = !_o.Fields || bot.Count("field") == 0 ? 1
                 : Math.Max(1, (int)(((bot.Population < 6 ? meal : meal * 14 / 10) + 23) / 24));
 
-            // Wave 1b: the wants of the residents window. A planning player keeps a small pool of laborers (they build, unload
-            // and help on the fields) and puts the rest of the gatherers on wood and stone (the holds: KeepHolds).
-            int gatherers = _ordinary.Sum(bot.CountProfession);
-            int pool = Math.Max(2, bot.Population / 10);
-            int rest = Math.Max(2, gatherers - farmers - miners - pool);
-            int lumberjacks = Math.Max(1, _o.HeroWorks ? rest * 3 / 5 : rest * 2 / 3);
-            int stonemasons = Math.Max(1, rest - lumberjacks);
-            KeepProfessions(bot, farmers, stonemasons, miners, workshops, lumberjacks);
+            // Step 2 wave 2.3в: the wood and stone trades come by themselves (no "want N" for them any more); the player pins
+            // farmers to the fields when the food needs more than the automatic want gives.
+            KeepFarmers(bot, farmers);
 
             // Wave 3 (AL9): past the camp the harvest decides the newcomers; a planning player frees a craftsman for the fields
-            // when the farmers lag and nobody is free (the least needed workshop first), and for the forest or the quarry when
-            // wood or stone ran out.
-            bool woodShort = bot.CountProfession("lumberjack") < lumberjacks && bot.Stored("wood") < 50;
-            bool stoneShort = bot.CountProfession("stonemason") < stonemasons && bot.Stored("stone") < 30;
-            if ((bot.CountProfession("farmer") < farmers || woodShort || stoneShort) && bot.CountProfession("builder") == 0)
+            // when the farmers lag and nobody is free (the least needed workshop first). Step 2 wave 2.3в: no longer for the forest
+            // or the quarry — a freed hand goes where the automatic wants send it, not where the player would.
+            if (bot.CountProfession("farmer") < farmers && bot.CountProfession("builder") == 0)
             {
                 foreach (string shop in new[] { "stonecutter", "sawmill", "smelter", "mill", "forge" })
                 {
@@ -312,11 +300,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
                 }
             }
         }
-        else
-        {
-            KeepNaiveWants(bot);
-        }
-
         SparesStronghold = _o.Ladder;
         if (bot.Era.Order >= 2)
         {
@@ -466,7 +449,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
 
     private void Village(BotContext bot)
     {
-        bool naive = _o.Naive;
         if (_o.Workshops || _o.Bows)
         {
             Ensure(bot, "sawmill");
@@ -502,7 +484,7 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         {
             if (_o.Mine)
             {
-                KeepMine(bot, staff: naive, postSoldier: _o.PostOutpostSoldier, beyond: _o.MineBeyondTiles);
+                KeepMine(bot, postSoldier: _o.PostOutpostSoldier, beyond: _o.MineBeyondTiles);
             }
 
             if (_o.IronChain)

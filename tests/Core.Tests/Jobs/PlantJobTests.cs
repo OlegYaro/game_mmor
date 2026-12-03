@@ -294,7 +294,7 @@ public sealed class PlantJobTests
 
         // A lumberjack whose planting is at 0 fells and fells again: it counts the trees but never plants.
         EntityId feller = Spawn(sim, "lumberjack");
-        sim.Enqueue(new SetWorkPriorityCommand(feller, "plant", 0));
+        SetPriority(sim, feller, JobKind.Plant, 0);
         StepUntil(sim, () => JobOf(sim, feller).FelledTrees >= 2, 400_000);
         Assert.NotEqual(JobKind.Plant, JobOf(sim, feller).Kind);
         var saplings = new List<int>();
@@ -324,7 +324,7 @@ public sealed class PlantJobTests
 
         // A feller far over the cap counts no more than the cap.
         EntityId feller = Spawn(sim, "lumberjack");
-        sim.Enqueue(new SetWorkPriorityCommand(feller, "plant", 0));
+        SetPriority(sim, feller, JobKind.Plant, 0);
         Owe(sim, feller, felled, regrowth.MaxFelledTrees);
         StepUntil(sim, () => JobOf(sim, feller).ReplantTile != felled, 400_000);
         Assert.Equal(regrowth.MaxFelledTrees, JobOf(sim, feller).FelledTrees);

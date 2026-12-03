@@ -21,8 +21,9 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
 
     /// <summary>
     /// The priority of every other job type (<see cref="ForProfession"/>): 0 since wave 1b (CTRL-005: a lumberjack whose wood
-    /// reached its limit no longer quarries stone or mines, it does hands work, <see cref="JobRules"/>). The player may still
-    /// give a resident foreign work in the residents window.
+    /// reached its limit no longer quarries stone or mines, it does hands work, <see cref="JobRules"/>). Step 2 wave 2.3в: no
+    /// order changes a priority any more; a resident's priorities are its profession's (and 1 for the work of the building it
+    /// is assigned to).
     /// </summary>
     public const int OtherWorkDefault = 0;
 
@@ -67,8 +68,8 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     /// priorities: a soldier (<see cref="IsSoldier"/>) only <see cref="JobKind.Train"/>, a craftsman (<see cref="IsCraftsman"/>)
     /// only <see cref="JobKind.Craft"/> (at any workshop), everybody else every job type but <see cref="JobKind.Train"/>, and
     /// <see cref="JobKind.Farm"/> only when it is a farmer (<see cref="IsFarmer"/>, 27.10.2026).
-    /// The job board never gives a job type that is not allowed, and <see cref="SetWorkPriorityCommand"/> refuses a priority
-    /// above 0 for it. Delivering the own load (<see cref="JobKind.Deliver"/>) is no job type of the board: everybody does it.
+    /// The job board never gives a job type that is not allowed. Delivering the own load (<see cref="JobKind.Deliver"/>) is no
+    /// job type of the board: everybody does it.
     /// </summary>
     public static bool Allows(ProfessionDef profession, JobKind kind)
     {

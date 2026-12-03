@@ -37,17 +37,18 @@ public sealed class BuildingStatusTests
 
     [Fact]
     [Trait("Req", "FR-UI-01")]
-    public void AWorkshopSaysNoOrderThenTheMissingInputThenNoWorkers()
+    public void AWorkshopSaysItsHoldThenTheMissingInputThenNoWorkers()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId sawmill = Build(sim, "sawmill");
-        // Iteration 2 (В5): a new workshop keeps a stock of its data (it waits for wood); stopped, it has no order.
+        // Step 2 wave 2.3в: a new workshop works by the hold of its product at once (it waits for wood); «держать 0» switches it off
+        // and the status names the product's limit.
         Assert.Equal(new BuildingStatus(BuildingStatusKind.WaitsForInput, "wood"), BuildingStatuses.Of(sim, sawmill));
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 0));
+        sim.Enqueue(new SetStockLimitCommand("lumber", 0));
         sim.Step();
-        Assert.Equal(new BuildingStatus(BuildingStatusKind.NoOrder), BuildingStatuses.Of(sim, sawmill));
+        Assert.Equal(new BuildingStatus(BuildingStatusKind.LimitReached, "lumber", Limit: sim.Content.Labor.LimitIndexOf("lumber")), BuildingStatuses.Of(sim, sawmill));
 
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 5));
+        sim.Enqueue(new SetStockLimitCommand("lumber", 5));
         sim.Step();
         int wood = Core.Buildings.Construction.CountAvailable(sim, Item(sim, "wood"));
         if (wood > 0)
@@ -79,15 +80,14 @@ public sealed class BuildingStatusTests
     [Fact]
     [Trait("Req", "FR-ECO-02")]
     [Trait("Req", "FR-ECO-01")]
-    public void AnUnlimitedOrderPausesAtTheProductsHoldAndGoesOnBelowIt()
+    public void AWorkshopPausesAtTheProductsHoldAndGoesOnBelowIt()
     {
-        // Wave 1b (CTRL-022): "hold 10 lumber" — the sawmill with an unlimited order stops making lumber once 10 are stored
-        // (a load in hands is finished and delivered), says so, and starts again when the stock falls below the hold.
+        // Wave 1b (CTRL-022), step 2 wave 2.3в: "hold 10 lumber" — the sawmill stops making lumber once 10 are stored (a load in
+        // hands is finished and delivered), says so, and starts again when the stock falls below the hold, nobody ordering anything.
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId sawmill = Build(sim, "sawmill");
         Fill(sim, storage, "wood", 400);
         sim.Enqueue(new SetStockLimitCommand("lumber", 10));
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Core.Economy.Workshop.Unlimited));
         Spawn(sim, Laborer);
         sim.Step();
         Assert.Equal(Core.Buildings.BuildResult.Ok, Order(sim, new AssignWorkerCommand(sawmill, 1)).Result);

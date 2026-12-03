@@ -507,13 +507,7 @@ public partial class UiShots : Node
     private async Task WorkerPickerShots(EntityId field)
     {
         CoreSimulation sim = _host.Simulation;
-        _host.Send(new SetWantCommand("farmer", 0));
-        _host.Send(new SetWantCommand("lumberjack", sim.World!.Residents.Count));
-        for (int i = 0; i < 20; i++)
-        {
-            sim.Step();
-        }
-
+        PinLaborersAway(field);
         _root.Selection.Select(field);
         var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         await Frames(2);
@@ -532,10 +526,31 @@ public partial class UiShots : Node
             panel.Close();
         }
 
-        _host.Send(new SetWantCommand("lumberjack", 0));
-        _host.Send(new SetWantCommand("farmer", Core.Content.LaborBalanceDef.AutoWant));
-        sim.Step();
         _root.Selection.Clear();
+    }
+
+    // Step 2 wave 2.3в: pins the free laborers to the other workplaces ("+") until none is left or no place has room, so "+" at
+    // `except` finds nobody free and opens «Назначения».
+    private void PinLaborersAway(EntityId except)
+    {
+        CoreSimulation sim = _host.Simulation;
+        GameWorld world = sim.World!;
+        foreach (EntityId place in world.Buildings.Entities.ToArray())
+        {
+            if (place == except || !world.Buildings.TryGet(place, out Building b) || b.Settlement != Building.PlayerSettlement
+                || !Core.Jobs.WorkCrews.TryGetWork(sim.Content, b, out _, out int slots))
+            {
+                continue;
+            }
+
+            for (int i = Core.Jobs.WorkCrews.Of(world, place).Count; i < slots && Core.Residents.Wants.FreeLaborers(sim, world) > 0; i++)
+            {
+                _host.Send(new AssignWorkerCommand(place, 1));
+                sim.Step();
+            }
+        }
+
+        sim.Step(20);
     }
 
     // "+" on the barracks (25.10.2026; UI v2 wave 4): «Назначения» with the roles and the recruits, then the question.

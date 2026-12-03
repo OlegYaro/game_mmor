@@ -69,7 +69,7 @@ public partial class AssignmentsPanel : ToggleWindow
 
     /// <summary>One workplace of the board as computed this refresh.</summary>
     private sealed record Workplace(EntityId Building, BuildingDef Def, JobKind Kind, int Slots, bool Garrison, bool Post, IReadOnlyList<EntityId> Crew,
-        string? Reason, bool Stands, RecipeDef? Recipe, Workshop Shop);
+        string? Reason, bool Stands, RecipeDef? Recipe);
 
     /// <summary>The place chosen on the board (the right column is about it), or none.</summary>
     public EntityId Chosen { get; private set; }
@@ -414,8 +414,10 @@ public partial class AssignmentsPanel : ToggleWindow
             Workshop shop = world.Workshops.TryGet(entity, out Workshop s) ? s : default;
             RecipeDef? recipe = kind == JobKind.Craft && world.Workshops.Has(entity) ? content.Get<RecipeDef>(shop.Recipe) : null;
             string? reason = garrison ? null : WorkshopUi.IdleReason(sim, entity, b, kind, crew.Count, recipe, shop);
-            bool stands = reason is not null and not WorkshopUi.KeepReached;
-            _places.Add(new Workplace(entity, Construction.DefOf(content, b), kind, slots, garrison, post, crew, reason, stands, recipe, shop));
+
+            // A workshop whose product is at its «держать N» does not stand: it waits on purpose.
+            bool stands = reason is not null && !(recipe is not null && reason == "limit_reached");
+            _places.Add(new Workplace(entity, Construction.DefOf(content, b), kind, slots, garrison, post, crew, reason, stands, recipe));
         }
 
         _places.Sort((a, b) => Order(a).CompareTo(Order(b)) is var c and not 0 ? c : a.Building.Index.CompareTo(b.Building.Index));
@@ -505,7 +507,7 @@ public partial class AssignmentsPanel : ToggleWindow
             return (BuildingText.Format(this, "ui.assign.state.garrison", place.Crew.Count, place.Slots), place.Crew.Count >= place.Slots ? StatusKind.Good : StatusKind.Info);
         }
 
-        if (place.Reason is { } reason && reason != WorkshopUi.KeepReached)
+        if (place.Reason is { } reason && place.Stands)
         {
             string text = reason == "no_inputs" && WorkshopUi.WaitedItem(sim, place.Building) is { } item
                 ? BuildingText.Format(this, "ui.assign.reason.no_input_item", BuildingText.ItemName(this, content, item))
@@ -516,12 +518,15 @@ public partial class AssignmentsPanel : ToggleWindow
         if (place.Recipe is { } recipe)
         {
             string item = BuildingText.ItemName(this, content, recipe.Output.Item);
-            string mode = WorkshopUi.ModeOf(place.Shop) switch
+            int limit = content.TryGetId(recipe.Output.Item, out DefId output) ? StockLimits.IndexOf(content, output) : -1;
+            int hold = limit < 0 ? LaborBalanceDef.Unlimited : StockLimits.HoldOf(sim, limit);
+            if (hold == 0)
             {
-                WorkshopUi.ModeMake => BuildingText.Format(this, "ui.production.counter", place.Shop.Ordered - place.Shop.Remaining, place.Shop.Ordered),
-                WorkshopUi.ModeKeep => BuildingText.Format(this, "ui.assign.state.keep", place.Shop.Keep),
-                _ => Tr("ui.assign.state.unlimited"),
-            };
+                // «Держать 0»: the player switched the workshop off without pulling it down.
+                return (item + "\n" + Tr("ui.assign.state.off"), StatusKind.Info);
+            }
+
+            string mode = hold < 0 ? Tr("ui.assign.state.unlimited") : BuildingText.Format(this, "ui.assign.state.keep", hold);
             return ("✓ " + item + "\n" + mode, StatusKind.Good);
         }
 

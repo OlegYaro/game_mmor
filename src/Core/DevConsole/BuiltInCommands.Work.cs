@@ -11,24 +11,19 @@ namespace Core.DevConsole;
 
 /// <summary>
 /// Console commands of the job board, the food and the tiles (NFR-07, FR-NPC-06, FR-NPC-07, FR-ECO-10, FR-WORLD-04,
-/// FR-WORLD-15, FR-ECO-02): jobs, setprofession, setpriority, food, tile, order, assign, garrison, recruit, gather, recipe.
+/// FR-WORLD-15, FR-ECO-02): jobs, food, tile, workshops, assign, garrison, recruit, limit, recipe.
 /// </summary>
 internal static partial class BuiltInCommands
 {
     private static void RegisterWork(DevConsole console)
     {
         console.Register("jobs", "jobs", "List every resident's job and load, the reservations and the banned targets.", JobList);
-        console.Register("setprofession", "setprofession <resident> <profession>",
-            "Give a resident another ordinary profession; its priorities reset (runs next tick; see 'jobs').", SetProfession);
-        console.Register("setpriority", "setpriority <resident> <job> <0-4>",
-            "Set a resident's priority for a job type: 1 highest, 4 lowest, 0 never (runs next tick; see 'jobs').", SetPriority);
         console.Register("food", "food", "Print the stored food, the daily need, the days it lasts, the shortage and the tax.", FoodInfo);
         console.Register("tile", "tile [x y]", "Print the stumps, saplings, trails and roads of the map, or one tile: node, flora, walk counter and class.", TileInfo);
-        console.Register("order", "order [<workshop> <count|inf>]",
-            "List the workshops (order, cycles left, inputs waiting, crew), or order one to run its recipe count times; inf keeps it running while there are inputs and room, 0 cancels (runs next tick).",
-            WorkshopOrder);
+        console.Register("workshops", "workshops",
+            "List the workshops: product, cycles its hold still wants ('limit' sets the hold), inputs waiting, crew.", WorkshopList);
         console.Register("assign", "assign <building> <+1|-1>",
-            "Assign the nearest free resident to a field, mine or workshop (+1), or take the last assigned one off (-1) (runs next tick; see 'jobs' and 'buildings').",
+            "Pin the free resident '+' takes to a field, mine or workshop (+1), or unpin the last pinned one (-1) (runs next tick; see 'jobs' and 'buildings').",
             AssignWorker);
         console.Register("garrison", "garrison <building> <target> [auto|manual]",
             "Set how many soldiers a barracks or tower should hold (0..places, not fewer than now: soldiers are never disbanded) and whether free residents join by themselves (auto: as the garrison's first profession, a guard with a sword) or only by 'recruit' and 'assign' (manual, the default). Runs next tick.",
@@ -37,13 +32,10 @@ internal static partial class BuiltInCommands
             "Recruit a resident into a barracks, outpost or tower as a soldier of that profession (guard: a sword, archer: a bow from a storage; a free soldier of it joins without one). It is for good: soldiers are never disbanded (runs next tick; see 'buildings').",
             RecruitSoldier);
         console.Register("limit", "limit [<limit> <hold>|none]",
-            "List the stock limits 'hold N' with their stock, or set one (-1 or none: no limit, 0: gather none; a food limit is days of food; runs next tick).",
+            "List the stock limits 'hold N' with their stock and the trades' automatic want, or set one (-1 or none: no limit, 0: make none, a workshop of it stops; a food limit is days of food; runs next tick).",
             Limit);
-        console.Register("want", "want [<trade> <count>]",
-            "List the trades with the player's 'want N' and how many residents have each, or set one (free laborers take a short trade; runs next tick).",
-            Want);
         console.Register("recipe", "recipe <workshop> [recipe]",
-            "List the recipes of a workshop, or switch it to another one (the order is cleared and the waiting inputs go back to the storages; runs next tick; see 'order').",
+            "List the recipes of a workshop, or switch it to another one (the waiting inputs go back to the storages; runs next tick; see 'workshops').",
             Recipe);
     }
 
@@ -63,8 +55,11 @@ internal static partial class BuiltInCommands
         Simulation sim = context.Simulation.Current;
         if (args.Count == 0)
         {
+            IEnumerable<string> trades = sim.Content.Labor.Wants.Select((w, i) => string.Create(CultureInfo.InvariantCulture,
+                $"{w.Profession}: want {Wants.WantOf(sim, i)} (automatic), have {(sim.Content.TryGetId(w.Profession, out DefId id) ? Wants.CountOf(sim.World!, id) : 0)}"));
             return ConsoleResult.Ok(StockLimits.Capture(sim).Select(v => string.Create(CultureInfo.InvariantCulture,
-                $"{v.Def.Id} hold {(v.Hold < 0 ? "none" : v.Hold.ToString(CultureInfo.InvariantCulture))}{(v.Def.IsFoodDays ? " days" : string.Empty)}: {v.Stored} of {(v.Target < 0 ? "-" : v.Target.ToString(CultureInfo.InvariantCulture))}{(v.Reached ? ", reached" : string.Empty)}")).ToArray());
+                $"{v.Def.Id} hold {(v.Hold < 0 ? "none" : v.Hold.ToString(CultureInfo.InvariantCulture))}{(v.Def.IsFoodDays ? " days" : string.Empty)}: {v.Stored} of {(v.Target < 0 ? "-" : v.Target.ToString(CultureInfo.InvariantCulture))}{(v.Reached ? ", reached" : string.Empty)}"))
+                .Concat(trades).ToArray());
         }
 
         if (sim.Content.Labor.LimitIndexOf(args[0]) < 0)
@@ -85,36 +80,6 @@ internal static partial class BuiltInCommands
         PendingCommand pending = sim.Enqueue(new SetStockLimitCommand(args[0], hold));
         return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
             $"limit {args[0]} {args[1]} queued for tick {pending.ExecuteTick} (see 'limit' for the result)"));
-    }
-
-    private static ConsoleResult Want(DevConsoleContext context, IReadOnlyList<string> args)
-    {
-        const string UsageText = "Usage: want [<trade> <count>]";
-        if (args.Count is not (0 or 2))
-        {
-            return ConsoleResult.Fail(UsageText);
-        }
-
-        if (!TryGetWorld(context, out _))
-        {
-            return NoWorld();
-        }
-
-        Simulation sim = context.Simulation.Current;
-        if (args.Count == 0)
-        {
-            return ConsoleResult.Ok(Wants.Capture(sim).Select(v => string.Create(CultureInfo.InvariantCulture,
-                $"{v.Profession}: want {v.Want}, have {v.Have}")).ToArray());
-        }
-
-        if (sim.Content.Labor.WantIndexOf(args[0]) < 0 || !int.TryParse(args[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int count))
-        {
-            return ConsoleResult.Fail($"{UsageText}; trades: {string.Join(", ", sim.Content.Labor.Wants.Select(w => w.Profession))}.");
-        }
-
-        PendingCommand pending = sim.Enqueue(new SetWantCommand(args[0], count));
-        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
-            $"want {args[0]} {count} queued for tick {pending.ExecuteTick} (see 'want' for the result)"));
     }
 
     private static ConsoleResult Recipe(DevConsoleContext context, IReadOnlyList<string> args)
@@ -138,7 +103,7 @@ internal static partial class BuiltInCommands
         Simulation sim = context.Simulation.Current;
         if (!world.Workshops.TryGet(workshop, out Workshop shop))
         {
-            return ConsoleResult.Fail($"'{args[0]}' is not a finished workshop. Type 'order' for a list.");
+            return ConsoleResult.Fail($"'{args[0]}' is not a finished workshop. Type 'workshops' for a list.");
         }
 
         IReadOnlyList<RecipeDef> recipes = sim.Content.RecipesOf(sim.Content.Get(world.Buildings.Get(workshop).Def).Id);
@@ -157,7 +122,7 @@ internal static partial class BuiltInCommands
 
         PendingCommand pending = sim.Enqueue(new SetWorkshopRecipeCommand(workshop, args[1]));
         return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
-            $"recipe {args[1]} at {workshop} queued for tick {pending.ExecuteTick} (see 'order' for the result)"));
+            $"recipe {args[1]} at {workshop} queued for tick {pending.ExecuteTick} (see 'workshops' for the result)"));
     }
 
     private static ConsoleResult RecruitSoldier(DevConsoleContext context, IReadOnlyList<string> args)
@@ -232,12 +197,11 @@ internal static partial class BuiltInCommands
             $"assign {(delta > 0 ? "+1" : "-1")} at {building} queued for tick {pending.ExecuteTick} (see 'buildings' for the result)"));
     }
 
-    private static ConsoleResult WorkshopOrder(DevConsoleContext context, IReadOnlyList<string> args)
+    private static ConsoleResult WorkshopList(DevConsoleContext context, IReadOnlyList<string> args)
     {
-        const string UsageText = "Usage: order [<workshop> <count|inf>]";
-        if (args.Count is not (0 or 2))
+        if (args.Count != 0)
         {
-            return ConsoleResult.Fail(UsageText);
+            return ConsoleResult.Fail("Usage: workshops");
         }
 
         if (!TryGetWorld(context, out GameWorld? world))
@@ -247,42 +211,20 @@ internal static partial class BuiltInCommands
 
         Simulation sim = context.Simulation.Current;
         CultureInfo inv = CultureInfo.InvariantCulture;
-        if (args.Count == 0)
+        List<string> lines = [string.Create(inv, $"workshops {world.Workshops.Count}")];
+        foreach (ComponentEntry<Workshop> entry in world.Workshops.GetEntries())
         {
-            List<string> lines = [string.Create(inv, $"workshops {world.Workshops.Count}")];
-            foreach (ComponentEntry<Workshop> entry in world.Workshops.GetEntries())
-            {
-                Workshop shop = entry.Value;
-                string buffer = string.Join(", ", shop.Buffer.Backpack.Where(s => !s.IsEmpty).Select(s => string.Create(inv, $"{s.Count} {sim.Content.Get(s.Item).Id}")));
-                string order = shop.IsUnlimited ? "ordered inf" : string.Create(inv, $"ordered {shop.Ordered}, left {shop.Remaining}");
-                IReadOnlyList<EntityId> crew = WorkCrews.Of(world, entry.Entity);
-                lines.Add(string.Create(inv,
-                    $"{entry.Entity} {sim.Content.Get(world.Buildings.Get(entry.Entity).Def).Id} {sim.Content.Get(shop.Recipe).Id}: {order} | inputs {(buffer.Length == 0 ? "none" : buffer)} | crew {(crew.Count == 0 ? "none" : string.Join(" ", crew))}"));
-            }
-
-            return ConsoleResult.Ok(lines);
+            Workshop shop = entry.Value;
+            RecipeDef recipe = sim.Content.Get<RecipeDef>(shop.Recipe);
+            int cycles = WorkshopRules.CyclesWanted(sim, recipe);
+            string wanted = cycles == int.MaxValue ? "no limit" : string.Create(inv, $"{cycles} cycles wanted");
+            string buffer = string.Join(", ", shop.Buffer.Backpack.Where(s => !s.IsEmpty).Select(s => string.Create(inv, $"{s.Count} {sim.Content.Get(s.Item).Id}")));
+            IReadOnlyList<EntityId> crew = WorkCrews.Of(world, entry.Entity);
+            lines.Add(string.Create(inv,
+                $"{entry.Entity} {sim.Content.Get(world.Buildings.Get(entry.Entity).Def).Id} {recipe.Id} -> {recipe.Output.Item}: {wanted} | inputs {(buffer.Length == 0 ? "none" : buffer)} | crew {(crew.Count == 0 ? "none" : string.Join(" ", crew))}"));
         }
 
-        if (!TryGetBuildingArg(context, args[0], out _, out EntityId workshop, out ConsoleResult failure))
-        {
-            return failure;
-        }
-
-        if (!world.Workshops.Has(workshop))
-        {
-            return ConsoleResult.Fail($"'{args[0]}' is not a finished workshop. Type 'order' for a list.");
-        }
-
-        bool unlimited = string.Equals(args[1], "inf", StringComparison.OrdinalIgnoreCase);
-        int count = Workshop.Unlimited;
-        if (!unlimited && (!TryParseInt(args[1], out count) || count < 0))
-        {
-            return ConsoleResult.Fail($"The count must be a whole number, 0 or more, or inf. {UsageText}");
-        }
-
-        PendingCommand pending = sim.Enqueue(new SetWorkshopOrderCommand(workshop, count));
-        return ConsoleResult.Ok(string.Create(inv,
-            $"order {(unlimited ? "inf" : count.ToString(inv))} at {workshop} queued for tick {pending.ExecuteTick} (see 'order' for the result)"));
+        return ConsoleResult.Ok(lines);
     }
 
     private static ConsoleResult JobList(DevConsoleContext context, IReadOnlyList<string> args)
@@ -355,70 +297,6 @@ internal static partial class BuiltInCommands
         StorageRefusal.LimitReached => ", the stock of what its work yields reached its limit",
         _ => string.Empty,
     };
-
-    private static ConsoleResult SetProfession(DevConsoleContext context, IReadOnlyList<string> args)
-    {
-        if (args.Count != 2)
-        {
-            return ConsoleResult.Fail("Usage: setprofession <resident> <profession>");
-        }
-
-        if (!TryGetResidentArg(context, args[0], out EntityId resident, out ConsoleResult failure))
-        {
-            return failure;
-        }
-
-        Simulation sim = context.Simulation.Current;
-        string profession = args[1].ToLowerInvariant();
-        if (!sim.Content.TryGet(profession, out ProfessionDef def) || !string.Equals(def.Kind, "ordinary", StringComparison.Ordinal))
-        {
-            return ConsoleResult.Fail($"'{args[1]}' is not an ordinary profession. Ordinary professions: "
-                + string.Join(", ", sim.Content.Professions.Where(p => p.Kind == "ordinary" && !WorkPriorities.IsSoldier(p)).Select(p => p.Id)) + ".");
-        }
-
-        if (WorkPriorities.IsSoldier(def))
-        {
-            return ConsoleResult.Fail($"'{args[1]}' is a soldier's profession: soldiers are recruited into a garrison with a sword or a bow ('recruit').");
-        }
-
-        if (sim.World is { } world && JobRules.ProfessionRefusal(sim, world, resident, profession) is { } refusal)
-        {
-            return ConsoleResult.Fail($"{refusal}.");
-        }
-
-        PendingCommand pending = sim.Enqueue(new SetProfessionCommand(resident, profession));
-        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
-            $"profession {profession} for {resident} queued for tick {pending.ExecuteTick} (see 'jobs' for the result)"));
-    }
-
-    private static ConsoleResult SetPriority(DevConsoleContext context, IReadOnlyList<string> args)
-    {
-        const string UsageText = "Usage: setpriority <resident> <job> <0-4>";
-        if (args.Count != 3)
-        {
-            return ConsoleResult.Fail(UsageText);
-        }
-
-        if (!TryGetResidentArg(context, args[0], out EntityId resident, out ConsoleResult failure))
-        {
-            return failure;
-        }
-
-        string job = args[1].ToLowerInvariant();
-        if (!JobKinds.TryParseWorkType(job, out _))
-        {
-            return ConsoleResult.Fail($"Unknown job type '{args[1]}'. Job types: {string.Join(", ", JobKinds.WorkTypes.Select(JobKinds.NameOf))}.");
-        }
-
-        if (!TryParseInt(args[2], out int priority) || priority < 0 || priority > WorkPriorities.Max)
-        {
-            return ConsoleResult.Fail($"The priority must be a whole number from 0 to {WorkPriorities.Max}. {UsageText}");
-        }
-
-        PendingCommand pending = context.Simulation.Current.Enqueue(new SetWorkPriorityCommand(resident, job, priority));
-        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
-            $"priority {job}={priority} for {resident} queued for tick {pending.ExecuteTick} (see 'jobs' for the result)"));
-    }
 
     private static ConsoleResult FoodInfo(DevConsoleContext context, IReadOnlyList<string> args)
     {

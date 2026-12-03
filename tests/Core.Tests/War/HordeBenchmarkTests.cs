@@ -40,8 +40,8 @@ public sealed class HordeBenchmarkTests(ITestOutputHelper output)
     public void TheHordeOfEightyAgainstEightyKeepsTheTickWithinBudgetOnTheBiggestMap()
     {
         ContentCatalog content = _content.Value;
-        Simulation sim = Buildings.BuildingTestWorld.WithoutAutoWants(
-            Simulation.CreateNewGame(content, new NewGameOptions(Seed, Size, Difficulty.Normal), null, StrategyRunner.Map(Seed, Size)));
+        Simulation sim = Simulation.CreateNewGame(Buildings.BuildingTestWorld.WithoutAutoWants(content), new NewGameOptions(Seed, Size, Difficulty.Normal), null,
+            StrategyRunner.Map(Seed, Size));
         Build(sim, "campfire");
         EntityId storage = Build(sim, "storage");
         JobTestWorld.Fill(sim, storage, "berries", 400);

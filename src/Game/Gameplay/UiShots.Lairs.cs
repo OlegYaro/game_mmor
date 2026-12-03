@@ -106,14 +106,13 @@ public partial class UiShots
             if (!world.Workshops.Has(forge) && sim.Content.TryGetId("recipe_sword", out Core.Content.DefId sword))
             {
                 // The dev shortcut puts buildings down without their components: the forge gets its workshop here.
-                world.Workshops.Add(forge, new Core.Economy.Workshop(sword, 0, 0, Core.Heroes.Inventory.Create(2, 0)));
+                world.Workshops.Add(forge, new Core.Economy.Workshop(sword, Core.Heroes.Inventory.Create(2, 0)));
             }
 
             var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
             _host.Send(new SpawnResidentCommand("craftsman"));
             sim.Step(2);
             _host.Send(new AssignWorkerCommand(forge, 1));
-            _host.Send(new SetWorkshopOrderCommand(forge, -1));
             Give("ingot", 20);
             sim.Step(4);
             inspector.Show(forge);

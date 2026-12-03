@@ -104,8 +104,8 @@ internal static class SaveMapper
         StorageFilterEntryDto[] filters = world is null ? [] : world.StorageFilters
             .Select(e => new StorageFilterEntryDto(e.Entity.Index, e.Entity.Generation, CategoryNames(e.Value.Categories))).ToArray();
         WorkshopEntryDto[] workshops = world is null ? [] : world.Workshops
-            .Select(e => new WorkshopEntryDto(e.Entity.Index, e.Entity.Generation, content.Get(e.Value.Recipe).Id, e.Value.Ordered, e.Value.Remaining,
-                Slots(e.Value.Buffer.Backpack, content))).ToArray();
+            .Select(e => new WorkshopEntryDto(e.Entity.Index, e.Entity.Generation, content.Get(e.Value.Recipe).Id, Slots(e.Value.Buffer.Backpack, content)))
+            .ToArray();
         WorkCrewEntryDto[] crews = world is null ? [] : world.Crews
             .Select(e => new WorkCrewEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.Workers.Select(w => w.Index).ToArray(),
                 e.Value.Workers.Select(w => w.Generation).ToArray())).ToArray();
@@ -132,7 +132,7 @@ internal static class SaveMapper
             rng,
             new EntitiesDto(state.Entities.Generations.ToArray(), state.Entities.Alive.ToArray()),
             new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, filters, workshops, crews, combatants, orders,
-                members, durabilities, ladders, garrisons, WorkshopKeep: world is null ? null : WorkshopKeepState.Write(world.Workshops)),
+                members, durabilities, ladders, garrisons),
             new CommandQueueDto(state.NextCommandSequence, pending),
             new GameDto(DifficultyNames.ToName(state.Difficulty), world?.MapSize ?? 0, world?.MapHash ?? 0),
             new FogDto(exploredRuns),
@@ -448,11 +448,10 @@ internal static class SaveMapper
             if (body.Game.MapHash != 0 || body.Fog.ExploredRuns.Count != 0 || components.Revealer.Count != 0 || components.Hero.Count != 0
                 || components.Inventory.Count != 0 || components.Mover.Count != 0 || components.Building.Count != 0 || body.Tiles.Resources.Count != 0
                 || body.Tiles.Occupancy.Count != 0 || body.Tiles.Flora.Count != 0 || body.Tiles.Walks.Count != 0 || components.Resident.Count != 0 || body.Settlement.ReachedEra.Length != 0
-                || components.Job.Count != 0 || components.StorageFilter.Count != 0 || components.Workshop.Count != 0
-                || (components.WorkshopKeep?.Count ?? 0) != 0 || components.WorkCrew.Count != 0
+                || components.Job.Count != 0 || components.StorageFilter.Count != 0 || components.Workshop.Count != 0 || components.WorkCrew.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Settlement.Treasury != 0 || body.Settlement.StockLimits.Count != 0
-                || body.Settlement.Wants.Count != 0 || body.Settlement.Yard.Count != 0 || body.Pois.Opened.Count != 0
+                || body.Settlement.Yard.Count != 0 || body.Pois.Opened.Count != 0
                 || components.Combatant.Count != 0 || components.CombatOrder.Count != 0 || components.PartyMember.Count != 0
                 || components.Durability.Count != 0 || components.Ladder.Count != 0 || components.GarrisonOrder.Count != 0 || !IsEmpty(body.Factions)
                 || !IsEmpty(body.Combat) || !IsDefault(body.Chief))
@@ -497,7 +496,7 @@ internal static class SaveMapper
             ToReservations(body.Jobs, content),
             body.Settlement.DaysWithoutFood,
             body.Settlement.LastLeaveDay,
-            WorkshopKeepState.Read(components.Workshop.Select(w => ToWorkshop(w, content)).ToArray(), components.WorkshopKeep),
+            components.Workshop.Select(w => ToWorkshop(w, content)).ToArray(),
             components.WorkCrew.Select(ToWorkCrew).ToArray(),
             body.Pois.Opened.ToArray(),
             components.Combatant.Select(c => ToCombatant(c, content)).ToArray(),
@@ -519,24 +518,23 @@ internal static class SaveMapper
         && chief.Trophies == 0 && (chief.Edicts?.Count ?? 0) == 0 && chief.Goal == string.Empty && chief.Mode == Heroes.ChiefState.DefaultMode && chief.Milestone == 0
         && chief.Outcome == "none" && chief.OutcomeTick == -1 && chief.RuinTick is null && chief.Setbacks is null && chief.EasyScouting is null;
 
-    // Wave 1b (format v22): the treasury, the holds and wants in data order, the yards.
+    // Wave 1b: the treasury, the holds in data order, the yards.
     private static SettlementDto ToDto(WorldState? world, ContentCatalog content)
     {
         if (world is null)
         {
-            return new SettlementDto(string.Empty, 0, Sim.GameWorld.NoLeaveDay, 0, [], [], []);
+            return new SettlementDto(string.Empty, 0, Sim.GameWorld.NoLeaveDay, 0, [], []);
         }
 
         LaborBalanceDef labor = content.Labor;
         LaborState state = world.Labor;
         return new SettlementDto(content.Get(world.ReachedEra).Id, world.DaysWithoutFood, world.LastLeaveDay, state.Treasury,
             state.Holds.Select((hold, i) => new StockLimitDto(labor.StockLimits[i].Id, hold)).ToArray(),
-            state.Wants.Select((count, i) => new WantDto(labor.Wants[i].Profession, count)).ToArray(),
             state.Yard.Select(e => new YardEntryDto(e.Storage.Index, e.Storage.Generation, content.Get(e.Item).Id, e.Count)).ToArray());
     }
 
-    // The saved holds and wants in data order: a limit or trade the file does not name keeps the data's default (a limit added
-    // to the data after the save); one the data does not know is rejected.
+    // The saved holds in data order: a limit the file does not name keeps the data's default (a limit added to the data after
+    // the save); one the data does not know is rejected.
     private static LaborState ToLabor(SettlementDto settlement, ContentCatalog content)
     {
         LaborBalanceDef labor = content.Labor;
@@ -548,20 +546,12 @@ internal static class SaveMapper
             holds[index >= 0 ? index : throw new InvalidDataException($"Unknown stock limit '{limit.Limit}'.")] = limit.Hold;
         }
 
-        int[] wants = labor.Wants.Select(w => w.Default).ToArray();
-        foreach (WantDto? want in settlement.Wants)
-        {
-            NotNull(want, "want");
-            int index = labor.WantIndexOf(want.Profession ?? string.Empty);
-            wants[index >= 0 ? index : throw new InvalidDataException($"Unknown trade '{want.Profession}'.")] = want.Count;
-        }
-
         YardEntry[] yard = settlement.Yard.Select(e =>
         {
             NotNull(e, "yard entry");
             return new YardEntry(new EntityId(e.Index, e.Generation), ToItem(e.Item ?? string.Empty, content), e.Count);
         }).ToArray();
-        return new LaborState(settlement.Treasury, holds, wants, yard);
+        return new LaborState(settlement.Treasury, holds, yard);
     }
 
     private static ComponentEntry<GarrisonOrder> ToGarrisonOrder(GarrisonOrderEntryDto? dto)
@@ -958,7 +948,7 @@ internal static class SaveMapper
         }
 
         Inventory buffer = new(ToSlots(WorkshopRules.BufferFor(content, def).Backpack.Count, dto.Buffer, content), []);
-        return new ComponentEntry<Workshop>(new EntityId(dto.Index, dto.Generation), new Workshop(recipe, dto.Ordered, dto.Remaining, buffer));
+        return new ComponentEntry<Workshop>(new EntityId(dto.Index, dto.Generation), new Workshop(recipe, buffer));
     }
 
     private static ComponentEntry<ResidentJob> ToJob(JobEntryDto? dto, ContentCatalog content)

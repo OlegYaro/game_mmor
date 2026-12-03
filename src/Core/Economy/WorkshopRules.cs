@@ -8,10 +8,10 @@ using Core.Sim;
 namespace Core.Economy;
 
 /// <summary>
-/// The workshop rules (M3b, FR-ECO-02): the player's orders, the buffer shape of a recipe, creating the component when
-/// a workshop is completed, loading saved workshops. The work itself (fetching inputs, running cycles) is the
-/// <see cref="Jobs.JobKind.Craft"/> job in <see cref="Jobs.JobRules"/>. Stateless: everything lives in
-/// <see cref="GameWorld.Workshops"/>.
+/// The workshop rules (M3b, FR-ECO-02): how many cycles a workshop's product still needs, the buffer shape of a recipe, the
+/// recipe switch, creating the component when a workshop is completed, loading saved workshops. The work itself (fetching
+/// inputs, running cycles) is the <see cref="Jobs.JobKind.Craft"/> job in <see cref="Jobs.JobRules"/>. Stateless: everything
+/// lives in <see cref="GameWorld.Workshops"/>.
 /// </summary>
 internal static class WorkshopRules
 {
@@ -22,35 +22,30 @@ internal static class WorkshopRules
     private const int PercentOfBase = 100;
 
     /// <summary>
-    /// Executes <see cref="SetWorkshopOrderCommand"/>: "make <paramref name="count"/>"; 0 removes the order,
-    /// <see cref="Workshop.Unlimited"/> makes it unlimited; either way a «держать N» (<see cref="Workshop.Keep"/>) goes. The idle
-    /// workers assigned to the workshop look for work at once.
+    /// The cycles of <paramref name="recipe"/> the settlement still asks for (step 2 wave 2.3в, CUT-01: the product's stock limit
+    /// "hold N" is the workshop's only order): those that bring the product's stock, the loads on their way counted
+    /// (<see cref="StockLimits.Missing"/>), up to its hold, rounded up by the recipe's output; 0 once the hold is reached (so
+    /// "hold 0" stops the workshop); <see cref="int.MaxValue"/> for "no limit".
     /// </summary>
-    public static void OrderSet(Simulation sim, EntityId building, int count)
+    public static int CyclesWanted(Simulation sim, RecipeDef recipe)
     {
-        if (sim.World is not { } world || !world.Workshops.TryGet(building, out Workshop workshop) || !world.Buildings.TryGet(building, out Building owner)
-            || owner.Settlement != Building.PlayerSettlement)
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(recipe);
+        DefId output = OutputOf(sim.Content, recipe);
+        long missing = StockLimits.Missing(sim, output);
+        if (missing == long.MaxValue)
         {
-            Log(sim, LogLevel.Warning, $"{SetWorkshopOrderCommand.KindName} ignored: {building} is not a workshop of the settlement");
-            return;
+            return int.MaxValue;
         }
 
-        if (count < 0 && count != Workshop.Unlimited)
-        {
-            Log(sim, LogLevel.Warning, $"{SetWorkshopOrderCommand.KindName} ignored: {count} is not an order");
-            return;
-        }
-
-        world.Workshops.Get(building) = workshop with { Ordered = count, Remaining = count, Keep = 0 };
-        Jobs.JobRules.WakeCrew(sim, world, building);
-        string amount = count == Workshop.Unlimited ? "unlimited" : count.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        Log(sim, LogLevel.Info, $"{building} makes {amount} x {sim.Content.Get(workshop.Recipe).Id}");
+        long perCycle = Math.Max(1, StockLimits.UnitsOf(sim.Content, output, recipe.Output.Count));
+        return missing <= 0 ? 0 : (int)Math.Min(int.MaxValue, (missing + perCycle - 1) / perCycle);
     }
 
     /// <summary>
     /// Executes <see cref="SetWorkshopRecipeCommand"/> (24.10.2026, P-76): the workshop runs <paramref name="recipeId"/>, one
-    /// of the recipes of its type (<see cref="ContentCatalog.RecipesOf"/>), from now on. The order is cleared, the inputs
-    /// waiting in the buffer go back to the storages (then the hero's backpack; what fits nowhere is lost, as at a
+    /// of the recipes of its type (<see cref="ContentCatalog.RecipesOf"/>), from now on. The inputs waiting in the buffer go
+    /// back to the storages (then the hero's backpack; what fits nowhere is lost, as at a
     /// demolition), the buffer takes the new recipe's shape, and running craft jobs there end (the workers keep their loads).
     /// The same recipe again changes nothing. Ignored (logged) for anything but a finished workshop of the settlement or a
     /// recipe of another type.
@@ -84,7 +79,7 @@ internal static class WorkshopRules
     /// <summary>
     /// After a load (27.10.2026, ADR 0007 «Рецепт, который данные перенесли в другое здание»): a workshop whose saved recipe
     /// belongs to another building type now (the data moved it, like the bow from the sawmill to the forge) switches to
-    /// the main recipe of its type exactly like <see cref="OrderRecipe"/>: the order is cleared, the buffered inputs go
+    /// the main recipe of its type exactly like <see cref="OrderRecipe"/>: the buffered inputs go
     /// back to the storages (then the hero's backpack; what fits nowhere is lost), the craft jobs there end. Called once
     /// every component is loaded (<see cref="Restore"/> accepts such a recipe and the jobs are checked against it).
     /// </summary>
@@ -109,13 +104,13 @@ internal static class WorkshopRules
         }
     }
 
-    // The workshop runs `recipe` with no order and an empty buffer; the old buffer goes to the storages, the craft jobs end.
+    // The workshop runs `recipe` with an empty buffer; the old buffer goes to the storages, the craft jobs end.
     // Returns "; lost …" for what fit nowhere, or an empty string.
     private static string SwitchRecipe(Simulation sim, GameWorld world, EntityId building, Workshop workshop, RecipeDef recipe, DefId id, string why)
     {
         var returned = new List<ItemAmountDef>();
         Buildings.BuildingRules.AddSlots(sim, returned, workshop.Buffer);
-        world.Workshops.Get(building) = new Workshop(id, 0, 0, BufferFor(sim.Content, recipe));
+        world.Workshops.Get(building) = new Workshop(id, BufferFor(sim.Content, recipe));
         List<ItemAmountDef> lost = Buildings.BuildingRules.Deliver(sim, returned);
         Jobs.JobRules.EndCraftAt(sim, world, building, why);
         return lost.Count == 0 ? string.Empty : "; lost " + string.Join(", ", lost.Select(l => $"{l.Count} {l.Item}"));
@@ -139,12 +134,6 @@ internal static class WorkshopRules
     /// </summary>
     public static int SpeedPermille(int workerSpeedPermille, int percent) =>
         (int)Math.Clamp((long)workerSpeedPermille * percent / PercentOfBase, 1, int.MaxValue);
-
-    /// <summary>
-    /// Cycles the order of <paramref name="workshop"/> still asks for: <see cref="int.MaxValue"/> for an unlimited order and for a
-    /// «держать N» (iteration 2: the stock caps it, <see cref="WorkshopKeepState.CyclesWanted"/>, like the stock limit caps both).
-    /// </summary>
-    public static int CyclesLeft(Workshop workshop) => workshop.IsUnlimited || workshop.IsKeeping ? int.MaxValue : workshop.Remaining;
 
     /// <summary>The main recipe of the workshop type of <paramref name="def"/> (a new workshop starts with it), or null when the type has no craft work.</summary>
     public static RecipeDef? RecipeOf(ContentCatalog content, BuildingDef def) =>
@@ -204,6 +193,24 @@ internal static class WorkshopRules
         return false;
     }
 
+    /// <summary>
+    /// The whole input sets of <paramref name="recipe"/> that <paramref name="buffer"/> and the inputs on their way
+    /// (<paramref name="incoming"/>, aligned with <see cref="RecipeDef.Inputs"/>) hold together: the cycles a workshop has in
+    /// hand (a running cycle keeps its set in the buffer until it ends).
+    /// </summary>
+    public static int SetsInHand(ContentCatalog content, RecipeDef recipe, Inventory buffer, ReadOnlySpan<int> incoming)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(recipe);
+        long sets = long.MaxValue;
+        for (int i = 0; i < recipe.Inputs.Count; i++)
+        {
+            sets = Math.Min(sets, ((long)buffer.Count(ItemId(content, recipe.Inputs[i].Item)) + incoming[i]) / recipe.Inputs[i].Count);
+        }
+
+        return recipe.Inputs.Count == 0 ? 0 : (int)Math.Min(int.MaxValue, sets);
+    }
+
     /// <summary>The index of <paramref name="item"/> in <see cref="RecipeDef.Inputs"/>, or -1 when it is no input.</summary>
     public static int InputIndex(ContentCatalog content, RecipeDef recipe, DefId item)
     {
@@ -223,7 +230,7 @@ internal static class WorkshopRules
 
     /// <summary>
     /// Takes one input set of <paramref name="recipe"/> out of the buffer of <paramref name="workshop"/> (a finished cycle)
-    /// and counts it as <see cref="LedgerFlow.Consumed"/>; a limited order counts down. The caller made sure the set is there.
+    /// and counts it as <see cref="LedgerFlow.Consumed"/>. The caller made sure the set is there.
     /// </summary>
     public static void ConsumeSet(Simulation sim, EntityId workshop, RecipeDef recipe)
     {
@@ -236,7 +243,7 @@ internal static class WorkshopRules
             sim.World.Ledger.Add(LedgerFlow.Consumed, item, removed);
         }
 
-        shop = shop with { Buffer = buffer, Remaining = shop.IsUnlimited ? Workshop.Unlimited : Math.Max(0, shop.Remaining - 1) };
+        shop = shop with { Buffer = buffer };
     }
 
     /// <summary>Puts up to <paramref name="count"/> <paramref name="item"/> into the buffer of <paramref name="workshop"/>; returns how many went in.</summary>
@@ -252,32 +259,26 @@ internal static class WorkshopRules
 
     /// <summary>
     /// The component of a workshop whose construction just completed (buffered: played back after the construction
-    /// system); nothing for a building without craft work or one that already has its component (an upgrade, a move).
-    /// Iteration 2 (В5, ONB-010): it starts with «держать N» (<see cref="StartingKeep"/>).
+    /// system); nothing for a building without craft work or one that already has its component (an upgrade, a move). It
+    /// starts working at once while its product is below its stock limit (ONB-010: no order to give first).
     /// </summary>
     public static void OnCompleted(Simulation sim, GameWorld world, EntityId entity, BuildingDef def)
     {
-        if (world.Workshops.Has(entity) || RecipeOf(sim.Content, def) is not { } recipe)
+        if (!world.Workshops.Has(entity) && RecipeOf(sim.Content, def) is { } recipe)
         {
-            return;
+            sim.Buffer.Add(entity, new Workshop(ItemId(sim.Content, recipe.Id), BufferFor(sim.Content, recipe)));
         }
-
-        int keep = WorkshopKeepState.StartingKeep(sim, def);
-        Workshop shop = keep == Workshop.Unlimited
-            ? new Workshop(ItemId(sim.Content, recipe.Id), Workshop.Unlimited, Workshop.Unlimited, BufferFor(sim.Content, recipe))
-            : new Workshop(ItemId(sim.Content, recipe.Id), 0, 0, BufferFor(sim.Content, recipe), keep);
-        sim.Buffer.Add(entity, shop);
     }
 
     /// <summary>
-    /// The component of a workshop a faction settlement puts on the map finished (slice 1d): added at once, without an order;
-    /// nothing for a building without craft work. Nobody works there (only the player's settlement has workers).
+    /// The component of a workshop a faction settlement puts on the map finished (slice 1d): added at once; nothing for a
+    /// building without craft work. Nobody works there (only the player's settlement has workers).
     /// </summary>
     internal static void AddFinished(Simulation sim, GameWorld world, EntityId entity, BuildingDef def)
     {
         if (!world.Workshops.Has(entity) && RecipeOf(sim.Content, def) is { } recipe)
         {
-            world.Workshops.Add(entity, new Workshop(ItemId(sim.Content, recipe.Id), 0, 0, BufferFor(sim.Content, recipe)));
+            world.Workshops.Add(entity, new Workshop(ItemId(sim.Content, recipe.Id), BufferFor(sim.Content, recipe)));
         }
     }
 
@@ -298,7 +299,7 @@ internal static class WorkshopRules
                 || RecipeOf(content, Construction.DefOf(content, building)) is null
                 || (OwnRecipe(content, Construction.DefOf(content, building), w.Recipe)
                     ?? content.Recipes.FirstOrDefault(r => content.TryGetId(r.Id, out DefId id) && id == w.Recipe)) is not { } recipe
-                || !IsOrderValid(w) || !IsBufferValid(content, recipe, w.Buffer))
+                || !IsBufferValid(content, recipe, w.Buffer))
             {
                 throw new ArgumentException($"Workshop of {entry.Entity} is invalid: {w}.", nameof(state));
             }
@@ -317,11 +318,6 @@ internal static class WorkshopRules
             }
         }
     }
-
-    // An unlimited order (both Unlimited), or 0 <= remaining <= ordered; a keep (iteration 2) is 0, or above 0 without an order.
-    private static bool IsOrderValid(Workshop w) =>
-        (w.IsUnlimited ? w.Remaining == Workshop.Unlimited : w.Ordered >= 0 && w.Remaining >= 0 && w.Remaining <= w.Ordered)
-        && w.Keep >= 0 && (w.Keep == 0 || (w.Ordered == 0 && w.Remaining == 0));
 
     // The buffer has the recipe's stacks, no equipment, and holds only the recipe's inputs.
     private static bool IsBufferValid(ContentCatalog content, RecipeDef recipe, Inventory buffer)

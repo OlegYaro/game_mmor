@@ -65,17 +65,6 @@
       ]
     },
     {
-      "id": "need_farmers",
-      "horizon": "short",
-      "reactive": true,
-      "when": [
-        { "kind": "building", "id": "field", "count": 1 }
-      ],
-      "conditions": [
-        { "kind": "want", "id": "farmer", "count": 200 }
-      ]
-    },
-    {
       "id": "need_fields",
       "horizon": "short",
       "reactive": true,

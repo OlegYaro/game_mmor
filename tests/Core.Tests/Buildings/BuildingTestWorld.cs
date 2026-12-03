@@ -62,25 +62,32 @@ internal static class BuildingTestWorld
 
     /// <summary>A new 64² game of the hero test seed on the shared map (the extended content has the same world parameters).</summary>
     /// <remarks>
-    /// Wave 1b: the farmers' automatic want (one per six residents) is set to 0, so a test's residents keep the trades it gives
-    /// them; the automatic want has its own tests (<c>LaborTests</c>) and the new-game default is checked in <c>StockLimitTests</c>.
+    /// Wave 1b: the trades' automatic want is off (<see cref="WithoutAutoWants"/>), so a test's residents keep the trades it gives
+    /// them and its laborers stay laborers; the automatic want has its own tests (<c>LaborTests</c>) on the real data.
     /// </remarks>
     public static Simulation NewGame(ContentCatalog? content = null) =>
-        WithoutAutoWants(Simulation.CreateNewGame(content ?? SimTestData.Real, new NewGameOptions(HeroTestWorld.Seed, 64, Difficulty.Normal), null, _map.Value));
+        Simulation.CreateNewGame(WithoutAutoWants(content ?? SimTestData.Real), new NewGameOptions(HeroTestWorld.Seed, 64, Difficulty.Normal), null, _map.Value);
 
-    /// <summary>Sets every automatic want (<see cref="LaborBalanceDef.AutoWant"/>) of <paramref name="sim"/> to 0; returns it.</summary>
-    public static Simulation WithoutAutoWants(Simulation sim)
+    /// <summary>
+    /// <paramref name="content"/> without the trades that take laborers by themselves (<c>labor.json</c> "wants" empty; step 2 wave
+    /// 2.3в: the automatic want is data, no order changes it): the same definitions, ids and content hash otherwise, made once per
+    /// catalog. The catalog has no public way to swap one definition, so the copy is made through its private constructor.
+    /// </summary>
+    public static ContentCatalog WithoutAutoWants(ContentCatalog content)
     {
-        for (int i = 0; sim.World is { } world && i < world.Wants.Count; i++)
+        ArgumentNullException.ThrowIfNull(content);
+        return content.Labor.Wants.Count == 0 ? content : _withoutTrades.GetValue(content, static source =>
         {
-            if (world.Wants[i] == LaborBalanceDef.AutoWant)
-            {
-                world.SetWant(i, 0);
-            }
-        }
-
-        return sim;
+            IContentDef[] defs = Enumerable.Range(1, source.Count).Select(i => source.Get(new DefId(i)))
+                .Select(d => d is LaborBalanceDef labor ? labor with { Wants = [] } : d).ToArray();
+            System.Reflection.ConstructorInfo ctor = typeof(ContentCatalog).GetConstructor(
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, [typeof(IContentDef[]), typeof(ulong)])
+                ?? throw new InvalidOperationException("ContentCatalog has no (definitions, hash) constructor.");
+            return (ContentCatalog)ctor.Invoke([defs, source.ContentHash]);
+        });
     }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentCatalog, ContentCatalog> _withoutTrades = new();
 
     /// <summary>Puts items straight into the hero's backpack (no command, no tick); gold into the treasury (wave 1b).</summary>
     public static void Give(Simulation sim, string item, int count)

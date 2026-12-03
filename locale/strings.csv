@@ -226,19 +226,7 @@ ui.inspector.work.remove,−,−
 ui.inspector.work.recipe,Рецепт,Recipe
 ui.inspector.work.recipe.tooltip,"Что делает мастерская. Смена рецепта снимает заказ, сырьё уходит на склад","What the workshop makes. Changing the recipe clears the order and sends the inputs back to the storage"
 ui.inspector.work.speed,Скорость работы: {0}%,Work speed: {0}%
-ui.production.title,Производство,Production
-ui.production.help,"Все мастерские сразу. «Сделать N» — партия из N, «Держать N» — делать, пока на складах меньше N (взятое доделывается само), «Бесконечно» — пока склад принимает, «Стоп» — ничего. Число меняет степпер справа от режимов.","Every workshop at once. «Make N» — a batch of N, «Keep N» — make while the storages hold fewer than N (what is taken is made again by itself), «Unlimited» — while the storage takes it, «Stop» — nothing. The stepper next to the modes sets the number."
-ui.production.filter.all,Все,All
-ui.production.filter.idle,Стоят,Standing
-ui.production.filter.working,Работают,Working
-ui.production.empty,Здесь пусто: постройте лесопилку или кузницу.,Nothing here: build a sawmill or a forge.
-ui.production.mode.make,Сделать N,Make N
-ui.production.mode.keep,Держать N,Keep N
-ui.production.mode.unlimited,Бесконечно,Unlimited
-ui.production.mode.stop,Стоп,Stop
 ui.production.counter,{0} из {1},{0} of {1}
-ui.production.unlimited_note,пока склад принимает,while the storage takes it
-ui.production.stock,на складе {0},in store {0}
 ui.production.raw.none,нет сырья: {0} {1} из {2},no inputs: {0} {1} of {2}
 ui.production.raw.low,мало сырья: {0} {1},few inputs: {0} {1}
 ui.production.raw.ok,сырьё: {0} {1},inputs: {0} {1}
@@ -250,9 +238,7 @@ ui.production.working,работает,working
 ui.time.minutes,{0} мин,{0} min
 ui.time.hours,{0} ч,{0} h
 ui.time.hours_minutes,{0} ч {1} мин,{0} h {1} min
-ui.inspector.work.idle.keep_reached,"Держит {0}: на складах {1}, доделает взятое само","Keeps {0}: {1} in the storages, makes again what is taken"
 ui.inspector.work.vein,"Жила: {0}, запас {1}","Vein: {0}, {1} left"
-ui.inspector.work.idle.no_order,Стоит: нет заказа,Standing: no order
 ui.inspector.work.idle.no_workers,Стоит: нет работников — нажмите «+»,Standing: no workers — press «+»
 ui.inspector.work.idle.no_inputs,Ждёт: нет сырья на складах,Waiting: no inputs in the storages
 ui.inspector.work.idle.storage_full,Стоит: склад полон — некуда деть изделие,Standing: the storage is full — nowhere to put the product
@@ -315,7 +301,7 @@ ui.residents.job.farm,Поле,Farm
 ui.residents.job.craft,Ремесло,Craft
 ui.residents.job.mine,Рудник,Mine
 ui.residents.job.train,Учения,Training
-ui.residents.profession.tooltip,Сменить профессию (специалистов сменить нельзя),Change the profession (specialists cannot be changed)
+ui.residents.profession.tooltip,"Ремесло жителя. Ремёсла набирают людей сами; закрепить жителя за зданием — «+» в его карточке или «Назначения» (J)","The resident's trade. The trades take people by themselves; to pin a resident to a building use «+» in its card or «Assignments» (J)"
 ui.residents.state.arriving,Идёт в поселение,Arriving
 ui.residents.state.idle,Ждёт работы: своё дело пока занято или не найдено рядом,Waiting for work: its own work is taken or not found nearby
 ui.residents.state.walking,Идёт,Walking
@@ -421,7 +407,6 @@ ui.recruit.distance,{0} кл.,{0} tiles
 ui.recruit.confirm,"Нанять {0} как {1}? Назад вернуть нельзя: солдат не распускают, оружие не вернётся.","Recruit {0} as {1}? There is no way back: soldiers are not disbanded, the weapon does not come back."
 ui.inspector.garrison.add,"Нанять: выбрать жителя и роль (мечник или лучник)","Recruit: choose a resident and a role (swordsman or archer)"
 ui.inspector.garrison.add_tower,Поднять на башню лучника из казармы,Take an archer of the barracks up the tower
-ui.residents.soldier_for_good,"Солдат служит до конца: профессию не сменить","A soldier serves for good: the profession cannot be changed"
 ui.build.category.defense,Оборона,Defense
 ui.build.category.military,Военное,Military
 ui.build.category.trade,Торговля,Trade
@@ -1197,9 +1182,6 @@ letter.raid_rumour.sign,Охотник с границы,A hunter from the borde
 goal.need_farmer.title,Поле стоит без работника,The field has no worker
 goal.need_farmer.why,Поле само не растёт: щёлкните по полю и нажмите «+» — житель станет фермером.,A field does not tend itself: click the field and press «+» — a resident becomes its farmer.
 goal.need_farmer.opens,Откроет: урожай — еду для всех,Opens: a harvest — food for everyone
-goal.need_farmers.title,Мало фермеров — добавьте «хочу»,Too few farmers — raise the «want»
-goal.need_farmers.why,"Новички остаются разнорабочими, пока вы не скажете, кто нужен. Окно «Жители» → «Хочу»: фермеров хотя бы пятая часть жителей (так стоит «авто») — свободные разнорабочие сами станут фермерами.",Newcomers stay laborers until you say whom you need. Residents window → «Want»: at least a fifth of the residents as farmers (that is what «auto» keeps) — free laborers become farmers by themselves.
-goal.need_farmers.opens,Откроет: еду для растущей деревни,Opens: food for a growing village
 goal.need_fields.title,Фермерам не хватает полей,The farmers need more fields
 goal.need_fields.why,"На поле работают двое. Фермер без поля собирает ягоды, а кусты у деревни кончаются — постройте ещё поле.","Two work on a field. A farmer without one picks berries, and the bushes near the village run out — lay out another field."
 goal.need_fields.opens,Откроет: урожай для всех фермеров,Opens: a harvest for every farmer
@@ -1216,7 +1198,6 @@ ui.residents.idle.no_workplace.craft,Ждёт работы: нет мастер�
 ui.residents.idle.full.farm,Ждёт работы: на полях нет мест — нужно ещё поле,Waiting for work: the fields are full — another field is needed
 ui.residents.idle.full.mine,Ждёт работы: в рудниках нет мест,Waiting for work: the mines are full
 ui.residents.idle.full.craft,Ждёт работы: в мастерских нет мест,Waiting for work: the workshops are full
-ui.residents.idle.no_order.craft,Ждёт работы: нет заказа — откройте мастерскую и нажмите «Заказать»,Waiting for work: no order — open the workshop and press «Order»
 ui.inspector.work.slots_full,Все места заняты: улучшите здание или постройте ещё одно,Every place is taken: upgrade the building or build another one
 ui.goals.and_upgrades, и улучшения: {0} зд., and upgrades: {0} buildings
 ui.goals.only_upgrades,улучшения: {0} зд.,upgrades: {0} buildings
@@ -1228,7 +1209,7 @@ profession.miner.plural,Шахтёры,Miners
 ui.residents.work.build,Помогает строить,Helping to build
 ui.residents.work.tidy,Разгружает склад,Unloading a storage
 build.reason.no_free_laborer,Нет свободного разнорабочего,No free laborer
-ui.build.result.no_free_laborer,Нет свободного разнорабочего: «+» не забирает людей у других ремёсел. Выберите жителя из списка или поднимите «хочу» в окне «Жители» (J),No free laborer: «+» never takes people from another trade. Pick a resident from the list or raise a «want» in the Residents window (J)
+ui.build.result.no_free_laborer,Нет свободного разнорабочего: «+» не забирает людей у других ремёсел. Выберите жителя из списка в «Назначениях» (J),No free laborer: «+» never takes people from another trade. Pick a resident from the list in «Assignments» (J)
 build.reason.seals_center,Замурует поселение или героя,Would wall the settlement or the hero in
 ui.build.result.seals_center,Нельзя: стена замкнёт центр или героя — никто не выйдет к лесу и полям. Оставьте проход или поставьте ворота,Not here: the wall would close the center or the hero in — nobody could walk out to the forests and fields. Leave a gap or put a gate in
 build.reason.recruit_in_alarm,Тревога: найм после отбоя,Alarm: recruit after the all-clear
@@ -1240,7 +1221,7 @@ ui.residents.idle.limit.forage,Отдыхает: еды хватает — ли�
 ui.residents.idle.limit.farm,Отдыхает: урожая хватает — лимит «держать» в окне «Склад» (K),Resting: enough harvest — the «hold» limit in the Storage window (K)
 ui.residents.idle.limit.mine,Отдыхает: руды хватает — лимит «держать» в окне «Склад» (K),Resting: enough ore — the «hold» limit in the Storage window (K)
 ui.residents.idle.no_hands_work,"Отдыхает: нечего строить и разгружать, еды хватает","Resting: nothing to build or unload, food is enough"
-ui.inspector.work.idle.limit_reached,Стоит: запас на лимите склада — работники помогают по хозяйству,Standing: the stock is at its limit — the workers help with other work
+ui.inspector.work.idle.limit_reached,Стоит: запас дошёл до «держать N» — работники помогают по хозяйству,Standing: the stock reached its «hold N» — the workers help with other work
 ui.storage.limits,Держать на складе,Hold in stock
 ui.storage.limits.tooltip,"Лимит запаса «держать N»: пока на складах столько или больше, добытчики этого ресурса не добывают его, а помогают по хозяйству (стройка, разгрузка, поле). Еда считается в днях. ∞ — без лимита, 0 — не добывать","Stock limit «hold N»: while the storages hold this much or more, the gatherers of this resource do not gather it but help with other work (building, unloading, fields). Food counts in days. ∞ — no limit, 0 — do not gather"
 ui.storage.limit.wood,Дерево,Wood
@@ -1257,33 +1238,22 @@ ui.storage.limit.minus,Держать меньше,Hold less
 ui.storage.limit.plus,Держать больше,Hold more
 ui.storage.limit.infinite,Без лимита,No limit
 ui.storage.yard,Ждут места у склада: {0},Waiting at the storage: {0}
-ui.residents.want.title,Хочу:,Want:
-ui.residents.want.tooltip,"Сколько людей вы хотите в каждом ремесле. Свободные разнорабочие сами берут ремесло, которого не хватает (сначала то, чего на складе меньше всего); лишние возвращаются в разнорабочие. Новые жители без «хочу» — разнорабочие",How many people you want in each trade. Free laborers take a trade that is short by themselves (the one the storages lack most first); people beyond a want go back to the laborers. Newcomers without a want are laborers
-ui.residents.want.count,{0} / хочу {1},{0} / want {1}
-ui.residents.want.count_auto,{0} / хочу {1} (авто),{0} / want {1} (auto)
-ui.residents.want.auto.tooltip,"Авто: 1 на {0} жителей (и ещё половина, пока еды меньше чем на 3 дня), растёт вместе с деревней. «−» или «+» ставят своё число, «A» возвращает авто","Auto: 1 per {0} residents (half as many again while food lasts under 3 days), it grows with the village. «−» or «+» set your own number, «A» goes back to auto"
-ui.residents.want.auto.button,Снова авто: число растёт вместе с деревней,Back to auto: the number grows with the village
-ui.residents.idle.limit.craft,Отдыхает: изделий хватает — лимит «держать» в окне «Склад» (K),Resting: enough products — the «hold» limit in the Storage window (K)
+ui.residents.idle.limit.craft,"Отдыхает: изделий хватает — «держать N» в карточке мастерской или в окне «Склад» (K)",Resting: enough products — «hold N» in the workshop's card or the Storage window (K)
 ui.storage.limit.lumber,Доски,Lumber
 ui.storage.limit.stone_block,Каменные блоки,Stone blocks
 ui.storage.limit.flour,Мука,Flour
+ui.storage.limit.bread,Хлеб,Bread
 ui.storage.limit.ingot,Слитки,Ingots
-ui.storage.limit.weapons,Оружие,Weapons
-ui.residents.want.stock,{0}: {1} из {2},{0}: {1} of {2}
-ui.residents.want.stock_free,"{0}: {1}, без лимита","{0}: {1}, no limit"
-ui.residents.want.stock_reached,Лимит запаса достигнут: люди этого ремесла отдыхают или помогают по хозяйству,Stock limit reached: the people of this trade rest or help with other work
-ui.residents.want.pool,Разнорабочие: {0},Laborers: {0}
-ui.residents.want.pool.tooltip,"Разнорабочие строят, разгружают склады, сажают деревья, а пока еды мало — помогают на поле и собирают ягоды. «+» у здания берёт только разнорабочего","Laborers help to build, unload storages, plant trees and, while food is short, help on the fields and pick berries. «+» at a building takes a laborer only"
-ui.residents.want.button,Изменить «хочу»,Change the want
-ui.event.trade.want,{1} — теперь {2} (по «хочу»),{1} is a {2} now (by your want)
-ui.event.trade.auto,{1} — теперь {2} (авто «хочу»),{1} is a {2} now (auto want)
+ui.storage.limit.sword,Мечи,Swords
+ui.storage.limit.bow,Луки,Bows
+ui.event.trade.auto,{1} — теперь {2} (ремеслу не хватало людей),{1} is a {2} now (the trade was short of people)
 ui.event.trade.assigned,{1} — теперь {2} («+» у здания),{1} is a {2} now («+» at the building)
 ui.event.trade.released,{0} {1} — снова {2} («−» у здания),{0} {1} is a {2} again («−» at the building)
 ui.event.trade.staffed,"{1} — теперь {2} (мастерская взяла свободного работника, «−» вернёт)","{1} is a {2} now (the workshop took a free hand; «−» sends it back)"
 ui.picker.title,Кого поставить?,Whom to assign?
 ui.picker.ok,Поставить,Assign
 ui.picker.hint,"Свободных разнорабочих нет. «+» не забирает людей у других ремёсел молча — выберите сами (сверху те, чьё ремесло подходит, свободные и умелые):","No free laborer. «+» never takes people from another trade silently — pick one yourself (the fitting, free and skilled on top):"
-ui.picker.none,Некого поставить: нет свободных жителей. Поднимите «хочу» в окне «Жители» или дождитесь новичков,Nobody to assign: no free residents. Raise a «want» in the Residents window or wait for newcomers
+ui.picker.none,"Некого поставить: нет свободных жителей. Снимите закрепление в другом здании («−») или дождитесь новичков","Nobody to assign: no free residents. Unpin someone at another building («−») or wait for newcomers"
 ui.picker.skill, (навык {0}), (skill {0})
 ui.picker.line,{0} · {1} · Сейчас: {2} · {3} кл.,{0} · {1} · Now: {2} · {3} tiles
 ui.picker.free,свободен,free
@@ -1352,13 +1322,13 @@ build.reason.era_limit,Предел эпохи,Era limit
 ui.build.result.era_limit,Нельзя: эпоха не позволяет больше таких зданий — следующая эпоха поднимет предел,Not now: the era allows no more buildings of this kind — the next era raises the limit
 goal.need_harvest.title,Урожая не хватает — запас тает,The harvest is short — the stock melts
 goal.need_harvest.why,"Фермеры с полей дают меньше, чем едят все с новичком (солдаты едят вдвое). Пока в амбаре есть запас, странники ещё придут, но он тает, а без еды приход встанет.","The farmers bring less than all with a newcomer eat (soldiers eat twice). While the barn holds a stock, wanderers still come, but it melts, and without food nobody comes."
-goal.need_harvest.opens,Что делать: «хочу» фермеров в окне «Жители» и поля для них; пекарня тоже кормит,What to do: more farmers wanted in the residents window and fields for them; a bakery feeds too
+goal.need_harvest.opens,"Что делать: поля для фермеров (фермеры набираются сами, «+» на поле закрепит ещё); пекарня тоже кормит","What to do: fields for the farmers (farmers join by themselves, «+» on a field pins one more); a bakery feeds too"
 goal.winter_food.title,Запасите еду на зиму,Store food for the winter
 goal.winter_food.why,"Зимой поля спят и ягод нет: до весны город ест то, что лежит на складе. Хлеб кормит вдвое.","In winter the fields sleep and there are no berries: until the spring the town eats what lies in the storage. Bread feeds twice."
-goal.winter_food.opens,"Что делать: больше фермеров до зимы, держать еды на 10 дней, мельница и пекарня","What to do: more farmers before the winter, a ten-day food hold, a mill and a bakery"
+goal.winter_food.opens,"Что делать: до зимы ещё фермер («+» у поля), держать еды на 10 дней, мельница и пекарня","What to do: one more farmer before the winter («+» at a field), a ten-day food hold, a mill and a bakery"
 goal.winter_wood.title,Запасите дрова на зиму,Store firewood for the winter
 goal.winter_wood.why,"Зимой каждый житель сжигает полено в два дня. Без дров дома холодные: работа идёт медленнее.",In winter every resident burns a log every two days. Without firewood the houses are cold: the work is slower.
-goal.winter_wood.opens,Что делать: лесорубы и лимит дерева повыше в окне «Склад»,What to do: lumberjacks and a higher wood hold in the storage window
+goal.winter_wood.opens,"Что делать: «держать» дерева повыше в окне «Склад» — пока дерева мало, лесорубов больше","What to do: a higher wood hold in the storage window — while wood is short, there are more lumberjacks"
 goal.house_limit.title,"Домов столько, сколько позволяет эпоха",As many houses as the era allows
 goal.house_limit.why,Новых домов эпоха не даёт: улучшайте дома (дом II и III — по месту больше) или растите до следующей эпохи — она поднимет предел.,"The era allows no more houses: upgrade the houses (levels II and III add a place each) or grow to the next era, which raises the limit."
 goal.house_limit.opens,Что делать: дом → «Улучшить»; следующая эпоха — ратуша,"What to do: a house → ""Upgrade""; the next era — the town hall"
@@ -2005,8 +1975,10 @@ ui.storage.limit.stops.ore,шахта стоит,the mine stands
 ui.storage.limit.stops.lumber,пилорама стоит,the sawmill stands
 ui.storage.limit.stops.stone_block,каменотёс стоит,the stonecutter stands
 ui.storage.limit.stops.flour,мельница стоит,the mill stands
+ui.storage.limit.stops.bread,пекарня стоит,the bakery stands
 ui.storage.limit.stops.ingot,плавильня стоит,the smelter stands
-ui.storage.limit.stops.weapons,кузница стоит,the forge stands
+ui.storage.limit.stops.sword,кузница мечей стоит,the forge's swords stand
+ui.storage.limit.stops.bow,кузница луков стоит,the forge's bows stand
 ui.storage.flow.gathered,добыча,gathering
 ui.storage.flow.harvested,урожай,harvest
 ui.storage.flow.taxed,налог,tax
@@ -2231,12 +2203,10 @@ letter.horde_beaten.title,Орда отбита,The Horde is beaten off
 letter.horde_beaten.body,"{0}! Великая орда ({1}) разбита. Их твердыня ослаблена на {2} дн.: сейчас её проще всего взять.","{0}! The Great Horde ({1}) is broken. Their stronghold is weakened for {2} days: now is the best time to take it."
 herald.horde_not_beaten,Великая орда ({0}) не отбита: поселение откинуто назад,The Great Horde ({0}) was not beaten off: the settlement is set back
 chronicle.horde_not_beaten,Великая орда ({0}) не отбита.,The Great Horde ({0}) was not beaten off.
-ui.residents.help,"«Ремёсла»: сколько людей нужно в каждом ремесле («хочу»). «Люди»: кто чем занят и кто стоит без дела; профессию меняет поле в строке. Приоритеты работ спрятаны под «Тонкой настройкой».","«Trades»: how many people each trade should have («want»). «People»: who does what and who stands idle; the field in a row changes the profession. The work priorities are behind «Fine tuning»."
+ui.residents.help,"Кто чем занят и кто стоит без дела. Ремёсла набирают людей сами (в голод все добытчики сначала собирают ягоды); что и сколько делать — одно число «держать N» у товара (карточка мастерской или «Склад»). Закрепить жителя за зданием — «+» в его карточке или «Назначения» (J).","Who does what and who stands idle. The trades take people by themselves (when the town goes hungry every gatherer picks berries first); what to make and how much is one number, «hold N» of a good (the workshop's card or «Storage»). To pin a resident to a building use «+» in its card or «Assignments» (J)."
 ui.residents.filter.all,Все,All
 ui.residents.filter.homeless,Без дома,Homeless
 ui.residents.filter.idle,Стоят,Waiting
-ui.residents.want.auto.toggle,Авто,Auto
-ui.residents.want.release,Вернутся в разнорабочие: {0},{0} will go back to the laborers
 ui.residents.summary.homeless,Бездомных: {0},Homeless: {0}
 ui.picker.col.now,Сейчас,Now
 ui.picker.col.distance,Путь,Distance
@@ -2376,18 +2346,16 @@ ui.card.short_of,{0} {1} (есть {2} из {3}),{0} {1} ({2} of {3} in store)
 ui.card.lose_workers,работники уйдут: {0},workers leave: {0}
 ui.card.demolish_question,Снести «{0}»? Назад не вернуть.,Demolish {0}? There is no way back.
 ui.card.fix,"Щёлкните — покажу, как исправить",Click to see how to fix it
-ui.card.order,Заказ,Order
-ui.card.ribbon.tip,"Сколько сделать: щелчок по делению, колесо ±1, «∞» — без конца","How many: click a slot, the wheel ±1, «∞» — endless"
-ui.card.mode.make.tip,Сделать N и остановиться (нажмите ещё раз — стоп),Make N and stop (press again to stop)
-ui.card.mode.keep.tip,"Держать на складе N: доделывать, когда запас меньше (нажмите ещё раз — стоп)",Keep N in store: make more when the stock falls (press again to stop)
-ui.card.mode.unlimited.tip,"Делать без конца, пока склад принимает (нажмите ещё раз — стоп)",Make endlessly while the storage takes it (press again to stop)
-ui.card.mode.make,Сделать {0},Make {0}
-ui.card.mode.make.detail,готово {0} из {1},{0} of {1} done
-ui.card.mode.keep,Держать на складе {0},Keep {0} in store
-ui.card.mode.keep.detail,"есть {0}, доделать {1}","{0} in store, {1} to make"
-ui.card.mode.unlimited,Бесконечно,Endlessly
-ui.card.mode.stop,Нет заказа,No order
-ui.card.mode.stop.detail,выберите число или ∞ — «{0}»,choose a number or ∞ — {0}
+ui.card.hold,Держать на складе,Keep in stock
+ui.card.hold.tip,"Одно число на товар: мастерская делает, пока на складах меньше. То же число — в окне «Склад» (K). «Держать 0» выключает мастерскую без сноса","One number per good: the workshop makes it while the storages hold fewer. The same number is in the Storage window (K). «Hold 0» switches the workshop off without pulling it down"
+ui.card.hold.on,Держать на складе {0}: {1},Keep {0} in stock: {1}
+ui.card.hold.days,Держать еды на {0} дн.: {1},Keep food for {0} d.: {1}
+ui.card.hold.detail,"есть {0}, доделать {1}","{0} in store, {1} to make"
+ui.card.hold.days.detail,еды на складах на {0} дн.,food in the storages for {0} d.
+ui.card.hold.off,Держать 0: {0},Hold 0: {0}
+ui.card.hold.off.detail,"мастерская выключена — поднимите число, чтобы снова работала","the workshop is switched off — raise the number to start it again"
+ui.card.hold.none,Без предела: {0},No limit: {0}
+ui.card.hold.none.detail,"делает, пока склад принимает",makes while the storage takes it
 ui.card.face.tip,Щелчок — «Назначения» на этом месте,Click — «Assignments» on this place
 ui.card.change,Сменить,Change
 ui.card.find,Найти,Find
@@ -2428,9 +2396,9 @@ ui.assign.slot.hire,найм,hire
 ui.assign.slot.here,сюда,here
 ui.assign.state.garrison,Гарнизон {0} из {1},Garrison {0} of {1}
 ui.assign.state.keep,держать {0},keep {0}
-ui.assign.state.unlimited,бесконечно,endlessly
+ui.assign.state.unlimited,без предела,no limit
+ui.assign.state.off,"держать 0 — выключена","hold 0 — switched off"
 ui.assign.state.crew,мест {0} из {1},{0} of {1} places
-ui.assign.reason.no_order,Стоит: нет заказа,Stands: no order
 ui.assign.reason.no_workers,Стоит: нет работника,Stands: no worker
 ui.assign.reason.no_inputs,Ждёт: нет сырья,Waits: no inputs
 ui.assign.reason.no_input_item,Ждёт: {0},Waits: {0}
@@ -2478,21 +2446,8 @@ ui.group.shelter,Укрыть,Shelter
 ui.group.alarm,Тревога,Alarm
 ui.residents.assign,Назначения,Assignments
 ui.residents.assign.tip,Кого на какое место: все места работы и свободные руки,Who works where: every workplace and the free hands
-ui.residents.trades,Ремёсла · хочу N,Trades · want N
-ui.residents.order,Порядок работ,Order of work
 ui.residents.people,Жители,Residents
 ui.residents.count,{0} из {1},{0} of {1}
-ui.residents.preset.food,Сначала еда,Food first
-ui.residents.preset.food.tip,"Поле и ягоды — первым делом у всех, кто может их брать; разнорабочие собирают ягоды. Своё ремесло — следом. Нажать ещё раз — снова по ремеслу.",Fields and berries first for everybody who may take them; laborers forage. Their own trade next. Press again for the trades.
-ui.residents.preset.food.note,"Все сначала добывают еду, потом своё ремесло.","Everybody gets food first, then works the trade."
-ui.residents.preset.build,Строить,Build
-ui.residents.preset.build.tip,Дерево и камень — первым делом; разнорабочие остаются на стройке. Своё ремесло — следом. Нажать ещё раз — снова по ремеслу.,Wood and stone first; laborers stay on the building sites. Their own trade next. Press again for the trades.
-ui.residents.preset.build.note,"Все сначала рубят лес и ломают камень, разнорабочие строят.","Everybody chops and quarries first, laborers build."
-ui.residents.preset.defence,Оборона,Defence
-ui.residents.preset.defence.tip,Руда и камень — первым делом: на оружие и стены; разнорабочие остаются на стройке. Своё ремесло — следом. Нажать ещё раз — снова по ремеслу.,"Ore and stone first, for weapons and walls; laborers stay on the building sites. Their own trade next. Press again for the trades."
-ui.residents.preset.defence.note,Все сначала добывают руду и камень для оружия и стен.,"Everybody mines ore and quarries stone first, for weapons and walls."
-ui.residents.preset.trade,Каждый работает по своему ремеслу.,Everybody works the own trade.
-ui.residents.preset.custom,Порядок работ из старого сохранения; выберите один из трёх.,An order of work from an old save; choose one of the three.
 ui.assign.people,Жители,Residents
 ui.assign.people.tip,"Хаб «Люди»: ремёсла, порядок работ и все жители","The hub «People»: the trades, the order of work and every resident"
 ui.hero.tab.chronicle,Летопись,Chronicle

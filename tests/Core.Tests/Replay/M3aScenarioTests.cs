@@ -28,7 +28,8 @@ public sealed class M3aScenarioTests(ITestOutputHelper output)
         ReplayGolden golden = GoldenFiles.M3a;
         Assert.Equal(M3aScenario.Options, golden.Replay.NewGame);
         Assert.InRange(golden.Replay.EndTick, 1, M3aScenario.TickBudget);
-        Assert.Equal(14, golden.Replay.Commands.Count); // three wants (wave 1b), three gives, five placements, an upgrade, a walk and the hand-in
+        // Three gives, five placements, an upgrade, a walk and the hand-in (step 2 wave 2.3в: the trades come by themselves, no wants).
+        Assert.Equal(11, golden.Replay.Commands.Count);
         Assert.Equal(3, golden.Replay.Commands.Count(c => c.Command is GiveItemCommand));
         long lastOrder = golden.Replay.Commands.Max(c => c.Tick);
 

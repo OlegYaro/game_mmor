@@ -51,18 +51,11 @@ public partial class UiShots
             _host.Send(new DevCaravanCommand());
             sim.Step(2);
 
-            // «Люди»: the trades and the residents, then «Сначала еда» lit.
+            // «Люди»: the residents.
             var residents = _root.GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
             residents.Open();
             await Frames(6);
             await Shot("h01_people");
-            residents.PressPreset(WorkPreset.Food);
-            sim.Step();
-            residents.Refresh();
-            await Frames(4);
-            await Shot("h02_people_preset_food");
-            residents.PressPreset(WorkPreset.Food);
-            sim.Step();
             residents.Close();
 
             // «Склад и торговля»: the baskets beside the caravan's exchange, the storages, the masters.

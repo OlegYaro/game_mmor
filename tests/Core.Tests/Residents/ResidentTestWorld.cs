@@ -41,8 +41,8 @@ internal static class ResidentTestWorld
 
     /// <summary>A new 256² game (seed <see cref="LargeSeed"/>, one human settlement site) on a shared map.</summary>
     public static Simulation NewLargeGame(ContentCatalog? content = null) =>
-        Buildings.BuildingTestWorld.WithoutAutoWants(
-            Simulation.CreateNewGame(content ?? SimTestData.Real, new NewGameOptions(LargeSeed, 256, Difficulty.Normal), null, _largeMap.Value));
+        Simulation.CreateNewGame(Buildings.BuildingTestWorld.WithoutAutoWants(content ?? SimTestData.Real), new NewGameOptions(LargeSeed, 256, Difficulty.Normal), null,
+            _largeMap.Value);
 
     /// <summary>The real data, except that one newcomer arrives on every morning with a free place (chance 1000 ‰, food not asked).</summary>
     public static ContentCatalog Certain => _certain.Value;

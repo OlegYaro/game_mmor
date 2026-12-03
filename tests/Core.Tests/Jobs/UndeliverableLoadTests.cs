@@ -175,11 +175,11 @@ public sealed class UndeliverableLoadTests
     [Trait("Req", "FR-NPC-06")]
     public void AnAssignedMinerAndACraftsmanCountByTheirBuildingsItems()
     {
-        // A mine on the vein and a sawmill with an order; the storage is full. The miner (assigned by "+") counts by ore,
-        // the craftsman by the sawmill's lumber: both have no room.
+        // A mine on the vein and a sawmill below the hold of its boards; the storage is full. The miner (assigned by "+") counts by
+        // ore, the craftsman by the sawmill's lumber: both have no room.
         (Simulation sim, EntityId storage, EntityId mine) = MineJobTests.NewMine();
         EntityId sawmill = Build(sim, "sawmill");
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 5));
+        sim.Enqueue(new SetStockLimitCommand("lumber", 5));
         sim.Step();
         Fill(sim, storage, "wood", 100 * 19);
         Fill(sim, storage, "berries", 100);
@@ -191,8 +191,8 @@ public sealed class UndeliverableLoadTests
         Assert.Equal(StorageRefusal.Full, JobBoard.IdleRefusal(sim, miner));
         Assert.Equal(StorageRefusal.Full, JobBoard.IdleRefusal(sim, craftsman));
 
-        // Without an order the sawmill yields nothing: the craftsman only waits for work.
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 0));
+        // At «держать 0» the sawmill yields nothing: the craftsman only waits for work.
+        sim.Enqueue(new SetStockLimitCommand("lumber", 0));
         sim.Step();
         Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(sim, craftsman));
     }

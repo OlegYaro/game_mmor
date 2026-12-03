@@ -122,10 +122,6 @@ internal static class ResidentRules
         PassabilityGrid grid = world.Pathfinder.Grid;
         EntityId home = Housing.FindHome(sim, grid.XOf(tile), grid.YOf(tile));
         Spawn(sim, world, tile, Mover.Idle, ResidentState.Idle, professionId, home, ResidentEventKind.Spawned);
-
-        // Wave 1b: a resident of a trade asked for by name counts as the player's hand: the trade's want covers it, so the
-        // balance does not send it back to the laborers.
-        Wants.FollowHand(sim, world, Wants.LaborerId(sim.Content), professionId);
     }
 
     /// <summary>

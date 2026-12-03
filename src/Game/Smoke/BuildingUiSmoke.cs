@@ -332,7 +332,22 @@ public static class BuildingUiSmoke
 
         EntityId sawmill = BuildingRenderSmoke.PutFinished(sim, "sawmill", x + 1, y + 1, 0, made);
         host.Send(new SpawnResidentCommand("lumberjack"));
-        host.Send(new SetWantCommand("lumberjack", sim.Content.Labor.MaxWant));
+        sim.Step();
+
+        // Step 2 wave 2.3в (no "want N" any more): every free laborer is pinned to a field put down for it, so nobody is free.
+        while (Core.Residents.Wants.FreeLaborers(sim, world) > 0)
+        {
+            if (!BuildingRenderSmoke.TryFreeArea(sim, 4, 4, out int fx, out int fy))
+            {
+                return "worker picker: no free area for a field";
+            }
+
+            EntityId field = BuildingRenderSmoke.PutFinished(sim, "field", fx + 1, fy + 1, 0, made);
+            host.Send(new AssignWorkerCommand(field, 1));
+            host.Send(new AssignWorkerCommand(field, 1));
+            sim.Step();
+        }
+
         sim.Step(30);
         if (Core.Jobs.JobBoard.FreeWorkerFor(sim, sawmill) != EntityId.None || Core.Jobs.JobBoard.Candidates(sim, sawmill).Count == 0)
         {
@@ -379,7 +394,6 @@ public static class BuildingUiSmoke
         }
 
         panel.Close();
-        host.Send(new SetWantCommand("lumberjack", 0));
         sim.Step();
         GD.Print("Smoke building ui: «Назначения» from «+» (no free laborer, the best, the question, craftsman) OK");
         return null;
