@@ -12,8 +12,9 @@ namespace Core.Tests.Save;
 
 /// <summary>
 /// Saves under a stream of orders (review R1 of M3a, FR-SAVE-04, NFR-04): a settlement at work gets seeded pseudo-random
-/// orders (storage filters, work priorities, professions, placing, upgrading, moving, cancelling and demolishing
-/// buildings, newcomers, items, hero gathering) while a copy of it is saved and loaded every few ticks. Every save must
+/// orders (stock holds, residents put into buildings, placing, upgrading, moving, cancelling and demolishing buildings,
+/// newcomers, items, hero gathering; the trades' automatic want of the real data runs alongside) while a copy of it is saved
+/// and loaded every few ticks. Every save must
 /// load, and the copy must stay in step with the uninterrupted game. It finds states that live play reaches but the
 /// load rejects (before the fix of M3a: a haul whose storage was demolished on the way). Category <c>Simulation</c>: the two
 /// runs take about 17 s, too long for the coverage run.
@@ -35,8 +36,15 @@ public sealed class SaveUnderOrdersTests(ITestOutputHelper output)
         const int Ticks = 10_000; // both seeds reached review R1 (haul to a demolished storage) before the fix
         const int OrderEvery = 23;
         var orders = new Orders(seed);
+
+        // Step 2 wave 2.3в: the trades' automatic want is data now, and the test worlds switch it off through a copy of the
+        // catalog with the same content hash (WithoutAutoWants), which a load cannot tell from the real one. The game here runs
+        // on the real data as live play does, so the automatic want changes trades under the orders too, and the copy is always
+        // read with the catalog the game runs on.
         ContentCatalog content = Sim.SimTestData.Real;
-        (Simulation sim, EntityId storage) = NewSettlement(content);
+        Simulation sim = Simulation.CreateNewGame(content, new NewGameOptions(Heroes.HeroTestWorld.Seed, 64, Difficulty.Normal), null, SharedMap);
+        Build(sim, "campfire");
+        EntityId storage = Build(sim, "storage");
         Build(sim, "storage");
         Build(sim, "house");
         Build(sim, "house");
@@ -51,6 +59,8 @@ public sealed class SaveUnderOrdersTests(ITestOutputHelper output)
         // (BuildingTestWorld.UnlockEraOf) and the era limits leave room for every order.
         Assert.True(content.TryGetId(content.Eras.OrderBy(e => e.Order).Last().Id, out DefId lastEra));
         sim.World!.ReachedEra = lastEra;
+        Assert.Same(content, sim.Content);
+        Assert.NotEmpty(sim.Content.Labor.Wants);
         Simulation copy = Load(SaveGame.ToBytes(sim), content, sim.Tick);
         long end = sim.Tick + Ticks;
         int given = 0;
