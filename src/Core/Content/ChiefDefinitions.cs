@@ -237,7 +237,10 @@ public static class MilestoneKinds
     /// </summary>
     public const string StrongholdTaken = "stronghold_taken";
 
-    /// <summary>True for the kinds counted when their deed happens (they are never true of the state alone).</summary>
+    /// <summary>
+    /// True for the kinds counted when their deed happens; the state alone counts them only once nobody is left to do the deed to (every
+    /// camp of a raiding race, or of the side, destroyed: <see cref="Heroes.PartyRules"/>).
+    /// </summary>
     public static bool IsDeed(string kind) => kind is RaidRepelled or CampPlundered;
 }
 

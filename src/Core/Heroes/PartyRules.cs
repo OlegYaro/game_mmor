@@ -30,7 +30,9 @@ public sealed record ArcStep(ArcActDef Act, MilestoneDef Milestone);
 /// the war (the Great Horde beaten off, its stronghold taken); an act of the raids is skipped on a difficulty without raids, so a peaceful
 /// party ends its arc with the town. The milestones are reached one after another: only the next one counts — a deed (a raid repelled, a
 /// camp plundered) when it happens, a state (the era, a camp known, the Horde, the stronghold) every game hour and right after a camp falls
-/// or the Horde is beaten; a state that already holds when its milestone comes up counts at once. The last one wins the party
+/// or the Horde is beaten; a state that already holds when its milestone comes up counts at once. A deed nobody is left to do it to
+/// counts like such a state: every camp of a raiding race destroyed — no raid to repel; every camp of the side destroyed — none to
+/// plunder (and no Horde, no stronghold), so the arc never stalls when the camps fell early. The last one wins the party
 /// (<see cref="Victory"/>) and the game goes on as free play: nothing more is counted, nothing ends it. A Horde not beaten off sets the
 /// settlement back in any mode (<see cref="OnHordeNotBeaten"/>).</para>
 /// <para><b>Mode</b> (Q2: chosen on the first day, «soft» by default, <see cref="ChiefBalanceDef.Modes"/>). The settlement's center
@@ -433,7 +435,7 @@ public static class PartyRules
         {
             MilestoneDef m = arc[world.Chief.Milestone].Milestone;
             (long current, long target) = Measure(sim, m);
-            if (MilestoneKinds.IsDeed(m.Kind) || current < target)
+            if (current < target)
             {
                 return;
             }
@@ -563,11 +565,18 @@ public static class PartyRules
         return found.ConvertAll(f => f.Entity);
     }
 
-    // What a state milestone counts now and what it needs; a deed counts 0 of 1 (it is reached when it happens).
+    // What a state milestone counts now and what it needs; a deed counts 0 of 1 (it is reached when it happens) until nobody is left to
+    // do it to: then it counts 1 of 1 and is reached like a state when it is next.
     private static (long Current, long Target) Measure(Simulation sim, MilestoneDef m)
     {
         switch (m.Kind)
         {
+            case MilestoneKinds.RaidRepelled:
+                // With every camp of a raiding race destroyed no raid comes any more, so the arc cannot stall on it.
+                return (NoRaiderLeft(sim) ? 1 : 0, 1);
+            case MilestoneKinds.CampPlundered:
+                // With every camp of the side destroyed there is none to plunder, so the arc cannot stall on it.
+                return (NoCampLeft(sim, m.Side!) ? 1 : 0, 1);
             case MilestoneKinds.Era:
                 int wanted = sim.Content.TryGet(m.Era!, out EraDef era) ? era.Order : int.MaxValue;
                 return (sim.World is null ? 0 : Construction.CurrentEra(sim).Order, wanted);
@@ -589,6 +598,23 @@ public static class PartyRules
     {
         int camps = Camps(sim, side);
         return camps > 0 && CampsDestroyed(sim, side) == camps;
+    }
+
+    // Every camp of a race that raids (races.json "raids") is destroyed, and there was one: nobody is left to send a raid.
+    private static bool NoRaiderLeft(Simulation sim)
+    {
+        int camps = 0;
+        int destroyed = 0;
+        foreach (SettlementRecord s in sim.World?.Factions.Settlements ?? [])
+        {
+            if (FactionIds.IsAi(sim.Content, s.Faction) && FactionIds.RaceOf(sim.Content, s.Faction).Raids)
+            {
+                camps++;
+                destroyed += s.State == SettlementState.Destroyed ? 1 : 0;
+            }
+        }
+
+        return camps > 0 && destroyed == camps;
     }
 
     // Step 2 wave 2.5: a camp of `side` the player knows (its mark on the map: a scout's report, the hunters' word, a sight), or one he

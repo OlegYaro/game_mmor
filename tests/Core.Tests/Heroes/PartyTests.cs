@@ -216,6 +216,66 @@ public sealed class PartyTests
 
     [Fact]
     [Trait("Req", "FR-UI-04")]
+    public void EveryEvilCampDestroyedBeforeTheTownLetsTheArcRunToTheVictoryAfterIt()
+    {
+        Simulation sim = NewGame();
+        GameWorld world = sim.World!;
+        byte orc = Orc(sim);
+        world.Factions.SettlementsList.RemoveAll(r => r.Faction == orc);
+        world.Factions.SettlementsList.Add(Camp(901, orc, SettlementState.Destroyed));
+        world.Factions.SettlementsList.Add(Camp(902, orc, SettlementState.Destroyed));
+        Assert.Equal(PartyRules.Camps(sim, "evil"), PartyRules.CampsDestroyed(sim, "evil"));
+
+        // Burnt before the town: no raid can come and no camp is left to plunder. The deeds hold as states, but the town is first.
+        PartyRules.OnCampDestroyed(sim, orc);
+        PartyRules.Update(sim, world);
+        Assert.Equal((PartyRules.None, 0), (world.Chief.Outcome, world.Chief.Milestone));
+        Assert.Equal(new MilestoneProgress(1, 1, false), PartyRules.Progress(sim, Chief.Arc[1].Milestones[0]));
+        Assert.Equal(new MilestoneProgress(1, 1, false), PartyRules.Progress(sim, Chief.Arc[1].Milestones[2]));
+
+        // The town: the hour's look reaches every milestone in order, the deeds nobody can do any more among them, and wins the party.
+        world.ReachedEra = Core.Tests.War.RaidTestWorld.Id("town");
+        PartyRules.Update(sim, world);
+        Assert.Equal((PartyRules.Victory, 6, sim.Tick), (world.Chief.Outcome, world.Chief.Milestone, world.Chief.OutcomeTick));
+        Assert.Equal(_arcIds, world.ChiefEvents.Where(e => e.Kind == ChiefEventKind.MilestoneReached).Select(e => e.Name));
+        Assert.Equal([1, 2, 3, 4, 5, 6], world.ChiefEvents.Where(e => e.Kind == ChiefEventKind.MilestoneReached).Select(e => e.Amount));
+
+        // A camp of the side still standing keeps the deeds deeds: the arc waits at the raid until one is repelled.
+        Simulation live = NewGame();
+        live.World!.Factions.SettlementsList.RemoveAll(r => r.Faction == orc);
+        live.World.Factions.SettlementsList.Add(Camp(901, orc, SettlementState.Destroyed));
+        live.World.Factions.SettlementsList.Add(Camp(902, orc, SettlementState.Strategic));
+        live.World.ReachedEra = Core.Tests.War.RaidTestWorld.Id("town");
+        PartyRules.Update(live, live.World);
+        Assert.Equal((PartyRules.None, "beat_raid"), (live.World.Chief.Outcome, PartyRules.NextMilestone(live)?.Id));
+        Assert.Equal(new MilestoneProgress(0, 1, false), PartyRules.Progress(live, PartyRules.NextMilestone(live)!));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-UI-04")]
+    public void ThePunishmentCountsOnceTheLastEvilCampFellWhileTheRaidWasNext()
+    {
+        Simulation sim = NewGame();
+        GameWorld world = sim.World!;
+        byte orc = Orc(sim);
+        world.Factions.SettlementsList.RemoveAll(r => r.Faction == orc);
+        world.Factions.SettlementsList.Add(Camp(901, orc, SettlementState.Strategic));
+        world.ReachedEra = Core.Tests.War.RaidTestWorld.Id("town");
+        PartyRules.Update(sim, world);
+        Assert.Equal("beat_raid", PartyRules.NextMilestone(sim)?.Id);
+
+        // The camp burnt while the raid is next: its plunder is no repelled raid, but no camp is left to raid or be punished, so the act
+        // and the war are played through in that tick, in order.
+        int at = world.Factions.SettlementsList.FindIndex(r => r.Id == 901);
+        world.Factions.SettlementsList[at] = world.Factions.SettlementsList[at] with { State = SettlementState.Destroyed };
+        PartyRules.OnCampDestroyed(sim, orc);
+        Assert.Equal((PartyRules.Victory, 6), (world.Chief.Outcome, world.Chief.Milestone));
+        Assert.Equal(["beat_raid", "find_camp", "punish_camp", "beat_horde", "take_stronghold"],
+            world.ChiefEvents.Where(e => e.Kind == ChiefEventKind.MilestoneReached && e.Amount >= 2).Select(e => e.Name));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-UI-04")]
     public void APeacefulPartyPlaysTheFoundingOnlyAndTheTownWinsItForFreePlay()
     {
         Simulation sim = PeacefulGame();
