@@ -259,27 +259,14 @@ public sealed class DevConsoleRaidTests
     [Fact]
     [Trait("Req", "NFR-07")]
     [Trait("Req", "FR-NPC-09")]
-    public void GarrisonSetsTheTargetAndTheRecruiting()
+    public void TheGarrisonConsoleCommandIsGone()
     {
         (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 1);
         ConsoleType console = Console(sim);
-        EntityIdText(sim, out string storage);
 
-        ConsoleResult set = console.Execute($"garrison {storage} 3 auto");
-        Assert.True(set.Success, set.Text);
-        Assert.StartsWith("garrison 3 auto at ", set.Text, StringComparison.Ordinal);
-        Assert.IsType<SetGarrisonCommand>(Assert.Single(sim.PendingCommands).Command);
-        Assert.True(((SetGarrisonCommand)sim.PendingCommands[0].Command).AutoRecruit);
-        sim.Step();
-        Assert.True(console.Execute($"garrison {storage} 0").Success);
-        Assert.False(((SetGarrisonCommand)sim.PendingCommands[0].Command).AutoRecruit);
-        Assert.False(console.Execute($"garrison {storage}").Success);
-        Assert.False(console.Execute($"garrison {storage} -1").Success);
-        Assert.False(console.Execute($"garrison {storage} 2 sometimes").Success);
+        Assert.False(console.Execute("garrison 0 3 auto").Success);
+        Assert.Empty(sim.PendingCommands);
     }
-
-    // The first building's id as the console writes it.
-    private static void EntityIdText(Simulation sim, out string id) => id = sim.World!.Buildings.Entities[0].Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     [Fact]
     [Trait("Req", "NFR-07")]

@@ -378,22 +378,13 @@ build.reason.no_disband,Солдат не распускают,Soldiers are not 
 ui.build.result.no_disband,Солдат не распускают: они служат до конца,Soldiers are not disbanded: they serve for good
 build.reason.not_a_wall,Это не стена,This is not a wall
 ui.build.result.not_a_wall,Линией улучшаются только стены: башню и ворота улучшайте отдельно,Only walls are upgraded as a line: upgrade towers and gates on their own
-ui.recruit.title,Найм солдата,Recruit a soldier
-ui.recruit.ok,Нанять,Recruit
-ui.recruit.hint,"Выберите роль и жителя, затем «Нанять»","Choose a role and a resident, then «Recruit»"
 ui.recruit.empty,"Некого нанять: все жители уже служат, уходят или мастера","Nobody to recruit: every resident serves already, is leaving or is a specialist"
-ui.recruit.warning,"Назад вернуть нельзя: солдат не распускают, оружие со склада не вернётся","There is no way back: soldiers are not disbanded, the weapon does not return to the storage"
 ui.recruit.role.guard,Мечник (мечей: {0}),Swordsman (swords: {0})
 ui.recruit.role.archer,Лучник (луков: {0}),Archer (bows: {0})
 ui.recruit.role_tip.guard,"Мечник: ближний бой, тренируется у казармы и ходит в патруль. Стоит меч со склада","Swordsman: melee, drills at the barracks and patrols. Costs a sword from a storage"
 ui.recruit.role_tip.archer,"Лучник: стреляет, тренируется у казармы, «+» на башне поднимает его наверх. Стоит лук со склада","Archer: shoots, drills at the barracks, «+» on a tower takes it up. Costs a bow from a storage"
 ui.recruit.role_name.guard,мечника,a swordsman
 ui.recruit.role_name.archer,лучника,an archer
-ui.recruit.armed,уже с оружием,armed already
-ui.recruit.works_at,работает: {0},works at: {0}
-ui.recruit.distance,{0} кл.,{0} tiles
-ui.recruit.confirm,"Нанять {0} как {1}? Назад вернуть нельзя: солдат не распускают, оружие не вернётся.","Recruit {0} as {1}? There is no way back: soldiers are not disbanded, the weapon does not come back."
-ui.inspector.garrison.add,"Нанять: выбрать жителя и роль (мечник или лучник)","Recruit: choose a resident and a role (swordsman or archer)"
 ui.inspector.garrison.add_tower,Поднять на башню лучника из казармы,Take an archer of the barracks up the tower
 ui.build.category.defense,Оборона,Defense
 ui.build.category.military,Военное,Military
@@ -776,11 +767,7 @@ ui.residents.state.idle_outpost_full,Ждёт вывоза: склад аван�
 ui.inspector.garrison.away,на посту: {0},on a post: {0}
 ui.inspector.garrison.add_post,Поставить солдата из казармы (слот в казарме остаётся за ним),Station a soldier of the barracks (its place in the barracks stays)
 ui.inspector.garrison.remove_post,Вернуть последнего солдата в его казарму,Send the last soldier back to its barracks
-ui.recruit.title_post,Поставить солдата,Station a soldier
-ui.recruit.hint_post,Выберите роль и солдата из казармы (его место в казарме остаётся за ним) или жителя — он наймётся через казарму,Choose a role and a soldier of the barracks (its place there stays) or a resident — hired through a barracks
-ui.recruit.empty_post,Некого поставить: нет солдат этой роли в казармах и свободных жителей,Nobody to station: no soldier of this role in the barracks and no free resident
-ui.recruit.post_note,"«−» на здании вернёт солдата в казарму","«−» on the building sends the soldier back to its barracks"
-ui.recruit.from_barracks,из казармы,from the barracks
+ui.recruit.empty_post,"Некого поставить: в казармах нет свободных солдат этой роли. Нанимают их в карточке казармы","Nobody to station: no free soldier of this role in the barracks. They are hired on the barracks' card"
 ui.recruit.confirm_post,Поставить {0} сюда как {1}?,Station {0} here as {1}?
 ui.outpost.full.title,Аванпост полон,Outpost full
 ui.outpost.full.text,"Склад аванпоста полон ({0} из {1}): шахтёры ждут вывоза. Руду вывезет конвой с охраной — солдат гарнизона или, без него, солдат казармы; без солдат вывоза нет.","The outpost's stock is full ({0} of {1}): its miners wait for pickup. A convoy with an escort carries the ore away — a soldier of the garrison or, without one, a soldier of a barracks; without soldiers there is no convoy."
@@ -1396,8 +1383,6 @@ ui.inspector.status.no_smith,Без кузнеца — оружие уровня
 ui.residents.state.healer_treats,Лечит раненых,Treats the wounded
 ui.residents.state.healer_waits,Ждёт раненых: лечит после боя,Waits for the wounded: treats them after a fight
 ui.residents.state.smith_no_forge,Кузнец без кузницы: поставьте его в кузницу («Кого поставить?»),A smith without a forge: put it in a forge («Whom?»)
-ui.recruit.via_barracks,наймётся через казарму,hired through a barracks
-ui.recruit.confirm_post_hire,"Нанять {0} как {1} и поставить сюда? Место в казарме останется за ним. Назад вернуть нельзя: солдат не распускают, оружие не вернётся.","Recruit {0} as {1} and station them here? Their place in a barracks stays. There is no way back: soldiers are not disbanded, the weapon does not come back."
 ui.trade.none_no_center,"Пока нет костра (центра), караваны не ходят и рынки людей с вами не торгуют: поставьте костёр.","Until there is a campfire (a center), no caravan comes and the human markets do not trade with you: build a campfire."
 ui.build.req.hero_level,Слава вождя: уровень {0},Chief's fame: level {0}
 ui.build.reason.need_hero_level,"Нужна слава: уровень вождя {0} (сейчас {1}). Слава — за отбитые набеги, места силы, сундуки и руины, новых жителей и большие сделки","Needs fame: chief level {0} (now {1}). Fame comes from repelled raids, places of power, chests and ruins, newcomers and big deals"
@@ -2033,7 +2018,7 @@ ui.campaign.hint.shooters,на стенах много стрелков — щи
 ui.campaign.hint.more_fighters,ещё бойцы,more fighters
 ui.campaign.food_need,Припасы: {0} еды на {1} дн.,Supplies: {0} food for {1} days
 ui.campaign.travel,"Путь: ≈ {0} ч игры ({1} мин на ×1)","Way: ≈ {0} h of game ({1} min at ×1)"
-ui.army.help,"Отряды, сбор, поход и найм. «Собрать войско» откроет карту на лагере; «Штурм!» — у лагеря, дальше ведёт командир","Squads, muster, campaign and hiring. «Muster the army» opens the map on the camp; «Storm!» at the camp, then the commander leads"
+ui.army.help,"Отряды, сбор и поход; солдат нанимают в карточке казармы. «Собрать войско» откроет карту на лагере; «Штурм!» — у лагеря, дальше ведёт командир","Squads, muster and campaign; soldiers are hired on the barracks' card. «Muster the army» opens the map on the camp; «Storm!» at the camp, then the commander leads"
 ui.army.summary,"Солдат: {0} · жалованье {1} зол./день · сила похода {2} · дома остаются: {3}","Soldiers: {0} · wages {1} gold/day · campaign strength {2} · staying home: {3}"
 ui.army.squads,Отряды,Squads
 ui.army.no_squads,"Отрядов нет: солдаты сами встают в отряд в казарме или в походе","No squads: soldiers form one by themselves at a barracks or on a campaign"
@@ -2059,15 +2044,7 @@ ui.army.militia.price,"+{0} ополченцев: −{0} работников н
 ui.army.militia.room,Можно взять до {0} ополченцев,Up to {0} militia may go
 ui.army.militia.none.too_few,"Ополчение не взять: мало жителей или солдат","No militia: too few villagers or soldiers"
 ui.army.militia.none.already_called,"Ополчение уже стоит дома","The militia stands at home already"
-ui.army.recruit,Набрать отряд,Raise a squad
-ui.army.hire,Нанять {0},Hire {0}
-ui.army.hire_none,Нанять,Hire
-ui.army.no_barracks,Нет казармы: постройте её,No barracks: build one
-ui.army.no_recruits,"Некого нанять: нет свободных мест или подходящих жителей","Nobody to hire: no free places or fitting residents"
-ui.army.swap,Заменить,Swap
-ui.army.swap_tip,Взять вместо него следующего подходящего жителя,Take the next fitting resident instead
-ui.army.no_other,Других подходящих жителей нет,No other fitting resident
-ui.army.hire_question,"Нанять {0} в «{1}»? Назад нельзя: они бросят свою работу","Hire {0} as «{1}»? There is no way back: they leave their work"
+ui.army.hire_hint,"Солдат нанимают в карточке казармы","Soldiers are hired on the barracks' card"
 ui.command.reason.no_blueprint,нужен чертёж: найдите его в руинах или в захваченном лагере,a blueprint is needed: find it in ruins or a taken camp
 ui.command.reason.era_too_low,рано: нужна эпоха крепости,too early: the fortress era is needed
 ui.command.reason.has_ballista,на башне баллиста уже есть,this tower has a ballista already
@@ -2286,9 +2263,12 @@ ui.card.face.tip,Щелчок — «Назначения» на этом мес�
 ui.card.change,Сменить,Change
 ui.card.find,Найти,Find
 ui.card.change.tip,Открыть «Назначения» на этом месте: кто свободен и кого лучше поставить (J),Open «Assignments» on this place: who is free and whom to place (J)
-ui.card.hire,Нанять бойцов: {0},Hire fighters: {0}
-ui.card.hire_full,Гарнизон полон,The garrison is full
-ui.card.hire.tip,«Назначения»: выберите роль и жителя; солдат не распускают,«Assignments»: choose a role and a resident; soldiers are never disbanded
+ui.card.hire,Нанять {0},Hire {0}
+ui.card.hire_none,Нанять,Hire
+ui.card.hire_full,"Казарма полна: мест нет","The barracks is full: no free place"
+ui.card.hire.tip,"Нанять столько жителей в выбранной роли. Назад нельзя: солдат не распускают, оружие со склада не вернётся","Hire this many residents in the chosen role. There is no way back: soldiers are not disbanded, the weapons do not return to the storage"
+ui.card.hire.who,Пойдут: {0},Going: {0}
+ui.card.hire.forever,"Назад нельзя: солдат не распускают, они бросят свою работу, а оружие со склада не вернётся.","There is no way back: soldiers are not disbanded, they leave their work and the weapons do not return to the storage."
 ui.card.add.tip,Поставить свободного разнорабочего; если нет — выбрать в «Назначениях»,Place a free laborer; without one — choose in «Assignments»
 ui.card.remove.tip,Снять последнего поставленного: вернётся в разнорабочие,Take off the last one placed: back to the laborers
 ui.card.crew.workers,Работники · {0} из {1},Workers · {0} of {1}
@@ -2316,9 +2296,7 @@ ui.assign.filter.army,Армия,Army
 ui.assign.empty,"Мест работы пока нет: постройте поле, лесопилку или мастерскую.","No workplaces yet: build a field, a sawmill or a workshop."
 ui.assign.hint,"Тащите лицо на место · или место, затем лицо · карта сверху не закрыта","Drag a face onto a place · or a place, then a face · the map above stays open"
 ui.assign.caravan.tip,"Мастера, которых привёз караван: нанять за золото",The masters the caravan brought: hire for gold
-ui.assign.barracks.tip,Выбрать казарму со свободным местом и нанять бойца,Choose a barracks with a free place and hire a fighter
 ui.assign.foot.garrison,учения,drill
-ui.assign.slot.hire,найм,hire
 ui.assign.slot.here,сюда,here
 ui.assign.state.garrison,Гарнизон {0} из {1},Garrison {0} of {1}
 ui.assign.state.keep,держать {0},keep {0}
@@ -2340,23 +2318,18 @@ ui.assign.caravan.head,Караван · мастера,Caravan · masters
 ui.assign.caravan.none,Каравана с мастерами сейчас нет.,No caravan with masters now.
 ui.assign.free_head,Свободные руки · {0},Free hands · {0}
 ui.assign.candidates_head,Кого поставить · {0},Whom to place · {0}
-ui.assign.recruits_head,Кого нанять · {0},Whom to hire · {0}
 ui.assign.best_for,Лучший для: {0},Best for: {0}
 ui.assign.chip.busy,занят: {0},busy: {0}
 ui.assign.chip.skill,навык {0},skill {0}
 ui.assign.chip.change,сменит ремесло,changes trade
 ui.assign.chip.fight,бой {0},fight {0}
-ui.assign.chip.forever,навсегда: солдат не распускают,for good: soldiers are never disbanded
 ui.assign.chip.loses,там станет на одного меньше: {0},one hand less there: {0}
-ui.assign.chip.weapon,со склада уйдёт: {0},from the storage: {0}
 ui.assign.place,Поставить: {0},Place: {0}
-ui.assign.hire,Нанять: {0},Hire: {0}
 ui.assign.station,Поставить на пост: {0},Station: {0}
 ui.assign.station_ok,Поставить,Station
 ui.assign.hurt,ранен · {0} %,hurt · {0} %
 ui.assign.caravan,Нанять у каравана · мастеров: {0},Hire from the caravan · masters: {0}
-ui.assign.barracks,Найм в казарму · мест: {0},Hire into a barracks · places: {0}
-ui.assign.barracks.none,В казармах нет свободных мест,No free place in the barracks
+ui.assign.post_soldiers_only,"{0} — не солдат: на пост ставят солдат казармы, а нанимают их в карточке казармы","{0} is no soldier: posts take soldiers of a barracks, and they are hired on the barracks' card"
 ui.assign.holding,{0} в руке — щёлкните место,{0} in hand — click a place
 ui.assign.cannot,{0} не может работать здесь: {1},{0} cannot work here: {1}
 ui.assign.done,{0} → {1},{0} → {1}
@@ -2417,7 +2390,6 @@ ui.trade.gold.market,У рынка,The market has
 ui.trade.masters.note,"Мастеров каравана нанимают в «Назначениях»: там видно, кому из жителей они нужны.","The caravan's masters are hired in «Assignments», where you see who needs them."
 ui.trade.masters.assign,Нанять у каравана,Hire from the caravan
 ui.trade.poach.no_partner,"Переманить мастера можно на рынке города людей, когда вождь стоит у него.",Masters are poached at a human town's market while the chief stands at it.
-ui.army.recruit_more,Набрать отряд,Raise a squad
 ui.army.squad.line,{0} · {1} · мораль: {2} · {3},{0} · {1} · morale: {2} · {3}
 ui.army.squads.title,Отряды · {0},Squads · {0}
 ui.world.title,Мир и войско,World and army

@@ -140,64 +140,48 @@ public sealed class SoldierTests
     [Fact]
     [Trait("Req", "FR-NPC-09")]
     [Trait("Req", "FR-SAVE-04")]
-    public void AGarrisonRecruitsByItselfUpToItsTargetAndNeverSendsAnybodyBack()
+    public void AGarrisonTakesOnlyWhomThePlayerHiresAndNeverSendsAnybodyBack()
     {
         (Simulation sim, EntityId barracks) = Barracks();
         GameWorld world = sim.World!;
         EntityId[] lumberjacks = [JobTestWorld.Spawn(sim, "lumberjack"), JobTestWorld.Spawn(sim, "lumberjack")];
         Arm(sim, 10); // every recruit pays a sword (24.10.2026)
-        Assert.True(WorkCrews.TryGetGarrison(sim.Content, world.Buildings.Get(barracks), out _, out int slots));
-        Assert.Equal(new GarrisonOrder(slots, false), JobRules.GarrisonOrderOf(world, barracks, slots)); // the default: all places, by hand
         sim.Step(20);
-        Assert.Empty(WorkCrews.Of(world, barracks));
+        Assert.Empty(WorkCrews.Of(world, barracks)); // nobody joins by itself
 
-        // Target 3 with auto recruiting: three free residents join within a few ticks, each remembering its profession.
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(barracks, 3, true)).Result);
-        JobTestWorld.StepUntil(sim, () => WorkCrews.Of(world, barracks).Count == 3, 50);
+        // Three hired residents join, each remembering its profession.
+        Assert.Equal(3, JobTestWorld.Recruit(sim, barracks, 3));
+        Assert.Equal(3, WorkCrews.Of(world, barracks).Count);
         IReadOnlyList<EntityId> crew = WorkCrews.Of(world, barracks);
         Assert.All(crew, s => Assert.Equal(Id(sim, "guard"), world.Residents.Get(s).Profession));
         Assert.All(crew, s => Assert.Contains(world.Residents.Get(s).FormerProfession, new[] { Id(sim, "farmer"), Id(sim, "lumberjack") }));
 
-        // A fallen soldier is replaced.
+        // A fallen soldier is not replaced by itself.
         EntityId fallen = crew[0];
         CombatRules.Damage(sim, fallen, CombatantOf(sim, fallen).Hp, EntityId.None);
         sim.Step();
         Assert.False(world.Residents.Has(fallen));
-        JobTestWorld.StepUntil(sim, () => WorkCrews.Of(world, barracks).Count == 3, 50);
+        sim.Step(50);
+        Assert.Equal(2, WorkCrews.Of(world, barracks).Count);
 
-        // The order survives a save, the new commands too, and both go on alike.
-        sim.Enqueue(new SetGarrisonCommand(barracks, 3, true));
+        // The new commands survive a save, and both go on alike.
         sim.Enqueue(new CallMilitiaCommand(false)); // refused: no militia is called
         Simulation loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content).Simulation!;
-        Assert.Equal(new GarrisonOrder(3, true), loaded.World!.GarrisonOrders.Get(barracks));
         Assert.Equal(sim.ComputeHashes().Entries, loaded.ComputeHashes().Entries);
         sim.Step();
         loaded.Step();
         Assert.Equal(sim.ComputeHashes().Entries, loaded.ComputeHashes().Entries);
         Assert.Contains(world.CombatEvents, e => e.Kind == CombatEventKind.CommandRejected && e.Name == CallMilitiaCommand.KindName);
 
-        // 25.10.2026: soldiers are never disbanded. A lower target and "-" are refused; the crew stays.
+        // 25.10.2026: soldiers are never disbanded. "-" is refused; the crew stays.
         EntityId[] before = [.. WorkCrews.Of(world, barracks)];
-        Assert.Equal(BuildResult.NoDisband, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(barracks, 1, true)).Result);
         Assert.Equal(BuildResult.NoDisband, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
         Assert.Equal(before, WorkCrews.Of(world, barracks));
-        Assert.Equal(new GarrisonOrder(3, true), world.GarrisonOrders.Get(barracks));
 
-        // A guard from the start joins without a sword by "+"; the target rises with it.
+        // A guard from the start joins without a sword by "+".
         EntityId born = JobTestWorld.Spawn(sim, "guard");
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
         Assert.Equal(born, WorkCrews.Of(world, barracks)[^1]);
-        Assert.Equal(new GarrisonOrder(4, true), world.GarrisonOrders.Get(barracks));
-
-        // Only a garrison building takes the order.
-        EntityId storage = world.Buildings.Entities.ToArray().First(b => Construction.IsStorage(Construction.DefOf(sim.Content, world.Buildings.Get(b))));
-        Assert.Equal(BuildResult.NotAWorkplace, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(storage, 2, true)).Result);
-        Assert.False(world.GarrisonOrders.Has(storage));
-        Assert.Equal(BuildResult.NotABuilding, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(new EntityId(999, 1), 2, true)).Result);
-
-        // A target above the places is held at the places.
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(barracks, slots + 5, false)).Result);
-        Assert.Equal(new GarrisonOrder(slots, false), world.GarrisonOrders.Get(barracks));
     }
 
     // A village with food for days and a finished barracks.

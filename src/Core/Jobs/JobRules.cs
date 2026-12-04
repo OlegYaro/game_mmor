@@ -55,7 +55,6 @@ internal static partial class JobRules
         world.Reservations.Prune(sim.Tick, sim.Entities.Registry);
         PruneCrews(sim, world);
         ReconcileGarrisons(sim, world);
-        RecruitGarrisons(sim, world);
         StaffWorkshops(sim, world);
         WatchOutposts(sim, world);
         EndLostHauls(sim, world);
@@ -193,7 +192,6 @@ internal static partial class JobRules
         CheckRunningCycles(sim, world, state);
         RestoreCrews(sim, state);
         RestoreHomes(sim, state);
-        RestoreGarrisonOrders(sim, state);
     }
 
     // A running job: target check, then the step of its phase.

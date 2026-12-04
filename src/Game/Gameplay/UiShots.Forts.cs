@@ -151,24 +151,32 @@ public partial class UiShots
                 }
             }
 
-            // Residents: two archers on each tower of the enclosure, six guards drilling at the barracks.
-            for (int i = 0; i < 12; i++)
+            // Residents: two archers on each tower of the enclosure, six guards drilling at the barracks (soldiers already, so they
+            // need no weapon from a storage).
+            for (int i = 0; i < 6; i++)
             {
                 _host.Send(new SpawnResidentCommand(string.Empty));
+                _host.Send(new SpawnResidentCommand("guard"));
+            }
+
+            for (int i = 0; i < 4; i++)
+            {
+                _host.Send(new SpawnResidentCommand("archer"));
             }
 
             sim.Step(2);
+            var stationed = new HashSet<EntityId>();
             foreach ((string name, _, Dictionary<Piece, EntityId> ids) in groups)
             {
                 foreach ((Piece piece, EntityId id) in ids)
                 {
                     if (name == "enclosure" && piece.Id == "tower")
                     {
-                        _host.Send(new SetGarrisonCommand(id, 2, true));
+                        FillGarrison(_host, id, 2, stationed);
                     }
                     else if (piece.Id == "barracks")
                     {
-                        _host.Send(new SetGarrisonCommand(id, 6, true));
+                        FillGarrison(_host, id, 6, stationed);
                     }
                 }
             }
@@ -244,6 +252,40 @@ public partial class UiShots
 
         await Frames(4);
         await Shot(name);
+    }
+
+    /// <summary>
+    /// Fills garrison <paramref name="building"/> as the bots do: one <see cref="RecruitSoldierCommand"/> as the garrison's first role
+    /// for each of the first <paramref name="count"/> residents of <see cref="Core.Jobs.JobBoard.RecruitCandidates"/> that Core would
+    /// take now and that are not in <paramref name="taken"/> yet (the commands are queued: residents sent elsewhere go there).
+    /// </summary>
+    internal static void FillGarrison(SimulationHost host, EntityId building, int count, HashSet<EntityId> taken)
+    {
+        CoreSimulation sim = host.Simulation;
+        if (sim.World is not { } world || !world.Buildings.TryGet(building, out Building b)
+            || Construction.LevelOf(sim.Content, b).Garrison is not { Professions.Count: > 0 } garrison)
+        {
+            return;
+        }
+
+        string role = garrison.Professions[0];
+        int sent = 0;
+        foreach (Core.Jobs.RecruitCandidate candidate in Core.Jobs.JobBoard.RecruitCandidates(sim, building))
+        {
+            if (sent >= count)
+            {
+                break;
+            }
+
+            if (taken.Contains(candidate.Resident) || Core.Jobs.JobBoard.RecruitCheck(sim, building, candidate.Resident, role) != BuildResult.Ok)
+            {
+                continue;
+            }
+
+            host.Send(new RecruitSoldierCommand(building, candidate.Resident, role));
+            taken.Add(candidate.Resident);
+            sent++;
+        }
     }
 
     internal static WorldView? FindView(Node node)

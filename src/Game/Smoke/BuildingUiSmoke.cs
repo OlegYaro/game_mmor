@@ -209,8 +209,8 @@ public static class BuildingUiSmoke
             return modes;
         }
 
-        // Without fighters yet: the picker recruits one.
-        string? recruit = CheckRecruitPicker(host, inspector, root.Assignments!);
+        // Without fighters yet: the barracks' card hires one.
+        string? recruit = CheckBarracksHire(host, inspector);
         inspector.Hide();
         if (recruit is not null)
         {
@@ -238,10 +238,10 @@ public static class BuildingUiSmoke
         return inspector.Visible ? "building ui: Hide left the inspector open" : null;
     }
 
-    // The recruit picker (25.10.2026, owner's decision «найм по выбору»): "+" on a barracks opens the list of residents and the
-    // roles (a swordsman for a sword, an archer for a bow), there is no "-"; «Нанять» asks again (irreversible) and the yes
-    // recruits the chosen resident; without a bow the archer is refused with its toast.
-    private static string? CheckRecruitPicker(SimulationHost host, InspectorPanel inspector, AssignmentsPanel panel)
+    // The hire on the barracks' card (step 2 wave 2.4a, CUT-17, CUT-33: the one place to hire): no "+" and no "-", the roles (a
+    // swordsman for a sword, an archer for a bow), «Нанять N» capped by the swords in the storage; it asks once (irreversible) and
+    // the yes recruits Core's proposed resident as a swordsman; without a bow the archer's hire is shut with the reason.
+    private static string? CheckBarracksHire(SimulationHost host, InspectorPanel inspector)
     {
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
@@ -265,49 +265,52 @@ public static class BuildingUiSmoke
         sim.Step(2);
 
         inspector.Show(barracks);
-        if (!inspector.WorkVisible || inspector.RemoveWorkerButton.Visible || inspector.AddWorkerButton.Disabled)
+        if (!inspector.WorkVisible || !inspector.HireVisible || inspector.RemoveWorkerButton.Visible || inspector.AddWorkerButton.Visible)
         {
-            return $"recruit picker: the barracks shows work {inspector.WorkVisible}, '-' visible {inspector.RemoveWorkerButton.Visible}, '+' grey {inspector.AddWorkerButton.Disabled}";
+            return $"barracks hire: the card shows work {inspector.WorkVisible}, the hire {inspector.HireVisible}, '-' {inspector.RemoveWorkerButton.Visible}, '+' {inspector.AddWorkerButton.Visible}";
         }
 
-        inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
-        panel.Refresh();
-        if (!panel.IsOpen || panel.Chosen != barracks || panel.Cards.Count < 2 || panel.RoleButtons.Count != 2 || panel.Role != "guard")
+        if (inspector.HireRoleButtons.Count != 2 || inspector.HireRole != "guard")
         {
-            return $"recruit: «+» opened «Назначения» {panel.IsOpen} on {panel.Chosen} with {panel.Cards.Count} residents, {panel.RoleButtons.Count} roles, role '{panel.Role}'";
+            return $"barracks hire: {inspector.HireRoleButtons.Count} roles, role '{inspector.HireRole}', want the swordsman of two";
         }
 
-        string noBow = panel.Tr(BuildingText.ResultKey(BuildResult.NoBow));
-        if (panel.RoleButtons[1].TooltipText != noBow)
+        string noBow = inspector.Tr(BuildingText.ResultKey(BuildResult.NoBow));
+        if (inspector.HireRoleButtons[1].TooltipText != noBow)
         {
-            return $"recruit: the archer's button says '{panel.RoleButtons[1].TooltipText}', want the missing bow";
+            return $"barracks hire: the archer's button says '{inspector.HireRoleButtons[1].TooltipText}', want the missing bow";
         }
 
-        // A swordsman: the question next to the button (irreversible), then the yes.
-        EntityId chosen = panel.BestResident;
-        panel.PlaceBest();
-        if (panel.Question is not { Visible: true, Yes: { } yes } || chosen == EntityId.None)
+        // One sword, two residents or more: «Нанять 1»; «+» stays shut at the cap.
+        if (inspector.HireProposal.Count == 0 || inspector.HireCount != 1 || inspector.HireButton.Disabled || !inspector.HireMoreButton.Disabled)
         {
-            return "recruit: «Нанять» did not ask before recruiting";
+            return $"barracks hire: «Нанять {inspector.HireCount}» of {inspector.HireProposal.Count} proposed (shut: '{inspector.HireButton.Reason}'), want 1 for one sword";
         }
 
-        yes.EmitSignal(BaseButton.SignalName.Pressed);
+        // The swordsman: the press sends the recruit; the card says all the time that it is for good.
+        if (!inspector.HireForeverLine.IsVisibleInTree() || inspector.HireForeverLine.Text != "ui.card.hire.forever")
+        {
+            return "barracks hire: the card does not say that soldiers are not disbanded";
+        }
+
+        EntityId chosen = inspector.HireProposal[0];
+        int before = Core.Jobs.WorkCrews.Of(world, barracks).Count;
+        inspector.HireButton.EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step();
-        if (Core.Jobs.WorkCrews.Of(world, barracks) is not [var guard] || guard != chosen || sim.Content.Get(world.Residents.Get(guard).Profession).Id != "guard")
+        IReadOnlyList<EntityId> crew = Core.Jobs.WorkCrews.Of(world, barracks);
+        if (crew.Count != before + 1 || !crew.Contains(chosen) || sim.Content.Get(world.Residents.Get(chosen).Profession).Id != "guard")
         {
-            return "recruit: the chosen resident is not the barracks' swordsman";
+            return $"barracks hire: the crew went {before} → {crew.Count}; the proposed resident is not the barracks' swordsman";
         }
 
         // An archer without a bow: «Нанять» is shut and says why.
-        panel.ChooseRole("archer");
-        panel.Refresh();
-        if (!panel.PlaceButton.Disabled || panel.PlaceButton.Reason != noBow)
+        inspector.ChooseHireRole("archer");
+        if (!inspector.HireButton.Disabled || inspector.HireButton.Reason != noBow || inspector.HireRole != "archer")
         {
-            return $"recruit: an archer without a bow may be hired ('{panel.PlaceButton.Reason}')";
+            return $"barracks hire: an archer without a bow may be hired ('{inspector.HireButton.Reason}')";
         }
 
-        panel.Close();
-        GD.Print("Smoke building ui: recruit in «Назначения» (residents, roles, question, swordsman, no bow) OK");
+        GD.Print("Smoke building ui: hire on the barracks' card (roles, «Нанять 1» for one sword, question, swordsman, no bow) OK");
         return null;
     }
 

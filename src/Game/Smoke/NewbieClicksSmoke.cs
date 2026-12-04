@@ -17,8 +17,8 @@ namespace Game.Smoke;
 
 /// <summary>
 /// The newcomer's clicks of the general (iteration 2, 04_ui_design §C4 пп. 10, 11, 13, 16, 17; 06_plan В12, Б9, Б12): the real buttons, found by
-/// their Kit ids and pressed, each press and each confirmation counted; a window opened by its key is no click. Hire six soldiers: «Нанять 6»
-/// and «назад нельзя» (≤ 11). The short way without a single squad order: «Собрать войско» → «Выступить» on the target card → «Штурм!» at the
+/// their Kit ids and pressed, each press and each confirmation counted; a window opened by its key is no click. Hire six soldiers: the
+/// barracks and its card's «Нанять 6» («назад нельзя» stands on the card; ≤ 11). The short way without a single squad order: «Собрать войско» → «Выступить» on the target card → «Штурм!» at the
 /// approaches (≤ 3), the clicks send nothing but the campaign's commands. Retreat from the storm: «Отступить» and the price confirmed (2). Back
 /// to the city: «В город» on the card «Итог боя» (1). «Доверить командиру» (п. 15) comes with Б23. Returns null when everything passed,
 /// otherwise the reason.
@@ -289,7 +289,8 @@ public static class NewbieClicksSmoke
         }
     }
 
-    // П. 10: a barracks, swords in the storage, eight builders; «Войско» proposes six, one press and one confirmation hire them.
+    // П. 10: a barracks, swords in the storage, eight builders; the barracks' card (the one place to hire, step 2 wave 2.4a) proposes
+    // every free place («−» down to six when more), and «Нанять 6» hires them; «назад нельзя» stands on the card, no question.
     private static string? Hire(SimulationHost host, GameRoot root)
     {
         CoreSimulation sim = host.Simulation;
@@ -323,21 +324,27 @@ public static class NewbieClicksSmoke
         }
 
         sim.Step(3);
-        if (root.Army is not { } army)
+        var card = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
+        int clicks = 1; // the click on the barracks
+        root.Selection.Select(barracks);
+        if (card.Selected != barracks || !card.HireVisible || card.HireProposal.Count < 6)
         {
-            return "clicks: no window «Войско»";
+            return $"clicks: the barracks' card shows the hire {card.HireVisible} with {card.HireProposal.Count} residents (shut: '{card.HireButton.Reason}')";
         }
 
-        army.Open(); // the key V: no click
-        int clicks = 0;
-        if (KitIds.Find<KitButton>(root, "ArmyHire") is not { Disabled: false } hire || army.Recruits.Count < 6)
+        // «Нанять N» starts at every resident that may be hired: «−» down to six.
+        while (card.HireCount > 6 && !card.HireLessButton.Disabled)
         {
-            return $"clicks: «Нанять» proposes {army.Recruits.Count} residents (shut: '{army.HireButton.Reason}')";
+            Press(card.HireLessButton, ref clicks);
+        }
+
+        if (card.HireCount != 6 || card.HireButton.Disabled)
+        {
+            return $"clicks: «Нанять N» stands at {card.HireCount} (shut: '{card.HireButton.Reason}'), want 6";
         }
 
         int before = Core.Economy.FoodSupply.Soldiers(sim);
-        Press(hire, ref clicks);
-        Confirm(army.LastQuestion, ref clicks);
+        Press(card.HireButton, ref clicks);
         PacifyScenario.StepUntil(sim, () => Core.Economy.FoodSupply.Soldiers(sim) >= before + 6, 6000);
         int hired = Core.Economy.FoodSupply.Soldiers(sim) - before;
         if (hired < 6 || clicks > HireGoal)
@@ -345,7 +352,8 @@ public static class NewbieClicksSmoke
             return $"clicks: hiring six soldiers took {clicks} clicks (goal ≤ {HireGoal}) and hired {hired}";
         }
 
-        GD.Print($"Smoke clicks: hire 6 soldiers = {clicks} clicks (goal ≤ {HireGoal}, was 31)");
+        root.Selection.Clear();
+        GD.Print($"Smoke clicks: hire 6 soldiers on the barracks' card = {clicks} clicks (goal ≤ {HireGoal}, was 31)");
         return ClickGauge.Record("hire", clicks);
     }
 

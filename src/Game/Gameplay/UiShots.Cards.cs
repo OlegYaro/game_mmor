@@ -12,8 +12,8 @@ namespace Game.Gameplay;
 /// UI v2 wave 4 screenshots (<c>UI_SHOTS_SCENE=cards</c>; mockups 01_town, 02_cards, 04_assign, 05_info): a village with its workshops —
 /// the building card of the forge forging and asleep, the sawmill keeping its boards, the stonecutter standing without an order, the mill
 /// without a worker, a field, a house, the storage, the town hall, a building site and the barracks; the «⋯» menu and the question of a
-/// demolition; the price lit in the top bar; «Назначения» on «Все», «Стоят», «Мастерские», «Армия» (the recruit), the caravan's masters
-/// and a face in hand; the residents' plates on the map. Not a test: the pictures are looked at by a person.
+/// demolition; the price lit in the top bar; «Назначения» on «Все», «Стоят», «Мастерские», the barracks' card with «Нанять N» and its
+/// question, the caravan's masters and a face in hand; the residents' plates on the map. Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
 {
@@ -117,7 +117,7 @@ public partial class UiShots
             sim.Step(BuildTicks / 3);
             await Card(built.GetValueOrDefault("house"), "c14_card_construct");
 
-            // «Назначения»: all, standing, workshops, the army (the recruit), the caravan, a face in hand.
+            // «Назначения»: all, standing, workshops; the barracks' hire on its card; the caravan, a face in hand.
             if (_root.Assignments is { } panel)
             {
                 panel.Focus(stonecutter);
@@ -132,13 +132,12 @@ public partial class UiShots
                 panel.ShowFilter(AssignmentsPanel.FilterAll);
                 if (built.TryGetValue("barracks", out EntityId barracks))
                 {
-                    panel.Focus(barracks);
-                    await Frames(6);
-                    await Shot("a04_assign_army");
-                    panel.PlaceBest();
-                    await Frames(4);
-                    await Shot("a05_assign_recruit_question");
-                    panel.Question.Close();
+                    // Step 2 wave 2.4a: soldiers are hired on the barracks' card, not in «Назначения».
+                    panel.Close();
+                    _root.Selection.Select(barracks);
+                    await Seconds(0.6);
+                    await Shot("a04_card_barracks_hire");
+                    _root.Selection.Clear();
                 }
 
                 _host.Send(new DevCaravanCommand());

@@ -19,7 +19,8 @@ namespace Game.Ui;
 /// tile per recipe of its type (the chosen one glows; P-76: the forge makes swords or bows) and the one production knob, «держать N» of
 /// its product (step 2 wave 2.3в, CUT-01: the same number as in the storage window, <see cref="StockHoldCell"/>; «держать 0» switches
 /// the workshop off without pulling it down) with what it means now; the workers (one: a big portrait, the name, the skill and «Сменить J»; more: a row of portraits and empty places),
-/// the garrison (with «Нанять N бойцов J»; soldiers are never disbanded, a post sends its last soldier home with «−»), the dwellers of a
+/// the garrison (a barracks hires with «Нанять N», <see cref="BuildHire"/>; soldiers are never disbanded, a post sends its last soldier
+/// home with «−»), the dwellers of a
 /// house; for a mine its vein. It also chooses the scene and its state line: what the building
 /// does, or why it stands with the remedy a click leads to. Everything shown is read from Core; the buttons only send commands, and
 /// whom to place is chosen in «Назначения» (<see cref="AssignmentsRequested"/>).
@@ -54,7 +55,6 @@ public partial class InspectorPanel
     private HFlowContainer _slotsFlow = null!;
     private readonly List<PortraitSlot> _slots = [];
     private HBoxContainer _crewActions = null!;
-    private KitButton _hire = null!;
     private KitButton _changeRow = null!;
     private Label _resource = null!;
     private StatusLine _note = null!;
@@ -69,14 +69,15 @@ public partial class InspectorPanel
     private int _crewCount;
     private int _slotCount;
     private bool _garrison;
+    private bool _barracks;
     private RecipeDef? _recipe;
 
     /// <summary>The recipe tiles of a workshop, in <see cref="ContentCatalog.RecipesOf"/> order.</summary>
     public IReadOnlyList<Button> RecipeButtons => [.. _recipeTiles.Select(t => t.Tile)];
 
     /// <summary>
-    /// «+»: one more resident for the building — a free laborer at once; without one, a barracks or an outpost: «Назначения» to choose
-    /// whom (and as what); a tower: an archer of the barracks.
+    /// «+»: one more resident for the building — a free laborer at once; without one, or an outpost: «Назначения» to choose whom (an
+    /// outpost: a soldier of a barracks); a tower: an archer of the barracks. A barracks has none: it hires with «Нанять N».
     /// </summary>
     public KitButton AddWorkerButton { get; private set; } = null!;
 
@@ -88,9 +89,6 @@ public partial class InspectorPanel
 
     /// <summary>«Сменить J» under a row of several workers or the dwellers.</summary>
     public KitButton ChangeAllButton => _changeRow;
-
-    /// <summary>«Нанять N бойцов J» of a barracks.</summary>
-    public KitButton HireButton => _hire;
 
     /// <summary>The «держать N» control of the workshop's product, or null for a building that is no workshop.</summary>
     public StockHoldCell? HoldCell => _order.Visible ? _hold : null;
@@ -172,7 +170,7 @@ public partial class InspectorPanel
         return _order;
     }
 
-    // The workers or the garrison: a caption with «−» and «+», one big worker or a row of portraits, «Сменить J», «Нанять».
+    // The workers or the garrison: a caption with «−» and «+», one big worker or a row of portraits, «Сменить J», a barracks' hire.
     private Control BuildCrew()
     {
         var crew = new VBoxContainer { Name = "Crew", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
@@ -211,15 +209,12 @@ public partial class InspectorPanel
         _slotsFlow = new HFlowContainer { Name = "Slots", MouseFilter = MouseFilterEnum.Ignore };
         crew.AddChild(_slotsFlow);
         _crewActions = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _hire = new KitButton("Hire", ButtonKind.Primary) { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "ui.card.hire.tip" };
-        _hire.SetKey("J");
-        _hire.Pressed += () => AssignmentsRequested?.Invoke(Selected);
-        _crewActions.AddChild(_hire);
         _changeRow = new KitButton("ChangeAll", ButtonKind.Secondary, "ui.card.change") { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "ui.card.change.tip" };
         _changeRow.SetKey("J");
         _changeRow.Pressed += () => AssignmentsRequested?.Invoke(Selected);
         _crewActions.AddChild(_changeRow);
         crew.AddChild(_crewActions);
+        crew.AddChild(BuildHire());
         crew.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, Tok.SpaceS) });
         return crew;
     }
@@ -257,6 +252,7 @@ public partial class InspectorPanel
         _kind = JobKind.None;
         _slotCount = 0;
         _garrison = false;
+        _barracks = false;
         _reason = null;
         _statusText = null;
         _recipe = null;
@@ -269,6 +265,7 @@ public partial class InspectorPanel
         if (!_work.Visible)
         {
             _workersText = string.Empty;
+            ShowHire(sim, world, false);
             return;
         }
 
@@ -276,10 +273,13 @@ public partial class InspectorPanel
         IReadOnlyList<EntityId> crew = WorkCrews.Of(world, Selected);
 
         // A barracks counts its soldiers away on a post against its places (27.10.2026); a post (a tower, an outpost) has a
-        // "−" that sends the last soldier home. A barracks has none: soldiers are never disbanded (25.10.2026).
+        // "−" that sends the last soldier home. A barracks has none: soldiers are never disbanded (25.10.2026); it hires with
+        // «Нанять N» instead of «+» (step 2 wave 2.4a).
         bool post = garrison && JobBoard.IsPostGarrison(sim, Selected);
+        _barracks = garrison && !post && JobBoard.IsRecruitBarracks(sim, Selected);
         int count = garrison ? JobBoard.GarrisonCount(sim, Selected) : crew.Count;
         _crewCount = count;
+        AddWorkerButton.Visible = !_barracks;
         if (count >= slots)
         {
             AddWorkerButton.Disable("ui.inspector.work.slots_full");
@@ -287,8 +287,7 @@ public partial class InspectorPanel
         else
         {
             AddWorkerButton.Enable();
-            AddWorkerButton.TooltipText = garrison ? (IsTower(content, building) ? "ui.inspector.garrison.add_tower" : post ? "ui.inspector.garrison.add_post" : "ui.inspector.garrison.add")
-                : "ui.card.add.tip";
+            AddWorkerButton.TooltipText = garrison ? (IsTower(content, building) ? "ui.inspector.garrison.add_tower" : "ui.inspector.garrison.add_post") : "ui.card.add.tip";
         }
 
         RemoveWorkerButton.Disabled = crew.Count == 0;
@@ -399,20 +398,13 @@ public partial class InspectorPanel
             }
         }
 
-        // A barracks hires through «Назначения»; a post and a tower take soldiers of the barracks with «+».
-        bool barracks = garrison && !post && JobBoard.IsRecruitBarracks(sim, Selected);
-        int free = Math.Max(0, slots - (crew.Count + away.Count));
-        _crewActions.Visible = barracks || !big;
-        _hire.Visible = barracks;
-        if (barracks)
-        {
-            SetText(_hire, free > 0 ? BuildingText.Format(this, "ui.card.hire", free) : Tr("ui.card.hire_full"));
-        }
-
-        // Many places: «Сменить» stands under the row; one place: next to the worker.
-        _changeRow.Visible = !barracks && !big;
+        // A barracks hires on the card («Нанять N»); a post and a tower take soldiers of the barracks with «+». Many places:
+        // «Сменить» stands under the row; one place: next to the worker.
+        _crewActions.Visible = !_barracks && !big;
+        _changeRow.Visible = _crewActions.Visible;
         SetText(_changeRow, "ui.card.change");
         ChangeButton.Visible = big;
+        ShowHire(sim, world, _barracks);
     }
 
     // The residents whose home the house is, and its free places.
@@ -471,9 +463,15 @@ public partial class InspectorPanel
         return pool[index];
     }
 
-    // A click on a face or an empty place: an empty place of a workplace is «+», any other opens «Назначения» on the building.
+    // A click on a face or an empty place: an empty place of a workplace is «+», any other opens «Назначения» on the building. A
+    // barracks is no place of «Назначения» and hires only with «Нанять N»: its faces and places do nothing.
     private void OnSlot(PortraitSlot slot)
     {
+        if (_barracks)
+        {
+            return;
+        }
+
         if (slot.Empty && _work.Visible && !AddWorkerButton.Disabled)
         {
             SendAssign(1);
@@ -678,11 +676,11 @@ public partial class InspectorPanel
             return;
         }
 
-        // A barracks or an outpost: the player picks whom to recruit and as what in «Назначения» (25.10.2026); a tower takes up an
-        // archer.
+        // An outpost: the player picks which soldier of a barracks to station in «Назначения»; a tower takes up an archer. A barracks
+        // has no «+» (it hires with «Нанять N»).
         if (delta > 0 && host.IsRunning && host.Simulation.World is { } world && world.Buildings.TryGet(Selected, out Building building)
             && Construction.LevelOf(host.Simulation.Content, building).Garrison is not null && !IsTower(host.Simulation.Content, building)
-            && (JobBoard.IsPostGarrison(host.Simulation, Selected) || JobBoard.IsRecruitBarracks(host.Simulation, Selected)))
+            && JobBoard.IsPostGarrison(host.Simulation, Selected))
         {
             AssignmentsRequested?.Invoke(Selected);
             return;

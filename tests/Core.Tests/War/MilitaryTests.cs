@@ -35,25 +35,27 @@ public sealed class MilitaryTests
         GameWorld world = sim.World!;
         string sword = Rules.WeaponFor("guard")!;
 
-        // No sword in the storages: nobody ordinary joins, by hand or by itself, and the check says why.
+        // No sword in the storages: nobody ordinary joins, by "+" or by choice, and the check says why.
         Assert.Equal(BuildResult.NoWeapon, JobBoard.RecruitCheck(sim, barracks));
         Assert.Equal(BuildResult.NoWeapon, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(barracks, 2, true)).Result);
+        EntityId farmer = JobTestWorld.Spawn(sim, "farmer");
+        Assert.Equal(BuildResult.NoWeapon, JobBoard.RecruitCheck(sim, barracks, farmer, "guard"));
         sim.Step(20);
         Assert.Empty(WorkCrews.Of(world, barracks));
 
-        // One sword: one farmer joins by itself and the sword is spent.
+        // One sword: one farmer is hired and the sword is spent.
         Arm(sim, 1);
-        JobTestWorld.StepUntil(sim, () => WorkCrews.Of(world, barracks).Count == 1, 50);
+        Assert.Equal(1, JobTestWorld.Recruit(sim, barracks, 1));
+        Assert.Single(WorkCrews.Of(world, barracks));
         Assert.Equal(0, JobTestWorld.StoredEverywhere(sim, sword));
         EntityId recruit = WorkCrews.Of(world, barracks)[0];
         Assert.Equal((Id(sim, "guard"), Id(sim, "farmer")), (world.Residents.Get(recruit).Profession, world.Residents.Get(recruit).FormerProfession));
         sim.Step(20);
         Assert.Single(WorkCrews.Of(world, barracks));
 
-        // A free guard (its barracks is gone, or spawned) is already armed: it joins without a sword.
+        // A free guard (its barracks is gone, or spawned) is already armed: it joins by "+" without a sword.
         EntityId free = JobTestWorld.Spawn(sim, "guard");
-        JobTestWorld.StepUntil(sim, () => WorkCrews.Of(world, barracks).Count == 2, 50);
+        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
         Assert.Equal(free, WorkCrews.Of(world, barracks)[1]);
         Assert.Equal(0, JobTestWorld.StoredEverywhere(sim, sword));
     }

@@ -553,7 +553,7 @@ public partial class UiShots : Node
         sim.Step(20);
     }
 
-    // "+" on the barracks (25.10.2026; UI v2 wave 4): «Назначения» with the roles and the recruits, then the question.
+    // The hire on the barracks' card (step 2 wave 2.4a): the archers' role with «Нанять N», then its question.
     private async Task RecruitShots(EntityId barracks)
     {
         CoreSimulation sim = _host.Simulation;
@@ -569,17 +569,10 @@ public partial class UiShots : Node
         _root.Selection.Select(barracks);
         var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         await Frames(2);
-        inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
-        if (_root.Assignments is { IsOpen: true } panel)
+        if (inspector.ChooseHireRole("archer"))
         {
-            panel.ChooseRole("archer");
             await Seconds(0.3);
-            await Shot("07i_recruit_picker");
-            panel.PlaceBest();
-            await Frames(2);
-            await Shot("07j_recruit_confirm");
-            panel.Question.Close();
-            panel.Close();
+            await Shot("07i_barracks_hire");
         }
 
         _root.Selection.Clear();

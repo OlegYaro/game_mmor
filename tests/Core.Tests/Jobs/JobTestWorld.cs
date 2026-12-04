@@ -239,6 +239,32 @@ internal static class JobTestWorld
     }
 
     /// <summary>Runs until <paramref name="done"/> holds; fails after <paramref name="limit"/> ticks.</summary>
+    /// <summary>
+    /// Hires up to <paramref name="count"/> residents into garrison <paramref name="building"/> the way the bots do: the first
+    /// recruit candidates the game accepts for <paramref name="profession"/>, one <see cref="RecruitSoldierCommand"/> each, then one
+    /// step. Returns how many commands were queued.
+    /// </summary>
+    public static int Recruit(Simulation sim, EntityId building, int count, string profession = "guard")
+    {
+        int queued = 0;
+        foreach (RecruitCandidate candidate in JobBoard.RecruitCandidates(sim, building))
+        {
+            if (queued >= count)
+            {
+                break;
+            }
+
+            if (JobBoard.RecruitCheck(sim, building, candidate.Resident, profession) == BuildResult.Ok)
+            {
+                sim.Enqueue(new RecruitSoldierCommand(building, candidate.Resident, profession));
+                queued++;
+            }
+        }
+
+        sim.Step();
+        return queued;
+    }
+
     public static int StepUntil(Simulation sim, Func<bool> done, int limit = 20_000) => Heroes.HeroTestWorld.StepUntil(sim, done, limit);
 
     /// <summary>Steps to the first tick of <paramref name="day"/> (the daily meal runs in it).</summary>

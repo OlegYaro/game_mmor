@@ -19,11 +19,12 @@ namespace Game.Ui.Assignments;
 /// board: a column per workplace (its medal, name, state — green when it works, red with the reason when it stands — the portrait slots
 /// of its crew and its free places, the recipe and progress at the foot), filtered «Все / Стоят / Мастерские / Армия» (the old window
 /// «Производство» is the filter «Мастерские»). Right, «Свободные и кому лучше»: for the chosen place the best resident with the reasons
-/// as chips (free or busy, how far, the skill) and «Поставить», then the free hands and whom to move; for a barracks or a post the roles
-/// and whom to recruit; «Нанять у каравана» lists the caravan's masters. A face is dragged onto a place, or a place is clicked and then a
-/// face (or a face, then a place). Every move goes through Core: <see cref="AssignResidentCommand"/>, <see cref="RecruitSoldierCommand"/>,
-/// <see cref="HireSpecialistCommand"/>; a move that drops work or changes a trade, and every recruit (soldiers are never disbanded), asks
-/// first next to the button with what it costs.
+/// as chips (free or busy, how far, the skill) and «Поставить», then the free hands and whom to move; for a post (a tower, an outpost) the
+/// roles and which soldier of a barracks to station; «Нанять у каравана» lists the caravan's masters. A barracks is no place here: soldiers
+/// are hired only on its card (step 2 wave 2.4a, CUT-17, CUT-33). A face is dragged onto a place, or a place is clicked and then a face (or
+/// a face, then a place). Every move goes through Core: <see cref="AssignResidentCommand"/>, <see cref="RecruitSoldierCommand"/> (a
+/// soldier stationed), <see cref="HireSpecialistCommand"/>; a move that drops work or changes a trade, and a soldier stationed, asks first
+/// next to the button with what it costs.
 /// </summary>
 public partial class AssignmentsPanel : ToggleWindow
 {
@@ -39,7 +40,7 @@ public partial class AssignmentsPanel : ToggleWindow
     /// <summary>Filter «Мастерские»: the workshops (the old window «Производство»).</summary>
     public const int FilterWorkshops = 2;
 
-    /// <summary>Filter «Армия»: the garrisons.</summary>
+    /// <summary>Filter «Армия»: the posts (towers, outposts) soldiers of a barracks are stationed at.</summary>
     public const int FilterArmy = 3;
 
     private const int PanelHeight = 600;
@@ -57,7 +58,6 @@ public partial class AssignmentsPanel : ToggleWindow
     private Label _freeHands = null!;
     private Label _empty = null!;
     private KitButton _caravanButton = null!;
-    private KitButton _barracksButton = null!;
     private Label _hint = null!;
     private CardPopup _ask = null!;
     private SimulationHost? _watched;
@@ -67,8 +67,8 @@ public partial class AssignmentsPanel : ToggleWindow
     // The column to bring into view once the board is laid out.
     private EntityId _scrollTarget = EntityId.None;
 
-    /// <summary>One workplace of the board as computed this refresh.</summary>
-    private sealed record Workplace(EntityId Building, BuildingDef Def, JobKind Kind, int Slots, bool Garrison, bool Post, IReadOnlyList<EntityId> Crew,
+    /// <summary>One workplace of the board as computed this refresh (<paramref name="Garrison"/>: a post soldiers are stationed at).</summary>
+    private sealed record Workplace(EntityId Building, BuildingDef Def, JobKind Kind, int Slots, bool Garrison, IReadOnlyList<EntityId> Crew,
         string? Reason, bool Stands, RecipeDef? Recipe);
 
     /// <summary>The place chosen on the board (the right column is about it), or none.</summary>
@@ -85,9 +85,6 @@ public partial class AssignmentsPanel : ToggleWindow
 
     /// <summary>«Нанять у каравана».</summary>
     public KitButton CaravanButton => _caravanButton;
-
-    /// <summary>«Найм в казарму».</summary>
-    public KitButton BarracksButton => _barracksButton;
 
     /// <summary>The line at the foot (the hint, or why a face cannot go to a place).</summary>
     public string HintText => _hint.Text;
@@ -298,12 +295,8 @@ public partial class AssignmentsPanel : ToggleWindow
         var foot = new HBoxContainer { Name = "Foot", MouseFilter = MouseFilterEnum.Ignore };
         _caravanButton = new KitButton("AssignCaravan", ButtonKind.Secondary) { TooltipText = "ui.assign.caravan.tip" };
         _caravanButton.Pressed += ToggleCaravan;
-        _barracksButton = new KitButton("AssignBarracks", ButtonKind.Secondary) { TooltipText = "ui.assign.barracks.tip" };
-        _barracksButton.Pressed += ChooseBarracks;
         foot.AddChild(FootIcon(WorkshopUi.WindowIcon("trade")));
         foot.AddChild(_caravanButton);
-        foot.AddChild(FootIcon(WorkshopUi.BuildingIcon("barracks")));
-        foot.AddChild(_barracksButton);
         _hint = UiTheme.Label("ui.assign.hint", UiTheme.Muted, HorizontalAlignment.Right);
         _hint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _hint.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -371,7 +364,7 @@ public partial class AssignmentsPanel : ToggleWindow
         _empty.Visible = shown == 0;
         SetText(_freeHands, BuildingText.Format(this, "ui.assign.free_hands", FreeHands(sim, world).Count));
         UpdateSide(sim, world);
-        UpdateFoot(sim, world);
+        UpdateFoot(sim);
     }
 
     private static TextureRect FootIcon(Texture2D? icon) => new()
@@ -385,7 +378,8 @@ public partial class AssignmentsPanel : ToggleWindow
         SizeFlagsVertical = SizeFlags.ShrinkCenter,
     };
 
-    // Every finished workplace and garrison of the player, in the order of the trades (gathering, crafts, food, then the army).
+    // Every finished workplace and post of the player, in the order of the trades (gathering, crafts, food, then the posts). A barracks
+    // is no place: it hires on its card.
     private void CollectPlaces(Simulation sim, GameWorld world)
     {
         _places.Clear();
@@ -399,25 +393,20 @@ public partial class AssignmentsPanel : ToggleWindow
             }
 
             bool garrison = false;
-            if (!WorkCrews.TryGetWork(content, b, out JobKind kind, out int slots) && !(garrison = WorkCrews.TryGetGarrison(content, b, out _, out slots)))
+            if ((!WorkCrews.TryGetWork(content, b, out JobKind kind, out int slots) && !(garrison = WorkCrews.TryGetGarrison(content, b, out _, out slots)))
+                || (garrison && !JobBoard.IsPostGarrison(sim, entity)))
             {
                 continue;
             }
 
             IReadOnlyList<EntityId> crew = WorkCrews.Of(world, entity);
-            bool post = garrison && JobBoard.IsPostGarrison(sim, entity);
-            if (garrison && !post)
-            {
-                crew = [.. crew, .. JobBoard.SoldiersAway(sim, entity)];
-            }
-
             Workshop shop = world.Workshops.TryGet(entity, out Workshop s) ? s : default;
             RecipeDef? recipe = kind == JobKind.Craft && world.Workshops.Has(entity) ? content.Get<RecipeDef>(shop.Recipe) : null;
             string? reason = garrison ? null : WorkshopUi.IdleReason(sim, entity, b, kind, crew.Count, recipe, shop);
 
             // A workshop whose product is at its «держать N» does not stand: it waits on purpose.
             bool stands = reason is not null && !(recipe is not null && reason == "limit_reached");
-            _places.Add(new Workplace(entity, Construction.DefOf(content, b), kind, slots, garrison, post, crew, reason, stands, recipe));
+            _places.Add(new Workplace(entity, Construction.DefOf(content, b), kind, slots, garrison, crew, reason, stands, recipe));
         }
 
         _places.Sort((a, b) => Order(a).CompareTo(Order(b)) is var c and not 0 ? c : a.Building.Index.CompareTo(b.Building.Index));
@@ -492,7 +481,7 @@ public partial class AssignmentsPanel : ToggleWindow
             DragFace face = column.Slot(slot++);
             face.Resident = EntityId.None;
             face.PortraitId = null;
-            face.ShowEmpty(Tr(place.Garrison ? "ui.assign.slot.hire" : "ui.assign.slot.here"), place.Building == Chosen);
+            face.ShowEmpty(Tr("ui.assign.slot.here"), place.Building == Chosen);
         }
 
         column.HideFrom(slot);

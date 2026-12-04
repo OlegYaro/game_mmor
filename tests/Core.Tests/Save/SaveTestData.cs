@@ -244,13 +244,13 @@ internal static class SaveTestData
         sim.Step();
         PlaceAndBuild(sim, "town_hall", 4);
         EntityId barracks = PlaceAndBuild(sim, "barracks", 2);
-        sim.Enqueue(new SetGarrisonCommand(barracks, 2, true));
+        sim.Step();
+        Core.Tests.Jobs.JobTestWorld.Recruit(sim, barracks, 2);
         GameWorld world = sim.World!;
         StepAtMost(sim, () => Core.Jobs.WorkCrews.Of(world, barracks).Count == 2, 10_000);
         StepAtMost(sim, () => Core.Jobs.WorkCrews.Of(world, barracks).Any(r => world.Residents.Get(r).TrainCycles >= 1), 5000);
         sim.Step(100);
         sim.Enqueue(new SetAlarmCommand(true));
-        sim.Enqueue(new SetGarrisonCommand(barracks, 1, false));
         sim.Enqueue(new AssignWorkerCommand(barracks, 1));
         return sim;
     }

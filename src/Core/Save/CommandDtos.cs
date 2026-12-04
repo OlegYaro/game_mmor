@@ -47,7 +47,6 @@ namespace Core.Save;
 [JsonDerivedType(typeof(DevRelationCommandDto), DevRelationCommand.KindName)]
 [JsonDerivedType(typeof(DevForceRaidCommandDto), DevForceRaidCommand.KindName)]
 [JsonDerivedType(typeof(DevKillCommandDto), DevKillCommand.KindName)]
-[JsonDerivedType(typeof(SetGarrisonCommandDto), SetGarrisonCommand.KindName)]
 [JsonDerivedType(typeof(CallMilitiaCommandDto), CallMilitiaCommand.KindName)]
 
 [JsonDerivedType(typeof(DevTestRaidCommandDto), DevTestRaidCommand.KindName)]
@@ -136,7 +135,6 @@ public abstract record CommandDto
             DevRelationCommand c => new DevRelationCommandDto(c.Faction, c.Delta),
             DevForceRaidCommand c => new DevForceRaidCommandDto(c.Faction, c.Points),
             DevKillCommand c => new DevKillCommandDto(c.Entity.Index, c.Entity.Generation),
-            SetGarrisonCommand c => new SetGarrisonCommandDto(c.Building.Index, c.Building.Generation, c.Target, c.AutoRecruit),
             CallMilitiaCommand c => new CallMilitiaCommandDto(c.On),
 
             DevTestRaidCommand c => new DevTestRaidCommandDto(c.Count, c.Side, c.Ram, string.IsNullOrEmpty(c.Habit) ? null : c.Habit, c.Catapults > 0 ? c.Catapults : null),
@@ -471,17 +469,6 @@ public sealed record DevKillCommandDto(int Index, int Generation) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new DevKillCommand(new EntityId(Index, Generation));
-}
-
-/// <summary>DTO of <see cref="SetGarrisonCommand"/> (since format v11).</summary>
-/// <param name="Index">Building slot index.</param>
-/// <param name="Generation">Building generation.</param>
-/// <param name="Target">How many soldiers it should hold.</param>
-/// <param name="AutoRecruit">True to recruit free residents by themselves.</param>
-public sealed record SetGarrisonCommandDto(int Index, int Generation, int Target, bool AutoRecruit) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new SetGarrisonCommand(new EntityId(Index, Generation), Target, AutoRecruit);
 }
 
 

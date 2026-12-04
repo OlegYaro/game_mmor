@@ -408,7 +408,6 @@ public sealed class GeneralCoreTests
         IReadOnlyList<EntityId> proposed = SquadRecruit.Suggest(sim, barracks, "guard", 2);
         Assert.Equal(2, proposed.Count);
         Assert.DoesNotContain(farmer, proposed); // the farmers come last
-        Assert.Equal([farmer], SquadRecruit.Alternatives(sim, barracks, "guard", [.. proposed]).Where(e => e == farmer));
         Assert.Empty(SquadRecruit.Suggest(sim, EntityId.None, "guard", 2));
 
         // One confirmation: one recruit command per resident.

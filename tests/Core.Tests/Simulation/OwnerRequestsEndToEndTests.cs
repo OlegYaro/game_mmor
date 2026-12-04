@@ -293,14 +293,11 @@ public sealed class OwnerRequestsEndToEndTests
         Assert.Equal((0, 0), (StoredEverywhere(sim, "sword"), StoredEverywhere(sim, "bow")));
         Assert.Equal(recruits, WorkCrews.Of(world, barracks));
 
-        // No path disbands: "-" (console assign -1), a lower garrison target, another profession by the console.
+        // No path disbands: "-" (console assign -1), another profession by the console.
         Assert.Equal(BuildResult.NoDisband, Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
-        Assert.Equal(BuildResult.NoDisband, Order(sim, new SetGarrisonCommand(barracks, 2, false)).Result);
         Assert.True(console.Execute($"assign {barracks.Index} -1").Success);
         sim.Step();
         Assert.Equal(BuildResult.NoDisband, LastEvent(sim).Result);
-        console.Execute($"garrison {barracks.Index} 1"); // refused by the console or by Core; either way nobody leaves
-        sim.Step();
         Assert.Equal(recruits, WorkCrews.Of(world, barracks));
         Assert.Equal("guard", sim.Content.Get<ProfessionDef>(world.Residents.Get(recruits[0]).Profession).Id);
 

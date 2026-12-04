@@ -48,7 +48,6 @@ namespace Core.Sim;
 /// <param name="Ladders">Ladder components in ascending entity index order (empty before format v10).</param>
 /// <param name="Factions">The factions' table (<see cref="FactionTable.Empty"/> in saves from before format v10).</param>
 /// <param name="Combat">The alarm and the projectiles in flight (<see cref="CombatState.Empty"/> before format v10).</param>
-/// <param name="GarrisonOrders">Garrison order components in ascending entity index order (empty before format v11).</param>
 /// <param name="Labor">
 /// The settlement's treasury and stock limits (<see cref="LaborState"/>, format v22, wave 1b);
 /// <see cref="LaborState.Empty"/> keeps the defaults of the data.
@@ -81,7 +80,6 @@ public sealed record WorldState(
     IReadOnlyList<ComponentEntry<Ladder>> Ladders,
     FactionTableState Factions,
     CombatSnapshot Combat,
-    IReadOnlyList<ComponentEntry<GarrisonOrder>> GarrisonOrders,
     LaborState Labor,
     Heroes.ChiefSnapshot? Chief = null);
 
@@ -196,7 +194,6 @@ public sealed class GameWorld
         PartyMembers = entities.AddStore<PartyMember>(Simulation.PartyMemberStoreName);
         Durabilities = entities.AddStore<Durability>(Simulation.DurabilityStoreName);
         Ladders = entities.AddStore<Ladder>(Simulation.LadderStoreName);
-        GarrisonOrders = entities.AddStore<GarrisonOrder>(Simulation.GarrisonOrderStoreName);
         ReachedEra = firstEra;
         LastLeaveDay = NoLeaveDay;
         Fog = new FogOfWar(map.Size);
@@ -269,12 +266,6 @@ public sealed class GameWorld
 
     /// <summary>Ladder components (store <see cref="Simulation.LadderStoreName"/>, M4): assault ladders.</summary>
     public ComponentStore<Ladder> Ladders { get; }
-
-    /// <summary>
-    /// Garrison order components (store <see cref="Simulation.GarrisonOrderStoreName"/>, format v11): the wanted soldiers and
-    /// the auto recruiting of a barracks or tower (<see cref="SetGarrisonCommand"/>); none means "as many as places, by hand".
-    /// </summary>
-    public ComponentStore<GarrisonOrder> GarrisonOrders { get; }
 
     /// <summary>The factions' table (M4, subsystem <see cref="Simulation.FactionsHashName"/>): relations, faction settlements, parties.</summary>
     public FactionTable Factions { get; } = new();

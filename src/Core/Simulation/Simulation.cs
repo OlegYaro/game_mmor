@@ -143,9 +143,6 @@ public sealed class Simulation : IStateHashable
     /// <summary>Name of the <see cref="Siege.Ladder"/> store (games only; registered after <see cref="DurabilityStoreName"/>).</summary>
     public const string LadderStoreName = "ladder";
 
-    /// <summary>Name of the <see cref="Jobs.GarrisonOrder"/> store (games only; registered after <see cref="LadderStoreName"/>; format v11).</summary>
-    public const string GarrisonOrderStoreName = "garrison_order";
-
     private const string EcbCategory = "ecb";
 
     private readonly ISimSystem[] _systems;
@@ -478,7 +475,7 @@ public sealed class Simulation : IStateHashable
                     World.Reservations.CaptureState(), World.DaysWithoutFood,
                     World.LastLeaveDay, World.Workshops.GetEntries(), World.Crews.GetEntries(), World.Pois.CopyOpenedTiles(),
                     World.Combatants.GetEntries(), World.CombatOrders.GetEntries(), World.PartyMembers.GetEntries(), World.Durabilities.GetEntries(),
-                    World.Ladders.GetEntries(), World.Factions.CaptureState(), World.Combat.CaptureState(), World.GarrisonOrders.GetEntries(),
+                    World.Ladders.GetEntries(), World.Factions.CaptureState(), World.Combat.CaptureState(),
                     new LaborState(World.Treasury, World.StockHolds.ToArray()), World.Chief.Snapshot()));
     }
 

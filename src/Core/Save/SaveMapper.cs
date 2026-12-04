@@ -122,15 +122,13 @@ internal static class SaveMapper
         LadderEntryDto[] ladders = world is null ? [] : world.Ladders
             .Select(e => new LadderEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.WallTile, e.Value.FootTile, e.Value.Hp, e.Value.Party,
                 NameOf(CombatNames.LadderStates, (int)e.Value.State, "ladder state"), e.Value.StateTicks)).ToArray();
-        GarrisonOrderEntryDto[] garrisons = world is null ? [] : world.GarrisonOrders
-            .Select(e => new GarrisonOrderEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.Target, e.Value.AutoRecruit)).ToArray();
 
         return new SaveBodyDto(
             state.Tick,
             rng,
             new EntitiesDto(state.Entities.Generations.ToArray(), state.Entities.Alive.ToArray()),
             new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, workshops, crews, combatants, orders,
-                members, durabilities, ladders, garrisons),
+                members, durabilities, ladders),
             new CommandQueueDto(state.NextCommandSequence, pending),
             new GameDto(DifficultyNames.ToName(state.Difficulty), world?.MapSize ?? 0, world?.MapHash ?? 0),
             new FogDto(exploredRuns),
@@ -436,7 +434,7 @@ internal static class SaveMapper
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Settlement.Treasury != 0 || body.Settlement.StockLimits.Count != 0
                 || body.Pois.Opened.Count != 0
                 || components.Combatant.Count != 0 || components.CombatOrder.Count != 0 || components.PartyMember.Count != 0
-                || components.Durability.Count != 0 || components.Ladder.Count != 0 || components.GarrisonOrder.Count != 0 || !IsEmpty(body.Factions)
+                || components.Durability.Count != 0 || components.Ladder.Count != 0 || !IsEmpty(body.Factions)
                 || !IsEmpty(body.Combat) || !IsDefault(body.Chief))
             {
                 throw new InvalidDataException(
@@ -488,7 +486,6 @@ internal static class SaveMapper
             components.Ladder.Select(ToLadder).ToArray(),
             ToFactions(body.Factions, content),
             ToCombat(body.Combat, content),
-            components.GarrisonOrder.Select(ToGarrisonOrder).ToArray(),
             ToLabor(body.Settlement, content),
             ToChief(body.Chief, content));
     }
@@ -530,11 +527,6 @@ internal static class SaveMapper
         return new LaborState(settlement.Treasury, holds);
     }
 
-    private static ComponentEntry<GarrisonOrder> ToGarrisonOrder(GarrisonOrderEntryDto? dto)
-    {
-        NotNull(dto, "garrison order entry");
-        return new ComponentEntry<GarrisonOrder>(new EntityId(dto.Index, dto.Generation), new GarrisonOrder(dto.Target, dto.AutoRecruit));
-    }
 
     // The empty forms of a save without a world (and of a game before its table is set up).
     private static bool IsEmpty(FactionsDto factions) =>

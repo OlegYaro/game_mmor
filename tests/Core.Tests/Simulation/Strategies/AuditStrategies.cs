@@ -459,8 +459,7 @@ internal sealed class RandomStrategy : StrategyBase
             case 19:
                 if (AnyOwn() is var g && g != EntityId.None && AnyResident() is var r3 && r3 != EntityId.None)
                 {
-                    bot.Enqueue(rng.Chance(500) ? new RecruitSoldierCommand(g, r3, rng.Chance(500) ? "guard" : "archer")
-                        : new SetGarrisonCommand(g, rng.Range(0, 8), rng.Chance(500)));
+                    bot.Enqueue(new RecruitSoldierCommand(g, r3, rng.Chance(500) ? "guard" : "archer"));
                 }
 
                 break;

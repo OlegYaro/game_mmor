@@ -736,11 +736,6 @@ public partial class GameRoot : Node
             // Iteration 2 (Б9): «Войско» (V) — «Собрать войско» opens the map on the card of the camp, «К войску» the battle mode again.
             army.Bind(host);
             army.MusterRequested += settlement => OpenTarget(settlement);
-            army.RecruitRequested += () =>
-            {
-                assignments.Focus(Core.Entities.EntityId.None);
-                assignments.ShowFilter(Ui.Assignments.AssignmentsPanel.FilterArmy);
-            };
             army.ResumeRequested += ResumeBattle;
             army.BattleDismissed = () => _dismissedTheatre != Core.Battle.BattleSetup.None && _host?.Simulation.World is { } w
                 && Core.Battle.BattleRules.AssaultTheatre(w) is { } assault && assault.Id == _dismissedTheatre;

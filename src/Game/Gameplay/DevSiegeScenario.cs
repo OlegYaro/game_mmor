@@ -128,17 +128,19 @@ public partial class DevSiegeScenario : Node
         world.Movers.Get(hero) = Core.Heroes.Mover.Idle;
         sim.Step(10);
 
-        // Garrisons: the towers and the barracks keep recruiting; the archers stand on the towers, four guards on the wall by the gate.
+        // Garrisons: the spawned guards join the barracks, the archers the towers (as the bots recruit); the archers stand on the
+        // towers, four guards on the wall by the gate.
         List<EntityId> towers = [.. ids.Where(p => p.Key.Id == "tower").Select(p => p.Value)];
         towerCount = towers.Count;
-        foreach (EntityId tower in towers)
-        {
-            _host.Send(new SetGarrisonCommand(tower, 2, true));
-        }
-
+        var stationed = new HashSet<EntityId>();
         foreach (EntityId barracks in ids.Where(p => p.Key.Id == "barracks").Select(p => p.Value))
         {
-            _host.Send(new SetGarrisonCommand(barracks, 8, true));
+            UiShots.FillGarrison(_host, barracks, 8, stationed);
+        }
+
+        foreach (EntityId tower in towers)
+        {
+            UiShots.FillGarrison(_host, tower, 2, stationed);
         }
 
         List<EntityId> guards = UnitsOf(sim, "unit_guard");

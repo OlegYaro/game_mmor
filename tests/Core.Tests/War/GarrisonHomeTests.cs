@@ -94,12 +94,11 @@ public sealed class GarrisonHomeTests
         Assert.Equal((1, 6), (JobBoard.GarrisonCount(sim, far), JobBoard.GarrisonCount(sim, near)));
     }
 
-    // Critic, stream 7-F: the squad window recruits into a barracks, never into a tower, whatever the order of the buildings, and
-    // keeps the first barracks when it is full.
+    // Critic, stream 7-F: only a barracks is a recruit barracks, never a tower, whatever the order of the buildings.
     [Fact]
     [Trait("Req", "FR-NPC-09")]
     [Trait("Req", "FR-WAR-12")]
-    public void TheSquadWindowRecruitsIntoABarracksNeverATowerEvenFirstInOrder()
+    public void OnlyABarracksIsARecruitBarracksNeverATowerEvenFirstInOrder()
     {
         (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement();
         Residents.ResidentTestWorld.StoreFood(sim, storage, 400);
@@ -109,9 +108,8 @@ public sealed class GarrisonHomeTests
 
         Assert.True(JobBoard.IsRecruitBarracks(sim, barracks));
         Assert.False(JobBoard.IsRecruitBarracks(sim, tower));
-        Assert.Equal(barracks, SquadRecruit.RecruitBarracks(sim));
 
-        // The barracks full: still the barracks (the tower is a post, nobody is recruited into it from the squad window).
+        // The barracks full: no free place left in it.
         Arm(sim, 6);
         for (int i = 0; i < 6; i++)
         {
@@ -119,17 +117,6 @@ public sealed class GarrisonHomeTests
         }
 
         Assert.Equal(0, SquadRecruit.FreePlaces(sim, barracks));
-        Assert.Equal(barracks, SquadRecruit.RecruitBarracks(sim));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-NPC-09")]
-    public void NoRecruitBarracksWithOnlyATower()
-    {
-        (Simulation sim, _) = JobTestWorld.NewSettlement();
-        (int x, int y) = SiegeTestWorld.FlatArea(sim, 6, 4);
-        SiegeTestWorld.Fort(sim, "tower", x + 1, y + 1);
-        Assert.Equal(EntityId.None, SquadRecruit.RecruitBarracks(sim));
     }
 
     [Fact]
@@ -179,7 +166,6 @@ public sealed class GarrisonHomeTests
         Assert.Equal((6, 5), (JobBoard.GarrisonCount(sim, barracks), WorkCrews.Of(world, barracks).Count));
         Assert.Equal([archer], JobBoard.SoldiersAway(sim, barracks));
         Assert.Equal(BuildResult.SlotsFull, JobBoard.RecruitCheck(sim, barracks, spare, "guard"));
-        Assert.Equal(BuildResult.NoDisband, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(barracks, 5, false)).Result); // below the roster
         Assert.DoesNotContain(JobBoard.RecruitCandidates(sim, barracks), c => c.IsSoldier);
         JobTestWorld.StepUntil(sim, () => JobBoard.DutyOf(sim, archer) == SoldierDuty.Post, 3000);
 

@@ -37,43 +37,13 @@ namespace Core.Jobs;
 /// soldier of its first profession, else an ordinary resident with its weapon; a post takes a free soldier of its first
 /// profession, else one of a barracks (it moves to the post's crew; 25.10.2026), never an ordinary resident
 /// (<see cref="BuildResult.NoArcher"/> for a tower, <see cref="BuildResult.NoSoldier"/> for an outpost).</para>
-/// <para><b>No disbanding</b> (25.10.2026, owner's decision): −1 on a barracks, a lower <see cref="SetGarrisonCommand"/> target
-/// than the roster and another profession for a soldier are refused (<see cref="BuildResult.NoDisband"/>). A soldier leaves
-/// the army only when it dies.</para>
-/// <para>The wanted size of a garrison is its <see cref="GarrisonOrder"/> (without one, as many as places, recruited by
-/// hand). With <see cref="GarrisonOrder.AutoRecruit"/> (the console's <c>garrison … auto</c> and the bot only; the game
-/// recruits by choice) the job system, once in <see cref="CombatBalanceDef.ThinkIntervalTicks"/> ticks before anyone
-/// thinks, recruits one resident per garrison below its target the way +1 does: a soldier killed in a raid is replaced while
-/// there are weapons.</para>
+/// <para><b>No disbanding</b> (25.10.2026, owner's decision): −1 on a barracks and another profession for a soldier are refused
+/// (<see cref="BuildResult.NoDisband"/>). A soldier leaves the army only when it dies.</para>
+/// <para>Step 2, wave 2.4a (CUT-17): hiring has one command, <see cref="RecruitSoldierCommand"/>; the garrison target that
+/// recruited by itself (the console's <c>garrison … auto</c>) is gone, a fallen soldier is replaced by hand.</para>
 /// </remarks>
 internal static partial class JobRules
 {
-    /// <summary>Executes <see cref="SetGarrisonCommand"/> (see there); the outcome is a building event.</summary>
-    public static void OrderSetGarrison(Simulation sim, EntityId entity, int target, bool autoRecruit)
-    {
-        if (sim.World is not { } world)
-        {
-            Log(sim, LogLevel.Warning, $"{SetGarrisonCommand.KindName} ignored: the simulation has no world");
-            return;
-        }
-
-        if (!TryGetOwnGarrison(sim, world, SetGarrisonCommand.KindName, entity, out Building building, out BuildingDef? def, out GarrisonDef? garrison))
-        {
-            return;
-        }
-
-        int wanted = Math.Clamp(target, 0, garrison.Slots);
-        if (GarrisonCount(sim, world, entity, building) > wanted)
-        {
-            // 25.10.2026: soldiers are never disbanded, so the target cannot fall below the crew (or the barracks' roster).
-            ReportGarrison(sim, world, SetGarrisonCommand.KindName, BuildResult.NoDisband, entity, def.Id, building.X, building.Y, EntityId.None);
-            return;
-        }
-
-        world.GarrisonOrders.Set(entity, new GarrisonOrder(wanted, autoRecruit));
-        ReportGarrison(sim, world, SetGarrisonCommand.KindName, BuildResult.Ok, entity, def.Id, building.X, building.Y, EntityId.None);
-    }
-
     /// <summary>Executes <see cref="RecruitSoldierCommand"/> (see there); the outcome is a building event of the command's kind.</summary>
     public static void OrderRecruitSoldier(Simulation sim, EntityId entity, EntityId resident, string profession)
     {
@@ -99,13 +69,8 @@ internal static partial class JobRules
         }
 
         Enlist(sim, world, entity, building, resident, sim.Content.Get<ProfessionDef>(ProfessionId(sim.Content, profession!)));
-        GrowTarget(sim, world, entity);
         ReportGarrison(sim, world, Kind, BuildResult.Ok, entity, def.Id, building.X, building.Y, resident);
     }
-
-    /// <summary>The wanted soldiers of a garrison building with <paramref name="slots"/> places and whether it recruits by itself.</summary>
-    public static GarrisonOrder GarrisonOrderOf(GameWorld world, EntityId building, int slots) =>
-        world.GarrisonOrders.TryGet(building, out GarrisonOrder order) ? order with { Target = Math.Min(order.Target, slots) } : new GarrisonOrder(slots, false);
 
     /// <summary>
     /// True for a barracks (27.10.2026): a garrison building of the player that is no post (<see cref="IsPostGarrison"/>).
@@ -330,22 +295,6 @@ internal static partial class JobRules
         return [.. found.Select(f => f.Candidate)];
     }
 
-    /// <summary>Loads the saved garrison orders after the buildings, validating them.</summary>
-    /// <exception cref="ArgumentException">An order belongs to no building, or its target is out of range.</exception>
-    public static void RestoreGarrisonOrders(Simulation sim, WorldState state)
-    {
-        GameWorld world = sim.World!;
-        foreach (ComponentEntry<GarrisonOrder> entry in state.GarrisonOrders)
-        {
-            if (!world.Buildings.Has(entry.Entity) || entry.Value.Target < 0 || entry.Value.Target > GarrisonOrder.MaxTarget)
-            {
-                throw new ArgumentException($"Garrison order of {entry.Entity} is invalid: {entry.Value}.", nameof(state));
-            }
-
-            world.GarrisonOrders.Add(entry.Entity, entry.Value);
-        }
-    }
-
     /// <summary>
     /// Checks the saved homes of the residents after the crews (format v16): a home is a barracks of the player and belongs
     /// to a soldier, no barracks has more soldiers than places.
@@ -378,7 +327,7 @@ internal static partial class JobRules
         }
     }
 
-    // +1: a resident joins (see the class remarks; the target rises to the crew). -1 on a barracks is refused (soldiers are
+    // +1: a resident joins (see the class remarks). -1 on a barracks is refused (soldiers are
     // never disbanded); on a post it sends the last soldier home (27.10.2026).
     private static void AssignGarrison(Simulation sim, GameWorld world, EntityId entity, Building building, BuildingDef def, DefId profession,
         int slots, int delta)
@@ -426,18 +375,7 @@ internal static partial class JobRules
             return;
         }
 
-        GrowTarget(sim, world, entity);
         ReportAssign(sim, world, BuildResult.Ok, entity, def.Id, building.X, building.Y, soldier);
-    }
-
-    // A stored garrison target below the count rises to it (a soldier joined by hand).
-    private static void GrowTarget(Simulation sim, GameWorld world, EntityId entity)
-    {
-        int count = GarrisonCount(sim, world, entity, world.Buildings.Get(entity));
-        if (world.GarrisonOrders.TryGet(entity, out GarrisonOrder stored) && stored.Target < count)
-        {
-            world.GarrisonOrders.Set(entity, stored with { Target = count });
-        }
     }
 
     // The resident +1 picks (PickSoldier) joins with the garrison's first profession; None (and why) when there is none.
@@ -500,32 +438,6 @@ internal static partial class JobRules
 
         SetCrew(world, entity, WorkCrews.Of(world, entity).Append(soldier));
         Wake(sim, world, soldier);
-    }
-
-    // Once in a think interval: every garrison that recruits by itself and is below its target takes one resident.
-    private static void RecruitGarrisons(Simulation sim, GameWorld world)
-    {
-        if (world.GarrisonOrders.Count == 0 || sim.Tick % sim.Content.Combat.ThinkIntervalTicks != 0)
-        {
-            return;
-        }
-
-        foreach (EntityId entity in world.GarrisonOrders.Entities.ToArray())
-        {
-            GarrisonOrder order = world.GarrisonOrders.Get(entity);
-            if (!order.AutoRecruit || !world.Buildings.TryGet(entity, out Building building) || building.Settlement != Building.PlayerSettlement
-                || !WorkCrews.TryGetGarrison(sim.Content, building, out DefId profession, out int slots)
-                || GarrisonCount(sim, world, entity, building) >= Math.Min(order.Target, slots))
-            {
-                continue;
-            }
-
-            EntityId soldier = Recruit(sim, world, entity, building, profession, out _);
-            if (soldier != EntityId.None)
-            {
-                Log(sim, LogLevel.Info, $"{soldier} joins the garrison of {entity} by itself; crew {WorkCrews.Of(world, entity).Count}");
-            }
-        }
     }
 
     // Every tick after the crews are pruned (27.10.2026): a home that is no barracks of the player any more, or belongs to
@@ -778,9 +690,8 @@ internal static partial class JobRules
     {
         world.AddBuildingEvent(sim.Tick, kind, result, building, buildingId ?? string.Empty, x, y, []);
         string who = worker == EntityId.None ? string.Empty : $" ({worker})";
-        string order = world.GarrisonOrders.TryGet(building, out GarrisonOrder o) ? $"; target {o.Target}, auto {(o.AutoRecruit ? "on" : "off")}" : string.Empty;
         Log(sim, result == BuildResult.Ok ? LogLevel.Info : LogLevel.Warning,
-            $"{kind} {buildingId} ({building}): {Construction.NameOf(result)}{who}; crew {WorkCrews.Of(world, building).Count}{order}");
+            $"{kind} {buildingId} ({building}): {Construction.NameOf(result)}{who}; crew {WorkCrews.Of(world, building).Count}");
     }
 }
 

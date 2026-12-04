@@ -11,7 +11,7 @@ namespace Core.DevConsole;
 
 /// <summary>
 /// Console commands of the job board, the food and the tiles (NFR-07, FR-NPC-06, FR-NPC-07, FR-ECO-10, FR-WORLD-04,
-/// FR-WORLD-15, FR-ECO-02): jobs, food, tile, workshops, assign, garrison, recruit, limit, recipe.
+/// FR-WORLD-15, FR-ECO-02): jobs, food, tile, workshops, assign, recruit, limit, recipe.
 /// </summary>
 internal static partial class BuiltInCommands
 {
@@ -25,9 +25,6 @@ internal static partial class BuiltInCommands
         console.Register("assign", "assign <building> <+1|-1>",
             "Pin the free resident '+' takes to a field, mine or workshop (+1), or unpin the last pinned one (-1) (runs next tick; see 'jobs' and 'buildings').",
             AssignWorker);
-        console.Register("garrison", "garrison <building> <target> [auto|manual]",
-            "Set how many soldiers a barracks or tower should hold (0..places, not fewer than now: soldiers are never disbanded) and whether free residents join by themselves (auto: as the garrison's first profession, a guard with a sword) or only by 'recruit' and 'assign' (manual, the default). Runs next tick.",
-            Garrison);
         console.Register("recruit", "recruit <building> <resident> <profession>",
             "Recruit a resident into a barracks, outpost or tower as a soldier of that profession (guard: a sword, archer: a bow from a storage; a free soldier of it joins without one). It is for good: soldiers are never disbanded (runs next tick; see 'buildings').",
             RecruitSoldier);
@@ -148,30 +145,6 @@ internal static partial class BuiltInCommands
         PendingCommand pending = sim.Enqueue(new RecruitSoldierCommand(building, resident, args[2]));
         return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
             $"recruit {resident} as {args[2]} at {building} queued for tick {pending.ExecuteTick} (see 'buildings' for the result)"));
-    }
-
-    private static ConsoleResult Garrison(DevConsoleContext context, IReadOnlyList<string> args)
-    {
-        const string UsageText = "Usage: garrison <building> <target> [auto|manual]";
-        if (args.Count is not (2 or 3) || (args.Count == 3 && args[2] is not ("auto" or "manual")))
-        {
-            return ConsoleResult.Fail(UsageText);
-        }
-
-        if (!TryGetBuildingArg(context, args[0], out _, out EntityId building, out ConsoleResult failure))
-        {
-            return failure;
-        }
-
-        if (!TryParseInt(args[1], out int target) || target < 0)
-        {
-            return ConsoleResult.Fail($"The target must be a whole number, 0 or more. {UsageText}");
-        }
-
-        bool auto = args.Count == 3 && args[2] == "auto";
-        PendingCommand pending = context.Simulation.Current.Enqueue(new SetGarrisonCommand(building, target, auto));
-        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
-            $"garrison {target} {(auto ? "auto" : "manual")} at {building} queued for tick {pending.ExecuteTick} (see 'buildings' for the result)"));
     }
 
     private static ConsoleResult AssignWorker(DevConsoleContext context, IReadOnlyList<string> args)

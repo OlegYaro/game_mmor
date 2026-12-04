@@ -626,7 +626,6 @@ public sealed record EntitiesDto(IReadOnlyList<int> Generations, IReadOnlyList<b
 /// <param name="PartyMember">Party member components in ascending entity index order (since v10).</param>
 /// <param name="Durability">Durability components in ascending entity index order (since v10).</param>
 /// <param name="Ladder">Ladder components in ascending entity index order (since v10).</param>
-/// <param name="GarrisonOrder">Garrison order components in ascending entity index order (since v11).</param>
 public sealed record ComponentsDto(
     IReadOnlyList<PositionEntryDto> Position,
     IReadOnlyList<RevealerEntryDto> Revealer,
@@ -642,8 +641,7 @@ public sealed record ComponentsDto(
     IReadOnlyList<CombatOrderEntryDto> CombatOrder,
     IReadOnlyList<PartyMemberEntryDto> PartyMember,
     IReadOnlyList<DurabilityEntryDto> Durability,
-    IReadOnlyList<LadderEntryDto> Ladder,
-    IReadOnlyList<GarrisonOrderEntryDto> GarrisonOrder);
+    IReadOnlyList<LadderEntryDto> Ladder);
 
 /// <summary>One combatant with its owner (M4, format v10).</summary>
 /// <param name="Index">Owner slot index.</param>
@@ -698,12 +696,6 @@ public sealed record DurabilityEntryDto(int Index, int Generation, int Hp, long 
 /// <param name="StateTicks">Ticks spent in the state.</param>
 public sealed record LadderEntryDto(int Index, int Generation, int WallTile, int FootTile, int Hp, int Party, string State, int StateTicks);
 
-/// <summary>The player's wish for a garrison building (format v11).</summary>
-/// <param name="Index">Building slot index.</param>
-/// <param name="Generation">Building generation.</param>
-/// <param name="Target">How many soldiers it should hold.</param>
-/// <param name="AutoRecruit">True when free residents join by themselves.</param>
-public sealed record GarrisonOrderEntryDto(int Index, int Generation, int Target, bool AutoRecruit);
 
 /// <summary>One position component with its owner.</summary>
 /// <param name="Index">Owner slot index.</param>

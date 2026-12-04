@@ -15,9 +15,10 @@ namespace Game.Ui.Assignments;
 /// <summary>
 /// The right column and the moves of «Назначения» (UI v2 wave 4, CONTROLS §4.2, FINAL-SPEC §5.6): «Лучший для: Каменотёсная» — the
 /// first of Core's candidates for the chosen place (<see cref="JobBoard.Candidates"/>: who keeps its trade, then laborers, then who would
-/// change trade), its reasons as chips and «Поставить», «Ещё» for the next one; for a garrison the roles with their weapons and Core's
-/// recruits (<see cref="JobBoard.RecruitCandidates"/>); then the free hands, or the candidates of the place, as cards to click or drag;
-/// and the caravan's masters for hire. A move of a resident who works elsewhere or would change trade, and every recruit, asks first.
+/// change trade), its reasons as chips and «Поставить», «Ещё» for the next one; for a post the roles and the soldiers of the barracks
+/// Core lists for it (<see cref="JobBoard.RecruitCandidates"/>; an ordinary resident is never offered: hiring is the barracks' card's);
+/// then the free hands, or the candidates of the place, as cards to click or drag; and the caravan's masters for hire. A move of a
+/// resident who works elsewhere or would change trade, and every soldier stationed, asks first.
 /// </summary>
 public partial class AssignmentsPanel
 {
@@ -50,13 +51,13 @@ public partial class AssignmentsPanel
     /// <summary>The resident the tile «Лучший для» offers now, or none.</summary>
     public EntityId BestResident => _bestResident;
 
-    /// <summary>«Поставить …» / «Нанять …» of the best tile.</summary>
+    /// <summary>«Поставить …» / «Поставить на пост …» of the best tile.</summary>
     public KitButton PlaceButton => _place;
 
-    /// <summary>The role buttons of a garrison («Мечник», «Лучник»), in the data's order.</summary>
+    /// <summary>The role buttons of a post («Мечник», «Лучник»), in the data's order.</summary>
     public IReadOnlyList<KitButton> RoleButtons => [.. _roles.Select(r => r.Button)];
 
-    /// <summary>The chosen role of a garrison (<c>guard</c>, <c>archer</c>); empty for a workplace.</summary>
+    /// <summary>The chosen role of a post (<c>guard</c>, <c>archer</c>); empty for a workplace.</summary>
     public string Role => _role;
 
     /// <summary>The cards of the right column as shown.</summary>
@@ -71,7 +72,7 @@ public partial class AssignmentsPanel
     /// <summary>The face picked up by a click (to be placed by a click on a place), or null.</summary>
     public CarriedFace? Held => _held;
 
-    /// <summary>Chooses the role of <paramref name="profession"/> for the chosen garrison; false when it has no such role.</summary>
+    /// <summary>Chooses the role of <paramref name="profession"/> for the chosen post; false when it has no such role.</summary>
     public bool ChooseRole(string profession)
     {
         if (!_roles.Any(r => r.Profession == profession))
@@ -88,7 +89,7 @@ public partial class AssignmentsPanel
     /// <summary>A click on the card of <paramref name="resident"/>: placed on the chosen place, or picked up.</summary>
     public void Pick(EntityId resident) => OnCard(resident, _cards.FirstOrDefault(c => c.Visible && c.Resident == resident) ?? (Control)_place);
 
-    /// <summary>Presses «Поставить» / «Нанять» of the best tile.</summary>
+    /// <summary>Presses «Поставить» / «Поставить на пост» of the best tile.</summary>
     public void PlaceBest() => OnPlaceBest();
 
     private Control BuildSide()
@@ -195,7 +196,7 @@ public partial class AssignmentsPanel
         SetText(_bestFor, BuildingText.Format(this, "ui.assign.best_for", placeName));
         if (place.Garrison)
         {
-            UpdateRecruit(sim, world, place);
+            UpdatePost(sim, world, place);
             return;
         }
 
@@ -243,8 +244,8 @@ public partial class AssignmentsPanel
 
     private static bool Free(WorkerCandidate candidate) => candidate.IsIdle || candidate.Activity == JobKind.None;
 
-    // A garrison: the roles with their weapons, Core's recruits of the chosen role, «Нанять» (or «Поставить» at a post).
-    private void UpdateRecruit(Simulation sim, GameWorld world, Workplace place)
+    // A post: the roles, the soldiers of the barracks of the chosen role Core lists for it, «Поставить на пост».
+    private void UpdatePost(Simulation sim, GameWorld world, Workplace place)
     {
         _roleRow.Visible = true;
         IReadOnlyList<RecruitDef> roles = JobBoard.RolesOf(sim, place.Building);
@@ -271,20 +272,20 @@ public partial class AssignmentsPanel
 
         foreach ((KitButton button, string role) in _roles)
         {
-            string weapon = sim.Content.Combat.SoldierRules.WeaponFor(role) ?? string.Empty;
-            SetText(button, BuildingText.Format(this, "ui.recruit.role." + role, WeaponCount(sim, world, weapon)));
+            SetText(button, Tr("profession." + role + ".name"));
             button.SetPressedNoSignal(role == _role);
             BuildResult roleCheck = JobBoard.RecruitCheck(sim, place.Building, EntityId.None, role);
-            button.TooltipText = roleCheck == BuildResult.Ok ? Tr("ui.recruit.role_tip." + role) : Tr(BuildingText.ResultKey(roleCheck));
+            button.TooltipText = roleCheck == BuildResult.Ok ? string.Empty : Tr(BuildingText.ResultKey(roleCheck));
         }
 
-        var candidates = JobBoard.RecruitCandidates(sim, place.Building).Where(c => !c.IsSoldier || sim.Content.Get(c.Profession).Id == _role).ToList();
-        SetText(_freeHead, BuildingText.Format(this, "ui.assign.recruits_head", candidates.Count));
+        // Only soldiers: an ordinary resident Core would hire into the post through a barracks is the barracks' card's hire.
+        var candidates = JobBoard.RecruitCandidates(sim, place.Building).Where(c => c.IsSoldier && sim.Content.Get(c.Profession).Id == _role).ToList();
+        SetText(_freeHead, BuildingText.Format(this, "ui.assign.candidates_head", candidates.Count));
         ShowCards(sim, candidates.Select(c => (c.Resident, Sub(sim, world, c.Resident, c.Distance))).ToList());
         if (candidates.Count == 0)
         {
-            ShowBest(sim, EntityId.None, Tr(place.Post ? "ui.recruit.empty_post" : "ui.recruit.empty"), []);
-            _place.Disable(place.Post ? "ui.recruit.empty_post" : "ui.recruit.empty");
+            ShowBest(sim, EntityId.None, Tr("ui.recruit.empty_post"), []);
+            _place.Disable("ui.recruit.empty_post");
             _next.Visible = false;
             return;
         }
@@ -296,13 +297,8 @@ public partial class AssignmentsPanel
             (BuildingText.Format(this, "ui.picker.tiles", best.Distance), StatusKind.Info),
             (BuildingText.Format(this, "ui.assign.chip.fight", world.Residents.TryGet(best.Resident, out Resident r) ? ResidentFaces.FightOf(r) : 0), StatusKind.Info),
         };
-        if (!place.Post || !best.IsSoldier)
-        {
-            chips.Add((Tr("ui.assign.chip.forever"), StatusKind.Bad));
-        }
-
         ShowBest(sim, best.Resident, trade, chips);
-        SetText(_place, BuildingText.Format(this, place.Post ? "ui.assign.station" : "ui.assign.hire", ResidentFaces.NameOf(sim, best.Resident)));
+        SetText(_place, BuildingText.Format(this, "ui.assign.station", ResidentFaces.NameOf(sim, best.Resident)));
         BuildResult check = _role.Length > 0 ? JobBoard.RecruitCheck(sim, place.Building, best.Resident, _role) : BuildResult.NotRecruitable;
         if (check == BuildResult.Ok)
         {
@@ -393,8 +389,8 @@ public partial class AssignmentsPanel
         return (distance >= 0 ? trade + " · " + BuildingText.Format(this, "ui.picker.tiles", distance) : trade, false);
     }
 
-    // The foot: how many masters the caravan brings, how many places the barracks have.
-    private void UpdateFoot(Simulation sim, GameWorld world)
+    // The foot: how many masters the caravan brings.
+    private void UpdateFoot(Simulation sim)
     {
         CaravanView? view = TradeView.Build(sim);
         int masters = view?.Specialists.Count ?? 0;
@@ -406,17 +402,6 @@ public partial class AssignmentsPanel
         else
         {
             _caravanButton.Enable();
-        }
-
-        int places = _places.Where(p => p.Garrison && !p.Post && JobBoard.IsRecruitBarracks(sim, p.Building)).Sum(p => Math.Max(0, p.Slots - p.Crew.Count));
-        SetText(_barracksButton, BuildingText.Format(this, "ui.assign.barracks", places));
-        if (places == 0)
-        {
-            _barracksButton.Disable("ui.assign.barracks.none");
-        }
-        else
-        {
-            _barracksButton.Enable();
         }
     }
 
@@ -473,22 +458,6 @@ public partial class AssignmentsPanel
     {
         _caravanMode = !_caravanMode;
         Refresh();
-    }
-
-    // «Найм в казарму»: the first barracks with a free place is chosen.
-    private void ChooseBarracks()
-    {
-        if (Host is not { IsRunning: true } host)
-        {
-            return;
-        }
-
-        Workplace? barracks = _places.FirstOrDefault(p => p.Garrison && !p.Post && JobBoard.IsRecruitBarracks(host.Simulation, p.Building) && p.Crew.Count < p.Slots);
-        if (barracks is not null)
-        {
-            _caravanMode = false;
-            Focus(barracks.Building);
-        }
     }
 
     // A click on a column (or its free place): with a face in hand it goes there, else the place is chosen.
@@ -548,8 +517,8 @@ public partial class AssignmentsPanel
         }
     }
 
-    // Puts `resident` at `building`: a garrison recruits (always after a question), a workplace takes it at once when it is free
-    // and keeps its trade, else after a question that names what is lost.
+    // Puts `resident` at `building`: a post takes a soldier of a barracks (always after a question), a workplace takes it at once
+    // when it is free and keeps its trade, else after a question that names what is lost.
     private void Move(EntityId resident, EntityId building, Control anchor)
     {
         if (Host is not { IsRunning: true } host || host.Simulation.World is not { } world || resident == EntityId.None)
@@ -575,7 +544,7 @@ public partial class AssignmentsPanel
         string name = ResidentFaces.NameOf(sim, resident);
         if (place.Garrison)
         {
-            Recruit(sim, world, place, resident, name, anchor);
+            Station(sim, world, place, resident, name, anchor);
             return;
         }
 
@@ -624,9 +593,17 @@ public partial class AssignmentsPanel
         });
     }
 
-    // A recruit into a garrison: never without a question (a soldier is never disbanded; at a post a soldier of a barracks just goes).
-    private void Recruit(Simulation sim, GameWorld world, Workplace place, EntityId resident, string name, Control anchor)
+    // A soldier of a barracks stationed at a post, after a question (its place in the barracks stays). An ordinary resident is never
+    // hired here: soldiers are hired only on the barracks' card.
+    private void Station(Simulation sim, GameWorld world, Workplace place, EntityId resident, string name, Control anchor)
     {
+        if (!world.Residents.TryGet(resident, out Resident r) || !ResidentFaces.IsSoldier(sim, r))
+        {
+            SetHint(BuildingText.Format(this, "ui.assign.post_soldiers_only", name), true);
+            Refresh();
+            return;
+        }
+
         string role = _role.Length > 0 ? _role : JobBoard.RolesOf(sim, place.Building).FirstOrDefault()?.Profession ?? string.Empty;
         BuildResult check = role.Length > 0 ? JobBoard.RecruitCheck(sim, place.Building, resident, role) : BuildResult.NotRecruitable;
         if (check != BuildResult.Ok)
@@ -636,48 +613,13 @@ public partial class AssignmentsPanel
             return;
         }
 
-        bool soldier = world.Residents.TryGet(resident, out Resident r) && ResidentFaces.IsSoldier(sim, r);
-        Action send = () => Host?.Send(new RecruitSoldierCommand(place.Building, resident, role));
-        if (place.Post && soldier)
-        {
-            _ask.Ask(anchor, BuildingText.Format(this, "ui.recruit.confirm_post", name, Tr("ui.recruit.role_name." + role)), [], "ui.assign.station_ok", false, send);
-            return;
-        }
-
-        string weapon = sim.Content.Combat.SoldierRules.WeaponFor(role) ?? string.Empty;
-        var chips = new List<string> { Tr("ui.assign.chip.forever") };
-        if (weapon.Length > 0)
-        {
-            chips.Add(BuildingText.Format(this, "ui.assign.chip.weapon", BuildingText.ItemName(this, sim.Content, weapon)));
-        }
-
-        string key = place.Post ? "ui.recruit.confirm_post_hire" : "ui.recruit.confirm";
-        _ask.Ask(anchor, BuildingText.Format(this, key, name, Tr("ui.recruit.role_name." + role)), chips, "ui.recruit.ok", true, send);
+        _ask.Ask(anchor, BuildingText.Format(this, "ui.recruit.confirm_post", name, Tr("ui.recruit.role_name." + role)), [], "ui.assign.station_ok", false,
+            () => Host?.Send(new RecruitSoldierCommand(place.Building, resident, role)));
     }
 
     private void SetHint(string text, bool bad)
     {
         SetText(_hint, text);
         _hint.ThemeTypeVariation = bad ? UiTheme.BadText : UiTheme.Muted;
-    }
-
-    // The weapons of `item` in the player's storages (the role buttons name them).
-    private static int WeaponCount(Simulation sim, GameWorld world, string item)
-    {
-        if (!sim.Content.TryGetId(item, out DefId id))
-        {
-            return 0;
-        }
-
-        int count = 0;
-        foreach (EntityId storage in world.Buildings.Entities)
-        {
-            if (Core.Economy.Storages.IsAvailableStorage(sim, storage) && world.Buildings.Get(storage).Settlement == Building.PlayerSettlement)
-            {
-                count += Core.Economy.Storages.AvailableFrom(sim, storage, id);
-            }
-        }
-
-        return count;
     }
 }

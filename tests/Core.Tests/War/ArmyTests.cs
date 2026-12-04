@@ -105,7 +105,7 @@ public sealed class ArmyTests
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
         EntityId[] crew = [.. WorkCrews.Of(world, barracks)];
 
-        // "-", a lower target and another profession are refused, in peace and in the alarm.
+        // "-" is refused, in peace and in the alarm.
         foreach (bool alarm in new[] { false, true })
         {
             if (alarm)
@@ -115,7 +115,6 @@ public sealed class ArmyTests
             }
 
             Assert.Equal(BuildResult.NoDisband, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
-            Assert.Equal(BuildResult.NoDisband, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(barracks, 1, false)).Result);
             sim.Step();
             Assert.Equal(crew, WorkCrews.Of(world, barracks));
             Assert.All(crew, s => Assert.Equal(Id(sim, "guard"), world.Residents.Get(s).Profession));
@@ -124,8 +123,9 @@ public sealed class ArmyTests
         sim.Enqueue(new SetAlarmCommand(false));
         sim.Step();
 
-        // A higher target is fine; the soldiers only ever train (no other job in a long run, the owner's "they work").
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(barracks, 4, false)).Result);
+        // More soldiers are fine; the soldiers only ever train (no other job in a long run, the owner's "they work").
+        Arm(sim, 2);
+        Assert.Equal(2, JobTestWorld.Recruit(sim, barracks, 2));
         for (int i = 0; i < 4000; i++)
         {
             sim.Step();

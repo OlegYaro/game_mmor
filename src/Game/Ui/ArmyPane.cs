@@ -1,5 +1,4 @@
 using System.Globalization;
-using Core.Buildings;
 using Core.Combat;
 using Core.Content;
 using Core.Economy;
@@ -19,11 +18,11 @@ namespace Game.Ui;
 /// <summary>
 /// The army of the hub «Мир и войско» (key V; UI v2 wave 5, mockup 06_world; iteration 2 Б9, Б11, Б12; 03_combat_design §4.1, §4.2, §5):
 /// two parts. <see cref="Squads"/>, the hub's left column: the squads as banners — number, role, «6/8», the squad's health, morale in
-/// words and where it stands — and «Набрать отряд» (J: «Назначения» on the barracks). The pane itself, the hub's tab «Войско»: the
-/// strength by the one formula, the soldiers, their wages a day and who stays home; the campaign — before it «Собрать войско» (the map's
-/// dossier opens on the camp to go for) with the militia to take along and its price, at the banner the live count with «Выступить без
-/// них», out its phase and «К войску»; the siege engines; and the recruit the hub proposes (free soldiers first, then idle residents),
-/// any of them swapped, one confirmation «назад нельзя» for all. Everything is read from Core; the buttons send commands.
+/// words and where it stands. The pane itself, the hub's tab «Войско»: the strength by the one formula, the soldiers, their wages a day
+/// and who stays home; the campaign — before it «Собрать войско» (the map's dossier opens on the camp to go for) with the militia to take
+/// along and its price, at the banner the live count with «Выступить без них», out its phase and «К войску»; the siege engines. Soldiers
+/// are hired only on the barracks' card (step 2 wave 2.4a, CUT-17, CUT-33); the pane says so in one line. Everything is read from Core;
+/// the buttons send commands.
 /// </summary>
 public partial class ArmyPane : HubPane
 {
@@ -32,7 +31,6 @@ public partial class ArmyPane : HubPane
 
     private readonly List<SquadCard> _cards = [];
     private readonly List<string> _squadRows = [];
-    private readonly List<EntityId> _recruits = [];
     private StatusLine _summary = null!;
     private Label _noSquads = null!;
     private VBoxContainer _squadList = null!;
@@ -46,21 +44,12 @@ public partial class ArmyPane : HubPane
     private HBoxContainer _militiaRow = null!;
     private Stepper _militia = null!;
     private Label _militiaPrice = null!;
-    private Segmented _roles = null!;
-    private VBoxContainer _recruitList = null!;
-    private KitButton _hire = null!;
-    private EntityId _barracks = EntityId.None;
-    private IReadOnlyList<string> _professions = [];
-    private string _recruitKey = string.Empty;
 
     /// <summary>The player asked for «Собрать войско»: the dossier opens on the card of the settlement (0: no target known yet).</summary>
     public event Action<int>? MusterRequested;
 
     /// <summary>The player asked to go back to the battle mode of the campaign («К войску»).</summary>
     public event Action? ResumeRequested;
-
-    /// <summary>The player asked for «Набрать отряд» in the squads' column: «Назначения» on the army.</summary>
-    public event Action? RecruitRequested;
 
     /// <summary>True while the battle mode of the assault was sent back to the city (the game root sets it): «К войску» shows.</summary>
     public Func<bool>? BattleDismissed { get; set; }
@@ -80,23 +69,14 @@ public partial class ArmyPane : HubPane
     /// <summary>The squads as shown («1 · Мечи | 4/6 | стоит | дома»), in order.</summary>
     public IReadOnlyList<string> SquadRows => _squadRows;
 
-    /// <summary>The residents the pane proposes for the squad, in order.</summary>
-    public IReadOnlyList<EntityId> Recruits => _recruits;
-
     /// <summary>«Собрать войско».</summary>
     public KitButton MusterButton => _muster;
 
     /// <summary>«Выступить без них».</summary>
     public KitButton MarchButton => _march;
 
-    /// <summary>«Нанять N».</summary>
-    public KitButton HireButton => _hire;
-
     /// <summary>The militia's stepper.</summary>
     public Stepper Militia => _militia;
-
-    /// <summary>The last question asked («назад нельзя»); smoke tests answer it.</summary>
-    public ConfirmationDialog? LastQuestion { get; private set; }
 
     /// <summary>The lines of the engines section as shown (smoke tests).</summary>
     public string EngineLines => _engines.Text;
@@ -106,13 +86,8 @@ public partial class ArmyPane : HubPane
     {
         ThemeTypeVariation = UiTheme.LooseColumn;
         BuildSquads();
-        var columns = new HBoxContainer { Name = "Columns", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn };
-        AddChild(columns);
         var left = new VBoxContainer { Name = "Campaign", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = UiTheme.TightColumn };
-        var right = new VBoxContainer { Name = "Recruit", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = UiTheme.TightColumn };
-        columns.AddChild(left);
-        columns.AddChild(new VSeparator { MouseFilter = MouseFilterEnum.Ignore });
-        columns.AddChild(right);
+        AddChild(left);
 
         _summary = new StatusLine("ArmySummary", wrap: true);
         left.AddChild(_summary);
@@ -160,20 +135,9 @@ public partial class ArmyPane : HubPane
         _engines.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _engines.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         left.AddChild(_engines);
-
-        right.AddChild(new KitHeader("ArmyRecruitHead", "ui.army.recruit"));
-        _roles = new Segmented("ArmyRoles", []);
-        right.AddChild(_roles);
-        _recruitList = new VBoxContainer { Name = "Recruits", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
-        right.AddChild(_recruitList);
-        _hire = new KitButton("ArmyHire", ButtonKind.Primary, "ui.army.hire");
-        _hire.Pressed += PressHire;
-        right.AddChild(_hire);
-        right.AddChild(_hire.ReasonLine);
-        Opened += () => _recruitKey = string.Empty;
     }
 
-    // The hub's left column: «Отряды · N», a banner per squad, «Набрать отряд».
+    // The hub's left column: «Отряды · N», a banner per squad, where soldiers are hired.
     private void BuildSquads()
     {
         Squads = new VBoxContainer { Name = "Squads", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
@@ -186,10 +150,10 @@ public partial class ArmyPane : HubPane
         _noSquads.Name = "NoSquads";
         _noSquads.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         Squads.AddChild(_noSquads);
-        var recruit = new KitButton("ArmyRecruitMore", ButtonKind.Secondary, "ui.army.recruit_more") { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        recruit.SetKey("J");
-        recruit.Pressed += () => RecruitRequested?.Invoke();
-        Squads.AddChild(recruit);
+        Label hire = UiTheme.Label("ui.army.hire_hint", UiTheme.Muted);
+        hire.Name = "HireHint";
+        hire.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        Squads.AddChild(hire);
     }
 
     /// <inheritdoc/>
@@ -214,7 +178,6 @@ public partial class ArmyPane : HubPane
 
         UpdateEngines(sim);
         UpdateCampaign(sim, world, going);
-        UpdateRecruit(sim, world);
     }
 
     /// <summary>Refreshes the squads' column alone (the hub calls it while another tab is shown).</summary>
@@ -375,133 +338,6 @@ public partial class ArmyPane : HubPane
         _campaign.Text = text;
     }
 
-    // «Набрать отряд»: the first barracks of the player with free places, its roles, the residents proposed for the chosen one.
-    private void UpdateRecruit(CoreSimulation sim, GameWorld world)
-    {
-        EntityId barracks = SquadRecruit.RecruitBarracks(sim);
-        IReadOnlyList<string> professions = barracks != EntityId.None && Construction.LevelOf(sim.Content, world.Buildings.Get(barracks)).Garrison is { } garrison
-            ? garrison.Professions : [];
-        if (barracks != _barracks || !professions.SequenceEqual(_professions))
-        {
-            _barracks = barracks;
-            _professions = professions;
-            RebuildRoles();
-            _recruitKey = string.Empty;
-        }
-
-        string profession = _professions.Count > 0 ? _professions[Math.Max(0, _roles.Selected)] : string.Empty;
-        int free = SquadRecruit.FreePlaces(sim, _barracks);
-        string key = string.Create(CultureInfo.InvariantCulture, $"{_barracks}|{profession}|{free}|{sim.Tick / 30}");
-        if (key != _recruitKey)
-        {
-            _recruitKey = key;
-            Propose(sim, world, profession, free);
-        }
-
-        if (_barracks == EntityId.None)
-        {
-            _hire.Text = Tr("ui.army.hire_none");
-            _hire.Disable(Tr("ui.army.no_barracks"));
-        }
-        else if (_recruits.Count == 0)
-        {
-            _hire.Text = Tr("ui.army.hire_none");
-            _hire.Disable(Tr("ui.army.no_recruits"));
-        }
-        else
-        {
-            _hire.Text = string.Format(CultureInfo.InvariantCulture, Tr("ui.army.hire"), _recruits.Count);
-            _hire.Enable();
-        }
-    }
-
-    // The residents proposed for `profession`: kept as the player swapped them while they may still be recruited, filled from Core's list.
-    private void Propose(CoreSimulation sim, GameWorld world, string profession, int free)
-    {
-        List<EntityId> kept = [.. _recruits.Where(r => SquadRecruit.Alternatives(sim, _barracks, profession, []).Contains(r)).Take(free)];
-        if (kept.Count < free)
-        {
-            foreach (EntityId suggested in SquadRecruit.Suggest(sim, _barracks, profession, free + kept.Count))
-            {
-                if (kept.Count >= free)
-                {
-                    break;
-                }
-
-                if (!kept.Contains(suggested))
-                {
-                    kept.Add(suggested);
-                }
-            }
-        }
-
-        _recruits.Clear();
-        _recruits.AddRange(kept);
-        foreach (Node child in _recruitList.GetChildren())
-        {
-            _recruitList.RemoveChild(child);
-            child.QueueFree();
-        }
-
-        for (int i = 0; i < _recruits.Count; i++)
-        {
-            int slot = i;
-            var row = new HBoxContainer { Name = "Recruit" + i.ToString(CultureInfo.InvariantCulture), MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
-            Label name = UiTheme.Label(NameOf(sim, world, _recruits[i]) + " — " + ProfessionOf(sim, world, _recruits[i]));
-            name.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
-            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            row.AddChild(name);
-            var swap = new KitButton("RecruitSwap" + i.ToString(CultureInfo.InvariantCulture), ButtonKind.Ghost, "ui.army.swap") { TooltipText = "ui.army.swap_tip" };
-            swap.Pressed += () => Swap(slot);
-            row.AddChild(swap);
-            _recruitList.AddChild(row);
-        }
-    }
-
-    /// <summary>«Заменить»: the resident at <paramref name="slot"/> gives way to the next candidate not proposed yet (nothing without one).</summary>
-    public void Swap(int slot)
-    {
-        if (Host is not { IsRunning: true } host || host.Simulation.World is not { } world || slot < 0 || slot >= _recruits.Count || _professions.Count == 0)
-        {
-            return;
-        }
-
-        string profession = _professions[Math.Max(0, _roles.Selected)];
-        IReadOnlyList<EntityId> others = SquadRecruit.Alternatives(host.Simulation, _barracks, profession, _recruits);
-        if (others.Count == 0)
-        {
-            host.ShowToast("ui.army.no_other");
-            return;
-        }
-
-        _recruits[slot] = others[0];
-        Propose(host.Simulation, world, profession, _recruits.Count);
-    }
-
-    /// <summary>«Нанять N»: asks once («назад нельзя»), then one <see cref="RecruitSoldierCommand"/> per proposed resident.</summary>
-    public void PressHire()
-    {
-        if (Host is not { IsRunning: true } host || _recruits.Count == 0 || _professions.Count == 0)
-        {
-            return;
-        }
-
-        string profession = _professions[Math.Max(0, _roles.Selected)];
-        EntityId barracks = _barracks;
-        List<EntityId> recruits = [.. _recruits];
-        string question = string.Format(CultureInfo.InvariantCulture, Tr("ui.army.hire_question"), recruits.Count, Tr("profession." + profession + ".name"));
-        LastQuestion = UiKit.AskText(this, question, () =>
-        {
-            foreach (EntityId resident in recruits)
-            {
-                host.Send(new RecruitSoldierCommand(barracks, resident, profession));
-            }
-
-            _recruits.Clear();
-            _recruitKey = string.Empty;
-        });
-    }
-
     /// <summary>«Собрать войско»: the dossier opens on the card of the camp to go for (the campaign musters from its «Выступить»).</summary>
     public void PressMuster()
     {
@@ -531,23 +367,8 @@ public partial class ArmyPane : HubPane
         }
     }
 
-    private void RebuildRoles()
-    {
-        Node parent = _roles.GetParent();
-        int index = _roles.GetIndex();
-        parent.RemoveChild(_roles);
-        _roles.QueueFree();
-        _roles = new Segmented("ArmyRoles", [.. _professions.Select(p => "profession." + p + ".name")]) { Visible = _professions.Count > 1 };
-        _roles.Chosen += _ => _recruitKey = string.Empty;
-        parent.AddChild(_roles);
-        parent.MoveChild(_roles, index);
-    }
-
     private string TargetName(CoreSimulation sim, GameWorld world, int settlement) =>
         StrategicSettlements.TryGet(world, settlement, out SettlementRecord s) ? Tr("faction." + FactionIds.NameOf(sim.Content, s.Faction) + ".name") : "?";
-
-    private string ProfessionOf(CoreSimulation sim, GameWorld world, EntityId resident) =>
-        world.Residents.TryGet(resident, out Resident r) ? Tr("profession." + sim.Content.Get(r.Profession).Id + ".name") : string.Empty;
 
     // A resident's name from the list residents draw it from; a fighter that is no resident by its unit.
     private string NameOf(CoreSimulation sim, GameWorld world, EntityId entity)
