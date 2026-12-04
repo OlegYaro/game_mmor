@@ -372,7 +372,7 @@ public sealed record SubjugationDto(long SinceTick, int TributePaid);
 /// <param name="SoldiersLost">Soldiers of the player it killed on the map (since v23).</param>
 /// <param name="ResidentsLost">Residents of the player it killed on the map, soldiers included (since v23).</param>
 /// <param name="GoldTaken">Gold its raiders took from the treasury (since v23).</param>
-/// <param name="StacksTaken">Stacks its raiders carried off the map (since v23).</param>
+/// <param name="StacksTaken">Loads its raiders carried off the map, one per thief that carried goods off (since v23).</param>
 /// <param name="Fallen">Its fighters killed on the map, by unit in unit id order (since v23).</param>
 /// <param name="Phase">The campaign's phase: <c>none</c>, <c>muster</c>, <c>march</c>, <c>camp</c>, <c>assault</c> or <c>withdraw</c> (since v23, frame K-2).</param>
 /// <param name="PhaseTick">Tick the phase began; -1 without a campaign (since v23).</param>
@@ -551,21 +551,12 @@ public sealed record PoisDto(IReadOnlyList<int> Opened);
 /// <param name="LastLeaveDay">Day the last hungry resident left in the current shortage; -1 when none did.</param>
 /// <param name="Treasury">The settlement's gold outside the storages (format v22, wave 1b); 0 without a world.</param>
 /// <param name="StockLimits">The holds of the stock limits "hold N" in data order (the one production knob, v101); empty without a world.</param>
-/// <param name="Yard">Goods waiting in the storages' yards by storage then item (format v22); empty without a world.</param>
-public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay, int Treasury, IReadOnlyList<StockLimitDto> StockLimits,
-    IReadOnlyList<YardEntryDto> Yard);
+public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay, int Treasury, IReadOnlyList<StockLimitDto> StockLimits);
 
 /// <summary>A stock limit "hold N" (format v22).</summary>
 /// <param name="Limit">Stock limit id.</param>
 /// <param name="Hold">The hold: -1 no limit, 0 make none; a food limit counts days.</param>
 public sealed record StockLimitDto(string Limit, int Hold);
-
-/// <summary>Goods waiting in a storage's yard (format v22).</summary>
-/// <param name="Index">Storage slot index.</param>
-/// <param name="Generation">Storage generation.</param>
-/// <param name="Item">Item id.</param>
-/// <param name="Count">How many.</param>
-public sealed record YardEntryDto(int Index, int Generation, string Item, int Count);
 
 /// <summary>The job board's reservations and bans (FR-NPC-07, ADR 0009), both in key order.</summary>
 /// <param name="Reservations">Reservations by (layer, target index, target generation, holder index, holder generation).</param>
@@ -673,7 +664,6 @@ public sealed record EntitiesDto(IReadOnlyList<int> Generations, IReadOnlyList<b
 /// <param name="Building">Building components in ascending entity index order (empty without a world).</param>
 /// <param name="Resident">Resident components in ascending entity index order (empty without a world).</param>
 /// <param name="Job">Resident job components in ascending entity index order (empty without a world).</param>
-/// <param name="StorageFilter">Storage filter components in ascending entity index order (empty without a world).</param>
 /// <param name="Workshop">Workshop components in ascending entity index order (empty without a world).</param>
 /// <param name="WorkCrew">Work crew components in ascending entity index order (empty without a world).</param>
 /// <param name="Combatant">Combatant components in ascending entity index order (since v10; empty without a world).</param>
@@ -691,7 +681,6 @@ public sealed record ComponentsDto(
     IReadOnlyList<BuildingEntryDto> Building,
     IReadOnlyList<ResidentEntryDto> Resident,
     IReadOnlyList<JobEntryDto> Job,
-    IReadOnlyList<StorageFilterEntryDto> StorageFilter,
     IReadOnlyList<WorkshopEntryDto> Workshop,
     IReadOnlyList<WorkCrewEntryDto> WorkCrew,
     IReadOnlyList<CombatantEntryDto> Combatant,
@@ -929,12 +918,6 @@ public sealed record JobEntryDto(
     int IdleLooks,
     int FelledTrees,
     int ReplantTile);
-
-/// <summary>The item categories a storage takes in (FR-ECO-01); a storage without an entry takes every category.</summary>
-/// <param name="Index">Owner slot index.</param>
-/// <param name="Generation">Owner generation.</param>
-/// <param name="Categories">Allowed category names in category order (resource, food, material, currency); may be empty.</param>
-public sealed record StorageFilterEntryDto(int Index, int Generation, IReadOnlyList<string> Categories);
 
 /// <summary>A workshop (FR-ECO-02): its recipe and the inputs waiting in its buffer (v101: no order of its own).</summary>
 /// <param name="Index">Owner slot index.</param>

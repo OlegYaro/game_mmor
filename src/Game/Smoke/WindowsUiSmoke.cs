@@ -435,7 +435,7 @@ public static class WindowsUiSmoke
             return "windows ui: a resident row (face, name, trade, state, home) or the summary is empty";
         }
 
-        string? refusal = CheckRefusal(host, root, residents, first, store);
+        string? refusal = CheckRefusal(host, residents, first, store);
         if (refusal is not null)
         {
             return refusal;
@@ -512,54 +512,47 @@ public static class WindowsUiSmoke
         return factions.IsOpen ? "windows ui: O did not close the embassies" : null;
     }
 
-    // A resident holding a load that no storage takes shows why, and the warning becomes a toast.
-    private static string? CheckRefusal(SimulationHost host, GameRoot root, ResidentsWindow residents, EntityId first, EntityId store)
+    // Step 2 wave 2.3г: a resident holding a load while the storages hold all they store (their capacity in units) shows why;
+    // the room it gets back makes it a plain resident again.
+    private static string? CheckRefusal(SimulationHost host, ResidentsWindow residents, EntityId first, EntityId store)
     {
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
-        var messages = root.GetNode<ResidentMessages>("Ui/Root/ResidentMessages");
-        messages.Poll(ResidentMessages.GapSeconds);
-        var toasts = new List<string>();
-        host.Toast += toasts.Add;
-        host.Send(new SetStorageFilterCommand(store, 0));
+        if (!sim.Content.TryGetId("wood", out DefId wood) || !sim.Content.TryGetId("stone", out DefId stone))
+        {
+            return "windows ui: no wood or stone item";
+        }
 
         sim.Step(2);
-        if (!sim.Content.TryGetId("wood", out DefId wood))
+        int room = Storages.CapacityOf(sim.Content, world.Buildings.Get(store)) - Storages.TotalStored(world, store);
+        ref Core.Heroes.Inventory stock = ref world.Inventories.Get(store);
+        stock = stock.AddPile(stone, Math.Max(0, room));
+        if (StorageFill.Capture(sim).Storages.Any(s => s.Used < s.Capacity))
         {
-            return "windows ui: no wood item";
+            return "windows ui: the smoke expects one storage, filled to its capacity";
         }
 
         world.Jobs.Set(first, ResidentJob.Idle(long.MaxValue) with { CarryItem = wood, CarryCount = 3 });
         residents.Refresh();
         string woodName = residents.Tr(sim.Content.Get<ItemDef>(wood).EffectiveNameKey);
         string text = residents.RowOf(first)?.StateText ?? string.Empty;
-        string expected = string.Format(System.Globalization.CultureInfo.InvariantCulture, residents.Tr("ui.residents.state.load_filtered"), woodName);
-        if (JobBoard.LoadRefusal(sim, first) != StorageRefusal.Filtered || text != expected)
+        string expected = string.Format(System.Globalization.CultureInfo.InvariantCulture, residents.Tr("ui.residents.state.load_full"), woodName);
+        if (JobBoard.IdleReasonOf(sim, first).Cause != IdleCause.StoragesFull || text != expected)
         {
-            return $"windows ui: a resident with an unplaceable load shows '{text}' (expected '{expected}')";
+            return $"windows ui: a resident with a load the full storages have no room for shows '{text}' (expected '{expected}')";
         }
 
-        // The idle resident looks for a place again and Core warns (at most once a game day per item).
-        world.Jobs.Set(first, ResidentJob.Idle(0) with { CarryItem = wood, CarryCount = 3 });
-        sim.Step(40);
-        for (int i = 0; i < ResidentMessages.QueueLimit; i++)
-        {
-            messages.Poll(ResidentMessages.GapSeconds); // other toasts (a trade change, wave 1b) may stand before it in the queue
-        }
-
-        host.Toast -= toasts.Add;
-        string toast = string.Format(System.Globalization.CultureInfo.InvariantCulture, messages.Tr(ResidentMessages.ItemRefusedKey), woodName);
-        if (!toasts.Contains(toast))
-        {
-            return $"windows ui: the item-refused toast '{toast}' was not shown";
-        }
-
-        host.Send(new SetStorageFilterCommand(store, ItemCategories.AllMask));
-
+        stock = ref world.Inventories.Get(store);
+        stock = stock.Remove(stone, Math.Max(0, room), out _);
         world.Jobs.Set(first, ResidentJob.Idle(0));
         sim.Step(2);
         residents.Refresh();
-        GD.Print("Smoke residents window: undeliverable load status and toast OK");
+        if (JobBoard.IdleReasonOf(sim, first).Cause is IdleCause.StoragesFull)
+        {
+            return "windows ui: the resident still says the storages are full after they got room again";
+        }
+
+        GD.Print("Smoke residents window: the load without room says why OK");
         return null;
     }
 
@@ -578,45 +571,25 @@ public static class WindowsUiSmoke
             return $"windows ui: the storage list is wrong ({storage.ShownStorages} rows, selected {storage.Selected})";
         }
 
+        // Step 2 wave 2.3г: the chosen storage shows its fill in units, as Core counts it, and the foot the storages' total.
         storage.Select(store);
-        int foodBit = ItemCategories.BitOf(ItemCategories.Food);
-        Button food = storage.CategoryButtons[ItemCategories.All.ToList().IndexOf(ItemCategories.Food)];
-        if (!food.ButtonPressed || Storages.FilterOf(sim.World!, store) != ItemCategories.AllMask)
-        {
-            return "windows ui: a new storage must accept every category";
-        }
-
-        string foodName = storage.Tr("ui.storage.category." + ItemCategories.Food).ToLowerInvariant();
-        if (storage.AcceptsText != StorageWindow.FormatAccepts(storage, ItemCategories.AllMask) || !storage.AcceptsText.Contains(foodName, StringComparison.Ordinal))
-        {
-            return $"windows ui: the accepts line '{storage.AcceptsText}' does not list every category";
-        }
-
-        food.EmitSignal(BaseButton.SignalName.Pressed);
-        sim.Step(2);
+        storage.ShowTab(StorageWindow.StoragesTab);
         storage.Refresh();
-        if ((Storages.FilterOf(sim.World!, store) & foodBit) != 0 || food.ButtonPressed)
+        GameWorld world = sim.World!;
+        int stored = Storages.TotalStored(world, store);
+        int capacity = Storages.CapacityOf(sim.Content, world.Buildings.Get(store));
+        string fillText = string.Format(System.Globalization.CultureInfo.InvariantCulture, storage.Tr("ui.inspector.storage_fill"), stored, capacity);
+        if (capacity <= 0 || storage.DetailText != fillText || storage.DetailStateText.Length == 0)
         {
-            return "windows ui: the food switch did not remove food from the filter";
+            return $"windows ui: the chosen storage shows '{storage.DetailText}' / '{storage.DetailStateText}', Core says {stored} of {capacity}";
         }
 
-        if (storage.AcceptsText != StorageWindow.FormatAccepts(storage, ItemCategories.AllMask & ~foodBit) || storage.AcceptsText.Contains(foodName, StringComparison.Ordinal))
+        StorageFill fill = StorageFill.Capture(sim);
+        string total = string.Format(System.Globalization.CultureInfo.InvariantCulture, storage.Tr("ui.storage.cells"), fill.Used, fill.Capacity, fill.Storages.Count);
+        storage.ShowTab(StorageWindow.StockTab);
+        if (storage.CellsText != total)
         {
-            return $"windows ui: the accepts line '{storage.AcceptsText}' still lists food after it was switched off";
-        }
-
-        string nothing = StorageWindow.FormatAccepts(storage, 0);
-        if (nothing == storage.AcceptsText || nothing.Contains(foodName, StringComparison.Ordinal))
-        {
-            return $"windows ui: an empty filter must read as accepting nothing, got '{nothing}'";
-        }
-
-        food.EmitSignal(BaseButton.SignalName.Pressed);
-        sim.Step(2);
-        storage.Refresh();
-        if (Storages.FilterOf(sim.World!, store) != ItemCategories.AllMask || storage.AcceptsText != StorageWindow.FormatAccepts(storage, ItemCategories.AllMask))
-        {
-            return "windows ui: the second press did not restore the filter and the accepts line";
+            return $"windows ui: the storage foot shows '{storage.CellsText}', Core says '{total}'";
         }
 
         if (CheckStockLimits(sim, storage) is { } gatherError)
@@ -629,7 +602,7 @@ public static class WindowsUiSmoke
         sim.Step(2);
         int after = BackpackCount(sim, "wood");
         storage.Close();
-        GD.Print($"Smoke storage window: {storage.ShownStorages} storages, filter toggled, backpack wood {before} -> {after} OK");
+        GD.Print($"Smoke storage window: {storage.ShownStorages} storages, fill in units, backpack wood {before} -> {after} OK");
         return after < before ? null : "windows ui: the deposit button did not empty the backpack";
     }
 

@@ -9,7 +9,7 @@ namespace Core.Battle;
 /// The only way battle code touches the city's economy and residents (iteration 2, Б21, contract of step 3a-0, 03_combat_design
 /// §17.4 and §17.9, ADR 0038). The battle modules (<c>Core.Battle</c>, <c>Core.Combat</c>, <c>Core.Siege</c> and the raid tactics)
 /// call this port instead of the storages, the jobs and the residents' records (checked by <c>BattleBoundaryTests</c>). Every call
-/// changes the world at once (a stolen stack leaves the storage at the moment of the theft) and writes a line in the theatre's
+/// changes the world at once (a stolen load leaves the storage at the moment of the theft) and writes a line in the theatre's
 /// ledger, from which the <see cref="BattleResult"/> is built. The implementation lives in <c>Core/Economy</c> and
 /// <c>Core/Residents</c> (step 3a-6); a battle arena of the tests implements it with an empty storage. Deterministic: no call
 /// draws on a random stream that the city's own systems use, and results come in entity order.
@@ -17,17 +17,18 @@ namespace Core.Battle;
 public interface IBattleCity
 {
     /// <summary>
-    /// <paramref name="raider"/> takes the most valuable stack (ADR 0022, <c>raids.json goods</c>) out of <paramref name="storage"/>.
+    /// <paramref name="raider"/> takes the most valuable load (ADR 0022, <c>raids.json goods</c>; step 2 wave 2.3г: at most
+    /// <c>raids.json lootPerFighter</c> items of the good whose load is worth the most) out of <paramref name="storage"/>.
     /// </summary>
-    /// <param name="raider">The raider that takes it (it carries the stack).</param>
+    /// <param name="raider">The raider that takes it (it carries the load).</param>
     /// <param name="storage">The storage it stands at.</param>
-    /// <param name="taken">The stack taken, or <c>default</c> when nothing was.</param>
-    /// <returns>True when a stack was taken.</returns>
+    /// <param name="taken">The load taken, or <c>default</c> when nothing was.</param>
+    /// <returns>True when a load was taken.</returns>
     bool TryTakeLoot(EntityId raider, EntityId storage, out ItemSlot taken);
 
     /// <summary>
-    /// A killed thief's stack goes back into the city (step 3a-6: gold into the treasury, goods into the main storages, the rest into a
-    /// yard; only what finds no place at all is lost, as the raid's tactics did it before the port).
+    /// A killed thief's load goes back into the city (step 3a-6: gold into the treasury, goods into the main storages as far as they
+    /// have room; what finds no room is lost).
     /// </summary>
     /// <param name="storage">The storage nearest to where the thief fell, or <see cref="EntityId.None"/> (the ledger names it).</param>
     /// <param name="stack">The stack the thief carried.</param>

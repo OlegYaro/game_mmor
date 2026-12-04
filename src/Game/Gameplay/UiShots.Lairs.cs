@@ -94,12 +94,12 @@ public partial class UiShots
             }
 
             // The forge of the town at its second level without a smith: the status line says the weapons stay basic.
-            // The dev shortcut puts buildings down without their stock: the storage gets its empty slots here.
+            // The dev shortcut puts buildings down without their stock: the storage gets its empty stock here (step 2 wave 2.3г: piles
+            // bounded by its capacity in units).
             EntityId storage = town.First(p => p.Key.Id == "storage").Value;
             if (!world.Inventories.Has(storage))
             {
-                Building store = world.Buildings.Get(storage);
-                world.Inventories.Add(storage, Core.Heroes.Inventory.Create(Construction.DefOf(sim.Content, store).Levels[store.Level - 1].Storage, 0));
+                world.Inventories.Add(storage, Core.Heroes.Inventory.Create(0, 0));
             }
 
             EntityId forge = town.First(p => p.Key.Id == "forge").Value;

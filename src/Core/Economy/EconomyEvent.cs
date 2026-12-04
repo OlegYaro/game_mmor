@@ -23,21 +23,13 @@ public enum EconomyEventKind : byte
 
     /// <summary>
     /// The hero handed the backpack in at a storage: <see cref="EconomyEvent.Amount"/> items went in,
-    /// <see cref="EconomyEvent.Lost"/> stayed in the backpack (no room, or the filter refuses them).
+    /// <see cref="EconomyEvent.Lost"/> stayed in the backpack (no room in the storage).
     /// </summary>
     HeroDeposit = 3,
 
-    /// <summary>
-    /// A resident or the hero holds <see cref="EconomyEvent.Amount"/> of <see cref="EconomyEvent.Item"/> and the filter of
-    /// every available storage refuses the item (<see cref="StorageRefusal.Filtered"/>). At most once per game day per item.
-    /// </summary>
-    ItemRefused = 4,
-
-    /// <summary>
-    /// A resident or the hero holds <see cref="EconomyEvent.Amount"/> of <see cref="EconomyEvent.Item"/>, storages allow it,
-    /// but all of them are full (<see cref="StorageRefusal.Full"/>). At most once per game day per item.
-    /// </summary>
-    StoragesFull = 5,
+    // 4 was ItemRefused (every storage's filter refused an item) and 5 StoragesFull (a daily "nowhere to put" warning), cut in
+    // step 2 wave 2.3г with the filters and the yards: a resident whose load finds no room says so through its idle reason
+    // (Jobs.IdleCause.StoragesFull); the numbers stay free.
 
     /// <summary>
     /// The hero opened a chest or ruins (K1) and found <see cref="EconomyEvent.Amount"/> of <see cref="EconomyEvent.Item"/>;
@@ -46,9 +38,10 @@ public enum EconomyEventKind : byte
     Found = 6,
 
     /// <summary>
-    /// An outpost's stock is full (27.10.2026): every stack of <see cref="EconomyEvent.Building"/> holds something, its miners
-    /// wait for the stock to be carried away; <see cref="EconomyEvent.Amount"/> is the stacks it holds. Once when it fills
-    /// up, and again only after it has been emptied below one load (<see cref="Content.EconomyBalanceDef.CarryCapacity"/>).
+    /// An outpost's stock is full (27.10.2026): <see cref="EconomyEvent.Building"/> holds as many items as it stores, its miners
+    /// wait for the stock to be carried away; <see cref="EconomyEvent.Amount"/> is the items it holds and
+    /// <see cref="EconomyEvent.Lost"/> its capacity in units (step 2 wave 2.3г). Once when it fills up, and again only after it
+    /// has been emptied below one load (<see cref="Content.EconomyBalanceDef.CarryCapacity"/>).
     /// </summary>
     OutpostFull = 7,
 
@@ -78,7 +71,7 @@ public enum EconomyEventKind : byte
 /// <param name="Sequence">Running number (1, 2, ...) since the simulation object was created.</param>
 /// <param name="Tick">Tick it happened in.</param>
 /// <param name="Kind">What happened.</param>
-/// <param name="Item">The item id of a tax, of an item no storage takes or of found loot; empty otherwise.</param>
+/// <param name="Item">The item id of a tax or of found loot; empty otherwise.</param>
 /// <param name="Amount">See <see cref="EconomyEventKind"/>.</param>
 /// <param name="Lost">See <see cref="EconomyEventKind"/>.</param>
 /// <param name="DaysLeft">See <see cref="EconomyEventKind"/>; 0 where it has no meaning.</param>

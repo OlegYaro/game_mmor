@@ -49,17 +49,10 @@ public partial class UiShots
             EntityId storage = Smoke.BuildingRenderSmoke.TryFreeArea(sim, 4, 4, out int sx, out int sy)
                 ? Smoke.BuildingRenderSmoke.PutFinished(sim, "storage", sx, sy, 0, []) : EntityId.None;
             sim.Step();
-            if (storage != EntityId.None && !world.Inventories.Has(storage))
+            if (storage != EntityId.None && sim.Content.TryGetId("berries", out Core.Content.DefId berries))
             {
                 // Put straight into the world, the storage has no stock yet (Core gives it one when a construction finishes).
-                int stacks = Construction.LevelOf(sim.Content, world.Buildings.Get(storage)).Storage;
-                world.Inventories.Add(storage, new Core.Heroes.Inventory(new Core.Heroes.ItemSlot[stacks], []));
-            }
-
-            if (sim.Content.TryGetId("berries", out Core.Content.DefId berries) && world.Inventories.Has(storage))
-            {
-                ref Core.Heroes.Inventory stock = ref world.Inventories.Get(storage);
-                stock = stock.Add(berries, 400, sim.Content.Get<Core.Content.ItemDef>(berries).StackSize, out int added);
+                int added = Smoke.BuildingRenderSmoke.PutIntoStorage(sim, storage, berries, 400);
                 GD.Print($"UI_SHOTS campaign: storage {storage} at {sx},{sy} holds {added} berries");
             }
             else

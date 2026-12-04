@@ -113,10 +113,8 @@ public sealed class TradeDealTests
         Assert.Equal(TradeRefusals.NameOf(TradeRefusal.NoCaravan), Assert.Single(Run(sim, new TradeSellCommand("wood", 1))).Reason);
         Assert.Equal(TradeRefusals.NameOf(TradeRefusal.NoCaravan), Assert.Single(Run(sim, new HireSpecialistCommand("healer"))).Reason);
 
-        // Every stack of the storage full of stone (the gold stack stays): no room for wood.
-        ref Core.Heroes.Inventory stock = ref sim.World!.Inventories.Get(storage);
-        int free = stock.SpaceFor(Id(sim, "stone"), sim.Content.Get<Core.Content.ItemDef>(Id(sim, "stone")).StackSize);
-        JobTestWorld.Fill(sim, storage, "stone", free);
+        // The storage full of stone (step 2 wave 2.3г: its capacity in units): no room for wood.
+        JobTestWorld.FillUp(sim, storage, "stone");
         ArriveNow(sim);
         Assert.Equal(TradeRefusal.NoRoom, TradeRules.CheckBuy(sim, "wood", 1, out int total));
         Assert.Equal(3, total); // 2.8 rounded up (wave 3)

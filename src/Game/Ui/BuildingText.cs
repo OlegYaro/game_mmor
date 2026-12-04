@@ -106,7 +106,7 @@ public static class BuildingText
     }
 
     /// <summary>
-    /// What the first level of <paramref name="def"/> gives, one line each: places to live, storage stacks, work places and
+    /// What the first level of <paramref name="def"/> gives, one line each: places to live, storage in units, work places and
     /// what the work yields (the recipes for a workshop, the vein for a mine), a fortification, a garrison, the era a center
     /// opens. "-" when it gives none of these.
     /// </summary>

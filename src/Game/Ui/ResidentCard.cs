@@ -229,25 +229,19 @@ public partial class ResidentCard : PanelContainer
     // What it does, or why it stands: the same words as the residents' hub (the load no storage takes, the trade without a place…).
     private (StatusKind Kind, string Text) NowOf(Simulation sim, GameWorld world, Resident r)
     {
-        StorageRefusal load = JobBoard.LoadRefusal(sim, Resident);
-        if (load != StorageRefusal.None)
-        {
-            return (StatusKind.Bad, Tr(ResidentsWindow.Row.IdleRefusalKey(load)));
-        }
-
-        StorageRefusal idle = JobBoard.IdleRefusal(sim, Resident);
-        if (idle != StorageRefusal.None)
-        {
-            return (StatusKind.Bad, Tr(ResidentsWindow.Row.IdleRefusalKey(idle)));
-        }
-
+        // Step 2 wave 2.3г: one reason for a stand, the storages without room among them.
         ResidentJob job = world.Jobs.Get(Resident);
+        IdleReason why = JobBoard.IdleReasonOf(sim, Resident);
+        if (ResidentsWindow.Row.IsNoRoom(why))
+        {
+            return (StatusKind.Bad, ResidentsWindow.Row.NoRoomText(this, sim.Content, why, job));
+        }
+
         if (job.Kind != JobKind.None && r.State is ResidentState.Walking or ResidentState.Working)
         {
             return (StatusKind.Good, Tr("ui.residents.work." + JobKinds.Names[(int)job.Kind]));
         }
 
-        IdleReason why = JobBoard.IdleReasonOf(sim, Resident);
         if (why.Cause != IdleCause.None)
         {
             return (why.Cause is IdleCause.LimitReached or IdleCause.NoHandsWork ? StatusKind.Muted : StatusKind.Bad, Tr(ResidentsWindow.Row.IdleReasonKey(why)));

@@ -122,7 +122,7 @@
               "value": "camp"
             }
           ],
-          "storage": 20
+          "storage": 4000
         },
         {
           "cost": [
@@ -143,7 +143,7 @@
               "value": "village"
             }
           ],
-          "storage": 40
+          "storage": 8000
         },
         {
           "cost": [
@@ -168,7 +168,7 @@
               "value": "town"
             }
           ],
-          "storage": 80
+          "storage": 16000
         }
       ],
       "eraLimits": [ 2, 3, 5, 8 ]
@@ -1426,7 +1426,7 @@
               "value": "village"
             }
           ],
-          "storage": 10,
+          "storage": 500,
           "garrison": {
             "professions": [ "guard", "archer" ],
             "slots": 3

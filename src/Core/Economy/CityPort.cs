@@ -39,27 +39,27 @@ public sealed class CityPort : IBattleCity
     {
         GameWorld world = World;
         taken = default;
-        int stacks = Math.Max(1, _sim.Content.Raids.StacksPerFighter);
+        int load = _sim.Content.Raids.LootPerFighter;
         if (!world.Inventories.Has(raider))
         {
-            world.Inventories.Add(raider, Inventory.Create(stacks, 0));
+            world.Inventories.Add(raider, Inventory.Create(1, 0));
         }
 
-        if (!Storages.IsAvailableStorage(_sim, storage) || !MostValuable(storage, out DefId item, out int count))
+        if (load <= 0 || !Storages.IsAvailableStorage(_sim, storage) || !MostValuable(storage, load, out DefId item, out int count))
         {
             return false;
         }
 
+        // Step 2 wave 2.3г: one load of the good worth the most, at most LootPerFighter items, into the raider's one pack slot.
         ref Inventory pack = ref world.Inventories.Get(raider);
-        int stackSize = _sim.Content.Get<ItemDef>(item).StackSize;
-        int fits = Math.Min(Math.Min(count, stackSize), pack.SpaceFor(item, stackSize));
+        int fits = Math.Min(count, pack.SpaceFor(item, load));
         if (fits <= 0)
         {
             return false;
         }
 
         int took = Storages.Withdraw(_sim, storage, item, fits);
-        pack = pack.Add(item, took, stackSize, out _);
+        pack = pack.Add(item, took, load, out _);
         taken = new ItemSlot(item, took);
         Write(BattleRules.CityTheatre(world), BattleLedgerKind.LootTaken, raider, storage, item, took);
         return took > 0;
@@ -94,7 +94,7 @@ public sealed class CityPort : IBattleCity
 
         if (!world.Inventories.Has(raider))
         {
-            world.Inventories.Add(raider, Inventory.Create(Math.Max(1, _sim.Content.Raids.StacksPerFighter), 0));
+            world.Inventories.Add(raider, Inventory.Create(1, 0));
         }
 
         ref Inventory pack = ref world.Inventories.Get(raider);
@@ -439,9 +439,9 @@ public sealed class CityPort : IBattleCity
         return best;
     }
 
-    // The slot of the storage with something not reserved whose takeable part is worth the most (count × the item's value,
-    // RaidBalanceDef.Goods; ties to the first slot): its item and how many may be taken.
-    private bool MostValuable(EntityId storage, out DefId item, out int count)
+    // The good of the storage, not reserved, whose load (at most `load` items) is worth the most (count × the item's value,
+    // RaidBalanceDef.Goods; ties to the first pile): its item and how many one raider takes.
+    private bool MostValuable(EntityId storage, int load, out DefId item, out int count)
     {
         (item, count) = (default, 0);
         long value = 0;
@@ -452,7 +452,7 @@ public sealed class CityPort : IBattleCity
                 continue;
             }
 
-            int available = Math.Min(slot.Count, Storages.AvailableFrom(_sim, storage, slot.Item));
+            int available = Math.Min(load, Math.Min(slot.Count, Storages.AvailableFrom(_sim, storage, slot.Item)));
             long worth = (long)available * (_sim.Content.Raids.GoodsOf(_sim.Content.Get(slot.Item).Id)?.Value ?? 1);
             if (available > 0 && worth > value)
             {
@@ -463,20 +463,8 @@ public sealed class CityPort : IBattleCity
         return count > 0;
     }
 
-    // Puts `count` of `item` into the main storages, the rest into the first yard that takes it; returns how many were kept.
-    private int Store(DefId item, int count)
-    {
-        int put = Storages.DeliverToStorages(_sim, item, count);
-        int rest = count - put;
-        EntityId yard = rest > 0 ? Yards.FirstYard(_sim, World, item) : EntityId.None;
-        if (yard != EntityId.None)
-        {
-            Yards.Leave(World, yard, item, rest);
-            put = count;
-        }
-
-        return put;
-    }
+    // Puts `count` of `item` into the main storages; returns how many were kept (step 2 wave 2.3г: no yard takes the rest).
+    private int Store(DefId item, int count) => Storages.DeliverToStorages(_sim, item, count);
 
     private void Write(BattleTheatre? theatre, BattleLedgerKind kind, EntityId subject, EntityId other, DefId item, int count)
     {

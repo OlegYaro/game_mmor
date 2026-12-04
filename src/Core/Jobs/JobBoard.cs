@@ -114,75 +114,29 @@ public static class JobBoard
     }
 
     /// <summary>
-    /// Why <paramref name="resident"/> stands idle with a load: <see cref="Storages.RefusalOf"/> of the carried item, or
-    /// <see cref="StorageRefusal.Unreachable"/> when a storage would take it but the resident has banned every such
-    /// storage after a failed walk (<see cref="Storages.FindNearest"/> finds none for it).
-    /// <see cref="StorageRefusal.None"/> while it has a job, carries nothing, is not a resident, or a storage it may walk
-    /// to would take the load (it then only waits for its next look). The residents window and the <c>jobs</c> console
-    /// command show it instead of "waiting for work".
-    /// </summary>
-    public static StorageRefusal LoadRefusal(Simulation sim, Entities.EntityId resident)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || !world.Jobs.TryGet(resident, out ResidentJob job) || job.Kind != JobKind.None || !job.IsCarrying)
-        {
-            return StorageRefusal.None;
-        }
-
-        // An outpost's resident counts the storages on the outpost's land only (27.10.2026): full ones mean it waits for the haulers.
-        StorageScope scope = JobRules.DeliveryScope(sim, world, resident, world.Residents.Get(resident), job.CarryItem);
-        StorageRefusal refusal = Storages.RefusalOf(sim, job.CarryItem, scope);
-        if (refusal != StorageRefusal.None)
-        {
-            return scope.Within is not null && refusal == StorageRefusal.Full ? StorageRefusal.OutpostFull : refusal;
-        }
-
-        Entities.Position at = sim.Positions.Get(resident);
-        return Storages.FindNearest(sim, at.TileX, at.TileY, job.CarryItem, resident, scope, out _) == Entities.EntityId.None
-            ? StorageRefusal.Unreachable
-            : StorageRefusal.None;
-    }
-
-    /// <summary>
-    /// Why <paramref name="resident"/> stands idle with empty hands although its own work exists: no storage takes what
-    /// that work yields (ADR 0009, 23.10.2026). <see cref="StorageRefusal.Full"/>
-    /// when the storages that would take it are full (the residents window: "no room in the storages"),
-    /// <see cref="StorageRefusal.Filtered"/> or <see cref="StorageRefusal.NoStorage"/> when no filter allows it or there is
-    /// no storage, <see cref="StorageRefusal.LimitReached"/> when the stock of what it yields reached the player's limit
-    /// (wave 1b). The own work is the work types it does first (priority 1) and the work of the building it is assigned
-    /// to; a gathering type counts by its item, farm and mine by the items of the active fields and mines, craft by the
-    /// products of the ordered workshops it may run. <see cref="StorageRefusal.None"/> while it has a job, carries
-    /// something (see <see cref="LoadRefusal"/>), arrives or leaves, when its own work yields nothing now (no field, no
-    /// order) or when a storage has room for some item of it (it waits for another reason: no free node or slot).
-    /// </summary>
-    public static StorageRefusal IdleRefusal(Simulation sim, Entities.EntityId resident)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || !world.Residents.TryGet(resident, out Resident who) || who.State is not (ResidentState.Idle or ResidentState.Walking)
-            || !world.Jobs.TryGet(resident, out ResidentJob job) || job.Kind != JobKind.None || job.IsCarrying)
-        {
-            return StorageRefusal.None;
-        }
-
-        return JobRules.OwnWorkRefusal(sim, world, resident, who);
-    }
-
-    /// <summary>
-    /// Why <paramref name="resident"/>, idle with empty hands and no storage refusal (<see cref="IdleRefusal"/>), finds no work of
-    /// its own trade (wave 1a, UI-016: the residents window says it in words): no field, mine or workshop of that work, every one
-    /// full, or no order in the workshops it may run. <see cref="IdleCause.None"/> otherwise (gathering work, it has a job or a
-    /// place, it is no resident). Read-only.
+    /// Why <paramref name="resident"/> stands idle (wave 1a, UI-016: the residents window, the resident's card and the <c>jobs</c>
+    /// console command say it in words instead of "waiting for work"). With a load in hand: no storage it delivers to has room
+    /// (<see cref="IdleCause.StoragesFull"/>; on an outpost's land <see cref="IdleCause.OutpostFull"/>, it waits for the haulers).
+    /// With empty hands: a laborer without hands work, the stock limit of its trade reached, no room for what its work yields
+    /// (step 2 wave 2.3г: the storages hold their capacity in units, so "no room" is the one storage reason left), no field, mine
+    /// or workshop of its work, or every one full. <see cref="IdleCause.None"/> otherwise (gathering work, it has a job or a place,
+    /// it arrives or leaves, it is no resident). Read-only.
     /// </summary>
     public static IdleReason IdleReasonOf(Simulation sim, Entities.EntityId resident)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || !world.Residents.TryGet(resident, out Resident who) || who.State is not (ResidentState.Idle or ResidentState.Walking)
-            || !world.Jobs.TryGet(resident, out ResidentJob job) || job.Kind != JobKind.None || job.IsCarrying)
+        if (sim.World is not { } world || !world.Residents.TryGet(resident, out Resident who) || !world.Jobs.TryGet(resident, out ResidentJob job)
+            || job.Kind != JobKind.None)
         {
             return default;
         }
 
-        return JobRules.IdleReasonOf(sim, world, resident, who);
+        if (job.IsCarrying)
+        {
+            return JobRules.LoadReasonOf(sim, world, resident, who, job);
+        }
+
+        return who.State is ResidentState.Idle or ResidentState.Walking ? JobRules.IdleReasonOf(sim, world, resident, who) : default;
     }
 
     /// <summary>

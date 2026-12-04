@@ -29,8 +29,8 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
 
     /// <summary>
     /// The job kinds that have bits in the packed word: values 1 to this (<see cref="JobKind.Deliver"/> to <see cref="JobKind.Haul"/>,
-    /// whose bits stay 0 but for the work types). The hands work of wave 1b (<see cref="JobKind.Build"/>, <see cref="JobKind.Tidy"/>)
-    /// has no priority and no bits.
+    /// whose bits stay 0 but for the work types). The hands work of wave 1b (<see cref="JobKind.Build"/>) has no
+    /// priority and no bits.
     /// </summary>
     public const int PackedKinds = 10;
 

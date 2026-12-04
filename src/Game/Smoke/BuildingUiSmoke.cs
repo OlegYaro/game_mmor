@@ -258,15 +258,8 @@ public static class BuildingUiSmoke
             return "recruit picker: no sword in the data";
         }
 
-        if (!world.Inventories.Has(storage))
-        {
-            // Put straight into the world, the storage has no stock yet (Core gives it one when a construction finishes).
-            int stacks = Construction.LevelOf(sim.Content, world.Buildings.Get(storage)).Storage;
-            world.Inventories.Add(storage, new Core.Heroes.Inventory(new Core.Heroes.ItemSlot[stacks], []));
-        }
-
-        ref Core.Heroes.Inventory stock = ref world.Inventories.Get(storage);
-        stock = stock.Add(sword, 1, sim.Content.Get<ItemDef>(sword).StackSize, out _);
+        // Put straight into the world, the storage has no stock yet (Core gives it one when a construction finishes).
+        BuildingRenderSmoke.PutIntoStorage(sim, storage, sword, 1);
         host.Send(new SpawnResidentCommand("farmer"));
         host.Send(new SpawnResidentCommand("lumberjack"));
         sim.Step(2);

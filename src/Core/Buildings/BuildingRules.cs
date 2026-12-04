@@ -384,11 +384,9 @@ internal static class BuildingRules
                 CheckFootprint(world, entry.Entity, building.TargetX, building.TargetY, Construction.FootprintOf(def, building.TargetRotation));
             }
 
-            int stacks = StorageStacks(def, building);
-            bool hasStock = world.Inventories.TryGet(entry.Entity, out Inventory stock);
-            if (stacks == 0 ? hasStock : !hasStock || stock.Backpack.Count != stacks || stock.Equipment.Count != 0)
+            if (Storages.CheckStock(sim, world, entry.Entity, building) is { } problem)
             {
-                throw new ArgumentException($"Building {entry.Entity} must have {(stacks == 0 ? "no stock" : $"a stock of {stacks} stacks")}.", nameof(state));
+                throw new ArgumentException(problem, nameof(state));
             }
 
             world.Buildings.Add(entry.Entity, building);
@@ -405,15 +403,6 @@ internal static class BuildingRules
 
     /// <summary>True when <paramref name="entity"/> is a building (<see cref="DestroyEntityCommand"/> must not remove one).</summary>
     public static bool IsBuilding(Simulation sim, EntityId entity) => sim.World?.Buildings.Has(entity) ?? false;
-
-    // Stacks the building's stock has now: the storage of the level it works at (the previous one while upgrading),
-    // none while under construction.
-    private static int StorageStacks(BuildingDef def, Building building) => building.State switch
-    {
-        BuildingState.Constructing => 0,
-        BuildingState.Upgrading => def.Levels[building.Level - 2].Storage,
-        _ => def.Levels[building.Level - 1].Storage,
-    };
 
     private static bool IsValid(Simulation sim, GameWorld world, Building b, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out BuildingDef? def)
     {
@@ -479,12 +468,11 @@ internal static class BuildingRules
                 TargetRotation = Building.NoTarget,
             };
         }
-        else if (level.Storage > 0)
+        else if (level.Storage > 0 && !world.Inventories.Has(entity))
         {
-            // Grows only: the content check keeps storage non-decreasing over the levels.
-            Inventory stock = world.Inventories.TryGet(entity, out Inventory existing) ? existing : Inventory.Create(0, 0);
-            int extra = Math.Max(0, level.Storage - stock.Backpack.Count);
-            sim.Buffer.Add(entity, new Inventory(stock.Backpack.Concat(new ItemSlot[extra]), []));
+            // Step 2 wave 2.3г: the stock is one pile per item (Inventory.AddPile) bounded by the level's capacity in units
+            // (Storages.CapacityOf), so a storage gets an empty stock once and keeps it over its upgrades.
+            sim.Buffer.Add(entity, Inventory.Create(0, 0));
         }
 
         WorkshopRules.OnCompleted(sim, world, entity, def);
@@ -580,7 +568,7 @@ internal static class BuildingRules
         return refund;
     }
 
-    // Puts items into the available storages that take them (entity order, filters respected), then the hero's backpack;
+    // Puts items into the main storages with room (entity order, in units), then the hero's backpack;
     // returns what did not fit (E6), one entry per item in first-appearance order. What does not fit is lost (ledger).
     internal static List<ItemAmountDef> Deliver(Simulation sim, IReadOnlyList<ItemAmountDef> items)
     {

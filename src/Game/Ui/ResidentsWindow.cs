@@ -289,10 +289,8 @@ public partial class ResidentsWindow : KitWindow
 
             Row row = _rows[shown++];
             row.Root.Visible = true;
-            StorageRefusal load = JobBoard.LoadRefusal(sim, owners[i]);
-            StorageRefusal idle = load == StorageRefusal.None ? JobBoard.IdleRefusal(sim, owners[i]) : StorageRefusal.None;
-            IdleReason why = load == StorageRefusal.None && idle == StorageRefusal.None ? JobBoard.IdleReasonOf(sim, owners[i]) : default;
-            row.Show(this, content, _names, owners[i], residents[i], world.Jobs.Get(owners[i]), load, idle, why, owners[i] == _focus, _languageDirty);
+            IdleReason why = JobBoard.IdleReasonOf(sim, owners[i]);
+            row.Show(this, content, _names, owners[i], residents[i], world.Jobs.Get(owners[i]), why, owners[i] == _focus, _languageDirty);
             bool fights = world.Combatants.TryGet(owners[i], out Core.Combat.Combatant fighter);
             row.ShowHealth(fights ? fighter.Hp : -1, fights ? Core.Combat.Combatants.MaxHp(sim, owners[i]) : 0, ResidentFaces.FightOf(residents[i]));
             row.ShowFace(ResidentFaces.PortraitOf(sim, owners[i]));
@@ -509,7 +507,7 @@ public partial class ResidentsWindow : KitWindow
             }
         }
 
-        internal void Show(ResidentsWindow window, ContentCatalog content, IReadOnlyList<string> names, EntityId entity, Resident resident, ResidentJob job, StorageRefusal refusal, StorageRefusal idle, IdleReason why, bool focused, bool languageDirty)
+        internal void Show(ResidentsWindow window, ContentCatalog content, IReadOnlyList<string> names, EntityId entity, Resident resident, ResidentJob job, IdleReason why, bool focused, bool languageDirty)
         {
             if (entity != Entity)
             {
@@ -537,25 +535,21 @@ public partial class ResidentsWindow : KitWindow
 
             // One integer stands for the state, the job type and its phase: the text is rebuilt only when it changes.
             int stateKey = ((int)resident.State << 16) | ((int)job.Kind << 8) | (int)job.Phase;
-            if (refusal != StorageRefusal.None)
+            bool noRoom = IsNoRoom(why);
+            if (noRoom && job.IsCarrying)
             {
-                // An idle resident whose load no storage takes: the reason and the item replace "waiting for work".
-                stateKey = (1 << 30) | ((int)refusal << 24) | (job.CarryItem.Value & 0xFFFFFF);
-            }
-            else if (idle != StorageRefusal.None)
-            {
-                // An idle resident with empty hands whose own work no storage has room for: "no room in the storages".
-                stateKey = (1 << 29) | (int)idle;
+                // An idle resident whose load finds no room: the reason and the item replace "waiting for work".
+                stateKey = (1 << 30) | ((int)why.Cause << 24) | (job.CarryItem.Value & 0xFFFFFF);
             }
             else if (why.Cause != IdleCause.None)
             {
                 // Wave 1a (UI-016): its trade has no place for it — no field, all fields taken; wave 1b: its stock is at the limit,
-                // a laborer without hands work.
+                // a laborer without hands work; step 2 wave 2.3г: no room in the storages for its work.
                 stateKey = (1 << 28) | ((int)why.Cause << 8) | (int)why.Kind;
             }
 
             // Wave 4 (ECO-039): what a specialist does — the healer treats the wounded or waits for them, the smith wants a forge.
-            int special = refusal == StorageRefusal.None && idle == StorageRefusal.None && job.Kind == JobKind.None && window.Host is { } host
+            int special = !noRoom && job.Kind == JobKind.None && window.Host is { } host
                 ? SpecialistDuty(host.Simulation, content, entity, resident)
                 : 0;
             if (special != 0)
@@ -566,13 +560,9 @@ public partial class ResidentsWindow : KitWindow
             if (stateKey != _stateKey || languageDirty)
             {
                 _stateKey = stateKey;
-                if (refusal != StorageRefusal.None)
+                if (noRoom)
                 {
-                    _state.Set(StatusKind.Bad, DescribeRefusal(window, content, refusal, job));
-                }
-                else if (idle != StorageRefusal.None)
-                {
-                    _state.Set(StatusKind.Bad, window.Tr(IdleRefusalKey(idle)));
+                    _state.Set(StatusKind.Bad, NoRoomText(window, content, why, job));
                 }
                 else if (special != 0)
                 {
@@ -626,14 +616,27 @@ public partial class ResidentsWindow : KitWindow
             return string.Equals(id, work.Smith, StringComparison.Ordinal) && WorkCrews.WorkplaceOf(sim.World!, entity) == EntityId.None ? 3 : 0;
         }
 
-        internal static string IdleRefusalKey(StorageRefusal idle) => idle switch
+        /// <summary>
+        /// True when <paramref name="why"/> says the storages have no room (step 2 wave 2.3г: the storages hold their capacity in
+        /// units; full, or no storage at all): the resident's state reads as trouble.
+        /// </summary>
+        internal static bool IsNoRoom(IdleReason why) => why.Cause is IdleCause.StoragesFull or IdleCause.OutpostFull;
+
+        /// <summary>
+        /// The words for a resident the storages have no room for (<see cref="IsNoRoom"/>): with a load in hand "nowhere to put {item}",
+        /// else "no room in the storages"; on an outpost's land "waiting for pickup".
+        /// </summary>
+        internal static string NoRoomText(Node owner, ContentCatalog content, IdleReason why, ResidentJob job)
         {
-            StorageRefusal.Full => "ui.residents.state.idle_full",
-            StorageRefusal.OutpostFull => "ui.residents.state.idle_outpost_full",
-            StorageRefusal.Filtered => "ui.residents.state.idle_filtered",
-            StorageRefusal.LimitReached => "ui.residents.state.idle_limit",
-            _ => "ui.residents.state.idle_no_storage",
-        };
+            bool outpost = why.Cause == IdleCause.OutpostFull;
+            if (!job.IsCarrying)
+            {
+                return owner.Tr(outpost ? "ui.residents.state.idle_outpost_full" : "ui.residents.state.idle_full");
+            }
+
+            return BuildingText.Format(owner, outpost ? "ui.residents.state.load_outpost_full" : "ui.residents.state.load_full",
+                owner.Tr(content.Get<ItemDef>(job.CarryItem).EffectiveNameKey));
+        }
 
         // "ui.residents.idle.no_workplace.farm", "ui.residents.idle.full.craft"…; wave 1b: "ui.residents.idle.limit.chop" (its stock
         // is at the limit: it rests or does hands work), "ui.residents.idle.no_hands_work".
@@ -644,19 +647,6 @@ public partial class ResidentsWindow : KitWindow
                 IdleCause.WorkplacesFull => "full",
                 _ => "limit",
             } + "." + JobKinds.Names[(int)why.Kind];
-
-        private static string DescribeRefusal(ResidentsWindow window, ContentCatalog content, StorageRefusal refusal, ResidentJob job)
-        {
-            string key = refusal switch
-            {
-                StorageRefusal.Filtered => "ui.residents.state.load_filtered",
-                StorageRefusal.Full => "ui.residents.state.load_full",
-                StorageRefusal.OutpostFull => "ui.residents.state.load_outpost_full",
-                StorageRefusal.Unreachable => "ui.residents.state.load_unreachable",
-                _ => "ui.residents.state.load_no_storage",
-            };
-            return BuildingText.Format(window, key, window.Tr(content.Get<ItemDef>(job.CarryItem).EffectiveNameKey));
-        }
 
         private static string DescribeState(ResidentsWindow window, ResidentState state, ResidentJob job)
         {

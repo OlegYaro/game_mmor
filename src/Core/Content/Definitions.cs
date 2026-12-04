@@ -176,18 +176,15 @@ public static class ItemCategories
     public const string Currency = "currency";
 
     /// <summary>
-    /// The categories in <see cref="Pattern"/> order. Category <c>i</c> is bit <c>1 &lt;&lt; i</c> of a storage filter
-    /// mask (FR-ECO-01), so the order is append only.
+    /// The categories in <see cref="Pattern"/> order. Category <c>i</c> is bit <c>1 &lt;&lt; i</c> of a category mask
+    /// (<see cref="BitOf"/>; the storage filters that used it left in step 2 wave 2.3г), so the order is append only.
     /// </summary>
     public static IReadOnlyList<string> All { get; } = ["resource", "food", "material", "currency"];
 
     /// <summary>Mask with every category's bit set.</summary>
     public static int AllMask => (1 << All.Count) - 1;
 
-    /// <summary>
-    /// The filter bit of <paramref name="category"/>, or 0 for an item without a category (such items pass every
-    /// filter: a filter can only exclude what it can name).
-    /// </summary>
+    /// <summary>The bit of <paramref name="category"/> in a category mask, or 0 for an item without a known category.</summary>
     public static int BitOf(string? category)
     {
         for (int i = 0; i < All.Count; i++)

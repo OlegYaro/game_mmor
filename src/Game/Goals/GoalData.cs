@@ -47,7 +47,7 @@ public enum GoalConditionKind
     /// <summary>At least <see cref="GoalCondition.Count"/> free places in the houses (a newcomer needs one).</summary>
     FreePlaces = 5,
 
-    /// <summary>The main storages' stacks in use below <see cref="GoalCondition.Count"/> permille (no storage counts as room).</summary>
+    /// <summary>The main storages' fill in units below <see cref="GoalCondition.Count"/> permille (no storage counts as room).</summary>
     StorageBelow = 6,
 
     /// <summary>Food for at least <see cref="GoalCondition.Count"/> days (nobody eating counts as enough).</summary>
@@ -159,7 +159,10 @@ public sealed record GoalDef(
     IReadOnlyList<GoalCondition>? When = null);
 
 /// <summary>When the settlement's own state is worth a word (the storage fill in the top bar and its toasts).</summary>
-/// <param name="StorageWarnPermille">From this share of stacks in use the storage slot is amber and the "almost full" toast comes once.</param>
+/// <param name="StorageWarnPermille">
+/// From this share of the storages' capacity in units (step 2 wave 2.3г: 90 %) the storage slot and a storage's card are amber and
+/// the "almost full" toast comes once.
+/// </param>
 /// <param name="StorageFullPermille">At this share the slot is red and the "full" toast comes once.</param>
 /// <param name="StorageRearmPermille">A toast comes again only after the fill fell below this share (no toast flicker at the line).</param>
 /// <param name="StorageToastGapSeconds">Fewest real seconds between two storage toasts, whatever happens.</param>

@@ -213,7 +213,7 @@ public sealed class CivilizationContentTests
         Assert.All(catalog.Buildings.SelectMany(b => b.Levels), l => Assert.Equal(Math.Max(1, l.BuildTicks / 3), l.MoveTicks));
 
         Assert.Equal(3, storage.Levels.Count);
-        Assert.Equal([20, 40, 80], storage.Levels.Select(l => l.Storage)); // wave 1b (ECO-002): doubling at every level
+        Assert.Equal([4000, 8000, 16000], storage.Levels.Select(l => l.Storage)); // wave 1b (ECO-002): doubling at every level; step 2 wave 2.3г: in units
 
         foreach (BuildingDef building in catalog.Buildings.Where(b => b.PlayerBuildable))
         {

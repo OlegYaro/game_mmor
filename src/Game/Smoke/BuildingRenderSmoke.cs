@@ -607,6 +607,11 @@ public static class BuildingRenderSmoke
         {
             EntityId storage = PutFinished(sim, "storage", x, y, 1, made);
             Vector2 bottom = BuildingGeometry.BottomPixel(art, world, x, y, 2, 3);
+
+            // Step 2 wave 2.3г: 60 % of its capacity in units shows three heaps of its goods in the yard; under construction none.
+            sim.Content.TryGetId("wood", out DefId wood);
+            int capacity = Core.Economy.Storages.CapacityOf(sim.Content, world.Buildings.Get(storage));
+            PutIntoStorage(sim, storage, wood, capacity * 6 / 10);
             foreach (string want in new[] { "storage_l1_s3", "storage_l1_s1" })
             {
                 layer.Refresh();
@@ -614,6 +619,13 @@ public static class BuildingRenderSmoke
                 if (sprite is null || layer.FrameIdOf(storage) != want || !sprite.FlipH || layer.BottomOf(storage) != bottom || !art.Table.TryGet(want, out AtlasCell cell))
                 {
                     return $"turned building: frame '{layer.FrameIdOf(storage)}' flipped {sprite?.FlipH} on {layer.BottomOf(storage)}, want '{want}' mirrored on {bottom}";
+                }
+
+                IReadOnlyList<string> heaps = layer.HeapsOf(storage);
+                bool finished = want == "storage_l1_s3";
+                if (finished ? heaps.Count != 3 || heaps.Any(h => h != "wood") : heaps.Count != 0)
+                {
+                    return $"storage heaps: the {(finished ? "finished storage at 60 %" : "storage under construction")} shows heaps [{string.Join(", ", heaps)}]";
                 }
 
                 // A flipped sprite draws region pixel px at width - 1 - px from its left edge.
@@ -639,7 +651,7 @@ public static class BuildingRenderSmoke
                 b = constructing with { TicksLeft = total - (total * 350 / 1000) };
             }
 
-            GD.Print("Smoke buildings: a quarter-turned storage is drawn mirrored on its 2x3 footprint, finished and under construction");
+            GD.Print("Smoke buildings: a quarter-turned storage is drawn mirrored on its 2x3 footprint, finished (three heaps at 60 %) and under construction");
             return null;
         }
         finally
@@ -686,6 +698,26 @@ public static class BuildingRenderSmoke
 
         world.Buildings.Add(entity, new Building(defId, 1, BuildingState.Active, 0, x, y, rotation, Building.NoTarget, Building.NoTarget, Building.NoTarget, Building.PlayerSettlement));
         return entity;
+    }
+
+    /// <summary>
+    /// Puts up to <paramref name="count"/> of <paramref name="item"/> straight into <paramref name="storage"/>, as Core keeps a stock
+    /// (step 2 wave 2.3г: one pile per item, at most the storage's capacity in units); gives a storage put by a smoke its empty stock
+    /// first. Returns how many went in.
+    /// </summary>
+    internal static int PutIntoStorage(Simulation sim, EntityId storage, DefId item, int count)
+    {
+        GameWorld world = sim.World!;
+        if (!world.Inventories.Has(storage))
+        {
+            world.Inventories.Add(storage, Inventory.Create(0, 0));
+        }
+
+        int room = Core.Economy.Storages.CapacityOf(sim.Content, world.Buildings.Get(storage)) - Core.Economy.Storages.TotalStored(world, storage);
+        int added = Math.Clamp(count, 0, Math.Max(0, room));
+        ref Inventory stock = ref world.Inventories.Get(storage);
+        stock = stock.AddPile(item, added);
+        return added;
     }
 
     // A free, passable, level area near the hero.

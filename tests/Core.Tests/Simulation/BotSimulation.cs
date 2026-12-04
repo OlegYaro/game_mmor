@@ -36,9 +36,8 @@ namespace Core.Tests.Sim;
 /// <paramref name="Fields"/>.
 /// </param>
 /// <param name="FoodStorages">
-/// 27.10.2026: storages that take only food, built at the start (their cost given) a few tiles from the center. The first
-/// storage is full of wood and stone by day 2 and holds one stack of vegetables, less than 40 residents eat a day at 4
-/// food each: the harvest needs room of its own.
+/// 27.10.2026: more storages built at the start (their cost given) a few tiles from the center, so the harvest has room. They
+/// took only food until step 2 wave 2.3г; every storage takes every item now, in units.
 /// </param>
 internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses, int Fields,
     IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents, BotBuildDemand? Build = null, BotCraftDemand? Craft = null,
@@ -78,7 +77,6 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
                 ? new BotCraftDemand(
                     [.. craft.GetProperty("workshops").EnumerateArray().Select(w => w.GetString()!)],
                     craft.TryGetProperty("hold", out JsonElement craftHold) ? craftHold.GetInt32() : null,
-                    craft.GetProperty("storageCategory").GetString()!,
                     craft.GetProperty("workersPerWorkshop").GetInt32(),
                     [.. craft.GetProperty("give").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
                     [.. craft.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())])
@@ -132,27 +130,26 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
 
 /// <summary>
 /// The workshop variant of the scenario (section <c>craft</c>, M3b): after the setup the bot is given
-/// <paramref name="Give"/>, builds one of each of <paramref name="Workshops"/> and a second storage that takes only
-/// <paramref name="StorageCategory"/> (the products: the first storage is full of wood and stone by day 2, and nothing
-/// is made that no storage takes), assigns <paramref name="WorkersPerWorkshop"/> residents to each workshop with
-/// <see cref="AssignResidentCommand"/> (the first residents in entity order; they become craftsmen, who craft only), and
-/// sets the stock limit of each workshop's product to <paramref name="Hold"/> (step 2 wave 2.3в: the one production knob).
+/// <paramref name="Give"/>, builds one of each of <paramref name="Workshops"/> and a second storage (room for the products;
+/// it took only their category until step 2 wave 2.3г), assigns
+/// <paramref name="WorkersPerWorkshop"/> residents to each workshop with <see cref="AssignResidentCommand"/> (the first residents
+/// in entity order; they become craftsmen, who craft only), and sets the stock limit of each workshop's product to
+/// <paramref name="Hold"/> (step 2 wave 2.3в: the one production knob).
 /// </summary>
 /// <param name="Workshops">Workshop building ids.</param>
 /// <param name="Hold">The hold of the workshops' products; -1 for no limit, null for the data's.</param>
-/// <param name="StorageCategory">The one item category the second storage takes.</param>
 /// <param name="WorkersPerWorkshop">Residents pinned to each workshop.</param>
 /// <param name="Give">Materials for the workshops and the storage, given after the setup.</param>
 /// <param name="Residents">Settlement sizes of this variant, one run each.</param>
-internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int? Hold, string StorageCategory, int WorkersPerWorkshop,
+internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int? Hold, int WorkersPerWorkshop,
     IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents);
 
 /// <summary>
 /// The chains variant of the scenario (section <c>chains</c>, M3b): on the map of <paramref name="Seed"/> (an ore vein
 /// next to the start; the smelter burns wood since coal left on 24.10.2026) the bot, after the usual setup, is given
 /// <paramref name="Give"/>, builds <paramref name="Farms"/>, one <paramref name="Mine"/> on the vein nearest to the
-/// center, one of each of <paramref name="Workshops"/> and one storage per category of <paramref name="Storages"/>
-/// (taking only that category) away from the center, hands <paramref name="Stock"/> (if any) in at the first of those
+/// center, one of each of <paramref name="Workshops"/> and one storage per entry of <paramref name="Storages"/> away from the
+/// center (step 2 wave 2.3г: every storage takes every item, in units), hands <paramref name="Stock"/> (if any) in at the first of those
 /// storages (what the map lacks near the start; nothing since coal left), gives
 /// the residents of the <paramref name="Roles"/> in order to the workplaces of their trade, and sets the stock limit of each
 /// workshop's product to <paramref name="Hold"/> (but the food limit: the bakery bakes up to the data's food days).
@@ -162,7 +159,7 @@ internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int? Hold
 /// <param name="Mine">The mine building, placed on the vein nearest to the center.</param>
 /// <param name="Workshops">Workshop building ids.</param>
 /// <param name="Hold">The hold of the workshops' products; -1 for no limit, null for the data's.</param>
-/// <param name="Storages">One storage per item category, taking only it.</param>
+/// <param name="Storages">One storage per entry (the entries named the item category each took before step 2 wave 2.3г).</param>
 /// <param name="Roles">Trades of the residents, in resident order; the counts add up to the residents.</param>
 /// <param name="Give">Materials for the buildings, given after the setup.</param>
 /// <param name="Stock">Items handed in at the first chain storage after the buildings are done.</param>
@@ -622,12 +619,7 @@ internal static class BotSimulation
             held[job.CarryItem.Value] += job.CarryCount;
         }
 
-        // Wave 1b: the goods waiting in the storages' yards and the gold of the treasury.
-        foreach (YardEntry entry in world.Yard)
-        {
-            held[entry.Item.Value] += entry.Count;
-        }
-
+        // Wave 1b: the gold of the treasury (step 2 wave 2.3г: no yards any more).
         if (sim.Content.TryGetId(Core.Economy.FoodSupply.TaxItem, out DefId gold))
         {
             held[gold.Value] += world.Treasury;
@@ -646,19 +638,25 @@ internal static class BotSimulation
     }
 
     /// <summary>
-    /// The daily checks: no slot negative or above its stack, no inventory with more stacks than it has, no storage with
-    /// more of an item than its stacks per item, no load above the carry capacity, and every item
-    /// accounted for by the ledger.
+    /// The daily checks: no slot negative or above its stack (a raider's pack: above its load), no inventory with more stacks
+    /// than it has, every building's stock within its capacity in units with one pile per item (step 2 wave 2.3г), no load
+    /// above the carry capacity, and every item accounted for by the ledger.
     /// </summary>
     public static void CheckInvariants(Simulation sim)
     {
         GameWorld world = sim.World!;
-        foreach (Inventory inventory in world.Inventories.Values)
+        ReadOnlySpan<EntityId> owners = world.Inventories.Entities;
+        for (int i = 0; i < owners.Length; i++)
         {
+            Inventory inventory = world.Inventories.Values[i];
+            bool building = world.Buildings.Has(owners[i]);
+            bool raider = world.PartyMembers.Has(owners[i]);
             foreach (ItemSlot slot in inventory.Backpack)
             {
-                Assert.True(slot.IsEmpty || (slot.Count > 0 && slot.Count <= sim.Content.Get<ItemDef>(slot.Item).StackSize),
-                    $"Day {sim.Now.Day}: slot {slot} is negative or above its stack.");
+                int bound = slot.IsEmpty || building ? int.MaxValue
+                    : raider ? Math.Max(sim.Content.Get<ItemDef>(slot.Item).StackSize, sim.Content.Raids.LootPerFighter)
+                    : sim.Content.Get<ItemDef>(slot.Item).StackSize;
+                Assert.True(slot.IsEmpty || (slot.Count > 0 && slot.Count <= bound), $"Day {sim.Now.Day}: slot {slot} of {owners[i]} is negative or above its bound.");
             }
 
             // Wave 5a: an equipment slot holds one piece of gear.
@@ -670,17 +668,11 @@ internal static class BotSimulation
             Assert.InRange(inventory.UsedStacks, 0, inventory.Backpack.Count);
         }
 
-        // No stock grows without a bound: a storage holds at most its stacks full of one item.
+        // No stock grows without a bound: a building holds at most its capacity in units, one pile per item, no gold.
         ReadOnlySpan<EntityId> buildings = world.Buildings.Entities;
         for (int i = 0; i < buildings.Length; i++)
         {
-            if (Construction.IsStorage(Construction.DefOf(sim.Content, world.Buildings.Values[i])) && world.Inventories.TryGet(buildings[i], out Inventory stock))
-            {
-                foreach (ItemSlot slot in stock.Backpack.Where(s => !s.IsEmpty))
-                {
-                    Assert.InRange(stock.Count(slot.Item), 1, stock.Backpack.Count * sim.Content.Get<ItemDef>(slot.Item).StackSize);
-                }
-            }
+            Assert.Null(Storages.CheckStock(sim, world, buildings[i], world.Buildings.Values[i]));
         }
 
         foreach (ResidentJob job in world.Jobs.Values)
@@ -849,8 +841,7 @@ internal static class BotSimulation
     }
 
     // The workshop variant's start: the materials are given, one of each workshop and the products' storage are built at
-    // least WorkshopDistance tiles from the center (all finished before the first order), the storage gets its filter, the
-    // workshops their assigned workers (who do nothing else), and each workshop its first order. Placed right next to the
+    // least WorkshopDistance tiles from the center (all finished before the first order), the workshops their assigned workers (who do nothing else), and each workshop its first order. Placed right next to the
     // cluster of the setup, the two buildings closed the last gaps around the campfire and walled the residents in.
     private static List<EntityId> SetupWorkshops(Simulation sim, BotCraftDemand craft)
     {
@@ -873,7 +864,6 @@ internal static class BotSimulation
         EntityId products = world.BuildingEvents[^1].Building;
         Heroes.HeroTestWorld.StepUntil(sim, () => workshops.All(w => world.Workshops.Has(w)) && world.Buildings.Get(products).State == BuildingState.Active,
             limit: 2000);
-        sim.Enqueue(new SetStorageFilterCommand(products, ItemCategories.BitOf(craft.StorageCategory)));
         // Wave 1b: "+" takes laborers only, and every resident here has a trade; the player picks the workers (the first free
         // residents in entity order), who become craftsmen.
         EntityId[] free = [.. world.Residents.Entities.ToArray()];
@@ -898,7 +888,7 @@ internal static class BotSimulation
 
     // The chains variant's start (see BotChainsDemand): materials, farms, the mine on the vein nearest to the center,
     // workshops and the chain storages at least WorkshopDistance tiles from the center, all finished before the first
-    // order; the storages get their filters, the stock goes into the first of them, the residents their roles.
+    // order; the stock goes into the first of the storages, the residents their roles.
     private static List<EntityId> SetupChains(Simulation sim, BotChainsDemand chains)
     {
         GameWorld world = sim.World!;
@@ -933,18 +923,13 @@ internal static class BotSimulation
         }
 
         var storages = new List<EntityId>();
-        foreach (string category in chains.Storages)
+        for (int i = 0; i < chains.Storages.Count; i++)
         {
             Place(sim, "storage", (center.X, center.Y), WorkshopDistance);
             storages.Add(world.BuildingEvents[^1].Building);
         }
 
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Values.ToArray().All(b => b.State == BuildingState.Active), limit: 2000);
-        for (int i = 0; i < storages.Count; i++)
-        {
-            sim.Enqueue(new SetStorageFilterCommand(storages[i], ItemCategories.BitOf(chains.Storages[i])));
-        }
-
         if (chains.Stock.Count > 0)
         {
             foreach ((string item, int count) in chains.Stock)
@@ -1072,20 +1057,13 @@ internal static class BotSimulation
         }
 
         BuildingDef storageDef = sim.Content.Get<BuildingDef>(Jobs.JobTestWorld.Item(sim, "storage"));
-        var foodStorages = new List<EntityId>();
         for (int i = 0; i < scenario.FoodStorages; i++)
         {
             GiveLevel(sim, storageDef, 1);
             Place(sim, "storage", (center.X, center.Y), WorkshopDistance);
-            foodStorages.Add(world.BuildingEvents[^1].Building);
         }
 
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Values.ToArray().All(b => b.State == BuildingState.Active), limit: 2000);
-        foreach (EntityId food in foodStorages)
-        {
-            sim.Enqueue(new SetStorageFilterCommand(food, ItemCategories.BitOf(ItemCategories.Food)));
-        }
-
         EntityId storage = M3aScenario.Find(sim, "storage");
         sim.Enqueue(M3aScenario.WalkNextTo(sim, storage));
         sim.Step();

@@ -76,25 +76,4 @@ public sealed class FarmChainTests
         Assert.Equal(JobKind.Craft, JobKinds.WorkTypes.Single(k => sim.World.Residents.Get(miller).Priorities.Get(k) == 1));
         Assert.Equal(drift, Drift(sim));
     }
-
-    [Fact]
-    [Trait("Req", "FR-ECO-02")]
-    [Trait("Req", "FR-NPC-06")]
-    public void AFieldWhoseItemNoStorageTakesDoesNotKeepTheFarmerFromAnotherField()
-    {
-        (Simulation sim, EntityId storage) = NewSettlement();
-        EntityId wheat = Build(sim, "wheat_field");
-        EntityId field = Build(sim, "field", minDistance: 12);
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.BitOf("food"))); // vegetables, not wheat
-        sim.Step();
-        EntityId farmer = SpawnOnly(sim, "farmer", JobKind.Farm);
-
-        StepUntil(sim, () => JobOf(sim, farmer).Kind == JobKind.Farm);
-        Assert.Equal(field, JobOf(sim, farmer).Building);
-
-        // Wheat allowed again: the nearer wheat field (with the shorter cycle, 27.10.2026) wins the next look once the
-        // vegetables are handed in.
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask));
-        StepUntil(sim, () => JobOf(sim, farmer) is { Kind: JobKind.Farm } j && j.Building == wheat, 60_000);
-    }
 }

@@ -29,7 +29,7 @@ public enum BuildingState : byte
 /// <summary>
 /// A building of a settlement (FR-BUILD-02, FR-BUILD-09, FR-BUILD-13, ADR 0012): its type, level, state and footprint.
 /// Upgrading and moving keep the entity (and its id), only the level or the position changes. A storage also has an
-/// <see cref="Heroes.Inventory"/> (its stock, in stacks) once it is built.
+/// <see cref="Heroes.Inventory"/> (its stock: one pile per item, at most its capacity in units, step 2 wave 2.3г) once it is built.
 /// </summary>
 /// <param name="Def">Building type (<see cref="BuildingDef"/>).</param>
 /// <param name="Level">

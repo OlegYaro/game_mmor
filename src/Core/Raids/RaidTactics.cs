@@ -28,11 +28,12 @@ namespace Core.Raids;
 /// <see cref="RaidBalanceDef.RetreatAtPermille"/> of those that came, once it has been on the map for
 /// <see cref="RaidBalanceDef.MaxSiegeTicks"/>, or once no defender is left (no fighter of the player that can fight is on
 /// the map) and one of its fighters stands at its objective. Retreating, every fighter walks to the target within
-/// <see cref="RaidBalanceDef.LootRadiusTiles"/> where it finds the most value (wave 2, К5): a storage of the settlement by its
-/// most valuable stack it may take (count × <see cref="RaidGoodsDef.Value"/>), or the settlement center while the raid may
-/// still take gold of the treasury (<see cref="TreasuryLootDef"/>: a share of the treasury per raider, at most a share of the
-/// treasury it found); ties to the nearer one, then entity order. It takes <see cref="RaidBalanceDef.StacksPerFighter"/>
-/// stacks of the highest value (or its gold), walks to the entry tile and leaves the map; a fighter that cannot get there
+/// <see cref="RaidBalanceDef.LootRadiusTiles"/> where it finds the most value (wave 2, К5): a storage of the settlement by the
+/// most valuable load it may take (at most <see cref="RaidBalanceDef.LootPerFighter"/> items of one good, count ×
+/// <see cref="RaidGoodsDef.Value"/>), or the settlement center while the raid may still take gold of the treasury
+/// (<see cref="TreasuryLootDef"/>: a share of the treasury per raider, at most a share of the treasury it found); ties to the
+/// nearer one, then entity order. It takes one load (step 2 wave 2.3г: at most <see cref="RaidBalanceDef.LootPerFighter"/>
+/// items of the good whose load is worth the most) or its gold, walks to the entry tile and leaves the map; a fighter that cannot get there
 /// leaves at once. A retreating fighter does not fight. The loot leaves the economy (<see cref="LedgerFlow.Lost"/>) when its
 /// carrier leaves the map; when the carrier dies, the loot goes back into the storages and the treasury (MOT-021: kill the
 /// thief, get the goods back). After twice <see cref="RaidBalanceDef.MaxSiegeTicks"/> on the map the rest leaves at once. The
@@ -263,7 +264,7 @@ public static class RaidTactics
             long home = sim.Tick + RaidParty.TravelTicks(sim, world, party.Source, party.EntryTile);
             parties[index] = party with { State = PartyState.Returning, ReturnTick = home };
             world.AddFactionEvent(sim.Tick, FactionEventKind.RaidRetreated, party.Faction, party.Source, string.Empty, party.Id, stacks, direction, 0);
-            sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Raid {id} of {faction} left with {stacks} stacks; {survivors} survivors walk home",
+            sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Raid {id} of {faction} left with {stacks} loads; {survivors} survivors walk home",
                 LogField.Of("id", party.Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, party.Faction)), LogField.Of("stacks", stacks),
                 LogField.Of("survivors", RaidParty.CountOf(party.Composition)));
             return false;
@@ -296,8 +297,8 @@ public static class RaidTactics
     /// <summary>
     /// A fighter that is neither the hero nor a resident died (called by <see cref="CombatRules"/> before it is removed): a
     /// member of a party of an AI faction counts among the party's fallen (<see cref="PartyRecord.Fallen"/>), and what it
-    /// carried goes back to the player (MOT-021): gold into the treasury, goods into the main storages, the rest into a yard;
-    /// only what finds no place at all is lost. An event per returned item.
+    /// carried goes back to the player (MOT-021): gold into the treasury, goods into the main storages as far as they have room;
+    /// what finds no room is lost. An event per returned item.
     /// </summary>
     internal static void OnFighterKilled(Simulation sim, GameWorld world, EntityId entity)
     {
@@ -612,13 +613,13 @@ public static class RaidTactics
         }
     }
 
-    // Orders the fighter to the target of the most value within the loot radius (a storage by its most valuable stack it may
+    // Orders the fighter to the target of the most value within the loot radius (a storage by the most valuable load it may
     // take, the settlement center by the gold the raid may still take; ties to the nearer, then entity order); false when
     // there is none or it cannot get there.
     private static bool TrySendToLoot(Simulation sim, GameWorld world, int index, EntityId member)
     {
         RaidBalanceDef raids = sim.Content.Raids;
-        if (raids.StacksPerFighter <= 0 || !sim.Positions.TryGet(member, out Position p))
+        if (raids.LootPerFighter <= 0 || !sim.Positions.TryGet(member, out Position p))
         {
             return false;
         }
@@ -638,9 +639,9 @@ public static class RaidTactics
             {
                 value = (long)Math.Min(goldLeft, GoldPerRaider(sim, world)) * GoldValue(sim);
             }
-            else if (Storages.IsAvailableStorage(sim, owners[i]) && MostValuable(sim, world, owners[i], out _, out _, out long stack))
+            else if (Storages.IsAvailableStorage(sim, owners[i]) && MostValuable(sim, world, owners[i], raids.LootPerFighter, out long load))
             {
-                value = stack;
+                value = load;
             }
             else
             {
@@ -695,11 +696,12 @@ public static class RaidTactics
         c = c with { Target = EntityId.None };
     }
 
-    // The slot of the storage with something not reserved whose takeable part is worth the most (count × the item's value,
-    // RaidBalanceDef.Goods; ties to the first slot): its item, how many may be taken and their value.
-    private static bool MostValuable(Simulation sim, GameWorld world, EntityId storage, out DefId item, out int count, out long value)
+    // The worth of the most valuable load one raider may take out of the storage (step 2 wave 2.3г, the rule of
+    // CityPort.TryTakeLoot): over its goods not reserved, min(available, `load`) × the item's value (RaidBalanceDef.Goods);
+    // false when it holds nothing to take.
+    private static bool MostValuable(Simulation sim, GameWorld world, EntityId storage, int load, out long value)
     {
-        (item, count, value) = (default, 0, 0);
+        value = 0;
         foreach (ItemSlot slot in world.Inventories.Get(storage).Backpack)
         {
             if (slot.IsEmpty)
@@ -707,15 +709,15 @@ public static class RaidTactics
                 continue;
             }
 
-            int available = Math.Min(slot.Count, Storages.AvailableFrom(sim, storage, slot.Item));
+            int available = Math.Min(load, Math.Min(slot.Count, Storages.AvailableFrom(sim, storage, slot.Item)));
             long worth = (long)available * ValueOf(sim, slot.Item);
             if (available > 0 && worth > value)
             {
-                (item, count, value) = (slot.Item, available, worth);
+                value = worth;
             }
         }
 
-        return count > 0;
+        return value > 0;
     }
 
     // The value of one item to the raiders (RaidBalanceDef.Goods; 1 when not listed).
@@ -739,21 +741,21 @@ public static class RaidTactics
         return (int)Math.Max(0, (found * sim.Content.Raids.TreasuryLoot.MaxPermille / Permille) - party.GoldTaken);
     }
 
-    // The fighter takes up to StacksPerFighter stacks of the highest value out of the storage into its pack, through the battle port
-    // (iteration 2, Б21: the theatre's ledger writes each).
+    // The fighter takes one load out of the storage into its pack (step 2 wave 2.3г: at most LootPerFighter items of the good
+    // whose load is worth the most), through the battle port (iteration 2, Б21: the theatre's ledger writes it).
     private static void TakeLoot(Simulation sim, GameWorld world, PartyRecord party, EntityId member, EntityId storage)
     {
-        int stacks = sim.Content.Raids.StacksPerFighter;
-        Battle.IBattleCity city = Battle.BattleRules.City(sim);
-        Building building = world.Buildings.Get(storage);
-        for (int s = 0; s < stacks && city.TryTakeLoot(member, storage, out ItemSlot taken); s++)
+        if (!Battle.BattleRules.City(sim).TryTakeLoot(member, storage, out ItemSlot taken))
         {
-            string itemId = sim.Content.Get(taken.Item).Id;
-            world.AddCombatEvent(sim.Tick, CombatEventKind.LootTaken, member, storage, itemId, string.Empty, building.X, building.Y);
-            sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{member} of raid {id} takes {count} {item} from storage {storage}",
-                LogField.Of("member", member.ToString()), LogField.Of("id", party.Id), LogField.Of("count", taken.Count), LogField.Of("item", itemId),
-                LogField.Of("storage", storage.ToString()));
+            return;
         }
+
+        Building building = world.Buildings.Get(storage);
+        string itemId = sim.Content.Get(taken.Item).Id;
+        world.AddCombatEvent(sim.Tick, CombatEventKind.LootTaken, member, storage, itemId, string.Empty, building.X, building.Y);
+        sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{member} of raid {id} takes {count} {item} from storage {storage}",
+            LogField.Of("member", member.ToString()), LogField.Of("id", party.Id), LogField.Of("count", taken.Count), LogField.Of("item", itemId),
+            LogField.Of("storage", storage.ToString()));
     }
 
     // The fighter at the settlement center takes its share of the treasury into its pack (К5), within what the raid may still take, through
@@ -775,7 +777,7 @@ public static class RaidTactics
     }
 
     // Trophies of a broken raid (К18): per unit of TrophiesDef.PerUnit one item for every PerKilled of its fallen, at most
-    // MaxPerRaid in all (in the data's order), into the storages (the rest into a yard, else lost); the count.
+    // MaxPerRaid in all (in the data's order), into the main storages (what finds no room is lost); the count.
     private static int LeaveTrophies(Simulation sim, GameWorld world, PartyRecord party)
     {
         TrophiesDef trophies = sim.Content.Raids.Trophies;

@@ -8,39 +8,44 @@ using Core.Sim;
 namespace Core.Economy;
 
 /// <summary>
-/// Read-only storage rules (FR-ECO-01): which storage takes an item (available, filter), how much room it has for a
-/// load counting the loads already on their way (<see cref="ReservationLayer.Storage"/> reservations), and the nearest
-/// storage with room. A storage's stock is its <see cref="Inventory"/>: every item shares the stacks of the building
-/// level, and one item may fill all of them (the per-item cap of M3a wave 3 was removed in wave 1 of the MVP polish).
+/// Read-only storage rules (FR-ECO-01): which storage takes an item, how much room it has for a load counting the loads already
+/// on their way (<see cref="ReservationLayer.Storage"/> reservations), and the nearest storage with room. Step 2 wave 2.3г: a
+/// storage holds <see cref="CapacityOf"/> items in units, whatever the item ("the storage I holds 4000"); its stock is its
+/// <see cref="Inventory"/> with one pile per item (<see cref="Inventory.AddPile"/>). Every storage takes every item but gold
+/// (no filters, no yards): what finds no room stays where it is (in a resident's hands, in the hero's backpack) or is lost.
 /// </summary>
 public static class Storages
 {
-    /// <summary>The categories <paramref name="storage"/> takes: its <see cref="StorageFilter"/>, or every category without one.</summary>
-    public static int FilterOf(GameWorld world, EntityId storage)
+    /// <summary>
+    /// The items <paramref name="building"/> stores now, in units: the storage of the level it works at (the previous one while
+    /// upgrading), 0 while under construction or for a building that stores nothing.
+    /// </summary>
+    public static int CapacityOf(ContentCatalog content, Building building)
     {
-        ArgumentNullException.ThrowIfNull(world);
-        return world.StorageFilters.TryGet(storage, out StorageFilter filter) ? filter.Categories : ItemCategories.AllMask;
+        ArgumentNullException.ThrowIfNull(content);
+        BuildingDef def = Construction.DefOf(content, building);
+        return building.State switch
+        {
+            BuildingState.Constructing => 0,
+            BuildingState.Upgrading => def.Levels[building.Level - 2].Storage,
+            _ => def.Levels[building.Level - 1].Storage,
+        };
     }
 
     /// <summary>
     /// True when <paramref name="storage"/> takes <paramref name="item"/> now: an available storage
-    /// (<see cref="Construction.IsAvailableStorage"/>) whose filter allows the item's category.
+    /// (<see cref="Construction.IsAvailableStorage"/>) and not gold (wave 1b, ECO-012: gold lives in the treasury).
     /// </summary>
     public static bool Accepts(Simulation sim, EntityId storage, DefId item)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || !world.Buildings.TryGet(storage, out Building building) || !Construction.IsAvailableStorage(world, storage, building))
-        {
-            return false;
-        }
-
-        // Wave 1b (ECO-012): gold lives in the treasury, never in a storage.
-        return !Treasury.IsGold(sim.Content, item) && (!world.StorageFilters.TryGet(storage, out StorageFilter filter) || filter.Allows(sim.Content.Get<ItemDef>(item)));
+        return sim.World is { } world && world.Buildings.TryGet(storage, out Building building) && Construction.IsAvailableStorage(world, storage, building)
+            && !Treasury.IsGold(sim.Content, item);
     }
 
     /// <summary>
-    /// How many more <paramref name="item"/> <paramref name="storage"/> can take once every load on its way has arrived:
-    /// the free room in its shared stacks; 0 when it does not take the item (<see cref="Accepts"/>).
+    /// How many more <paramref name="item"/> <paramref name="storage"/> can take once every load on its way has arrived: its
+    /// capacity less its stock and the loads reserved into it; 0 when it does not take the item (<see cref="Accepts"/>).
     /// </summary>
     public static int RoomFor(Simulation sim, EntityId storage, DefId item)
     {
@@ -50,13 +55,47 @@ public static class Storages
         }
 
         GameWorld world = sim.World!;
-        Inventory stock = world.Inventories.Get(storage);
-        foreach (Reservation incoming in world.Reservations.IncomingTo(storage))
+        long incoming = world.Reservations.AmountReserved(ReservationTarget.OfBuilding(ReservationLayer.Storage, storage));
+        long free = (long)CapacityOf(sim.Content, world.Buildings.Get(storage)) - TotalStored(world, storage) - incoming;
+        return (int)Math.Clamp(free, 0, int.MaxValue);
+    }
+
+    /// <summary>
+    /// True when <paramref name="storage"/> holds as many items as it stores (<see cref="CapacityOf"/>): an available storage with
+    /// no room left, loads on their way not counted. False for anything else.
+    /// </summary>
+    public static bool IsFull(Simulation sim, EntityId storage)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && world.Buildings.TryGet(storage, out Building building) && Construction.IsAvailableStorage(world, storage, building)
+            && TotalStored(world, storage) >= CapacityOf(sim.Content, building);
+    }
+
+    /// <summary>
+    /// True when some storage of <paramref name="scope"/> has room for at least one item (<see cref="RoomFor"/>; every storage takes
+    /// every item but gold, so the item does not matter). Unlike <see cref="FindNearest(Simulation, int, int, DefId, EntityId, StorageScope, out int)"/>
+    /// it ignores bans: it answers what the player can change (room, storages), not what one walker can reach.
+    /// </summary>
+    public static bool HasRoom(Simulation sim, StorageScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
         {
-            stock = stock.Add(incoming.Item, incoming.Amount, sim.Content.Get<ItemDef>(incoming.Item).StackSize, out _);
+            return false;
         }
 
-        return Math.Max(0, stock.SpaceFor(item, sim.Content.Get<ItemDef>(item).StackSize));
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (Construction.IsAvailableStorage(world, owners[i], buildings[i]) && Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i]))
+                && scope.Covers(sim.Content, buildings[i]) && FreeOf(sim, world, owners[i], buildings[i]) > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -138,8 +177,8 @@ public static class Storages
     }
 
     /// <summary>
-    /// The storage nearest to tile (<paramref name="x"/>, <paramref name="y"/>) (as <see cref="FindNearest"/> measures)
-    /// that holds at least one <paramref name="item"/> nobody has planned to take (<see cref="AvailableFrom"/>), skipping
+    /// The storage nearest to tile (<paramref name="x"/>, <paramref name="y"/>) (as <see cref="FindNearest(Simulation, int, int, DefId, EntityId, out int)"/>
+    /// measures) that holds at least one <paramref name="item"/> nobody has planned to take (<see cref="AvailableFrom"/>), skipping
     /// storages <paramref name="holder"/> is banned from taking stock of; <see cref="EntityId.None"/> when there is none.
     /// <paramref name="available"/> is how many that storage has free.
     /// </summary>
@@ -193,51 +232,6 @@ public static class Storages
     }
 
     /// <summary>
-    /// Why no storage takes <paramref name="item"/> now (<see cref="StorageRefusal"/>); <see cref="StorageRefusal.None"/>
-    /// when some available storage has room for at least one (<see cref="RoomFor"/>). Unlike <see cref="FindNearest"/> it
-    /// ignores bans: it answers what the player can change (filters, room, storages), not what one walker can reach.
-    /// </summary>
-    public static StorageRefusal RefusalOf(Simulation sim, DefId item) => RefusalOf(sim, item, StorageScope.Any);
-
-    /// <summary><see cref="RefusalOf(Simulation, DefId)"/> among the storages of <paramref name="scope"/> only.</summary>
-    public static StorageRefusal RefusalOf(Simulation sim, DefId item, StorageScope scope)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world)
-        {
-            return StorageRefusal.NoStorage;
-        }
-
-        bool anyStorage = false;
-        bool anyAllows = false;
-        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
-        Span<Building> buildings = world.Buildings.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            if (!Construction.IsAvailableStorage(world, owners[i], buildings[i]) || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i]))
-                || !scope.Covers(sim.Content, buildings[i]))
-            {
-                continue;
-            }
-
-            anyStorage = true;
-            if (!Accepts(sim, owners[i], item))
-            {
-                continue;
-            }
-
-            if (RoomFor(sim, owners[i], item) > 0)
-            {
-                return StorageRefusal.None;
-            }
-
-            anyAllows = true;
-        }
-
-        return anyAllows ? StorageRefusal.Full : anyStorage ? StorageRefusal.Filtered : StorageRefusal.NoStorage;
-    }
-
-    /// <summary>
     /// The footprint tile of <paramref name="building"/> nearest to (<paramref name="x"/>, <paramref name="y"/>): the
     /// point clamped into the footprint rectangle.
     /// </summary>
@@ -257,8 +251,8 @@ public static class Storages
     }
 
     /// <summary>
-    /// Puts up to <paramref name="count"/> <paramref name="item"/> into <paramref name="storage"/> if it accepts them, no
-    /// more than its stacks hold; returns how many went in.
+    /// Puts up to <paramref name="count"/> <paramref name="item"/> into <paramref name="storage"/> if it accepts them, no more than
+    /// fit into its capacity (the stock now; the loads on their way are the walkers' to fit); returns how many went in.
     /// </summary>
     internal static int Deposit(Simulation sim, EntityId storage, DefId item, int count)
     {
@@ -267,8 +261,10 @@ public static class Storages
             return 0;
         }
 
-        ref Inventory stock = ref sim.World!.Inventories.Get(storage);
-        stock = stock.Add(item, count, sim.Content.Get<ItemDef>(item).StackSize, out int added);
+        GameWorld world = sim.World!;
+        int added = (int)Math.Clamp(Math.Min(count, (long)CapacityOf(sim.Content, world.Buildings.Get(storage)) - TotalStored(world, storage)), 0, int.MaxValue);
+        ref Inventory stock = ref world.Inventories.Get(storage);
+        stock = stock.AddPile(item, added);
         return added;
     }
 
@@ -290,16 +286,6 @@ public static class Storages
         return taken;
     }
 
-    /// <summary>
-    /// True when every stack of storage <paramref name="storage"/> holds something (an outpost whose stock is full,
-    /// 27.10.2026); false for anything without an inventory.
-    /// </summary>
-    public static bool IsEveryStackUsed(GameWorld world, EntityId storage)
-    {
-        ArgumentNullException.ThrowIfNull(world);
-        return world.Inventories.TryGet(storage, out Inventory stock) && stock.Backpack.Count > 0 && stock.UsedStacks == stock.Backpack.Count;
-    }
-
     /// <summary>Items of every kind <paramref name="storage"/> holds; 0 without an inventory.</summary>
     public static int TotalStored(GameWorld world, EntityId storage)
     {
@@ -309,21 +295,21 @@ public static class Storages
             return 0;
         }
 
-        int total = 0;
+        long total = 0;
         foreach (ItemSlot slot in stock.Backpack)
         {
             total += slot.Count;
         }
 
-        return total;
+        return (int)Math.Min(int.MaxValue, total);
     }
 
     /// <summary>
     /// Puts up to <paramref name="count"/> <paramref name="item"/> into the main storages (<see cref="StorageScope.Main"/>)
     /// that accept it, in entity order; returns how many went in (the rest is the caller's to report). Every item that comes
-    /// into the storages without a walk goes this way: the tax, loot and plunder, a refund and a demolished building's stock,
-    /// the load of a resident who leaves. An outpost's stock is never one of them (P-120, audit C-5, 30.10.2026): only the
-    /// outpost's miners put anything there.
+    /// into the storages without a walk goes this way: loot and plunder, a refund and a demolished building's stock, the load
+    /// of a resident who leaves. An outpost's stock is never one of them (P-120, audit C-5, 30.10.2026): only the outpost's
+    /// miners put anything there.
     /// </summary>
     internal static int DeliverToStorages(Simulation sim, DefId item, int count)
     {
@@ -341,6 +327,50 @@ public static class Storages
 
         return count - left;
     }
+
+    /// <summary>
+    /// Checks the stock of a loaded storage building (or of a building without storage): a storage working at a level holds an
+    /// inventory without equipment whose piles are distinct items (no gold), together at most its capacity; a building under
+    /// construction or without storage holds none. The first problem, or null.
+    /// </summary>
+    internal static string? CheckStock(Simulation sim, GameWorld world, EntityId entity, Building building)
+    {
+        int capacity = CapacityOf(sim.Content, building);
+        bool hasStock = world.Inventories.TryGet(entity, out Inventory stock);
+        if (capacity == 0)
+        {
+            return hasStock ? $"Building {entity} stores nothing but has a stock." : null;
+        }
+
+        if (!hasStock || stock.Equipment.Count != 0)
+        {
+            return $"Storage {entity} must have a stock without equipment.";
+        }
+
+        var seen = new HashSet<DefId>();
+        long total = 0;
+        foreach (ItemSlot slot in stock.Backpack)
+        {
+            if (slot.IsEmpty)
+            {
+                continue;
+            }
+
+            if (Treasury.IsGold(sim.Content, slot.Item) || !seen.Add(slot.Item))
+            {
+                return $"Storage {entity} holds gold or two piles of {slot.Item}.";
+            }
+
+            total += slot.Count;
+        }
+
+        return total > capacity ? $"Storage {entity} holds {total} items, more than its {capacity}." : null;
+    }
+
+    // The room of an available storage (its capacity less its stock and the loads reserved into it).
+    private static long FreeOf(Simulation sim, GameWorld world, EntityId storage, Building building) =>
+        (long)CapacityOf(sim.Content, building) - TotalStored(world, storage)
+        - world.Reservations.AmountReserved(ReservationTarget.OfBuilding(ReservationLayer.Storage, storage));
 }
 
 /// <summary>

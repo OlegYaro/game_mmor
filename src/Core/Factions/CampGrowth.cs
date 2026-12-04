@@ -23,7 +23,7 @@ public enum CampGrowthReason : byte
 /// The growth of a faction settlement (wave 2, ADR 0022; rewritten in wave 4a, Г6, Б16, 05_progression §4.2, 03_combat_design §8.1).
 /// </summary>
 /// <remarks>
-/// <para><b>Might.</b> A successful raid (stacks carried home, residents killed), captives and tribute add might
+/// <para><b>Might.</b> A successful raid (loads carried home, residents killed), captives and tribute add might
 /// (<see cref="SettlementRecord.Might"/>, <see cref="CampGrowthDef"/>). A camp the player beats back gathers nothing.</para>
 /// <para><b>Races without points</b> (<see cref="GrowsByPoints"/> false, the humans): the settlement reaches a level once its might
 /// reaches the level's <see cref="SettlementLevelDef.Might"/>, even before the level's day (<see cref="FactionRules.LevelOf(RaceDef, SettlementRecord, long)"/>).</para>

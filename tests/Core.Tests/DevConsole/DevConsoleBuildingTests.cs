@@ -76,7 +76,7 @@ public sealed class DevConsoleBuildingTests
         string[] lines = [.. console.Execute("buildings").Lines];
         Assert.Contains(lines, l => l.StartsWith($"{house} house L1 moving at {placed.X},{placed.Y} rot 0 (2x2) progress ", StringComparison.Ordinal)
             && l.EndsWith($"-> {mx},{my} rot 0", StringComparison.Ordinal));
-        Assert.Contains(lines, l => l.StartsWith($"{storage} storage L1 active", StringComparison.Ordinal) && l.EndsWith("| stock 0/20", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith($"{storage} storage L1 active", StringComparison.Ordinal) && l.EndsWith("| stock 0/4000", StringComparison.Ordinal)); // units held of the capacity (step 2 wave 2.3г)
 
         Assert.True(console.Execute($"cancelbuilding #{house.Index}v{house.Generation}").Success);
         sim.Step();
@@ -86,7 +86,7 @@ public sealed class DevConsoleBuildingTests
         sim.Step();
         Assert.False(sim.Entities.IsAlive(house));
         Assert.EndsWith(": ok", console.Execute("buildings").Lines[^1], StringComparison.Ordinal);
-        Assert.Contains("| stock 1/20: wood 15", console.Execute("buildings").Text, StringComparison.Ordinal);
+        Assert.Contains("| stock 15/4000: wood 15", console.Execute("buildings").Text, StringComparison.Ordinal);
     }
 
     [Fact]

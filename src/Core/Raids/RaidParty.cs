@@ -34,7 +34,7 @@ namespace Core.Raids;
 /// rolled (one draw of the same stream). A raid takes its points out of the source's garrison. The warning announces the
 /// composition and the habit (<see cref="RaidAnnouncement"/>); a raid of the habit «weak wall» picks the stretch of wall it
 /// storms when it arrives (<see cref="Siege.ISiegeHooks.WeakestWall"/>) and keeps it.</para>
-/// <para>Home: the survivors give their points back to the garrison, and the camp gathers might by the stacks they carried
+/// <para>Home: the survivors give their points back to the garrison, and the camp gathers might by the loads they carried
 /// home and the residents they killed (<see cref="CampGrowth"/>).</para>
 /// </remarks>
 public static class RaidParty

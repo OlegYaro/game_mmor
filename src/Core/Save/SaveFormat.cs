@@ -25,8 +25,10 @@ public static class SaveFormat
     /// below 100 were written by the builds before the reset and do not open. v101 (step 2 wave 2.3в, 03.12.2026, one
     /// production knob): the trades' "want N" (<c>settlement.wants</c>), the workshops' order (<c>ordered</c>,
     /// <c>remaining</c>) and keep (<c>workshopKeep</c>) are gone; a v100 file is refused like any older one, without a migration.
+    /// v102 (step 2 wave 2.3г, 03.12.2026, storage in units): the <c>storageFilter</c> components, <c>settlement.yard</c>, the
+    /// <c>tidy</c> job and the <c>yard</c> reservation layer left the format; a v101 file is refused like any older one.
     /// </remarks>
-    public const int CurrentVersion = 101;
+    public const int CurrentVersion = 102;
 
     /// <summary>Date of the format reset (ADR 0040), for logs and the player's message about an old file.</summary>
     public const string ResetDate = "03.12.2026";

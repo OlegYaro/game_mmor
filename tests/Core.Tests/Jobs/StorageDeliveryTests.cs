@@ -22,11 +22,10 @@ public sealed class StorageDeliveryTests(ITestOutputHelper output)
 
     // Steps `ticks` ticks and records every load a resident hands in at a storage: a resident walking to a storage whose
     // load got smaller in the tick. The job of a delivered load is the last board job the resident had.
-    // `full`: the first tick in which no storage had room for wood any more, or -1.
+    // `full`: the first tick in which no main storage had room any more (step 2 wave 2.3г: room in units, any item), or -1.
     private static List<HandIn> Watch(Simulation sim, int ticks, out long full)
     {
         GameWorld world = sim.World!;
-        DefId wood = Item(sim, "wood");
         full = -1;
         var seen = new List<HandIn>();
         var before = new Dictionary<EntityId, ResidentJob>();
@@ -44,7 +43,7 @@ public sealed class StorageDeliveryTests(ITestOutputHelper output)
             }
 
             sim.Step();
-            if (full < 0 && Storages.RefusalOf(sim, wood) == StorageRefusal.Full)
+            if (full < 0 && !Storages.HasRoom(sim, StorageScope.Main))
             {
                 full = sim.Tick;
             }
@@ -149,7 +148,7 @@ public sealed class StorageDeliveryTests(ITestOutputHelper output)
             output.WriteLine($"{job.Key,-7} first after {all[0].Tick - start,5} ticks, {all.Length,3} hand-ins, {all.Sum(h => h.Count),4} items, mean load {all.Average(h => h.Count):0.0}{between}");
         }
 
-        output.WriteLine(full < 0 ? "the storage still takes wood" : $"the storage is full for wood after {full - start} ticks");
+        output.WriteLine(full < 0 ? "the storage still has room" : $"the storage is full after {full - start} ticks");
 
         // Every resident handed loads in, and so did every kind of work.
         Assert.All(residents, r => Assert.Contains(handIns, h => h.Resident == r));
@@ -175,7 +174,7 @@ public sealed class StorageDeliveryTests(ITestOutputHelper output)
     [Fact]
     [Trait("Req", "FR-ECO-01")]
     [Trait("Req", "FR-NPC-06")]
-    public void ALoadNoStorageCanBeReachedForSaysSoAndIsHandedInOnceTheWayIsFree()
+    public void ALoadNoStorageCanBeReachedForWaitsInTheHandsAndIsHandedInOnceTheWayIsFree()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId lumberjack = Spawn(sim, "lumberjack");
@@ -183,15 +182,14 @@ public sealed class StorageDeliveryTests(ITestOutputHelper output)
         StepUntil(sim, () => JobOf(sim, lumberjack).Phase == JobPhase.Working);
 
         // The only storage gets walled in while the lumberjack chops: with a full load it cannot walk up to it, bans it
-        // and stands idle with the load. The storage has room and takes wood, so the settlement-wide reason is none; the
-        // resident's own reason is that no storage can be reached (not "waiting for work").
+        // and stands idle with the load. The storage has room (step 2 wave 2.3г: the idle reason answers what the player can
+        // change, room and storages, not one walker's way), so the resident names no storage reason.
         (EntityId wall, List<(int X, int Y)> tiles) = WallIn(sim, storage);
         StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.None && JobOf(sim, lumberjack).IsCarrying, limit: 5_000);
         ReservationTarget into = ReservationTarget.OfBuilding(ReservationLayer.Storage, storage);
         Assert.True(sim.World!.Reservations.IsBanned(lumberjack, into, sim.Tick));
-        Assert.Equal(StorageRefusal.None, Storages.RefusalOf(sim, Item(sim, "wood")));
-        Assert.Equal(StorageRefusal.Unreachable, JobBoard.LoadRefusal(sim, lumberjack));
-        Assert.DoesNotContain(sim.World.EconomyEvents, e => e.Kind is EconomyEventKind.ItemRefused or EconomyEventKind.StoragesFull);
+        Assert.True(Storages.HasRoom(sim, StorageScope.Main));
+        Assert.Equal(default, JobBoard.IdleReasonOf(sim, lumberjack));
 
         // The way is free again: once the ban ends the load goes in, and the status clears.
         foreach ((int x, int y) in tiles)
@@ -202,7 +200,7 @@ public sealed class StorageDeliveryTests(ITestOutputHelper output)
         int load = JobOf(sim, lumberjack).CarryCount;
         StepUntil(sim, () => Stored(sim, storage, "wood") > 0, limit: sim.Content.Economy.JobRetryCooldownTicks + sim.Content.Economy.IdleThinkMaxIntervalTicks + 2_000);
         Assert.Equal(load, Stored(sim, storage, "wood"));
-        Assert.Equal(StorageRefusal.None, JobBoard.LoadRefusal(sim, lumberjack));
+        Assert.Equal(default, JobBoard.IdleReasonOf(sim, lumberjack));
     }
 
     [Fact]
@@ -212,16 +210,15 @@ public sealed class StorageDeliveryTests(ITestOutputHelper output)
     {
         // The first storage is full: the lumberjack stands with empty hands and "no room in the storages".
         (Simulation sim, EntityId first) = NewSettlement();
-        Fill(sim, first, "stone", 50 * 19);
-        Fill(sim, first, "berries", 100);
+        FillUp(sim, first, "stone");
         EntityId lumberjack = Spawn(sim, "lumberjack");
         sim.Step(20);
-        Assert.Equal(StorageRefusal.Full, JobBoard.IdleRefusal(sim, lumberjack));
+        Assert.Equal(new IdleReason(IdleCause.StoragesFull, JobKind.None), JobBoard.IdleReasonOf(sim, lumberjack));
 
         // The player builds a second storage (any number may stand): the status clears and full loads go into it.
         EntityId second = Build(sim, "storage");
         Assert.Equal(2, sim.World!.Buildings.Values.ToArray().Count(b => sim.Content.Get(b.Def).Id == "storage"));
-        Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(sim, lumberjack));
+        Assert.Equal(default, JobBoard.IdleReasonOf(sim, lumberjack));
         StepUntil(sim, () => Stored(sim, second, "wood") == sim.Content.Economy.CarryCapacity, limit: 10_000);
         Assert.Equal(0, Stored(sim, first, "wood"));
     }

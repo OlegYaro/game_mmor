@@ -10,8 +10,8 @@ namespace Core.Economy;
 
 /// <summary>
 /// The settlement's economy rules that change the state (FR-ECO-01, FR-ECO-06, FR-ECO-10, A5): the daily meal and the
-/// tax, the food shortage and hungry residents leaving, storage filters, the hero's deposit, loading the saved economy.
-/// Read-only numbers are in <see cref="FoodSupply"/> and <see cref="Storages"/>.
+/// tax, the food shortage and hungry residents leaving, the hero's deposit, loading the saved economy. Read-only numbers are in
+/// <see cref="FoodSupply"/> and <see cref="Storages"/>.
 /// </summary>
 /// <remarks>
 /// <para>At the first tick of every game day (not tick 0): every resident but the leaving ones eats
@@ -23,8 +23,6 @@ namespace Core.Economy;
 /// days while the shortage lasts. A complete meal ends the shortage; when the rest lasts at most
 /// <see cref="EconomyBalanceDef.WarnDaysBeforeEmpty"/> days the player is warned. Then the tax
 /// (<see cref="FoodSupply.TaxPerDay"/>) goes into the settlement's treasury (wave 1b, <see cref="Treasury"/>).</para>
-/// <para>When a resident or the hero holds an item that no storage takes (filters or full storages), the player is warned
-/// at most once per game day per item (<see cref="WarnIfNowhereToPut"/>).</para>
 /// </remarks>
 internal static class EconomyRules
 {
@@ -44,34 +42,6 @@ internal static class EconomyRules
         CollectTax(sim, world);
         Loot.LairRules.CollectIncome(sim, world); // wave 4: the places of power pay before the wages
         PayWages(sim, world);
-    }
-
-    /// <summary>Executes <see cref="SetStorageFilterCommand"/>.</summary>
-    public static void OrderSetFilter(Simulation sim, EntityId storage, int categories)
-    {
-        if (sim.World is not { } world || !world.Buildings.TryGet(storage, out Building building) || !Construction.IsStorage(Construction.DefOf(sim.Content, building))
-            || building.Settlement != Building.PlayerSettlement)
-        {
-            Log(sim, LogLevel.Warning, $"{SetStorageFilterCommand.KindName} ignored: {storage} is not a storage of the settlement");
-            return;
-        }
-
-        if ((categories & ~ItemCategories.AllMask) != 0)
-        {
-            Log(sim, LogLevel.Warning, $"{SetStorageFilterCommand.KindName} ignored: mask {categories} has bits of no category");
-            return;
-        }
-
-        if (categories == ItemCategories.AllMask)
-        {
-            world.StorageFilters.Remove(storage);
-        }
-        else
-        {
-            world.StorageFilters.Set(storage, new StorageFilter(categories));
-        }
-
-        Log(sim, LogLevel.Info, $"{storage} takes {DescribeCategories(categories)}");
     }
 
     /// <summary>Executes <see cref="DepositHeroItemsCommand"/>.</summary>
@@ -119,50 +89,11 @@ internal static class EconomyRules
         Log(sim, LogLevel.Info, $"The hero stored {moved} items in {storage}; {kept} stay in the backpack");
     }
 
-    /// <summary>
-    /// Warns the player when a resident or the hero holds <paramref name="count"/> <paramref name="item"/> that no storage
-    /// takes: an <see cref="EconomyEventKind.ItemRefused"/> or <see cref="EconomyEventKind.StoragesFull"/> event and a
-    /// warning in the log, at most once per game day per item. Nothing while some storage takes the item or while the
-    /// settlement has no storage at all (the hero gathers before the first one is built).
-    /// </summary>
-    public static void WarnIfNowhereToPut(Simulation sim, GameWorld world, DefId item, int count)
-    {
-        long day = sim.Now.Day;
-        if (count <= 0 || world.WasRefusalWarned(item, day))
-        {
-            return;
-        }
-
-        StorageRefusal refusal = Storages.RefusalOf(sim, item);
-        if (refusal is not (StorageRefusal.Filtered or StorageRefusal.Full) || !world.TryMarkRefusalWarning(item, day))
-        {
-            return;
-        }
-
-        string id = sim.Content.Get(item).Id;
-        bool full = refusal == StorageRefusal.Full;
-        world.AddEconomyEvent(sim.Tick, full ? EconomyEventKind.StoragesFull : EconomyEventKind.ItemRefused, id, count, 0, 0);
-        Log(sim, LogLevel.Warning, full
-            ? $"Nowhere to put {count} {id}: every storage that takes it is full"
-            : $"Nowhere to put {count} {id}: no storage filter allows it");
-    }
-
-    /// <summary>Loads the storage filters and food state after the buildings and residents, validating them.</summary>
-    /// <exception cref="ArgumentException">An entry is inconsistent.</exception>
+    /// <summary>Loads the food state after the buildings and residents, validating it.</summary>
+    /// <exception cref="ArgumentException">The state is inconsistent.</exception>
     public static void Restore(Simulation sim, WorldState state)
     {
         GameWorld world = sim.World!;
-        foreach (ComponentEntry<StorageFilter> entry in state.StorageFilters)
-        {
-            if (!world.Buildings.TryGet(entry.Entity, out Building building) || !Construction.IsStorage(Construction.DefOf(sim.Content, building))
-                || entry.Value.Categories < 0 || entry.Value.Categories >= ItemCategories.AllMask)
-            {
-                throw new ArgumentException($"Storage filter of {entry.Entity} is invalid: {entry.Value}.", nameof(state));
-            }
-
-            world.StorageFilters.Add(entry.Entity, entry.Value);
-        }
-
         bool leaveOk = state.LastLeaveDay == GameWorld.NoLeaveDay || (state.DaysWithoutFood > 0 && state.LastLeaveDay >= 0 && state.LastLeaveDay <= sim.Now.Day);
         if (state.DaysWithoutFood < 0 || !leaveOk)
         {
@@ -295,20 +226,6 @@ internal static class EconomyRules
         }
 
         return null;
-    }
-
-    private static string DescribeCategories(int categories)
-    {
-        var names = new List<string>();
-        for (int i = 0; i < ItemCategories.All.Count; i++)
-        {
-            if ((categories & (1 << i)) != 0)
-            {
-                names.Add(ItemCategories.All[i]);
-            }
-        }
-
-        return names.Count == 0 ? "nothing" : string.Join(", ", names);
     }
 
     private static void Log(Simulation sim, LogLevel level, string message) =>

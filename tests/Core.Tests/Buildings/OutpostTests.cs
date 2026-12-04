@@ -151,11 +151,13 @@ public sealed class OutpostTests
         StepUntilActive(sim, mine);
         StepUntilActive(sim, outpost);
 
-        // An outpost is a storage of 10 stacks (27.10.2026; 6 before) with a garrison of three guards or archers (two guards before).
+        // An outpost is a storage of 500 units (step 2 wave 2.3г; 10 stacks before) with a garrison of three guards or archers (two
+        // guards before).
         Building built = BuildingOf(sim, outpost);
         BuildingDef def = Construction.DefOf(sim.Content, built);
         Assert.True(Construction.IsStorage(def));
-        Assert.Equal(10, sim.World!.Inventories.Get(outpost).Backpack.Count);
+        Assert.Equal(500, Core.Economy.Storages.CapacityOf(sim.Content, built));
+        Assert.True(sim.World!.Inventories.Has(outpost));
         Assert.True(WorkCrews.TryGetGarrison(sim.Content, built, out DefId guard, out int slots));
         Assert.Equal(("guard", 3), (sim.Content.Get<ProfessionDef>(guard).Id, slots));
         Assert.Equal(["guard", "archer"], Construction.LevelOf(sim.Content, built).Garrison!.Professions);

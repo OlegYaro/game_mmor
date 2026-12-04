@@ -25,7 +25,7 @@
       "retreatPowerPermille": 600,
       "maxSiegeTicks": 2250,
       "lootRadiusTiles": 40,
-      "stacksPerFighter": 1,
+      "lootPerFighter": 50,
       "retaliationMinDays": 3,
       "retaliationMaxDays": 7,
       "retaliationPermille": 1500,

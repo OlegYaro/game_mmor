@@ -226,7 +226,7 @@ internal static partial class BuiltInCommands
         foreach (PartyRecord party in world.Factions.Parties)
         {
             lines.Add(string.Create(inv,
-                $"  party {party.Id} {FactionNames.PartyKinds[(int)party.Kind]} of {FactionIds.NameOf(content, party.Faction)}: {FactionNames.PartyStates[(int)party.State]}, {RaidParty.CountOf(party.Composition)} fighters ({party.Points} points, habit {RaidHabits.NameOf(party.Habit)}) from settlement {party.Source}, warn {party.WarnTick}, arrive {party.ArriveTick} from the {RaidParty.DirectionFromCenter(sim, world, party.EntryTile)}, on the map {RaidTactics.MembersOf(world, party.Id).Count} of {party.InitialCount}, fallen {RaidParty.CountOf(party.FallenList)}, killed {party.ResidentsLost} ({party.SoldiersLost} soldiers), took {party.StacksTaken} stacks and {party.GoldTaken} gold"));
+                $"  party {party.Id} {FactionNames.PartyKinds[(int)party.Kind]} of {FactionIds.NameOf(content, party.Faction)}: {FactionNames.PartyStates[(int)party.State]}, {RaidParty.CountOf(party.Composition)} fighters ({party.Points} points, habit {RaidHabits.NameOf(party.Habit)}) from settlement {party.Source}, warn {party.WarnTick}, arrive {party.ArriveTick} from the {RaidParty.DirectionFromCenter(sim, world, party.EntryTile)}, on the map {RaidTactics.MembersOf(world, party.Id).Count} of {party.InitialCount}, fallen {RaidParty.CountOf(party.FallenList)}, killed {party.ResidentsLost} ({party.SoldiersLost} soldiers), took {party.StacksTaken} loads and {party.GoldTaken} gold"));
         }
 
         if (world.Factions.Parties.Count == 0)

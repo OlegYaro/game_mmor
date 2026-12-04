@@ -507,7 +507,8 @@ internal static partial class BuiltInCommands
             if (world.Inventories.TryGet(owners[i], out Inventory stock))
             {
                 string items = string.Join(", ", stock.Backpack.Where(s => !s.IsEmpty).Select(s => string.Create(inv, $"{sim.Content.Get(s.Item).Id} {s.Count}")));
-                line += string.Create(inv, $" | stock {stock.UsedStacks}/{stock.Backpack.Count}{(items.Length == 0 ? string.Empty : ": " + items)}");
+                line += string.Create(inv,
+                    $" | stock {Economy.Storages.TotalStored(world, owners[i])}/{Economy.Storages.CapacityOf(sim.Content, b)}{(items.Length == 0 ? string.Empty : ": " + items)}");
             }
 
             lines.Add(line);

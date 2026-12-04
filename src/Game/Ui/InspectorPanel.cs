@@ -573,18 +573,13 @@ public partial class InspectorPanel : Control
             _text.Append(Tr("ui.inspector.stock_empty"));
         }
 
-        _text.Append('\n').Append(BuildingText.Format(this, "ui.inspector.stacks", stock.UsedStacks, def.Levels[building.Level - 1].Storage));
-
-        // Wave 1b (ECO-053): goods waiting in the yard for a free stack.
-        int waiting = 0;
-        foreach (YardEntry entry in world.Yard)
+        // Step 2 wave 2.3г: "Storage: N of M" in units, and a warning from the top bar's warning share (90 %).
+        int stored = Storages.TotalStored(world, Selected);
+        int capacity = Storages.CapacityOf(content, building);
+        _text.Append('\n').Append(BuildingText.Format(this, StorageFillKey, stored, capacity));
+        if (StorageWarning(stored, capacity) is { } warning)
         {
-            waiting += entry.Storage == Selected ? entry.Count : 0;
-        }
-
-        if (waiting > 0)
-        {
-            _text.Append('\n').Append(BuildingText.Format(this, "ui.inspector.status.yard", waiting));
+            _text.Append('\n').Append(Tr(warning));
         }
 
         SetText(_stock, _text.ToString());

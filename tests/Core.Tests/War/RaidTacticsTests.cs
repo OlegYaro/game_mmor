@@ -82,13 +82,12 @@ public sealed class RaidTacticsTests
     [Fact]
     [Trait("Req", "FR-WAR-05")]
     [Trait("Req", "FR-WAR-16")]
-    public void AnUndefendedTownLosesAStackPerRaiderAndTheLootIsLost()
+    public void AnUndefendedTownLosesALoadPerRaiderAndTheLootIsLost()
     {
         (Simulation sim, EntityId storage) = NewTown(villagers: 2);
         GameWorld world = sim.World!;
         JobTestWorld.Fill(sim, storage, "wood", 200);
         PartyRecord party = ForceRaid(sim, 90);
-        int stacksBefore = world.Inventories.Get(storage).UsedStacks;
         long heldBefore = world.Inventories.Get(storage).Backpack.Sum(slot => (long)slot.Count);
         long lostBefore = TotalLost(sim);
         StepUntil(sim, PartyState.Retreating);
@@ -100,12 +99,12 @@ public sealed class RaidTacticsTests
         FactionEvent retreated = Assert.Single(world.FactionEvents, e => e.Kind == FactionEventKind.RaidRetreated);
         int taken = world.CombatEvents.Count(e => e.Kind == CombatEventKind.LootTaken);
         Assert.Equal(3, taken);
-        Assert.Equal(taken, retreated.Total);
-        Assert.Equal(stacksBefore - 3, world.Inventories.Get(storage).UsedStacks);
+        Assert.Equal(taken, retreated.Total); // one load per thief (step 2 wave 2.3г)
 
-        // The loot left with the raiders: lost to the settlement, exactly what left the storage.
+        // The loot left with the raiders: lost to the settlement, exactly what left the storage, at most a load of
+        // RaidBalanceDef.LootPerFighter items per raider.
         long carried = heldBefore - world.Inventories.Get(storage).Backpack.Sum(slot => (long)slot.Count);
-        Assert.True(carried > 0);
+        Assert.InRange(carried, 1, 3L * sim.Content.Raids.LootPerFighter);
         Assert.Equal(lostBefore + carried, TotalLost(sim));
         Assert.Empty(Members(sim, home));
         Assert.Equal(0, sim.World!.PartyMembers.Count);

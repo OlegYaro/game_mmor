@@ -1213,24 +1213,9 @@ internal sealed class BotContext
         return best;
     }
 
-    /// <summary>Used share of the main storages' stacks, permille (0 without a storage).</summary>
-    public int StorageUsedPermille()
-    {
-        long used = 0;
-        long total = 0;
-        ReadOnlySpan<EntityId> owners = World.Buildings.Entities;
-        Span<Building> buildings = World.Buildings.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            BuildingDef def = Construction.DefOf(Content, buildings[i]);
-            if (Construction.IsAvailableStorage(World, owners[i], buildings[i]) && Construction.IsStorage(def) && !Outposts.IsOutpost(def))
-            {
-                Inventory stock = World.Inventories.Get(owners[i]);
-                used += stock.UsedStacks;
-                total += stock.Backpack.Count;
-            }
-        }
-
-        return total == 0 ? 0 : (int)(used * 1000 / total);
-    }
+    /// <summary>
+    /// Used share of the main storages' capacity, permille (0 without a storage): step 2 wave 2.3г, the items held against the
+    /// capacity in units (<see cref="StorageFill"/>, the top bar's number).
+    /// </summary>
+    public int StorageUsedPermille() => StorageFill.Capture(Sim).Permille;
 }

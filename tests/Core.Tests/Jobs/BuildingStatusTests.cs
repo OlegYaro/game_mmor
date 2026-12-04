@@ -69,8 +69,10 @@ public sealed class BuildingStatusTests
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         Assert.Equal(default, BuildingStatuses.Of(sim, storage));
-        Fill(sim, storage, "stone", 50 * 20);
-        Assert.Equal(new BuildingStatus(BuildingStatusKind.StorageFull), BuildingStatuses.Of(sim, storage));
+        Fill(sim, storage, "stone", RoomLeft(sim, storage) - 1);
+        Assert.Equal(default, BuildingStatuses.Of(sim, storage)); // one unit of room left
+        Fill(sim, storage, "stone", 1);
+        Assert.Equal(new BuildingStatus(BuildingStatusKind.StorageFull), BuildingStatuses.Of(sim, storage)); // its capacity in units
 
         // A house has no work; an unknown entity has no status.
         Assert.Equal(default, BuildingStatuses.Of(sim, Build(sim, "house")));

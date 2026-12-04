@@ -70,18 +70,20 @@ public sealed class UpgradeAndCancelTests
         sim.Step();
         Assert.True(sim.Content.TryGetId("berries", out DefId berries));
         ref Inventory stock = ref sim.World!.Inventories.Get(depot);
-        stock = stock.Add(berries, 150, 100, out _);
-        Assert.Equal(2, sim.World.Inventories.Get(depot).Backpack.Count);
+        stock = stock.AddPile(berries, 150);
+        Assert.Equal(200, Core.Economy.Storages.CapacityOf(sim.Content, BuildingOf(sim, depot))); // step 2 wave 2.3г: in units
         Assert.Equal(150, Count(sim, "berries"));
 
         GiveCost(sim, "test_depot", 2);
         Assert.Equal(BuildResult.Ok, Order(sim, new UpgradeBuildingCommand(depot)).Result);
         Assert.Equal(0, Count(sim, "berries")); // not available while upgrading
+        Assert.Equal(200, Core.Economy.Storages.CapacityOf(sim.Content, BuildingOf(sim, depot))); // the previous level meanwhile
         StepUntilActive(sim, depot);
         sim.Step();
 
         Inventory grown = sim.World.Inventories.Get(depot);
-        Assert.Equal(4, grown.Backpack.Count);
+        Assert.Equal(400, Core.Economy.Storages.CapacityOf(sim.Content, BuildingOf(sim, depot)));
+        Assert.Equal([new ItemSlot(berries, 150)], grown.Backpack); // the same pile, kept
         Assert.Equal(150, grown.Count(berries));
         Assert.Equal(150, Count(sim, "berries"));
     }

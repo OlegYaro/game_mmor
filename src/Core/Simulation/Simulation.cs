@@ -43,7 +43,7 @@ public sealed record SimulationState(
 /// fog of war, revealers, the hero, buildings, residents and a difficulty; it adds the <c>game</c>, <c>fog</c>,
 /// <c>tiles</c>, <c>residents</c>, <c>jobs</c>, <c>economy</c>, <c>pois</c>, <c>factions</c> and <c>combat</c> hash subsystems
 /// and the <c>revealer</c>, <c>hero</c>, <c>inventory</c>, <c>mover</c>, <c>building</c>, <c>resident</c>, <c>job</c>,
-/// <c>storage_filter</c>, <c>workshop</c>, <c>work_crew</c>, <c>combatant</c>, <c>combat_order</c>, <c>party_member</c>,
+/// <c>workshop</c>, <c>work_crew</c>, <c>combatant</c>, <c>combat_order</c>, <c>party_member</c>,
 /// <c>durability</c>, <c>ladder</c> and <c>garrison_order</c> stores. A core simulation (the constructor; M0 tests and replays)
 /// has no world and keeps exactly the M0 state layout.</para>
 /// <para><see cref="Tick"/> is the number of the last executed tick; it is 0 before the first <see cref="Step"/>.
@@ -122,10 +122,7 @@ public sealed class Simulation : IStateHashable
     /// <summary>Name of the <see cref="Jobs.ResidentJob"/> store (games only; registered after <see cref="ResidentStoreName"/>).</summary>
     public const string JobStoreName = "job";
 
-    /// <summary>Name of the <see cref="Economy.StorageFilter"/> store (games only; registered after <see cref="JobStoreName"/>).</summary>
-    public const string StorageFilterStoreName = "storage_filter";
-
-    /// <summary>Name of the <see cref="Economy.Workshop"/> store (games only; registered after <see cref="StorageFilterStoreName"/>).</summary>
+    /// <summary>Name of the <see cref="Economy.Workshop"/> store (games only; registered after <see cref="JobStoreName"/>).</summary>
     public const string WorkshopStoreName = "workshop";
 
     /// <summary>Name of the <see cref="Jobs.WorkCrew"/> store (games only; registered after <see cref="WorkshopStoreName"/>).</summary>
@@ -478,11 +475,11 @@ public sealed class Simulation : IStateHashable
                 : new WorldState(World.Size, World.Map.Version, World.MapHash, World.Fog.CopyExplored(), World.Revealers.GetEntries(),
                     World.Heroes.GetEntries(), World.Inventories.GetEntries(), World.Movers.GetEntries(), World.Buildings.GetEntries(),
                     World.Tiles.CaptureState(), World.Residents.GetEntries(), World.ReachedEra, World.Jobs.GetEntries(),
-                    World.StorageFilters.GetEntries(), World.Reservations.CaptureState(), World.DaysWithoutFood,
+                    World.Reservations.CaptureState(), World.DaysWithoutFood,
                     World.LastLeaveDay, World.Workshops.GetEntries(), World.Crews.GetEntries(), World.Pois.CopyOpenedTiles(),
                     World.Combatants.GetEntries(), World.CombatOrders.GetEntries(), World.PartyMembers.GetEntries(), World.Durabilities.GetEntries(),
                     World.Ladders.GetEntries(), World.Factions.CaptureState(), World.Combat.CaptureState(), World.GarrisonOrders.GetEntries(),
-                    new LaborState(World.Treasury, World.StockHolds.ToArray(), World.Yard.ToArray()), World.Chief.Snapshot()));
+                    new LaborState(World.Treasury, World.StockHolds.ToArray()), World.Chief.Snapshot()));
     }
 
     /// <summary>Queues a command for tick <c><see cref="Tick"/> + 1</c> (also when called from inside a step).</summary>

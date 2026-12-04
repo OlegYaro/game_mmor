@@ -13,8 +13,8 @@ namespace Core.Tests.Save;
 
 /// <summary>
 /// Saves with work and food (format v5 and v6, FR-SAVE-02/04, FR-NPC-06, FR-NPC-07, FR-ECO-01, FR-ECO-10): jobs (a farmer's load
-/// mid-cycle included), reservations, bans, storage filters and the food state are saved; a game saved in the middle of the work continues
-/// exactly like the uninterrupted one; damaged entries are rejected.
+/// mid-cycle included), reservations, bans and the food state are saved (step 2 wave 2.3г: no storage filters any more); a game
+/// saved in the middle of the work continues exactly like the uninterrupted one; damaged entries are rejected.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class SaveJobTests
@@ -22,16 +22,15 @@ public sealed class SaveJobTests
     private static readonly Lazy<byte[]> _working = new(() => SaveGame.ToBytes(BuildWorking(), new SaveWriteOptions(Indented: true)));
 
     /// <summary>
-    /// A settlement at work: storage (no money taken in), field, house; a lumberjack, two farmers and a blacksmith; a
-    /// lumberjack banned from a far tree; two days without food so far (one resident has left); run until the lumberjack
-    /// carries wood to the storage while a farmer works the field with vegetables of earlier cycles in its load.
+    /// A settlement at work: storage, field, house; a lumberjack, two farmers and a blacksmith; a lumberjack banned from a far
+    /// tree; two days without food so far (one resident has left); run until the lumberjack carries wood to the storage while a
+    /// farmer works the field with vegetables of earlier cycles in its load.
     /// </summary>
     internal static Simulation BuildWorking()
     {
-        (Simulation sim, EntityId storage) = NewSettlement();
+        (Simulation sim, _) = NewSettlement();
         Build(sim, "field");
         Build(sim, "house");
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask & ~ItemCategories.BitOf(ItemCategories.Currency)));
         EntityId lumberjack = Spawn(sim, "lumberjack");
         EntityId[] farmers = [Spawn(sim, "farmer"), Spawn(sim, "farmer")];
         SpawnIdle(sim, "blacksmith"); // every priority 0: an idle resident in the save
@@ -117,7 +116,7 @@ public sealed class SaveJobTests
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "FR-NPC-07")]
-    public void TheBodyHoldsJobsReservationsBansFiltersAndTheFoodState()
+    public void TheBodyHoldsJobsReservationsBansAndTheFoodState()
     {
         Simulation sim = BuildWorking();
         JsonObject body = Body(_working.Value);
@@ -134,8 +133,9 @@ public sealed class SaveJobTests
             && (int)j["carryCount"]! > 0);
         Assert.Equal("", (string?)components["job"]!.AsArray().Single(j => (string?)j!["kind"] == "none")!["carryItem"]);
         Assert.False(components.ContainsKey("workOutput")); // gone with format v5
+        Assert.False(components.ContainsKey("storageFilter")); // gone with format v102 (step 2 wave 2.3г)
+        Assert.False(body["settlement"]!.AsObject().ContainsKey("yard")); // gone with format v102
         Assert.DoesNotContain(components["resident"]!.AsArray().SelectMany(r => r!["priorities"]!.AsArray()), p => (string?)p!["job"] == "deliver");
-        Assert.Equal(["resource", "food", "material"], components["storageFilter"]![0]!["categories"]!.AsArray().Select(c => (string)c!));
 
         JsonArray reservations = body["jobs"]!["reservations"]!.AsArray();
         Assert.Equal(sim.World.Reservations.Reservations.Count, reservations.Count);
@@ -156,14 +156,14 @@ public sealed class SaveJobTests
     [InlineData("job without its reservations")]
     [InlineData("ban of a building")]
     [InlineData("ban that has ended")]
-    [InlineData("filter on a house")]
-    [InlineData("filter that allows everything")]
     [InlineData("farm load of another item")]
     [InlineData("deliver with a building")]
     [InlineData("deliver walking to a target")]
     [InlineData("deliver priority")]
     [InlineData("haul job")]
     [InlineData("output reservation")]
+    [InlineData("yard reservation")]
+    [InlineData("tidy job")]
     [InlineData("negative days without food")]
     [InlineData("leave day without a shortage")]
     [InlineData("leave day in the future")]
@@ -177,8 +177,6 @@ public sealed class SaveJobTests
     [InlineData("unknown job kind")]
     [InlineData("unknown phase")]
     [InlineData("unknown layer")]
-    [InlineData("unknown category")]
-    [InlineData("repeated category")]
     [InlineData("unknown carried item")]
     [InlineData("priorities out of order")]
     [InlineData("priority above 4")]
@@ -225,8 +223,6 @@ public sealed class SaveJobTests
             case "job without its reservations": reservations.Clear(); break;
             case "ban of a building": ban["holderIndex"] = storage["index"]!.DeepClone(); break;
             case "ban that has ended": ban["untilTick"] = body["tick"]!.DeepClone(); break;
-            case "filter on a house": components["storageFilter"]![0]!["index"] = house["index"]!.DeepClone(); break;
-            case "filter that allows everything": components["storageFilter"]![0]!["categories"] = new JsonArray("resource", "food", "material", "currency"); break;
             case "farm load of another item": farm["carryItem"] = "wood"; break;
             case "deliver with a building":
                 chop["kind"] = "deliver";
@@ -240,6 +236,8 @@ public sealed class SaveJobTests
             case "deliver priority": lumberjack["priorities"]!.AsArray().Insert(0, new JsonObject { ["job"] = "deliver", ["priority"] = 1 }); break;
             case "haul job": chop["kind"] = "haul"; break;
             case "output reservation": reservations.First(r => (string?)r!["layer"] == "work_slot")!["layer"] = "output"; break;
+            case "yard reservation": reservations.First(r => (string?)r!["layer"] == "storage")!["layer"] = "yard"; break; // retired with v102
+            case "tidy job": chop["kind"] = "tidy"; break; // retired with v102
             case "negative days without food": settlement["daysWithoutFood"] = -1; break;
             case "leave day without a shortage": settlement["daysWithoutFood"] = 0; break;
             case "leave day in the future": settlement["lastLeaveDay"] = 9; break;
@@ -253,8 +251,6 @@ public sealed class SaveJobTests
             case "unknown job kind": chop["kind"] = "dance"; break;
             case "unknown phase": chop["phase"] = "napping"; break;
             case "unknown layer": reservations[0]!["layer"] = "attic"; break;
-            case "unknown category": components["storageFilter"]![0]!["categories"] = new JsonArray("gems"); break;
-            case "repeated category": components["storageFilter"]![0]!["categories"] = new JsonArray("food", "food"); break;
             case "unknown carried item": chop["carryItem"] = "unobtainium"; break;
             case "priorities out of order":
                 JsonArray priorities = lumberjack["priorities"]!.AsArray();

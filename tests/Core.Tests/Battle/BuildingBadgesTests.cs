@@ -38,6 +38,5 @@ public sealed class BuildingBadgesTests
         Assert.Null(Icon(default));
         Assert.Null(Icon(new BuildingStatus(BuildingStatusKind.Building, Count: 2)));
         Assert.Null(Icon(new BuildingStatus(BuildingStatusKind.LimitReached, "wood", Limit: 0)));
-        Assert.Null(Icon(new BuildingStatus(BuildingStatusKind.YardWaiting, Count: 3)));
     }
 }

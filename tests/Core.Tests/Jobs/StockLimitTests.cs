@@ -78,7 +78,7 @@ public sealed class StockLimitTests
 
         Assert.Equal(chopped, Gathered(sim, "wood"));
         Assert.True(Stored(sim, storage, "wood") < 20 + sim.Content.Economy.CarryCapacity);
-        Assert.True(JobOf(sim, lumberjack).Kind != JobKind.None || JobBoard.IdleRefusal(sim, lumberjack) == StorageRefusal.LimitReached);
+        Assert.True(JobOf(sim, lumberjack).Kind != JobKind.None || JobBoard.IdleReasonOf(sim, lumberjack).Cause == IdleCause.LimitReached);
 
         // The stock falls under the hold: it chops again.
         sim.World!.Inventories.Get(storage) = sim.World.Inventories.Get(storage).Remove(Item(sim, "wood"), 15, out _);

@@ -56,14 +56,7 @@ public static class PacifyScenario
             return "no storage or no berries";
         }
 
-        if (!world.Inventories.Has(storage))
-        {
-            int stacks = Construction.LevelOf(sim.Content, world.Buildings.Get(storage)).Storage;
-            world.Inventories.Add(storage, new Core.Heroes.Inventory(new Core.Heroes.ItemSlot[stacks], []));
-        }
-
-        ref Core.Heroes.Inventory stock = ref world.Inventories.Get(storage);
-        stock = stock.Add(berries, 600, sim.Content.Get<Core.Content.ItemDef>(berries).StackSize, out _);
+        BuildingRenderSmoke.PutIntoStorage(sim, storage, berries, 600);
         for (int i = 0; i < Guards; i++)
         {
             host.Send(new SpawnResidentCommand("guard"));
@@ -99,9 +92,7 @@ public static class PacifyScenario
         {
             if (sim.Content.Get(world.Buildings.Get(entity).Def).Id == "storage" && world.Inventories.Has(entity))
             {
-                ref Core.Heroes.Inventory stock = ref world.Inventories.Get(entity);
-                stock = stock.Add(item, amount, sim.Content.Get<Core.Content.ItemDef>(item).StackSize, out int added);
-                return added == amount;
+                return BuildingRenderSmoke.PutIntoStorage(sim, entity, item, amount) == amount;
             }
         }
 

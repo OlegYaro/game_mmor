@@ -40,8 +40,11 @@ namespace Core.Content;
 /// defenders' power at the chosen fronts (besides the routed share of <c>assault.json withdraw</c> and <paramref name="MaxSiegeTicks"/>).
 /// </param>
 /// <param name="MaxSiegeTicks">A raid retreats after this many ticks on the map.</param>
-/// <param name="LootRadiusTiles">A retreating fighter takes a stack from a storage (or gold at the center) within this many tiles.</param>
-/// <param name="StacksPerFighter">Stacks one retreating fighter carries off.</param>
+/// <param name="LootRadiusTiles">A retreating fighter takes its load from a storage (or gold at the center) within this many tiles.</param>
+/// <param name="LootPerFighter">
+/// Most items one retreating fighter carries off a storage, of the good worth the most there (step 2 wave 2.3г: a part of the most
+/// valuable good, no more stacks); 0 takes nothing.
+/// </param>
 /// <param name="RetaliationMinDays">The retaliation for a destroyed settlement comes after at least this many days...</param>
 /// <param name="RetaliationMaxDays">...and at most this many.</param>
 /// <param name="RetaliationPermille">Strength and cap of a retaliation, in thousandths of a raid's.</param>
@@ -50,7 +53,7 @@ namespace Core.Content;
 /// <param name="FirstRaid">The first raid of a small settlement waits (03_plan §C п. 6).</param>
 /// <param name="PopulationCaps">Most raid points by the player's residents (К7: by population, not by era), ascending, the first from 0.</param>
 /// <param name="Adaptation">How the faction's raids answer the last outcome (К6: never smaller for giving up).</param>
-/// <param name="Goods">Value of the items for the raiders' choice of stacks and the goods wealth; an item not listed is worth 1 and is no finished good.</param>
+/// <param name="Goods">Value of the items for the raiders' choice of a load and the goods wealth; an item not listed is worth 1 and is no finished good.</param>
 /// <param name="TreasuryLoot">How much of the treasury the raiders carry off (К5).</param>
 /// <param name="Trophies">Weapons the fallen raiders leave (К18).</param>
 /// <param name="CampGrowth">Might a camp gathers from events (03_plan §D п. 5).</param>
@@ -88,7 +91,8 @@ public sealed record RaidBalanceDef(
     int RetreatPowerPermille,
     [property: Range(1, 10000000)] int MaxSiegeTicks,
     [property: Range(0, 1024)] int LootRadiusTiles,
-    [property: Range(0, 100)] int StacksPerFighter,
+    [property: Range(0, 10000)] [property: Description("Most items one retreating fighter carries off a storage, of the good worth the most there; 0 takes nothing.")]
+    int LootPerFighter,
     [property: Range(0, 1000)] int RetaliationMinDays,
     [property: Range(0, 1000)] int RetaliationMaxDays,
     [property: Range(0, 100000)] int RetaliationPermille,
@@ -304,7 +308,7 @@ public sealed record RaidAdaptationDef(
 
 /// <summary>An item's value to the raiders and in the goods wealth.</summary>
 /// <param name="Item">Item id.</param>
-/// <param name="Value">Value of one item: the raiders take the stacks of the highest value first.</param>
+/// <param name="Value">Value of one item: a raider takes the load (count capped by the load) of the highest value.</param>
 /// <param name="Finished">True for a finished good: it counts in the goods wealth that calls the raids.</param>
 public sealed record RaidGoodsDef(
     [property: RegularExpression(ContentId.Pattern)] string Item,
@@ -341,7 +345,7 @@ public sealed record TrophyDef(
 /// The might a camp gathers from events (03_plan §D п. 5, К16): it reaches its next level once the might reaches the level's
 /// <see cref="SettlementLevelDef.Might"/>, before the day; the calendar remains the floor.
 /// </summary>
-/// <param name="PerStolenStack">Might per stack a raid carried home.</param>
+/// <param name="PerStolenStack">Might per load a raid carried home (one per thief that carried goods off).</param>
 /// <param name="PerKilledResident">Might per resident of the player a raid killed.</param>
 /// <param name="PerCapture">Might per captive taken (wave 6).</param>
 /// <param name="TributeGoldPerMight">Tribute gold that gives one might (wave 6, К16: the player sees the orcs grow rich on it).</param>

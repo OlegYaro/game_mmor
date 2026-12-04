@@ -19,7 +19,7 @@ public partial class OutpostFullPanel : Node
     /// <summary>Key of the dialog's title.</summary>
     public const string TitleKey = "ui.outpost.full.title";
 
-    /// <summary>Key of "the outpost's stock is full ({0} stacks)…".</summary>
+    /// <summary>Key of "the outpost's stock is full ({0} of {1})…" (step 2 wave 2.3г: items of its capacity in units).</summary>
     public const string TextKey = "ui.outpost.full.text";
 
     /// <summary>Key of the toast shown with the notice.</summary>
@@ -71,20 +71,23 @@ public partial class OutpostFullPanel : Node
         {
             if (entry.Sequence > _lastEconomy && entry.Kind == EconomyEventKind.OutpostFull)
             {
-                Open(entry.Building, entry.Amount);
+                Open(entry.Building, entry.Amount, entry.Lost);
             }
         }
 
         _lastEconomy = world.LastEconomyEventSequence;
     }
 
-    /// <summary>Opens the notice for <paramref name="outpost"/> whose stock holds <paramref name="stacks"/> stacks (smoke tests call it directly).</summary>
-    public void Open(EntityId outpost, int stacks)
+    /// <summary>
+    /// Opens the notice for <paramref name="outpost"/> whose stock holds <paramref name="stored"/> of the <paramref name="capacity"/>
+    /// items it stores (smoke tests call it directly).
+    /// </summary>
+    public void Open(EntityId outpost, int stored, int capacity)
     {
         _outpost = outpost;
         _dialog ??= Build();
         _dialog.Title = Tr(TitleKey);
-        _dialog.DialogText = string.Format(CultureInfo.InvariantCulture, Tr(TextKey), stacks);
+        _dialog.DialogText = string.Format(CultureInfo.InvariantCulture, Tr(TextKey), stored, capacity);
         _host?.ShowToast(ToastKey);
         _dialog.PopupCentered(new Vector2I(560, 0));
     }

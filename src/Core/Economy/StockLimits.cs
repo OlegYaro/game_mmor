@@ -12,7 +12,7 @@ namespace Core.Economy;
 /// <param name="Index">Index in <see cref="LaborBalanceDef.StockLimits"/>.</param>
 /// <param name="Def">The limit's data.</param>
 /// <param name="Hold">The hold the player set (-1 no limit, 0 gather none); for food in days.</param>
-/// <param name="Stored">The stock now: items in the storages and their yards, or food units.</param>
+/// <param name="Stored">The stock now: items in the storages, or food units.</param>
 /// <param name="Target">The hold in the stock's units (items, or food units of the hold's days); -1 without a limit.</param>
 public readonly record struct StockLimitView(int Index, StockLimitDef Def, int Hold, long Stored, long Target)
 {
@@ -24,7 +24,7 @@ public readonly record struct StockLimitView(int Index, StockLimitDef Def, int H
 /// The stock limits "hold N" (wave 1b, ECO-003, CTRL-005, CTRL-006, CTRL-022; replaces the on/off gathering toggles of P-77;
 /// step 2 wave 2.3в, CUT-01: the one production knob, one number per good): for every limit of
 /// <see cref="LaborBalanceDef.StockLimits"/> the player sets a hold (<see cref="SetStockLimitCommand"/>); while the stock of its
-/// items in the storages (and their yards) is at least the hold, nobody starts or continues gathering, farming or mining them,
+/// items in the storages is at least the hold, nobody starts or continues gathering, farming or mining them,
 /// no workshop makes them (<see cref="Missing"/>), and their people do hands work instead (<see cref="Jobs.JobRules"/>). A food
 /// limit is days of the settlement's food need. The holds are state (<see cref="GameWorld.StockHolds"/>); everything else is
 /// read-only rules.
@@ -64,8 +64,8 @@ public static class StockLimits
     }
 
     /// <summary>
-    /// The stock of limit <paramref name="index"/> now: its items in every available storage of the player and in the storages'
-    /// yards (<see cref="GameWorld.Yard"/>); for a food limit their food units.
+    /// The stock of limit <paramref name="index"/> now: its items in every available storage of the player; for a food limit their
+    /// food units.
     /// </summary>
     public static long Stored(Simulation sim, int index)
     {
@@ -91,11 +91,6 @@ public static class StockLimits
             {
                 stock += slot.IsEmpty ? 0 : Units(sim.Content, def, slot.Item, slot.Count, index);
             }
-        }
-
-        foreach (YardEntry entry in world.Yard)
-        {
-            stock += Units(sim.Content, def, entry.Item, entry.Count, index);
         }
 
         return stock;
@@ -297,7 +292,7 @@ public static class StockLimits
 
     /// <summary>
     /// Loads the saved holds (<see cref="WorldState.Labor"/>): one hold per limit of the data (-1 or 0..max), or none for the
-    /// data's defaults; the treasury at least 0. The yards are loaded by <see cref="Yards.Restore"/>.
+    /// data's defaults; the treasury at least 0.
     /// </summary>
     /// <exception cref="ArgumentException">A count or a value does not fit the data.</exception>
     internal static void Restore(Simulation sim, WorldState state)
@@ -322,7 +317,6 @@ public static class StockLimits
 
         world.SetHolds(holds);
         world.Treasury = saved.Treasury;
-        Yards.Restore(sim, saved.Yard);
     }
 
     // Units of `count` of `item` for limit `def` (index `index`): items of the limit count, food counts in food units.

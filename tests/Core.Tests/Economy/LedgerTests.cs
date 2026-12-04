@@ -73,26 +73,28 @@ public sealed class LedgerTests
 
     [Fact]
     [Trait("Req", "FR-ECO-10")]
-    public void TheLoadOfAResidentWhoLeavesWithoutRoomWaitsInTheYardOrIsLostWithoutAStorageForIt()
+    public void TheLoadOfAResidentWhoLeavesGoesIntoTheRoomLeftAndTheRestIsLost()
     {
-        // Wave 1b (ECO-053): what fits no stack waits in the storage's yard; only what no storage takes at all is lost.
+        // Step 2 wave 2.3г: no yards; the load goes into the main storages as far as they have room in units, the rest is lost.
         (Simulation sim, EntityId storage) = NewSettlement(Quiet);
         EntityId lumberjack = Spawn(sim, "lumberjack");
         StepUntil(sim, () => JobOf(sim, lumberjack).Phase == Core.Jobs.JobPhase.ToStorage);
-        Fill(sim, storage, "stone", 50 * 20);
+        FillUp(sim, storage, "stone");
         int load = JobOf(sim, lumberjack).CarryCount;
 
         Core.Residents.ResidentRules.Leave(sim, lumberjack);
 
-        Assert.Equal(0, sim.World!.Ledger.Get(LedgerFlow.Lost, Item(sim, "wood")));
-        Assert.Equal(load, sim.World.YardCount(storage, Item(sim, "wood")));
+        Assert.Equal(load, sim.World!.Ledger.Get(LedgerFlow.Lost, Item(sim, "wood")));
+        Assert.Equal(0, Stored(sim, storage, "wood"));
 
+        // Room for 3 of a load of 7: 3 go in, 4 more are lost.
         EntityId other = Spawn(sim, "lumberjack");
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.BitOf(ItemCategories.Food)));
-        sim.Step();
+        ref Core.Heroes.Inventory stock = ref sim.World.Inventories.Get(storage);
+        stock = stock.Remove(Item(sim, "stone"), 3, out _);
         ref Core.Jobs.ResidentJob job = ref sim.World.Jobs.Get(other);
         job = job with { CarryItem = Item(sim, "wood"), CarryCount = 7 };
         Core.Residents.ResidentRules.Leave(sim, other);
-        Assert.Equal(7, sim.World.Ledger.Get(LedgerFlow.Lost, Item(sim, "wood")));
+        Assert.Equal(3, Stored(sim, storage, "wood"));
+        Assert.Equal(load + 4, sim.World.Ledger.Get(LedgerFlow.Lost, Item(sim, "wood")));
     }
 }

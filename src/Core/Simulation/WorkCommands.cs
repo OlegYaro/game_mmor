@@ -4,37 +4,6 @@ using Core.Entities;
 namespace Core.Sim;
 
 /// <summary>
-/// Sets which item categories a storage takes in (FR-ECO-01, window "Storage"): bit <c>1 &lt;&lt; i</c> for
-/// <see cref="Content.ItemCategories.All"/>[i]; <see cref="Content.ItemCategories.AllMask"/> takes everything (the
-/// default). Items already stored stay. Ignored (logged) for anything but a storage or a mask with unknown bits.
-/// </summary>
-/// <param name="Storage">The storage building.</param>
-/// <param name="Categories">The allowed categories.</param>
-public sealed record SetStorageFilterCommand(EntityId Storage, int Categories) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "set_storage_filter";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        Economy.EconomyRules.OrderSetFilter(sim, Storage, Categories);
-    }
-
-    /// <summary>Writes the storage and the mask.</summary>
-    public void WriteState(StateWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        Storage.WriteState(writer);
-        writer.WriteInt32(Categories);
-    }
-}
-
-/// <summary>
 /// Switches a workshop to another recipe of its type (24.10.2026, P-76, window "Building": the forge makes swords or
 /// bows). The waiting inputs go back to the storages and running craft jobs there end
 /// (<see cref="Economy.WorkshopRules.OrderRecipe"/>). Ignored (logged) for anything but a finished workshop of the
@@ -102,7 +71,7 @@ public sealed record SetStockLimitCommand(string Limit, int Hold) : ISimCommand
 
 /// <summary>
 /// The hero hands its backpack in at a storage (FR-ECO-01): every backpack stack, in slot order, goes in as far as the
-/// storage has room and its filter allows; the rest stays in the backpack. The hero must stand within
+/// storage has room in units (step 2 wave 2.3г); the rest stays in the backpack. The hero must stand within
 /// <see cref="Content.HeroBalanceDef.InteractionRange"/> of the storage's footprint, and the storage must be available.
 /// The outcome is an <see cref="Economy.EconomyEventKind.HeroDeposit"/> event; a refusal is logged.
 /// </summary>

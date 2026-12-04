@@ -595,13 +595,14 @@ internal static partial class JobRules
                 continue;
             }
 
-            bool full = Storages.IsEveryStackUsed(world, owners[i]);
-            bool emptied = Storages.TotalStored(world, owners[i]) < sim.Content.Economy.CarryCapacity;
-            if (world.TryMarkOutpostFull(owners[i], full, emptied))
+            // Step 2 wave 2.3г: full is its capacity in units held.
+            int stored = Storages.TotalStored(world, owners[i]);
+            int capacity = Storages.CapacityOf(sim.Content, buildings[i]);
+            bool emptied = stored < sim.Content.Economy.CarryCapacity;
+            if (world.TryMarkOutpostFull(owners[i], Storages.IsFull(sim, owners[i]), emptied))
             {
-                int stacks = world.Inventories.Get(owners[i]).UsedStacks;
-                world.AddEconomyEvent(sim.Tick, EconomyEventKind.OutpostFull, string.Empty, stacks, 0, 0, owners[i]);
-                Log(sim, LogLevel.Warning, $"Outpost {owners[i]} is full: {stacks} stacks; its miners wait for the stock to be carried away");
+                world.AddEconomyEvent(sim.Tick, EconomyEventKind.OutpostFull, string.Empty, stored, capacity, 0, owners[i]);
+                Log(sim, LogLevel.Warning, $"Outpost {owners[i]} is full: {stored} of {capacity}; its miners wait for the stock to be carried away");
             }
         }
     }

@@ -28,9 +28,8 @@
     "residents": [ 12 ]
   },
   "craft": {
-    "description": "Workshop variant (golden bot_craft_<residents>.csv): after the setup the bot is given the materials, builds one of each workshop and a second storage that takes only storageCategory (the first one is full of wood and stone by day 2, and nothing is made that no storage takes) 8 tiles from the center, pins 'workersPerWorkshop' residents to each workshop (assign_resident: the first residents in entity order, who become craftsmen and craft only). Step 2 wave 2.3в (the one production knob instead of the workshop orders): no 'hold' here, so the boards and blocks keep the data's holds and the workshops stop at them (an optional 'hold' would set both, -1 for no limit).",
+    "description": "Workshop variant (golden bot_craft_<residents>.csv): after the setup the bot is given the materials, builds one of each workshop and a second storage (room for the products; step 2 wave 2.3г: every storage takes every item, in units) 8 tiles from the center, pins 'workersPerWorkshop' residents to each workshop (assign_resident: the first residents in entity order, who become craftsmen and craft only). Step 2 wave 2.3в (the one production knob instead of the workshop orders): no 'hold' here, so the boards and blocks keep the data's holds and the workshops stop at them (an optional 'hold' would set both, -1 for no limit).",
     "workshops": [ "sawmill", "stonecutter" ],
-    "storageCategory": "material",
     "workersPerWorkshop": 1,
     "give": [
       { "item": "wood", "count": 75 },
@@ -39,7 +38,7 @@
     "residents": [ 12 ]
   },
   "chains": {
-    "description": "Chains variant (golden bot_chains_<residents>.csv, M3b; four chains since 22.10.2026, P-42: no pasture, tannery or weaver, and their costs are no longer given): on the map of 'seed' (an ore vein 11 tiles from the start: generator v5 places ore only as veins in the mountains and guarantees none at the start; coal left the game on 24.10.2026, P-74) the bot is given the materials, builds the farms, the mine on the vein, one of each workshop and one storage per category of 'storages' (taking only it) away from the center, hands 'stock' in at the first of them (firewood for the smelter, 24.10.2026: nobody of the roles chops; it was 500 coal before), pins the residents of each role in order to the chain's workplaces of its trade as far as their slots go (the rest of a role keeps the trade the settlement gives it by itself; step 2 wave 2.3в: no order sets a profession or a priority) and sets the stock limit of each workshop's product to 'hold' (-1: no limit; the food limit keeps the data's food days, so the bakery bakes up to them).",
+    "description": "Chains variant (golden bot_chains_<residents>.csv, M3b; four chains since 22.10.2026, P-42: no pasture, tannery or weaver, and their costs are no longer given): on the map of 'seed' (an ore vein 11 tiles from the start: generator v5 places ore only as veins in the mountains and guarantees none at the start; coal left the game on 24.10.2026, P-74) the bot is given the materials, builds the farms, the mine on the vein, one of each workshop and one storage per entry of 'storages' away from the center (the entries named the category each took before step 2 wave 2.3г; every storage takes every item now, in units), hands 'stock' in at the first of them (firewood for the smelter, 24.10.2026: nobody of the roles chops; it was 500 coal before), pins the residents of each role in order to the chain's workplaces of its trade as far as their slots go (the rest of a role keeps the trade the settlement gives it by itself; step 2 wave 2.3в: no order sets a profession or a priority) and sets the stock limit of each workshop's product to 'hold' (-1: no limit; the food limit keeps the data's food days, so the bakery bakes up to them).",
     "seed": 1029,
     "farms": [ "wheat_field" ],
     "mine": "mine",

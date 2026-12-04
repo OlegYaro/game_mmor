@@ -30,11 +30,8 @@ public enum BuildingStatusKind : byte
     /// </summary>
     LimitReached = 5,
 
-    /// <summary>A storage whose every stack is used.</summary>
+    /// <summary>A storage that holds as many items as it stores (step 2 wave 2.3г: its capacity in units).</summary>
     StorageFull = 6,
-
-    /// <summary>Goods wait in a storage's yard (<see cref="BuildingStatus.Count"/>): laborers unload them when there is room.</summary>
-    YardWaiting = 7,
 
     /// <summary>
     /// Wave 4 (SIM-009): an outpost whose garrison has no soldier and no barracks has one free: its convoy cannot leave ("needs 1
@@ -55,7 +52,7 @@ public enum BuildingStatusKind : byte
 /// <summary>The status line of a building (<see cref="BuildingStatuses.Of"/>).</summary>
 /// <param name="Kind">What it says.</param>
 /// <param name="Item">The item it is about (an input that is missing), or empty.</param>
-/// <param name="Count">Helpers at a site, goods in a yard; 0 otherwise.</param>
+/// <param name="Count">Helpers at a site, the smith's missing tier; 0 otherwise.</param>
 /// <param name="Limit">The stock limit index for <see cref="BuildingStatusKind.LimitReached"/>; -1 otherwise.</param>
 public readonly record struct BuildingStatus(BuildingStatusKind Kind, string Item = "", int Count = 0, int Limit = -1);
 
@@ -92,15 +89,7 @@ public static class BuildingStatuses
 
         if (Construction.IsStorage(def))
         {
-            int waiting = 0;
-            foreach (YardEntry entry in world.Yard)
-            {
-                waiting += entry.Storage == building ? entry.Count : 0;
-            }
-
-            return waiting > 0 ? new BuildingStatus(BuildingStatusKind.YardWaiting, Count: waiting)
-                : Storages.IsEveryStackUsed(world, building) ? new BuildingStatus(BuildingStatusKind.StorageFull)
-                : default;
+            return Storages.IsFull(sim, building) ? new BuildingStatus(BuildingStatusKind.StorageFull) : default;
         }
 
         if (!WorkCrews.TryGetWork(sim.Content, b, out JobKind kind, out _))

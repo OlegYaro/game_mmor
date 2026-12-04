@@ -9,8 +9,7 @@ namespace Core.Content;
 /// every good (wave 1b, 02.11.2026, ADR 0021; step 2 wave 2.3в, CUT-01: the player's "want N", the workshop's order and keep
 /// and the work presets are gone), <c>data/balance/labor.json</c>. A newcomer joins the pool unless a trade is short of its
 /// automatic want; a trade whose stock reached its limit stops gathering, a workshop whose product reached it stops making it,
-/// and their people do hands work (construction, unloading the storages' yards, planting, helping on a field while food is
-/// short) instead. All numbers are provisional.
+/// and their people do hands work (construction, planting, berries while food is short) instead. All numbers are provisional.
 /// </summary>
 /// <param name="Id">Definition id.</param>
 /// <param name="LaborerProfession">

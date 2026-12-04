@@ -18,9 +18,10 @@ namespace Game.Ui;
 /// chooses the basket), the items of the chosen basket — in the storages, change per day (green +N, red −N, «нет данных» before the
 /// first full day), «держать N» (the stock limit's stepper, <see cref="StockLimitList"/>) and «!» when the item is short; pointing at a
 /// row shows where the item comes from and where it goes (<see cref="EconomyTrend"/>, <see cref="ItemRoutes"/>); «Где тонко» lists the
-/// short items; at the foot the cells of the storages, the food in days and «Сдать рюкзак вождя». «Только дефицит» in the head keeps
-/// only the short items. «Склады»: the storages (outposts apart) and, for the chosen one, the item categories it takes
-/// (<see cref="SetStorageFilterCommand"/>). «Мастера»: poaching at a town's market (the caravan's masters are hired in «Назначения»).
+/// short items; at the foot «Склад: N из M» (the storages' capacity in units, step 2 wave 2.3г), the food in days and «Сдать рюкзак
+/// вождя». «Только дефицит» in the head keeps only the short items. «Склады»: the storages (outposts apart) and, for the chosen one,
+/// its fill in units (the storage filters left in step 2 wave 2.3г: every storage takes every item). «Мастера»: poaching at a town's
+/// market (the caravan's masters are hired in «Назначения»).
 /// Right, the caravan and the exchange (<see cref="TradePane"/>). The window only shows Core state and sends commands; Core decides.
 /// </summary>
 public partial class StorageWindow : KitWindow
@@ -36,9 +37,6 @@ public partial class StorageWindow : KitWindow
 
     private const int Unset = -1;
 
-    // A filter just sent is shown for at most this long while Core has not stepped (e.g. on pause).
-    private const ulong PendingMsec = 3000;
-
     // Food that lasts fewer days than this is a shortage.
     private const long ShortFoodDays = 2;
 
@@ -50,8 +48,6 @@ public partial class StorageWindow : KitWindow
     private readonly List<Control> _groupHeaders = [];
     private readonly HashSet<int> _shortItems = [];
     private readonly HashSet<int> _edibleItems = [];
-    private readonly List<CheckBox> _categoryButtons = [];
-    private readonly List<HBoxContainer> _categoryBoxes = [];
     private readonly List<StorageEntry> _entries = [];
     private readonly List<StorageEntry> _fresh = [];
     private readonly List<BasketTile> _baskets = [];
@@ -76,25 +72,19 @@ public partial class StorageWindow : KitWindow
     private Label _detailTitle = null!;
     private Bar _detailBar = null!;
     private Label _detailCells = null!;
-    private HFlowContainer _filterRow = null!;
-    private StatusLine _accepts = null!;
+    private StatusLine _detailState = null!;
     private KitButton _deposit = null!;
     private CheckButton _shortOnly = null!;
     private TradePane _trade = null!;
     private BoxContainer _halves = null!;
     private VSeparator _split = null!;
     private ContentCatalog? _rowsFor;
-    private ContentCatalog? _categoriesFor;
     private bool _foodShort;
     private bool _languageDirty = true;
-    private int _acceptsMask = Unset;
     private int _chosenShown = Unset;
-    private EntityId _pendingStorage = EntityId.None;
-    private int _pendingMask;
-    private ulong _pendingUntil;
     private int _tab = StockTab;
 
-    /// <summary>The storage whose filter is shown, or none.</summary>
+    /// <summary>The storage whose fill is shown in «Склады», or none.</summary>
     public EntityId Selected { get; private set; }
 
     /// <summary>Number of storages listed (outposts included; for the smoke test).</summary>
@@ -109,11 +99,11 @@ public partial class StorageWindow : KitWindow
     /// <summary>The "give the backpack" button.</summary>
     public Button DepositButton => _deposit;
 
-    /// <summary>The category check boxes in <see cref="ItemCategories.All"/> order.</summary>
-    public IReadOnlyList<CheckBox> CategoryButtons => _categoryButtons;
+    /// <summary>The fill line of the chosen storage («Склад: 120 из 2000»).</summary>
+    public string DetailText => _detailCells.Text;
 
-    /// <summary>The "accepts: …" line under the category check boxes.</summary>
-    public string AcceptsText => _accepts.Text;
+    /// <summary>The state line of the chosen storage (room, almost full, full).</summary>
+    public string DetailStateText => _detailState.Text;
 
     /// <summary>The stock limits "hold N" (wave 1b; their controls sit in the rows of the stock table).</summary>
     public StockLimitList LimitList => _limits;
@@ -121,13 +111,13 @@ public partial class StorageWindow : KitWindow
     /// <summary>The food line.</summary>
     public string FoodText => _food.Text;
 
-    /// <summary>The cells line («Ячейки 9 из 20 · складов: 2»).</summary>
+    /// <summary>The fill line («Склад: 900 из 2000 · складов: 1»).</summary>
     public string CellsText => _cellsText.Text;
 
-    /// <summary>The line that asks for a storage when the cells are full; visible only then.</summary>
+    /// <summary>The line that asks for a storage from the warning share (90 %); visible only then.</summary>
     public StatusLine FullLine => _full;
 
-    /// <summary>The cells bar.</summary>
+    /// <summary>The fill bar.</summary>
     public Bar CellsBar => _cellsBar;
 
     /// <summary>The caravan and the exchange of the right half.</summary>
@@ -163,7 +153,7 @@ public partial class StorageWindow : KitWindow
     /// <inheritdoc/>
     protected override Key ToggleKey => Key.K;
 
-    /// <summary>Chooses the storage whose filter is shown.</summary>
+    /// <summary>Chooses the storage whose fill is shown.</summary>
     public void Select(EntityId storage)
     {
         Selected = storage;
@@ -235,31 +225,6 @@ public partial class StorageWindow : KitWindow
     {
         int index = _entries.FindIndex(e => !e.Header && e.Entity == storage);
         return index < 0 ? null : _storageList.RowOf(index);
-    }
-
-    /// <summary>
-    /// True for the category of the gold (<see cref="ItemCategories.Currency"/>): wave 1b put the gold into the treasury, no
-    /// storage takes it (<see cref="Storages.Accepts"/>), so the filter neither shows nor names it.
-    /// </summary>
-    public static bool IsTreasuryCategory(string category) => string.Equals(category, ItemCategories.Currency, StringComparison.Ordinal);
-
-    /// <summary>
-    /// The "accepts: …" line for filter <paramref name="mask"/>: the names of the accepted categories (the gold's left out) in
-    /// <see cref="ItemCategories.All"/> order, or the "accepts nothing" warning.
-    /// </summary>
-    public static string FormatAccepts(Node owner, int mask)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-        var names = new List<string>(ItemCategories.All.Count);
-        foreach (string category in ItemCategories.All)
-        {
-            if ((mask & ItemCategories.BitOf(category)) != 0 && !IsTreasuryCategory(category))
-            {
-                names.Add(owner.Tr("ui.storage.category." + category).ToLowerInvariant());
-            }
-        }
-
-        return names.Count == 0 ? owner.Tr("ui.storage.accepts.none") : BuildingText.Format(owner, "ui.storage.accepts", string.Join(", ", names));
     }
 
     public override void _Notification(int what)
@@ -337,9 +302,7 @@ public partial class StorageWindow : KitWindow
         _entries.Clear();
         ShownStorages = 0;
         Selected = EntityId.None;
-        _acceptsMask = Unset;
         _chosenShown = Unset;
-        _categoriesFor = null;
         _languageDirty = true;
         if (Host is { } host)
         {
@@ -368,7 +331,7 @@ public partial class StorageWindow : KitWindow
         UpdateBaskets(sim);
         UpdateThin(sim);
         UpdateStorages(sim, world);
-        UpdateFilter(sim, world);
+        UpdateDetail();
         UpdateDeposit();
         Tabs?.Tabs[StoragesTab].SetCount(ShownStorages);
         _languageDirty = false;
@@ -417,7 +380,7 @@ public partial class StorageWindow : KitWindow
         _thinBox.AddChild(UiTheme.Label("ui.storage.thin", UiTheme.CapsLabel));
         _stockPage.AddChild(_thinBox);
 
-        // The cells and the food: the two things that stop the settlement before an item does; the backpack at the right.
+        // The fill in units and the food: the two things that stop the settlement before an item does; the backpack at the right.
         _stockPage.AddChild(new HSeparator { MouseFilter = MouseFilterEnum.Ignore });
         var summary = new HBoxContainer { Name = "Summary", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
         _cellsText = UiTheme.Label(string.Empty, UiTheme.Strong);
@@ -474,32 +437,15 @@ public partial class StorageWindow : KitWindow
         cells.AddChild(_detailBar);
         cells.AddChild(_detailCells);
         _detail.AddChild(cells);
-        Label filterTitle = UiTheme.Label("ui.storage.filter", UiTheme.Muted);
-        filterTitle.Name = "FilterTitle";
-        _detail.AddChild(filterTitle);
-        _filterRow = new HFlowContainer { Name = "Filter", MouseFilter = MouseFilterEnum.Ignore };
-        for (int i = 0; i < ItemCategories.All.Count; i++)
-        {
-            string category = ItemCategories.All[i];
-            int bit = ItemCategories.BitOf(category);
-            var button = new CheckBox
-            {
-                Name = "Category_" + category,
-                Text = "ui.storage.category." + category,
-                FocusMode = FocusModeEnum.None,
-                TooltipText = "ui.storage.filter.tooltip",
-            };
-            button.Pressed += () => OnCategoryPressed(bit);
-            var box = new HBoxContainer { Name = "Box_" + category, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow, Visible = !IsTreasuryCategory(category) };
-            box.AddChild(button);
-            _categoryButtons.Add(button);
-            _categoryBoxes.Add(box);
-            _filterRow.AddChild(box);
-        }
 
-        _detail.AddChild(_filterRow);
-        _accepts = new StatusLine("Accepts");
-        _detail.AddChild(_accepts);
+        // Step 2 wave 2.3г: what the fill means — room, almost full (90 %), full — and the one rule: every storage takes every item.
+        _detailState = new StatusLine("DetailState");
+        _detail.AddChild(_detailState);
+        Label rule = UiTheme.Label("ui.storage.units_rule", UiTheme.Muted);
+        rule.Name = "UnitsRule";
+        rule.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        rule.CustomMinimumSize = new Vector2(Tok.IconXl * 5, 0);
+        _detail.AddChild(rule);
     }
 
     private static Label Head(string name, string text, int width, HorizontalAlignment align, bool expand = false)
@@ -545,7 +491,10 @@ public partial class StorageWindow : KitWindow
     {
         StorageFill fill = StorageFill.Capture(sim);
         _cellsBar.Set(fill.Used, fill.Capacity);
-        BarKind kind = fill.Capacity == 0 ? BarKind.Neutral : Bar.KindFor(fill.Permille);
+
+        // Step 2 wave 2.3г: «Склад: N из M» in units; from 90 % (data/ui/goals.json alerts) the bar is amber, the line asks for room.
+        Goals.StorageAlert alert = AlertOf(fill.Used, fill.Capacity);
+        BarKind kind = FillKind(alert, fill.Used, fill.Capacity);
         if (_cellsBar.Kind != kind)
         {
             _cellsBar.Kind = kind;
@@ -554,11 +503,11 @@ public partial class StorageWindow : KitWindow
         _cellsText.Text = fill.Capacity == 0
             ? Tr("ui.storage.none")
             : BuildingText.Format(this, "ui.storage.cells", fill.Used, fill.Capacity, fill.Storages.Count);
-        bool full = fill.Capacity > 0 && kind == BarKind.Bad;
+        bool full = fill.Capacity > 0 && alert != Goals.StorageAlert.None;
         _full.Visible = full;
         if (full)
         {
-            _full.Set(StatusKind.Bad, Tr("ui.storage.full"));
+            _full.Set(alert == Goals.StorageAlert.Full ? StatusKind.Bad : StatusKind.Warn, Tr(alert == Goals.StorageAlert.Full ? "ui.res.storage.full" : "ui.storage.full"));
         }
 
         long days = FoodSupply.DaysLeft(sim);
@@ -925,8 +874,8 @@ public partial class StorageWindow : KitWindow
                     owners[i],
                     def.Id,
                     buildings[i].Level,
-                    world.Inventories.Get(owners[i]).UsedStacks,
-                    Construction.LevelOf(content, buildings[i]).Storage,
+                    Storages.TotalStored(world, owners[i]),
+                    Storages.CapacityOf(content, buildings[i]),
                     buildings[i].State,
                     Header: false));
             }
@@ -978,15 +927,9 @@ public partial class StorageWindow : KitWindow
         }
     }
 
-    private void UpdateFilter(CoreSimulation sim, GameWorld world)
+    // The chosen storage of «Склады»: its fill in units and what that means (step 2 wave 2.3г).
+    private void UpdateDetail()
     {
-        ContentCatalog content = sim.Content;
-        if (!ReferenceEquals(_categoriesFor, content))
-        {
-            _categoriesFor = content;
-            FillCategoryIcons(content);
-        }
-
         bool any = Selected != EntityId.None;
         _detailNone.Visible = !any;
         foreach (Node child in _detail.GetChildren())
@@ -1011,67 +954,30 @@ public partial class StorageWindow : KitWindow
         StorageEntry entry = _entries[at];
         _detailTitle.Text = BuildingText.Format(this, "ui.storage.row.title", Tr(BuildingText.NameKey(entry.DefId)), entry.Level);
         _detailBar.Set(entry.Used, entry.Capacity);
-        BarKind kind = entry.Capacity == 0 ? BarKind.Neutral : Bar.KindFor((int)((long)entry.Used * 1000 / entry.Capacity));
+        Goals.StorageAlert alert = AlertOf(entry.Used, entry.Capacity);
+        BarKind kind = FillKind(alert, entry.Used, entry.Capacity);
         if (_detailBar.Kind != kind)
         {
             _detailBar.Kind = kind;
         }
 
-        _detailCells.Text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", entry.Used, entry.Capacity);
-
-        int mask = EffectiveMask(world, Selected);
-        for (int i = 0; i < _categoryButtons.Count; i++)
-        {
-            _categoryButtons[i].SetPressedNoSignal((mask & ItemCategories.BitOf(ItemCategories.All[i])) != 0);
-        }
-
-        if (mask != _acceptsMask || _languageDirty)
-        {
-            _acceptsMask = mask;
-            StatusKind acceptsKind = (mask & ItemCategories.AllMask) == ItemCategories.AllMask ? StatusKind.Good
-                : (mask & ItemCategories.AllMask) == 0 ? StatusKind.Bad
-                : StatusKind.Warn;
-            _accepts.Set(acceptsKind, FormatAccepts(this, mask));
-        }
+        _detailCells.Text = BuildingText.Format(this, InspectorPanel.StorageFillKey, entry.Used, entry.Capacity);
+        _detailState.Set(
+            alert == Goals.StorageAlert.Full ? StatusKind.Bad : alert == Goals.StorageAlert.AlmostFull ? StatusKind.Warn : StatusKind.Good,
+            Tr(alert == Goals.StorageAlert.Full ? "ui.inspector.storage_full" : alert == Goals.StorageAlert.AlmostFull ? "ui.inspector.storage_almost" : "ui.storage.room"));
     }
 
-    // Each category with the icons of the top bar groups its items belong to (UI-013): the filter in the player's words.
-    private void FillCategoryIcons(ContentCatalog content)
-    {
-        for (int i = 0; i < ItemCategories.All.Count; i++)
-        {
-            HBoxContainer box = _categoryBoxes[i];
-            foreach (Node child in box.GetChildren())
-            {
-                if (child is TextureRect)
-                {
-                    box.RemoveChild(child);
-                    child.QueueFree();
-                }
-            }
+    // The warning of a fill of `used` of `capacity` units (data/ui/goals.json alerts: from 90 %, full); none without the goals data.
+    private static Goals.StorageAlert AlertOf(int used, int capacity) =>
+        GoalsConfig.Shared is { } goals ? Goals.StorageAlerts.WarningOf(goals.Alerts, used, capacity) : Goals.StorageAlert.None;
 
-            var groups = content.Items
-                .Where(item => string.Equals(item.Category, ItemCategories.All[i], StringComparison.Ordinal))
-                .Select(item => ItemUiGroups.IndexOf(item.UiGroup))
-                .Distinct()
-                .Order();
-            foreach (int group in groups)
-            {
-                string groupId = group < ItemUiGroups.All.Count ? ItemUiGroups.All[group] : ItemUiGroups.Other;
-                box.AddChild(new TextureRect
-                {
-                    Name = "Group_" + groupId,
-                    Texture = IconOf(IconAtlas.GroupIcon(groupId)),
-                    TooltipText = "ui.res.group." + groupId,
-                    MouseFilter = MouseFilterEnum.Pass,
-                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                    CustomMinimumSize = new Vector2(Tok.IconS, Tok.IconS),
-                    SizeFlagsVertical = SizeFlags.ShrinkCenter,
-                });
-            }
-        }
-    }
+    // The colour of a fill bar: red when full, amber from the warning share, else green (the plain thresholds without the goals data).
+    private static BarKind FillKind(Goals.StorageAlert alert, int used, int capacity) =>
+        capacity == 0 ? BarKind.Neutral
+        : GoalsConfig.Shared is null ? Bar.KindFor((int)Math.Min(1000, (long)used * 1000 / capacity))
+        : alert == Goals.StorageAlert.Full ? BarKind.Bad
+        : alert == Goals.StorageAlert.AlmostFull ? BarKind.Warn
+        : BarKind.Good;
 
     // The backpack goes to the storage chosen on «Склады», else to the first storage.
     private void UpdateDeposit()
@@ -1090,41 +996,6 @@ public partial class StorageWindow : KitWindow
         {
             _deposit.Enable();
         }
-    }
-
-    // Core's filter of the storage, or the filter just sent for it until Core shows it (or the time is up).
-    private int EffectiveMask(GameWorld world, EntityId storage)
-    {
-        int mask = Storages.FilterOf(world, storage);
-        if (_pendingStorage != EntityId.None)
-        {
-            if (_pendingStorage != storage || mask == _pendingMask || Time.GetTicksMsec() >= _pendingUntil)
-            {
-                _pendingStorage = EntityId.None;
-            }
-            else
-            {
-                mask = _pendingMask;
-            }
-        }
-
-        return mask;
-    }
-
-    private void OnCategoryPressed(int bit)
-    {
-        if (Host is not { IsRunning: true } host || Selected == EntityId.None || host.Simulation.World is not { } world)
-        {
-            return;
-        }
-
-        // Toggle from the displayed filter, so quick clicks on several categories add up before Core has ticked.
-        int mask = EffectiveMask(world, Selected) ^ bit;
-        host.Send(new SetStorageFilterCommand(Selected, mask));
-        _pendingStorage = Selected;
-        _pendingMask = mask;
-        _pendingUntil = Time.GetTicksMsec() + PendingMsec;
-        Refresh();
     }
 
     private void OnDepositPressed()

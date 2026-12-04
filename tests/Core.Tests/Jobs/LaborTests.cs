@@ -147,47 +147,6 @@ public sealed class LaborTests
     }
 
     [Fact]
-    [Trait("Req", "FR-ECO-01")]
-    [Trait("Req", "FR-NPC-06")]
-    public void ALaborerUnloadsAFullStoragesYardIntoAnotherStorageWithRoom()
-    {
-        (Simulation sim, EntityId first) = NewSettlement();
-        sim.Enqueue(new SetStockLimitCommand("food", 0));
-        sim.Step();
-        Fill(sim, first, "stone", 50 * 20);
-        DefId wood = Item(sim, "wood");
-        sim.World!.AddToYard(first, wood, 25);
-        EntityId second = Build(sim, "storage", minDistance: 6);
-        EntityId laborer = Spawn(sim, Laborer);
-
-        StepUntil(sim, () => JobOf(sim, laborer).Kind == JobKind.Tidy, limit: 2000);
-        Assert.Equal((first, second), (JobOf(sim, laborer).Building, JobOf(sim, laborer).Storage));
-        StepUntil(sim, () => sim.World.YardCount(first, wood) == 0, limit: 20_000);
-        StepUntil(sim, () => Stored(sim, second, "wood") == 25, limit: 20_000);
-        Assert.Empty(sim.World.Yard);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-ECO-01")]
-    public void AYardOfAGoneStorageGoesToTheOtherStoragesOrTheirYards()
-    {
-        (Simulation sim, EntityId first) = NewSettlement();
-        EntityId second = Build(sim, "storage", minDistance: 6);
-        DefId wood = Item(sim, "wood");
-        Fill(sim, second, "stone", 50 * 19);
-        sim.World!.AddToYard(first, wood, 150);
-        Assert.Equal(BuildResult.Ok, Order(sim, new DemolishBuildingCommand(first)).Result);
-        sim.Step(2);
-
-        // The second storage's last stack fills (with the demolition's refund too), the rest waits in its yard; nothing is lost.
-        long refunded = sim.World.Ledger.Get(Core.Economy.LedgerFlow.Refunded, wood);
-        Assert.Equal(100, Stored(sim, second, "wood"));
-        Assert.Equal(150 + refunded - 100, sim.World.YardCount(second, wood));
-        Assert.Equal(150L + refunded, StockLimits.Stored(sim, sim.Content.Labor.LimitIndexOf("wood")));
-        Assert.Equal(0, sim.World.Ledger.Get(Core.Economy.LedgerFlow.Lost, wood));
-    }
-
-    [Fact]
     [Trait("Req", "FR-ECO-10")]
     public void ALaborerNeverWorksAFieldEvenWhenFoodIsShortButPicksBerries()
     {
@@ -412,7 +371,6 @@ public sealed class LaborTests
         EntityId laborer = Spawn(sim, Laborer);
         sim.Step(20);
         Assert.Equal(new IdleReason(IdleCause.LimitReached, JobKind.Chop, sim.Content.Labor.LimitIndexOf("wood")), JobBoard.IdleReasonOf(sim, lumberjack));
-        Assert.Equal(StorageRefusal.LimitReached, JobBoard.IdleRefusal(sim, lumberjack));
         Assert.Equal(IdleCause.NoHandsWork, JobBoard.IdleReasonOf(sim, laborer).Cause);
     }
 

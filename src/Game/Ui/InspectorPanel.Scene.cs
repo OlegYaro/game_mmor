@@ -68,11 +68,15 @@ public partial class InspectorPanel
 
         if (Construction.IsStorage(def) && world.Inventories.Has(Selected))
         {
-            Core.Heroes.Inventory stock = world.Inventories.Get(Selected);
-            int stacks = def.Levels[building.Level - 1].Storage;
-            _ribbon.Set(stock.UsedStacks >= stacks ? StatusKind.Warn : StatusKind.Good, icon, BuildingText.Format(this, "ui.inspector.stacks", stock.UsedStacks, stacks),
-                string.Empty, Percent(stacks == 0 ? 0 : stock.UsedStacks * 1000 / stacks), stacks == 0 ? -1 : stock.UsedStacks * 1000 / stacks, false);
-            _mark.Set(StatusKind.Good, MarkGlyph.Icon, icon);
+            // Step 2 wave 2.3г: "Storage: N of M" in units; amber from 90 %, red when full, with the warning in words.
+            int stored = Storages.TotalStored(world, Selected);
+            int capacity = Storages.CapacityOf(content, building);
+            int permille = capacity == 0 ? 0 : (int)Math.Min(1000, (long)stored * 1000 / capacity);
+            Goals.StorageAlert alert = StorageAlertOf(stored, capacity);
+            StatusKind kind = alert == Goals.StorageAlert.Full ? StatusKind.Bad : alert == Goals.StorageAlert.AlmostFull ? StatusKind.Warn : StatusKind.Good;
+            _ribbon.Set(kind, icon, BuildingText.Format(this, StorageFillKey, stored, capacity), StorageWarning(stored, capacity) is { } warning ? Tr(warning) : string.Empty,
+                Percent(permille), capacity == 0 ? -1 : permille, false);
+            _mark.Set(kind, MarkGlyph.Icon, icon);
             return;
         }
 
@@ -205,6 +209,21 @@ public partial class InspectorPanel
         };
         return (scene, state);
     }
+
+    /// <summary>Key of a storage's "Storage: N of M" line (step 2 wave 2.3г: its capacity in units).</summary>
+    internal const string StorageFillKey = "ui.inspector.storage_fill";
+
+    // The warning share of one storage (data/ui/goals.json alerts: amber from 90 %, red when full); none without the goals data.
+    private static Goals.StorageAlert StorageAlertOf(int stored, int capacity) =>
+        GoalsConfig.Shared is { } goals ? Goals.StorageAlerts.WarningOf(goals.Alerts, stored, capacity) : Goals.StorageAlert.None;
+
+    // The words of that warning ("almost full", "full"), or null.
+    private static string? StorageWarning(int stored, int capacity) => StorageAlertOf(stored, capacity) switch
+    {
+        Goals.StorageAlert.Full => "ui.inspector.storage_full",
+        Goals.StorageAlert.AlmostFull => "ui.inspector.storage_almost",
+        _ => null,
+    };
 
     private static string Percent(int permille) => (Math.Clamp(permille, 0, 1000) / 10).ToString(System.Globalization.CultureInfo.InvariantCulture) + " %";
 }

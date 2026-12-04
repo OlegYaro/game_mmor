@@ -46,8 +46,8 @@ public sealed class OutpostHaulTests
     {
         (Simulation sim, EntityId storage, EntityId outpost, _) = OutpostTests.NewOutpostMine();
         GameWorld world = sim.World!;
-        int capacity = world.Inventories.Get(outpost).Backpack.Count * sim.Content.Get<ItemDef>(JobTestWorld.Item(sim, "ore")).StackSize;
-        Assert.Equal(500, capacity); // 10 stacks of 50 (27.10.2026)
+        int capacity = Storages.CapacityOf(sim.Content, world.Buildings.Get(outpost));
+        Assert.Equal(500, capacity); // 500 items whatever the item (step 2 wave 2.3г, buildings.json)
         JobTestWorld.Fill(sim, outpost, "ore", capacity);
         sim.Enqueue(new SetStockLimitCommand("ore", -1)); // the outpost's 500 ore would reach the ore limit (wave 1b)
         EntityId miner = MineJobTests.SpawnMiner(sim);
@@ -62,8 +62,10 @@ public sealed class OutpostHaulTests
         Assert.Equal(0, JobTestWorld.Stored(sim, storage, "ore"));
         Assert.Equal(capacity, JobTestWorld.Stored(sim, outpost, "ore"));
         Assert.Equal(JobKind.None, JobTestWorld.JobOf(sim, miner).Kind);
-        Assert.Equal(StorageRefusal.OutpostFull, JobBoard.LoadRefusal(sim, miner));
+        Assert.Equal(IdleCause.OutpostFull, JobBoard.IdleReasonOf(sim, miner).Cause);
         Assert.Equal(1, OutpostFullEvents(world, outpost));
+        EconomyEvent full = world.EconomyEvents.Single(e => e.Kind == EconomyEventKind.OutpostFull);
+        Assert.Equal((capacity, capacity), (full.Amount, full.Lost)); // stored of capacity, in units
         Assert.True(OutpostTests.DistanceToFootprint(sim, outpost, miner) <= 3, "the miner waits next to the outpost");
 
         // A second miner standing at the outpost takes no mine job at all: nothing it digs could be stored.
@@ -74,7 +76,7 @@ public sealed class OutpostHaulTests
         sim.Enqueue(new SetStockLimitCommand("food", 0)); // no berries as hands work (wave 1b), so it stands idle
         sim.Step(100);
         Assert.Equal(JobKind.None, JobTestWorld.JobOf(sim, second).Kind);
-        Assert.Equal(StorageRefusal.OutpostFull, JobBoard.IdleRefusal(sim, second));
+        Assert.Equal(new IdleReason(IdleCause.OutpostFull, JobKind.None), JobBoard.IdleReasonOf(sim, second));
 
         // Taking one load out gives room, but no second event: that comes only after the outpost was emptied.
         ref Inventory stock = ref world.Inventories.Get(outpost);

@@ -92,16 +92,14 @@ internal static class SaveTestData
             Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Buildings.Values[^1].State == Core.Buildings.BuildingState.Active);
         }
 
-        sim.Enqueue(new SetStorageFilterCommand(sim.World!.Buildings.Entities[3], 0b0111));
         sim.Enqueue(new SpawnResidentCommand("blacksmith"));
         sim.Enqueue(new SpawnResidentCommand("lumberjack"));
         sim.Enqueue(new SpawnResidentCommand("farmer"));
         sim.Step();
 
         // The first resident without any priority (the save keeps a resident's priorities; no order sets them since wave 2.3в).
-        Jobs.JobTestWorld.SetPriorities(sim, sim.World.Residents.Entities[0]);
-        Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Residents.Count == 4, limit: 100_000);
-        sim.Step(3);
+        Jobs.JobTestWorld.SetPriorities(sim, sim.World!.Residents.Entities[0]);
+        Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Residents.Count == 4, limit: 100_000);        sim.Step(3);
         GameWorld world = sim.World!;
         int tree = Enumerable.Range(0, world.Size * world.Size).First(i => world.Tiles.GetEffectiveResource(i % world.Size, i / world.Size) == ResourceKind.Tree
             && !world.Reservations.IsReserved(Core.Jobs.ReservationTarget.OfTile(i)));
@@ -406,7 +404,7 @@ internal static class SaveTestData
         EntityId barracks = War.SiegeTestWorld.Fort(sim, "barracks", bx + 1, by + 1);
         EntityId tower = War.SiegeTestWorld.Fort(sim, "tower", bx + 5, by + 1);
         EntityId outpost = War.SiegeTestWorld.Fort(sim, "outpost", bx + 9, by + 1);
-        world.Inventories.Add(outpost, Core.Heroes.Inventory.Create(Core.Buildings.Construction.LevelOf(sim.Content, world.Buildings.Get(outpost)).Storage, 0)); // its stock, as a build gives it
+        world.Inventories.Add(outpost, Core.Heroes.Inventory.Create(0, 0)); // its stock, as a build gives it (one pile per item, step 2 wave 2.3г)
         EntityId farmer = Jobs.JobTestWorld.Spawn(sim, "farmer");
         EntityId lumberjack = Jobs.JobTestWorld.Spawn(sim, "lumberjack");
         sim.Enqueue(new RecruitSoldierCommand(barracks, farmer, "guard"));
@@ -532,7 +530,7 @@ internal static class SaveTestData
     /// <summary>
     /// A normal 64² game; wood and stone given in tick 1; a campfire, a storage and a field near the hero; 120 gold given (it goes to the
     /// treasury); the wood limit set to 60; two laborers and a lumberjack spawned (the automatic want makes a laborer a farmer); the
-    /// storage filled with stone and 7 more stone left in its yard; a house placed and under construction; the save is taken 40 ticks
+    /// storage filled up with stone (its capacity in units, step 2 wave 2.3г); a house placed and under construction; the save is taken 40 ticks
     /// later with three commands pending: the ore limit 0, the stone limit 80, and the lumberjack pinned to the field.
     /// </summary>
     public static Simulation BuildLaborSlice()
@@ -550,12 +548,11 @@ internal static class SaveTestData
         sim.Enqueue(new SpawnResidentCommand("lumberjack"));
         sim.Enqueue(new SpawnResidentCommand("builder"));
         sim.Step();
-        Jobs.JobTestWorld.Fill(sim, storage, "stone", 50 * 20);
-        sim.World!.AddToYard(storage, Jobs.JobTestWorld.Item(sim, "stone"), 7);
+        Jobs.JobTestWorld.FillUp(sim, storage, "stone");
         (int x, int y) = Buildings.BuildingTestWorld.FindSpot(sim, "house", minDistance: 2);
         sim.Enqueue(new PlaceBuildingCommand("house", x, y));
         sim.Step(40);
-        EntityId lumberjack = sim.World.Residents.Entities.ToArray().Single(r => sim.Content.Get(sim.World.Residents.Get(r).Profession).Id == "lumberjack");
+        EntityId lumberjack = sim.World!.Residents.Entities.ToArray().Single(r => sim.Content.Get(sim.World.Residents.Get(r).Profession).Id == "lumberjack");
         sim.Enqueue(new SetStockLimitCommand("ore", 0));
         sim.Enqueue(new SetStockLimitCommand("stone", 80));
         sim.Enqueue(new AssignResidentCommand(field, lumberjack));

@@ -467,12 +467,11 @@ public static class NewbieClicksSmoke
         return kinds.Count == 0 ? null : string.Join(", ", kinds);
     }
 
-    // A storage the smoke put has no stock until Core gives it one; give it one as the construction would.
+    // A storage the smoke put has no stock until Core gives it one; give it one as the construction would (step 2 wave 2.3г: an
+    // empty stock of piles, bounded by the capacity in units).
     private static bool GiveStock(CoreSimulation sim, EntityId storage)
     {
-        GameWorld world = sim.World!;
-        int stacks = Core.Buildings.Construction.LevelOf(sim.Content, world.Buildings.Get(storage)).Storage;
-        world.Inventories.Add(storage, new Core.Heroes.Inventory(new Core.Heroes.ItemSlot[stacks], []));
+        sim.World!.Inventories.Add(storage, Core.Heroes.Inventory.Create(0, 0));
         return true;
     }
 }

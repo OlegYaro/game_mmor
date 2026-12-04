@@ -422,7 +422,10 @@ public readonly record struct PartyUnitCount(DefId Unit, int Count) : IStateHash
 /// <param name="SoldiersLost">Soldiers of the player it killed while on the map (format v23; the adaptation reads it).</param>
 /// <param name="ResidentsLost">Residents of the player it killed while on the map, soldiers included (format v23).</param>
 /// <param name="GoldTaken">Gold of the player's treasury its raiders took (format v23, К5; the cap is a share of the treasury it found).</param>
-/// <param name="StacksTaken">Stacks its raiders carried off the map (format v23; the camp grows by them when the survivors are home).</param>
+/// <param name="StacksTaken">
+/// Loads its raiders carried off the map, one per thief that carried goods off (format v23; step 2 wave 2.3г: a load is at
+/// most <see cref="Content.RaidBalanceDef.LootPerFighter"/> items; the camp grows by them when the survivors are home).
+/// </param>
 /// <param name="Fallen">Its fighters killed on the map, by unit in unit order (format v23; the trophies and the report read it); null reads as empty.</param>
 /// <param name="Phase">The phase of the player's campaign (format v23, frame K-2, wave 5b-2); <see cref="CampaignPhase.None"/> today.</param>
 /// <param name="PhaseTick">Tick the phase began; -1 without a campaign (frame K-2).</param>

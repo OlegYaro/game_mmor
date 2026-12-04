@@ -299,15 +299,16 @@ public sealed class WorkCrewTests
         EntityId a = SpawnIdle(sim, "farmer");
         EntityId b = SpawnIdle(sim, "farmer");
 
-        // Both members hold a load no storage takes, so they hold no slot: the field's two slots still wait for them.
+        // Both members hold a load they cannot put down (banned from the only storage, as after a failed walk), so they hold no
+        // slot: the field's two slots still wait for them.
         GameWorld world = sim.World!;
         foreach (EntityId member in new[] { a, b })
         {
             ref ResidentJob load = ref world.Jobs.Get(member);
             load = load with { CarryItem = Item(sim, "stone"), CarryCount = 5 };
+            world.Reservations.Ban(member, ReservationTarget.OfBuilding(ReservationLayer.Storage, storage), sim.Tick + 100_000);
         }
 
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask & ~ItemCategories.BitOf("resource")));
         sim.Step();
         Assign(sim, field);
         Assign(sim, field);

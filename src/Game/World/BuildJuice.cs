@@ -28,7 +28,7 @@ public static class BuildJuice
     /// <summary>Translation key of the words for gained resident places (<c>{0}</c> is the number).</summary>
     public const string PlacesKey = "ui.fx.build.places";
 
-    /// <summary>Translation key of the words for gained storage stacks.</summary>
+    /// <summary>Translation key of the words for gained storage room, in units (<c>{0}</c> is the number).</summary>
     public const string StorageKey = "ui.fx.build.storage";
 
     /// <summary>Translation key of the words of a finished building that gives no number.</summary>
@@ -52,7 +52,7 @@ public static class BuildJuice
 
     /// <summary>
     /// What a finished <paramref name="level"/> of <paramref name="def"/> gave the town, as a translation key and its number: the
-    /// resident places it added, else the storage stacks, else <see cref="DoneKey"/> with 0.
+    /// resident places it added, else the storage room in units, else <see cref="DoneKey"/> with 0.
     /// </summary>
     public static (string Key, int Count) GainOf(BuildingDef def, int level)
     {

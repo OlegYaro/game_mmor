@@ -155,7 +155,7 @@ public sealed class WarContentTests
         Assert.Equal([("orc_warrior", "sword", 4), ("orc_archer", "bow", 3)], raids.Trophies.PerUnit.Select(t => (t.Unit, t.Item, t.PerKilled)));
         Assert.Equal(["direct", "weak_wall"], raids.Habits.Select(h => h.Id));
         Assert.Equal((750, 4, 24, 1125), (raids.GatherTicks, raids.StrategicTicksPerTile, raids.EntryMarginTiles, raids.WarningTicks));
-        Assert.Equal((500, 2250, 40, 1), (raids.RetreatAtPermille, raids.MaxSiegeTicks, raids.LootRadiusTiles, raids.StacksPerFighter));
+        Assert.Equal((500, 2250, 40, 50), (raids.RetreatAtPermille, raids.MaxSiegeTicks, raids.LootRadiusTiles, raids.LootPerFighter)); // step 2 wave 2.3г: a load of 50
         Assert.Equal((3, 7, 1500), (raids.RetaliationMinDays, raids.RetaliationMaxDays, raids.RetaliationPermille));
         Assert.True(raids.Goods.Where(g => g.Finished).All(g => g.Item is "lumber" or "stone_block" or "flour" or "bread" or "ingot" or "bow" or "sword"),
             "only finished goods call the raids (ECO-030: no raw goods)");

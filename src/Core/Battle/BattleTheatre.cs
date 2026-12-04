@@ -40,7 +40,7 @@ public enum BattlePhase : byte
 /// <param name="Fallen">Its fighters killed on the map.</param>
 /// <param name="SoldiersLost">Soldiers of the player it killed.</param>
 /// <param name="ResidentsLost">Residents of the player it killed.</param>
-/// <param name="StacksTaken">Stacks its raiders carried off the map.</param>
+/// <param name="StacksTaken">Loads its raiders carried off the map (one per thief that carried goods off).</param>
 /// <param name="Survivors">Fighters that left the map alive (the raid's survivors walking home).</param>
 /// <param name="Outcome">The campaign's outcome (<see cref="Factions.CampaignOutcome"/>, as its value), 0 while it goes on or for a raid.</param>
 public readonly record struct BattlePartyView(int Source, int InitialCount, int Fallen, int SoldiersLost, int ResidentsLost, int StacksTaken, int Survivors,

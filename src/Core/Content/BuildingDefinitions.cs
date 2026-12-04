@@ -69,7 +69,10 @@ public sealed record BuildingFootprint(
 /// <param name="MoveTicks">Ticks to move a finished building of this level to another spot (a third of <paramref name="BuildTicks"/>).</param>
 /// <param name="Requirements">Conditions to build or upgrade to this level; all must hold.</param>
 /// <param name="Capacity">Resident places (housing); 0 when the building has none.</param>
-/// <param name="Storage">Item stacks the building stores (storage); 0 when it has none.</param>
+/// <param name="Storage">
+/// Items the building stores (a storage), counted in units whatever the item (step 2 wave 2.3г: "the storage I holds 4000"); 0
+/// when it has none.
+/// </param>
 /// <param name="Work">Resident work done at this level (workshop buildings); null when residents do not work here.</param>
 /// <param name="Era">
 /// Settlement centers only (required there): the highest era this finished level lets the settlement reach. The era is
@@ -87,7 +90,9 @@ public sealed record BuildingLevelDef(
     [property: Range(1, 100000)] int MoveTicks,
     IReadOnlyList<RequirementDef> Requirements,
     [property: Range(0, 1000)] int Capacity = 0,
-    [property: Range(0, 100000)] int Storage = 0,
+    [property: Range(0, 1000000)]
+    [property: Description("Items the building stores (a storage), in units whatever the item; 0 when it has none.")]
+    int Storage = 0,
     WorkDef? Work = null,
     [property: RegularExpression(ContentId.Pattern)]
     [property: Description("Settlement centers only (required there): the highest era this finished level lets the settlement reach (the population's era is capped by it).")]

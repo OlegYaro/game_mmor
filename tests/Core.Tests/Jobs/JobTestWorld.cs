@@ -107,7 +107,10 @@ internal static class JobTestWorld
         return sim.World!.Jobs.Values.ToArray().Where(j => j.CarryItem == id).Sum(j => j.CarryCount);
     }
 
-    /// <summary>Puts items straight into a storage (no command, no tick); gold into the treasury (wave 1b).</summary>
+    /// <summary>
+    /// Puts items straight into a storage (no command, no tick), onto the item's one pile (step 2 wave 2.3г); the storage must
+    /// have the room in units. Gold goes into the treasury (wave 1b).
+    /// </summary>
     public static void Fill(Simulation sim, EntityId storage, string item, int count)
     {
         if (IsGold(item))
@@ -116,11 +119,22 @@ internal static class JobTestWorld
             return;
         }
 
-        DefId id = Item(sim, item);
+        Assert.True(count <= RoomLeft(sim, storage), $"{storage} has room for {RoomLeft(sim, storage)} items, not {count}.");
         ref Inventory stock = ref sim.World!.Inventories.Get(storage);
-        stock = stock.Add(id, count, sim.Content.Get<ItemDef>(id).StackSize, out int added);
-        Assert.Equal(count, added);
+        stock = stock.AddPile(Item(sim, item), count);
     }
+
+    /// <summary>Fills the rest of <paramref name="storage"/>'s capacity with <paramref name="item"/>; returns how many went in.</summary>
+    public static int FillUp(Simulation sim, EntityId storage, string item)
+    {
+        int room = RoomLeft(sim, storage);
+        Fill(sim, storage, item, room);
+        return room;
+    }
+
+    /// <summary>The items <paramref name="storage"/> may still hold: its capacity in units less its stock (loads on their way not counted).</summary>
+    public static int RoomLeft(Simulation sim, EntityId storage) =>
+        Storages.CapacityOf(sim.Content, sim.World!.Buildings.Get(storage)) - Storages.TotalStored(sim.World, storage);
 
     /// <summary>Sets every priority of <paramref name="resident"/> at once (straight into the component).</summary>
     public static void SetPriorities(Simulation sim, EntityId resident, params (JobKind Kind, int Priority)[] priorities)

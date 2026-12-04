@@ -37,12 +37,6 @@ public partial class ResidentMessages : Node
     /// <summary>Key of "tax: +N gold" (<c>{0}</c> is N).</summary>
     public const string TaxKey = "ui.residents.toast.tax";
 
-    /// <summary>Key of "no storage filter takes {0}".</summary>
-    public const string ItemRefusedKey = "ui.residents.toast.item_refused";
-
-    /// <summary>Key of "every storage that takes {0} is full".</summary>
-    public const string StoragesFullKey = "ui.residents.toast.storages_full";
-
     /// <summary>Key of "found: N gold" (<c>{0}</c> is N), the gold of an opened chest or ruins.</summary>
     public const string FoundGoldKey = "ui.poi.toast.gold";
 
@@ -207,14 +201,8 @@ public partial class ResidentMessages : Node
                 case EconomyEventKind.FoodLow:
                     Enqueue(entry.DaysLeft > 0 ? Format(FoodLowKey, entry.DaysLeft) : FoodLastDayKey);
                     break;
-                case EconomyEventKind.ItemRefused:
-                    Enqueue(FormatItem(sim, ItemRefusedKey, entry.Item));
-                    break;
-                case EconomyEventKind.StoragesFull when !AllStoragesFull(sim):
-                    // Wave 1a (UI-007): when every stack is in use the storage slot is red and its own toast said so; the
-                    // per-item toast stays for the rest (a full storage of one kind while others have room).
-                    Enqueue(FormatItem(sim, StoragesFullKey, entry.Item));
-                    break;
+                // Step 2 wave 2.3г: no per-item "nowhere to put" toasts any more; the storage slot of the top bar warns from 90 %
+                // and when full (StorageAlerts), the residents say "no room" in their state.
                 case EconomyEventKind.Found:
                     if (!MomentDirector.Covers(MomentKind.Found))
                     {
@@ -298,13 +286,6 @@ public partial class ResidentMessages : Node
         _lastLair = world.LastLairEventSequence;
     }
 
-    // True when every stack of the main storages holds something (the top bar's storage slot is red then).
-    private static bool AllStoragesFull(Simulation sim)
-    {
-        StorageFill fill = StorageFill.Capture(sim);
-        return fill.Capacity > 0 && fill.Used >= fill.Capacity;
-    }
-
     // Ticks in one game day, from the time balance.
     private static long TicksPerDay(Simulation sim) => (long)sim.Content.Time.TicksPerSecond * sim.Content.Time.RealMinutesPerGameDay * 60;
 
@@ -321,7 +302,7 @@ public partial class ResidentMessages : Node
         }
     }
 
-    // Fills the item name (and a count) into the text; Core already limits the refusal events to one per item per game day.
+    // Fills the item name (and a count) into the text.
     private string FormatItem(Simulation sim, string key, string itemId, int count = 0)
     {
         string name = sim.Content.TryGetId(itemId, out Core.Content.DefId id) ? Tr(sim.Content.Get<Core.Content.ItemDef>(id).EffectiveNameKey) : itemId;

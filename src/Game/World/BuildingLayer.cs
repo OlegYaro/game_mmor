@@ -154,6 +154,13 @@ public partial class BuildingLayer : Node
     /// <summary>UX-07: how many buildings show a sign now.</summary>
     public int BadgeCount => _entries.Values.Count(e => e.Badge is { Visible: true });
 
+    /// <summary>
+    /// Step 2 wave 2.3г: the goods of the heaps shown in front of <paramref name="storage"/> (<see cref="StorageHeaps"/>, by its fill in
+    /// units), nearest first; empty when it shows none. Public for the smoke test.
+    /// </summary>
+    public IReadOnlyList<string> HeapsOf(EntityId storage) =>
+        _entries.TryGetValue(storage, out Entry? entry) ? entry.HeapGoods.Take(entry.Heaps.Count(h => h.Visible)).ToArray() : [];
+
     /// <summary>Starts following <paramref name="view"/>: sprites go under its <see cref="WorldView.ObjectsRoot"/>.</summary>
     public void Attach(WorldView view)
     {
@@ -311,6 +318,7 @@ public partial class BuildingLayer : Node
             UpdateShadow(entry, def, building, world, art);
             UpdateLight(entry, def, building, world, art);
             UpdateBadge(entry, sim, building, recheck);
+            UpdateHeaps(entry, sim, art, def, building, recheck);
             UpdateJuice(entry, def, building, stage, delta);
         }
 
@@ -383,6 +391,61 @@ public partial class BuildingLayer : Node
             entry.Badge.Visible = true;
             entry.BadgeCell = cell;
         }
+    }
+
+    // Step 2 wave 2.3г: the goods of a finished storage as heaps in its yard, by the share of its capacity in units it holds
+    // (StorageHeaps), children of the body sprite standing on the ground in front of the footprint's bottom corner. Asked again with
+    // the signs, every BuildingBadges.CheckTicks ticks, or when the frame changed.
+    private static void UpdateHeaps(Entry entry, Simulation sim, WorldArt art, BuildingDef def, Building building, bool recheck)
+    {
+        Sprite2D? body = entry.Body.Sprite;
+        if (body is null || entry.Body.Cell is not { } cell || !Construction.IsStorage(def))
+        {
+            return;
+        }
+
+        if (!recheck && ReferenceEquals(entry.HeapCell, cell))
+        {
+            return;
+        }
+
+        entry.HeapCell = cell;
+        IReadOnlyList<string> goods = building.State == BuildingState.Constructing ? [] : StorageHeaps.GoodsOf(sim, entry.Owner);
+        float lift = body.Offset.Y + cell.Origin.Y;
+        for (int i = 0; i < StorageHeaps.Slots; i++)
+        {
+            AtlasCell? heap = i >= goods.Count ? null
+                : art.Table.TryGet(StorageHeaps.HeapPrefix + goods[i], out AtlasCell own) ? own
+                : art.Table.TryGet(StorageHeaps.BundleId, out AtlasCell bundle) ? bundle
+                : null;
+            Texture2D? atlas = heap is null ? null : CellAnimation.LoadAtlas(art.Table, heap.Atlas);
+            if (heap is null || atlas is null)
+            {
+                if (i < entry.Heaps.Count)
+                {
+                    entry.Heaps[i].Visible = false;
+                }
+
+                continue;
+            }
+
+            if (i == entry.Heaps.Count)
+            {
+                var sprite = new Sprite2D { Name = "Heap" + i, Centered = false, RegionEnabled = true, TextureFilter = CanvasItem.TextureFilterEnum.Nearest };
+                body.AddChild(sprite);
+                entry.Heaps.Add(sprite);
+            }
+
+            Sprite2D shown = entry.Heaps[i];
+            (int dx, int dy) = StorageHeaps.OffsetOf(i);
+            shown.Texture = atlas;
+            shown.RegionRect = new Rect2(heap.Region.Position, heap.Region.Size);
+            shown.Offset = new Vector2(-heap.Origin.X, -heap.Origin.Y);
+            shown.Position = new Vector2(dx, lift + dy);
+            shown.Visible = true;
+        }
+
+        entry.HeapGoods = goods;
     }
 
     /// <summary>Q14: finished constructions and upgrades seen since the layer was bound (smoke tests read it).</summary>
@@ -1169,6 +1232,13 @@ public partial class BuildingLayer : Node
 
         public AtlasCell? BadgeCell { get; set; }
 
+        // Step 2 wave 2.3г: the heaps of a storage's goods (children of the body sprite), their goods and the frame they stand on.
+        public List<Sprite2D> Heaps { get; } = [];
+
+        public IReadOnlyList<string> HeapGoods { get; set; } = [];
+
+        public AtlasCell? HeapCell { get; set; }
+
         // Q14: the state and stage seen last frame (null before the first), and the bounce under way (-1: none).
         public BuildingState? LastState { get; set; }
 
@@ -1194,11 +1264,14 @@ public partial class BuildingLayer : Node
 
         public void Free()
         {
-            // The lit windows and the status sign are children of the body sprite and go with it.
+            // The lit windows, the status sign and the heaps are children of the body sprite and go with it.
             Emit = null;
             Badge = null;
             BadgeIcon = null;
             BadgeCell = null;
+            Heaps.Clear();
+            HeapGoods = [];
+            HeapCell = null;
             FreeLight();
             Body.Free();
             Ghost?.Free();

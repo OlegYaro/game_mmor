@@ -304,16 +304,17 @@ public sealed class CraftJobTests
         Assert.Equal(JobKind.None, JobOf(sim, craftsman).Kind);
         Assert.Empty(sim.World!.Reservations.Reservations);
 
-        // Wood, but no storage takes boards (the filter refuses materials): nothing is fetched either.
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.BitOf("resource")));
+        // Wood, but no room for boards (step 2 wave 2.3г: the storage holds its capacity in units): nothing is fetched either.
         Fill(sim, storage, "wood", 4);
+        FillUp(sim, storage, "stone");
         sim.Step(1_000);
         Assert.Equal(JobKind.None, JobOf(sim, craftsman).Kind);
         Assert.Equal(4, Stored(sim, storage, "wood"));
         Assert.Empty(sim.World.Reservations.Reservations);
 
         // Room for boards: the order is made.
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask));
+        ref Core.Heroes.Inventory stock = ref sim.World.Inventories.Get(storage);
+        stock = stock.Remove(Item(sim, "stone"), 100, out _);
         StepUntil(sim, () => Stored(sim, storage, "lumber") == 2);
         Assert.Equal(0, Stored(sim, storage, "wood"));
     }

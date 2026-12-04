@@ -210,7 +210,9 @@ ui.inspector.state.moving,перенос,being moved
 ui.inspector.progress,Готово {0}% (осталось {1} с),{0}% done ({1} s left)
 ui.inspector.stock,Содержимое,Contents
 ui.inspector.stock_empty,пусто,empty
-ui.inspector.stacks,Ячеек занято: {0} из {1},Stacks used: {0} of {1}
+ui.inspector.storage_fill,Склад: {0} из {1},Storage: {0} of {1}
+ui.inspector.storage_almost,Почти полон: нужен ещё склад или уровень,Almost full: build or upgrade a storage
+ui.inspector.storage_full,Полон: жители встанут с грузом,Full: the residents will stand with their loads
 ui.inspector.upgrade_cost,Доплата: {0} ({1} с),Extra cost: {0} ({1} s)
 ui.inspector.upgrade_speed,После улучшения работает быстрее: {0}%,After the upgrade it works faster: {0}%
 ui.inspector.upgrade_line,Улучшить линию ({0} сегм.),Upgrade the line ({0} segm.)
@@ -279,8 +281,6 @@ ui.residents.toast.food_low,Еды хватит на {0} дн.,Food will last {0
 ui.residents.toast.food_last_day,Еды хватит меньше чем на день,Food will last less than a day
 ui.residents.toast.food_shortage,Еда кончилась: работа замедлена,Out of food: work is slowed down
 ui.residents.toast.tax,Налог: +{0} золота,Tax: +{0} gold
-ui.residents.toast.item_refused,Ни один склад не принимает {0}: включите категорию в фильтре склада,No storage takes {0}: allow its category in a storage filter
-ui.residents.toast.storages_full,Склады полны: некуда деть {0}. Постройте ещё один склад,The storages are full: nowhere to put {0}. Build another storage
 ui.poi.toast.gold,Найдено: {0} золота,Found: {0} gold
 ui.poi.toast.item,Найдено: {0} ×{1},Found: {0} ×{1}
 ui.poi.toast.lost,Не поместилось и пропало: {0} ×{1},No room: {0} ×{1} lost
@@ -307,13 +307,8 @@ ui.residents.state.idle,Ждёт работы: своё дело пока зан
 ui.residents.state.walking,Идёт,Walking
 ui.residents.state.working,Работает,Working
 ui.residents.state.leaving,Уходит,Leaving
-ui.residents.state.load_filtered,Некуда деть {0}: склады не принимают,Nowhere to put {0}: no storage takes it
-ui.residents.state.load_full,Некуда деть {0}: склады полны,Nowhere to put {0}: the storages are full
-ui.residents.state.load_no_storage,Некуда деть {0}: нет склада,Nowhere to put {0}: there is no storage
-ui.residents.state.load_unreachable,Некуда деть {0}: не дойти до склада,Nowhere to put {0}: no storage can be reached
-ui.residents.state.idle_full,Нет места на складе,No room in the storages
-ui.residents.state.idle_filtered,Склады не принимают добычу,No storage takes the yield
-ui.residents.state.idle_no_storage,Нет склада,There is no storage
+ui.residents.state.load_full,Некуда деть {0}: на складах нет места,Nowhere to put {0}: no room in the storages
+ui.residents.state.idle_full,Нет места на складах: постройте или улучшите склад,No room in the storages: build or upgrade one
 ui.residents.work.deliver,Несёт груз,Delivering
 ui.residents.work.chop,Рубит деревья,Chopping trees
 ui.residents.work.plant,Сажает деревья,Planting trees
@@ -343,15 +338,8 @@ ui.storage.col.backpack,Рюкзак героя,Hero backpack
 ui.storage.col.storages,Склады,Storages
 ui.storage.list,Склады поселения,Settlement storages
 ui.storage.none,Готовых складов пока нет,There are no finished storages yet
-ui.storage.row,{0}: уровень {1}   ячеек занято {2} из {3}   {4},{0}: level {1}   stacks used {2} of {3}   {4}
-ui.storage.filter,Выбранный склад принимает,The chosen storage accepts
-ui.storage.filter.tooltip,Какие категории предметов склад принимает,Which item categories the storage accepts
-ui.storage.accepts,Принимает: {0},Accepts: {0}
-ui.storage.accepts.none,Не принимает ничего: жители и герой не смогут сдать сюда предметы,Accepts nothing: residents and the hero cannot hand in items here
-ui.storage.category.resource,Ресурсы,Resources
-ui.storage.category.food,Еда,Food
-ui.storage.category.material,Материалы,Materials
-ui.storage.category.currency,Деньги,Currency
+ui.storage.units_rule,"Склад считает всё в единицах: бревно, камень или меч — одна единица. Каждый склад берёт любой товар, пока есть место.","A storage counts everything in units: a log, a stone or a sword is one unit. Every storage takes any good while it has room."
+ui.storage.room,Место есть,There is room
 ui.storage.treasury,Золото (казна),Gold (treasury)
 ui.storage.deposit,Сдать рюкзак героя,Deposit hero backpack
 ui.storage.deposit.tooltip,Герой должен стоять рядом со складом,The hero must stand next to the storage
@@ -456,7 +444,7 @@ event.faction.relation_changed,"Отношение с {0}: {1} ({2}), тепер
 event.faction.settlement_grew,Поселение {0} выросло,A {0} settlement has grown
 event.faction.raid_warning,"Набег {0}! Идут с направления: {1}","{0} raid! They come from the {1}"
 event.faction.raid_arrived,Набег {0} у стен,The {0} raid has arrived
-event.faction.raid_retreated,"Набег {0} отступил, унеся {1} стоп.","The {0} raid retreated with {1} stacks"
+event.faction.raid_retreated,"Набег {0} отступил; унесено нош с добром: {1}","The {0} raid retreated with {1} loads of loot"
 event.faction.raid_defeated,Набег {0} отбит,The {0} raid is beaten
 event.faction.settlement_plundered,Поселение {0} разграблено,A {0} settlement is plundered
 event.faction.settlement_destroyed,Поселение {0} уничтожено,A {0} settlement is destroyed
@@ -642,7 +630,7 @@ ui.build.req.population,Жителей не меньше {0},At least {0} reside
 ui.build.req.specialist,Специалист: {0},Specialist: {0}
 ui.build.req.building,«{0}» × {1},{0} × {1}
 ui.build.gives.housing,Жильё на {0} чел.,Homes for {0}
-ui.build.gives.storage,Склад на {0} ячеек,Storage for {0} stacks
+ui.build.gives.storage,Склад на {0} единиц любого товара,Storage for {0} units of any good
 ui.build.gives.work,Работа для {0} чел.: {1},Work for {0}: {1}
 ui.build.gives.vein,руда из жилы,ore from the vein
 ui.build.gives.defense,"Прочность {0}, защита {1}","Durability {0}, defence {1}"
@@ -795,7 +783,7 @@ ui.recruit.post_note,"«−» на здании вернёт солдата в �
 ui.recruit.from_barracks,из казармы,from the barracks
 ui.recruit.confirm_post,Поставить {0} сюда как {1}?,Station {0} here as {1}?
 ui.outpost.full.title,Аванпост полон,Outpost full
-ui.outpost.full.text,"Склад аванпоста полон ({0} стопок): шахтёры ждут вывоза. Руду вывезет конвой с охраной — солдат гарнизона или, без него, солдат казармы; без солдат вывоза нет.","The outpost's stock is full ({0} stacks): its miners wait for pickup. A convoy with an escort carries the ore away — a soldier of the garrison or, without one, a soldier of a barracks; without soldiers there is no convoy."
+ui.outpost.full.text,"Склад аванпоста полон ({0} из {1}): шахтёры ждут вывоза. Руду вывезет конвой с охраной — солдат гарнизона или, без него, солдат казармы; без солдат вывоза нет.","The outpost's stock is full ({0} of {1}): its miners wait for pickup. A convoy with an escort carries the ore away — a soldier of the garrison or, without one, a soldier of a barracks; without soldiers there is no convoy."
 ui.outpost.full.toast,"Аванпост полон: шахтёры ждут вывоза","Outpost full: the miners wait for pickup"
 ui.window.factions_button,Фракции (O),Factions (O)
 ui.factions.empty,Фракции ещё не определены,No factions yet
@@ -1102,12 +1090,12 @@ ui.goals.threat.calm,Орки сейчас не злятся на вас,The orc
 ui.goals.threat.peaceful,Мирная игра: набегов нет,Peaceful game: no raids
 ui.res.group.storage,Склады,Storages
 ui.res.storage.none,Склада ещё нет: добыча остаётся у героя.,No storage yet: the yield stays with the hero.
-ui.res.storage.total,Ячеек занято: {0} из {1} ({2}%),Stacks used: {0} of {1} ({2}%)
+ui.res.storage.total,Склад: {0} из {1} ({2}%),Storage: {0} of {1} ({2}%)
 ui.res.storage.one,Склад {0}: {1} из {2},Storage {0}: {1} of {2}
 ui.res.storage.full,"Склады полны: жители встанут с грузом. Постройте склад, улучшите его или продайте лишнее.","The storages are full: the residents will stand with their loads. Build a storage, upgrade one or sell the surplus."
 ui.res.storage.almost,Склады почти полны: скоро некуда будет класть добычу.,The storages are almost full: soon there will be nowhere to put the yield.
-ui.res.storage.rule,"Каждый вид предмета занимает свою ячейку, в ячейку входит одна стопка; размеры стопок — в окне склада.","Each kind of item takes a stack of its own, one pile per stack; the pile sizes are in the storage window."
-ui.res.storage.toast_almost,Склады почти полны: {0} из {1} ячеек — пора строить склад,The storages are almost full: {0} of {1} stacks — time to build a storage
+ui.res.storage.rule,"Склад считает всё в единицах: бревно, камень или меч — одна единица. С 90 % пора строить или улучшать склад.","A storage counts everything in units: a log, a stone or a sword is one unit. From 90 % it is time to build or upgrade a storage."
+ui.res.storage.toast_almost,Склады почти полны: {0} из {1} — пора строить склад,The storages are almost full: {0} of {1} — time to build a storage
 ui.res.storage.toast_full,Склады полны ({0} из {1}): добыча встанет — постройте склад или продайте лишнее,The storages are full ({0} of {1}): the work will stop — build a storage or sell the surplus
 goal.gather_wood.title,Нарубите дерева для костра,Chop wood for a campfire
 goal.gather_wood.why,Щёлкните по дереву — герой подойдёт и срубит его.,Click a tree: the hero walks up and chops it.
@@ -1131,7 +1119,7 @@ goal.need_house.title,Нет мест — нужен дом,No free place — bu
 goal.need_house.why,Странники приходят только на свободные места в домах.,Wanderers come only to free places in the houses.
 goal.need_house.opens,Откроет: новых жителей,Opens: new residents
 goal.need_room.title,Склады почти полны — нужен склад,The storages are almost full — build a storage
-goal.need_room.why,"Когда свободных ячеек не останется, жители встанут с грузом.","Once no stack is free, the residents stand still with their loads."
+goal.need_room.why,"Когда на складах не останется места, жители встанут с грузом.","Once the storages have no room left, the residents stand still with their loads."
 goal.need_room.opens,"Что делать: ещё склад, склад II или продажа каравану","What to do: another storage, storage II or a sale to a caravan"
 goal.become_village.title,Станьте деревней,Become a village
 goal.become_village.why,"Нужны жители и ратуша — она заменит костёр. Ратуша просит дерево и камень: лесорубы и каменщики добывают их сами.","You need residents and a town hall — it replaces the campfire. The town hall asks for wood and stone: the lumberjacks and stonemasons bring them in by themselves."
@@ -1214,16 +1202,15 @@ build.reason.seals_center,Замурует поселение или героя,
 ui.build.result.seals_center,Нельзя: стена замкнёт центр или героя — никто не выйдет к лесу и полям. Оставьте проход или поставьте ворота,Not here: the wall would close the center or the hero in — nobody could walk out to the forests and fields. Leave a gap or put a gate in
 build.reason.recruit_in_alarm,Тревога: найм после отбоя,Alarm: recruit after the all-clear
 ui.build.result.recruit_in_alarm,Тревога: в казарму не набирают — новобранец выйдет из укрытия прямо в бой без выучки. Наймите после отбоя; на пост и башню идут готовые солдаты,Alarm: the barracks recruits nobody — a recruit would walk out of the shelter into the fight untrained. Recruit after the all-clear; posts and towers take soldiers who have their weapon
-ui.residents.state.idle_limit,Отдыхает: запаса хватает (лимит склада),Resting: there is enough in stock (storage limit)
 ui.residents.idle.limit.chop,Отдыхает: дерева хватает — лимит «держать» в окне «Склад» (K),Resting: enough wood — the «hold» limit in the Storage window (K)
 ui.residents.idle.limit.quarry,Отдыхает: камня хватает — лимит «держать» в окне «Склад» (K),Resting: enough stone — the «hold» limit in the Storage window (K)
 ui.residents.idle.limit.forage,Отдыхает: еды хватает — лимит «держать» в окне «Склад» (K),Resting: enough food — the «hold» limit in the Storage window (K)
 ui.residents.idle.limit.farm,Отдыхает: урожая хватает — лимит «держать» в окне «Склад» (K),Resting: enough harvest — the «hold» limit in the Storage window (K)
 ui.residents.idle.limit.mine,Отдыхает: руды хватает — лимит «держать» в окне «Склад» (K),Resting: enough ore — the «hold» limit in the Storage window (K)
-ui.residents.idle.no_hands_work,"Отдыхает: нечего строить и разгружать, еды хватает","Resting: nothing to build or unload, food is enough"
+ui.residents.idle.no_hands_work,"Отдыхает: нечего строить, еды хватает","Resting: nothing to build, food is enough"
 ui.inspector.work.idle.limit_reached,Стоит: запас дошёл до «держать N» — работники помогают по хозяйству,Standing: the stock reached its «hold N» — the workers help with other work
 ui.storage.limits,Держать на складе,Hold in stock
-ui.storage.limits.tooltip,"Лимит запаса «держать N»: пока на складах столько или больше, добытчики этого ресурса не добывают его, а помогают по хозяйству (стройка, разгрузка, поле). Еда считается в днях. ∞ — без лимита, 0 — не добывать","Stock limit «hold N»: while the storages hold this much or more, the gatherers of this resource do not gather it but help with other work (building, unloading, fields). Food counts in days. ∞ — no limit, 0 — do not gather"
+ui.storage.limits.tooltip,"Лимит запаса «держать N»: пока на складах столько или больше, добытчики этого ресурса не добывают его, а помогают по хозяйству (стройка, ягоды при нехватке еды). Еда считается в днях. ∞ — без лимита, 0 — не добывать","Stock limit «hold N»: while the storages hold this much or more, the gatherers of this resource do not gather it but help with other work (building, berries while food is short). Food counts in days. ∞ — no limit, 0 — do not gather"
 ui.storage.limit.wood,Дерево,Wood
 ui.storage.limit.stone,Камень,Stone
 ui.storage.limit.food,Еда,Food
@@ -1237,7 +1224,6 @@ ui.storage.limit.gathering,Ниже лимита: добыча идёт,Below th
 ui.storage.limit.minus,Держать меньше,Hold less
 ui.storage.limit.plus,Держать больше,Hold more
 ui.storage.limit.infinite,Без лимита,No limit
-ui.storage.yard,Ждут места у склада: {0},Waiting at the storage: {0}
 ui.residents.idle.limit.craft,"Отдыхает: изделий хватает — «держать N» в карточке мастерской или в окне «Склад» (K)",Resting: enough products — «hold N» in the workshop's card or the Storage window (K)
 ui.storage.limit.lumber,Доски,Lumber
 ui.storage.limit.stone_block,Каменные блоки,Stone blocks
@@ -1265,7 +1251,6 @@ ui.picker.ask_move,"{0} {1} сейчас: {2}. Работа будет брош�
 ui.picker.ask_crew,"Там станет на одного работника меньше: {0}.","That place loses a worker: {0}."
 ui.inspector.status.helpers,помогают {0},{0} helping
 ui.inspector.status.no_helpers,помощников нет — свободные разнорабочие придут сами,no helpers — free laborers come by themselves
-ui.inspector.status.yard,Ждут места у склада: {0} — разнорабочие перенесут,Waiting at the storage: {0} — laborers will carry it
 ui.inspector.work.idle.no_input_item,Ждёт: нет «{0}» на складах,Waiting: no «{0}» in the storages
 ui.raid.militia,Ополчение,Militia
 ui.raid.militia_tooltip,"Созвать ополчение: треть жителей возьмёт вилы и встанет к постам рядом со стражниками, на время. Цену покажем до созыва.","Call the militia: a third of the villagers take up pitchforks and stand at the posts beside the guards, for a while. The price is shown before the call."
@@ -1957,9 +1942,9 @@ ui.storage.col.perday,За день,Per day
 ui.storage.col.hold,Держать,Hold
 ui.storage.col.storage,Склад,Storage
 ui.storage.col.level,Ур.,Lv.
-ui.storage.col.cells,Ячейки,Stacks
+ui.storage.col.cells,Занято,Filled
 ui.storage.col.state,Состояние,State
-ui.storage.cells,Ячейки {0} из {1} · складов: {2},Stacks {0} of {1} · storages: {2}
+ui.storage.cells,Склад: {0} из {1} · складов: {2},Storage: {0} of {1} · storages: {2}
 ui.storage.full,Склады почти полны: постройте склад или поднимите уровень,Storages are almost full: build a storage or upgrade one
 ui.storage.nodata,нет данных,no data
 ui.storage.outposts,Аванпосты: только для шахтёров в радиусе,Outposts: for the miners in their radius only
@@ -2327,7 +2312,7 @@ ui.res.card.stock,Запас,Stock
 ui.res.card.in,Приход,In
 ui.res.card.out,Расход,Out
 ui.res.card.people,"{0} жителей · мест в домах {1}","{0} residents · {1} places in houses"
-ui.res.card.storage,"занято {0} из {1} ячеек","{0} of {1} stacks used"
+ui.res.card.storage,"Склад: {0} из {1}","Storage: {0} of {1}"
 ui.res.card.click_storage,Клик: открыть склад на группе «{0}»,Click: open the storage on «{0}»
 ui.res.card.click_residents,Клик: открыть «Жители»,Click: open «Residents»
 ui.command.squad_name,Отряд {0},Squad {0}
@@ -2652,7 +2637,7 @@ ui.loading.step.frame,Первый кадр,The first frame
 ui.loading.step_of,шаг {0} из {1},step {0} of {1}
 ui.loading.tip,Совет,Tip
 ui.loading.tip_of,{0} из {1},{0} of {1}
-ui.tip.1,"Лимит «держать N»: пока на складах столько или больше, добытчики не добывают, а помогают по хозяйству: стройка, разгрузка, поле.","The «keep N» limit: while the stores hold that much or more, the gatherers stop gathering and help about the place: building, unloading, the fields."
+ui.tip.1,"Лимит «держать N»: пока на складах столько или больше, добытчики не добывают, а помогают по хозяйству: стройка, ягоды при нехватке еды.","The «keep N» limit: while the stores hold that much or more, the gatherers stop gathering and help about the place: building, berries while food is short."
 ui.tip.2,"B открывает стройку, цифры 1–7 — её разделы. С Shift щелчок ставит ещё одно здание того же вида.","B opens building, the digits 1–7 its sections. With Shift a click places one more building of the kind."
 ui.tip.3,"J открывает «Назначения»: перетащите лицо жителя на место работы или щёлкните место, затем лицо.","J opens «Assignments»: drag a resident's face onto a workplace, or click the place and then the face."
 ui.tip.4,"Пробел ставит игру на паузу, клавиши [ и ] меняют скорость.","Space pauses the game, the [ and ] keys change the speed."

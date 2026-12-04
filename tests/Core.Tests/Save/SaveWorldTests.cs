@@ -82,7 +82,7 @@ public sealed class SaveWorldTests
         Assert.Equal(
             ["tick", "rng", "entities", "components", "commands", "game", "fog", "tiles", "settlement", "jobs", "pois", "factions", "combat", "chief"],
             body.Select(p => p.Key));
-        Assert.Equal(["position", "revealer", "hero", "inventory", "mover", "building", "resident", "job", "storageFilter", "workshop", "workCrew", "combatant",
+        Assert.Equal(["position", "revealer", "hero", "inventory", "mover", "building", "resident", "job", "workshop", "workCrew", "combatant",
             "combatOrder", "partyMember", "durability", "ladder", "garrisonOrder"],
             body["components"]!.AsObject().Select(p => p.Key));
         Assert.Empty(body["components"]!["building"]!.AsArray());

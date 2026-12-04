@@ -144,7 +144,7 @@ public sealed class OutpostConvoyTests
     [Fact]
     [Trait("Req", "FR-BUILD-10")]
     [Trait("Req", "FR-ECO-01")]
-    public void AHaulWhoseStorageStopsTakingTheLoadGoesOnToAnotherMainStorage()
+    public void AHaulWhoseStorageFillsUpGoesOnToAnotherMainStorage()
     {
         (Simulation sim, EntityId storage, EntityId outpost, EntityId[] members) = NewConvoy(soldiers: 1, miners: 1);
         EntityId miner = members[1];
@@ -155,11 +155,10 @@ public sealed class OutpostConvoyTests
         EntityId first = JobTestWorld.JobOf(sim, miner).Storage;
         EntityId other = first == storage ? second : storage;
 
-        // Its storage takes no resources any more: the miner carries the ore on to the other main storage, not to the outpost.
-        sim.Enqueue(new SetStorageFilterCommand(first, ItemCategories.BitOf("food")));
-        sim.Step();
-        Assert.True(Hauls(sim, miner, outpost, JobPhase.ToStorage));
-        Assert.Equal(other, JobTestWorld.JobOf(sim, miner).Storage);
+        // Its storage fills up on the way (step 2 wave 2.3г: its capacity in units): the miner carries the ore on to the other
+        // main storage, not to the outpost.
+        JobTestWorld.FillUp(sim, first, "stone");
+        JobTestWorld.StepUntil(sim, () => Hauls(sim, miner, outpost, JobPhase.ToStorage) && JobTestWorld.JobOf(sim, miner).Storage == other, 2000);
         JobTestWorld.StepUntil(sim, () => !Hauls(sim, miner), 2000);
         Assert.Equal(0, JobTestWorld.JobOf(sim, miner).CarryCount);
         Assert.True(JobTestWorld.Stored(sim, other, "ore") >= load);
@@ -175,15 +174,13 @@ public sealed class OutpostConvoyTests
         GameWorld world = sim.World!;
         int load = sim.Content.Economy.CarryCapacity;
 
-        // The second miner holds berries that no main storage takes (they take resources only; since 29.10.2026 a miner
-        // delivers anything but ore to the main storages): it stands with them and cannot join, but a load waits for it.
+        // The second miner holds ore it cannot put down: a miner delivers ore to the outpost's land only (29.10.2026), and it is
+        // banned from the outpost's room (as after a failed walk). It stands with the ore and cannot join, but a load waits for it.
         EntityId late = members[4];
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.BitOf("resource")));
-        sim.Enqueue(new SetStorageFilterCommand(outpost, ItemCategories.BitOf("resource")));
-        sim.Step();
         ref ResidentJob lateJob = ref world.Jobs.Get(late);
         Assert.Equal(JobKind.None, lateJob.Kind);
-        lateJob = lateJob with { CarryItem = JobTestWorld.Item(sim, "berries"), CarryCount = 5 };
+        lateJob = lateJob with { CarryItem = JobTestWorld.Item(sim, "ore"), CarryCount = 5 };
+        world.Reservations.Ban(late, ReservationTarget.OfBuilding(ReservationLayer.Storage, outpost), sim.Tick + 100_000);
 
         JobTestWorld.Fill(sim, outpost, "ore", 5 * load);
         EntityId[] convoy = members.Take(4).ToArray();
@@ -191,7 +188,7 @@ public sealed class OutpostConvoyTests
         long firstWait = sim.Tick;
         JobTestWorld.StepUntil(sim, () => convoy.Any(m => Hauls(sim, m, outpost, JobPhase.ToStorage)), 1000);
 
-        // The four leave together when the first one's wait is over; the late member stays with its berries.
+        // The four leave together when the first one's wait is over; the late member stays with its ore.
         Assert.Equal(firstWait + sim.Content.Economy.ConvoyWaitTicks, sim.Tick);
         Assert.All(convoy, m => Assert.True(Hauls(sim, m, outpost, JobPhase.ToStorage)));
         Assert.Equal((JobKind.None, 5), (JobTestWorld.JobOf(sim, late).Kind, JobTestWorld.JobOf(sim, late).CarryCount));

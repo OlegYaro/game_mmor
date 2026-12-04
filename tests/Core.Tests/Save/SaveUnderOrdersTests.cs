@@ -100,7 +100,7 @@ public sealed class SaveUnderOrdersTests(ITestOutputHelper output)
             EntityId[] houses = [.. buildings.Where(b => Construction.DefOf(sim.Content, world.Buildings.Get(b)).Id == "house")];
             return Next(16) switch
             {
-                0 => storages.Length == 0 ? null : new SetStorageFilterCommand(Any(storages), Next(ItemCategories.AllMask + 1)),
+                0 => storages.Length == 0 ? null : new UpgradeBuildingCommand(Any(storages)), // step 2 wave 2.3г: no filters; a storage that grows in units
                 1 or 2 => new SetStockLimitCommand(Any(_limits), Next(4) == 0 ? -1 : Next(40)),
                 3 => residents.Length == 0 || buildings.Length == 0 ? null : new AssignResidentCommand(Any(buildings), Any(residents)),
                 4 => storages.Length < 2 ? null : new DemolishBuildingCommand(Any(storages)),

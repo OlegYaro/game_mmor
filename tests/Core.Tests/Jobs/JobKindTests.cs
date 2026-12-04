@@ -34,10 +34,10 @@ public sealed class JobKindTests
         Assert.False(JobKinds.IsWorkType(JobKind.Deliver));
         Assert.False(JobKinds.IsWorkType(JobKind.None));
         Assert.Throws<ArgumentOutOfRangeException>(() => JobKinds.NameOf((JobKind)40));
-        Assert.Equal(JobKinds.Count - 4, JobKinds.WorkTypes.Distinct().Count()); // not deliver, haul and the hands work (wave 1b)
+        Assert.Equal(JobKinds.Count - 3, JobKinds.WorkTypes.Distinct().Count()); // not deliver, haul and the hands work "build" (wave 1b)
         Assert.False(JobKinds.IsWorkType(JobKind.Build));
-        Assert.False(JobKinds.IsWorkType(JobKind.Tidy));
-        Assert.Equal(["build", "tidy"], new[] { JobKinds.NameOf(JobKind.Build), JobKinds.NameOf(JobKind.Tidy) });
+        Assert.Equal("build", JobKinds.NameOf(JobKind.Build));
+        Assert.False(JobKinds.TryParse("tidy", out _)); // step 2 wave 2.3г: the yards and their unloading are gone
         Assert.DoesNotContain(JobKind.Deliver, JobKinds.WorkTypes);
         Assert.DoesNotContain(JobKind.Haul, JobKinds.WorkTypes);
         Assert.Equal(JobKinds.WorkTypes, JobKinds.TierOrder);
@@ -145,17 +145,12 @@ public sealed class JobKindTests
 
     [Fact]
     [Trait("Req", "FR-ECO-01")]
-    public void ItemCategoriesMapToFilterBitsAndUncategorizedItemsPassEveryFilter()
+    public void ItemCategoriesMapToBitsAndAnUnknownCategoryToNone()
     {
         Assert.Equal(0b1111, ItemCategories.AllMask);
         Assert.Equal(1, ItemCategories.BitOf("resource"));
         Assert.Equal(8, ItemCategories.BitOf(ItemCategories.Currency));
         Assert.Equal(0, ItemCategories.BitOf(null));
         Assert.Equal(0, ItemCategories.BitOf("gems"));
-
-        var filter = new Core.Economy.StorageFilter(ItemCategories.BitOf(ItemCategories.Food));
-        Assert.True(filter.Allows(new ItemDef("bread", 10, 1, Category: "food", FoodValue: 1)));
-        Assert.False(filter.Allows(new ItemDef("plank", 10, 1, Category: "material")));
-        Assert.True(filter.Allows(new ItemDef("trinket", 10, 1)));
     }
 }

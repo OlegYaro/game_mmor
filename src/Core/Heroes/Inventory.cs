@@ -156,6 +156,44 @@ public readonly struct Inventory : IComponent, IEquatable<Inventory>
     }
 
     /// <summary>
+    /// Adds <paramref name="count"/> items to the one pile of <paramref name="item"/> (a storage's stock, step 2 wave 2.3г: a storage
+    /// keeps one pile per item, bounded by its capacity in units, not by stacks): its slot when it has one, else the first empty
+    /// slot, else a new slot at the end. The caller bounds the count.
+    /// </summary>
+    /// <exception cref="ArgumentException">The item id is invalid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The count is negative.</exception>
+    public Inventory AddPile(DefId item, int count)
+    {
+        if (!item.IsValid)
+        {
+            throw new ArgumentException($"Item id {item} is not valid.", nameof(item));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        if (count == 0)
+        {
+            return this;
+        }
+
+        List<ItemSlot> slots = [.. Slots];
+        int at = slots.FindIndex(s => !s.IsEmpty && s.Item == item);
+        if (at < 0)
+        {
+            at = slots.FindIndex(s => s.IsEmpty);
+            if (at < 0)
+            {
+                at = slots.Count;
+                slots.Add(default);
+            }
+
+            slots[at] = new ItemSlot(item, 0);
+        }
+
+        slots[at] = slots[at] with { Count = checked(slots[at].Count + count) };
+        return new Inventory(slots, EquipmentSlots);
+    }
+
+    /// <summary>
     /// Removes up to <paramref name="count"/> of <paramref name="item"/>, from the last stack backwards;
     /// <paramref name="removed"/> says how many there were to remove.
     /// </summary>

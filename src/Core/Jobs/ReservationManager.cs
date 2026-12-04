@@ -27,11 +27,8 @@ public enum ReservationLayer : byte
     /// </summary>
     Stock = 4,
 
-    /// <summary>
-    /// Goods in a storage's yard a laborer is on its way to take (wave 1b, hands work "unload", <see cref="JobKind.Tidy"/>,
-    /// format v22): an amount of one item, so two laborers never plan on the same goods.
-    /// </summary>
-    Yard = 5,
+    // 5 was Yard (goods in a storage's yard a laborer went to unload, format v22); retired with format v102 (step 2 wave
+    // 2.3г: a storage holds its capacity in units, no yards), never reused.
 }
 
 /// <summary>A reservable target: a tile index (<see cref="ReservationLayer.Tile"/>) or a building entity.</summary>
@@ -121,15 +118,16 @@ public sealed class ReservationManager : IStateHashable
 
     /// <summary>
     /// Stable save names of <see cref="ReservationLayer"/>, indexed by value. Append only. Index 2 (<c>output</c>) is the
-    /// retired layer of format v4: the v5 migration drops its entries, and a save that still names it fails to load.
+    /// retired layer of format v4: the v5 migration drops its entries, and a save that still names it fails to load. The
+    /// retired layer 5 (<c>yard</c>, v22 to v101) has no name: a save that names it fails to load.
     /// </summary>
-    public static IReadOnlyList<string> LayerNames { get; } = ["tile", "work_slot", "output", "storage", "stock", "yard"];
+    public static IReadOnlyList<string> LayerNames { get; } = ["tile", "work_slot", "output", "storage", "stock"];
 
     /// <summary>
     /// True for the layers whose reservations carry an item and an amount (<see cref="ReservationLayer.Storage"/>,
-    /// <see cref="ReservationLayer.Stock"/>, <see cref="ReservationLayer.Yard"/>).
+    /// <see cref="ReservationLayer.Stock"/>).
     /// </summary>
-    public static bool IsCounted(ReservationLayer layer) => layer is ReservationLayer.Storage or ReservationLayer.Stock or ReservationLayer.Yard;
+    public static bool IsCounted(ReservationLayer layer) => layer is ReservationLayer.Storage or ReservationLayer.Stock;
 
     /// <summary>All reservations, by target then holder.</summary>
     public IReadOnlyList<Reservation> Reservations => _reservations;

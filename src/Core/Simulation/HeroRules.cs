@@ -127,6 +127,11 @@ internal static partial class HeroRules
             world.Heroes.Add(entry.Entity, hero);
         }
 
+        // Step 2 wave 2.3г: a building's stock holds one pile per item, bounded by its capacity in units (BuildingRules.Restore
+        // checks it, Storages.CheckStock), and a raider's pack one load of at most RaidBalanceDef.LootPerFighter items; every
+        // other backpack slot holds at most a stack.
+        var piles = new HashSet<EntityId>(state.Buildings.Select(b => b.Entity));
+        var packs = new HashSet<EntityId>(state.PartyMembers.Select(p => p.Entity));
         foreach (ComponentEntry<Inventory> entry in state.Inventories)
         {
             CheckAlive(sim, entry.Entity, "Inventory");
@@ -138,7 +143,8 @@ internal static partial class HeroRules
                     ? slot.Item == default
                     : i >= backpack
                         ? slot.Count == 1 && slot.Item.Value >= 1 && slot.Item.Value <= sim.Content.Count && sim.Content.Get(slot.Item) is GearDef
-                        : slot.Count > 0 && slot.Item.Value <= sim.Content.Count && sim.Content.Get(slot.Item) is ItemDef def && slot.Count <= def.StackSize;
+                        : slot.Count > 0 && slot.Item.Value <= sim.Content.Count && sim.Content.Get(slot.Item) is ItemDef def
+                            && (piles.Contains(entry.Entity) || slot.Count <= (packs.Contains(entry.Entity) ? Math.Max(def.StackSize, sim.Content.Raids.LootPerFighter) : def.StackSize));
                 if (!valid)
                 {
                     throw new ArgumentException($"Inventory of {entry.Entity} has an invalid slot {slot}.", nameof(state));
@@ -421,7 +427,6 @@ internal static partial class HeroRules
         int taken = world.Tiles.TakeResource(x, y, Math.Min(def.YieldPerAction, space));
         inventory = inventory.Add(item, taken, stackSize, out _);
         world.Ledger.Add(LedgerFlow.Gathered, item, taken);
-        EconomyRules.WarnIfNowhereToPut(sim, world, item, inventory.Count(item));
         hero = hero with { ActionTicks = 0 };
         if (sim.Log.IsEnabled(LogLevel.Debug))
         {

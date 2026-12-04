@@ -14,9 +14,8 @@ namespace Core.Jobs;
 /// Wave 1b (ADR 0021, К12): the laborers' pool and the hands work. A resident without work of its own — a laborer, or a trade
 /// whose stock reached its limit or whose building has no place — does hands work instead of another trade's: while the food
 /// is short of its limit a laborer helps on a food field and anybody gathers berries; a former lumberjack plants the saplings
-/// it owes; anybody helps at a construction or upgrade site (<see cref="JobKind.Build"/>) and unloads a storage's yard into a
-/// storage with room (<see cref="JobKind.Tidy"/>). "+" at a workplace takes a free laborer only; the player picks anybody
-/// else by hand (<see cref="AssignResidentCommand"/>).
+/// it owes; anybody helps at a construction or upgrade site (<see cref="JobKind.Build"/>). "+" at a workplace takes a free
+/// laborer only; the player picks anybody else by hand (<see cref="AssignResidentCommand"/>).
 /// </summary>
 internal static partial class JobRules
 {
@@ -123,7 +122,7 @@ internal static partial class JobRules
 
             EntityId workplace = WorkCrews.WorkplaceOf(world, owners[i]);
             JobKind activity = world.Jobs.TryGet(owners[i], out ResidentJob job) ? job.Kind : JobKind.None;
-            bool idle = workplace == EntityId.None && activity is JobKind.None or JobKind.Build or JobKind.Tidy;
+            bool idle = workplace == EntityId.None && activity is JobKind.None or JobKind.Build;
             bool fits = WorkCrews.CanWork(sim.Content, residents[i].Profession, def, kind);
             bool laborer = Residents.Wants.IsLaborer(sim.Content, residents[i].Profession);
             Position at = sim.Positions.Get(owners[i]);
@@ -226,7 +225,7 @@ internal static partial class JobRules
     /// Hands work (wave 1b, К12) for a resident without work of its own, in this order: while the food is short of its limit
     /// anybody gathers berries (fields are the farmers' only, the owner's rule of 27.10.2026); a laborer plants the saplings it owes (from its days as a
     /// lumberjack); a construction or upgrade site gets
-    /// help; goods in a yard go to a storage with room. A resident holding a load no storage takes only builds. A trade's
+    /// help (step 2 wave 2.3г: no yards to unload any more). A resident holding a load that finds no room only builds. A trade's
     /// resident without any priority (no order sets one since step 2 wave 2.3в: the state of a resident kept off all work) does
     /// none.
     /// </summary>
@@ -253,7 +252,7 @@ internal static partial class JobRules
             }
         }
 
-        return TryStartBuild(sim, world, entity, at, ref job) || (!job.IsCarrying && TryStartTidy(sim, world, entity, ref job));
+        return TryStartBuild(sim, world, entity, at, ref job);
     }
 
     // The resident's tile and connectivity component; false off the map or on no component.
@@ -328,78 +327,6 @@ internal static partial class JobRules
         site = site with { TicksLeft = Math.Max(1, site.TicksLeft - help) };
         job = job with { WorkLeft = labor.BuildActionTicks * JobBoard.BaseSpeedPermille };
     }
-
-    // Unloading a yard: the first yard entry (yard order) of an available storage that has no room for it (full, or its filter
-    // refuses it now) whose goods another main storage takes with room; the resident reserves the goods and that room and walks
-    // to the yard.
-    private static bool TryStartTidy(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
-    {
-        int capacity = sim.Content.Economy.CarryCapacity;
-        foreach (YardEntry entry in world.Yard)
-        {
-            ReservationTarget source = ReservationTarget.OfBuilding(ReservationLayer.Yard, entry.Storage);
-            int free = entry.Count - world.Reservations.AmountReserved(source, entry.Item);
-            if (free <= 0 || !Storages.IsAvailableStorage(sim, entry.Storage) || Storages.RoomFor(sim, entry.Storage, entry.Item) > 0
-                || world.Reservations.IsBanned(entity, source, sim.Tick))
-            {
-                continue;
-            }
-
-            Building yard = world.Buildings.Get(entry.Storage);
-            (int x, int y) = Storages.NearestTile(sim.Content, yard, yard.X, yard.Y);
-            EntityId into = Storages.FindNearest(sim, x, y, entry.Item, entity, StorageScope.Main, out int room);
-            if (into == EntityId.None || into == entry.Storage || !TryPlanTo(sim, world, entity, entry.Storage, out int goal))
-            {
-                continue;
-            }
-
-            int amount = Math.Min(capacity, Math.Min(free, room));
-            ReservationTarget room2 = ReservationTarget.OfBuilding(ReservationLayer.Storage, into);
-            if (!world.Reservations.TryReserveAll(entity,
-                [
-                    new ReservationRequest(source, entry.Item, amount, entry.Count),
-                    new ReservationRequest(room2, entry.Item, amount, world.Reservations.AmountReserved(room2) + room),
-                ]))
-            {
-                world.Movers.Get(entity) = world.Movers.Get(entity).Halt();
-                continue;
-            }
-
-            job = job with { Kind = JobKind.Tidy, Phase = JobPhase.ToSource, Building = entry.Storage, TargetTile = -1, Storage = into, GoalTile = goal, WorkLeft = 0 };
-            return true;
-        }
-
-        return false;
-    }
-
-    // At the yard: the reserved goods go into the resident's hands and it carries them to the storage with room.
-    private static void TakeYardLoad(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
-    {
-        ReservationTarget source = ReservationTarget.OfBuilding(ReservationLayer.Yard, job.Building);
-        if (!world.Reservations.TryGet(entity, source, out Reservation held))
-        {
-            End(sim, world, entity, ref job, "its yard reservation is gone");
-            return;
-        }
-
-        int taken = Yards.Take(world, job.Building, held.Item, held.Amount);
-        world.Reservations.Release(entity, source);
-        if (taken == 0)
-        {
-            End(sim, world, entity, ref job, "the yard is empty");
-            return;
-        }
-
-        job = job with { CarryItem = held.Item, CarryCount = taken, Building = EntityId.None };
-        if (!TryPlanTo(sim, world, entity, job.Storage, out int goal))
-        {
-            // The load is delivered like any other (Think) once the job ends.
-            End(sim, world, entity, ref job, "the storage it unloads to cannot be reached");
-            return;
-        }
-
-        job = job with { Phase = JobPhase.ToStorage, GoalTile = goal };
-    }
 }
 
 /// <summary>
@@ -412,7 +339,7 @@ internal static partial class JobRules
 /// <param name="Activity">What it does now (<see cref="JobKind.None"/> when nothing); a farmer on a field without a crew shows <see cref="JobKind.Farm"/>.</param>
 /// <param name="Fits">True when its trade does this work (it keeps its trade).</param>
 /// <param name="Laborer">True for a laborer (it takes the trade without losing one).</param>
-/// <param name="IsIdle">True when it has no crew and does nothing or hands work (build, tidy).</param>
+/// <param name="IsIdle">True when it has no crew and does nothing or hands work (build).</param>
 /// <param name="Skill">Its level in the skill the work goes by (a workshop's recipe skill); 0 when the work has none.</param>
 /// <param name="Distance">Tiles (Chebyshev) to the building.</param>
 public readonly record struct WorkerCandidate(EntityId Resident, DefId Profession, EntityId Workplace, JobKind Activity, bool Fits, bool Laborer, bool IsIdle, int Skill, int Distance);

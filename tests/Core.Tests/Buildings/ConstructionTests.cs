@@ -64,10 +64,12 @@ public sealed class ConstructionTests
         StepUntilActive(sim, storage);
         sim.Step(); // the stock is added by the buffer right after the system
 
+        // Step 2 wave 2.3г: an empty stock (one pile per item comes later) bounded by the level's capacity in units.
         Inventory stock = sim.World.Inventories.Get(storage);
-        Assert.Equal(SimTestData.Real.Buildings.Single(b => b.Id == "storage").Levels[0].Storage, stock.Backpack.Count);
+        Assert.Empty(stock.Backpack);
         Assert.Empty(stock.Equipment);
-        Assert.Equal(0, stock.UsedStacks);
+        Assert.Equal(SimTestData.Real.Buildings.Single(b => b.Id == "storage").Levels[0].Storage,
+            Core.Economy.Storages.CapacityOf(sim.Content, sim.World.Buildings.Get(storage)));
         Assert.Equal(1, sim.World.Heroes.Count); // a stock is not a hero
     }
 
@@ -200,7 +202,7 @@ public sealed class ConstructionTests
         sim.Step();
         Assert.True(sim.Content.TryGetId("wood", out Core.Content.DefId wood));
         ref Inventory stock = ref sim.World!.Inventories.Get(storage);
-        stock = stock.Add(wood, 30, 100, out _);
+        stock = stock.AddPile(wood, 30);
         Give(sim, "wood", 5);
         Assert.Equal(35, Count(sim, "wood"));
 

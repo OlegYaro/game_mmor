@@ -43,6 +43,21 @@ public sealed class StorageAlerts
             : StockLevel.Normal;
     }
 
+    /// <summary>
+    /// The warning about one storage that holds <paramref name="used"/> of <paramref name="capacity"/> items (step 2 wave 2.3г, the
+    /// storage's card): <see cref="StorageAlert.Full"/> at the full share, <see cref="StorageAlert.AlmostFull"/> from the warning
+    /// share (90 %), else <see cref="StorageAlert.None"/>.
+    /// </summary>
+    public static StorageAlert WarningOf(GoalAlerts data, int used, int capacity)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        int permille = capacity <= 0 ? 0 : (int)Math.Min(1000, (long)used * 1000 / capacity);
+        return capacity <= 0 ? StorageAlert.None
+            : permille >= data.StorageFullPermille ? StorageAlert.Full
+            : permille >= data.StorageWarnPermille ? StorageAlert.AlmostFull
+            : StorageAlert.None;
+    }
+
     /// <summary>Forgets what was said (a new game or a load): the next look is silent again.</summary>
     public void Reset()
     {

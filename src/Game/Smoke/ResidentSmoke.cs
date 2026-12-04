@@ -404,9 +404,8 @@ public static class ResidentSmoke
             return "soldiers: no storage for the sword and the bow";
         }
 
-        ref Inventory stock = ref world.Inventories.Get(storage);
-        stock = stock.Add(sword, 1, sim.Content.Get<ItemDef>(sword).StackSize, out _);
-        stock = stock.Add(bow, 1, sim.Content.Get<ItemDef>(bow).StackSize, out _);
+        BuildingRenderSmoke.PutIntoStorage(sim, storage, sword, 1);
+        BuildingRenderSmoke.PutIntoStorage(sim, storage, bow, 1);
         host.Send(new SpawnResidentCommand("farmer"));
         host.Send(new SpawnResidentCommand("farmer"));
         sim.Step(2);

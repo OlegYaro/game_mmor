@@ -11,8 +11,9 @@ namespace Game.Gameplay;
 
 /// <summary>
 /// Wave 2-E screenshots (<c>UI_SHOTS_SCENE=storage</c>, 04_ui_design.md B3): the Storage window's stock tab after a few game
-/// days (the cells bar, the food, the groups, the per-day column, the hold steppers), the "from / to" tooltip of the boards, and
-/// the storages tab with the chosen storage's filter. Not a test: the pictures are looked at by a person.
+/// days (the fill bar «Склад: N из M», the food, the groups, the per-day column, the hold steppers), the "from / to" tooltip of the
+/// boards, the storages tab with the chosen storage's fill, then the storage at 95 % (the window and the storage's card warn). Not a
+/// test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
 {
@@ -73,6 +74,25 @@ public partial class UiShots
             window.Refresh();
             await Frames(3);
             await Shot("storage_03_storages");
+
+            // Step 2 wave 2.3г: the storage at 95 % of its capacity in units — «Склад: N из M» amber in the top bar, the window and the
+            // storage's card, with the warning in words.
+            if (built.TryGetValue("storage", out EntityId full) && sim.Content.TryGetId("stone", out Core.Content.DefId stone))
+            {
+                int capacity = Storages.CapacityOf(sim.Content, sim.World!.Buildings.Get(full));
+                Smoke.BuildingRenderSmoke.PutIntoStorage(sim, full, stone, (capacity * 95 / 100) - Storages.TotalStored(sim.World, full));
+                window.Refresh();
+                _root.Hud.Resources.RefreshNow();
+                await Frames(3);
+                await Shot("storage_04_almost_full");
+                window.Close();
+                var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
+                inspector.Show(full);
+                await Frames(3);
+                await Shot("storage_05_card_almost_full");
+                inspector.Hide();
+            }
+
             window.Close();
         }
         catch (Exception e)

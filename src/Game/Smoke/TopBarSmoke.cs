@@ -419,12 +419,16 @@ public static class TopBarSmoke
             return $"top bar: '{resources.ShownText}' differs from Core (wood {wood}, gold {gold}, food {food}, residents {people})";
         }
 
-        // Wave 1a (UI-006): the storage slot shows the stacks in use of the main storages, as Core counts them.
+        // Wave 1a (UI-006; step 2 wave 2.3г: in units): the storage slot shows the items in the main storages of all they store, as
+        // Core counts them, and its card says "Storage: N of M".
         StorageFill fill = StorageFill.Capture(sim);
-        string stacks = fill.Capacity == 0 ? "—" : string.Create(CultureInfo.InvariantCulture, $"{fill.Used}/{fill.Capacity}");
-        if (resources.ValueText(ResourceBar.StorageSlot) != stacks || !resources.TooltipOf(ResourceBar.StorageSlot).Contains(resources.Tr("ui.res.storage.rule"), StringComparison.Ordinal))
+        string units = fill.Capacity == 0 ? "—" : string.Create(CultureInfo.InvariantCulture, $"{fill.Used}/{fill.Capacity}");
+        string total = string.Format(CultureInfo.InvariantCulture, resources.Tr("ui.res.storage.total"), fill.Used, fill.Capacity, fill.Permille / 10);
+        string tip = resources.TooltipOf(ResourceBar.StorageSlot);
+        if (resources.ValueText(ResourceBar.StorageSlot) != units || !tip.Contains(resources.Tr("ui.res.storage.rule"), StringComparison.Ordinal)
+            || (fill.Capacity > 0 && !tip.Contains(total, StringComparison.Ordinal)))
         {
-            return $"top bar: the storage slot shows '{resources.ValueText(ResourceBar.StorageSlot)}', Core says '{stacks}'";
+            return $"top bar: the storage slot shows '{resources.ValueText(ResourceBar.StorageSlot)}', Core says '{units}'";
         }
 
         // Wave 1a (ONB-003), step 2 wave 2.3a: the residents slot names the next wanderers and the three reasons.

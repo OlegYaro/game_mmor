@@ -209,7 +209,7 @@ public sealed class SaveSlotsTests : IDisposable
         File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Manual, 2)), "garbage with no header"u8.ToArray());
         File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Manual, 3)), good[..(good.Length / 2)]);
         File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Manual, 4)), []);
-        File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Auto, 1)), "{\"formatVersion\":101,\"codec\":\"json\",\"seed\":1}\n{}"u8.ToArray());
+        File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Auto, 1)), "{\"formatVersion\":102,\"codec\":\"json\",\"seed\":1}\n{}"u8.ToArray());
         File.WriteAllText(Path.Combine(_dir, "notes.txt"), "ignored");
         File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Manual, 9)), good); // outside the configured range
 

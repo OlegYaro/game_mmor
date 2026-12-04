@@ -108,7 +108,7 @@ public sealed record RelationDelta(int Faction, int Delta, string Reason);
 /// <param name="Fallen">Who fell, by name where they had one.</param>
 /// <param name="Wounded">Survivors below <c>battle.json woundedHpPermille</c> of their health (they heal as before).</param>
 /// <param name="Captives">Captives taken, both ways.</param>
-/// <param name="Loot">Stacks and gold that changed hands.</param>
+/// <param name="Loot">Loads and gold that changed hands.</param>
 /// <param name="Damage">Buildings damaged, destroyed or breached.</param>
 /// <param name="Engines">What became of the siege engines.</param>
 /// <param name="Spent">Items used up through the port.</param>

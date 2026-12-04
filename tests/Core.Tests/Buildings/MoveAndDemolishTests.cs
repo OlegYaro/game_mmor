@@ -115,7 +115,7 @@ public sealed class MoveAndDemolishTests
         sim.Step();
         Assert.True(sim.Content.TryGetId("wood", out DefId wood));
         ref Inventory stock = ref sim.World!.Inventories.Get(depot);
-        stock = stock.Add(wood, 120, 100, out _);
+        stock = stock.AddPile(wood, 120); // one pile (step 2 wave 2.3г: the depot holds 200 units)
         Building placed = BuildingOf(sim, depot);
         (int x, int y) = FindSpot(sim, "test_depot", minDistance: 3, near: (placed.X, placed.Y), moving: depot);
 
@@ -228,17 +228,20 @@ public sealed class MoveAndDemolishTests
         Assert.True(sim.Content.TryGetId("berries", out DefId berries));
         Assert.True(sim.Content.TryGetId("wood", out DefId wood));
         ref Inventory stock = ref sim.World!.Inventories.Get(gone);
-        stock = stock.Add(berries, 130, 100, out _);
+        stock = stock.AddPile(berries, 130);
         ref Inventory other = ref sim.World.Inventories.Get(keep);
-        other = other.Add(wood, 50, 100, out _); // one free stack left
+        other = other.AddPile(wood, 100); // room for 100 of its 200 units left
+        int woodBefore = BackpackCount(sim, "wood");
 
         BuildingEvent demolished = Order(sim, new DemolishBuildingCommand(gone));
 
+        // The stock goes first, then the refund (750 ‰ of 3 wood = 2): the other depot fills, the rest goes to the backpack.
         Assert.Equal(BuildResult.Ok, demolished.Result);
         Assert.Empty(demolished.Lost);
-        Assert.Equal(100, sim.World.Inventories.Get(keep).Count(berries)); // fills the free stack
-        Assert.Equal(52, sim.World.Inventories.Get(keep).Count(wood));     // 50 + 750 ‰ of 3, the wood stack has room
+        Assert.Equal(100, sim.World.Inventories.Get(keep).Count(berries)); // fills the room left
+        Assert.Equal(100, sim.World.Inventories.Get(keep).Count(wood));    // no room for the refund
         Assert.Equal(30, BackpackCount(sim, "berries"));                   // the rest to the backpack
+        Assert.Equal(woodBefore + 2, BackpackCount(sim, "wood"));
     }
 
     [Fact]

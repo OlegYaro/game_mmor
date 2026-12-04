@@ -80,14 +80,6 @@ public enum JobKind : byte
     /// construction ticks off the site. Not a board job (no priority).
     /// </summary>
     Build = 11,
-
-    /// <summary>
-    /// Hands work "unload" (wave 1b, К12, ECO-053, save format v22): a resident without work of its own takes goods waiting in a
-    /// storage's yard (<see cref="Sim.GameWorld.Yard"/>; <see cref="JobPhase.ToSource"/>, holding a <see cref="ReservationLayer.Yard"/>
-    /// reservation on them and a <see cref="ReservationLayer.Storage"/> one on the room elsewhere) and carries them to a storage
-    /// with room (<see cref="JobPhase.ToStorage"/>). Not a board job (no priority).
-    /// </summary>
-    Tidy = 12,
 }
 
 /// <summary>Where a resident is in its job (ADR 0009: the linear job body). Values are hashed; save names are <see cref="JobKinds.PhaseNames"/>. Append only.</summary>
@@ -123,14 +115,14 @@ public enum JobPhase : byte
 public static class JobKinds
 {
     /// <summary>Number of job kinds (every <see cref="JobKind"/> but <see cref="JobKind.None"/>; <see cref="JobKind.Deliver"/>, <see cref="JobKind.Haul"/> and the hands work included).</summary>
-    public const int Count = 12;
+    public const int Count = 11;
 
     /// <summary>
     /// Stable names indexed by <see cref="JobKind"/> value (index 0 is <see cref="JobKind.None"/>); the job type names of
     /// the data and the saves. Append only; index 1 was <c>haul</c> up to save format v4 (the v4 → v5 migration renames
     /// it, so the name is free for the soldiers' haul of v16 at index 10).
     /// </summary>
-    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train", "haul", "build", "tidy"];
+    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train", "haul", "build"];
 
     /// <summary>Stable save names of <see cref="JobPhase"/>, indexed by value. Append only.</summary>
     public static IReadOnlyList<string> PhaseNames { get; } = ["none", "to_target", "working", "to_storage", "to_source", "waiting"];
@@ -216,7 +208,7 @@ public static class JobKinds
     public static int SkillOf(ContentCatalog content, JobKind kind)
     {
         ArgumentNullException.ThrowIfNull(content);
-        if (kind is JobKind.Build or JobKind.Tidy)
+        if (kind == JobKind.Build)
         {
             // Wave 1b: hands work goes at the skill of the laborers' profession (construction).
             return content.TryGet(content.Labor.LaborerProfession, out ProfessionDef laborer) ? IndexOf(SkillNames.All, laborer.Skill) : -1;
@@ -269,8 +261,17 @@ public enum IdleCause : byte
     /// </summary>
     LimitReached = 3,
 
-    /// <summary>Wave 1b: a laborer without hands work: nothing to build, nothing waits in a yard, the food is not short.</summary>
+    /// <summary>Wave 1b: a laborer without hands work: nothing to build, the food is not short.</summary>
     NoHandsWork = 4,
+
+    /// <summary>
+    /// Step 2 wave 2.3г: no storage the resident delivers to has room (its load waits in its hands, or its work waits): the storages
+    /// hold their capacity in units ("storage N of M"); another storage or a higher level makes room. Also while no storage stands.
+    /// </summary>
+    StoragesFull = 5,
+
+    /// <summary>Step 2 wave 2.3г: like <see cref="StoragesFull"/> on an outpost's land: its stock is full, the residents wait for the haulers.</summary>
+    OutpostFull = 6,
 }
 
 /// <summary>The cause and the work it is about.</summary>

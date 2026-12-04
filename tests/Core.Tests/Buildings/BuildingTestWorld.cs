@@ -37,8 +37,8 @@ internal static class BuildingTestWorld
                             "requirements": [ { "kind": "specialist", "value": "blacksmith" } ] } ] },
             { "id": "test_depot", "category": "storage", "footprint": { "width": 1, "height": 1 }, "outsideTerritory": false,
               "placement": "flat", "rotatable": false, "provisional": true,
-              "levels": [ { "cost": [ { "item": "wood", "count": 3 } ], "buildTicks": 10, "moveTicks": 5, "requirements": [], "storage": 2 },
-                          { "cost": [ { "item": "stone", "count": 3 } ], "buildTicks": 10, "moveTicks": 5, "requirements": [], "storage": 4 } ] }
+              "levels": [ { "cost": [ { "item": "wood", "count": 3 } ], "buildTicks": 10, "moveTicks": 5, "requirements": [], "storage": 200 },
+                          { "cost": [ { "item": "stone", "count": 3 } ], "buildTicks": 10, "moveTicks": 5, "requirements": [], "storage": 400 } ] }
           ]
         }
         """;

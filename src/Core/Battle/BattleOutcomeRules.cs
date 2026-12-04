@@ -15,7 +15,7 @@ namespace Core.Battle;
 /// <list type="bullet">
 /// <item><b>Defence.</b> A raid broken at its retreat line (<c>raids.json retreatAtPermille</c>) brings the chief
 /// <c>chief.json fame.raidRepelled</c>; its adaptation steps as <see cref="RaidDecision.Adapt"/> says; the camp gathers might for the
-/// stacks carried off and the residents killed once survivors walk home (<c>raids.json campGrowth</c>; a beaten raid brings nothing);
+/// loads carried off and the residents killed once survivors walk home (<c>raids.json campGrowth</c>; a beaten raid brings nothing);
 /// the raid becomes <see cref="FactionTable.LastRaid"/> (repelled or retreated, with the fighters that fled); its camp is found on its track
 /// (<see cref="Scouting"/>, concept rework step 1), and only with easy scouting the circle of <c>raids.json trackRevealTiles</c> around it is
 /// explored at once.</item>

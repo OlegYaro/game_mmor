@@ -239,7 +239,7 @@ public sealed class OwnerRequestsEndToEndTests
         Assert.Equal(chopped, Flow(sim, LedgerFlow.Gathered, "wood"));
         Assert.Equal(sim.ComputeHashes().Entries, twin.ComputeHashes().Entries);
         // Idle, it names the limit; otherwise it does hands work, never chopping.
-        Assert.True(JobOf(sim, lumberjack).Kind != JobKind.None || JobBoard.IdleRefusal(sim, lumberjack) == StorageRefusal.LimitReached);
+        Assert.True(JobOf(sim, lumberjack).Kind != JobKind.None || JobBoard.IdleReasonOf(sim, lumberjack).Cause == IdleCause.LimitReached);
 
         // No limit again: it chops again, the same way in the twin.
         recorder.Enqueue(new SetStockLimitCommand("wood", -1));

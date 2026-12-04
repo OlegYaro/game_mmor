@@ -209,18 +209,19 @@ public sealed class MineJobTests
 
     [Fact]
     [Trait("Req", "FR-ECO-02")]
-    public void NoStorageForTheOreNoMiningAndADemolishedMineEndsTheWorkKeepingTheLoad()
+    public void NoRoomForTheOreNoMiningAndADemolishedMineEndsTheWorkKeepingTheLoad()
     {
         (Simulation sim, EntityId storage, EntityId mine) = NewMine();
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.BitOf(ItemCategories.Food)));
         sim.Enqueue(new SetStockLimitCommand("food", 0)); // no berries as hands work (wave 1b): the load in hand is ore
         sim.Step();
+        FillUp(sim, storage, "stone");
         EntityId miner = SpawnMiner(sim);
         sim.Step(300);
-        Assert.NotEqual(JobKind.Mine, JobOf(sim, miner).Kind); // ore is a resource: the only storage does not take it (hands work at most)
+        Assert.NotEqual(JobKind.Mine, JobOf(sim, miner).Kind); // the only storage is full (step 2 wave 2.3г: its capacity in units)
+        Assert.Equal(IdleCause.StoragesFull, JobBoard.IdleReasonOf(sim, miner).Cause);
 
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask));
-        sim.Step();
+        ref Core.Heroes.Inventory stock = ref sim.World!.Inventories.Get(storage);
+        stock = stock.Remove(Item(sim, "stone"), 100, out _);
         StepUntil(sim, () => JobOf(sim, miner).CarryCount > 0, 40_000);
         int carried = JobOf(sim, miner).CarryCount;
         Assert.Equal(BuildResult.Ok, Order(sim, new DemolishBuildingCommand(mine)).Result);

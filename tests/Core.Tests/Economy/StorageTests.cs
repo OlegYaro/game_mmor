@@ -11,35 +11,37 @@ using static Core.Tests.Jobs.JobTestWorld;
 namespace Core.Tests.Economy;
 
 /// <summary>
-/// The storage (FR-ECO-01): the hero hands the backpack in, room counts the loads on their way, filters decide what goes
-/// in (also for refunds), a field's output is refunded on demolition.
+/// The storage (FR-ECO-01): the hero hands the backpack in as far as there is room, room counts the loads on their way, a
+/// refund that finds no room goes to the backpack. Step 2 wave 2.3г: the room is the capacity in units, whatever the item.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class StorageTests
 {
     [Fact]
     [Trait("Req", "FR-ECO-01")]
-    public void TheHeroHandsTheBackpackInWhatTheFilterAllowsAndTheRestStays()
+    public void TheHeroHandsTheBackpackInAsFarAsThereIsRoomAndTheRestStays()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         Give(sim, "wood", 30);
         Give(sim, "berries", 10);
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.BitOf(ItemCategories.Food)));
+        Fill(sim, storage, "stone", RoomLeft(sim, storage) - 25);
 
         sim.Enqueue(new DepositHeroItemsCommand(storage));
         sim.Step();
 
-        Assert.Equal(10, Stored(sim, storage, "berries"));
-        Assert.Equal(0, Stored(sim, storage, "wood"));
-        Assert.Equal(30, BackpackCount(sim, "wood"));
-        Assert.Equal(0, BackpackCount(sim, "berries"));
+        // The backpack goes in slot order: 25 wood fill the room, 5 wood and the berries stay.
+        Assert.Equal(25, Stored(sim, storage, "wood"));
+        Assert.Equal(0, Stored(sim, storage, "berries"));
+        Assert.Equal(5, BackpackCount(sim, "wood"));
+        Assert.Equal(10, BackpackCount(sim, "berries"));
         EconomyEvent deposit = sim.World!.EconomyEvents.Single(e => e.Kind == EconomyEventKind.HeroDeposit);
-        Assert.Equal((10, 30), (deposit.Amount, deposit.Lost));
+        Assert.Equal((25, 15), (deposit.Amount, deposit.Lost));
 
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask));
+        ref Inventory stock = ref sim.World.Inventories.Get(storage);
+        stock = stock.Remove(Item(sim, "stone"), 100, out _);
         sim.Enqueue(new DepositHeroItemsCommand(storage));
         sim.Step();
-        Assert.Equal(30, Stored(sim, storage, "wood"));
+        Assert.Equal((30, 10), (Stored(sim, storage, "wood"), Stored(sim, storage, "berries")));
         Assert.Equal(0, Heroes.HeroTestWorld.InventoryOf(sim).UsedStacks);
     }
 
@@ -76,27 +78,28 @@ public sealed class StorageTests
         (Simulation sim, EntityId storage) = NewSettlement();
         DefId wood = Item(sim, "wood");
         DefId stone = Item(sim, "stone");
-        int stacks = sim.World!.Inventories.Get(storage).Backpack.Count;
-        Assert.Equal(stacks * 100, Storages.RoomFor(sim, storage, wood)); // every stack is free for any item
+        int capacity = Storages.CapacityOf(sim.Content, sim.World!.Buildings.Get(storage));
+        Assert.Equal(capacity - Storages.TotalStored(sim.World, storage), Storages.RoomFor(sim, storage, wood));
 
+        int held = Storages.TotalStored(sim.World, storage) + 150;
         Fill(sim, storage, "wood", 150);
         ReservationTarget room = ReservationTarget.OfBuilding(ReservationLayer.Storage, storage);
         Assert.True(sim.World.Reservations.TryReserveAll(new EntityId(40, 1), [new ReservationRequest(room, stone, 60, 1000)]));
 
-        // 150 wood fill two stacks; 60 stone on the way take two more. The rest is shared room.
-        Assert.Equal(((stacks - 4) * 100) + 50, Storages.RoomFor(sim, storage, wood));
-        Assert.Equal(((stacks - 4) * 50) + 40, Storages.RoomFor(sim, storage, stone));
+        // The room is shared by every item: the capacity less the stock and the 60 stone on their way.
+        Assert.Equal(capacity - held - 60, Storages.RoomFor(sim, storage, wood));
+        Assert.Equal(capacity - held - 60, Storages.RoomFor(sim, storage, stone));
         Assert.Equal(storage, Storages.FindNearest(sim, 0, 0, wood, EntityId.None, out int found));
         Assert.Equal(Storages.RoomFor(sim, storage, wood), found);
 
-        // With other goods in all but one stack, the free stacks limit the room: 50 in the second wood stack, 100 in the free one.
-        Fill(sim, storage, "berries", (stacks - 5) * 100);
+        // Other goods leave room for 150 once the stone has arrived.
+        Fill(sim, storage, "berries", capacity - held - 60 - 150);
         Assert.Equal(150, Storages.RoomFor(sim, storage, wood));
 
-        // A deposit does not wait for the loads on their way: it fills the three free stacks and the second wood stack, and
-        // what does not fit stays out.
-        Assert.Equal(350, Storages.Deposit(sim, storage, wood, 1000));
-        Assert.Equal(500, Stored(sim, storage, "wood"));
+        // A deposit does not wait for the loads on their way: it fills the capacity (the 60 included), and what does not fit
+        // stays out.
+        Assert.Equal(210, Storages.Deposit(sim, storage, wood, 1000));
+        Assert.Equal(360, Stored(sim, storage, "wood"));
         Assert.Equal(0, Storages.Deposit(sim, storage, wood, 1));
         Assert.Equal(0, Storages.RoomFor(sim, storage, wood));
 
@@ -108,16 +111,18 @@ public sealed class StorageTests
 
     [Fact]
     [Trait("Req", "FR-ECO-01")]
-    public void OneItemCanFillTheWholeStorage()
+    public void OneItemCanFillTheWholeStorageOnOnePile()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         DefId stone = Item(sim, "stone");
-        int capacity = sim.World!.Inventories.Get(storage).Backpack.Count * sim.Content.Get<ItemDef>(stone).StackSize;
+        int room = RoomLeft(sim, storage);
 
-        // No per-item cap: the stacks of the building level are shared space, and stone alone may take all of them.
-        Assert.Equal(capacity, Storages.RoomFor(sim, storage, stone));
-        Assert.Equal(capacity, Storages.Deposit(sim, storage, stone, capacity + 7));
-        Assert.Equal(capacity, Stored(sim, storage, "stone"));
+        // No per-item cap and no stacks: stone alone may take all the room, far beyond its stack size, on one pile.
+        Assert.True(room > sim.Content.Get<ItemDef>(stone).StackSize);
+        Assert.Equal(room, Storages.RoomFor(sim, storage, stone));
+        Assert.Equal(room, Storages.Deposit(sim, storage, stone, room + 7));
+        Assert.Equal(room, Stored(sim, storage, "stone"));
+        Assert.Single(sim.World!.Inventories.Get(storage).Backpack, s => s.Item == stone);
         Assert.Equal(0, Storages.RoomFor(sim, storage, stone));
         Assert.Equal(0, Storages.RoomFor(sim, storage, Item(sim, "berries")));
         Assert.Equal(EntityId.None, Storages.FindNearest(sim, 0, 0, stone, EntityId.None, out _));
@@ -126,12 +131,11 @@ public sealed class StorageTests
     [Fact]
     [Trait("Req", "FR-ECO-01")]
     [Trait("Req", "FR-BUILD-12")]
-    public void RefundsGoOnlyIntoStoragesThatTakeThem()
+    public void ARefundThatFindsNoRoomGoesToTheBackpack()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId house = Build(sim, "house");
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.BitOf(ItemCategories.Food)));
-        sim.Step();
+        FillUp(sim, storage, "stone");
         int before = BackpackCount(sim, "wood");
 
         Order(sim, new DemolishBuildingCommand(house));

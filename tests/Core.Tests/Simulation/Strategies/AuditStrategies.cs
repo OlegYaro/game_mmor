@@ -437,7 +437,7 @@ internal sealed class RandomStrategy : StrategyBase
             case 16:
                 if (AnyOwn() is var s && s != EntityId.None)
                 {
-                    bot.Enqueue(new SetStorageFilterCommand(s, rng.Next(ItemCategories.AllMask + 1)));
+                    bot.Enqueue(new DepositHeroItemsCommand(s)); // step 2 wave 2.3г: the storage filters are gone
                 }
 
                 break;

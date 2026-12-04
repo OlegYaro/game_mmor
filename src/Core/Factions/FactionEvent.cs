@@ -20,7 +20,7 @@ public enum FactionEventKind : byte
     /// <summary>A raid entered the map.</summary>
     RaidArrived = 3,
 
-    /// <summary>A raid retreated (<see cref="FactionEvent.Total"/>: stacks carried off).</summary>
+    /// <summary>A raid retreated (<see cref="FactionEvent.Total"/>: loads carried off).</summary>
     RaidRetreated = 4,
 
     /// <summary>A raid was beaten.</summary>

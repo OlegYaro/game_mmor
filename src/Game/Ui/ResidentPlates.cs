@@ -291,12 +291,7 @@ public partial class ResidentPlates : Control
             return false;
         }
 
-        if (JobBoard.LoadRefusal(sim, resident) != Core.Economy.StorageRefusal.None || JobBoard.IdleRefusal(sim, resident) != Core.Economy.StorageRefusal.None)
-        {
-            return true;
-        }
-
-        return JobBoard.IdleReasonOf(sim, resident).Cause is IdleCause.NoWorkplace or IdleCause.WorkplacesFull;
+        return JobBoard.IdleReasonOf(sim, resident).Cause is IdleCause.StoragesFull or IdleCause.OutpostFull or IdleCause.NoWorkplace or IdleCause.WorkplacesFull;
     }
 
     private Plate? PlateAt(Vector2 point)

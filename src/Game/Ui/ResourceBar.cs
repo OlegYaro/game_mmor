@@ -266,7 +266,7 @@ public partial class ResourceBar : HBoxContainer
         _firstDay = Math.Max(_firstDay, day - WeekDays + 1);
     }
 
-    // The number a slot's line follows: food units, a group's sum, residents, stacks in use.
+    // The number a slot's line follows: food units, a group's sum, residents, items in the storages.
     private static long SlotValue(string id, ResourceOverview overview, StorageFill fill) => id switch
     {
         ResidentsSlot => overview.Residents.Count,
@@ -275,8 +275,8 @@ public partial class ResourceBar : HBoxContainer
         _ => overview.Group(id)?.Value ?? 0,
     };
 
-    // Wave 1a (UI-006): stacks in use of the main storages, amber from the warning share, red when full; the card says what a
-    // stack is, each storage's fill and what to do.
+    // Wave 1a (UI-006; step 2 wave 2.3г: in units): "storage N of M" of the main storages, amber from the warning share (90 %), red
+    // when full; the card says how the room is counted, each storage's fill and what to do.
     private void ShowStorage(ResourceSlot slot, StorageFill fill, bool language)
     {
         StockLevel level = _alerts?.LevelOf(fill) ?? StockLevel.Normal;
@@ -297,7 +297,7 @@ public partial class ResourceBar : HBoxContainer
         {
             tip.Append(BuildingText.Format(this, "ui.res.storage.total", fill.Used, fill.Capacity, fill.Permille / 10));
             int n = 0;
-            foreach (StorageStacks storage in fill.Storages)
+            foreach (StorageUnits storage in fill.Storages)
             {
                 tip.Append('\n').Append(BuildingText.Format(this, "ui.res.storage.one", ++n, storage.Used, storage.Capacity));
             }

@@ -437,7 +437,7 @@ public static partial class SettlementMaterializer
             Building.NoTarget, s.Id));
         if (level.Storage > 0)
         {
-            world.Inventories.Add(entity, Heroes.Inventory.Create(level.Storage, 0));
+            world.Inventories.Add(entity, Heroes.Inventory.Create(0, 0)); // step 2 wave 2.3г: one pile per item, capacity in units
         }
 
         Fortifications.OnCompleted(sim, world, entity, level);

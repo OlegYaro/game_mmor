@@ -32,7 +32,7 @@ public sealed class SaveBuildingTests
         sim.Step();
         Assert.True(sim.Content.TryGetId("wood", out Core.Content.DefId wood));
         ref Inventory stock = ref sim.World!.Inventories.Get(storage);
-        stock = stock.Add(wood, 25, 100, out _);
+        stock = stock.AddPile(wood, 25);
         GiveCost(sim, "house", 1);
         (int x, int y) = FindSpot(sim, "house");
         EntityId entity = Place(sim, "house", x, y, give: false);
@@ -150,7 +150,7 @@ public sealed class SaveBuildingTests
         Assert.Equal(1, (int)house["settlement"]!);
         Assert.Equal("active", (string?)buildings[0]!["state"]);
         JsonObject stock = body["components"]!["inventory"]!.AsArray().Single(i => (int)i!["index"]! == (int)buildings[1]!["index"]!)!.AsObject();
-        Assert.Equal(20, (int)stock["backpackSize"]!);
+        Assert.Equal(stock["backpack"]!.AsArray().Count, (int)stock["backpackSize"]!); // step 2 wave 2.3г: one slot per pile, no empty stacks
         Assert.Equal(0, (int)stock["equipmentSize"]!);
         Assert.Equal("wood", (string?)stock["backpack"]![0]!["item"]);
         Assert.Equal("move_building", (string?)body["commands"]!["pending"]![0]!["command"]!["kind"]);
@@ -172,7 +172,7 @@ public sealed class SaveBuildingTests
     [InlineData("bad rotation")]
     [InlineData("other settlement")]
     [InlineData("target while active")]
-    [InlineData("stock of the wrong size")]
+    [InlineData("stock above the capacity")]
     [InlineData("stock missing")]
     [InlineData("dead owner")]
     public void InvalidBuildingsAreRejected(string damage)
@@ -199,7 +199,10 @@ public sealed class SaveBuildingTests
                 case "bad rotation": campfire["rotation"] = 1; break;
                 case "other settlement": house["settlement"] = 2; break;
                 case "target while active": campfire["targetX"] = 3; break;
-                case "stock of the wrong size": stock["backpackSize"] = 21; break;
+                case "stock above the capacity": // step 2 wave 2.3г: the storage I holds 4000 units
+                    stock["backpackSize"] = 1;
+                    stock["backpack"] = new JsonArray(new JsonObject { ["slot"] = 0, ["item"] = "wood", ["count"] = 4001 });
+                    break;
                 case "stock missing": body["components"]!["inventory"]!.AsArray().Remove(stock); break;
                 case "dead owner": house["index"] = 40; break;
                 default: throw new ArgumentOutOfRangeException(nameof(damage));

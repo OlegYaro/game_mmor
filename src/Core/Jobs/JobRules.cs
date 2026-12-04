@@ -53,7 +53,6 @@ internal static partial class JobRules
         }
 
         world.Reservations.Prune(sim.Tick, sim.Entities.Registry);
-        Yards.Update(sim);
         PruneCrews(sim, world);
         ReconcileGarrisons(sim, world);
         RecruitGarrisons(sim, world);
@@ -113,8 +112,7 @@ internal static partial class JobRules
 
     /// <summary>
     /// Ends the job and the assignment of a resident that leaves the settlement and takes its load from it: the load goes
-    /// into the storages that accept it, what does not fit into a yard (wave 1b); what no storage takes is lost (returned for
-    /// the log).
+    /// into the main storages with room; what finds none is lost (returned for the log).
     /// </summary>
     public static int CancelForLeaving(Simulation sim, GameWorld world, EntityId entity)
     {
@@ -128,16 +126,7 @@ internal static partial class JobRules
         int lost = 0;
         if (job.IsCarrying)
         {
-            // Wave 1b (ECO-053): what fits no stack waits in the yard of the first main storage that takes it; only without one
-            // is it lost.
             lost = job.CarryCount - Storages.DeliverToStorages(sim, job.CarryItem, job.CarryCount);
-            EntityId yard = lost > 0 ? Yards.FirstYard(sim, world, job.CarryItem) : EntityId.None;
-            if (yard != EntityId.None)
-            {
-                Yards.Leave(world, yard, job.CarryItem, lost);
-                lost = 0;
-            }
-
             world.Ledger.Add(Economy.LedgerFlow.Lost, job.CarryItem, lost);
         }
 
@@ -275,17 +264,11 @@ internal static partial class JobRules
             case JobPhase.ToSource when !walking:
                 if (!IsNear(sim, world, entity, job.GoalTile))
                 {
-                    Fail(sim, world, entity, ref job, job.Kind == JobKind.Tidy
-                        ? ReservationTarget.OfBuilding(ReservationLayer.Yard, job.Building)
-                        : ReservationTarget.OfBuilding(ReservationLayer.Stock, job.Kind == JobKind.Haul ? job.Building : job.Storage));
+                    Fail(sim, world, entity, ref job, ReservationTarget.OfBuilding(ReservationLayer.Stock, job.Kind == JobKind.Haul ? job.Building : job.Storage));
                 }
                 else if (job.Kind == JobKind.Haul)
                 {
                     TakeHaulLoad(sim, world, entity, ref job);
-                }
-                else if (job.Kind == JobKind.Tidy)
-                {
-                    TakeYardLoad(sim, world, entity, ref job);
                 }
                 else
                 {
@@ -423,8 +406,8 @@ internal static partial class JobRules
 
     // A field cycle is done: the farmer takes the yield into its own load and works the next cycle while one more yield
     // fits; then it leaves the field (the slot is released, another farmer may take it) and delivers the load as a
-    // Deliver job. When no storage takes the load the job ends and the load stays with the farmer (the residents window
-    // shows why, JobBoard.LoadRefusal).
+    // Deliver job. When no storage has room for the load the job ends and the load stays with the farmer (the residents
+    // window shows why, JobBoard.IdleReasonOf).
     private static void Harvest(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
     {
         WorkDef def = WorkOf(sim, world, job.Building);
@@ -483,17 +466,11 @@ internal static partial class JobRules
     }
 
     // At the storage: what fits goes in; a rest stays with the resident and is delivered again (a haul's to a main storage).
+    // Step 2 wave 2.3г: no yard takes the rest; the room it reserved makes a rest rare (only goods that came in without a walk).
     private static void HandIn(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
     {
         int added = Storages.Deposit(sim, job.Storage, job.CarryItem, job.CarryCount);
         int left = job.CarryCount - added;
-        if (left > 0 && job.Kind != JobKind.Haul && Yards.TakesIntoYard(sim, job.Storage, job.CarryItem))
-        {
-            // Wave 1b (ECO-053): what does not fit waits in the storage's yard, not in the resident's hands.
-            Yards.Leave(world, job.Storage, job.CarryItem, left);
-            left = 0;
-        }
-
         job = left == 0 ? job with { CarryItem = default, CarryCount = 0 } : job with { CarryCount = left };
         EndHaulOrJob(sim, world, entity, ref job, left == 0 ? "the load is stored" : "the storage was full");
     }
@@ -522,9 +499,9 @@ internal static partial class JobRules
             }
             else
             {
-                // No storage takes the load at all (none built, every filter refuses it, or the outpost waits for its convoy):
-                // the residents window shows why (JobBoard.LoadRefusal). It keeps the load and still builds or plants (wave 1b).
-                EconomyRules.WarnIfNowhereToPut(sim, world, job.CarryItem, job.CarryCount);
+                // No storage has room for the load (none built, all full, or the outpost waits for its convoy): the residents
+                // window shows why (JobBoard.IdleReasonOf) and the top bar the storages' fill. It keeps the load and still builds
+                // or plants (wave 1b).
                 started = TryStartHandsWork(sim, world, entity, resident, ref job, ref checkedTiles);
             }
         }
@@ -859,14 +836,6 @@ internal static partial class JobRules
         Position position = sim.Positions.Get(entity);
         StorageScope scope = job.Kind == JobKind.Haul ? StorageScope.Main : DeliveryScope(sim, world, entity, world.Residents.Get(entity), job.CarryItem);
         EntityId storage = Storages.FindNearest(sim, position.TileX, position.TileY, job.CarryItem, entity, scope, out int room);
-        if (storage == EntityId.None && job.Kind != JobKind.Haul && scope.Within is null)
-        {
-            // Wave 1b (ECO-053): no stack has room, so the load goes to the yard of the nearest main storage that takes it and
-            // waits there; an outpost's people wait for their convoy instead (28.10.2026).
-            storage = Yards.FindNearest(sim, position.TileX, position.TileY, job.CarryItem, entity);
-            room = job.CarryCount;
-        }
-
         if (storage == EntityId.None)
         {
             return false;
@@ -1072,14 +1041,6 @@ internal static partial class JobRules
             return IsBuildSite(world, job.Building);
         }
 
-        if (job.Kind == JobKind.Tidy)
-        {
-            // On the way to the yard: the goods still wait there and the storage it carries them to still takes them.
-            return world.Buildings.TryGet(job.Building, out Building yard) && Construction.IsAvailableStorage(world, job.Building, yard)
-                && world.Reservations.TryGet(entity, ReservationTarget.OfBuilding(ReservationLayer.Yard, job.Building), out Reservation held)
-                && world.YardCount(job.Building, held.Item) > 0 && Storages.Accepts(sim, job.Storage, held.Item);
-        }
-
         if (job.Kind == JobKind.Haul)
         {
             // On the way to the outpost (ToSource): it still holds stock and the main storage still stands; waiting there with
@@ -1135,11 +1096,6 @@ internal static partial class JobRules
         // to take; a hauler on its way to the outpost holds both the outpost's stock and the room at the main storage.
         if (job.Phase is JobPhase.ToStorage or JobPhase.Waiting)
         {
-            yield return ReservationTarget.OfBuilding(ReservationLayer.Storage, job.Storage);
-        }
-        else if (job.Phase == JobPhase.ToSource && job.Kind == JobKind.Tidy)
-        {
-            yield return ReservationTarget.OfBuilding(ReservationLayer.Yard, job.Building);
             yield return ReservationTarget.OfBuilding(ReservationLayer.Storage, job.Storage);
         }
         else if (job.Phase == JobPhase.ToSource && job.Kind == JobKind.Haul)
@@ -1204,9 +1160,6 @@ internal static partial class JobRules
             // A site may have been finished in the tick of the save; the job ends in the next tick then.
             JobKind.Build => job.Phase is JobPhase.ToTarget or JobPhase.Working && job.TargetTile == -1 && world.Buildings.TryGet(job.Building, out Building site)
                 && site.Settlement == Building.PlayerSettlement,
-            JobKind.Tidy => job.TargetTile == -1 && (job.Phase == JobPhase.ToSource
-                ? IsStorageBuilding(sim, world, job.Building)
-                : job.Phase == JobPhase.ToStorage && job.Building == EntityId.None),
             _ => false,
         };
         bool leavingOk = resident.State != ResidentState.Leaving || (job.Kind == JobKind.None && job.CarryCount == 0);

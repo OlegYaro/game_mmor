@@ -206,9 +206,9 @@ public sealed class FoodAndTaxTests
         EconomyEvent paid = sim.World.EconomyEvents.Single(e => e.Kind == EconomyEventKind.Tax);
         Assert.Equal((FoodSupply.TaxItem, tax, 0), (paid.Item, paid.Amount, paid.Lost));
 
-        // Wave 1b (ECO-012): a full storage, or one that refuses everything, loses no tax: it goes to the treasury.
-        Fill(sim, storage, "stone", 50 * 19);
-        sim.Enqueue(new SetStorageFilterCommand(storage, 0));
+        // Wave 1b (ECO-012): a full storage loses no tax: it goes to the treasury.
+        FillUp(sim, storage, "stone");
+        Assert.True(Storages.IsFull(sim, storage));
         StepToDay(sim, 2);
         EconomyEvent again = sim.World.EconomyEvents.Last(e => e.Kind == EconomyEventKind.Tax);
         Assert.Equal((tax, 0), (again.Amount, again.Lost));

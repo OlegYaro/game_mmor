@@ -130,10 +130,11 @@
             "minimum": 0,
             "maximum": 1024
           },
-          "stacksPerFighter": {
+          "lootPerFighter": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 100
+            "maximum": 10000,
+            "description": "Most items one retreating fighter carries off a storage, of the good worth the most there; 0 takes nothing."
           },
           "retaliationMinDays": {
             "type": "integer",
@@ -749,7 +750,7 @@
           "retreatPowerPermille",
           "maxSiegeTicks",
           "lootRadiusTiles",
-          "stacksPerFighter",
+          "lootPerFighter",
           "retaliationMinDays",
           "retaliationMaxDays",
           "retaliationPermille",

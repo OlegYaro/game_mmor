@@ -103,7 +103,7 @@ public sealed class NewGameTests
             [
                 Simulation.PositionStoreName, Simulation.RevealerStoreName, Simulation.HeroStoreName, Simulation.InventoryStoreName, Simulation.MoverStoreName,
                 Simulation.BuildingStoreName, Simulation.ResidentStoreName, Simulation.JobStoreName,
-                Simulation.StorageFilterStoreName, Simulation.WorkshopStoreName, Simulation.WorkCrewStoreName, Simulation.CombatantStoreName,
+                Simulation.WorkshopStoreName, Simulation.WorkCrewStoreName, Simulation.CombatantStoreName,
                 Simulation.CombatOrderStoreName, Simulation.PartyMemberStoreName, Simulation.DurabilityStoreName, Simulation.LadderStoreName,
                 Simulation.GarrisonOrderStoreName,
             ],

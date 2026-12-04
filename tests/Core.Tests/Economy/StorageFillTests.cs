@@ -1,55 +1,52 @@
 using Core.Economy;
 using Core.Entities;
-using Core.Heroes;
 using Core.Sim;
 using static Core.Tests.Jobs.JobTestWorld;
 
 namespace Core.Tests.Economy;
 
 /// <summary>
-/// How full the main storages are (wave 1a, UI-006): <see cref="StorageFill.Capture"/> counts the stacks in use against the
-/// stacks of every available storage of the player, so the top bar can show "stacks X of Y" with a colour by threshold.
+/// How full the main storages are (wave 1a, UI-006; step 2 wave 2.3г: in units): <see cref="StorageFill.Capture"/> counts the
+/// items held against the capacity in units of every available storage of the player, so the top bar can show "storage N of
+/// M" with a colour by threshold.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class StorageFillTests
 {
     [Fact]
     [Trait("Req", "FR-ECO-01")]
-    public void TheFillCountsTheStacksInUseAgainstEveryStackOfTheStorage()
+    public void TheFillCountsTheItemsHeldAgainstTheCapacityInUnits()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
-        Inventory stock = sim.World!.Inventories.Get(storage);
-        int before = stock.UsedStacks;
+        int before = Storages.TotalStored(sim.World!, storage);
+        int capacity = Storages.CapacityOf(sim.Content, sim.World!.Buildings.Get(storage));
 
         StorageFill fill = StorageFill.Capture(sim);
 
-        StorageStacks only = Assert.Single(fill.Storages);
-        Assert.Equal(storage, only.Storage);
-        Assert.Equal(stock.Backpack.Count, fill.Capacity);
+        StorageUnits only = Assert.Single(fill.Storages);
+        Assert.Equal((storage, before, capacity), (only.Storage, only.Used, only.Capacity));
+        Assert.Equal(4000, fill.Capacity); // the storage I holds 4000 items (buildings.json)
         Assert.Equal(before, fill.Used);
-        Assert.Equal(before * 1000 / stock.Backpack.Count, fill.Permille);
+        Assert.Equal(before * 1000 / capacity, fill.Permille);
 
-        // Twenty swords (a stack holds ten) take two stacks more.
+        // Twenty swords count twenty units, whatever their stack size.
         Assert.Equal(0, Stored(sim, storage, "sword"));
-        Fill(sim, storage, "sword", 2 * sim.Content.Get<Core.Content.ItemDef>(Item(sim, "sword")).StackSize);
+        Fill(sim, storage, "sword", 20);
         StorageFill after = StorageFill.Capture(sim);
-        Assert.Equal(fill.Used + 2, after.Used);
-        Assert.True(after.Used > fill.Used);
-        Assert.Equal(sim.World.Inventories.Get(storage).UsedStacks, after.Used);
+        Assert.Equal(fill.Used + 20, after.Used);
         Assert.Equal(0, after.FullStorages);
     }
 
     [Fact]
     [Trait("Req", "FR-ECO-01")]
-    public void AStorageWithEveryStackInUseIsFullAndCounts1000Permille()
+    public void AStorageHoldingItsCapacityIsFullAndCounts1000Permille()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
-        int stacks = sim.World!.Inventories.Get(storage).Backpack.Count;
-        Fill(sim, storage, "wood", Storages.RoomFor(sim, storage, Item(sim, "wood")));
+        FillUp(sim, storage, "wood");
 
         StorageFill fill = StorageFill.Capture(sim);
 
-        Assert.Equal(stacks, fill.Used);
+        Assert.Equal(fill.Capacity, fill.Used);
         Assert.Equal(1000, fill.Permille);
         Assert.Equal(1, fill.FullStorages);
     }

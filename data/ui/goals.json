@@ -1,6 +1,6 @@
 {
   "$schema": "../schema/ui_goals.schema.json",
-  "alerts": { "storageWarnPermille": 800, "storageFullPermille": 1000, "storageRearmPermille": 700, "storageToastGapSeconds": 30 },
+  "alerts": { "storageWarnPermille": 900, "storageFullPermille": 1000, "storageRearmPermille": 800, "storageToastGapSeconds": 30 },
   "goals": [
     {
       "id": "gather_wood",
@@ -89,7 +89,7 @@
       "horizon": "short",
       "reactive": true,
       "conditions": [
-        { "kind": "storage_below", "count": 800 }
+        { "kind": "storage_below", "count": 900 }
       ]
     },
     {

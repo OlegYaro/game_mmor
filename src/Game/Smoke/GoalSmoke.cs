@@ -13,7 +13,7 @@ namespace Game.Smoke;
 /// The goals panel and the storage alerts of wave 1a in the game scene: a new game shows the three lines at the top of the alert
 /// column (the first step with its why, the village, the goal of the game), the wanderer and orc lines; gathering wood ticks the
 /// first step off (green, then the next step); the panel folds with one click; its board file is written next to the saves; the
-/// raid panel stays hidden while the settlement has no soldier (ONB-007); a storage that fills up to every stack turns the slot red
+/// raid panel stays hidden while the settlement has no soldier (ONB-007); a storage that fills up to its capacity in units turns the slot red
 /// and toasts once. Returns null when everything passed, otherwise the reason.
 /// </summary>
 public static class GoalSmoke
@@ -176,7 +176,7 @@ public static class GoalSmoke
         return null;
     }
 
-    // A campfire and a storage by console, then the storage filled to every stack: the slot turns red and one toast comes.
+    // A campfire and a storage by console, then the storage filled to its capacity in units: the slot turns red and one toast comes.
     private static string? CheckStorage(SimulationHost host, GameRoot root)
     {
         CoreSimulation sim = host.Simulation;
@@ -201,7 +201,7 @@ public static class GoalSmoke
             return $"goals: the storage slot reads '{bar.ValueText(ResourceBar.StorageSlot)}' after a storage was built";
         }
 
-        // The hero walks up to the storage and hands in one kind after another until every stack holds something.
+        // The hero walks up to the storage and hands in one kind after another until it holds all it stores.
         int toasts = bar.StorageToasts;
         Core.Buildings.Building building = sim.World!.Buildings.Get(store);
         host.Send(new MoveHeroCommand(building.X - 1, building.Y - 1, false));
@@ -220,6 +220,12 @@ public static class GoalSmoke
             BuildingUiSmoke.Give(host, item, 400);
             sim.Enqueue(new DepositHeroItemsCommand(store));
             sim.Step();
+        }
+
+        // Step 2 wave 2.3г: the storage holds its capacity in units; what the backpack could not bring tops it up to the last unit.
+        if (sim.Content.TryGetId("stone", out Core.Content.DefId stone))
+        {
+            BuildingRenderSmoke.PutIntoStorage(sim, store, stone, int.MaxValue);
         }
 
         sim.Step(2);

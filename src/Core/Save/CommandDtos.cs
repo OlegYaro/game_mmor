@@ -32,7 +32,6 @@ namespace Core.Save;
 [JsonDerivedType(typeof(MoveBuildingCommandDto), MoveBuildingCommand.KindName)]
 [JsonDerivedType(typeof(DemolishBuildingCommandDto), DemolishBuildingCommand.KindName)]
 [JsonDerivedType(typeof(SpawnResidentCommandDto), SpawnResidentCommand.KindName)]
-[JsonDerivedType(typeof(SetStorageFilterCommandDto), SetStorageFilterCommand.KindName)]
 [JsonDerivedType(typeof(DepositHeroItemsCommandDto), DepositHeroItemsCommand.KindName)]
 [JsonDerivedType(typeof(AssignWorkerCommandDto), AssignWorkerCommand.KindName)]
 [JsonDerivedType(typeof(OpenPointOfInterestCommandDto), OpenPointOfInterestCommand.KindName)]
@@ -124,7 +123,6 @@ public abstract record CommandDto
             MoveBuildingCommand c => new MoveBuildingCommandDto(c.Building.Index, c.Building.Generation, c.X, c.Y, c.Rotation),
             DemolishBuildingCommand c => new DemolishBuildingCommandDto(c.Building.Index, c.Building.Generation),
             SpawnResidentCommand c => new SpawnResidentCommandDto(c.Profession),
-            SetStorageFilterCommand c => new SetStorageFilterCommandDto(c.Storage.Index, c.Storage.Generation, c.Categories),
             DepositHeroItemsCommand c => new DepositHeroItemsCommandDto(c.Storage.Index, c.Storage.Generation),
             AssignWorkerCommand c => new AssignWorkerCommandDto(c.Building.Index, c.Building.Generation, c.Delta),
             OpenPointOfInterestCommand c => new OpenPointOfInterestCommandDto(c.X, c.Y),
@@ -449,16 +447,6 @@ public sealed record SpawnResidentCommandDto(string Profession) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new SpawnResidentCommand(Profession);
-}
-
-/// <summary>DTO of <see cref="SetStorageFilterCommand"/>.</summary>
-/// <param name="Index">Storage entity slot index.</param>
-/// <param name="Generation">Storage entity generation.</param>
-/// <param name="Categories">Allowed categories as a bit mask (bit i: <see cref="Content.ItemCategories.All"/>[i]).</param>
-public sealed record SetStorageFilterCommandDto(int Index, int Generation, int Categories) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new SetStorageFilterCommand(new EntityId(Index, Generation), Categories);
 }
 
 /// <summary>DTO of <see cref="DepositHeroItemsCommand"/>.</summary>

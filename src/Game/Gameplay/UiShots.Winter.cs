@@ -47,11 +47,11 @@ public partial class UiShots
                 return;
             }
 
-            // The dev shortcut puts buildings down without their stock: the storage gets its empty slots here.
+            // The dev shortcut puts buildings down without their stock: the storage gets its empty stock here (step 2 wave 2.3г: piles
+            // bounded by its capacity in units).
             EntityId storage = town.First(p => p.Key.Id == "storage").Value;
             Building placed = sim.World!.Buildings.Get(storage);
-            int slots = Construction.DefOf(sim.Content, placed).Levels[placed.Level - 1].Storage;
-            sim.World.Inventories.Add(storage, Core.Heroes.Inventory.Create(slots, 0));
+            sim.World.Inventories.Add(storage, Core.Heroes.Inventory.Create(0, 0));
             EntityId tavern = tavernGroup.Values.First();
             for (int i = 0; i < WinterResidents; i++)
             {

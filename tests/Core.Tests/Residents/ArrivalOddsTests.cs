@@ -281,7 +281,7 @@ public sealed class ArrivalOddsTests
         sim.Step();
         Assert.True(sim.Content.TryGetId("vegetable", out DefId vegetable));
         ref Inventory stock = ref sim.World!.Inventories.Get(storage);
-        stock = stock.Add(vegetable, 7, 100, out _);
+        stock = stock.AddPile(vegetable, 7);
         StoreFood(sim, storage, 5);
         Give(sim, "berries", 30); // the backpack does not count
 

@@ -75,6 +75,7 @@
     <Compile Include="../../src/Game/World/RuinFire.cs" Link="World/RuinFire.cs" />
     <Compile Include="../../src/Game/World/BattleCallouts.cs" Link="World/BattleCallouts.cs" />
     <Compile Include="../../src/Game/World/BuildingBadges.cs" Link="World/BuildingBadges.cs" />
+    <Compile Include="../../src/Game/World/StorageHeaps.cs" Link="World/StorageHeaps.cs" />
     <Compile Include="../../src/Game/World/CampSigns.cs" Link="World/CampSigns.cs" />
     <!-- The Godot-free geometry of the rings at the cursor and the orders of the ring of orders (UI v2 wave 6). -->
     <Compile Include="../../src/Game/Ui/RingMath.cs" Link="Ui/RingMath.cs" />
