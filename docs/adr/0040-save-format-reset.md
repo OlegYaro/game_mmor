@@ -53,6 +53,12 @@ ADR 0007 требует: версия формата в каждом файле,
 - Владелец попросил поднять номер сознательно, когда из формата ушли «хочу N» ремёсел (`settlement.wants`), заказ мастерской (`ordered`, `remaining`) и её «держать» (хвостовой блок `workshopKeep`), а с ними пять команд в очереди (`set_want`, `set_work_priority`, `set_profession`, `set_workshop_order`, `set_workshop_keep`). `SaveFormat.CurrentVersion = 101`; файл v100 отказывается как любой старый (`OldFormat`), без миграции — правило этого ADR до первого публичного билда не меняется.
 - Эталон `save_v100.sav` заменён на `save_v101.sav` (`UPDATE_GOLDEN=1`, тик 397 и хэш карты те же), в список отказов `SaveRoundTripTests` добавлена версия 100.
 
+## Версия 102 (03–04.12.2026, шаг 2 волна 2.3г)
+
+- Склад стал меряться в единицах (строка 2 плана шага 2, CUT-04): ёмкость уровня (`buildings.json storage`) — число предметов любого вида, запас склада — одна куча на предмет (`Inventory.AddPile`), без стеков. Из формата ушли компоненты фильтра склада (`components.storageFilter`, хранилище `storage_filter`), двор склада (`settlement.yard`), работа рук «разгрузка» (`tidy` в именах работ) и слой брони `yard`, а из очереди — команда `set_storage_filter`. `SaveFormat.CurrentVersion = 102`; файл v101 (и любой старше) отказывается как старый (`OldFormat`), без миграции.
+- Проверка загрузки запаса склада теперь в единицах (`Storages.CheckStock`): только у здания со складом, без снаряжения, без золота, одна куча на предмет, всего не больше ёмкости уровня (у строящегося склада — ёмкость прежнего уровня). Куча склада может быть больше `stackSize` предмета; ноша налётчика — не больше `raids.json lootPerFighter`.
+- Эталон `save_v101.sav` заменён на `save_v102.sav` (`UPDATE_GOLDEN=1`), в список отказов `SaveRoundTripTests` добавлена версия 101.
+
 ## Источники
 
 ADR 0007; `docs/concept-rework/roadmap.html#r2`, `plan.html` (шаг 2), `ideas.html#CUT-29`; `docs/gdd-change-proposals.md` P-224; `src/Core/Save/SaveFormat.cs`, `SaveMigrations.cs`.
