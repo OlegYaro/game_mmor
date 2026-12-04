@@ -87,31 +87,3 @@ public sealed record CaptiveRansomCommand(int Captive) : ISimCommand
         writer.WriteInt32(Captive);
     }
 }
-
-/// <summary>
-/// Wave 6: the player hands the goods of the open order of faction <paramref name="Faction"/> over (<see cref="OrderRules.Deliver"/>): they
-/// leave the main storages, the order is done and pays.
-/// </summary>
-/// <param name="Faction">Race id of the faction whose order it is.</param>
-public sealed record OrderDeliverCommand(string Faction) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "order_deliver";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        OrderRules.Deliver(sim, Faction);
-    }
-
-    /// <summary>Writes the faction's name.</summary>
-    public void WriteState(StateWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        writer.WriteString(Faction);
-    }
-}

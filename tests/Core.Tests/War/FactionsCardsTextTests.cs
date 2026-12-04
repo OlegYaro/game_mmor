@@ -94,7 +94,9 @@ public sealed class FactionsCardsTextTests
             Assert.Equal(tr("ui.factions.gives.evil"), FactionsText.Gives(sim, orcs, tr));
         }
 
-        Assert.Contains(FactionsText.Tiers(sim, En).Split('\n')[1], FactionsText.Gives(sim, humans with { Stance = FactionsView.Alliance }, En), StringComparison.Ordinal);
+        // Step 2, wave 2.4a (CUT-14): the alliance gives what a friend gives; the ally's guards are gone.
+        Assert.Equal(FactionsText.Tiers(sim, En), FactionsText.Gives(sim, humans with { Stance = FactionsView.Alliance }, En));
+        Assert.Equal(FactionsText.Tiers(sim, En), FactionsText.Gives(sim, humans with { Stance = FactionsView.Friendly }, En));
     }
 
     [Fact]

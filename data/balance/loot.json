@@ -5,7 +5,7 @@
       "id": "loot",
       "openRange": 1,
       "engineBlueprints": [
-        { "unit": "siege_catapult", "ruinsChancePermille": 250, "trophyFromCamps": true, "buyGold": 300, "buyMinRelation": 50 }
+        { "unit": "siege_catapult", "ruinsChancePermille": 250, "trophyFromCamps": true }
       ],
       "tables": [
         {

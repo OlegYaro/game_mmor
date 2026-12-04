@@ -2,9 +2,7 @@ namespace SfxGen;
 
 /// <summary>
 /// The living world (wave 6, «Замирить край»): a camp subjugated (a low drum, a falling horn and a banner snapping up), the day's tribute
-/// (a heavy purse set down, coins counted), a captive freed (a chain dropped and a short rising phrase), a neighbour's order (a seal
-/// pressed on a letter and a small bell), the ally's guards arriving (a column's tramp under a bright horn call). Synthesis as in
-/// ADR 0017.
+/// (a heavy purse set down, coins counted), a captive freed (a chain dropped and a short rising phrase). Synthesis as in ADR 0017.
 /// </summary>
 public static partial class Recipes
 {
@@ -69,42 +67,5 @@ public static partial class Recipes
         }
 
         return Dsp.Reverb(x, room: 0.5, damp: 0.5, wet: 0.16, tail: 0.4);
-    }
-
-    private static float[] OrderNew(Rng rng, int variant)
-    {
-        // A neighbour's order: parchment unrolled (a band of noise), the wax seal pressed (a dull knock) and a small bell rung twice.
-        double length = 1.8;
-        var x = Dsp.Silence(length);
-        float[] parchment = Dsp.Filter(Dsp.Pink(rng, 0.3), FilterKind.BandPass, 2400, 0.8);
-        Dsp.Shape(parchment, t => Math.Min(1, t / 0.05) * Math.Max(0, 1 - (t / 0.3)));
-        Dsp.Mix(x, parchment, 0, 0.3);
-        Dsp.Mix(x, Drum(rng, 170, 85, 0.25, 0.05), 0.3, 0.55);
-        Dsp.Mix(x, Bell(rng, 987.8, 1.2, 0.7, 0.9), 0.5, 0.6);
-        Dsp.Mix(x, Bell(rng, 987.8, 1.2, 0.7, 0.9), 0.78, 0.5);
-        return Dsp.Reverb(x, room: 0.45, damp: 0.5, wet: 0.14, tail: 0.3);
-    }
-
-    private static float[] AllyArrive(Rng rng, int variant)
-    {
-        // The ally's guards come: a column's tramp (soft grains on every step) under a bright short horn call, a fifth up and held; it
-        // sounds friendly, unlike the raid's horn (the same fifth, but lighter and higher).
-        double length = 3.0;
-        var x = Dsp.Silence(length);
-        for (int i = 0; i < 5; i++)
-        {
-            double at = i * 0.38;
-            Dsp.Grains(x, rng, at, at + 0.16, t => 240 * Math.Exp(-t / 0.05), 300, 1600, 2, 0.2);
-            Dsp.Mix(x, Drum(rng, 110, 62, 0.35, 0.09), at, i % 2 == 0 ? 0.55 : 0.35);
-        }
-
-        foreach ((double start, double dur, double hz) in new[] { (0.7, 0.3, 329.6), (1.05, 1.4, 493.9) })
-        {
-            Dsp.Mix(x, Brass(rng, hz, dur), start, 0.45);
-        }
-
-        Dsp.Mix(x, Bell(rng, 987.8, 1.4, 0.8, 0.9), 1.05, 0.25);
-        Dsp.Filter(x, FilterKind.LowPass, 4200, 0.7);
-        return Dsp.Reverb(x, room: 0.65, damp: 0.5, wet: 0.2, tail: 0.5);
     }
 }

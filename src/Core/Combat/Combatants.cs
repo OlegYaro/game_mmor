@@ -179,16 +179,6 @@ public static class Combatants
             throw new ArgumentException($"The campaign is invalid: {campaign}.", nameof(state));
         }
 
-        if (OrderRules.CheckOnLoad(sim) is { } orders)
-        {
-            throw new ArgumentException($"The orders are invalid: {orders}.", nameof(state));
-        }
-
-        if (Raids.AllyHelpRules.CheckOnLoad(sim) is { } allies)
-        {
-            throw new ArgumentException($"The allies' help is invalid: {allies}.", nameof(state));
-        }
-
         world.Combat.Load(state.Combat);
         FillMissing(sim, world);
     }

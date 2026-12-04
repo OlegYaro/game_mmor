@@ -679,8 +679,6 @@ for t in TEMPLATES:
         src_rows.append([f"Грабёж: {t['id']}", f"{g['min']}–{g['max']} зол.", "разово; лагерь восстанавливается за plunderRecoveryDays " + str(FACT["plunderRecoveryDays"])])
 sub = FACT["subjugation"]
 src_rows.append(["Дань подчинённого лагеря", "по уровню: " + "/".join(str(x) for x in sub["tributeGoldPerDayByLevel"]) + " зол. в день", "пока лагерь подчинён"])
-ORD = one("data/balance/orders.json")
-src_rows.append(["Заказы людей", f"{ORD['rewards']['goldPerItem']} зол. за товар, зачистка логова {ORD['rewards']['clearLairGold']}", f"раз в {ORD['intervalDaysMin']}–{ORD['intervalDaysMax']} дней"])
 CAP = one("data/balance/captives.json")
 src_rows.append(["Выкуп пленных", f"{CAP['ransomGoldPerUnit']} зол. за бойца", f"не более {CAP['maxCaptives']} пленных"])
 src_rows.append(["Орки: казна лагеря", " / ".join(str(l["treasuryPerDay"]) for l in RACES["orc"]["settlementLevels"]) + " зол. в день по уровню", "то, что лагерь копит и теряет при грабеже"])
@@ -693,10 +691,10 @@ p("\nСтоки золота: жалованье (раздел 9), золото 
 RUNS_DIR = os.environ.get("LADDER_RUNS") or os.path.join(ROOT, "docs", "audit", "sim")
 ladder_files = sorted(f for f in glob.glob(os.path.join(RUNS_DIR, "runs", "design_ladder_normal_s*.csv")) if not f.endswith(".meta.csv"))
 if ladder_files:
-    p("\nЗолото бота `design_ladder` (замер волны 4b: карта 1024, 90 дней, normal; казна по дням и доход за весь прогон — налог, находки, дань, выкупы, заказы, "
+    p("\nЗолото бота `design_ladder` (замер волны 4b: карта 1024, 90 дней, normal; казна по дням и доход за весь прогон — налог, находки, дань, выкупы, "
       "продажи; «в новых стоках» — два здания лестницы по ценам таблицы выше). Орда, объявленная с 45-го дня, разоряет город "
       "(мягкое поражение, `chief.json defeat`), поэтому казна и жители к 90-му дню малы; в P6 это даёт запас, а не успех (см. PROGRESS-4b-notes, поток 4b-5).")
-    income_cols = ["taxed_gold", "found_gold", "tribute_gold", "ransom_gold", "order_gold", "sold_gold"]
+    income_cols = ["taxed_gold", "found_gold", "tribute_gold", "ransom_gold", "sold_gold"]
     rows = []
     for path in ladder_files:
         with open(path, encoding="utf-8") as f:

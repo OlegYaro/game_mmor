@@ -380,8 +380,8 @@ public static class TradeRules
         return count - left;
     }
 
-    // A storage of the settlement that is no outpost (ECO-010); also where a neighbour's goods order is taken from (wave 6, OrderRules).
-    internal static bool IsMainStorage(Simulation sim, EntityId owner, Building building) =>
+    // A storage of the settlement that is no outpost (ECO-010).
+    private static bool IsMainStorage(Simulation sim, EntityId owner, Building building) =>
         Construction.IsAvailableStorage(sim.World!, owner, building) && Construction.IsStorage(Construction.DefOf(sim.Content, building))
         && !Outposts.IsOutpost(Construction.DefOf(sim.Content, building));
 

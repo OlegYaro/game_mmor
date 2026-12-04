@@ -463,29 +463,17 @@
                 },
                 "trophyFromCamps": {
                   "type": "boolean"
-                },
-                "buyGold": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 100000
-                },
-                "buyMinRelation": {
-                  "type": "integer",
-                  "minimum": -100,
-                  "maximum": 100
                 }
               },
               "required": [
                 "unit",
                 "ruinsChancePermille",
-                "trophyFromCamps",
-                "buyGold",
-                "buyMinRelation"
+                "trophyFromCamps"
               ],
               "additionalProperties": false
             },
             "default": null,
-            "description": "Wave 4a (Б14, 05_progression §9 п. 6): the blueprints of siege engines: where the hero finds them and what they cost to buy; omitted: none."
+            "description": "Wave 4a (Б14, 05_progression §9 п. 6): the blueprints of siege engines: where the hero finds them; omitted: none."
           }
         },
         "required": [

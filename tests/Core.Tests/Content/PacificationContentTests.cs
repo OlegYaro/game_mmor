@@ -4,7 +4,7 @@ using Core.Factions;
 
 namespace Core.Tests.Content;
 
-/// <summary>Wave 6, step 1: the data of subjugation, captives and orders (relations.json, factions.json, captives.json, orders.json) loads and is checked.</summary>
+/// <summary>Wave 6, step 1: the data of subjugation and captives (relations.json, factions.json, captives.json) loads and is checked.</summary>
 public sealed class PacificationContentTests
 {
     private static ContentLoadResult LoadWith(string path, Action<JsonObject> edit)
@@ -40,14 +40,14 @@ public sealed class PacificationContentTests
     {
         ContentCatalog catalog = ContentCatalog.Load(TestPaths.LoadDataSource()).Catalog!;
 
-        Assert.Equal((-20, 8, 3, 10, -3), (Delta(catalog, "subjugate_camp"), Delta(catalog, "captive_released"), Delta(catalog, "captive_ransomed"), Delta(catalog, "order_done"), Delta(catalog, "order_failed")));
+        Assert.Equal((-20, 8, 3), (Delta(catalog, "subjugate_camp"), Delta(catalog, "captive_released"), Delta(catalog, "captive_ransomed")));
         Assert.Equal((4500, "subjugate_camp", true), (catalog.Factions.Subjugation.SubjugateTicks, catalog.Factions.Subjugation.Reason, catalog.Factions.Subjugation.ReleaseCampAllowed));
         Assert.Equal(catalog.Races.Max(r => r.SettlementLevels.Count), catalog.Factions.Subjugation.TributeGoldPerDayByLevel.Count);
-        Assert.Equal((100, 250, 4), (catalog.Factions.FriendPerks.MarketDiscountPermille, catalog.Factions.FriendPerks.PoachDiscountPermille, catalog.Factions.AllyHelp.GuardCount));
-        Assert.Equal((216000, "human_militia"), (catalog.Factions.AllyHelp.CooldownTicks, catalog.Factions.AllyHelp.Unit));
+        Assert.Equal((100, 250), (catalog.Factions.FriendPerks.MarketDiscountPermille, catalog.Factions.FriendPerks.PoachDiscountPermille));
         Assert.Equal((300, 3, "captive_released", "captive_ransomed"), (catalog.Captives.TakeShareStartPermille, catalog.Captives.MaxCaptives, catalog.Captives.ReleasedReason, catalog.Captives.RansomedReason));
-        Assert.Equal((5, 8, 4, 10), (catalog.Orders.IntervalDaysMin, catalog.Orders.IntervalDaysMax, catalog.Orders.DurationDays, catalog.Orders.MinRelation));
-        Assert.NotEmpty(catalog.Orders.Goods);
+
+        // Step 2, wave 2.4a (CUT-14): the neighbours' orders and the ally's help are gone with their data and relation reasons.
+        Assert.DoesNotContain(catalog.RelationModifiers, r => r.Id is "order_done" or "order_failed");
     }
 
     private static int Delta(ContentCatalog catalog, string id) => catalog.RelationModifiers.Single(r => r.Id == id).Delta;
@@ -72,11 +72,8 @@ public sealed class PacificationContentTests
         AssertSingleError(LoadWith(F, i => i["subjugation"]!["tributeGoldPerDayByLevel"] = new JsonArray(15, 30)), ContentErrorKind.Validation, F, "$.items[0].subjugation.tributeGoldPerDayByLevel");
         AssertSingleError(LoadWith(F, i => i["subjugation"]!["tributeGoldPerDayByLevel"] = new JsonArray(15, 30, 20)), ContentErrorKind.Validation, F, "$.items[0].subjugation.tributeGoldPerDayByLevel[2]");
         AssertSingleError(LoadWith(F, i => i["friendPerks"]!["marketDiscountPermille"] = 1001), ContentErrorKind.Validation, F, "$.items[0].friendPerks.marketDiscountPermille");
-        AssertSingleError(LoadWith(F, i => i["allyHelp"]!["guardCount"] = 0), ContentErrorKind.Validation, F, "$.items[0].allyHelp.guardCount");
 
-        // Step 5: the ally's guards are a known unit that fights; the friend's discount never lets a good be bought below its sale price.
-        AssertSingleError(LoadWith(F, i => i["allyHelp"]!["unit"] = "nope"), ContentErrorKind.Reference, F, "$.items[0].allyHelp.unit");
-        AssertSingleError(LoadWith(F, i => i["allyHelp"]!["unit"] = "orc_ram"), ContentErrorKind.Validation, F, "$.items[0].allyHelp.unit");
+        // Step 5: the friend's discount never lets a good be bought below its sale price.
         AssertSingleError(LoadWith(F, i => i["friendPerks"]!["marketDiscountPermille"] = 1000), ContentErrorKind.Validation, F, "$.items[0].friendPerks.marketDiscountPermille");
         AssertSingleError(LoadWith(F, i => i["friendPerks"]!["marketDiscountPermille"] = 200), ContentErrorKind.Validation, F, "$.items[0].friendPerks.marketDiscountPermille");
         Assert.NotNull(LoadWith(F, i => i["friendPerks"]!["poachDiscountPermille"] = 1000).Catalog); // poaching sells nothing back
@@ -95,27 +92,10 @@ public sealed class PacificationContentTests
 
     [Fact]
     [Trait("Req", "FR-FAC-02")]
-    public void BadOrdersDataIsRejected()
-    {
-        const string O = "balance/orders.json";
-        AssertSingleError(LoadWith(O, i => i["intervalDaysMax"] = 4), ContentErrorKind.Validation, O, "$.items[0].intervalDaysMax");
-        AssertSingleError(LoadWith(O, i => i["doneReason"] = "nope"), ContentErrorKind.Reference, O, "$.items[0].doneReason");
-        AssertSingleError(LoadWith(O, i => i["goods"]![0]!["item"] = "no_such_item"), ContentErrorKind.Reference, O, "$.items[0].goods[0].item");
-        AssertSingleError(LoadWith(O, i => i["goods"]![0]!["item"] = "gold"), ContentErrorKind.Validation, O, "$.items[0].goods[0].item");
-        AssertSingleError(LoadWith(O, i => i["goods"]![0]!["max"] = 1), ContentErrorKind.Validation, O, "$.items[0].goods[0].max");
-        AssertSingleError(LoadWith(O, i => i["goods"]![1]!["item"] = "wood"), ContentErrorKind.Validation, O, "$.items[0].goods[1].item");
-        AssertSingleError(LoadWith(O, i => i["goods"] = new JsonArray()), ContentErrorKind.Validation, O, "$.items[0].goods");
-        AssertSingleError(LoadWith(O, i => i["clearLair"]!["radiusTiles"] = 0), ContentErrorKind.Validation, O, "$.items[0].clearLair.radiusTiles");
-    }
-
-    [Theory]
-    [InlineData("balance/captives.json")]
-    [InlineData("balance/orders.json")]
-    [Trait("Req", "FR-FAC-02")]
-    public void TheNewBalancesAreRequired(string path)
+    public void TheCaptivesBalanceIsRequired()
     {
         InMemoryContentSource source = new();
-        foreach (ContentFile file in TestPaths.LoadDataSource().GetFiles().Where(f => f.Path != path))
+        foreach (ContentFile file in TestPaths.LoadDataSource().GetFiles().Where(f => f.Path != "balance/captives.json"))
         {
             source.Add(file.Path, file.Text);
         }

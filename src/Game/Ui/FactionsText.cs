@@ -7,9 +7,8 @@ using Core.Sim;
 namespace Game.Ui;
 
 /// <summary>
-/// The words of the factions window and of the subjugation in the campaign window (wave 6): the tiers «Друг» and «Союз» with what they
-/// give, a subjugated camp with its tribute, the captives with their buttons' labels and refusals, the neighbour's order, the relation
-/// reasons by name. Godot-free (the translation comes in as a function), so the unit tests read the same lines the window shows.
+/// The words of the factions window and of the subjugation in the campaign window (wave 6): the tier «Друг» with what it gives, a
+/// subjugated camp with its tribute, the captives with their buttons' labels and refusals, the relation reasons by name. Godot-free (the translation comes in as a function), so the unit tests read the same lines the window shows.
 /// </summary>
 public static class FactionsText
 {
@@ -23,17 +22,13 @@ public static class FactionsText
     public static string PercentOf(int permille) =>
         permille % 10 == 0 ? (permille / 10).ToString(CultureInfo.InvariantCulture) : (permille / 10.0m).ToString("0.0", CultureInfo.InvariantCulture);
 
-    /// <summary>
-    /// What the tiers give, from the balance: «Друг (от +10): скидка 10% на товары города, 25% на переманивание. Союз (от +50): город присылает
-    /// стражу на помощь против набега.»
-    /// </summary>
+    /// <summary>What the friend's tier gives, from the balance: «Друг (от +10): скидка 10% на товары города, 25% на переманивание.»</summary>
     public static string Tiers(Simulation sim, Func<string, string> tr)
     {
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(tr);
         FactionBalanceDef f = sim.Content.Factions;
-        return Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille), PercentOf(f.FriendPerks.PoachDiscountPermille))
-            + "\n" + Format(tr("ui.factions.tier.ally"), Signed(f.AllianceMin), f.AllyHelp.GuardCount);
+        return Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille), PercentOf(f.FriendPerks.PoachDiscountPermille));
     }
 
     /// <summary>The state of a settlement after its level and place: «разграблено», «уничтожено», or «покорён, дань 30 золота в день».</summary>
@@ -87,20 +82,6 @@ public static class FactionsText
         ArgumentNullException.ThrowIfNull(tr);
         return Format(tr("ui.factions.captive.release.tip"), Signed(ShiftOf(sim, sim.Content.Captives.ReleasedReason)));
     }
-
-    /// <summary>The line of the open order of a faction: what it asks, what the player has, the days left and the reward.</summary>
-    public static string OrderLine(FactionOrderView o, Func<string, string> tr)
-    {
-        ArgumentNullException.ThrowIfNull(o);
-        ArgumentNullException.ThrowIfNull(tr);
-        string reward = Format(tr("ui.factions.order.reward"), o.Gold, o.Glory, Signed(o.DoneShift));
-        return o.Kind == "goods"
-            ? Format(tr("ui.factions.order.goods"), o.Amount, tr(ItemKey(o.Item)), o.Have, o.Amount, o.DaysLeft) + "\n" + reward + " " + Format(tr("ui.factions.order.failure"), Signed(o.FailedShift))
-            : Format(tr("ui.factions.order.lair"), tr(MomentLairKey(o.LairKind)), o.LairX, o.LairY, o.DaysLeft) + "\n" + reward + " " + Format(tr("ui.factions.order.failure"), Signed(o.FailedShift));
-    }
-
-    /// <summary>The text of the refusal of «Отдать» (the tooltip of the shut button); empty for none.</summary>
-    public static string DeliverRefusal(string? why, Func<string, string> tr) => why is null ? string.Empty : tr(RefusalPrefix + why);
 
     /// <summary>The name of a relation reason, translated (<c>relation.&lt;id&gt;.name</c>).</summary>
     public static string ReasonKey(string reason) => "relation." + reason + ".name";
@@ -208,10 +189,8 @@ public static class FactionsText
         return faction.Stance switch
         {
             FactionsView.Hostile => tr("ui.factions.gives.hostile"),
-            FactionsView.Alliance => Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille), PercentOf(f.FriendPerks.PoachDiscountPermille))
-                + "\n" + Format(tr("ui.factions.tier.ally"), Signed(f.AllianceMin), f.AllyHelp.GuardCount),
-            FactionsView.Friendly => Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille), PercentOf(f.FriendPerks.PoachDiscountPermille))
-                + "\n" + Format(tr("ui.factions.gives.next_ally"), Signed(f.AllianceMin)),
+            FactionsView.Alliance or FactionsView.Friendly =>
+                Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille), PercentOf(f.FriendPerks.PoachDiscountPermille)),
             _ => Format(tr("ui.factions.gives.next_friend"), Signed(f.FriendlyMin)),
         };
     }

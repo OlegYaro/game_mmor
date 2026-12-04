@@ -8,8 +8,8 @@ using Core.Tests.Sim;
 namespace Core.Tests.Save;
 
 /// <summary>
-/// The save format after its reset of 03.12.2026 (ADR 0040, step 2 wave 2.1; v101 since step 2 wave 2.3в, v102 since wave 2.3г).
-/// There is one golden sample, of the current format (<c>Golden/save_v102.sav</c>): it loads, keeps its frozen tick and map, and saves to the same bytes again, so a change of the
+/// The save format after its reset of 03.12.2026 (ADR 0040, step 2 wave 2.1; v101 since step 2 wave 2.3в, v102 since wave 2.3г, v103
+/// since wave 2.4a). There is one golden sample, of the current format (<c>Golden/save_v103.sav</c>): it loads, keeps its frozen tick and map, and saves to the same bytes again, so a change of the
 /// format shows up here and the sample is made again on purpose (<c>UPDATE_GOLDEN=1</c>). A file of any format before the reset is
 /// refused with <see cref="SaveErrorKind.OldFormat"/> at its header, without decoding the body, whatever slot it lies in (manual,
 /// autosave, crash). The round trip "write → read → the same hashes and bytes, and the same game on" runs over the slices of a game
@@ -23,7 +23,7 @@ public sealed class SaveRoundTripTests
     /// <summary>The names of the slices of a game, for the round trip theory.</summary>
     public static TheoryData<string> SliceNames => [.. SaveTestData.Slices.Keys];
 
-    // Frozen together with save_v102.sav (read once from the file made on 03.12.2026, never from today's code). Made again only
+    // Frozen together with save_v103.sav (read once from the file made on 03.12.2026, never from today's code). Made again only
     // with the file, on purpose (UPDATE_GOLDEN=1), when the format or the chief's game changes.
     private const long FrozenTick = 397;
     private const string FrozenMapHash = "19b0114fc36d854f";
@@ -62,6 +62,7 @@ public sealed class SaveRoundTripTests
     [InlineData(99)]
     [InlineData(100)] // step 2 wave 2.3в: the "want N" and the workshop orders left the format without a migration
     [InlineData(101)] // step 2 wave 2.3г: the storage filters, the yards and the "tidy" job left the format without a migration
+    [InlineData(102)] // step 2 wave 2.4a: the neighbours' orders, the allies' help and their two commands left the format
     [InlineData(0)]
     [InlineData(-3)]
     public void AFileOfAFormatBeforeTheResetIsRefusedAsOldWithoutAParseError(int version)

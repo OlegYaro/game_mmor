@@ -46,7 +46,6 @@ namespace Core.Content;
 /// </param>
 /// <param name="Subjugation">Holding a camp after its garrison fell, to make it pay tribute (wave 6, step 1: data only).</param>
 /// <param name="FriendPerks">What a friendly faction gives the player (wave 6).</param>
-/// <param name="AllyHelp">What an allied faction sends when a raid against the player is announced (wave 6).</param>
 public sealed record FactionBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -74,7 +73,6 @@ public sealed record FactionBalanceDef(
     [property: Range(1, 1000)] int PlayerRaidAloneHours,
     [property: Description("Subjugating a camp: the hold, the daily tribute by camp level, the relation reason (wave 6).")] SubjugationDef Subjugation,
     [property: Description("Perks of a friendly faction: cheaper market and cheaper poaching (wave 6).")] FriendPerksDef FriendPerks,
-    [property: Description("The help of an allied faction (relation at least allianceMin): the guards it sends for an announced raid, their unit and the cooldown (wave 6).")] AllyHelpDef AllyHelp,
     [property: Description("Iteration 2 (Б18): most fighters of a campaign by the settlement's era (index 0: the first era; the last entry for a later one), never above playerRaidFighters. Omitted: playerRaidFighters in every era.")]
     IReadOnlyList<int>? PlayerRaidFightersByEra = null) : IContentDef
 {
@@ -152,19 +150,6 @@ public sealed record SubjugationDef(
 public sealed record FriendPerksDef(
     [property: Range(0, 1000)] int MarketDiscountPermille,
     [property: Range(0, 1000)] int PoachDiscountPermille) : IContentSection;
-
-/// <summary>
-/// The help of an ally (relation at least <see cref="FactionBalanceDef.AllianceMin"/>, wave 6, <see cref="Raids.AllyHelpRules"/>): when a
-/// raid against the player is announced, its town sends <see cref="GuardCount"/> fighters of <see cref="Unit"/> once per raid, at most once
-/// in <see cref="CooldownTicks"/>.
-/// </summary>
-/// <param name="GuardCount">Guards the ally sends for a raid.</param>
-/// <param name="CooldownTicks">Ticks from one help sent to the next one the faction may send.</param>
-/// <param name="Unit">The unit the guards fight as (a fighter that does not flee and is no engine).</param>
-public sealed record AllyHelpDef(
-    [property: Range(1, 64)] int GuardCount,
-    [property: Range(1, 100000000)] int CooldownTicks,
-    [property: RegularExpression(ContentId.Pattern)] string Unit) : IContentSection;
 
 /// <summary>
 /// The console's test raid (<c>raidtest [n] [side] [ram] [catapult[=N]]</c>, 24.10.2026, P-68): <see cref="Count"/> fighters by default,

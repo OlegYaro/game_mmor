@@ -13,9 +13,9 @@ namespace Game.Smoke;
 /// <summary>
 /// The living world of wave 6 in the game scene: the target card's aim «Подчинить» (iteration 2 wave 3b: the card of the world map, the storm
 /// from the battle mode's «Штурм!») calls a campaign with the subjugation aim and,
-/// once the camp is subjugated through Core, the camp flies the banner of tribute; the factions window tells the camp, the captives the raid
-/// left and the neighbour's order in words (no raw key) and its buttons send the Core commands (release the camp, set a captive free or
-/// ransom it, hand the goods over); the lair order's button centres the camera. Returns null when everything passed, otherwise the reason.
+/// once the camp is subjugated through Core, the camp flies the banner of tribute; the factions window tells the camp and the captives the
+/// raid left in words (no raw key) and its buttons send the Core commands (release the camp, set a captive free or ransom it). Returns null
+/// when everything passed, otherwise the reason.
 /// </summary>
 public static class PacifySmoke
 {
@@ -118,9 +118,9 @@ public static class PacifySmoke
 
         FactionsPane factions = root.Factions!;
         factions.Open();
-        if (!FactionIds.TryOfRace(host.Content, "orc", out byte orc) || !FactionIds.TryOfRace(host.Content, "human", out byte human))
+        if (!FactionIds.TryOfRace(host.Content, "orc", out byte orc))
         {
-            return "pacify: no orc or human faction";
+            return "pacify: no orc faction";
         }
 
         factions.Select(orc);
@@ -179,61 +179,6 @@ public static class PacifySmoke
             }
         }
 
-        // The neighbour's order: its row, «Отдать» (goods; handed over once the storage holds them) or «Показать на карте» (a lair).
-        if (PacifyScenario.WaitForOrder(sim) is { } noOrder)
-        {
-            return "pacify: " + noOrder;
-        }
-
-        factions.Select(human);
-        if (Text(factions) is { } raw3)
-        {
-            return "pacify: the factions window shows raw keys with an order: " + raw3;
-        }
-
-        FactionOrderView order = FactionsView.Build(sim).Single(f => f.Faction == human).Order!;
-        if (order.Kind == "goods")
-        {
-            if (FindButton(factions, "order_deliver_human") is not { } deliver || !deliver.Disabled || deliver.TooltipText.Length < 10 || deliver.TooltipText.Contains("ui.", StringComparison.Ordinal))
-            {
-                return "pacify: «Отдать» must be shut with its reason while the goods are short";
-            }
-
-            if (!PacifyScenario.Stock(sim, order.Item, order.Amount))
-            {
-                return "pacify: no storage to put the ordered goods in";
-            }
-
-            sim.Step(2);
-            factions.Select(human);
-            if (FindButton(factions, "order_deliver_human") is not { Disabled: false } ready)
-            {
-                return "pacify: «Отдать» stays shut with the goods in the storage";
-            }
-
-            ready.EmitSignal(BaseButton.SignalName.Pressed);
-            sim.Step(2);
-            if (world.FactionEvents.All(e => e.Kind != FactionEventKind.OrderDone))
-            {
-                return "pacify: «Отдать» did not do the order";
-            }
-        }
-        else
-        {
-            (int, int)? shown = null;
-            factions.ShowOnMapRequested += (x, y) => shown = (x, y);
-            if (FindButton(factions, "order_show_human") is not { } show)
-            {
-                return "pacify: a lair order has no «Показать на карте»";
-            }
-
-            show.EmitSignal(BaseButton.SignalName.Pressed);
-            if (shown != (order.LairX, order.LairY))
-            {
-                return $"pacify: «Показать на карте» asked for {shown}, the lair is at {order.LairX},{order.LairY}";
-            }
-        }
-
         // Releasing the camp: the command goes through Core and the banner goes.
         factions.Select(orc);
         if (FindButton(factions, "release_camp_" + camp.Id) is not { Disabled: false } releaseCamp)
@@ -249,7 +194,7 @@ public static class PacifySmoke
             return "pacify: the camp is not released or its banner stays";
         }
 
-        GD.Print($"Smoke pacify: camp {camp.Id} subjugated, banner drawn, captives and order handled, camp released OK");
+        GD.Print($"Smoke pacify: camp {camp.Id} subjugated, banner drawn, captives handled, camp released OK");
         return null;
     }
 

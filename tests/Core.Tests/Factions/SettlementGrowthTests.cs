@@ -52,10 +52,8 @@ public sealed class SettlementGrowthTests
 
         StepTo(sim, 10L * TicksPerDay);
         Assert.Equal([1, 1, 1, 0, 0, 0], world.Factions.Settlements.Select(s => s.Level));
-        // Wave 6: the grace ends on the same day, so the humans also give their first order (OrderRules) in that tick.
-        FactionEvent[] grew = world.FactionEvents.Where(e => e.Kind != FactionEventKind.OrderGiven).ToArray();
+        FactionEvent[] grew = [.. world.FactionEvents];
         Assert.Equal(3, grew.Length);
-        Assert.Equal(10L * TicksPerDay, Assert.Single(world.FactionEvents, e => e.Kind == FactionEventKind.OrderGiven).Tick);
         Assert.All(grew, e => Assert.Equal((FactionEventKind.SettlementGrew, 10L * TicksPerDay, 1, 2), (e.Kind, e.Tick, e.Shift, e.Total)));
         Assert.Equal(["human_town", "human_town", "human_town"], grew.Select(e => e.Reason));
         Assert.Equal([2, 3, 4], grew.Select(e => e.Settlement));

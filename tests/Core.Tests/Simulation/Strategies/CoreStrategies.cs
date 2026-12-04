@@ -162,9 +162,6 @@ internal sealed record SettlerOptions
     /// </summary>
     public bool Subjugate { get; init; }
 
-    /// <summary>Wave 6: hands over the goods a good neighbour's order asks for whenever the main storages hold them.</summary>
-    public bool DeliverOrders { get; init; }
-
     /// <summary>Wave 6: what happens to the captives of a repelled raid (kept until they are let go by themselves, by default).</summary>
     public CaptivePolicy Captives { get; init; }
 }
@@ -311,11 +308,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         }
 
         Trade(bot);
-
-        if (_o.DeliverOrders)
-        {
-            DeliverOrders(bot);
-        }
 
         if (_o.Captives != CaptivePolicy.Keep)
         {

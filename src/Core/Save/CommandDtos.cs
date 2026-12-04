@@ -78,14 +78,12 @@ namespace Core.Save;
 [JsonDerivedType(typeof(CommandBreachCommandDto), CommandBreachCommand.KindName)]
 [JsonDerivedType(typeof(FitCauldronCommandDto), FitCauldronCommand.KindName)]
 [JsonDerivedType(typeof(FitBallistaCommandDto), Core.Siege.Engines.FitBallistaCommand.KindName)]
-[JsonDerivedType(typeof(BuyEngineBlueprintCommandDto), Core.Siege.Engines.BuyEngineBlueprintCommand.KindName)]
 [JsonDerivedType(typeof(BuildEngineCommandDto), BuildEngineCommand.KindName)]
 [JsonDerivedType(typeof(CampaignSetCommandDto), CampaignSetCommand.KindName)]
 [JsonDerivedType(typeof(CampaignOrderCommandDto), CampaignOrderCommand.KindName)]
 [JsonDerivedType(typeof(ReleaseCampCommandDto), ReleaseCampCommand.KindName)]
 [JsonDerivedType(typeof(CaptiveReleaseCommandDto), CaptiveReleaseCommand.KindName)]
 [JsonDerivedType(typeof(CaptiveRansomCommandDto), CaptiveRansomCommand.KindName)]
-[JsonDerivedType(typeof(OrderDeliverCommandDto), OrderDeliverCommand.KindName)]
 [JsonDerivedType(typeof(PrepareBattleCommandDto), PrepareBattleCommand.KindName)]
 [JsonDerivedType(typeof(BattleDelegateCommandDto), BattleDelegateCommand.KindName)]
 [JsonDerivedType(typeof(GatherSquadCommandDto), GatherSquadCommand.KindName)]
@@ -169,14 +167,12 @@ public abstract record CommandDto
             CommandBreachCommand c => new CommandBreachCommandDto(Indices(c.Units), Generations(c.Units), c.Gate.Index, c.Gate.Generation),
             FitCauldronCommand c => new FitCauldronCommandDto(c.Gate.Index, c.Gate.Generation),
             Core.Siege.Engines.FitBallistaCommand c => new FitBallistaCommandDto(c.Tower.Index, c.Tower.Generation),
-            Core.Siege.Engines.BuyEngineBlueprintCommand c => new BuyEngineBlueprintCommandDto(c.Unit, c.Seller),
             BuildEngineCommand c => new BuildEngineCommandDto(c.Building.Index, c.Building.Generation, c.Unit),
             CampaignSetCommand c => new CampaignSetCommandDto(c.Settlement, c.Mode, Indices(c.Units), Generations(c.Units), c.Militia),
             CampaignOrderCommand c => new CampaignOrderCommandDto(c.Order, c.Tile),
             ReleaseCampCommand c => new ReleaseCampCommandDto(c.Settlement),
             CaptiveReleaseCommand c => new CaptiveReleaseCommandDto(c.Captive),
             CaptiveRansomCommand c => new CaptiveRansomCommandDto(c.Captive),
-            OrderDeliverCommand c => new OrderDeliverCommandDto(c.Faction),
             PrepareBattleCommand => new PrepareBattleCommandDto(),
             BattleDelegateCommand c => new BattleDelegateCommandDto(c.Theatre, c.Squad, c.On),
             GatherSquadCommand c => new GatherSquadCommandDto(c.Squad),
@@ -811,15 +807,6 @@ public sealed record FitBallistaCommandDto(int Index, int Generation) : CommandD
     public override ISimCommand ToCommand() => new Core.Siege.Engines.FitBallistaCommand(new EntityId(Index, Generation));
 }
 
-/// <summary>DTO of <see cref="Core.Siege.Engines.BuyEngineBlueprintCommand"/> (format v25, wave 4a, a new command kind without a bump).</summary>
-/// <param name="Unit">The engine's unit id.</param>
-/// <param name="Seller">The selling faction.</param>
-public sealed record BuyEngineBlueprintCommandDto(string Unit, int Seller) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new Core.Siege.Engines.BuyEngineBlueprintCommand(Unit, Seller);
-}
-
 /// <summary>DTO of <see cref="BuildEngineCommand"/> (format v24, wave 5b-1, without a bump).</summary>
 /// <param name="Index">Building slot index.</param>
 /// <param name="Generation">Building generation.</param>
@@ -874,12 +861,4 @@ public sealed record CaptiveRansomCommandDto(int Captive) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new CaptiveRansomCommand(Captive);
-}
-
-/// <summary>DTO of <see cref="OrderDeliverCommand"/> (format v24, wave 6, without a bump: older saves never hold it).</summary>
-/// <param name="Faction">Race id of the faction whose order it is.</param>
-public sealed record OrderDeliverCommandDto(string Faction) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new OrderDeliverCommand(Faction);
 }

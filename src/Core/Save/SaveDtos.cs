@@ -151,14 +151,6 @@ public sealed record EdictDto(string Edict, long StartTick, long UntilTick);
 /// <param name="Travels">The player's travelling party across the world map: none or one (since v21, M5 slice C5).</param>
 /// <param name="Captives">The captives in number order (since v23, frame K-2; empty today).</param>
 /// <param name="NextCaptiveId">Number of the next captive (since v23).</param>
-/// <param name="Orders">
-/// The neighbours' orders of the factions that have given one, in faction order (wave 6: a v24 field with a natural default, written only
-/// once an order was given; a file without it reads as a game in which none was).
-/// </param>
-/// <param name="AllyHelps">
-/// The help of the allied factions that have sent some, in faction order (wave 6: a v24 field with a natural default, written only once
-/// help was sent; a file without it reads as a game that never reached an alliance).
-/// </param>
 /// <param name="LastRaid">
 /// The last raid on the player that ended on the map (iteration 2 И4: a v24 field with a natural default, written only once a raid ended; a
 /// file without it reads as a game in which none did).
@@ -192,8 +184,6 @@ public sealed record FactionsDto(
     IReadOnlyList<TravelDto> Travels,
     IReadOnlyList<CaptiveDto> Captives,
     int NextCaptiveId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<NeighbourOrderDto>? Orders = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AllyHelpDto>? AllyHelps = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LastRaidDto? LastRaid = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.IntelRecordDto>? Intel = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.TributeHold>? TributeHolds = null,
@@ -213,34 +203,6 @@ public sealed record FactionsDto(
 /// </param>
 public sealed record LastRaidDto(int Source, string Faction, int EntryTile, long EndTick, string Outcome, int Fallen,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Fled = null);
-
-/// <summary>The help of one allied faction (wave 6, format v24 with a defaulting field).</summary>
-/// <param name="Faction">Race id of the allied faction.</param>
-/// <param name="State"><c>home</c>, <c>coming</c>, <c>here</c> or <c>leaving</c>.</param>
-/// <param name="SentTick">Tick the last help was sent (the cooldown runs from it).</param>
-/// <param name="Settlement">The town that sent the help out; 0 at home.</param>
-/// <param name="Raid">Number of the party against the player the help answers; 0 at home.</param>
-/// <param name="ArriveTick">Tick the guards come onto the map; -1 at home.</param>
-/// <param name="EntryTile">Tile they come onto the map at and leave it from; -1 at home.</param>
-/// <param name="Sent">Guards that came onto the map; 0 coming and at home.</param>
-/// <param name="Fallen">Guards of the help killed so far; 0 at home.</param>
-/// <param name="GuardIndices">Entity index of each guard on the map, in the order they appeared.</param>
-/// <param name="GuardGenerations">Generation of each guard, aligned with <paramref name="GuardIndices"/>.</param>
-public sealed record AllyHelpDto(string Faction, string State, long SentTick, int Settlement, int Raid, long ArriveTick, int EntryTile, int Sent, int Fallen,
-    IReadOnlyList<int> GuardIndices, IReadOnlyList<int> GuardGenerations);
-
-/// <summary>The orders of one faction (wave 6, format v24 with a defaulting field).</summary>
-/// <param name="Faction">Race id of the faction that gives them.</param>
-/// <param name="Number">Orders it has given so far.</param>
-/// <param name="Kind"><c>none</c> (no open order), <c>goods</c> or <c>clear_lair</c>.</param>
-/// <param name="Settlement">The settlement that gave the open order; 0 while none is open.</param>
-/// <param name="Item">The good of an open goods order; empty otherwise.</param>
-/// <param name="Amount">How many of the good; 0 otherwise.</param>
-/// <param name="Point">Point of interest index of the lair of an open lair order; -1 otherwise.</param>
-/// <param name="IssuedTick">Tick the last order was given.</param>
-/// <param name="DueTick">Tick the open order runs out; -1 while none is open.</param>
-public sealed record NeighbourOrderDto(string Faction, int Number, string Kind, int Settlement, string Item, int Amount, int Point, long IssuedTick,
-    long DueTick);
 
 /// <summary>A captive (format v23, frame K-2; wave 6).</summary>
 /// <param name="Id">Captive number, from 1.</param>

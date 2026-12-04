@@ -712,8 +712,7 @@ public static partial class CommandOrders
             return NotAFighter;
         }
 
-        // Wave 6: an ally's guard fights on the player's side but takes its town's orders, not the player's.
-        if (c.Faction != FactionIds.Player || Raids.AllyHelpRules.IsGuard(world, entity))
+        if (c.Faction != FactionIds.Player)
         {
             return Foreign;
         }

@@ -235,23 +235,7 @@ public enum MomentKind
     /// <summary>Wave 6: a captive was let go after its days, without a bonus (the chronicle).</summary>
     CaptiveLetGo = 68,
 
-    /// <summary>Wave 6: a neighbour gave an order (a letter: <see cref="Moment.Reason"/> <c>goods</c> or <c>clear_lair</c>, <see cref="Moment.Name"/> the good or the lair; <see cref="Moment.Numbers"/>: amount, days, gold, glory).</summary>
-    OrderGiven = 69,
-
-    /// <summary>Wave 6: the player did a neighbour's order (<see cref="Moment.Amount"/> the gold).</summary>
-    OrderDone = 70,
-
-    /// <summary>Wave 6: a neighbour's order ran out undone (<see cref="Moment.Amount"/> the relation shift).</summary>
-    OrderFailed = 71,
-
-    /// <summary>Wave 6: an ally announced that guards come against a raid (<see cref="Moment.Amount"/> how many, <see cref="Moment.Direction"/> from where).</summary>
-    AllyHelpSent = 72,
-
-    /// <summary>Wave 6: the ally's guards came onto the map.</summary>
-    AllyArrived = 73,
-
-    /// <summary>Wave 6: the ally's guards are gone (<see cref="Moment.Reason"/> <c>home</c> or <c>turned_back</c>; <see cref="Moment.Numbers"/>: went home, fell).</summary>
-    AllyLeft = 74,
+    // 69 to 74 were the neighbours' orders and the allies' help (cut in step 2, wave 2.4a, CUT-14); the numbers stay free.
 
     // 75 and 76 were the town hall's charter chosen and in force (cut in step 2, wave 2.2, CUT-26); the numbers stay free.
 

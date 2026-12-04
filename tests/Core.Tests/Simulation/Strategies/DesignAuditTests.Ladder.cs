@@ -17,7 +17,7 @@ public sealed partial class DesignAuditTests
 
     private static readonly string[] _newKinds = ["siege_mantlet", "siege_ballista", "siege_catapult"];
 
-    private static readonly string[] _incomeColumns = ["taxed_gold", "found_gold", "tribute_gold", "ransom_gold", "order_gold", "sold_gold"];
+    private static readonly string[] _incomeColumns = ["taxed_gold", "found_gold", "tribute_gold", "ransom_gold", "sold_gold"];
 
     private static readonly string[] _ladderSinkBuildings = ["scout_lodge", "siege_workshop"];
 

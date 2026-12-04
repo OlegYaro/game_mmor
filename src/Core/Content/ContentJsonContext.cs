@@ -43,7 +43,6 @@ namespace Core.Content;
 [JsonSerializable(typeof(CampaignBalanceFile))]
 [JsonSerializable(typeof(ChiefBalanceFile))]
 [JsonSerializable(typeof(CaptivesBalanceFile))]
-[JsonSerializable(typeof(OrdersBalanceFile))]
 [JsonSerializable(typeof(TalentFile))]
 [JsonSerializable(typeof(GearFile))]
 [JsonSerializable(typeof(AssaultBalanceFile))]

@@ -448,16 +448,6 @@ internal static class DesignAuditThresholds
     public const int CaptivesReleaseMinRelationGain = 1;
 
     /// <summary>
-    /// Wave 6 (§E п. 6, К35): orders_helper (design that hands the goods over) ends 60 days with a better relation with the humans than design on
-    /// the mean of the seeds — by at least this many points — strict. Measured (60 days, mean of 4 seeds): 55.8 against 32.3 (design fails all its
-    /// 6–7 orders, −3 each, and ends at 31–33; with the orders it loses nothing else but the ingots of seed 4004: 41 residents against 49).
-    /// </summary>
-    public const int OrdersHelperMinRelationGain = 1;
-
-    /// <summary>Wave 6: orders_helper completes at least this many orders on every seed of the audit — strict (measured 5, 5, 6 and 2 of 6–7 given).</summary>
-    public const int OrdersHelperMinDone = 1;
-
-    /// <summary>
     /// Wave 6: a subjugated camp that stood at least this many days pays tribute (gold in the ledger flow Tribute) in every run — strict. Measured:
     /// 435–465 gold in about 30 days from one camp. Invariants beside it, counted in every run: no party decided by a camp after its subjugation
     /// (0 in all 424 runs), the gold never negative, no more orders closed than given.

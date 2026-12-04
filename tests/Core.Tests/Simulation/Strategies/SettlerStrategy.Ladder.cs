@@ -111,22 +111,12 @@ internal sealed partial class SettlerStrategy
         }
     }
 
-    // The catapult's blueprint: bought from a friend when one sells it, else the hero goes to the ruins the fog shows, between the campaigns.
+    // The catapult's blueprint: the hero goes to the ruins the fog shows, between the campaigns.
     private void KeepBlueprint(BotContext bot)
     {
         if (Core.Siege.Engines.EngineRules.KnowsBlueprint(bot.Sim, "siege_catapult"))
         {
             return;
-        }
-
-        for (int faction = FactionIds.Player + 1; faction < FactionIds.Count(bot.Content); faction++)
-        {
-            if (Core.Siege.Engines.EngineBlueprints.WhyNotBuy(bot.Sim, "siege_catapult", faction) is null)
-            {
-                bot.Enqueue(new Core.Siege.Engines.BuyEngineBlueprintCommand("siege_catapult", faction));
-                bot.Note($"the catapult's blueprint bought on day {bot.Day}");
-                return;
-            }
         }
 
         bool raiding = RaidState is not RaidStage.None and not RaidStage.Done;

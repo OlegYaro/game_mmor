@@ -106,44 +106,7 @@ public enum FactionEventKind : byte
     /// </summary>
     CaptiveLetGo = 20,
 
-    /// <summary>
-    /// The faction gave the player an order (wave 6, <see cref="OrderRules"/>): <see cref="FactionEvent.Settlement"/> is the giver,
-    /// <see cref="FactionEvent.Reason"/> the order's kind (<see cref="OrderNames.Kinds"/>), <see cref="FactionEvent.Shift"/> the amount of a
-    /// goods order (0 for a lair), <see cref="FactionEvent.Total"/> the order's number, <see cref="FactionEvent.AtTick"/> its deadline.
-    /// </summary>
-    OrderGiven = 21,
-
-    /// <summary>
-    /// The player did the faction's order (wave 6): <see cref="FactionEvent.Settlement"/> is the giver, <see cref="FactionEvent.Reason"/>
-    /// the relation reason, <see cref="FactionEvent.Shift"/> its shift, <see cref="FactionEvent.Total"/> the gold paid.
-    /// </summary>
-    OrderDone = 22,
-
-    /// <summary>
-    /// The faction's order ran out undone (wave 6): <see cref="FactionEvent.Settlement"/> is the giver, <see cref="FactionEvent.Reason"/> the
-    /// relation reason, <see cref="FactionEvent.Shift"/> its shift, <see cref="FactionEvent.Total"/> the order's number.
-    /// </summary>
-    OrderFailed = 23,
-
-    /// <summary>
-    /// An ally sends guards against an announced raid (wave 6, <see cref="AllyHelpRules"/>): <see cref="FactionEvent.Settlement"/> is the town,
-    /// <see cref="FactionEvent.Shift"/> the guards, <see cref="FactionEvent.Total"/> the raid's party, <see cref="FactionEvent.Direction"/> where
-    /// they come from, <see cref="FactionEvent.AtTick"/> when they arrive.
-    /// </summary>
-    AllyHelpSent = 24,
-
-    /// <summary>
-    /// The ally's guards came onto the map (wave 6): <see cref="FactionEvent.Settlement"/> is the town, <see cref="FactionEvent.Shift"/> the guards,
-    /// <see cref="FactionEvent.Total"/> the raid's party, <see cref="FactionEvent.Direction"/> where they came from.
-    /// </summary>
-    AllyArrived = 25,
-
-    /// <summary>
-    /// The ally's guards are gone (wave 6): <see cref="FactionEvent.Reason"/> is why (<see cref="AllyHelpRules.WentHome"/> after the raid,
-    /// <see cref="AllyHelpRules.TurnedBack"/> on the way), <see cref="FactionEvent.Shift"/> the guards that went home, <see cref="FactionEvent.Total"/>
-    /// those that fell.
-    /// </summary>
-    AllyLeft = 26,
+    // 21–26 were the neighbours' orders and the allies' help (wave 6), cut in step 2, wave 2.4a: free.
 
     /// <summary>
     /// A step on the track of the last raid (concept rework step 1, decision Р5, <see cref="Scouting"/>): <see cref="FactionEvent.Settlement"/> is

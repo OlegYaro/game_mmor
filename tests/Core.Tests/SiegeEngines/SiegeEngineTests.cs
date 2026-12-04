@@ -318,32 +318,6 @@ public sealed class SiegeEngineTests
     }
 
     [Fact]
-    [Trait("Req", "FR-PROG-01")]
-    [Trait("Req", "FR-FAC-04")]
-    public void AnAllySellsTheCatapultsBlueprintOnceForGold()
-    {
-        Simulation sim = NewSiege(Jobs.JobTestWorld.Quiet);
-        EngineBlueprintDef blueprint = sim.Content.Loot.EngineBlueprintList.Single(b => b.Unit == "siege_catapult");
-        Assert.True(FactionIds.TryOfRace(sim.Content, "human", out byte humans));
-        Assert.Equal(EngineBlueprints.NotForSale, EngineBlueprints.WhyNotBuy(sim, "siege_ballista", humans));
-        Assert.Equal(EngineBlueprints.NoAlly, EngineBlueprints.WhyNotBuy(sim, "siege_catapult", FactionIds.Player));
-        if (Core.Factions.RelationRules.Get(sim, FactionIds.Player, humans) < blueprint.BuyMinRelation)
-        {
-            Assert.Equal(EngineBlueprints.NoAlly, EngineBlueprints.WhyNotBuy(sim, "siege_catapult", humans));
-            Core.Factions.RelationRules.DevAdd(sim, FactionIds.NameOf(sim.Content, humans), 200);
-        }
-
-        Core.Economy.Treasury.Lose(sim, Core.Economy.Treasury.GoldOf(sim));
-        Assert.Equal(EngineBlueprints.NoGold, EngineBlueprints.WhyNotBuy(sim, "siege_catapult", humans));
-        Core.Economy.Treasury.Add(sim, blueprint.BuyGold + 5, Core.Economy.LedgerFlow.Found);
-        sim.Enqueue(new BuyEngineBlueprintCommand("siege_catapult", humans));
-        sim.Step();
-        Assert.True(EngineRules.KnowsBlueprint(sim, "siege_catapult"));
-        Assert.Equal(5, Core.Economy.Treasury.GoldOf(sim));
-        Assert.Equal(EngineBlueprints.Known, EngineBlueprints.WhyNotBuy(sim, "siege_catapult", humans));
-    }
-
-    [Fact]
     [Trait("Req", "FR-WAR-10")]
     public void APlunderedCampHandsOverItsRamWhereItStands()
     {

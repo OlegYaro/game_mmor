@@ -702,18 +702,6 @@ public static class AudioEventKeys
     /// <summary>Wave 6: a captive was set free, ransomed, or a camp released (shackles falling, a rising phrase).</summary>
     public const string CaptiveFreed = "faction.captive_freed";
 
-    /// <summary>Wave 6: a neighbour gave an order (a seal pressed, a small bell).</summary>
-    public const string OrderNew = "faction.order_new";
-
-    /// <summary>Wave 6: a neighbour's order was done (coins).</summary>
-    public const string OrderDone = "faction.order_done";
-
-    /// <summary>Wave 6: a neighbour's order ran out undone.</summary>
-    public const string OrderFailed = "faction.order_failed";
-
-    /// <summary>Wave 6: the ally's guards came onto the map (a column's tramp, a bright horn).</summary>
-    public const string AllyArrive = "faction.ally_arrive";
-
     /// <summary>Iteration 2 (Б3): a blow was parried (the clang of blades instead of the thud of <see cref="Hit"/>).</summary>
     public const string Parry = "combat.parry";
 
@@ -749,7 +737,7 @@ public static class AudioEventKeys
         LairDefended, LairPlundered, ChiefRose, GearWorn, ChiefFound, TalentChosen, EdictIssued, Milestone, PartyWon, PartyLost, Setback,
         Deserted, RamHit, StoneDropped, OilPoured, LadderPushed, EngineBuilt, EngineDestroyed, Sortie, CauldronReady, CampaignMustered,
         CampaignSetOut, CampaignCamped, CampaignAssault, CampaignWithdraw, CampaignHome, CampSubjugated, TributePaid, CaptiveFreed,
-        OrderNew, OrderDone, OrderFailed, AllyArrive, Parry, Din, Volley, BattleCry, Rout, BoltShot, CatapultHit, WallBreached,
+        Parry, Din, Volley, BattleCry, Rout, BoltShot, CatapultHit, WallBreached,
     };
 }
 

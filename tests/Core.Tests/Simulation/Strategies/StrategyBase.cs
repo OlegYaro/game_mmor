@@ -1470,22 +1470,6 @@ internal abstract class StrategyBase : IStrategy
 
     // ------------------------------------------------------------ the living world (wave 6, ADR 0030)
 
-    /// <summary>
-    /// Wave 6 (§E п. 6): hands over the goods a good neighbour's open order asks for as soon as the main storages hold them; a lair order
-    /// is not handed over (the bot does not clear lairs for it).
-    /// </summary>
-    protected static void DeliverOrders(BotContext bot)
-    {
-        for (int faction = FactionIds.Player + 1; faction < FactionIds.Count(bot.Content); faction++)
-        {
-            if (Core.Factions.OrderRules.IsGiver(bot.Content, faction) && Core.Factions.OrderRules.WhyNotDeliver(bot.Sim, faction) is null)
-            {
-                bot.Enqueue(new Core.Sim.OrderDeliverCommand(FactionIds.NameOf(bot.Content, faction)));
-                bot.Note($"order of faction {faction} delivered on day {bot.Day}");
-            }
-        }
-    }
-
     /// <summary>Wave 6 (К18): sets free or ransoms every captive the player holds (a ransom the faction cannot pay becomes a release).</summary>
     protected static void HandleCaptives(BotContext bot, CaptivePolicy policy)
     {

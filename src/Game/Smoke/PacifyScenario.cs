@@ -160,12 +160,4 @@ public static class PacifyScenario
             : "no captive was taken from the repelled raids (events: " + string.Join(",", world.FactionEvents.Select(e => e.Kind + ":" + e.Shift + "/" + e.Total)) + "; parties "
                 + string.Join(",", world.Factions.Parties.Select(p => p.Kind + "@" + p.Phase)) + ")";
     }
-
-    /// <summary>Steps (days) until a neighbour of the good side has an open order; returns null, or why not.</summary>
-    public static string? WaitForOrder(CoreSimulation sim)
-    {
-        GameWorld world = sim.World!;
-        bool open() => FactionsView.Build(sim).Any(f => f.Order is not null);
-        return StepUntil(sim, open, 14 * (int)sim.Calendar.TicksPerDay) ? null : "no neighbour gave an order in 14 days";
-    }
 }

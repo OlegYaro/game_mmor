@@ -1297,7 +1297,6 @@ public static class CombatRules
 
         Raids.RaidTactics.OnFighterKilled(sim, world, entity); // wave 2: a raider counts among its party's fallen, its loot goes back
         Loot.LairRules.OnFighterKilled(sim, world, entity); // wave 4: the last guard of a place of power hands it to the player
-        Raids.AllyHelpRules.OnFighterKilled(world, entity); // wave 6: an ally's guard counts among its help's fallen
         sim.Buffer.Destroy(entity);
     }
 

@@ -424,7 +424,6 @@ public partial class MomentDirector : Node
         {
             MomentKind.RaidWarning when _host!.Simulation.World is { } w && !w.Combat.Alarm.On => "letter.button.bell",
             MomentKind.CaravanArrived => "letter.button.trade",
-            MomentKind.OrderGiven => "letter.button.factions", // wave 6: the order's row and its «Отдать» are in the factions window
             _ => string.Empty,
         };
         _letterPaused = pause;
@@ -462,9 +461,6 @@ public partial class MomentDirector : Node
                 break;
             case MomentKind.CaravanArrived:
                 _root?.Hubs.Open(GameRoot.StoragePage); // UI v2 wave 5: the caravan's exchange is in «Склад и торговля»
-                break;
-            case MomentKind.OrderGiven:
-                _root?.Hubs.Open(GameRoot.FactionsPage); // the order's row and its «Отдать» are in the hub's «Посольства»
                 break;
         }
 

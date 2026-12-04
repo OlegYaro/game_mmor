@@ -626,7 +626,6 @@ public static class RaidParty
             LogField.Of("direction", direction.ToString()), LogField.Of("tick", party.ArriveTick));
         Battle.BattleRules.OpenDefense(sim, party.Id); // iteration 2 (Б21): the theatre opens with the alarm, so the villagers work on (Q3 (б))
         AlarmRules.Raise(sim, AlarmReason.Raid);
-        AllyHelpRules.OnRaidWarned(sim, world, party); // wave 6: an ally sends its guards
     }
 
     // The party arrives: its fighters appear around the entry tile, one per tile while the tiles last.
@@ -659,11 +658,10 @@ public static class RaidParty
         return party with { State = PartyState.Engaged, InitialCount = spawned, AssaultTile = assault };
     }
 
-    // Passable tiles around the entry, ring by ring, row by row, connected to it in the path search of `side` (the AI factions' by
-    // default; wave 6: the player's for an ally's guards, AllyHelpRules); at least the entry.
-    internal static List<int> SpawnTiles(GameWorld world, int entry, int count, PathSide side = PathSide.Ai)
+    // Passable tiles around the entry, ring by ring, row by row, connected to it in the AI factions' path search; at least the entry.
+    private static List<int> SpawnTiles(GameWorld world, int entry, int count)
     {
-        Pathfinder ai = world.PathfinderFor(side);
+        Pathfinder ai = world.PathfinderFor(PathSide.Ai);
         PassabilityGrid grid = ai.Grid;
         int ex = grid.XOf(entry);
         int ey = grid.YOf(entry);

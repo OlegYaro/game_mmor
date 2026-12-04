@@ -311,13 +311,7 @@ public static class MomentText
             case MomentKind.CaptiveReleased:
             case MomentKind.CaptiveRansomed:
             case MomentKind.CaptiveLetGo:
-            case MomentKind.OrderGiven:
-            case MomentKind.OrderDone:
-            case MomentKind.OrderFailed:
-            case MomentKind.AllyHelpSent:
-            case MomentKind.AllyArrived:
-            case MomentKind.AllyLeft:
-                return PacificationCard(m, ruler, faction, ticksPerHour, content);
+                return PacificationCard(m, ruler, faction);
             case MomentKind.HeroDowned:
                 return Card(m, herald: TextLine.Of("herald.hero_downed", ruler), chronicle: TextLine.Of("chronicle.hero_downed", ruler), mark: "mark_cross");
             case MomentKind.RaidDefeated when m.Reason == BrokenReason:
@@ -682,8 +676,9 @@ public static class MomentText
         };
     }
 
-    // Wave 6: the living world. A camp subjugated and an order given have a letter; the rest is told by the herald and the chronicle.
-    private static MomentCard PacificationCard(Moment m, TextArg ruler, TextArg faction, long ticksPerHour, ContentCatalog content)
+    // Wave 6: the living world. A camp subjugated has a letter; the rest is told by the herald and the chronicle (the captive let go: the
+    // chronicle only).
+    private static MomentCard PacificationCard(Moment m, TextArg ruler, TextArg faction)
     {
         long N(int i) => i < m.Numbers.Count ? m.Numbers[i] : 0;
         TextArg amount = Number(m.Amount);
@@ -713,38 +708,8 @@ public static class MomentText
                 TextArg ransom = Number(N(0));
                 return Card(m, herald: TextLine.Of("herald.captive_ransomed", faction, ransom), chronicle: TextLine.Of("chronicle.captive_ransomed", faction, ransom),
                     mark: "mark_sack");
-            case MomentKind.CaptiveLetGo:
-                return Card(m, chronicle: TextLine.Of("chronicle.captive_let_go", faction, amount));
-            case MomentKind.OrderGiven:
-                bool lair = m.Reason == "clear_lair";
-                TextArg days = Number(N(1));
-                TextArg gold = Number(N(2));
-                TextArg glory = Number(N(3));
-                TextArg what = lair ? TextArg.Key(LairKey(content, m.Name)) : TextArg.Key(content.TryGet(m.Name, out ItemDef def) ? def.EffectiveNameKey : "item." + m.Name + ".name");
-                return Card(m, herald: TextLine.Of(lair ? "herald.order_lair" : "herald.order_goods", faction, what), chronicle: TextLine.Of("chronicle.order_given", faction),
-                    mark: "mark_sack") with
-                {
-                    LetterTitle = TextLine.Of("letter.order.title", faction),
-                    LetterBody = lair
-                        ? TextLine.Of("letter.order.body_lair", ruler, faction, what, days, gold, glory)
-                        : TextLine.Of("letter.order.body_goods", ruler, faction, Number(N(0)), what, days, gold, glory),
-                    Signature = TextLine.Of("letter.order.sign", faction),
-                    Seal = SealKind.Diplomacy,
-                };
-            case MomentKind.OrderDone:
-                return Card(m, herald: TextLine.Of("herald.order_done", faction, Number(N(0))), chronicle: TextLine.Of("chronicle.order_done", faction), mark: "mark_crown");
-            case MomentKind.OrderFailed:
-                return Card(m, herald: TextLine.Of("herald.order_failed", faction), chronicle: TextLine.Of("chronicle.order_failed", faction), mark: "mark_cross");
-            case MomentKind.AllyHelpSent:
-                TextArg from = TextArg.Key(FromKey(m.Direction));
-                return Card(m, herald: TextLine.Of("herald.ally_sent", faction, amount, from, Hours(m.AtTick - m.Tick, ticksPerHour)),
-                    chronicle: TextLine.Of("chronicle.ally_sent", faction, amount), mark: "mark_sword");
-            case MomentKind.AllyArrived:
-                return Card(m, herald: TextLine.Of("herald.ally_arrived", faction, amount, TextArg.Key(FromKey(m.Direction))), mark: "mark_sword");
             default:
-                bool home = m.Reason == Core.Raids.AllyHelpRules.WentHome;
-                return Card(m, herald: TextLine.Of(home ? "herald.ally_home" : "herald.ally_turned_back", faction, Number(N(0))),
-                    chronicle: TextLine.Of(home ? "chronicle.ally_home" : "chronicle.ally_turned_back", faction, Number(N(1))));
+                return Card(m, chronicle: TextLine.Of("chronicle.captive_let_go", faction, amount));
         }
     }
 

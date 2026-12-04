@@ -17,7 +17,7 @@ namespace Game.Ui;
 /// and scouts, <see cref="FactionsText.Knowledge"/>) and a mark when its chief's Great Horde is on (<see cref="FactionsText.HordeOf"/>).
 /// A click on a card chooses the faction; under the cards the window says what it gives in its stance, shows its Horde with the
 /// readiness bar, offers what to do with a faction that is not hostile (trade and poach: <see cref="TradeRequested"/> opens the trade
-/// window; wave 1a, ONB-007), lists its deeds (subjugated camps to release, the captives held, the open order; wave 6) and the reasons
+/// window; wave 1a, ONB-007), lists its deeds (subjugated camps to release, the captives held; wave 6) and the reasons
 /// of the relation with their signs and its settlements (level, place, the garrison as counted). Every button sends the Core command of
 /// the same name and is shut with the Core refusal as its reason. The window only shows <see cref="FactionsView"/>.
 /// </summary>
@@ -51,15 +51,10 @@ public partial class FactionsPane : HubPane
     /// </summary>
     public event Action<bool>? TradeRequested;
 
-    /// <summary>
-    /// Raised by «Показать на карте» of a lair order (wave 6): the tile column and row to centre the camera on. The owner centres the camera.
-    /// </summary>
-    public event Action<int, int>? ShowOnMapRequested;
-
     /// <summary>True while the actions of a friendly faction (trade, poach) are shown.</summary>
     public bool ShowsFriendlyActions => _actions.Visible;
 
-    /// <summary>The buttons of the deeds now shown (wave 6; named <c>release_camp_&lt;id&gt;</c>, <c>captive_release_&lt;id&gt;</c>, <c>captive_ransom_&lt;id&gt;</c>, <c>order_deliver_&lt;race&gt;</c>, <c>order_show_&lt;race&gt;</c>).</summary>
+    /// <summary>The buttons of the deeds now shown (wave 6; named <c>release_camp_&lt;id&gt;</c>, <c>captive_release_&lt;id&gt;</c>, <c>captive_ransom_&lt;id&gt;</c>).</summary>
     public IReadOnlyList<Button> DeedButtons => _deedButtons;
 
     /// <summary>The text of the deeds block (the lines above the buttons), for the smoke test.</summary>
@@ -313,7 +308,7 @@ public partial class FactionsPane : HubPane
         _hordeBar.Set(horde.ReadinessPermille, 1000);
     }
 
-    // Wave 6: the deeds of the faction — its subjugated camps, the captives and the open order — each with its buttons. The rows are rebuilt
+    // Wave 6: the deeds of the faction — its subjugated camps and the captives — each with its buttons. The rows are rebuilt
     // only when what they show changes (a button under the mouse is not replaced every refresh).
     private void UpdateDeeds(CoreSimulation sim, FactionView? chosen)
     {
@@ -340,18 +335,6 @@ public partial class FactionsPane : HubPane
                     new DeedButton("captive_ransom_" + c.Id, FactionsText.RansomLabel(c, tr), FactionsText.RansomTip(c, tr, sim), c.RansomRefusal is not null,
                         () => Host?.Send(new CaptiveRansomCommand(c.Id))),
                 ]));
-            }
-
-            if (chosen.Order is { } order)
-            {
-                bool goods = order.Kind == "goods";
-                string? why = goods ? order.DeliverRefusal : null;
-                DeedButton button = goods
-                    ? new DeedButton("order_deliver_" + order.RaceId, Tr("ui.factions.order.deliver"), why is null ? Tr("ui.factions.order.deliver.tip") : FactionsText.DeliverRefusal(why, tr),
-                        why is not null, () => Host?.Send(new OrderDeliverCommand(order.RaceId)))
-                    : new DeedButton("order_show_" + order.RaceId, Tr("ui.factions.order.show"), Tr("ui.factions.order.show.tip"), order.LairX < 0,
-                        () => ShowOnMapRequested?.Invoke(order.LairX, order.LairY));
-                rows.Add(new DeedRow(FactionsText.OrderLine(order, tr), [button]));
             }
         }
 

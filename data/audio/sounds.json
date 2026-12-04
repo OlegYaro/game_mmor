@@ -1096,34 +1096,6 @@
       "positional": false,
       "loop": false,
       "duck": true
-    },
-    {
-      "id": "order_new",
-      "bus": "ui",
-      "files": [
-        "order_new.ogg"
-      ],
-      "volumeDb": -6,
-      "pitchJitter": 0.0,
-      "maxVoices": 1,
-      "cooldownMs": 2000,
-      "positional": false,
-      "loop": false,
-      "duck": true
-    },
-    {
-      "id": "ally_arrive",
-      "bus": "ui",
-      "files": [
-        "ally_arrive.ogg"
-      ],
-      "volumeDb": -5,
-      "pitchJitter": 0.0,
-      "maxVoices": 1,
-      "cooldownMs": 3000,
-      "positional": false,
-      "loop": false,
-      "duck": true
     }
   ],
   "events": [
@@ -1462,22 +1434,6 @@
     {
       "event": "faction.captive_freed",
       "sound": "captive_freed"
-    },
-    {
-      "event": "faction.order_new",
-      "sound": "order_new"
-    },
-    {
-      "event": "faction.ally_arrive",
-      "sound": "ally_arrive"
-    },
-    {
-      "event": "faction.order_done",
-      "sound": "coins"
-    },
-    {
-      "event": "faction.order_failed",
-      "sound": "ui_error"
     }
   ]
 }

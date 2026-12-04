@@ -22,7 +22,7 @@ public sealed class PacificationGameTests
 {
     private static readonly Lazy<Dictionary<string, string[]>> _strings = new(() => LocalizationTests.ReadCsv(out _));
 
-    private static readonly string[] _newSounds = ["camp_subjugated", "tribute_paid", "captive_freed", "order_new", "ally_arrive"];
+    private static readonly string[] _newSounds = ["camp_subjugated", "tribute_paid", "captive_freed"];
 
     private static string Ru(string key) => Translate(key, 1);
 
@@ -34,7 +34,7 @@ public sealed class PacificationGameTests
         return cells![column];
     }
 
-    // A subjugated camp the player has seen, a captive and an open goods order of the humans, in a small town.
+    // A subjugated camp the player has seen and a captive, in a small town with a human village.
     private static (Simulation Sim, int Camp, int Village) NewWorld()
     {
         (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 1);
@@ -46,25 +46,21 @@ public sealed class PacificationGameTests
         settlements[index] = settlements[index] with { State = SettlementState.Subjugated, SubjugatedSinceTick = sim.Tick };
         Assert.True(world.Fog.Update([new RevealSource(settlements[index].X, settlements[index].Y, 3), new RevealSource(settlements[^1].X, settlements[^1].Y, 3)]));
         world.Factions.CaptivesList.Add(new CaptiveRecord(world.Factions.NextCaptiveId++, FactionIds.Player, Orc, Core.Buildings.Building.PlayerSettlement, Id("orc_warrior"), sim.Tick));
-        world.Factions.OrdersList.Add(new NeighbourOrder(Human, 1, NeighbourOrderKind.Goods, village, Id("wood"), 400, -1, sim.Tick, sim.Tick + (4 * sim.Calendar.TicksPerDay)));
         return (sim, camp, village);
     }
 
     [Fact]
     [Trait("Req", "FR-UI-04")]
     [Trait("Req", "FR-FAC-05")]
-    public void TheFactionsWindowTellsTheSubjugatedCampTheCaptiveAndTheOrderWithoutRawKeys()
+    public void TheFactionsWindowTellsTheSubjugatedCampAndTheCaptiveWithoutRawKeys()
     {
         (Simulation sim, int camp, _) = NewWorld();
         IReadOnlyList<FactionView> view = FactionsView.Build(sim);
         FactionView orcs = view.Single(f => f.RaceId == "orc");
-        FactionView humans = view.Single(f => f.RaceId == "human");
         FactionSettlementView subjugated = Assert.Single(orcs.Settlements, s => s.Id == camp);
         FactionCaptiveView captive = Assert.Single(orcs.Captives);
-        FactionOrderView order = Assert.IsType<FactionOrderView>(humans.Order);
         Assert.Equal("subjugated", subjugated.State);
         Assert.True(subjugated.TributePerDay > 0);
-        Assert.Equal(OrderRules.NotEnough, order.DeliverRefusal);
 
         foreach (Func<string, string> tr in new Func<string, string>[] { Ru, En })
         {
@@ -72,8 +68,7 @@ public sealed class PacificationGameTests
             [
                 FactionsText.SettlementState(subjugated, tr), FactionsText.SubjugatedLine(subjugated, tr), FactionsText.ReleaseRefusal(SubjugationRules.WhyNotRelease(sim, camp), tr),
                 FactionsText.CaptiveLine(captive, tr), FactionsText.RansomLabel(captive, tr), FactionsText.RansomTip(captive, tr, sim), FactionsText.ReleaseTip(sim, tr),
-                FactionsText.OrderLine(order, tr), FactionsText.DeliverRefusal(order.DeliverRefusal, tr), FactionsText.Tiers(sim, tr),
-                FactionsText.SubjugateTip(sim, sim.World!.Factions.Settlements.First(s => s.Id == camp), tr),
+                FactionsText.Tiers(sim, tr), FactionsText.SubjugateTip(sim, sim.World!.Factions.Settlements.First(s => s.Id == camp), tr),
             ];
             Assert.All(lines.Where(l => l.Length > 0), l =>
             {
@@ -83,29 +78,18 @@ public sealed class PacificationGameTests
             Assert.Equal(string.Empty, lines[2]); // a subjugated camp may be released: no refusal
         }
 
-        // The numbers of the data reach the lines: the tribute, the ransom, the order's have/need and days.
+        // The numbers of the data reach the lines: the tribute and the ransom.
         Assert.Contains(subjugated.TributePerDay.ToString(System.Globalization.CultureInfo.InvariantCulture), FactionsText.SubjugatedLine(subjugated, En), StringComparison.Ordinal);
         Assert.Contains(captive.Ransom.ToString(System.Globalization.CultureInfo.InvariantCulture), FactionsText.RansomLabel(captive, En), StringComparison.Ordinal);
-        string orderLine = FactionsText.OrderLine(order, En);
-        Assert.Contains("0 of 400", orderLine, StringComparison.Ordinal);
-        Assert.Contains("4 days", orderLine, StringComparison.Ordinal);
-        Assert.Contains("Wood", orderLine, StringComparison.Ordinal);
     }
 
     [Fact]
     [Trait("Req", "FR-UI-04")]
-    public void ALairOrderNamesThePlaceAndEveryRefusalOfTheButtonsIsTranslated()
+    public void EveryRefusalOfTheButtonsIsTranslated()
     {
-        var lair = new FactionOrderView(2, "human", 5, "clear_lair", string.Empty, 0, 0, "old_mine", 40, 41, 3, 0, 80, 10, "order_done", 10, "order_failed", -3, OrderRules.NotGoods);
-        string line = FactionsText.OrderLine(lair, En);
-        Assert.Contains("40,41", line, StringComparison.Ordinal);
-        Assert.Contains("3 days", line, StringComparison.Ordinal);
-        Assert.DoesNotContain("lair.kind", line, StringComparison.Ordinal);
-
         foreach (string why in new[]
         {
             SubjugationRules.ReleaseOff, SubjugationRules.NotSubjugated, PlayerRaidRules.NoSettlement, CaptiveRules.NoCaptive, CaptiveRules.FactionPoor,
-            OrderRules.NoOrder, OrderRules.NotGoods, OrderRules.Expired, OrderRules.NotEnough,
         })
         {
             Assert.NotEmpty(Ru(FactionsText.RefusalPrefix + why));
@@ -139,7 +123,8 @@ public sealed class PacificationGameTests
         Assert.Equal(Ru(FactionsText.RefusalPrefix + CaptiveRules.FactionPoor), FactionsText.RansomTip(captive, Ru, sim));
     }
 
-    // Wave 6 (open issue of the plan): at exactly the friendly threshold the label said neutral while the friend's discount applied.
+    // Wave 6 (open issue of the plan): at exactly the friendly threshold the label said neutral while the friend's discount applied. The
+    // alliance band is only a word since step 2, wave 2.4a: it gives what a friend gives.
     [Theory]
     [Trait("Req", "FR-FAC-05")]
     [InlineData(-5)]
@@ -159,12 +144,12 @@ public sealed class PacificationGameTests
         string stance = FactionsView.Build(sim).Single(f => f.RaceId == "human").Stance;
 
         Assert.Equal(FriendPerks.IsFriend(sim, Human), stance is FactionsView.Friendly or FactionsView.Alliance);
-        Assert.Equal(FriendPerks.IsAlly(sim, Human), stance == FactionsView.Alliance);
+        Assert.Equal(relation >= sim.Content.Factions.AllianceMin, stance == FactionsView.Alliance);
         Assert.Equal(relation >= sim.Content.Factions.FriendlyMin ? sim.Content.Factions.FriendPerks.MarketDiscountPermille : 0, FriendPerks.MarketDiscountPermille(sim, Human));
     }
 
     [Fact]
-    public void TheTiersLineNamesTheThresholdsAndThePerksOfTheData()
+    public void TheTiersLineNamesTheThresholdAndThePerksOfTheData()
     {
         Simulation sim = RaidTestWorld.NewTown(villagers: 1).Sim;
         FactionBalanceDef f = sim.Content.Factions;
@@ -174,7 +159,6 @@ public sealed class PacificationGameTests
         Assert.Contains("+" + f.FriendlyMin, en, StringComparison.Ordinal);
         Assert.Contains(FactionsText.PercentOf(f.FriendPerks.MarketDiscountPermille) + " %", en, StringComparison.Ordinal);
         Assert.Contains(FactionsText.PercentOf(f.FriendPerks.PoachDiscountPermille) + " %", en, StringComparison.Ordinal);
-        Assert.Contains("+" + f.AllianceMin, en, StringComparison.Ordinal);
         Assert.Equal("друг", Ru("ui.factions.stance.friendly"));
         Assert.Equal("союз", Ru("ui.factions.stance.alliance"));
         Assert.Equal("10", FactionsText.PercentOf(100));
@@ -202,7 +186,7 @@ public sealed class PacificationGameTests
     [Fact]
     public void EveryFactionEventOfWaveSixBecomesAMomentWithWordsAndALevel()
     {
-        (Simulation sim, int camp, int village) = NewWorld();
+        (Simulation sim, int camp, _) = NewWorld();
         GameWorld world = sim.World!;
         var watcher = new MomentWatcher();
         watcher.Collect(sim, []);
@@ -216,25 +200,15 @@ public sealed class PacificationGameTests
             [FactionEventKind.CaptiveReleased] = MomentKind.CaptiveReleased,
             [FactionEventKind.CaptiveRansomed] = MomentKind.CaptiveRansomed,
             [FactionEventKind.CaptiveLetGo] = MomentKind.CaptiveLetGo,
-            [FactionEventKind.OrderGiven] = MomentKind.OrderGiven,
-            [FactionEventKind.OrderDone] = MomentKind.OrderDone,
-            [FactionEventKind.OrderFailed] = MomentKind.OrderFailed,
-            [FactionEventKind.AllyHelpSent] = MomentKind.AllyHelpSent,
-            [FactionEventKind.AllyArrived] = MomentKind.AllyArrived,
-            [FactionEventKind.AllyLeft] = MomentKind.AllyLeft,
         };
-        // The kinds of wave 6 are the run from SubjugationStarted to AllyLeft; the track of concept rework step 1 (RaidTrack) has its own test
-        // (War/TrackRaidTests: every step becomes a letter of the track).
-        Assert.Equal(Enum.GetValues<FactionEventKind>().Where(k => k is >= FactionEventKind.SubjugationStarted and <= FactionEventKind.AllyLeft).OrderBy(k => k),
+        // The kinds of wave 6 are the run from SubjugationStarted to CaptiveLetGo (the orders and the ally's help after it were cut in step 2,
+        // wave 2.4a); the track of concept rework step 1 (RaidTrack) has its own test (War/TrackRaidTests: every step becomes a letter of the track).
+        Assert.Equal(Enum.GetValues<FactionEventKind>().Where(k => k is >= FactionEventKind.SubjugationStarted and <= FactionEventKind.CaptiveLetGo).OrderBy(k => k),
             expected.Keys.OrderBy(k => k));
 
         foreach ((FactionEventKind kind, _) in expected)
         {
-            byte faction = kind is FactionEventKind.OrderGiven or FactionEventKind.OrderDone or FactionEventKind.OrderFailed or FactionEventKind.AllyHelpSent
-                or FactionEventKind.AllyArrived or FactionEventKind.AllyLeft ? Human : Orc;
-            int settlement = faction == Human ? village : camp;
-            world.AddFactionEvent(sim.Tick, kind, faction, settlement, kind == FactionEventKind.OrderGiven ? "goods" : kind == FactionEventKind.AllyLeft ? AllyHelpRules.WentHome : string.Empty,
-                kind == FactionEventKind.OrderGiven ? 400 : 3, 1, CompassDirection.North, sim.Tick + 3000);
+            world.AddFactionEvent(sim.Tick, kind, Orc, camp, string.Empty, 3, 1, CompassDirection.North, sim.Tick + 3000);
         }
 
         var moments = new List<Moment>();
@@ -250,14 +224,9 @@ public sealed class PacificationGameTests
             Assert.Equal(cinema.LevelOf(moment) >= CinemaFile.LetterLevel, card.HasLetter);
         }
 
-        // The subjugated camp and a neighbour's order are the two letters; a day's tribute is a herald line, not a letter.
+        // The subjugated camp is the letter; a day's tribute is a herald line, not a letter.
         Assert.Equal(CinemaFile.LetterLevel, cinema.LevelOf(MomentKind.CampSubjugated));
-        Assert.Equal(CinemaFile.LetterLevel, cinema.LevelOf(MomentKind.OrderGiven));
         Assert.Equal(CinemaFile.HeraldLevel, cinema.LevelOf(MomentKind.TributePaid));
-        Moment order = Assert.Single(moments, m => m.Kind == MomentKind.OrderGiven);
-        Assert.Equal("wood", order.Name); // the order the world holds, not the event's bare numbers
-        Assert.Equal(400, order.Numbers[0]);
-        Assert.Equal((world.Factions.Settlements.Single(s => s.Id == village).X, world.Factions.Settlements.Single(s => s.Id == village).Y), (order.X, order.Y));
     }
 
     [Fact]
@@ -274,10 +243,6 @@ public sealed class PacificationGameTests
             [FactionEventKind.CaptiveReleased] = AudioEventKeys.CaptiveFreed,
             [FactionEventKind.CaptiveRansomed] = AudioEventKeys.CaptiveFreed,
             [FactionEventKind.CampReleased] = AudioEventKeys.CaptiveFreed,
-            [FactionEventKind.OrderGiven] = AudioEventKeys.OrderNew,
-            [FactionEventKind.OrderDone] = AudioEventKeys.OrderDone,
-            [FactionEventKind.OrderFailed] = AudioEventKeys.OrderFailed,
-            [FactionEventKind.AllyArrived] = AudioEventKeys.AllyArrive,
         };
         AudioConfig config = AudioConfig.Parse(file => File.ReadAllText(Path.Combine(TestPaths.Root, "data", "audio", file)));
         foreach ((FactionEventKind kind, string key) in expected)

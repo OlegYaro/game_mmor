@@ -338,9 +338,9 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
     }
 
     // Wave 6 (ADR 0030): the living world. Invariants over every run: a subjugated camp sends no raid and the gold never goes below zero
-    // (both also come as bugs of the run), a camp that stood subjugated pays tribute, an order that was given is given at most once at a time.
-    // The bots of the wave (all strict since the first run reached them): subjugate_auto wins «Замирить край», captives_release gains goodwill
-    // with the orcs over the bot that keeps its captives, orders_helper gains goodwill with the humans over design and completes orders.
+    // (both also come as bugs of the run), a camp that stood subjugated pays tribute. The bots of the wave (all strict since the first run
+    // reached them): subjugate_auto wins «Замирить край», captives_release gains goodwill with the orcs over the bot that keeps its captives.
+    // The orders' invariant and the bot orders_helper went with the neighbours' orders (step 2, wave 2.4a, CUT-14).
     private static void CheckLivingWorld(IReadOnlyList<AuditRun> runs, List<string> failures, List<string> goals)
     {
         foreach (AuditRun run in runs)
@@ -364,11 +364,6 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
                 && run.Rows.Sum(r => r.Long("tribute_gold")) == 0)
             {
                 failures.Add($"{run.Key}: a camp subjugated on day {day:0.#} paid no tribute");
-            }
-
-            if (run.Last.Long("orders_done") + run.Last.Long("orders_failed") > run.Last.Long("orders_given"))
-            {
-                failures.Add($"{run.Key}: more orders closed ({run.Last.Get("orders_done")} done, {run.Last.Get("orders_failed")} failed) than given ({run.Last.Get("orders_given")})");
             }
         }
 
@@ -396,20 +391,6 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
             failures.Add($"captives_release: relation with the orcs {release:0.#} against {keep:0.#} when the captives are kept");
         }
 
-        double helper = Mean("orders_helper", "relation_human", out int helperSeeds);
-        double design = Mean("design", "relation_human", out int designSeeds);
-        if (helperSeeds > 0 && designSeeds > 0 && helper < design + DesignAuditThresholds.OrdersHelperMinRelationGain)
-        {
-            failures.Add($"orders_helper: relation with the humans {helper:0.#} against design's {design:0.#}");
-        }
-
-        foreach (AuditRun run in runs.Where(r => r.Strategy == "orders_helper" && r.Difficulty == Difficulty.Normal && r.Rows.Count >= 40))
-        {
-            if (run.Last.Long("orders_done") < DesignAuditThresholds.OrdersHelperMinDone)
-            {
-                failures.Add($"{run.Key}: {run.Last.Get("orders_done")} of {run.Last.Get("orders_given")} orders done");
-            }
-        }
     }
 
     // Wave 5b (ADR 0027, plan §2.K): doing nothing loses the party to the ruin; design wins it on enough seeds; no design variant in the

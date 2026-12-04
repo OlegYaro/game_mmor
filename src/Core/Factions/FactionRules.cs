@@ -13,8 +13,7 @@ namespace Core.Factions;
 /// hourly part (<see cref="Raids.RaidDecision"/>) and the parties' events in every tick (<see cref="Raids.RaidParty"/>);
 /// C6 materializes the settlements; wave 6 has the subjugated camps pay their tribute in the first tick of every day
 /// (<see cref="Raids.SubjugationRules"/>) and keeps them from growing, and lets the captives go home after their days in the hourly part
-/// (<see cref="Raids.CaptiveRules"/>), and has the good neighbours give their orders in the hourly part (<see cref="OrderRules"/>) and an ally's
-/// guards come against a raid every tick while they are out (<see cref="Raids.AllyHelpRules"/>); M5 slice C2 runs the caravans (<see cref="Trade.CaravanRules"/>, events stream). The raid
+/// (<see cref="Raids.CaptiveRules"/>); M5 slice C2 runs the caravans (<see cref="Trade.CaravanRules"/>, events stream). The raid
 /// part rolls from the <c>factions</c> stream; the rest rolls nothing.
 /// </summary>
 public static class FactionRules
@@ -48,19 +47,12 @@ public static class FactionRules
             {
                 Raids.SubjugationRules.PayTribute(sim, world); // wave 6: the subjugated camps pay the day's tribute
             }
-
-            OrderRules.RunHour(sim, world); // wave 6: the neighbours' orders run out and new ones are given
         }
 
         HordeRules.Tick(sim, world); // wave 4b (Г7): the Great Horde, before the parties move (its party is warned in the tick it marches)
         if (world.Factions.PartiesList.Count > 0)
         {
             Raids.RaidParty.UpdateStrategic(sim, world);
-        }
-
-        if (Raids.AllyHelpRules.AnyOut(world))
-        {
-            Raids.AllyHelpRules.Update(sim, world); // wave 6: an ally's guards come, defend and go home
         }
 
         SettlementMaterializer.Update(sim, world); // slice C6: camps come onto the map and leave it

@@ -13,9 +13,8 @@ namespace Game.Gameplay;
 /// <summary>
 /// Wave 6 screenshots (<c>UI_SHOTS_SCENE=pacify</c>): the living world. The target card with the third aim «Подчинить» (its words
 /// and its tooltip), the camp that pays tribute under the banner of tribute, the letter «Лагерь покорён», the factions window with the
-/// subjugated camp and its «Отпустить лагерь», with the captives of a beaten raid and their two buttons, and with a neighbour's order
-/// and its «Отдать» (or «Показать на карте»), and the order's letter. The world is made by <see cref="PacifyScenario"/> through Core's
-/// rules. Not a test: the pictures are looked at by a person.
+/// subjugated camp and its «Отпустить лагерь», and with the captives of a beaten raid and their two buttons. The world is made by
+/// <see cref="PacifyScenario"/> through Core's rules. Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
 {
@@ -107,7 +106,7 @@ public partial class UiShots
                 GD.PushError("UI_SHOTS pacify: " + noCaptive);
             }
 
-            // The factions window: the orcs (camp, tribute, captives), then the humans (the neighbour's order).
+            // The factions window: the orcs (camp, tribute, captives).
             await Settle(director);
             await Seconds(2);
             await Settle(director);
@@ -115,29 +114,9 @@ public partial class UiShots
             FactionsPane factions = _root.Factions!;
             factions.Open();
             FactionIds.TryOfRace(sim.Content, "orc", out byte orc);
-            FactionIds.TryOfRace(sim.Content, "human", out byte human);
             factions.Select(orc);
             await Frames(8);
             await Shot("w6_06_factions_orcs");
-
-            // A day or more later: a neighbour gives an order (its letter), the window shows it.
-            if (PacifyScenario.WaitForOrder(sim) is { } noOrder)
-            {
-                GD.PushError("UI_SHOTS pacify: " + noOrder);
-            }
-
-            for (int i = 0; i < 300 && !director.Letter.Visible; i++)
-            {
-                await Frames(1);
-            }
-
-            await Seconds(12);
-            await Shot("w6_07_letter_order");
-            await Settle(director);
-            factions.Open();
-            factions.Select(human);
-            await Frames(8);
-            await Shot("w6_08_factions_humans_order");
             GD.Print("UI_SHOTS pacify: events " + string.Join(" ", world.FactionEvents.Select(e => e.Kind.ToString())));
         }
         catch (Exception e)

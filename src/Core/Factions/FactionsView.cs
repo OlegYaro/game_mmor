@@ -34,33 +34,6 @@ public readonly record struct FactionSettlementView(int Id, bool Explored, strin
 /// <param name="RansomRefusal">Why the ransom is refused now (<see cref="Raids.CaptiveRules.WhyNotRansom"/>), or null.</param>
 public readonly record struct FactionCaptiveView(int Id, string RaceId, string Unit, int DaysHeld, int DaysLeft, int Ransom, string? RansomRefusal);
 
-/// <summary>
-/// The open order of a neighbour (wave 6, <see cref="OrderRules"/>), as the factions window shows it with its «Отдать» / «Показать» button
-/// and the letter announces it.
-/// </summary>
-/// <param name="Number">The order's number (the faction's orders so far).</param>
-/// <param name="RaceId">Race id of the faction (the argument of <c>order_deliver</c>).</param>
-/// <param name="Settlement">The settlement that gave it.</param>
-/// <param name="Kind"><c>goods</c> or <c>clear_lair</c> (<see cref="OrderNames.Kinds"/>).</param>
-/// <param name="Item">Item id of a goods order; empty for a lair.</param>
-/// <param name="Amount">How many of <paramref name="Item"/>; 0 for a lair.</param>
-/// <param name="Have">How many of <paramref name="Item"/> the main storages hold now; 0 for a lair.</param>
-/// <param name="LairKind">Kind id of the lair (<c>old_mine</c> …) of a lair order; empty for goods.</param>
-/// <param name="LairX">Column of the lair; -1 for goods.</param>
-/// <param name="LairY">Row of the lair; -1 for goods.</param>
-/// <param name="DaysLeft">Whole days until it runs out, rounded up (at least 0).</param>
-/// <param name="DueTick">Tick it runs out.</param>
-/// <param name="Gold">The gold it pays when done.</param>
-/// <param name="Glory">The fame it brings the chief when done.</param>
-/// <param name="DoneReason">Relation reason of the done order (its text key).</param>
-/// <param name="DoneShift">That reason's shift.</param>
-/// <param name="FailedReason">Relation reason of the order that runs out.</param>
-/// <param name="FailedShift">That reason's shift.</param>
-/// <param name="DeliverRefusal">Why <c>order_deliver</c> is refused now (<see cref="OrderRules.WhyNotDeliver"/>), or null.</param>
-public sealed record FactionOrderView(int Number, string RaceId, int Settlement, string Kind, string Item, int Amount, int Have, string LairKind,
-    int LairX, int LairY, int DaysLeft, long DueTick, int Gold, int Glory, string DoneReason, int DoneShift, string FailedReason, int FailedShift,
-    string? DeliverRefusal);
-
 /// <summary>One AI faction in the factions window.</summary>
 /// <param name="Faction">Faction id.</param>
 /// <param name="RaceId">Race id (the name key of the window is built from it).</param>
@@ -71,7 +44,6 @@ public sealed record FactionOrderView(int Number, string RaceId, int Settlement,
 /// <param name="Reasons">The largest reasons by size, then the grouped rest as the last line.</param>
 /// <param name="Settlements">All settlements of the faction in number order.</param>
 /// <param name="Captives">The faction's captives the player holds, in number order (wave 6).</param>
-/// <param name="Order">The faction's open order (wave 6), or null.</param>
 public sealed record FactionView(
     byte Faction,
     string RaceId,
@@ -81,13 +53,12 @@ public sealed record FactionView(
     string Stance,
     IReadOnlyList<FactionReasonView> Reasons,
     IReadOnlyList<FactionSettlementView> Settlements,
-    IReadOnlyList<FactionCaptiveView> Captives,
-    FactionOrderView? Order = null);
+    IReadOnlyList<FactionCaptiveView> Captives);
 
 /// <summary>
 /// Read-only snapshot of the factions for the factions window (FR-FAC-05, FR-UI-04): the same figures as the console
 /// commands <c>factions</c> and <c>settlements</c> (<see cref="RelationRules"/>, <see cref="StrategicSettlements"/>), but
-/// with the reasons cut to <see cref="MaxReasons"/> and the settlements hidden behind the fog; wave 6 adds the captives the player holds and the open orders.
+/// with the reasons cut to <see cref="MaxReasons"/> and the settlements hidden behind the fog; wave 6 adds the captives the player holds.
 /// Changes no state.
 /// </summary>
 public static class FactionsView
@@ -155,8 +126,7 @@ public static class FactionsView
                 StanceOf(sim, faction, relation),
                 Reasons(sim, faction),
                 Settlements(world, content, faction),
-                Captives(sim, world, race, faction),
-                Order(sim, world, race, faction)));
+                Captives(sim, world, race, faction)));
         }
 
         return result;
@@ -183,30 +153,6 @@ public static class FactionsView
 
         return lines;
     }
-
-    private static FactionOrderView? Order(Simulation sim, GameWorld world, RaceDef race, int faction)
-    {
-        if (!OrderRules.TryGetOpen(sim, faction, out NeighbourOrder order))
-        {
-            return null;
-        }
-
-        ContentCatalog content = sim.Content;
-        bool goods = order.Kind == NeighbourOrderKind.Goods;
-        bool lair = order.Kind == NeighbourOrderKind.ClearLair && Loot.LairSites.IsLair(sim, order.Point);
-        WorldGen.PointOfInterest poi = lair ? world.Pois.Get(order.Point) : default;
-        long ticksPerDay = sim.Calendar.TicksPerDay;
-        long left = Math.Max(0, order.DueTick - sim.Tick);
-        OrdersBalanceDef rules = content.Orders;
-        return new FactionOrderView(order.Number, race.Id, order.Settlement, OrderNames.Kinds[(int)order.Kind], goods ? content.Get(order.Item).Id : string.Empty,
-            order.Amount, goods ? OrderRules.Have(sim, order.Item) : 0, lair ? Loot.LairSites.KindOf(sim, order.Point).Id : string.Empty, lair ? poi.X : -1,
-            lair ? poi.Y : -1, (int)((left + ticksPerDay - 1) / ticksPerDay), order.DueTick, OrderRules.RewardGold(content, order), rules.Rewards.Glory,
-            rules.DoneReason, ShiftOf(content, rules.DoneReason), rules.FailedReason, ShiftOf(content, rules.FailedReason),
-            goods ? OrderRules.WhyNotDeliver(sim, faction) : OrderRules.NotGoods);
-    }
-
-    private static int ShiftOf(ContentCatalog content, string reasonId) =>
-        content.TryGetId(reasonId, out DefId reason) ? content.Get<RelationModifierDef>(reason).Delta : 0;
 
     private static List<FactionCaptiveView> Captives(Simulation sim, GameWorld world, RaceDef race, int faction)
     {

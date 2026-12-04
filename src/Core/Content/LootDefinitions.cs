@@ -14,7 +14,7 @@ namespace Core.Content;
 /// <param name="OpenRange">Chebyshev distance in tiles from the hero's tile to the point within which it opens the point.</param>
 /// <param name="Tables">One table per openable point of interest kind.</param>
 /// <param name="Lairs">The places of power (wave 4); null: a lair is an empty point, as before the wave.</param>
-/// <param name="EngineBlueprints">Wave 4a (Б14): the blueprints of siege engines (ruins, camp trophies, a purchase from an ally); null: none.</param>
+/// <param name="EngineBlueprints">Wave 4a (Б14): the blueprints of siege engines (ruins, camp trophies); null: none.</param>
 public sealed record LootBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(0, 16)] [property: Description("Chebyshev distance in tiles from the hero to a chest or ruins within which the hero opens it (provisional).")]
@@ -23,7 +23,7 @@ public sealed record LootBalanceDef(
     IReadOnlyList<LootTableDef> Tables,
     [property: Description("Wave 4 (Q9, MOT-016): the guarded places of power on the lairs; absent: a lair stays an empty point.")]
     LairBalanceDef? Lairs = null,
-    [property: Description("Wave 4a (Б14, 05_progression §9 п. 6): the blueprints of siege engines: where the hero finds them and what they cost to buy; omitted: none.")]
+    [property: Description("Wave 4a (Б14, 05_progression §9 п. 6): the blueprints of siege engines: where the hero finds them; omitted: none.")]
     IReadOnlyList<EngineBlueprintDef>? EngineBlueprints = null) : IContentDef
 {
     /// <summary>The engine blueprints of the data, never null.</summary>
@@ -135,20 +135,16 @@ public sealed record LootTableDef(
 
 /// <summary>
 /// The blueprint of a siege engine (wave 4a, Б14; 05_progression §9 п. 6, 06_plan §5.2 «03 Q6»): it opens the engine
-/// (<see cref="EngineDef.RequiresBlueprint"/>) once learnt. Three ways to get it: from the ruins (the hero finds it, one chance on
-/// the ruins table), as a trophy of a camp that knows the engine (taken, not burnt), and bought once for gold from an ally.
+/// (<see cref="EngineDef.RequiresBlueprint"/>) once learnt. Two ways to get it: from the ruins (the hero finds it, one chance on
+/// the ruins table) and as a trophy of a camp that knows the engine (taken, not burnt).
 /// </summary>
 /// <param name="Unit">The engine's unit the blueprint opens.</param>
 /// <param name="RuinsChancePermille">Chance in thousandths that ruins also hold it while it is not known yet (0: not from ruins).</param>
 /// <param name="TrophyFromCamps">True: a camp that knows the engine's technology leaves the blueprint when the player takes it.</param>
-/// <param name="BuyGold">Gold an ally's town sells it for, once (0: not for sale).</param>
-/// <param name="BuyMinRelation">Least relation to the seller, -100..100, on the scale of the relations.</param>
 public sealed record EngineBlueprintDef(
     [property: RegularExpression(ContentId.Pattern)] string Unit,
     [property: Range(0, 1000)] int RuinsChancePermille,
-    bool TrophyFromCamps,
-    [property: Range(0, 100000)] int BuyGold,
-    [property: Range(-100, 100)] int BuyMinRelation) : IContentSection;
+    bool TrophyFromCamps) : IContentSection;
 
 /// <summary>One item entry of a loot table.</summary>
 /// <param name="Item">Item definition id, or (wave 5a) a gear id: the piece goes to the hero (count 1).</param>

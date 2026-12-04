@@ -24,7 +24,7 @@ internal static class AuditReport
         "fortress", "level2", "level3", "level4", "level5", "level6", // wave 5a: the third era and the chief's levels
         "milestone1", "milestone2", "milestone3", "milestone4", "victory", "defeat", "setback", "edict", // wave 5b: the party
         "campaign_set_out", "campaign_camped", "campaign_storm", "campaign_took_camp", // wave 5b-2: the campaign
-        "camp_subjugated", "tribute", "captives_taken", "order_given", "order_done", "ally_help", "relation_human_50", "relation_good_50", "pacify_realm", // wave 6: the living world
+        "camp_subjugated", "tribute", "captives_taken", "relation_human_50", "relation_good_50", "pacify_realm", // wave 6: the living world
     ];
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
@@ -133,11 +133,8 @@ internal static class AuditReport
             ("relation_orc", last.Get("relation_orc")),
             ("relation_human", last.Get("relation_human")),
 
-            // Wave 6: the living world — orders, captives, subjugated camps, tribute, ransoms, the allies' guards.
+            // Wave 6: the living world — captives, subjugated camps, tribute, ransoms.
             ("relation_good_best", last.Get("relation_good_best")),
-            ("orders_given", last.Get("orders_given")),
-            ("orders_done", last.Get("orders_done")),
-            ("orders_failed", last.Get("orders_failed")),
             ("captives_taken", last.Get("captives_taken")),
             ("captives_released", last.Get("captives_released")),
             ("captives_ransomed", last.Get("captives_ransomed")),
@@ -146,8 +143,6 @@ internal static class AuditReport
             ("camps_released", last.Get("camps_released")),
             ("tribute_gold", Sum("tribute_gold").ToString(CultureInfo.InvariantCulture)),
             ("ransom_gold", Sum("ransom_gold").ToString(CultureInfo.InvariantCulture)),
-            ("order_gold", Sum("order_gold").ToString(CultureInfo.InvariantCulture)),
-            ("ally_helps", last.Get("ally_helps")),
             ("subjugated_raids", last.Get("subjugated_raids")),
 
             // Wave 4: what the map gave by day 20 and by the end, the places of power, the specialists at work.
@@ -265,8 +260,7 @@ internal static class AuditReport
             "raids_hunger", "raid_civilians_killed", "militia_calls", "militia_called", "stacks_lost", "taxed_gold", "found_gold", "sold_gold", "bought_gold", "made_ingot", "made_sword", "relation_orc", "relation_human", "actions", "decisions", "refusals", "bugs", "seconds",
             "found_20", "found_value", "worth_20", "pois_opened", "pois_empty", "lairs_taken", "lair_income", "lair_attacks", "lair_plundered", "lair_defended",
             "specialists", "healer_busy", "healer_treated",
-            "orders_given", "orders_done", "orders_failed", "captives_taken", "captives_released", "captives_ransomed", "camps_subjugated", "tribute_gold",
-            "ransom_gold", "order_gold", "ally_helps",
+            "captives_taken", "captives_released", "captives_ransomed", "camps_subjugated", "tribute_gold", "ransom_gold",
         ];
         var agg = new StringBuilder("strategy,difficulty,runs,eras," + string.Join(',', numeric) + "," + string.Join(',', KeyMilestones.Select(k => "d_" + k)) + "\n");
         foreach (var g in groups)
@@ -370,19 +364,19 @@ internal static class AuditReport
                 $"| {g.Key.Item1} | {g.Key.Item2} | {C("campaigns"):0.#} | {C("campaigns_home"):0.#} | {MilestoneCell(g, "campaign_took_camp")} | {C("campaign_storms"):0.#} | {C("campaign_fallbacks"):0.#} | {C("campaign_lost"):0.#} | {C("campaign_slain"):0.#} | {C("campaign_hours"):0} | {last} |\n"));
         }
 
-        // Wave 6: the living world (orders, captives, subjugated camps, tribute) — strategies that met any of it.
-        md.Append("\n## Живой мир (волна 6)\n\n| стратегия | слож. | отношение: люди / орки | заказов дано / выполнено / провалено | пленных взято / отпущено / выкуплено | лагерей подчинено | дань ₲ | выкуп ₲ | награды заказов ₲ | союзных отрядов | «Замирить край»: день (k/n) | отношение ≥ 50: день (k/n) |\n");
-        md.Append("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        // Wave 6: the living world (captives, subjugated camps, tribute) — strategies that met any of it.
+        md.Append("\n## Живой мир (волна 6)\n\n| стратегия | слож. | отношение: люди / орки | пленных взято / отпущено / выкуплено | лагерей подчинено | дань ₲ | выкуп ₲ | «Замирить край»: день (k/n) | отношение ≥ 50: день (k/n) |\n");
+        md.Append("|---|---|---|---|---|---|---|---|---|\n");
         foreach (var g in groups)
         {
             double W(string c) => g.Average(m => double.Parse(m.Summary.GetValueOrDefault(c, "0") is { Length: > 0 } v ? v : "0", CultureInfo.InvariantCulture));
-            if (W("orders_given") + W("captives_taken") + W("camps_subjugated") + W("ally_helps") <= 0)
+            if (W("captives_taken") + W("camps_subjugated") <= 0)
             {
                 continue;
             }
 
             md.Append(string.Create(CultureInfo.InvariantCulture,
-                $"| {g.Key.Item1} | {g.Key.Item2} | {W("relation_human"):0.#} / {W("relation_orc"):0.#} | {W("orders_given"):0.#} / {W("orders_done"):0.#} / {W("orders_failed"):0.#} | {W("captives_taken"):0.#} / {W("captives_released"):0.#} / {W("captives_ransomed"):0.#} | {W("camps_subjugated"):0.#} | {W("tribute_gold"):0} | {W("ransom_gold"):0} | {W("order_gold"):0} | {W("ally_helps"):0.#} | {MilestoneCell(g, "pacify_realm")} | {MilestoneCell(g, "relation_human_50")} |\n"));
+                $"| {g.Key.Item1} | {g.Key.Item2} | {W("relation_human"):0.#} / {W("relation_orc"):0.#} | {W("captives_taken"):0.#} / {W("captives_released"):0.#} / {W("captives_ransomed"):0.#} | {W("camps_subjugated"):0.#} | {W("tribute_gold"):0} | {W("ransom_gold"):0} | {MilestoneCell(g, "pacify_realm")} | {MilestoneCell(g, "relation_human_50")} |\n"));
         }
 
         // Wave 4: the map, the places of power and the specialists.

@@ -43,9 +43,6 @@ public enum LedgerFlow : byte
 
     /// <summary>In: the ransom a faction paid for a captive into the treasury (wave 6).</summary>
     Ransom = 12,
-
-    /// <summary>In: the gold a neighbour paid for a done order into the treasury (wave 6).</summary>
-    Order = 13,
 }
 
 /// <summary>
@@ -59,7 +56,7 @@ public enum LedgerFlow : byte
 /// </summary>
 public sealed class EconomyLedger
 {
-    private const int FlowCount = 14;
+    private const int FlowCount = 13;
 
     private readonly long[] _amounts;
     private readonly int _items;
@@ -75,11 +72,11 @@ public sealed class EconomyLedger
     /// <summary>How many <paramref name="item"/> moved by <paramref name="flow"/> so far.</summary>
     public long Get(LedgerFlow flow, DefId item) => (uint)item.Value < (uint)_items ? _amounts[((int)flow * _items) + item.Value] : 0;
 
-    /// <summary>Everything that brought <paramref name="item"/> in: gathered, harvested, taxed, given, refunded, produced, found, tribute, ransom, orders.</summary>
+    /// <summary>Everything that brought <paramref name="item"/> in: gathered, harvested, taxed, given, refunded, produced, found, tribute, ransom.</summary>
     public long Inflow(DefId item) =>
         Get(LedgerFlow.Gathered, item) + Get(LedgerFlow.Harvested, item) + Get(LedgerFlow.Taxed, item) + Get(LedgerFlow.Given, item)
         + Get(LedgerFlow.Refunded, item) + Get(LedgerFlow.Produced, item) + Get(LedgerFlow.Found, item) + Get(LedgerFlow.Tribute, item)
-        + Get(LedgerFlow.Ransom, item) + Get(LedgerFlow.Order, item);
+        + Get(LedgerFlow.Ransom, item);
 
     /// <summary>Everything that took <paramref name="item"/> out: eaten, spent, lost, consumed.</summary>
     public long Outflow(DefId item) =>

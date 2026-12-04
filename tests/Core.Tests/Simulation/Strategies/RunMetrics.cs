@@ -91,8 +91,8 @@ internal sealed class RunMetrics
         ("spent_wood", LedgerFlow.Spent, "wood"), ("spent_stone", LedgerFlow.Spent, "stone"), ("lost_items", LedgerFlow.Lost, ""),
         ("eaten", LedgerFlow.Eaten, ""),
 
-        // Wave 6: the gold of the living world — tribute of the subjugated camps, ransoms of the captives, rewards of the neighbours' orders.
-        ("tribute_gold", LedgerFlow.Tribute, "gold"), ("ransom_gold", LedgerFlow.Ransom, "gold"), ("order_gold", LedgerFlow.Order, "gold"),
+        // Wave 6: the gold of the living world — tribute of the subjugated camps, ransoms of the captives.
+        ("tribute_gold", LedgerFlow.Tribute, "gold"), ("ransom_gold", LedgerFlow.Ransom, "gold"),
     ];
 
     // Producing building types and what they make (payback): output item, input items of its recipe.
@@ -220,10 +220,7 @@ internal sealed class RunMetrics
     private string _campaignLast = string.Empty;
     private long _lastChiefEvent;
 
-    // Wave 6: the living world (ADR 0030) — the neighbours' orders, the captives, the subjugated camps, the allies' guards (cumulative).
-    private int _ordersGiven;
-    private int _ordersDone;
-    private int _ordersFailed;
+    // Wave 6: the living world (ADR 0030) — the captives, the subjugated camps (cumulative).
     private int _captivesTaken;
     private int _captivesReleased;
     private int _captivesRansomed;
@@ -231,8 +228,6 @@ internal sealed class RunMetrics
     private int _campsSubjugated;
     private int _campsReleased;
     private int _tributeDays;
-    private int _allyHelps;
-    private int _allyArrivals;
     private int _subjugatedRaids;
 
     // Wave 4b (Г10, 05_progression §6.3 п. 5): the goals panel of the run (the same board the game shows), the ticks its goals were done,
@@ -736,24 +731,6 @@ internal sealed class RunMetrics
                 case FactionEventKind.CaptiveLetGo:
                     _captivesLetGo++;
                     break;
-                case FactionEventKind.OrderGiven:
-                    _ordersGiven++;
-                    Reach("order_given");
-                    break;
-                case FactionEventKind.OrderDone:
-                    _ordersDone++;
-                    Reach("order_done");
-                    break;
-                case FactionEventKind.OrderFailed:
-                    _ordersFailed++;
-                    break;
-                case FactionEventKind.AllyHelpSent:
-                    _allyHelps++;
-                    Reach("ally_help");
-                    break;
-                case FactionEventKind.AllyArrived:
-                    _allyArrivals++;
-                    break;
                 case FactionEventKind.RaidTrack:
                     // Concept rework step 1 (Р5): the steps of «Пойти по следу»; the game hours from the setting out (or, for the hunters'
                     // word, from the raid's end) to the camp found go to the notes.
@@ -990,9 +967,6 @@ internal sealed class RunMetrics
         }
 
         // Wave 6: the living world.
-        Add("orders_given", _ordersGiven);
-        Add("orders_done", _ordersDone);
-        Add("orders_failed", _ordersFailed);
         Add("captives_taken", _captivesTaken);
         Add("captives_released", _captivesReleased);
         Add("captives_ransomed", _captivesRansomed);
@@ -1001,8 +975,6 @@ internal sealed class RunMetrics
         Add("camps_subjugated", _campsSubjugated);
         Add("camps_released", _campsReleased);
         Add("tribute_days", _tributeDays);
-        Add("ally_helps", _allyHelps);
-        Add("ally_arrivals", _allyArrivals);
         Add("subjugated_raids", _subjugatedRaids);
         Add("next_raid_points", NextRaidPoints(sim));
         Add("goods_wealth", Core.Raids.RaidDecision.GoodsWealth(sim));

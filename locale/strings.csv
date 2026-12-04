@@ -1143,7 +1143,7 @@ goal.take_warcamp.title,Возьмите боевой лагерь,Take a war ca
 goal.take_warcamp.why,"Замысел для войска из шести бойцов и больше: разграбьте, сожгите или подчините лагерь второго уровня. Возьмите машины из мастерской.","A plan for an army of six fighters or more: plunder, burn or subdue a camp of the second level. Take engines from the workshop."
 goal.take_warcamp.opens,Откроет: его добычу и чертежи его машин,Opens: its loot and the blueprints of its engines
 goal.find_catapult_blueprint.title,Найдите чертёж катапульты,Find the catapult blueprint
-goal.find_catapult_blueprint.why,"Чертёж лежит в руинах, у взятого лагеря или у союзника-людей. Руины ищите в тумане: их открывает герой в походе.","The blueprint lies in ruins, in a taken camp or with an allied human town. Look for the ruins in the fog: the hero finds them on his travels."
+goal.find_catapult_blueprint.why,"Чертёж лежит в руинах или у взятого лагеря. Руины ищите в тумане: их открывает герой в походе.","The blueprint lies in ruins or in a taken camp. Look for the ruins in the fog: the hero finds them on his travels."
 goal.find_catapult_blueprint.opens,Откроет: катапульту против камня твердыни,Opens: the catapult against the stone of a stronghold
 goal.beat_horde.title,Отбейте Великую орду,Beat off the Great Horde
 goal.beat_horde.why,"Вождь орков с твердыней соберёт свои лагеря и пришлёт письмо за несколько дней. Держите стены, лучников и ополчение.","An orc chief with a stronghold gathers his camps and sends a letter days ahead. Hold the walls, the archers and the militia."
@@ -1831,7 +1831,6 @@ ui.campaign.title,Поход,Campaign
 ui.campaign.aim_plunder,Цель: грабить,Aim: plunder
 ui.campaign.aim_destroy,Цель: сжечь,Aim: burn
 ui.factions.tier.friend,Друг (от {0}): скидка {1} % на товары их рынка и {2} % на переманивание мастеров.,Friend (from {0}): {1} % off the goods of their market and {2} % off poaching specialists.
-ui.factions.tier.ally,"Союз (от {0}): когда объявлен набег, город присылает стражу ({1} бойцов).",Ally (from {0}): when a raid is announced the town sends its guards ({1} fighters).
 ui.factions.state.subjugated,"покорён, дань {0} золота в день","subjugated, pays {0} gold a day"
 ui.factions.camp.line,"{1} №{0}, клетка {2},{3}: покорён, платит {4} золота в день.","{1} #{0}, tile {2},{3}: subjugated, pays {4} gold a day."
 ui.factions.camp.release,Отпустить лагерь,Release the camp
@@ -1846,25 +1845,11 @@ ui.factions.refused.faction_poor,В казне этого народа нет с
 ui.factions.refused.release_off,Отпускать лагеря нельзя,Camps cannot be released
 ui.factions.refused.not_subjugated,Этот лагерь не покорён,This camp is not subjugated
 ui.factions.refused.no_settlement,Такого поселения нет,No such settlement
-ui.factions.refused.no_order,Заказа нет,There is no order
-ui.factions.refused.not_goods,Этот заказ не товаром: выполните его на карте,This order is no goods: do it on the map
-ui.factions.refused.expired,Срок заказа вышел,The order has run out
-ui.factions.refused.not_enough,На главных складах не хватает товара,The main storages do not hold enough
-ui.factions.order.goods,Заказ соседей: {0} × {1}. На складах {2} из {3}. Осталось {4} дн.,A neighbour's order: {0} × {1}. In storage {2} of {3}. {4} days left.
-ui.factions.order.lair,"Заказ соседей: зачистить место «{0}» (клетка {1},{2}). Осталось {3} дн.","A neighbour's order: clear the place ""{0}"" (tile {1},{2}). {3} days left."
-ui.factions.order.reward,"Награда: {0} золота, слава {1}, отношение {2}.","Reward: {0} gold, glory {1}, relation {2}."
-ui.factions.order.failure,Не успеете: {0} к отношению.,If it runs out: {0} to the relation.
-ui.factions.order.deliver,Отдать,Hand over
-ui.factions.order.deliver.tip,"Товар уйдёт с главных складов, заказ будет выполнен.",The goods leave the main storages and the order is done.
-ui.factions.order.show,Показать на карте,Show on the map
-ui.factions.order.show.tip,"Камера покажет место, которое просят зачистить: возьмите его, и заказ выполнен.",The camera shows the place they ask to clear: take it and the order is done.
 ui.factions.deeds.title,Дела с этим народом:,Dealings with this people:
 relation.freed_captive.name,Освобождённый пленный,Freed captive
 relation.subjugate_camp.name,Покорённый лагерь,Subjugated camp
 relation.captive_released.name,Отпущенный пленный,Captive set free
 relation.captive_ransomed.name,Выкуп пленного,Captive ransomed
-relation.order_done.name,Выполненный заказ,Order done
-relation.order_failed.name,Сорванный заказ,Order failed
 ui.trade.friend_discount,Вы друг этого города: товары на {0} % дешевле.,You are a friend of this town: goods are {0} % cheaper.
 ui.trade.poach.friend_discount,Вы друг этого города: мастера на {0} % дешевле.,You are a friend of this town: specialists are {0} % cheaper.
 ui.trade.col.item,Товар,Goods
@@ -1886,7 +1871,6 @@ ui.factions.strength.unknown,Сила неизвестна: пошлите сл�
 ui.factions.gives.evil,"С этим народом не торгуют: он ходит набегами, а на него ходят походом.","This people does not trade: it raids, and you march against it."
 ui.factions.gives.hostile,"Враждебный народ: торговли нет, возможны набеги; поход против него разрешён.","A hostile people: no trade, raids are possible; you may march against it."
 ui.factions.gives.next_friend,"Торгуете по обычным ценам. Друг (от {0}) получает скидки на товары и на переманивание.","You trade at normal prices. A friend (from {0}) gets discounts on goods and on poaching."
-ui.factions.gives.next_ally,"Союз (от {0}): город присылает стражу на помощь против набега.","Ally (from {0}): the town sends guards to help against a raid."
 ui.factions.horde.beaten,Великая орда отбита: твердыня ослаблена.,The Great Horde is beaten off: its stronghold is weakened.
 ui.factions.horde.badge,Орда,Horde
 ui.factions.settlement.garrison,", гарнизон {0}",", garrison {0}"
@@ -1911,25 +1895,6 @@ chronicle.captive_released,"Пленного отпустили без выку�
 herald.captive_ransomed,Пленного выкупили: {1} золота в казне. Народ: {0}.,A captive is ransomed: {1} gold in the treasury. The people: {0}.
 chronicle.captive_ransomed,Пленного выкупили за {1} золота. Народ: {0}.,A captive was ransomed for {1} gold. The people: {0}.
 chronicle.captive_let_go,"Пленного отпустили сами после {1} дн. плена, без бонуса. Народ: {0}.","A captive was let go after {1} days, without a bonus. The people: {0}."
-herald.order_goods,Соседи просят товар: {1}. Подробности в окне «Фракции». Народ: {0}.,Neighbours ask for goods: {1}. Details in the Factions window. The people: {0}.
-herald.order_lair,Соседи просят зачистить место: {1}. Народ: {0}.,Neighbours ask us to clear a place: {1}. The people: {0}.
-chronicle.order_given,Соседи дали заказ. Народ: {0}.,The neighbours gave an order. The people: {0}.
-letter.order.title,Заказ: {0},Order: {0}
-letter.order.body_goods,"{0}, соседи ({1}) просят привезти {2} × {3} со складов. Срок: {4} дн. Награда: {5} золота, слава {6} и их расположение. Не успеете, и они обидятся. Отдать товар можно в окне «Фракции».","{0}, the neighbours ({1}) ask for {2} × {3} from the storages. Term: {4} days. Reward: {5} gold, glory {6} and their favour. If you are late, they will take offence. You can hand the goods over in the Factions window."
-letter.order.body_lair,"{0}, соседи ({1}) просят зачистить место «{2}» неподалёку: орки там обижают их людей. Срок: {3} дн. Награда: {4} золота, слава {5} и их расположение. Возьмите место, и заказ выполнен; камеру покажет кнопка «Показать».","{0}, the neighbours ({1}) ask us to clear the place ""{2}"" nearby: orcs trouble their people there. Term: {3} days. Reward: {4} gold, glory {5} and their favour. Take the place and the order is done; the Show button points the camera at it."
-letter.order.sign,"Староста, {0}","The elder, {0}"
-herald.order_done,Заказ выполнен! Награда: {1} золота. Народ: {0}.,Order done! Reward: {1} gold. The people: {0}.
-chronicle.order_done,Выполнили заказ соседей. Народ: {0}.,We did the neighbours' order. The people: {0}.
-herald.order_failed,Срок заказа вышел: соседи недовольны. Народ: {0}.,The order has run out: the neighbours are displeased. The people: {0}.
-chronicle.order_failed,Заказ соседей не выполнен в срок. Народ: {0}.,The neighbours' order was not done in time. The people: {0}.
-herald.ally_sent,"Союзники шлют стражу: {1} бойцов, {2}, будут через {3} ч. Народ: {0}.","Allies send their guards: {1} fighters, {2}, here in {3} hours. The people: {0}."
-chronicle.ally_sent,Союзники прислали на помощь против набега стражу: {1} бойцов. Народ: {0}.,Allies sent {1} guards to help against the raid. The people: {0}.
-herald.ally_arrived,"Стража союзников пришла на помощь! {1} бойцов, {2}. Народ: {0}.","The allies' guards have come to help! {1} fighters, {2}. The people: {0}."
-herald.ally_home,Стража союзников вернулась домой: {1} бойцов. Народ: {0}.,The allies' guards went home: {1} fighters. The people: {0}.
-herald.ally_turned_back,Набег кончился раньше: стража союзников повернула назад. Народ: {0}.,The raid ended sooner: the allies' guards turned back. The people: {0}.
-chronicle.ally_home,"Стража союзников вернулась домой после набега, павших: {1}. Народ: {0}.","The allies' guards went home after the raid, fallen: {1}. The people: {0}."
-chronicle.ally_turned_back,Стража союзников повернула назад: набег кончился. Народ: {0}.,The allies' guards turned back: the raid was over. The people: {0}.
-letter.button.factions,Открыть «Фракции»,Open Factions
 herald.player_raid.subjugated,Лагерь покорён и платит дань!,The camp is subjugated and pays tribute!
 chronicle.player_raid.subjugated,Наш отряд покорил лагерь: он платит дань. Враг: {0}.,Our band subjugated a camp: it pays tribute. The foe: {0}.
 letter.player_raid.subjugated,"{0}, лагерь покорён: {1} платят нам дань. Знамя над частоколом наше.","{0}, the camp is subjugated: {1} pay us tribute. Our banner flies over the palisade."

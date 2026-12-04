@@ -27,8 +27,10 @@ public static class SaveFormat
     /// <c>remaining</c>) and keep (<c>workshopKeep</c>) are gone; a v100 file is refused like any older one, without a migration.
     /// v102 (step 2 wave 2.3г, 03.12.2026, storage in units): the <c>storageFilter</c> components, <c>settlement.yard</c>, the
     /// <c>tidy</c> job and the <c>yard</c> reservation layer left the format; a v101 file is refused like any older one.
+    /// v103 (step 2 wave 2.4a, 04.12.2026, CUT-14): the neighbours' orders (<c>factions.orders</c>), the allies' help
+    /// (<c>factions.allyHelps</c>) and the commands <c>order_deliver</c> and <c>buy_engine_blueprint</c> left the format.
     /// </remarks>
-    public const int CurrentVersion = 102;
+    public const int CurrentVersion = 103;
 
     /// <summary>Date of the format reset (ADR 0040), for logs and the player's message about an old file.</summary>
     public const string ResetDate = "03.12.2026";

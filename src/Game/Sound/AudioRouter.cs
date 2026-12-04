@@ -199,14 +199,10 @@ public sealed class AudioRouter
                 FactionEventKind.PlayerRaidEnded when e.Reason is "plundered" or "destroyed" => AudioEventKeys.PlayerRaidWon,
                 FactionEventKind.PlayerRaidEnded when e.Reason == "beaten" => AudioEventKeys.PlayerRaidLost,
 
-                // Wave 6: the living world — the camp falls under the banner, the tribute, the captives, the neighbours' orders, the ally's guards.
+                // Wave 6: the living world — the camp falls under the banner, the tribute, the captives.
                 FactionEventKind.CampSubjugated => AudioEventKeys.CampSubjugated,
                 FactionEventKind.TributePaid => AudioEventKeys.TributePaid,
                 FactionEventKind.CaptiveReleased or FactionEventKind.CaptiveRansomed or FactionEventKind.CampReleased => AudioEventKeys.CaptiveFreed,
-                FactionEventKind.OrderGiven => AudioEventKeys.OrderNew,
-                FactionEventKind.OrderDone => AudioEventKeys.OrderDone,
-                FactionEventKind.OrderFailed => AudioEventKeys.OrderFailed,
-                FactionEventKind.AllyArrived => AudioEventKeys.AllyArrive,
                 _ => null,
             };
             Add(cues, key);
