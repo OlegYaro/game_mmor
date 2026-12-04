@@ -1363,7 +1363,7 @@ lair.estimate.even,равный бой,an even fight
 lair.estimate.hard,опасно: можно проиграть,dangerous: you may lose
 lair.estimate.deadly,"не по силам тем, кто рядом с героем: приведите отряд",beyond the force near the hero: bring a squad
 ui.lair.guard,{0}: {1},{0}: {1}
-ui.lair.cache,клад: {0}–{1} зол.{2},cache: {0}–{1} gold{2}
+ui.lair.cache,{0}–{1} зол.{2},{0}–{1} gold{2}
 ui.lair.card.guarded,{0} · {1} — {2}. Возьмёте: {3}.,{0} · {1} — {2}. Take it: {3}.
 ui.lair.card.held,"{0} — взято, клад найден.","{0} — taken, its cache found."
 ui.lair.map.guarded,{0} · {1} ({2}),{0} · {1} ({2})
