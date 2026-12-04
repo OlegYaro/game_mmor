@@ -355,13 +355,13 @@ public partial class GameRoot : Node
         // Iteration 2 (Б22): the battle mode follows the theatre of Core.
         UpdateBattleMode(delta);
 
-        // The trade button lights up while a caravan stands at the storage or the hero stands at a town's market (M5 slice C3).
-        Core.Trade.TradePartner? partner = _host is { IsRunning: true } host && host.Simulation.World is not null ? Core.Trade.TradePartners.Current(host.Simulation) : null;
+        // The trade button lights up while a caravan stands at the storage (step 2 wave 2.4б, CUT-12: the only trade partner).
+        Core.Trade.CaravanRecord? partner = _host is { IsRunning: true } host && host.Simulation.World is not null ? Core.Trade.TradeRules.Partner(host.Simulation) : null;
         int hours = -1;
-        if (partner is { Kind: Core.Trade.TradePartnerKind.Caravan } && _host is not null)
+        if (partner is not null && _host is not null)
         {
             long ticksPerHour = Math.Max(1, _host.Simulation.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
-            hours = (int)((partner.TicksLeft + ticksPerHour - 1) / ticksPerHour);
+            hours = (int)((Math.Max(0, partner.LeaveTick - _host.Simulation.Tick) + ticksPerHour - 1) / ticksPerHour);
         }
 
         Hud? hud = GetNodeOrNull<Hud>("Ui/Root/Hud");

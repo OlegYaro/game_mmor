@@ -3,17 +3,18 @@ using Core.Determinism;
 namespace Core.Sim;
 
 /// <summary>
-/// The player buys <paramref name="Count"/> <paramref name="Item"/> from the caravan standing at the storage for gold (M5 slice
-/// C2, FR-ECO-07; <see cref="Trade.TradeRules.Buy"/>). Refused, with a <see cref="Trade.TradeEventKind.Refused"/> event, without a
-/// caravan, for a bad count or an item caravans do not sell, when the caravan has too few, the player too little gold or the
-/// storages too little room. Saved since format v18.
+/// The player trades with the caravan standing at the storage for gold (M5 slice C2, FR-ECO-07; step 2 wave 2.4б, CUT-12: one
+/// command for both ways, <see cref="Trade.TradeRules.Deal"/>): a positive <paramref name="Count"/> buys that many
+/// <paramref name="Item"/>, a negative one sells them. Refused, with a <see cref="Trade.TradeEventKind.Refused"/> event, without a
+/// caravan, for a bad count or an item caravans do not trade, when the player has too little gold, too few of the item or the
+/// storages too little room, and for goods not offered in the settlement's era yet.
 /// </summary>
 /// <param name="Item">Item id.</param>
-/// <param name="Count">How many, from 1 to <see cref="Trade.TradeRules.MaxDealCount"/>.</param>
-public sealed record TradeBuyCommand(string Item, int Count) : ISimCommand
+/// <param name="Count">How many to buy (positive) or sell (negative), at most <see cref="Trade.TradeRules.MaxDealCount"/> either way.</param>
+public sealed record TradeCommand(string Item, int Count) : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "trade_buy";
+    public const string KindName = "trade";
 
     /// <inheritdoc />
     public string Kind => KindName;
@@ -22,38 +23,7 @@ public sealed record TradeBuyCommand(string Item, int Count) : ISimCommand
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        Trade.TradeRules.Buy(sim, Item, Count);
-    }
-
-    /// <summary>Writes the item id and the count.</summary>
-    public void WriteState(StateWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        writer.WriteString(Item);
-        writer.WriteInt32(Count);
-    }
-}
-
-/// <summary>
-/// The player sells <paramref name="Count"/> <paramref name="Item"/> to the standing caravan for gold (M5 slice C2, FR-ECO-07;
-/// <see cref="Trade.TradeRules.Sell"/>). Refused without a caravan, for a bad count or an item caravans do not buy, when the
-/// player has too few, the caravan's purse is too small or the storages have no room for the gold. Saved since format v18.
-/// </summary>
-/// <param name="Item">Item id.</param>
-/// <param name="Count">How many, from 1 to <see cref="Trade.TradeRules.MaxDealCount"/>.</param>
-public sealed record TradeSellCommand(string Item, int Count) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "trade_sell";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        Trade.TradeRules.Sell(sim, Item, Count);
+        Trade.TradeRules.Deal(sim, Item, Count);
     }
 
     /// <summary>Writes the item id and the count.</summary>

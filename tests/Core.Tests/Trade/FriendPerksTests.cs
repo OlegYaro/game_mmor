@@ -3,16 +3,17 @@ using Core.Entities;
 using Core.Factions;
 using Core.Sim;
 using Core.Tests.Buildings;
+using Core.Tests.Jobs;
 using Core.Tests.Sim;
 using Core.Trade;
-using static Core.Tests.Trade.TownTestWorld;
+using static Core.Tests.Trade.TradeTestWorld;
 
 namespace Core.Tests.Trade;
 
 /// <summary>
-/// The friend's perks (wave 6, plan «Замирить край» п. 5, <see cref="FriendPerks"/>): from the friend's line (relation 10) on, a human
-/// town's market sells for the data's discount less; one point below
-/// nothing changes; a caravan keeps its prices; what the player sells keeps its price, so buying and selling back never pays, at any stock.
+/// The friend's perks (wave 6, plan «Замирить край» п. 5, <see cref="FriendPerks"/>; step 2 wave 2.4б, CUT-12: the caravan is the only
+/// trade partner): from the friend's line (relation 10) on, a friendly faction's caravan sells for the data's discount less; one point
+/// below, or hostile, nothing changes; what the player sells keeps its price, so buying and selling back never pays.
 /// </summary>
 [Collection(BuildingTestWorld.Collection)]
 public sealed class FriendPerksTests
@@ -25,127 +26,105 @@ public sealed class FriendPerksTests
     private static void SetRelation(Simulation sim, int relation)
     {
         Assert.True(sim.Content.TryGetId(sim.Content.Factions.DebugReason, out DefId debug));
-        int now = TradeTestWorld.Relation(sim);
+        int now = Relation(sim);
         if (now != relation)
         {
             Assert.True(RelationRules.Add(sim, FactionIds.Player, Human, debug, 0, relation - now));
         }
 
-        Assert.Equal(relation, TradeTestWorld.Relation(sim));
+        Assert.Equal(relation, Relation(sim));
     }
 
-    // The town at its market with the relation at `relation`.
-    private static (Simulation Sim, EntityId Storage, SettlementRecord Town) TownAt(int relation, int gold = 5000)
+    // The human caravan standing at the storage with the relation at `relation`.
+    private static (Simulation Sim, EntityId Storage, CaravanRecord Caravan) CaravanAt(int relation, int gold = 5000)
     {
-        (Simulation sim, EntityId storage, SettlementRecord town) = NewTown(gold, level: 1);
-        HeroAtMarket(sim, town);
+        (Simulation sim, EntityId storage, _) = NewTradeTown(gold);
+        CaravanRecord caravan = ArriveNow(sim);
+        Assert.Equal(Human, caravan.Faction);
         SetRelation(sim, relation);
-        return (sim, storage, town);
+        return (sim, storage, caravan);
     }
 
-    // What `count` of `item` cost at the partner without the friend's discount (the market's price as the deal adds it up).
-    private static int BasePrice(Simulation sim, string item, int count)
+    // What `count` of `item` cost less `discount` thousandths: the price per ten times the count, rounded up once.
+    private static int Expected(Simulation sim, string item, int count, int discount)
     {
-        TradePartner partner = TradePartners.Current(sim)!;
-        TradeGoodDef good = sim.Content.Trade.GoodOf(item)!;
-        Assert.True(sim.Content.TryGetId(item, out DefId id));
-        return MarketMemory.BuyGold(MarketMemory.BuyMilli(sim.Content.Trade, partner.Settlement, good, MarketMemory.NormalStock(sim, good, partner.Level),
-            partner.StockOf(id), count));
+        long milli = (long)sim.Content.Trade.GoodOf(item)!.Buy * count * 1000 / TradeBalanceDef.PriceCount;
+        return (int)(((milli * (1000 - discount) / 1000) + 999) / 1000);
     }
 
     [Fact]
     [Trait("Req", "FR-FAC-04")]
     [Trait("Req", "FR-ECO-07")]
-    public void AFriendlyTownSellsForTheDiscountFromTheFriendsLineOnAndNotBelowIt()
+    public void AFriendsCaravanSellsForTheDiscountFromTheFriendsLineOnAndNotBelowIt()
     {
         Assert.Equal((10, 100), (FriendlyMin, Perks.MarketDiscountPermille));
         foreach ((int relation, int discount) in new[] { (FriendlyMin - 1, 0), (FriendlyMin, Perks.MarketDiscountPermille), (60, Perks.MarketDiscountPermille) })
         {
-            (Simulation sim, _, SettlementRecord town) = TownAt(relation);
-            TradePartner partner = Assert.IsType<TradePartner>(TradePartners.Current(sim));
-            Assert.Equal((TradePartnerKind.Town, town.Id), (partner.Kind, partner.Settlement));
-            Assert.Equal(discount, TradeRules.FriendDiscountPermille(sim, partner));
+            (Simulation sim, _, CaravanRecord caravan) = CaravanAt(relation);
+            Assert.Equal(discount, TradeRules.FriendDiscountPermille(sim, caravan));
             Assert.Equal(relation >= FriendlyMin, FriendPerks.IsFriend(sim, Human));
 
-            Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "bread", 10, out int price));
-            int full = BasePrice(sim, "bread", 10);
-            TradeGoodDef bread = sim.Content.Trade.GoodOf("bread")!;
-            Assert.True(sim.Content.TryGetId("bread", out DefId breadId));
-            long milli = MarketMemory.BuyMilli(sim.Content.Trade, town.Id, bread, MarketMemory.NormalStock(sim, bread, partner.Level), partner.StockOf(breadId), 10);
-            Assert.Equal(MarketMemory.BuyGold(milli * (1000 - discount) / 1000), price);
-            Assert.True(discount == 0 ? price == full : price < full, $"relation {relation}: {price} against {full}");
+            Assert.Equal(TradeRefusal.None, TradeRules.Check(sim, "bread", 10, out int price));
+            Assert.Equal(Expected(sim, "bread", 10, discount), price);
+            Assert.Equal(discount == 0 ? 180 : 162, price);
 
-            // The window shows the discounted price of a lot and the discount itself; the sale price is the same at any relation.
+            // The window shows the discounted price of ten and the discount itself.
             CaravanView view = Assert.IsType<CaravanView>(TradeView.Build(sim));
             Assert.Equal(discount, view.FriendDiscountPermille);
             Assert.Equal(price, view.Goods.Single(g => g.Item == "bread").BuyPrice);
         }
 
-        (Simulation below, _, _) = TownAt(FriendlyMin - 1);
-        (Simulation friend, _, _) = TownAt(FriendlyMin);
+        // What the player sells keeps its price at any relation.
+        (Simulation below, EntityId belowStorage, _) = CaravanAt(FriendlyMin - 1);
+        (Simulation friend, EntityId friendStorage, _) = CaravanAt(FriendlyMin);
         Assert.Equal(TradeView.Build(below)!.Goods.Select(g => g.SellPrice), TradeView.Build(friend)!.Goods.Select(g => g.SellPrice));
-        Assert.True(TradeRules.CheckSell(below, "wood", 10, out int sellBelow) is TradeRefusal.NoItems or TradeRefusal.None);
-        Assert.True(TradeRules.CheckSell(friend, "wood", 10, out int sellFriend) is TradeRefusal.NoItems or TradeRefusal.None);
-        Assert.Equal(sellBelow, sellFriend);
+        JobTestWorld.Fill(below, belowStorage, "wood", 30);
+        JobTestWorld.Fill(friend, friendStorage, "wood", 30);
+        Assert.Equal(TradeRefusal.None, TradeRules.Check(below, "wood", -30, out int sellBelow));
+        Assert.Equal(TradeRefusal.None, TradeRules.Check(friend, "wood", -30, out int sellFriend));
+        Assert.Equal((6, 6), (sellBelow, sellFriend)); // 2 per ten (P-270)
     }
 
     [Fact]
     [Trait("Req", "FR-FAC-04")]
-    public void TheDealPaysTheDiscountedPriceAndAHostileTownGivesNone()
+    public void TheDealPaysTheDiscountedPriceAndAHostileFactionGivesNone()
     {
-        (Simulation sim, _, _) = TownAt(30);
-        int before = TradeTestWorld.Gold(sim);
-        Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "wood", 20, out int price));
-        Assert.True(price < BasePrice(sim, "wood", 20));
-        TradeEvent bought = Assert.Single(TradeTestWorld.Run(sim, new TradeBuyCommand("wood", 20)));
+        (Simulation sim, _, CaravanRecord caravan) = CaravanAt(30);
+        int before = Gold(sim);
+        Assert.Equal(TradeRefusal.None, TradeRules.Check(sim, "wood", 20, out int price));
+        Assert.Equal(51, price); // 56 less 10 % = 50.4, rounded up
+        Assert.True(price < Expected(sim, "wood", 20, 0));
+        TradeEvent bought = Assert.Single(Run(sim, new TradeCommand("wood", 20)));
         Assert.Equal((TradeEventKind.Bought, price), (bought.Kind, bought.Gold));
-        Assert.Equal(before - price, TradeTestWorld.Gold(sim));
+        Assert.Equal(before - price, Gold(sim));
 
-        // Pure function of the relation: at the hostile line the town is no friend (and does not trade at all).
+        // Pure function of the relation: at the hostile line the humans are no friend and their caravan gives no discount.
         SetRelation(sim, sim.Content.Factions.HostileRelation);
         Assert.False(FriendPerks.IsFriend(sim, Human));
         Assert.Equal(0, FriendPerks.MarketDiscountPermille(sim, Human));
+        Assert.Equal(0, TradeRules.FriendDiscountPermille(sim, caravan));
         Assert.False(FriendPerks.IsFriend(sim, FactionIds.Player)); // the player is nobody's friend of itself
     }
 
-    [Fact]
-    [Trait("Req", "FR-FAC-04")]
-    public void ACaravanOfAFriendlyTownKeepsItsPrices()
-    {
-        (Simulation sim, _, int village) = TradeTestWorld.NewTradeTown(gold: 2000);
-        TradeTestWorld.ArriveNow(sim);
-        Assert.True(FriendPerks.IsFriend(sim, Human)); // the humans' start relation of 20
-        TradePartner partner = Assert.IsType<TradePartner>(TradePartners.Current(sim));
-        Assert.Equal((TradePartnerKind.Caravan, village), (partner.Kind, partner.Settlement));
-        Assert.Equal(0, TradeRules.FriendDiscountPermille(sim, partner));
-        Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "wood", 10, out int price));
-        Assert.Equal(BasePrice(sim, "wood", 10), price);
-        Assert.Equal(0, Assert.IsType<CaravanView>(TradeView.Build(sim)).FriendDiscountPermille);
-    }
-
-    // Buying a lot and selling it back at once loses gold at a friendly town for every good the market buys, and so does buying the whole
-    // stock out (the dearest units) and selling it all back; the data check guarantees it for any two towns and stocks (ContentCatalog).
+    // Buying and selling back at once loses gold at a friend's caravan for every good it buys back, at any count; the data check
+    // guarantees it for every good (ContentCatalog).
     [Fact]
     [Trait("Req", "FR-FAC-04")]
     [Trait("Req", "FR-ECO-07")]
-    public void BuyingAndSellingBackAtAFriendlyTownNeverPays()
+    public void BuyingAndSellingBackAtAFriendsCaravanNeverPays()
     {
-        (Simulation probe, _, _) = TownAt(FactionBalanceDef.RelationMax);
-        string[] goods = [.. probe.Content.Trade.Goods.Where(g => g.Sell > 0 && TradeView.Build(probe)!.Goods.Single(v => v.Item == g.Item).Stock > 0).Select(g => g.Item)];
+        (Simulation sim, _, _) = CaravanAt(FactionBalanceDef.RelationMax, gold: 100_000);
+        sim.World!.ReachedEra = Id(sim, "town"); // every good on offer
+        string[] goods = [.. sim.Content.Trade.Goods.Where(g => g.Sell > 0).Select(g => g.Item)];
         Assert.NotEmpty(goods);
         foreach (string item in goods)
         {
-            foreach (bool all in new[] { false, true })
+            foreach (int count in new[] { 1, TradeBalanceDef.PriceCount, 37 })
             {
-                (Simulation sim, _, _) = TownAt(FactionBalanceDef.RelationMax, gold: 100_000);
-                TradeGoodDef good = sim.Content.Trade.GoodOf(item)!;
-                int count = all ? TradeView.Build(sim)!.Goods.Single(v => v.Item == item).Stock : good.Lot;
-                int before = TradeTestWorld.Gold(sim);
-                Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, item, count, out _));
-                TradeTestWorld.Run(sim, new TradeBuyCommand(item, count));
-                Assert.Equal(TradeRefusal.None, TradeRules.CheckSell(sim, item, count, out _));
-                TradeTestWorld.Run(sim, new TradeSellCommand(item, count));
-                Assert.True(TradeTestWorld.Gold(sim) < before, $"{item} x{count}: {before} -> {TradeTestWorld.Gold(sim)}");
+                int before = Gold(sim);
+                Assert.Equal(TradeEventKind.Bought, Assert.Single(Run(sim, new TradeCommand(item, count))).Kind);
+                Assert.Equal(TradeEventKind.Sold, Assert.Single(Run(sim, new TradeCommand(item, -count))).Kind);
+                Assert.True(Gold(sim) < before, $"{item} x{count}: {before} -> {Gold(sim)}");
             }
         }
     }

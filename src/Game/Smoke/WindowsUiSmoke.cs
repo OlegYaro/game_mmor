@@ -198,11 +198,11 @@ public static class WindowsUiSmoke
             int before = Construction.CountAvailable(sim, wood);
             trade.ChooseQuantity(10);
             trade.Refresh();
-            // Wave 3 (К11): the price is the market's today, one lot of ten wood; the row shows the same total.
-            Core.Trade.TradeRules.CheckBuy(sim, "wood", 10, out int price);
+            // Step 2 wave 2.4б (CUT-12): the constant price of ten wood; the button shows the same total.
+            Core.Trade.TradeRules.Check(sim, "wood", 10, out int price);
             if (price <= 0 || !(trade.BuyButton("wood")!.Text.Contains($"= {price} ", StringComparison.Ordinal)))
             {
-                return $"windows ui: the wood row does not show the market's price {price} ('{trade.BuyButton("wood")!.Text}')";
+                return $"windows ui: the wood button does not show the caravan's price {price} ('{trade.BuyButton("wood")!.Text}')";
             }
 
             trade.BuyButton("wood")!.EmitSignal(BaseButton.SignalName.Pressed);
@@ -212,13 +212,19 @@ public static class WindowsUiSmoke
                 return $"windows ui: buying 10 wood did not take {price} gold and bring the wood (gold {gold} -> {Core.Trade.TradeRules.GoldOf(sim)})";
             }
 
-            // 50 bread from a village's caravan that carries 30: Core refuses, the toast says why, nothing is paid.
-            trade.ChooseQuantity(50);
+            // A sword before the town era: Core refuses (not yet), the toast says why, nothing is paid.
+            trade.ChooseQuantity(1);
             int left = Core.Trade.TradeRules.GoldOf(sim);
-            trade.BuyButton("bread")!.EmitSignal(BaseButton.SignalName.Pressed);
+            Core.Trade.TradeRefusal expected = Core.Trade.TradeRules.Check(sim, "sword", 1, out int total);
+            if (expected != Core.Trade.TradeRefusal.NotYet)
+            {
+                return $"windows ui: a sword must not be sold before the town era (got '{Core.Trade.TradeRefusals.NameOf(expected)}')";
+            }
+
+            trade.BuyButton("sword")!.EmitSignal(BaseButton.SignalName.Pressed);
             sim.Step(1);
             trade._Process(0);
-            string refused = BuildingText.Format(trade, "event.trade.refused.no_stock", 50 * sim.Content.Trade.GoodOf("bread")!.Buy);
+            string refused = BuildingText.Format(trade, "event.trade.refused.not_yet", total);
             if (Core.Trade.TradeRules.GoldOf(sim) != left || !toasts.Contains(refused) || trade.RefusalText.Length == 0)
             {
                 return $"windows ui: a refused deal did not come back as the toast '{refused}'";

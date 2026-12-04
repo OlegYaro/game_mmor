@@ -33,7 +33,6 @@ internal static class SaveTestData
         ["workshop"] = BuildWorkshopSlice,
         ["outpost"] = BuildOutpostSlice,
         ["caravan"] = BuildCaravanSlice,
-        ["town_trade"] = BuildTownTradeSlice,
         ["travel"] = BuildTravelSlice,
         ["labor"] = BuildLaborSlice,
         ["raid"] = BuildRaidSlice,
@@ -422,8 +421,8 @@ internal static class SaveTestData
     /// <summary>
     /// A normal 64² game; wood and stone given in tick 1; a campfire and a storage near the hero; a human village (level 0) put into the
     /// factions' table in the far corner; 400 gold and 20 boards put into the storage; a caravan made to stand at the storage
-    /// (<c>dev_caravan</c>); 10 wood bought and 20 boards sold; the save is taken 50 ticks later with two commands pending: buy 5
-    /// stone and sell 1 board (refused: none left).
+    /// (<c>dev_caravan</c>); 10 wood bought and 20 boards sold (step 2 wave 2.4б: the one <c>trade</c> command, +n and −n); the save is
+    /// taken 50 ticks later with two commands pending: buy 5 stone and sell 1 board (refused: none left).
     /// </summary>
     public static Simulation BuildCaravanSlice()
     {
@@ -438,36 +437,11 @@ internal static class SaveTestData
         Jobs.JobTestWorld.Fill(sim, storage, "lumber", 20);
         sim.Enqueue(new DevCaravanCommand());
         sim.Step();
-        sim.Enqueue(new TradeBuyCommand("wood", 10));
-        sim.Enqueue(new TradeSellCommand("lumber", 20));
+        sim.Enqueue(new TradeCommand("wood", 10));
+        sim.Enqueue(new TradeCommand("lumber", -20));
         sim.Step(50);
-        sim.Enqueue(new TradeBuyCommand("stone", 5));
-        sim.Enqueue(new TradeSellCommand("lumber", 1));
-        return sim;
-    }
-
-    /// <summary>
-    /// A normal 64² game; wood and stone given in tick 1; a campfire and a storage near the hero; 300 gold and 20 boards put into the
-    /// storage; a human village (level 0, full garrison) put into the factions' table on the side of the map away from the center and
-    /// brought onto the map at once; the hero put next to its market; 10 bread bought and 20 boards sold there; the save is taken 30
-    /// ticks later with one command pending: buy 5 wood.
-    /// </summary>
-    public static Simulation BuildTownTradeSlice()
-    {
-        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(0x5A5E_0013, 64, Difficulty.Normal));
-        sim.Enqueue(new GiveItemCommand("wood", 150));
-        sim.Enqueue(new GiveItemCommand("stone", 60));
-        sim.Step();
-        PlaceAndBuild(sim, "campfire", 2);
-        EntityId storage = PlaceAndBuild(sim, "storage", 2);
-        Jobs.JobTestWorld.Fill(sim, storage, "gold", 300);
-        Jobs.JobTestWorld.Fill(sim, storage, "lumber", 20);
-        SettlementRecord town = AddHumanTown(sim, level: 0);
-        Trade.TownTestWorld.HeroAtMarket(sim, town);
-        sim.Enqueue(new TradeBuyCommand("bread", 10));
-        sim.Enqueue(new TradeSellCommand("lumber", 20));
-        sim.Step(30);
-        sim.Enqueue(new TradeBuyCommand("wood", 5));
+        sim.Enqueue(new TradeCommand("stone", 5));
+        sim.Enqueue(new TradeCommand("lumber", -1));
         return sim;
     }
 
@@ -727,19 +701,4 @@ internal static class SaveTestData
         return placed;
     }
 
-    // A human settlement of `level` (full garrison) on the side of the map away from the territory's center, brought onto the map.
-    private static SettlementRecord AddHumanTown(Simulation sim, int level)
-    {
-        GameWorld world = sim.World!;
-        Core.Buildings.Territory territory = Core.Buildings.Construction.GetTerritory(sim)!.Value;
-        int x = territory.CenterX < world.Size / 2 ? world.Size - 14 : 13;
-        int y = territory.CenterY < world.Size / 2 ? world.Size - 14 : 13;
-        byte human = War.RaidTestWorld.Human;
-        List<SettlementRecord> settlements = world.Factions.SettlementsList;
-        int id = settlements.Count == 0 ? FactionTable.FirstSettlementId : settlements[^1].Id + 1;
-        settlements.Add(new SettlementRecord(id, human, x, y, level, FactionIds.RaceOf(sim.Content, human).SettlementLevels[level].Garrison, 0,
-            SettlementState.Strategic, FactionTable.Never, AssaultMode.None, FactionTable.Never));
-        SettlementMaterializer.Materialize(sim, world, settlements.Count - 1);
-        return settlements[^1];
-    }
 }

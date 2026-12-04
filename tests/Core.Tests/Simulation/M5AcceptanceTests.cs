@@ -27,7 +27,8 @@ namespace Core.Tests.Sim;
 /// slice C6) on the real 512² map with the real data, driven by the console and the commands the game sends: the hero
 /// travels with soldiers across the world map to the explored orc camp, plunders and destroys it (−50, −80), travels home
 /// and the retaliation comes 3–7 game days later; a caravan comes, a deal changes the gold and the storage;
-/// the hero travels to a human town (it comes onto the map at the hero) and trades at its market; a save on the way, in the assault and at the market goes on with the same hashes. Split into three tests
+/// the hero travels to a human town (it comes onto the map at the hero) and walks in to its market square (step 2 wave 2.4б, CUT-12:
+/// only the caravan trades); a save on the way, in the assault and in the town goes on with the same hashes. Split into three tests
 /// so each stays well under a minute.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
@@ -215,20 +216,20 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
         ConsoleResult shown = console.Execute("caravan");
         Assert.True(shown.Success, shown.Text);
         output.WriteLine(string.Join(Environment.NewLine, shown.Lines));
-        Assert.Equal(TradePartnerKind.Caravan, TradePartners.Current(sim)!.Kind);
+        Assert.Equal(caravan, TradeRules.Partner(sim));
 
-        // Buy 10 wood, sell 20 berries: the gold and the storage change by the market's prices (wave 3: a lot of ten at today's
-        // price, К11), the relation by one trade bonus a day for a deal of 30 gold or more.
+        // Buy 10 wood, sell 20 berries (one console command, a negative count sells): the gold and the storage change by the
+        // constant prices per ten (step 2 wave 2.4б, CUT-12), the relation by one trade bonus a day for a deal of 30 gold or more.
         int gold = TradeRules.GoldOf(sim);
         int wood = StoredEverywhere(sim, "wood");
         int berries = StoredEverywhere(sim, "berries");
         int relation = TradeTestWorld.Relation(sim);
-        Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "wood", 10, out int woodPrice));
-        Run(console, sim, "buy wood 10");
+        Assert.Equal(TradeRefusal.None, TradeRules.Check(sim, "wood", 10, out int woodPrice));
+        Run(console, sim, "trade wood 10");
         Assert.Equal(TradeEventKind.Bought, world.TradeEvents[^1].Kind);
         Assert.Equal((gold - woodPrice, wood + 10), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "wood")));
-        Assert.Equal(TradeRefusal.None, TradeRules.CheckSell(sim, "berries", 20, out int berriesGold));
-        Run(console, sim, "sell berries 20");
+        Assert.Equal(TradeRefusal.None, TradeRules.Check(sim, "berries", -20, out int berriesGold));
+        Run(console, sim, "trade berries -20");
         Assert.Equal(TradeEventKind.Sold, world.TradeEvents[^1].Kind);
         Assert.Equal((gold - woodPrice + berriesGold, berries - 20), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "berries")));
         int bonuses = (woodPrice >= sim.Content.Trade.MinBonusGold ? 1 : 0) + (berriesGold >= sim.Content.Trade.MinBonusGold ? 1 : 0);
@@ -244,13 +245,10 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
     [Fact]
     [Trait("Req", "FR-WORLD-16")]
     [Trait("Req", "FR-WAR-09")]
-    [Trait("Req", "FR-ECO-07")]
-    [Trait("Req", "FR-NPC-14")]
-    [Trait("Req", "FR-FAC-04")]
     [Trait("Req", "FR-SAVE-04")]
-    public void TheHeroTravelsToAHumanTownAndTradesAtItsMarket()
+    public void TheHeroTravelsToAHumanTownAndWalksToItsMarketSquare()
     {
-        (Simulation sim, EntityId storage, ConsoleType console) = Village(gold: 900);
+        (Simulation sim, _, ConsoleType console) = Village(gold: 900);
         GameWorld world = sim.World!;
         var events = new EventLog();
         SettlementRecord town = TownTestWorld.HumanAbroad(sim);
@@ -272,29 +270,19 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
         EntityId market = TownTestWorld.Market(sim, town);
         Assert.NotEmpty(TownTestWorld.Civilians(sim, town));
 
-        // The hero walks to the market (console «herogo»): the town is the trade partner.
-        Run(console, sim, NextTo(sim, market));
+        // The hero walks through the gate to the market square (console «herogo»; step 2 wave 2.4б, CUT-12: the market is scenery,
+        // nothing trades there).
+        string walk = NextTo(sim, market);
+        Run(console, sim, walk);
         StepUntil(sim, events, () => !world.Movers.Get(world.HeroEntity).IsMoving, 3000);
-        TradePartner partner = Assert.IsType<TradePartner>(TradePartners.Current(sim));
-        Assert.Equal((TradePartnerKind.Town, town.Id, true), (partner.Kind, partner.Settlement, partner.Closed == TradeRefusal.None));
+        (int hx, int hy) = Heroes.HeroTestWorld.HeroTile(sim);
+        Assert.Equal(walk, $"herogo {hx} {hy}");
+        Assert.Equal(SettlementState.Active, TownTestWorld.Record(sim, town.Id).State);
 
-        // Trade at the market: 5 bread bought, 30 berries sold at the market's prices... the storage at home and the gold change.
-        int gold = TradeRules.GoldOf(sim);
-        int bread = StoredEverywhere(sim, "bread");
-        Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "bread", 5, out int breadPrice));
-        Run(console, sim, "buy bread 5");
-        Assert.Equal((TradeEventKind.Bought, town.Id), (world.TradeEvents[^1].Kind, world.TradeEvents[^1].Settlement));
-        Assert.Equal((gold - breadPrice, bread + 5), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "bread")));
-        int berries = StoredEverywhere(sim, "berries");
-        Assert.Equal(TradeRefusal.None, TradeRules.CheckSell(sim, "berries", 30, out int berriesGold));
-        Run(console, sim, "sell berries 30");
-        Assert.Equal(TradeEventKind.Sold, world.TradeEvents[^1].Kind);
-        Assert.Equal((gold - breadPrice + berriesGold, berries - 30), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "berries")));
-
-        // (e) A save at the market goes on alike: the town and its market go on.
+        // (e) A save in the town goes on alike: the town and its people go on.
         AssertLoadGoesOnAlike(sim, events, 600);
-        Assert.True(Stored(sim, storage, "gold") < 900);
-        output.WriteLine($"bought 5 bread, sold 30 berries; relation with the humans {TradeTestWorld.Relation(sim)}; tick {sim.Tick}");
+        Assert.NotEmpty(TownTestWorld.Civilians(sim, town));
+        output.WriteLine($"the hero at the market square {hx},{hy}; relation with the humans {TradeTestWorld.Relation(sim)}; tick {sim.Tick}");
     }
 
     // The console line that walks the hero to the first passable tile next to the building.

@@ -27,53 +27,41 @@ public enum TradeEventKind : byte
 
 /// <summary>
 /// Why a trade command was refused (M5 slice C2). Names in <see cref="TradeRefusals.Names"/>. Presentation only (events and the
-/// console, never saved), so the values were renumbered when the hire and poaching refusals went (step 2 wave 2.4б, CUT-13).
+/// console, never saved), so the values were renumbered when the hire and poaching refusals went (step 2 wave 2.4б, CUT-13) and
+/// again when the caravan lost its stock and purse and the town market went (CUT-12).
 /// </summary>
 public enum TradeRefusal : byte
 {
     /// <summary>Not refused.</summary>
     None = 0,
 
-    /// <summary>Nobody to trade with: no caravan stands at the storage and the hero is at no town's market (M5 slice C3).</summary>
+    /// <summary>Nobody to trade with: no caravan stands at the storage.</summary>
     NoCaravan = 1,
 
-    /// <summary>The count is not from 1 to <see cref="TradeRules.MaxDealCount"/>.</summary>
+    /// <summary>The count is 0 or more than <see cref="TradeRules.MaxDealCount"/> either way.</summary>
     BadCount = 2,
 
     /// <summary>The item is unknown or caravans do not trade it (or do not buy it).</summary>
     NotTraded = 3,
 
-    /// <summary>The caravan has fewer for sale than asked.</summary>
-    NoStock = 4,
-
-    /// <summary>The player has too little gold (backpack and storages).</summary>
-    NoGold = 5,
+    /// <summary>The player has too little gold (the treasury).</summary>
+    NoGold = 4,
 
     /// <summary>The storages have no room for what the player gets.</summary>
-    NoRoom = 6,
+    NoRoom = 5,
 
     /// <summary>The player has fewer of the item than offered (backpack and storages).</summary>
-    NoItems = 7,
-
-    /// <summary>The caravan's purse is too small for what the player offers.</summary>
-    CaravanNoGold = 8,
-
-    /// <summary>The town's faction is hostile or the relation is below the trade data's least (M5 slice C3).</summary>
-    Relation = 9,
-
-    /// <summary>The town does not trade now: the player's raid goes for it or it recovers from a plunder (M5 slice C3).</summary>
-    TownClosed = 10,
+    NoItems = 6,
 
     /// <summary>Not offered in the settlement's era yet (wave 3: swords and bows only from the town on).</summary>
-    NotYet = 11,
+    NotYet = 7,
 }
 
 /// <summary>Event and translation names of <see cref="TradeRefusal"/>.</summary>
 public static class TradeRefusals
 {
     /// <summary>Names indexed by value.</summary>
-    public static IReadOnlyList<string> Names { get; } =
-        ["none", "no_caravan", "bad_count", "not_traded", "no_stock", "no_gold", "no_room", "no_items", "caravan_no_gold", "relation", "town_closed", "not_yet"];
+    public static IReadOnlyList<string> Names { get; } = ["none", "no_caravan", "bad_count", "not_traded", "no_gold", "no_room", "no_items", "not_yet"];
 
     /// <summary>The name of <paramref name="refusal"/>.</summary>
     public static string NameOf(TradeRefusal refusal) => Names[(int)refusal];
@@ -86,11 +74,11 @@ public static class TradeRefusals
 /// <param name="Sequence">Running number, from 1.</param>
 /// <param name="Tick">Tick it happened.</param>
 /// <param name="Kind">What happened.</param>
-/// <param name="Faction">The partner's faction (the caravan's or the town's), or 0.</param>
-/// <param name="Settlement">The caravan's source settlement or the town, or 0.</param>
-/// <param name="Item">The item or profession id, or empty.</param>
-/// <param name="Count">How many, or 0.</param>
+/// <param name="Faction">The caravan's faction, or 0.</param>
+/// <param name="Settlement">The caravan's source settlement, or 0.</param>
+/// <param name="Item">The item id, or empty.</param>
+/// <param name="Count">How many (a refused sale: the command's negative count), or 0.</param>
 /// <param name="Gold">Gold paid or received (or the kind's other number), or 0.</param>
 /// <param name="Reason">Why (a refusal name, why a caravan left), or empty.</param>
-/// <param name="Tile">Tile index of the caravan or next to the town's market, or -1.</param>
+/// <param name="Tile">Tile index of the caravan, or -1.</param>
 public sealed record TradeEvent(long Sequence, long Tick, TradeEventKind Kind, byte Faction, int Settlement, string Item, int Count, int Gold, string Reason, int Tile);

@@ -15,8 +15,8 @@ namespace Game.Gameplay;
 /// Wave 3 screenshots (<c>UI_SHOTS_SCENE=winter</c>, ADR 0024): the world runs to the first winter (day 21) before the town of
 /// the atmosphere shots and a tavern are put down with thirty residents and firewood in the storage. Then: the town in winter
 /// (the cold grade and the snow, the season in the top bar), the build menu at the era's house limit and on the luxury tab, the
-/// tavern in the inspector (a building only since its feast was cut in step 2, wave 2.2, CUT-07), the caravan's trade window before and after a purchase (the price follows the market's
-/// memory), and the houses without firewood ("cold" in the top bar). Not a test: the pictures are looked at by a person.
+/// tavern in the inspector (a building only since its feast was cut in step 2, wave 2.2, CUT-07), the caravan's trade window (constant prices since step 2 wave 2.4б, CUT-12) and after selling all
+/// the wood, and the houses without firewood ("cold" in the top bar). Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
 {
@@ -110,8 +110,8 @@ public partial class UiShots
             await Shot("w3_05_tavern");
             _root.Selection.Clear();
 
-            // The caravan: prices per lot, cheap and wanted goods; buying wood raises its price, selling all of it leaves the
-            // houses cold.
+            // The caravan: constant prices per ten (step 2 wave 2.4б, CUT-12: no price movement to show); selling all the wood leaves
+            // the houses cold.
             _host.Send(new DevCaravanCommand());
             sim.Step(2);
             for (int i = 0; i < 300 && !director.Letter.Visible; i++)
@@ -128,16 +128,8 @@ public partial class UiShots
             trade.ChooseQuantity(10);
             trade.Refresh();
             await Shot("w3_06_trade_caravan");
-            for (int i = 0; i < 3; i++)
-            {
-                trade.BuyButton("wood")?.EmitSignal(BaseButton.SignalName.Pressed);
-                sim.Step();
-            }
-
-            trade.Refresh();
-            await Shot("w3_07_trade_after_buying_wood");
             int wood = TradeRules.CountTradable(sim, ItemId(sim, "wood"));
-            _host.Console.Execute($"sell wood {wood}");
+            _host.Console.Execute($"trade wood -{wood}");
             sim.Step(2);
             trade.Refresh();
             await Shot("w3_08_trade_after_selling_wood");

@@ -12,15 +12,14 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Ui;
 
 /// <summary>
-/// The caravan and the exchange of the hub «Склад и торговля» (T; UI v2 wave 5, mockup 08_stock; M5 slices C2, C3, FR-ECO-07,
-/// FR-NPC-14, FR-UI-04): the right half of the hub. On top the partner's banner — a caravan at the storage or the hero at the market of a
-/// human town (the town first) — with what it is and the time it stays as a big clock, then our gold and the partner's; the goods in one
-/// <see cref="KitList"/> (item, what we have, the prices, what is for sale; cheap in green, dear in amber) and the deal block on the
-/// chosen row: a quantity (a stepper and ×1, ×10, ×50), «Купить» and «Продать» with the total in gold on each, and «До нормы» that
-/// buys what the stock limit «держать» still lacks (buying 30 wood is three clicks: the hub, the row, the button). A press sends
-/// <see cref="TradeBuyCommand"/> or <see cref="TradeSellCommand"/>; Core decides, a refusal shuts the button with its reason and also
+/// The caravan and the exchange of the hub «Склад и торговля» (T; UI v2 wave 5, mockup 08_stock; M5 slice C2, FR-ECO-07, FR-UI-04):
+/// the right half of the hub. On top the caravan's banner — who it is and the time it stays as a big clock, then our gold; the goods in
+/// one <see cref="KitList"/> (item, what we have, the constant prices per ten to buy and to sell; step 2 wave 2.4б, CUT-12) and the deal
+/// block on the chosen row: a quantity (a stepper and ×1, ×10, ×50), «Купить» and «Продать» with the total in gold on each, and «До
+/// нормы» that buys what the stock limit «держать» still lacks (buying 30 wood is three clicks: the hub, the stepper, the button). Every
+/// press sends the one <see cref="TradeCommand"/> (+n buys, −n sells); Core decides, a refusal shuts the button with its reason and also
 /// comes back as a line on top (the pane reads <see cref="GameWorld.TradeEvents"/> by sequence, also while closed, so «a caravan
-/// arrived» is a toast too). Without a partner the banner says when the next caravan comes or why none does.
+/// arrived» is a toast too). Without a caravan the banner says when the next one comes or why none does.
 /// </summary>
 public partial class TradePane : HubPane
 {
@@ -37,8 +36,6 @@ public partial class TradePane : HubPane
     private Label _clock = null!;
     private Label _none = null!;
     private Label _ourGold = null!;
-    private Label _theirGold = null!;
-    private Label _theirGoldTitle = null!;
     private VBoxContainer _goodsPage = null!;
     private KitList _goodsList = null!;
     private Label _dealTitle = null!;
@@ -57,7 +54,7 @@ public partial class TradePane : HubPane
     /// <summary>The chosen quantity.</summary>
     public int Quantity { get; private set; } = Quantities[0];
 
-    /// <summary>Number of goods shown in the "buy" column (for the smoke test).</summary>
+    /// <summary>Number of goods shown with a price in the "buy" column (for the smoke test).</summary>
     public int ShownBuyRows { get; private set; }
 
     /// <summary>Number of goods shown with a price in the "sell" column.</summary>
@@ -69,7 +66,7 @@ public partial class TradePane : HubPane
     /// <summary>The last refusal as shown on top (empty when none; it fades after 10 s or at the next deal).</summary>
     public string RefusalText => _refusal.Visible ? _refusal.Text : string.Empty;
 
-    /// <summary>The text shown instead of the exchange without a partner (when the next caravan comes, or why none does).</summary>
+    /// <summary>The text shown instead of the exchange without a caravan (when the next one comes, or why none does).</summary>
     public string NoneText => _none.Visible ? _none.Text : string.Empty;
 
     /// <summary>True while the pane says that no caravan is there.</summary>
@@ -175,7 +172,6 @@ public partial class TradePane : HubPane
             SetLabel(_bannerWhen, string.Empty);
             SetLabel(_clock, string.Empty);
             SetLabel(_ourGold, Treasury.GoldOf(sim).ToString(CultureInfo.InvariantCulture));
-            SetLabel(_theirGold, "—");
             _rows.Clear();
             ShownBuyRows = 0;
             ShownSellRows = 0;
@@ -187,7 +183,7 @@ public partial class TradePane : HubPane
         UpdateDeal(sim, view);
     }
 
-    // The partner's banner: who and where, the time it stays as a big clock.
+    // The caravan's banner: who and where, the time it stays as a big clock, our gold.
     private KitPanel BuildBanner()
     {
         var banner = new KitPanel("TradeBanner", PanelKind.Inset) { MouseFilter = MouseFilterEnum.Ignore };
@@ -217,15 +213,12 @@ public partial class TradePane : HubPane
         row.AddChild(when);
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         column.AddChild(row);
-        var gold = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
-        gold.AddChild(GoldTile("ui.trade.gold.ours", out _ourGold, out _));
-        gold.AddChild(GoldTile("ui.trade.gold.theirs", out _theirGold, out _theirGoldTitle));
-        column.AddChild(gold);
+        column.AddChild(GoldTile("ui.trade.gold.ours", out _ourGold));
         banner.AddChild(column);
         return banner;
     }
 
-    private static KitPanel GoldTile(string key, out Label value, out Label title)
+    private static KitPanel GoldTile(string key, out Label value)
     {
         var tile = new KitPanel("Gold", PanelKind.Window) { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
@@ -239,7 +232,7 @@ public partial class TradePane : HubPane
             CustomMinimumSize = new Vector2(Tok.IconM, Tok.IconM),
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
         });
-        title = UiTheme.Label(key, UiTheme.Muted);
+        Label title = UiTheme.Label(key, UiTheme.Muted);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         title.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(title);
@@ -259,9 +252,8 @@ public partial class TradePane : HubPane
             [
                 new KitColumn("ui.trade.col.item", 0, Expand: true),
                 new KitColumn("ui.trade.col.have", Tok.IconXl),
-                new KitColumn("ui.trade.buy", Tok.IconXl + Tok.SpaceL),
-                new KitColumn("ui.trade.sell", Tok.IconXl + Tok.SpaceL),
-                new KitColumn("ui.trade.col.stock", Tok.IconXl + Tok.SpaceXl),
+                new KitColumn("ui.trade.col.buy", Tok.IconXl + Tok.SpaceXl),
+                new KitColumn("ui.trade.col.sell", Tok.IconXl + Tok.SpaceXl),
             ],
             "ui.trade.goods.none")
         {
@@ -294,9 +286,9 @@ public partial class TradePane : HubPane
         column.AddChild(top);
         var actions = new HBoxContainer { Name = "Actions", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
         _buy = new KitButton("Buy", ButtonKind.Primary, "ui.trade.buy") { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _buy.Pressed += () => Deal(true);
+        _buy.Pressed += () => Deal(Quantity);
         _sell = new KitButton("Sell", ButtonKind.Secondary, "ui.trade.sell");
-        _sell.Pressed += () => Deal(false);
+        _sell.Pressed += () => Deal(-Quantity);
         _norm = new KitButton("Norm", ButtonKind.Secondary, "ui.trade.norm.idle");
         _norm.Pressed += BuyToNorm;
         actions.AddChild(_buy);
@@ -314,16 +306,9 @@ public partial class TradePane : HubPane
         long minutes = view.TicksLeft * 60 / ticksPerHour;
         string left = string.Create(CultureInfo.InvariantCulture, $"{minutes / 60}:{minutes % 60:D2}");
         string race = Tr("faction." + view.RaceId + ".name");
-        bool town = view.Kind == TradePartnerKind.Town;
-        string header = town
-            ? BuildingText.Format(this, "ui.trade.town", race, left, view.Gold, view.Purse)
-            : BuildingText.Format(this, "ui.trade.caravan", race, left, view.Gold, view.Purse);
-        if (view.Closed != TradeRefusal.None)
-        {
-            header += "\n" + BuildingText.Format(this, "event.trade.refused." + TradeRefusals.NameOf(view.Closed), 0);
-        }
+        string header = BuildingText.Format(this, "ui.trade.caravan", race, left, view.Gold);
 
-        // Wave 6: a friend's town sells cheaper — say so, so the lower prices are no riddle.
+        // Wave 6: a friend's caravan sells cheaper — say so, so the lower prices are no riddle.
         if (view.FriendDiscountPermille > 0)
         {
             header += "\n" + BuildingText.Format(this, "ui.trade.friend_discount", FactionsText.PercentOf(view.FriendDiscountPermille));
@@ -331,18 +316,16 @@ public partial class TradePane : HubPane
 
         if (!string.Equals(header, _header.Text, StringComparison.Ordinal))
         {
-            _header.Set(view.Closed != TradeRefusal.None ? StatusKind.Warn : StatusKind.Info, header);
+            _header.Set(StatusKind.Info, header);
         }
 
-        SetLabel(_bannerTitle, BuildingText.Format(this, town ? "ui.trade.banner.town" : "ui.trade.banner.caravan", race));
-        SetLabel(_bannerWhen, Tr(town ? "ui.trade.banner.refill" : "ui.trade.banner.leaves"));
+        SetLabel(_bannerTitle, BuildingText.Format(this, "ui.trade.banner.caravan", race));
+        SetLabel(_bannerWhen, Tr("ui.trade.banner.leaves"));
         SetLabel(_clock, left);
         SetLabel(_ourGold, view.Gold.ToString(CultureInfo.InvariantCulture));
-        SetLabel(_theirGold, view.Purse.ToString(CultureInfo.InvariantCulture));
-        SetLabel(_theirGoldTitle, Tr(town ? "ui.trade.gold.market" : "ui.trade.gold.theirs"));
     }
 
-    // The list of goods: one row per good the partner sells, buys or will sell later; rebuilt only when what it shows changes.
+    // The list of goods: one row per good of the trade data, with the constant prices per ten; rebuilt only when what it shows changes.
     private void UpdateGoods(CoreSimulation sim, CaravanView view)
     {
         _rows.Clear();
@@ -351,24 +334,16 @@ public partial class TradePane : HubPane
         foreach (TradeGoodView good in view.Goods)
         {
             bool sells = good.SellPrice > 0;
-            if (!good.Carried && !good.NotYet && !sells)
-            {
-                continue;
-            }
-
-            buyRows += good.Carried || good.NotYet ? 1 : 0;
+            buyRows += good.NotYet ? 0 : 1;
             sellRows += sells ? 1 : 0;
-            string lot = good.Lot > 1 ? BuildingText.Format(this, "ui.trade.per_lot", good.Lot) : string.Empty;
-            string name = ItemName(sim.Content, good.Item) + lot + Mark(good);
             string[] cells =
             [
-                name,
+                ItemName(sim.Content, good.Item),
                 good.Owned.ToString(CultureInfo.InvariantCulture),
-                good.Carried ? good.BuyPrice.ToString(CultureInfo.InvariantCulture) : "—",
+                good.NotYet ? "…" : good.BuyPrice.ToString(CultureInfo.InvariantCulture),
                 sells ? good.SellPrice.ToString(CultureInfo.InvariantCulture) : "—",
-                good.Carried ? good.Stock.ToString(CultureInfo.InvariantCulture) : good.NotYet ? "…" : "—",
             ];
-            _rows.Add(new GoodRow(good, cells, BuyVariation(good), SellVariation(good)));
+            _rows.Add(new GoodRow(good, cells));
         }
 
         ShownBuyRows = buyRows;
@@ -378,7 +353,7 @@ public partial class TradePane : HubPane
             _chosen = _rows[0].Good.Item;
         }
 
-        string shown = string.Join('\u001f', _rows.Select(r => string.Join('|', r.Cells) + r.BuyVariation + r.SellVariation));
+        string shown = string.Join('\u001f', _rows.Select(r => string.Join('|', r.Cells)));
         int chosen = _rows.FindIndex(r => string.Equals(r.Good.Item, _chosen, StringComparison.Ordinal));
         if (!string.Equals(shown, _rowsShown, StringComparison.Ordinal))
         {
@@ -399,9 +374,8 @@ public partial class TradePane : HubPane
         GoodRow good = _rows[index];
         row.SetCell(0, good.Cells[0]);
         row.SetCell(1, good.Cells[1], good.Good.Owned > 0 ? null : UiTheme.Muted);
-        row.SetCell(2, good.Cells[2], good.BuyVariation);
-        row.SetCell(3, good.Cells[3], good.SellVariation);
-        row.SetCell(4, good.Cells[4]);
+        row.SetCell(2, good.Cells[2], good.Good.NotYet ? UiTheme.Muted : null);
+        row.SetCell(3, good.Cells[3], good.Good.SellPrice > 0 ? null : UiTheme.Muted);
     }
 
     // The deal block on the chosen row: buy, sell and to the norm, each with its total or the reason it is shut.
@@ -420,22 +394,20 @@ public partial class TradePane : HubPane
 
         TradeGoodView good = _rows[at].Good;
         string name = ItemName(sim.Content, good.Item);
-        string lot = good.Lot > 1 ? BuildingText.Format(this, "ui.trade.per_lot", good.Lot) : string.Empty;
-        SetLabel(_dealTitle, name + lot + Mark(good));
-
-        if (good.Carried)
+        SetLabel(_dealTitle, name);
+        if (good.NotYet)
         {
-            TradeRefusal refusal = TradeRules.CheckBuy(sim, good.Item, Quantity, out int total);
-            Set(_buy, BuildingText.Format(this, "ui.trade.deal.buy", Quantity, total), refusal, total, view.Gold);
+            Shut(_buy, Tr("ui.trade.buy"), BuildingText.Format(this, "ui.trade.not_yet", name));
         }
         else
         {
-            Shut(_buy, Tr("ui.trade.buy"), good.NotYet ? BuildingText.Format(this, "ui.trade.not_yet", name) : Tr("ui.trade.buy.none"));
+            TradeRefusal refusal = TradeRules.Check(sim, good.Item, Quantity, out int total);
+            Set(_buy, BuildingText.Format(this, "ui.trade.deal.buy", Quantity, total), refusal, total, view.Gold);
         }
 
         if (good.SellPrice > 0)
         {
-            TradeRefusal refusal = TradeRules.CheckSell(sim, good.Item, Quantity, out int total);
+            TradeRefusal refusal = TradeRules.Check(sim, good.Item, -Quantity, out int total);
             Set(_sell, BuildingText.Format(this, "ui.trade.deal.sell", Quantity, total), refusal, total, view.Gold);
         }
         else
@@ -443,17 +415,17 @@ public partial class TradePane : HubPane
             Shut(_sell, Tr("ui.trade.sell"), Tr("ui.trade.sell.none"));
         }
 
-        UpdateNorm(sim, good, view);
+        UpdateNorm(sim, good, view, name);
     }
 
-    // "To the norm": what the stock limit of the item's storage lacks, as many as the caravan has.
-    private void UpdateNorm(CoreSimulation sim, TradeGoodView good, CaravanView view)
+    // "To the norm": what the stock limit of the item's storage lacks.
+    private void UpdateNorm(CoreSimulation sim, TradeGoodView good, CaravanView view, string name)
     {
         _normCount = 0;
         string idle = Tr("ui.trade.norm.idle");
-        if (!good.Carried || !sim.Content.TryGetId(good.Item, out DefId id))
+        if (good.NotYet || !sim.Content.TryGetId(good.Item, out DefId id))
         {
-            Shut(_norm, idle, Tr("ui.trade.buy.none"));
+            Shut(_norm, idle, BuildingText.Format(this, "ui.trade.not_yet", name));
             return;
         }
 
@@ -474,18 +446,12 @@ public partial class TradePane : HubPane
             return;
         }
 
-        _normCount = (int)Math.Min(Math.Min(items, good.Stock), TradeRules.MaxDealCount);
-        if (_normCount < 1)
-        {
-            Shut(_norm, idle, Tr("event.trade.refused.no_stock"));
-            return;
-        }
-
-        TradeRefusal refusal = TradeRules.CheckBuy(sim, good.Item, _normCount, out int total);
+        _normCount = (int)Math.Min(items, TradeRules.MaxDealCount);
+        TradeRefusal refusal = TradeRules.Check(sim, good.Item, _normCount, out int total);
         Set(_norm, BuildingText.Format(this, "ui.trade.norm", _normCount, total), refusal, total, view.Gold);
     }
 
-    // Without a partner: when the next caravan comes, or what stops it (Core's outlook), plus the hint about town markets.
+    // Without a caravan: when the next one comes, or what stops it (Core's outlook).
     private string NoPartnerText(CoreSimulation sim)
     {
         TradeOutlook outlook = TradeView.Outlook(sim);
@@ -497,7 +463,7 @@ public partial class TradePane : HubPane
             : outlook.Why.Length == 0
                 ? BuildingText.Format(this, "ui.trade.next", day, time)
                 : BuildingText.Format(this, "ui.trade.blocked", day, time, Tr("ui.trade.why." + outlook.Why));
-        // Wave 4 (SIM-020): without a center no caravan comes and no town's market deals with the hero — say so, not "go to the market".
+        // Wave 4 (SIM-020): without a center no caravan comes — say so.
         bool center = Core.Buildings.Construction.FindCenter(sim) != Core.Entities.EntityId.None;
         return text + "\n" + Tr(center ? "ui.trade.none" : "ui.trade.none_no_center");
     }
@@ -556,24 +522,6 @@ public partial class TradePane : HubPane
         }
     }
 
-    // "▼ cheap" or "▲ wanted" after a good the town has cheap or wants, or its price off the normal by a tenth or more.
-    private string Mark(TradeGoodView good) =>
-        good.Regional < 0 ? " " + Tr("ui.trade.cheap")
-        : good.Regional > 0 ? " " + Tr("ui.trade.wanted")
-        : good.PricePermille >= 1100 ? " " + Tr("ui.trade.dear")
-        : good.PricePermille <= 900 ? " " + Tr("ui.trade.glut") : string.Empty;
-
-    // The price to pay is good news when it is low, bad news when it is high; the price to get is the other way round.
-    private static string? BuyVariation(TradeGoodView good) =>
-        !good.Carried ? UiTheme.Muted
-        : good.Regional < 0 || good.PricePermille <= 900 ? UiTheme.GoodText
-        : good.Regional > 0 || good.PricePermille >= 1100 ? UiTheme.WarnText : null;
-
-    private static string? SellVariation(TradeGoodView good) =>
-        good.SellPrice <= 0 ? UiTheme.Muted
-        : good.Regional > 0 || good.PricePermille >= 1100 ? UiTheme.GoodText
-        : good.Regional < 0 || good.PricePermille <= 900 ? UiTheme.WarnText : null;
-
     private string ItemName(ContentCatalog content, string item) =>
         content.TryGet(item, out ItemDef def) ? Tr(def.EffectiveNameKey) : item;
 
@@ -586,21 +534,22 @@ public partial class TradePane : HubPane
         }
     }
 
-    private void Deal(bool buy)
+    // One command both ways (step 2 wave 2.4б, CUT-12): +n buys, −n sells.
+    private void Deal(int count)
     {
         if (Host is not { IsRunning: true } host || _chosen.Length == 0)
         {
             return;
         }
 
-        host.Send(buy ? new TradeBuyCommand(_chosen, Quantity) : new TradeSellCommand(_chosen, Quantity));
+        host.Send(new TradeCommand(_chosen, count));
     }
 
     private void BuyToNorm()
     {
         if (Host is { IsRunning: true } host && _chosen.Length > 0 && _normCount > 0)
         {
-            host.Send(new TradeBuyCommand(_chosen, _normCount));
+            host.Send(new TradeCommand(_chosen, _normCount));
         }
     }
 
@@ -675,5 +624,5 @@ public partial class TradePane : HubPane
         };
     }
 
-    private sealed record GoodRow(TradeGoodView Good, string[] Cells, string? BuyVariation, string? SellVariation);
+    private sealed record GoodRow(TradeGoodView Good, string[] Cells);
 }

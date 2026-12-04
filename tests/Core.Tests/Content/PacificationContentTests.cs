@@ -75,7 +75,10 @@ public sealed class PacificationContentTests
 
         // Step 5: the friend's discount never lets a good be bought below its sale price.
         AssertSingleError(LoadWith(F, i => i["friendPerks"]!["marketDiscountPermille"] = 1000), ContentErrorKind.Validation, F, "$.items[0].friendPerks.marketDiscountPermille");
-        AssertSingleError(LoadWith(F, i => i["friendPerks"]!["marketDiscountPermille"] = 200), ContentErrorKind.Validation, F, "$.items[0].friendPerks.marketDiscountPermille");
+        // Step 2 wave 2.4б (CUT-12): with constant prices (no market factors) stone (40/3 per ten, P-270) is the first to break, from a
+        // discount of 888 on: 40 × (1000 − 920) × the trader's 0.8 is below 3 × 1000 × his 1.2; a discount of 200 is allowed now.
+        AssertSingleError(LoadWith(F, i => i["friendPerks"]!["marketDiscountPermille"] = 920), ContentErrorKind.Validation, F, "$.items[0].friendPerks.marketDiscountPermille");
+        Assert.NotNull(LoadWith(F, i => i["friendPerks"]!["marketDiscountPermille"] = 200).Catalog);
     }
 
     [Fact]

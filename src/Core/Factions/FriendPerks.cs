@@ -5,9 +5,10 @@ namespace Core.Factions;
 
 /// <summary>
 /// The perks of a friend (wave 6, plan «Замирить край» п. 5; <c>data/balance/factions.json</c>): an AI faction that is not hostile is a
-/// friend from <see cref="FactionBalanceDef.FriendlyMin"/> on. A friend's town sells the player its goods for
-/// <see cref="FriendPerksDef.MarketDiscountPermille"/> less (what the player sells there keeps its price, so a deal never turns back into
-/// more gold, <see cref="ContentCatalog"/> checks the data for it). A pure function of the relation now: no state of its own.
+/// friend from <see cref="FactionBalanceDef.FriendlyMin"/> on. A friend's caravan sells the player its goods for
+/// <see cref="FriendPerksDef.MarketDiscountPermille"/> less (step 2 wave 2.4б, CUT-12: the town market is gone; what the player sells keeps
+/// its price, so a deal never turns back into more gold, <see cref="ContentCatalog"/> checks the data for it). A pure function of the
+/// relation now: no state of its own.
 /// </summary>
 public static class FriendPerks
 {
@@ -21,7 +22,7 @@ public static class FriendPerks
             && RelationRules.Get(sim, FactionIds.Player, faction) >= sim.Content.Factions.FriendlyMin;
     }
 
-    /// <summary>The discount on what the player buys at the market of a town of <paramref name="faction"/> now, in thousandths (0 when it is no friend).</summary>
+    /// <summary>The discount on what the player buys from a caravan of <paramref name="faction"/> now, in thousandths (0 when it is no friend).</summary>
     public static int MarketDiscountPermille(Simulation sim, int faction)
     {
         ArgumentNullException.ThrowIfNull(sim);

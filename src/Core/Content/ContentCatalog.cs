@@ -815,31 +815,12 @@ public sealed class ContentCatalog
                 CheckTarget<EraDef>(file, $"$.items[{index}].goods[{i}].minEra", trade.Id, era, "era", byId, errors);
             }
         }
-
-        if (trade.Market is { } memory)
-        {
-            for (int i = 0; i < memory.CheapGoods.Count; i++)
-            {
-                CheckTarget<ItemDef>(file, $"$.items[{index}].market.cheapGoods[{i}]", trade.Id, memory.CheapGoods[i], "item", byId, errors);
-            }
-
-            for (int i = 0; i < memory.WantedGoods.Count; i++)
-            {
-                CheckTarget<ItemDef>(file, $"$.items[{index}].market.wantedGoods[{i}]", trade.Id, memory.WantedGoods[i], "item", byId, errors);
-            }
-        }
-
-        if (trade.MarketBuilding is { } market)
-        {
-            CheckTarget<BuildingDef>(file, $"$.items[{index}].marketBuilding", trade.Id, market, "building", byId, errors);
-        }
     }
 
-    // Wave 6: the friend's market discount must never let a purchase sell back for more than it cost. Buying a lot costs at least its price
-    // × (1000 − discount) × the lowest market factor × the trader's best buy share, selling it brings at most its sale price × the highest
-    // factor × the best sell share (the talents' effects combine by min and max, so the extremes are single talents), in any two towns on
-    // any two days; the first must not fall below the second for any good the markets buy (equal gains nothing: a purchase rounds up, a
-    // sale down).
+    // Wave 6: the friend's discount must never let a purchase sell back for more than it cost. Since step 2 wave 2.4б (CUT-12) the prices
+    // are constant: buying ten costs at least its price × (1000 − discount) × the trader's best buy share, selling them brings at most
+    // its sale price × the best sell share (the talents' effects combine by min and max, so the extremes are single talents); the first
+    // must not fall below the second for any good the caravans buy (equal gains nothing: a purchase rounds up, a sale down).
     private static void CheckFriendDiscount(string file, int index, FactionBalanceDef factions, Dictionary<string, IContentDef> byId, List<ContentError> errors)
     {
         const int Permille = 1000;
@@ -852,17 +833,15 @@ public sealed class ContentCatalog
         IEnumerable<TalentEffectDef> effects = byId.Values.OfType<TalentDef>().SelectMany(t => t.Effects);
         long buyShare = effects.Where(e => e.Kind == TalentEffects.BuyPermille).Select(e => (long)e.Value).Append(Permille).Min();
         long sellShare = effects.Where(e => e.Kind == TalentEffects.SellPermille).Select(e => (long)e.Value).Append(Permille).Max();
-        long lowest = trade.Market?.MinPricePermille ?? Permille;
-        long highest = trade.Market?.MaxPricePermille ?? Permille;
         foreach (TradeGoodDef good in trade.Goods)
         {
-            // A good that breaks the trade data's own rule (dearest sale below the cheapest purchase) is that file's error.
-            if (good.Sell > good.Buy || (long)good.Sell * highest >= (long)good.Buy * lowest)
+            // A good sold dearer than bought is the trade data's own error.
+            if (good.Sell > good.Buy)
             {
                 continue;
             }
 
-            if (good.Sell > 0 && (long)good.Buy * (Permille - discount) * lowest * buyShare < (long)good.Sell * Permille * highest * sellShare)
+            if (good.Sell > 0 && (long)good.Buy * (Permille - discount) * buyShare < (long)good.Sell * Permille * sellShare)
             {
                 errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].friendPerks.marketDiscountPermille",
                     $"'{factions.Id}': with the friend's discount '{good.Item}' could be bought for less than it sells for."));

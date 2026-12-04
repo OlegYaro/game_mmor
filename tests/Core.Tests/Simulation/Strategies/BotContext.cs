@@ -62,7 +62,6 @@ internal sealed class BotContext
 
     // Every command given and its last tick (the commands are records: equal orders are equal), to tell a decision from a repeat.
     private readonly Dictionary<ISimCommand, long> _given = [];
-    private int _pendingPurse;
     private string _gatherItem = string.Empty;
     private int _gatherTarget;
     private (int X, int Y) _goal;
@@ -192,7 +191,8 @@ internal sealed class BotContext
 
     public bool HeroMoving => World.Movers.Get(World.HeroEntity).IsMoving;
 
-    public TradePartner? Partner => TradePartners.Current(Sim);
+    /// <summary>The caravan standing at the storage (the only trade partner since step 2 wave 2.4б), or null.</summary>
+    public CaravanRecord? Partner => TradeRules.Partner(Sim);
 
     public BuildingDef Def(string id)
     {
@@ -296,7 +296,6 @@ internal sealed class BotContext
         _reserved.Clear();
         _pendingRects.Clear();
         _pendingRecruits.Clear();
-        _pendingPurse = 0;
         _decisionKinds.Clear();
     }
 
@@ -482,45 +481,43 @@ internal sealed class BotContext
         return true;
     }
 
-    /// <summary>Sells up to <paramref name="count"/> <paramref name="item"/> to the partner (as many as it can pay); the count sold.</summary>
+    /// <summary>Sells up to <paramref name="count"/> <paramref name="item"/> to the caravan (the one trade command with −n); the count sold.</summary>
     public int Sell(string item, int count)
     {
-        if (Partner is not { Closed: TradeRefusal.None } partner || Content.Trade.GoodOf(item) is not { Sell: > 0 } good)
+        if (Partner is null || Content.Trade.GoodOf(item) is not { Sell: > 0 })
         {
             return 0;
         }
 
-        // Wave 3: the market's price moves with each unit; the most the purse (less this decision's sales) pays for.
-        int purse = partner.Purse - _pendingPurse;
-        count = Largest(Math.Min(count, Stock(item)), n => TradeRules.CheckSell(Sim, item, n, out int t) == TradeRefusal.None && t <= purse);
-        if (count <= 0 || TradeRules.CheckSell(Sim, item, count, out int total) != TradeRefusal.None)
+        // Step 2 wave 2.4б (CUT-12): constant prices and no purse; what this decision has not reserved yet.
+        count = Math.Min(Math.Min(count, Stock(item)), TradeRules.MaxDealCount);
+        if (count <= 0 || TradeRules.Check(Sim, item, -count, out _) != TradeRefusal.None)
         {
             return 0;
         }
 
-        Enqueue(new TradeSellCommand(item, count));
+        Enqueue(new TradeCommand(item, -count));
         Reserve(item, count);
-        _pendingPurse += total;
         return count;
     }
 
-    /// <summary>Buys up to <paramref name="count"/> <paramref name="item"/> from the partner (as many as it has and the player can pay); the count bought.</summary>
+    /// <summary>Buys up to <paramref name="count"/> <paramref name="item"/> from the caravan (the one trade command with +n; as many as the gold and the room allow); the count bought.</summary>
     public int Buy(string item, int count)
     {
-        if (Partner is not { Closed: TradeRefusal.None } partner || Content.Trade.GoodOf(item) is not { } good)
+        if (Partner is null || Content.Trade.GoodOf(item) is null)
         {
             return 0;
         }
 
-        // Wave 3: the market's price moves with each unit; the most the gold (less this decision's spending) pays for.
+        // The most the gold (less this decision's spending) pays for and the storages take.
         int gold = Gold;
-        count = Largest(Math.Min(count, partner.StockOf(Id(item))), n => TradeRules.CheckBuy(Sim, item, n, out int t) == TradeRefusal.None && t <= gold);
-        if (count <= 0 || TradeRules.CheckBuy(Sim, item, count, out int total) != TradeRefusal.None)
+        count = Largest(Math.Min(count, TradeRules.MaxDealCount), n => TradeRules.Check(Sim, item, n, out int t) == TradeRefusal.None && t <= gold);
+        if (count <= 0 || TradeRules.Check(Sim, item, count, out int total) != TradeRefusal.None)
         {
             return 0;
         }
 
-        Enqueue(new TradeBuyCommand(item, count));
+        Enqueue(new TradeCommand(item, count));
         Reserve(FoodSupply.TaxItem, total);
         return count;
     }

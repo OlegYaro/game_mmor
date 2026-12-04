@@ -156,15 +156,15 @@ public partial class HubDock : Control
     }
 
     /// <summary>
-    /// While somebody trades (a caravan at the storage, the hero at a market) «Склад и торговля» carries a badge with how long the
-    /// caravan stays («17 ч», with <paramref name="hoursLeft"/> of at least 0) and its tip says so.
+    /// While a caravan stands at the storage «Склад и торговля» carries a badge with how long it stays («17 ч», with
+    /// <paramref name="hoursLeft"/> of at least 0) and its tip says so.
     /// </summary>
     public void SetCaravanHere(bool here, int hoursLeft = -1)
     {
         CaravanHere = here;
         bool timer = here && hoursLeft >= 0;
         _slots[Hub.Stock].Badge.Set(timer ? string.Format(CultureInfo.InvariantCulture, Tr("ui.window.trade_here_badge"), hoursLeft) : string.Empty, info: true);
-        _stockNote = timer ? string.Format(CultureInfo.InvariantCulture, Tr("ui.hub.caravan_here"), hoursLeft) : here ? Tr("ui.hub.market_here") : string.Empty;
+        _stockNote = timer ? string.Format(CultureInfo.InvariantCulture, Tr("ui.hub.caravan_here"), hoursLeft) : string.Empty;
         ShowTip();
     }
 

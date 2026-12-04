@@ -116,20 +116,11 @@ internal static class DesignAuditThresholds
 
     /// <summary>
     /// Wave 3 (ECO-013, SIM-006, К8, К13, the brief «золото к 60-му дню &lt; ~5000 при покупках &gt; 0»): playing by design on
-    /// normal, every seed ends 60 days with less gold than this in the treasury and has spent gold at the market. Before the wave:
-    /// 16 371 on average and nothing bought; wave 3: 750 on average, 5 440 bought (100 days: 3 364 on day 100).
+    /// normal, every seed ends 60 days with less gold than this in the treasury and has spent gold at the caravan (step 2 wave 2.4б,
+    /// CUT-12: the only trade partner). Before the wave: 16 371 on average and nothing bought; wave 3: 750 on average, 5 440 bought
+    /// (100 days: 3 364 on day 100).
     /// </summary>
     public const int DesignMaxGoldDay60 = 5000;
-
-    /// <summary>
-    /// Wave 3 (SIM-019, ECO-009, К11): the market remembers, so neither selling everything nor buying low and selling high pays.
-    /// Over the seeds on normal the arbitrage bot sells for less than it buys, and the bot that sells everything to the market ends
-    /// 60 days with at most this share (permille) of its gold before the wave (34 510; wave 3: 1 215, 35 ‰).
-    /// </summary>
-    public const int MarketSellerGoldVsBeforePermille = 200;
-
-    /// <summary>The market seller's mean gold on day 60 before wave 3 (docs/audit/sim, wave 2b).</summary>
-    public const int MarketSellerGoldBeforeWave3 = 34510;
 
     /// <summary>
     /// Wave 4 (SIM-009, 03_plan §F «первый меч через собственное производство не позже дня 22»): design, design_nopost (the mine behind

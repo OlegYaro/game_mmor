@@ -6,7 +6,7 @@ Read-only for the game: it never touches data/ or src/. Numbers taken from the C
 CODE_CONSTANTS with the file they live in, so the tables stay honest.
 
 Wave 3 (V2 = A, К8, К11, К15, R11): the trade prices follow from the work an item takes (section 4: LABOR_* below are the
-model's inputs; the data's prices are checked against it), the market remembers (section 11), the soldiers' upkeep, the era
+model's inputs; the data's prices are checked against it; since step 2 wave 2.4б constant caravan prices per ten), the soldiers' upkeep, the era
 limits and the winter are tabled, and the gold of the bots' runs is put against its sinks.
 
 Run: python3 tools/analysis/economy_calc.py
@@ -49,7 +49,6 @@ UNITS = {u["id"]: u for u in load("data/combat/units.json")}
 WORLD = one("data/worldgen/world.json")
 TEMPLATES = load("data/settlements/templates.json")
 ARMY = ECO.get("army", {"extraFoodPerDay": 0, "wageBase": 0, "wagePerCenterLevel": 0, "paysTax": True})
-MARKET = TRADE.get("market")
 SEASONS = TIME.get("seasons", [])
 WINTER = next((s for s in SEASONS if s.get("winter")), None)
 
@@ -76,8 +75,9 @@ CODE_CONSTANTS = [
     ("Казна", "золото не лежит на складе; налог, продажи, жалованье, золото в стоимости зданий — через казну", "src/Core/Economy/Treasury.cs"),
     ("Выход жителя за действие", "max(1, ⌊выход героя × ‰⌋); время действия растянуто, чтобы темп был точно выход героя × ‰", "src/Core/Jobs/JobBoard.cs (ResidentGatherTicks)"),
     ("Торговля: что продаётся", "рюкзак героя и главные склады (склад аванпоста — нет, ECO-010)", "src/Core/Trade/TradeRules.cs (CountTradable)"),
-    ("Рынок и караван (волна 3)", "одна память на город: проданное остаётся на рынке, запас и кошелёк возвращаются к норме на долю в день", "src/Core/Trade/MarketMemory.cs"),
-    ("Цена сделки", "каждая единица по запасу до неё; ‰ в сумме, покупка вверх, продажа вниз", "src/Core/Trade/MarketMemory.cs (BuyMilli, SellMilli)"),
+    ("Торговля (шаг 2, волна 2.4б)", "только караван у склада, без кошелька, запаса и памяти рынка; одна команда (+n купить, −n продать)", "src/Core/Trade/TradeRules.cs"),
+    ("Цена сделки", "постоянная: n × цена за 10 / 10, покупка вверх, продажа вниз; скидка друга только на покупку", "src/Core/Trade/TradeRules.cs (BuyPrice, SellPrice)"),
+    ("Цены за сколько", 10, "src/Core/Content/TradeDefinitions.cs (PriceCount)"),
     ("Сезоны (волна 3)", "день → сезон по календарю; ничего не хранится", "src/Core/Economy/Seasons.cs"),
     ("Регенерация ягод и камня", "нет (только деревья: пень → саженец)", "src/Core/Tiles/TileChanges.cs"),
 ]
@@ -88,7 +88,7 @@ TPS = TIME["ticksPerSecond"]
 TPH = TPD // 24
 CARRY = ECO["carryCapacity"]
 GOODS = {g["item"]: g for g in TRADE["goods"]}
-LEVELS = TRADE["levels"]
+PRICE_COUNT = 10  # every price is per ten items (TradeBalanceDef.PriceCount)
 YEAR = TIME["daysPerSeason"] * TIME["seasonsPerYear"]
 GROW_SHARE = sum(1 for s in SEASONS if s.get("fieldsGrow", True)) / max(1, len(SEASONS)) if SEASONS else 1.0
 
@@ -107,12 +107,12 @@ def fmt(x, nd=1):
 
 def unit_buy(item):
     g = GOODS.get(item)
-    return g["buy"] / g.get("lot", 1) if g else None
+    return g["buy"] / PRICE_COUNT if g else None
 
 
 def unit_sell(item):
     g = GOODS.get(item)
-    return g["sell"] / g.get("lot", 1) if g else None
+    return g["sell"] / PRICE_COUNT if g else None
 
 
 def value(amounts, price):
@@ -193,22 +193,18 @@ st_l1 = bdef["storage"]["levels"][0]["storage"]
 rows = []
 for iid, it in ITEMS.items():
     g = GOODS.get(iid)
-    stock = [int(g["stock"] * L["stockPermille"] / 1000) if g and g["minLevel"] <= li else 0 for li, L in enumerate(LEVELS)] if g else None
     rows.append([iid, it["category"], it.get("foodValue", 0), it["stackSize"],
-                 f"{g['buy']}/{g['sell']} за {g.get('lot', 1)}" if g else None,
+                 f"{g['buy']}/{g['sell']} за {PRICE_COUNT}" if g else None,
                  fmt(unit_buy(iid), 2) if g else None, fmt(unit_sell(iid), 2) if g else None,
                  f"{g['sell'] * 100 // g['buy']}%" if g else None,
-                 "/".join(str(s) for s in stock) if stock else None,
-                 (f"с ур. {g['minLevel']}" + (f", эпоха {g['minEra']}" if g.get("minEra") else "")) if g else None])
+                 (f"с эпохи {g['minEra']}" if g.get("minEra") else "всегда") if g else None])
 md.append(table(["Предмет", "Категория", "Еда", "Стек", "Покупка/продажа", "Купить за 1", "Продать за 1", "Продажа/покупка",
-                 "Норма запаса ур.0/1/2", "Продают"], rows))
-p("\nКошелёк города (и его каравана) по уровням: " + ", ".join(f"ур.{i}: {L['purse']}" for i, L in enumerate(LEVELS))
-  + ". Специалистов не продают: кузнец и лекарь учатся в своём здании (шаг 2, волна 2.4б).")
-if MARKET:
-    lo, hi = MARKET["minPricePermille"], MARKET["maxPricePermille"]
-    bad = [g["item"] for g in TRADE["goods"] if g["sell"] * hi >= g["buy"] * lo]
-    p(f"\nИнвариант «нет выгодного круга» (К11): продажа × {hi} ‰ < покупка × {lo} ‰ для каждого товара — "
-      + ("выполнен для всех." if not bad else "НАРУШЕН: " + ", ".join(bad) + "."))
+                 "Караван продаёт"], rows))
+p("\nТорговля — только караван у склада, цены постоянные (шаг 2, волна 2.4б, CUT-12): без кошелька, запаса, памяти рынка и рынков городов. "
+  "Специалистов не продают: кузнец и лекарь учатся в своём здании (шаг 2, волна 2.4б).")
+bad = [g["item"] for g in TRADE["goods"] if g["sell"] > g["buy"]]
+p("Инвариант «нет выгодного круга»: продажа не дороже покупки для каждого товара — "
+  + ("выполнен для всех." if not bad else "НАРУШЕН: " + ", ".join(bad) + "."))
 
 # ---------------------------------------------------------------- gathering
 h("## 2. Добыча: герой и жители")
@@ -392,20 +388,10 @@ for item, labor_days in [("ore", 1 / ore_day), ("ingot", 2 / ore_day + 1 / wood_
                          ("bow", 6 / wood_day + 3 / recipe_rate("recipe_lumber") + 1 / recipe_rate("recipe_bow"))]:
     g = GOODS[item]
     rows.append([item, fmt(labor_days, 3), fmt(unit_buy(item), 1), fmt(unit_buy(item) / (labor_days * LABOR_GOLD_PER_DAY), 1),
-                 f"ур. {g['minLevel']}" + (f", эпоха {g['minEra']}" if g.get("minEra") else "")])
+                 f"эпоха {g['minEra']}" if g.get("minEra") else "всегда"])
 md.append(table(["Товар", "Труд, рабочих дней", "Купить за 1", "Покупка/труд", "Продают с"], rows))
-if MARKET:
-    step = MARKET["stepPermille"] / 1000
-    rows = []
-    for item, counts in [("ore", [4, 8, 12]), ("sword", [1, 2, 3])]:
-        g = GOODS[item]
-        normal = int(g["stock"] * LEVELS[1]["stockPermille"] / 1000)
-        for n in counts:
-            total = sum(g["buy"] / g.get("lot", 1) * min(MARKET["maxPricePermille"] / 1000, 1 + step * i / g.get("lot", 1)) for i in range(n))
-            rows.append([item, normal, n, fmt(math.ceil(total), 0), fmt(total / n, 1)])
-    md.append(table(["Товар", "Норма у города ур.1", "Купить подряд", "Итого, зол.", "За штуку"], rows))
-p("\nК11: каждая купленная единица дорожает на десятую лота; 12 руды подряд стоят ≈ в полтора раза дороже первой. Руду возят только города (ур. ≥ 1, "
-  "с 10-го дня), мечи, луки и слитки — когда поселение игрока стало городом: свой рудник и аванпост — главный путь к железу (SIM-008).")
+p("\nЦены постоянные (шаг 2, волна 2.4б): руду караван продаёт с эпохи «Деревня» (P-269), мечи, луки и слитки — когда поселение игрока стало "
+  "городом: свой рудник и аванпост — главный путь к железу (SIM-008).")
 
 # ---------------------------------------------------------------- gold
 h("## 9. Золото: доход и стоки")
@@ -435,25 +421,6 @@ if runs:
         rows.append([day, fmt(avg("population"), 0), fmt(avg("taxed_gold"), 0), fmt(avg("sold_gold"), 0), fmt(avg("bought_gold"), 0), fmt(avg("gold"), 0)])
     md.append(table(["День", "Жителей", "Налог всего", "Продано всего", "Куплено всего", "В казне"], rows))
     p("\nРазница «налог + продажи − покупки − казна» — это жалованье, праздники, золото в зданиях и найм.")
-
-# ---------------------------------------------------------------- market memory
-if MARKET:
-    h("## 10. Рынок с памятью (К11)")
-    restore = MARKET["restorePermillePerDay"] / 1000
-    p(f"Запас и кошелёк возвращаются к норме на {fmt(restore * 100, 0)} % нормы в день; каждый лот ниже нормы — +{MARKET['stepPermille'] / 10} % к цене, выше — −; "
-      f"цена в пределах ×{MARKET['minPricePermille'] / 1000}…×{MARKET['maxPricePermille'] / 1000}. Дешёвые товары города ×{MARKET['cheapPermille'] / 1000} "
-      f"({MARKET['cheapCount']} из {', '.join(MARKET['cheapGoods'])}), нужные ×{MARKET['wantedPermille'] / 1000} ({MARKET['wantedCount']} из {', '.join(MARKET['wantedGoods'])}).")
-    g = GOODS["wood"]
-    normal = g["stock"]
-    rows = []
-    for stock in [0, normal // 4, normal // 2, normal, normal * 2, normal * 4]:
-        pm = min(MARKET["maxPricePermille"], max(MARKET["minPricePermille"], 1000 + MARKET["stepPermille"] * (normal - stock) // g.get("lot", 1)))
-        rows.append([stock, pm, fmt(g["buy"] * pm / 1000, 1), fmt(g["sell"] * pm / 1000, 1)])
-    md.append(table(["Дерево на рынке (норма 60)", "Цена, ‰", "Купить лот", "Продать лот"], rows))
-    rows = []
-    for li, L in enumerate(LEVELS):
-        rows.append([li, L["purse"], fmt(L["purse"] * restore, 0), fmt(L["purse"] * restore * 60, 0)])
-    md.append(table(["Уровень города", "Кошелёк", "Возвращается в день", "За 60 дней (предел продаж одному городу без покупок)"], rows))
 
 # ---------------------------------------------------------------- arrivals
 h("## 11. Рост населения")

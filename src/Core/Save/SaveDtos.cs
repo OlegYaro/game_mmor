@@ -123,10 +123,10 @@ public sealed record PlaceWoundDto(int Point, int LostPoints, long UntilTick);
 public sealed record EdictDto(string Edict, long StartTick, long UntilTick);
 
 /// <summary>
-/// The factions' table (M4, ADR 0014 a, format v10; the caravans and the trade bonus since v18, the towns' markets since v19,
-/// the travelling party since v21; the settlements' specialists of v20 are gone since v104). Without a world, and in a game whose
+/// The factions' table (M4, ADR 0014 a, format v10; the caravans and the trade bonus since v18, the travelling party since v21; the
+/// settlements' specialists of v20 and the towns' markets of v19 are gone since v104). Without a world, and in a game whose
 /// table is not set up, it is <c>{graceUntilTick: -1, states: [], relations: [], settlements: [], parties: [], nextPartyId: 1,
-/// caravans: [], nextCaravanId: 1, nextCaravanTick: -1, tradeBonusDay: -1, tradeBonusCount: 0, markets: [], travels: []}</c>.
+/// caravans: [], nextCaravanId: 1, nextCaravanTick: -1, tradeBonusDay: -1, tradeBonusCount: 0, travels: []}</c>.
 /// </summary>
 /// <param name="GraceUntilTick">End of the grace period; -1 while the table is not set up.</param>
 /// <param name="States">Raid state per AI faction, in faction order.</param>
@@ -139,7 +139,6 @@ public sealed record EdictDto(string Edict, long StartTick, long UntilTick);
 /// <param name="NextCaravanTick">Tick the next caravan sets out; -1: on the first caravan day of the trade data (since v18).</param>
 /// <param name="TradeBonusDay">Game day of the trade bonus count; -1 before the first deal (since v18).</param>
 /// <param name="TradeBonusCount">Deals that moved the relation on that day (since v18).</param>
-/// <param name="Markets">What the towns' markets have left on the day the player traded there, in settlement order (since v19, M5 slice C3).</param>
 /// <param name="Travels">The player's travelling party across the world map: none or one (since v21, M5 slice C5).</param>
 /// <param name="Captives">The captives in number order (since v23, frame K-2; empty today).</param>
 /// <param name="NextCaptiveId">Number of the next captive (since v23).</param>
@@ -171,7 +170,6 @@ public sealed record FactionsDto(
     long NextCaravanTick,
     long TradeBonusDay,
     int TradeBonusCount,
-    IReadOnlyList<MarketDto> Markets,
     IReadOnlyList<TravelDto> Travels,
     IReadOnlyList<CaptiveDto> Captives,
     int NextCaptiveId,
@@ -215,31 +213,20 @@ public sealed record CaptiveDto(int Id, string Holder, string Origin, int Settle
 public sealed record TravelDto(long StartTick, long ArriveTick, int StartTile, int TargetTile, IReadOnlyList<int> MemberIndices,
     IReadOnlyList<int> MemberGenerations, IReadOnlyList<int> Route);
 
-/// <summary>What a town's market has left on one game day (format v19, M5 slice C3; no specialists since v104).</summary>
-/// <param name="Settlement">The town (a faction settlement number).</param>
-/// <param name="Day">Game day of the record.</param>
-/// <param name="Purse">Gold the market has left.</param>
-/// <param name="Goods">What it has left for sale, in the order of the trade data.</param>
-public sealed record MarketDto(int Settlement, long Day, int Purse, IReadOnlyList<CaravanGoodsDto> Goods);
-
-/// <summary>A caravan (format v18, M5 slice C2; no specialists since v104).</summary>
+/// <summary>A caravan (format v18, M5 slice C2; since v104 no specialists, no level, purse or goods: constant prices, CUT-12).</summary>
 /// <param name="Id">Caravan number, from 1.</param>
 /// <param name="Faction">Its faction's name (a race id).</param>
 /// <param name="Source">Settlement it comes from (0: none, a developer's caravan).</param>
-/// <param name="Level">Level index of the source when it set out.</param>
 /// <param name="State"><c>coming</c> or <c>standing</c>.</param>
 /// <param name="DepartTick">Tick it set out.</param>
 /// <param name="ArriveTick">Tick it reaches (or reached) the center.</param>
 /// <param name="LeaveTick">Tick it leaves; -1 while coming.</param>
 /// <param name="Tile">Tile index where it stands; -1 while coming.</param>
-/// <param name="Purse">Gold it has left.</param>
-/// <param name="Goods">What it has for sale, in the order of the trade data.</param>
-public sealed record CaravanDto(int Id, string Faction, int Source, int Level, string State, long DepartTick, long ArriveTick, long LeaveTick, int Tile,
-    int Purse, IReadOnlyList<CaravanGoodsDto> Goods);
+public sealed record CaravanDto(int Id, string Faction, int Source, string State, long DepartTick, long ArriveTick, long LeaveTick, int Tile);
 
-/// <summary>How many of one item a caravan has for sale.</summary>
+/// <summary>How many of one item: a raid party's supplies (<see cref="PartyDto"/>).</summary>
 /// <param name="Item">Item id.</param>
-/// <param name="Count">How many are left.</param>
+/// <param name="Count">How many.</param>
 public sealed record CaravanGoodsDto(string Item, int Count);
 
 /// <summary>The raid state of one AI faction.</summary>

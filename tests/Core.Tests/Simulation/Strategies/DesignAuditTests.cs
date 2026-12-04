@@ -632,9 +632,10 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
         }
     }
 
-    // Wave 3 (ECO-008, ECO-013, SIM-006, SIM-019, К8, К11, К13): no trade exploit pays and the gold goes somewhere — ore bought
-    // and swords sold do not beat the design to its first guard, the design spends its gold at the market and ends 60 days
-    // poorer than 5000, arbitrage loses, and selling everything earns a fraction of what it did before the market remembered.
+    // Wave 3 (ECO-008, ECO-013, SIM-006, К8, К13): no trade exploit pays and the gold goes somewhere — ore bought and swords sold
+    // do not beat the design to its first guard, and the design spends its gold at the caravan and ends 60 days poorer than 5000.
+    // Step 2 wave 2.4б (CUT-12): the town market is gone, and with it the arbitrage and market_seller checks; buying and selling
+    // back at the caravan never pays (FriendPerksTests, ContentCatalog's check of the data).
     private static void CheckEconomy(IReadOnlyList<AuditRun> runs, List<string> failures)
     {
         List<AuditRun> Normal(string strategy) => [.. runs.Where(r => r.Strategy == strategy && r.Difficulty == Difficulty.Normal)];
@@ -656,23 +657,8 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
             long bought = Total(run, "bought_gold", 60);
             if (gold >= DesignAuditThresholds.DesignMaxGoldDay60 || bought <= 0)
             {
-                failures.Add($"{run.Key}: {gold} gold on day 60, {bought} spent at the market");
+                failures.Add($"{run.Key}: {gold} gold on day 60, {bought} spent at the caravan");
             }
-        }
-
-        List<AuditRun> arbitrage = Normal("arbitrage");
-        long sold = arbitrage.Sum(r => Total(r, "sold_gold", r.Rows.Count));
-        long paid = arbitrage.Sum(r => Total(r, "bought_gold", r.Rows.Count));
-        if (arbitrage.Count > 0 && sold >= paid)
-        {
-            failures.Add($"arbitrage normal: sold for {sold}, bought for {paid}");
-        }
-
-        List<AuditRun> seller = [.. Normal("market_seller").Where(r => r.Rows.Count >= 60)];
-        if (seller.Count > 0 && seller.Average(r => r.Rows[59].Long("gold")) * 1000
-            > (double)DesignAuditThresholds.MarketSellerGoldBeforeWave3 * DesignAuditThresholds.MarketSellerGoldVsBeforePermille)
-        {
-            failures.Add($"market_seller normal: {seller.Average(r => r.Rows[59].Long("gold")):0} gold on day 60");
         }
     }
 

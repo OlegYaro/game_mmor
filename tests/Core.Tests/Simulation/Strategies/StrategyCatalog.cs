@@ -30,7 +30,6 @@ internal static class StrategyCatalog
     public static IReadOnlyList<StrategyEntry> All { get; } =
     [
         new("idle", () => new IdleStrategy(), _normal),
-        new("trade_only", () => new TradeOnlyStrategy(), _normal),
         new("hero_solo", () => new HeroSoloStrategy(), _normal),
         new("greedy", () => new GreedyStrategy(), _normalPeaceful),
         Settler(new SettlerOptions
@@ -314,13 +313,6 @@ internal static class StrategyCatalog
         }, _normal),
         Settler(new SettlerOptions
         {
-            Name = "market_seller",
-            Description = "Рынок города: design + раз в 2 дня герой ходит на рынок ближайшего города людей продавать всё (рынок пополняется каждый день).",
-            SellAll = true,
-            MarketTrips = true,
-        }, _normal),
-        Settler(new SettlerOptions
-        {
             Name = "no_farms",
             Description = "Без полей: как design, но ни одного поля (еда — только собирательство фермеров).",
             Fields = false,
@@ -336,7 +328,6 @@ internal static class StrategyCatalog
             Raid = false,
         }, _normalPeaceful),
         new("novice_hints", () => new GuidedStrategy(), _normal),
-        new("arbitrage", () => new ArbitrageStrategy(), _normal),
         new("poi_hunter", () => new PoiHunterStrategy(), _normal),
     ];
 

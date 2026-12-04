@@ -36,10 +36,7 @@ public sealed class CaravanTests
         long dx = source.X - center.X;
         long dy = source.Y - center.Y;
         long travel = Core.Raids.RaidParty.ISqrt((dx * dx) + (dy * dy)) * TradeData.TravelTicksPerTile;
-        Assert.Equal((1, Human, village, 0, CaravanState.Coming, first, first + travel, FactionTable.Never, -1, TradeData.Levels[0].Purse),
-            (coming.Id, coming.Faction, coming.Source, coming.Level, coming.State, coming.DepartTick, coming.ArriveTick, coming.LeaveTick, coming.Tile, coming.Purse));
-        Assert.Equal(TradeData.Goods.Where(g => g.MinLevel == 0).Select(g => (g.Item, g.Stock)),
-            coming.Goods.Select(g => (sim.Content.Get(g.Item).Id, g.Count)));
+        Assert.Equal(new CaravanRecord(1, Human, village, CaravanState.Coming, first, first + travel, FactionTable.Never, -1), coming);
         long day = sim.Calendar.TicksPerDay;
         Assert.InRange(sim.World.Factions.NextCaravanTick, first + (TradeData.IntervalMinDays * day), first + (TradeData.IntervalMaxDays * day));
         Assert.Equal(TradeEventKind.CaravanSetOut, sim.World.TradeEvents[^1].Kind);
@@ -202,27 +199,22 @@ public sealed class CaravanTests
 
     [Fact]
     [Trait("Req", "FR-ECO-07")]
-    public void ACaravanFromALargerVillageCarriesMoreAndBetterGoods()
+    public void ACaravanFromALargerVillageTradesAtTheSamePricesAndTheEraOpensTheGoods()
     {
-        (Simulation sim, _, _) = NewTradeTown(level: 1);
-        CaravanRecord caravan = ArriveNow(sim);
+        // Step 2 wave 2.4б (CUT-12): no purse, no stock, no level of its own: the prices are the data's, whatever village sends it.
+        (Simulation small, _, _) = NewTradeTown(level: 0);
+        (Simulation large, _, _) = NewTradeTown(level: 1);
+        ArriveNow(small);
+        ArriveNow(large);
+        Assert.Equal(TradeView.Build(small)!.Goods, TradeView.Build(large)!.Goods);
 
-        Assert.Equal(1, caravan.Level);
-        Assert.Equal(TradeData.Levels[1].Purse, caravan.Purse);
-
-        // Wave 3: swords, bows and ingots only once the player's settlement is a town; the rest at the level's stock.
-        Assert.Equal(TradeData.Goods.Where(g => g.MinEra is null).Select(g => (g.Item, g.Stock * TradeData.Levels[1].StockPermille / 1000)),
-            caravan.Goods.Select(g => (sim.Content.Get(g.Item).Id, g.Count)));
-        Assert.DoesNotContain(caravan.Goods, g => sim.Content.Get(g.Item).Id == "sword");
-        Assert.Equal(TradeRefusal.NotYet, TradeRules.CheckBuy(sim, "sword", 1, out _));
-
-        // A town: the caravan sells from its town's stock (one memory per town), which now has them.
-        Assert.True(sim.Content.TryGetId("town", out DefId town));
-        sim.World!.ReachedEra = town;
-        Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "sword", 1, out _));
-        sim.World.Factions.CaravansList.Clear();
-        CaravanRecord next = ArriveNow(sim);
-        Assert.Equal(TradeData.Goods.Single(g => g.Item == "sword").Stock * TradeData.Levels[1].StockPermille / 1000, next.StockOf(Id(sim, "sword")));
+        // Wave 3: swords, bows and ingots only once the player's settlement is a town.
+        Assert.Equal(TradeRefusal.NotYet, TradeRules.Check(large, "sword", 1, out _));
+        Assert.True(TradeView.Build(large)!.Goods.Single(g => g.Item == "sword").NotYet);
+        Assert.True(large.Content.TryGetId("town", out DefId town));
+        large.World!.ReachedEra = town;
+        Assert.Equal(TradeRefusal.None, TradeRules.Check(large, "sword", 1, out _));
+        Assert.False(TradeView.Build(large)!.Goods.Single(g => g.Item == "sword").NotYet);
     }
 
     [Fact]
@@ -232,7 +224,7 @@ public sealed class CaravanTests
         (Simulation sim, _) = JobTestWorld.NewSettlement();
         CaravanRecord caravan = ArriveNow(sim);
 
-        Assert.Equal((0, Human, 0), (caravan.Source, caravan.Faction, caravan.Level));
+        Assert.Equal((0, Human), (caravan.Source, caravan.Faction));
         sim.Enqueue(new DevCaravanCommand()); // a second one is ignored while one stands
         sim.Step();
         Assert.Single(sim.World!.Factions.Caravans);
@@ -246,7 +238,7 @@ public sealed class CaravanTests
         // A new player: little gold, no dev command; the caravan sets out on day 1 (first caravan day) and arrives by itself.
         (Simulation sim, _, _) = NewTradeTown(gold: 30);
         Assert.Equal(1, TradeData.FirstCaravanDay);
-        Assert.False(TradePartners.IsAvailable(sim));
+        Assert.False(TradeRules.IsAvailable(sim));
         TradeOutlook before = TradeView.Outlook(sim);
         Assert.Equal((false, FirstDay(sim), CaravanRules.CanSetOut), (before.Coming, before.Tick, before.Why));
 
@@ -259,33 +251,36 @@ public sealed class CaravanTests
         Assert.Equal(coming.ArriveTick - coming.DepartTick, setOut.Gold);
 
         ResidentTestWorld.StepTo(sim, coming.ArriveTick);
-        Assert.True(TradePartners.IsAvailable(sim));
+        Assert.True(TradeRules.IsAvailable(sim));
         long wood = Construction.CountAvailable(sim, Id(sim, "wood"));
         int gold = Gold(sim);
         Assert.InRange(gold, 1, 30);
 
-        // The most wood the gold buys (wave 3: the market's price, dearer with each unit).
+        // The most wood the gold buys (the constant price per ten, less the friend's discount, rounded up once).
         int count = 0;
-        while (TradeRules.CheckBuy(sim, "wood", count + 1, out _) == TradeRefusal.None)
+        while (TradeRules.Check(sim, "wood", count + 1, out _) == TradeRefusal.None)
         {
             count++;
         }
 
-        Assert.InRange(count, 1, gold * 10 / TradeData.GoodOf("wood")!.Buy);
-        TradeRules.CheckBuy(sim, "wood", count, out int price);
-        List<TradeEvent> events = Run(sim, new TradeBuyCommand("wood", count));
+        Assert.True(count >= 1, "a poor player cannot buy a single piece of wood");
+        Assert.Equal(TradeRefusal.NoGold, TradeRules.Check(sim, "wood", count + 1, out int dearer));
+        Assert.True(dearer > gold);
+        TradeRules.Check(sim, "wood", count, out int price);
+        Assert.InRange(price, 1, gold);
+        List<TradeEvent> events = Run(sim, new TradeCommand("wood", count));
         Assert.Equal((TradeEventKind.Bought, price), (Assert.Single(events).Kind, events[0].Gold));
         Assert.Equal(gold - price, Gold(sim));
         Assert.Equal(wood + count, Construction.CountAvailable(sim, Id(sim, "wood")));
 
         // One more than the gold allows is refused with the gold it lacks.
         int more = 1;
-        while (TradeRules.CheckBuy(sim, "wood", more, out _) == TradeRefusal.None)
+        while (TradeRules.Check(sim, "wood", more, out _) == TradeRefusal.None)
         {
             more++;
         }
 
-        List<TradeEvent> refused = Run(sim, new TradeBuyCommand("wood", more));
+        List<TradeEvent> refused = Run(sim, new TradeCommand("wood", more));
         Assert.Equal((TradeEventKind.Refused, "no_gold"), (refused[0].Kind, refused[0].Reason));
     }
 

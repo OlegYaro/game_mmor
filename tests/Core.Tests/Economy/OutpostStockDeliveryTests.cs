@@ -52,9 +52,9 @@ public sealed class OutpostStockDeliveryTests
         Assert.Equal(25, Construction.CountAvailable(sim, ore)); // a building may still be paid from it
         Assert.Equal(5, Core.Trade.TradeRules.CountTradable(sim, ore));
         Core.Tests.Trade.TradeTestWorld.ArriveNow(sim);
-        Assert.Equal(Core.Trade.TradeRefusal.NoItems, Core.Trade.TradeRules.CheckSell(sim, "ore", 6, out _));
-        Assert.Equal(Core.Trade.TradeRefusal.None, Core.Trade.TradeRules.CheckSell(sim, "ore", 5, out _));
-        sim.Enqueue(new Core.Sim.TradeSellCommand("ore", 5));
+        Assert.Equal(Core.Trade.TradeRefusal.NoItems, Core.Trade.TradeRules.Check(sim, "ore", -6, out _));
+        Assert.Equal(Core.Trade.TradeRefusal.None, Core.Trade.TradeRules.Check(sim, "ore", -5, out _));
+        sim.Enqueue(new Core.Sim.TradeCommand("ore", -5));
         sim.Step();
         Assert.Equal((20, 0), (Core.Tests.Jobs.JobTestWorld.Stored(sim, outpost, "ore"), Core.Tests.Jobs.JobTestWorld.Stored(sim, second, "ore")));
     }

@@ -76,11 +76,6 @@ internal sealed record SettlerOptions
     /// <summary>Sells everything above a small reserve (else only the surplus of wood and stone).</summary>
     public bool SellAll { get; init; }
 
-    /// <summary>Walks to the nearest human town's market every <see cref="MarketEveryDays"/> days to sell.</summary>
-    public bool MarketTrips { get; init; }
-
-    public int MarketEveryDays { get; init; } = 2;
-
     public bool Raid { get; init; } = true;
 
     /// <summary>Soldiers before the own raid sets out.</summary>
@@ -193,7 +188,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
 
     private readonly SettlerOptions _o = options;
     private bool _founded;
-    private long _lastMarketDay = -100;
     private int _ladderCampaigns;
     private int _strongholdTries;
 
@@ -335,13 +329,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             }
 
             raiding = RaidState is not RaidStage.None and not RaidStage.Done;
-        }
-
-        if (!raiding && _o.MarketTrips && (OnTownTrip || bot.Day - _lastMarketDay >= _o.MarketEveryDays))
-        {
-            _lastMarketDay = bot.Day;
-            VisitTown(bot, SellAtMarket);
-            return;
         }
 
         if (!_o.Naive)
@@ -584,7 +571,7 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
 
     private void Trade(BotContext bot)
     {
-        if (bot.Partner is not { Closed: Core.Trade.TradeRefusal.None })
+        if (bot.Partner is null)
         {
             return;
         }
@@ -668,17 +655,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             ["bread"] = (int)Math.Min(100000, food),
         };
         SellSurplus(bot, keep);
-    }
-
-    private bool SellAtMarket(BotContext bot)
-    {
-        if (_o.BuyMilitary)
-        {
-            BuyMilitaryGoods(bot);
-        }
-
-        SellAllButReserve(bot);
-        return true;
     }
 }
 

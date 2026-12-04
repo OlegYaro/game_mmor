@@ -618,7 +618,6 @@ public readonly record struct CaptiveRecord(int Id, byte Holder, byte Origin, in
 /// <param name="NextCaravanTick">Tick the next caravan sets out; <see cref="FactionTable.Never"/>: on the first caravan day of the trade data.</param>
 /// <param name="TradeBonusDay">Game day of <paramref name="TradeBonusCount"/>; <see cref="FactionTable.Never"/> before the first deal.</param>
 /// <param name="TradeBonusCount">Deals that moved the relation on <paramref name="TradeBonusDay"/>.</param>
-/// <param name="Markets">What the towns' markets had after the last deal, in settlement order (M5 slice C3, format v19; empty before; wave 3: a memory read with the days since).</param>
 /// <param name="Travel">The player's travelling party, or null (M5 slice C5, format v21; null before).</param>
 /// <param name="Captives">The captives in number order (format v23, frame K-2; empty before; wave 6 fills it).</param>
 /// <param name="NextCaptiveId">Number of the next captive (format v23).</param>
@@ -638,7 +637,6 @@ public sealed record FactionTableState(
     long NextCaravanTick = FactionTable.Never,
     long TradeBonusDay = FactionTable.Never,
     int TradeBonusCount = 0,
-    IReadOnlyList<MarketRecord>? Markets = null,
     Travel.TravelRecord? Travel = null,
     IReadOnlyList<CaptiveRecord>? Captives = null,
     int NextCaptiveId = FactionTable.FirstCaptiveId,
@@ -650,15 +648,12 @@ public sealed record FactionTableState(
     /// <summary>The captives, never null.</summary>
     internal IReadOnlyList<CaptiveRecord> CaptiveList => Captives ?? [];
 
-    /// <summary>The towns' markets, never null.</summary>
-    internal IReadOnlyList<MarketRecord> MarketList => Markets ?? [];
-
     /// <inheritdoc />
     public bool Equals(FactionTableState? other) =>
         other is not null && GraceUntilTick == other.GraceUntilTick && NextPartyId == other.NextPartyId && States.SequenceEqual(other.States)
         && Relations.SequenceEqual(other.Relations) && Settlements.SequenceEqual(other.Settlements) && Parties.SequenceEqual(other.Parties)
         && CaravanList.SequenceEqual(other.CaravanList) && NextCaravanId == other.NextCaravanId && NextCaravanTick == other.NextCaravanTick
-        && TradeBonusDay == other.TradeBonusDay && TradeBonusCount == other.TradeBonusCount && MarketList.SequenceEqual(other.MarketList)
+        && TradeBonusDay == other.TradeBonusDay && TradeBonusCount == other.TradeBonusCount
         && Equals(Travel, other.Travel) && CaptiveList.SequenceEqual(other.CaptiveList)
         && NextCaptiveId == other.NextCaptiveId && Equals(LastRaid, other.LastRaid);
 
@@ -699,7 +694,6 @@ public sealed class FactionTable : IStateHashable
     internal readonly List<SettlementRecord> SettlementsList = [];
     internal readonly List<PartyRecord> PartiesList = [];
     internal readonly List<CaravanRecord> CaravansList = [];
-    internal readonly List<MarketRecord> MarketsList = [];
     internal readonly List<CaptiveRecord> CaptivesList = [];
 
     /// <summary>The table of a new game before the factions are set up, and of every save from before format v10.</summary>
@@ -740,13 +734,6 @@ public sealed class FactionTable : IStateHashable
 
     /// <summary>Deals that moved the relation on <see cref="TradeBonusDay"/> (at most <see cref="TradeBalanceDef.BonusesPerDay"/>).</summary>
     public int TradeBonusCount { get; internal set; }
-
-    /// <summary>
-    /// What the towns' markets had after the player's last deal there or with their caravans, in settlement order (M5 slice C3,
-    /// <see cref="TownMarkets"/>; wave 3: a memory that comes back to the normal a share a day, <see cref="MarketMemory"/>): a town
-    /// without a record has its full stock.
-    /// </summary>
-    public IReadOnlyList<MarketRecord> Markets => MarketsList;
 
     /// <summary>
     /// The player's travelling party across the world map (M5 slice C5, <see cref="Travel.TravelRules"/>), or null when nobody
@@ -793,8 +780,7 @@ public sealed class FactionTable : IStateHashable
     /// <summary>Snapshot for saving.</summary>
     public FactionTableState CaptureState() =>
         new(GraceUntilTick, StatesList.ToArray(), RelationsList.ToArray(), SettlementsList.ToArray(), PartiesList.ToArray(), NextPartyId,
-            CaravansList.ToArray(), NextCaravanId, NextCaravanTick, TradeBonusDay, TradeBonusCount, MarketsList.ToArray(),
-            Travel, CaptivesList.ToArray(), NextCaptiveId, LastRaid);
+            CaravansList.ToArray(), NextCaravanId, NextCaravanTick, TradeBonusDay, TradeBonusCount, Travel, CaptivesList.ToArray(), NextCaptiveId, LastRaid);
 
     /// <summary>Replaces the whole table with <paramref name="state"/> (checked by the caller).</summary>
     internal void Load(FactionTableState state)
@@ -816,8 +802,6 @@ public sealed class FactionTable : IStateHashable
         NextCaravanTick = state.NextCaravanTick;
         TradeBonusDay = state.TradeBonusDay;
         TradeBonusCount = state.TradeBonusCount;
-        MarketsList.Clear();
-        MarketsList.AddRange(state.MarketList);
         Travel = state.Travel;
         CaptivesList.Clear();
         CaptivesList.AddRange(state.CaptiveList);
@@ -827,7 +811,7 @@ public sealed class FactionTable : IStateHashable
 
     /// <summary>
     /// Writes the grace tick, the next party number, then each list with its count first; then (format v18) the next caravan's
-    /// number and tick, the trade bonus day and count, and the caravans; then (format v19) the towns' markets; then (format v21) whether the player's party travels and, if so, its record; then, only when
+    /// number and tick, the trade bonus day and count, and the caravans; then (format v21) whether the player's party travels and, if so, its record; then, only when
     /// a field of format v23 differs from its default (wave 2, frame K-2), <see cref="FactionTableV23.HashMarker"/>, the v23
     /// fields of every faction state, settlement and party in their order, the captives with their count first and the next
     /// captive's number; then, only while a campaign uses them, <see cref="FactionTableCampaign.HashMarker"/> and the campaign's fields of
@@ -850,7 +834,6 @@ public sealed class FactionTable : IStateHashable
         writer.WriteInt64(TradeBonusDay);
         writer.WriteInt32(TradeBonusCount);
         WriteList(writer, CaravansList);
-        WriteList(writer, MarketsList);
         writer.WriteBool(Travel is not null);
         Travel?.WriteState(writer);
         if (HasV23State())
@@ -991,7 +974,7 @@ public sealed class FactionTable : IStateHashable
             previousId = p.Id;
         }
 
-        return CheckCaravans(state, content, mapSize) ?? CheckMarkets(state, content) ?? CheckTravel(state, mapSize)
+        return CheckCaravans(state, content, mapSize) ??CheckTravel(state, mapSize)
             ?? CheckCaptives(state, content) ?? CheckLastRaid(state, content, mapSize);
     }
 
@@ -1084,28 +1067,8 @@ public sealed class FactionTable : IStateHashable
         return ok ? null : $"travel {t} is invalid";
     }
 
-    // The towns' markets (format v19): one per settlement of the table at most, in settlement order, on a day that has
-    // begun; goods of items, nothing negative.
-    private static string? CheckMarkets(FactionTableState state, ContentCatalog content)
-    {
-        int previous = FirstSettlementId - 1;
-        foreach (MarketRecord m in state.MarketList)
-        {
-            bool ok = m is not null && m.Settlement > previous && state.Settlements.Any(s => s.Id == m.Settlement) && m.Day >= 0 && m.Purse >= 0
-                && m.Goods.All(g => g.Count >= 0 && g.Item.Value >= 1 && g.Item.Value <= content.Count && content.Get(g.Item) is ItemDef);
-            if (!ok)
-            {
-                return $"market of settlement {m?.Settlement} is invalid or out of order";
-            }
-
-            previous = m!.Settlement;
-        }
-
-        return null;
-    }
-
     // The caravans (format v18): numbered below the next number in order, of an AI faction, standing ones on a tile of the map
-    // with a leave tick, coming ones on none; goods of items, nothing negative.
+    // with a leave tick, coming ones on none.
     private static string? CheckCaravans(FactionTableState state, ContentCatalog content, int mapSize)
     {
         if (state.NextCaravanId < FirstCaravanId || state.NextCaravanTick < Never || state.TradeBonusDay < Never || state.TradeBonusCount < 0)
@@ -1118,11 +1081,10 @@ public sealed class FactionTable : IStateHashable
         {
             bool standing = c is { State: CaravanState.Standing };
             bool ok = c is not null && c.Id > previousId && c.Id < state.NextCaravanId && FactionIds.IsAi(content, c.Faction) && c.Source >= 0
-                && c.Level >= 0 && Enum.IsDefined(c.State) && c.Purse >= 0 && c.DepartTick >= 0 && c.ArriveTick >= c.DepartTick
+                && Enum.IsDefined(c.State) && c.DepartTick >= 0 && c.ArriveTick >= c.DepartTick
                 && (standing
                     ? c.Tile >= 0 && c.Tile < mapSize * mapSize && c.LeaveTick >= c.ArriveTick
-                    : c.Tile == -1 && c.LeaveTick == Never)
-                && c.Goods.All(g => g.Count >= 0 && g.Item.Value >= 1 && g.Item.Value <= content.Count && content.Get(g.Item) is ItemDef);
+                    : c.Tile == -1 && c.LeaveTick == Never);
             if (!ok)
             {
                 return $"caravan {c?.Id} is invalid or out of order";

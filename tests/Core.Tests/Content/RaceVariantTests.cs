@@ -23,7 +23,8 @@ public sealed class RaceVariantTests
         foreach (string id in used)
         {
             BuildingDef def = content.Buildings.Single(b => b.Id == id);
-            bool linked = def.RaceVariantOf is not null || string.Equals(id, content.Trade.MarketBuilding, StringComparison.Ordinal);
+            // Step 2 wave 2.4б (CUT-12): nothing trades at a human town's market any more; it stays in the towns as scenery.
+            bool linked = def.RaceVariantOf is not null || string.Equals(id, "market", StringComparison.Ordinal);
             if (!def.PlayerBuildable && !linked)
             {
                 unexplained.Add(id);

@@ -165,7 +165,7 @@ internal sealed class RunMetrics
         _difficulty = difficulty;
         foreach (TradeGoodDef good in bot.Content.Trade.Goods)
         {
-            _sellPrice[good.Item] = good.Sell * 1000 / good.Lot; // wave 3: prices are per lot; thousandths of gold apiece
+            _sellPrice[good.Item] = good.Sell * 1000 / TradeBalanceDef.PriceCount; // prices are per ten; thousandths of gold apiece
         }
 
         _sellPrice["gold"] = 1000;
@@ -476,16 +476,14 @@ internal sealed class RunMetrics
         }
 
         options += upgradable.Count;
-        if (TradePartners.Current(sim) is { Closed: TradeRefusal.None })
+        if (TradeRules.IsAvailable(sim))
         {
-            int gold = TradeRules.GoldOf(sim);
             bool canSell = false;
             bool canBuy = false;
             foreach (TradeGoodDef good in _bot.Content.Trade.Goods)
             {
-                DefId item = _bot.Id(good.Item);
-                canSell |= good.Sell > 0 && TradeRules.CheckSell(sim, good.Item, 1, out _) == TradeRefusal.None;
-                canBuy |= TradeRules.CheckBuy(sim, good.Item, 1, out _) == TradeRefusal.None && gold > 0;
+                canSell |= TradeRules.Check(sim, good.Item, -1, out _) == TradeRefusal.None;
+                canBuy |= TradeRules.Check(sim, good.Item, 1, out _) == TradeRefusal.None;
             }
 
             options += (canSell ? 1 : 0) + (canBuy ? 1 : 0);

@@ -178,8 +178,7 @@ public static class CaravanRules
 
     /// <summary>
     /// Executes <see cref="DevCaravanCommand"/> (console <c>caravan now</c>): a caravan stands at the storage at once, from the
-    /// source the rules would pick or, without one, from the first trading race at the first level with no source (a
-    /// developer's caravan). The schedule is not touched; nothing happens without a center, during an alarm or with a caravan
+    /// source the rules would pick or, without one, from the first trading race with no source (a developer's caravan). The schedule is not touched; nothing happens without a center, during an alarm or with a caravan
     /// already there (logged).
     /// </summary>
     internal static void DevArrive(Simulation sim)
@@ -238,22 +237,13 @@ public static class CaravanRules
             LogField.Of("arrive", caravan.ArriveTick), LogField.Of("next", table.NextCaravanTick));
     }
 
-    // A new coming caravan from `source`: the goods of its level and its purse (nothing rolled).
+    // A new coming caravan from `source` (nothing rolled; step 2 wave 2.4б, CUT-12: no purse and no stock, the prices are constant).
     private static CaravanRecord Compose(Simulation sim, GameWorld world, SettlementRecord source, long arriveTick)
     {
-        // Wave 3 (К11): it carries what its town's market has now (a developer's caravan without a town: the normal stock).
-        (int purse, IReadOnlyList<CaravanGoods> goods) = MarketMemory.Normal(sim, source.Level);
-        if (source.Id > 0)
-        {
-            MarketRecord market = TownMarkets.Today(sim, world, source);
-            (purse, goods) = (market.Purse, market.Goods);
-        }
-
         FactionTable table = world.Factions;
         int id = table.NextCaravanId;
         table.NextCaravanId = id + 1;
-        return new CaravanRecord(id, source.Faction, source.Id, source.Level, CaravanState.Coming, sim.Tick, arriveTick, FactionTable.Never, -1, purse,
-            goods);
+        return new CaravanRecord(id, source.Faction, source.Id, CaravanState.Coming, sim.Tick, arriveTick, FactionTable.Never, -1);
     }
 
     // The caravan reaches the center: it stands next to the storage, or turns back.
@@ -284,8 +274,7 @@ public static class CaravanRules
             Tile = tile,
         };
         world.Factions.CaravansList[index] = standing;
-        world.AddTradeEvent(sim.Tick, TradeEventKind.CaravanArrived, standing.Faction, standing.Source, string.Empty, 0,
-            standing.Purse, string.Empty, tile);
+        world.AddTradeEvent(sim.Tick, TradeEventKind.CaravanArrived, standing.Faction, standing.Source, string.Empty, 0, 0, string.Empty, tile);
         sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "Caravan {id} of {faction} stands at tile {tile} until tick {leave}",
             LogField.Of("id", standing.Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, standing.Faction)), LogField.Of("tile", tile),
             LogField.Of("leave", standing.LeaveTick));

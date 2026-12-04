@@ -200,7 +200,6 @@ ui.inspector.close,Закрыть,Close
 ui.inspector.level,Уровень {0} из {1},Level {0} of {1}
 ui.inspector.foreign,Чужое здание: {0},Foreign building: {0}
 ui.inspector.variant,Вариант здания: {0},A variant of: {0}
-ui.inspector.market,Здесь герой торгует с городом (клавиша T),Here the hero trades with the town (key T)
 ui.build.not_yours,Это не ваше здание,This is not your building
 ui.inspector.state,Состояние,State
 ui.inspector.state.constructing,стройка,under construction
@@ -496,7 +495,7 @@ ui.player_raid.refused.busy,Отряд уже идёт на другое пос�
 ui.player_raid.refused.no_raid,Похода на это поселение нет,No raid goes for this settlement
 ui.player_raid.refused.already_plundered,Лагерь ещё не оправился после грабежа,The camp has not recovered from the plunder
 ui.player_raid.refused.no_fighters,"Нет бойцов: прикажите хотя бы одному «за мной» (G), один герой в поход не идёт","No fighters: order at least one to follow you (G); the hero does not march alone"
-ui.player_raid.confirm.friendly_plunder,"Вы нападаете на дружественное поселение ({0}, отношение {1}): грабёж даст {2} к отношению, город закроет рынок. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a plunder costs {2} relation and closes its market. Go on?"
+ui.player_raid.confirm.friendly_plunder,"Вы нападаете на дружественное поселение ({0}, отношение {1}): грабёж даст {2} к отношению. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a plunder costs {2} relation. Go on?"
 ui.player_raid.confirm.friendly_destroy,"Вы нападаете на дружественное поселение ({0}, отношение {1}): уничтожение даст {2} к отношению и вызовет ответный поход. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a destruction costs {2} relation and brings a retaliation. Go on?"
 ui.player_raid.confirm.destroy,"Уничтожить поселение ({0})? Это {1} к отношению и ответный поход через несколько дней. Продолжить?","Destroy the settlement ({0})? It costs {1} relation and brings a retaliation within days. Go on?"
 event.faction.player_raid_started,"Поход на {0}: {1}, бойцов: {2}","Raid on the {0}: {1}, fighters: {2}"
@@ -796,12 +795,9 @@ ui.factions.level.orc_camp,Лагерь,Camp
 ui.factions.level.orc_warcamp,Военный лагерь,War camp
 ui.factions.level.orc_stronghold,Твердыня,Stronghold
 ui.window.trade_button,Торговля (T),Trade (T)
-ui.trade.caravan,"Караван ({0}) стоит у склада, уйдёт через {1}. Ваше золото: {2}, золото каравана: {3}.","A caravan ({0}) stands at the storage and leaves in {1}. Your gold: {2}, the caravan's gold: {3}."
-ui.trade.town,"Рынок ({0}): пополняется на четверть через {1}. Ваше золото: {2}, золото рынка: {3}.","Market ({0}): a quarter comes back in {1}. Your gold: {2}, the market's gold: {3}."
+ui.trade.caravan,"Караван ({0}) стоит у склада, уйдёт через {1}. Ваше золото: {2}. Цены постоянные, за 10 штук.","A caravan ({0}) stands at the storage and leaves in {1}. Your gold: {2}. The prices are constant, per 10 items."
 ui.trade.buy,Купить,Buy
 ui.trade.sell,Продать,Sell
-ui.trade.buy_row,"{0}: {1} зол.{5}, в продаже {2} — купить ×{3} = {4} зол.","{0}: {1} gold{5}, {2} for sale — buy ×{3} = {4} gold"
-ui.trade.sell_row,"{0}: {1} зол.{5}, у вас {2} — продать ×{3} = {4} зол.","{0}: {1} gold{5}, you have {2} — sell ×{3} = {4} gold"
 event.trade.arrived,"Пришёл караван ({0}): он стоит у склада, торговля — клавиша T",A caravan ({0}) has arrived and stands at the storage: press T to trade
 event.trade.left,Караван ушёл,The caravan has left
 event.trade.left_alarm,Караван ушёл из-за тревоги,The caravan left because of the alarm
@@ -809,16 +805,12 @@ event.trade.turned_back,Караван повернул назад,The caravan t
 event.trade.bought,Куплено: {0} ×{1} за {2} зол.,Bought: {0} ×{1} for {2} gold
 event.trade.sold,Продано: {0} ×{1} за {2} зол.,Sold: {0} ×{1} for {2} gold
 event.trade.refused.none,Сделка отклонена,The deal was refused
-event.trade.refused.no_caravan,"Торговать не с кем: каравана нет, а герой не у рынка","Nobody to trade with: no caravan, and the hero is at no market"
+event.trade.refused.no_caravan,"Торговать не с кем: каравана у склада нет","Nobody to trade with: no caravan at the storage"
 event.trade.refused.bad_count,Неверное количество,Wrong quantity
 event.trade.refused.not_traded,Этим не торгуют,This is not traded
-event.trade.refused.no_stock,Столько нет в продаже,Not that many for sale
 event.trade.refused.no_gold,Не хватает золота: нужно {0},Not enough gold: {0} needed
 event.trade.refused.no_room,На складах нет места,No room in the storages
 event.trade.refused.no_items,У вас столько нет,You do not have that many
-event.trade.refused.caravan_no_gold,У торговца не хватает золота: нужно {0},The trader lacks the gold: {0} needed
-event.trade.refused.relation,"Город не торгует: отношения хуже нейтральных","The town will not trade: the relation is below neutral"
-event.trade.refused.town_closed,"Рынок закрыт: на город идёт ваш набег или он ещё не оправился после грабежа","The market is closed: your raid goes for the town or it has not recovered from a plunder"
 ui.residents.state.travelling,В пути с героем,Travelling with the hero
 ui.travel.title,В пути,Travelling
 ui.travel.target,"Цель: {0}, {1} · спутников: {2}","Target: {0}, {1} · companions: {2}"
@@ -855,7 +847,7 @@ event.travel.refused.bad_companion,Этот житель не может идт�
 event.travel.refused.too_many_companions,Слишком много спутников,Too many companions
 event.travel.refused.companion_too_far,Спутник слишком далеко от героя,A companion is too far from the hero
 event.travel.refused.not_travelling,Отряд не в пути,The party is not travelling
-ui.trade.none,"В поселении людей торгуйте у рынка: подведите к нему героя. Караван торгует у склада, пока стоит.","In a human settlement, trade at the market: bring the hero next to it. A caravan trades at the storage while it stands."
+ui.trade.none,"Караван торгует у склада, пока стоит: дерево, камень и прочее по постоянным ценам.","A caravan trades at the storage while it stands: wood, stone and more at constant prices."
 ui.trade.next,"Торговать не с кем. Следующий караван: День {0}, {1}.","Nobody to trade with. Next caravan: Day {0}, {1}."
 ui.trade.coming,"Караван уже в пути. Придёт: День {0}, {1}.","A caravan is on its way. It arrives: Day {0}, {1}."
 ui.trade.blocked,"Торговать не с кем. Караван сейчас не выйдет: {2}. Следующая проверка: День {0}, {1}.","Nobody to trade with. No caravan can set out now: {2}. Next check: Day {0}, {1}."
@@ -1007,7 +999,7 @@ letter.era.body_none,"{0}, люди готовы к новому делу. Сл�
 ui.command.group_select_first,"Отряд {0}: сначала выберите бойцов (щелчок или рамка), потом Ctrl+{0}","Squad {0}: select fighters first (a click or a box), then Ctrl+{0}"
 ui.hint.hero_hands_off,"Герой в укрытии и ждёт: WASD снова поведут его, когда он выйдет. Камера — стрелки, край экрана, средняя кнопка мыши","The hero is in the shelter and waits: WASD will steer him again once he is out. Camera: the arrows, the screen edge, the middle mouse button"
 ui.factions.action.trade,Торговать,Trade
-ui.factions.action.hint,С людьми торгуют: у рынка их города (подойдите героем) или с караваном у вашего склада. Набегов от друзей нет; поход — только на врагов.,People trade: at their town's market (walk the hero there) or with a caravan at your storage. Friends never raid; marches go against enemies only.
+ui.factions.action.hint,С людьми торгуют через их караван у вашего склада. Набегов от друзей нет; поход — только на врагов.,People trade through their caravan at your storage. Friends never raid; marches go against enemies only.
 ui.goals.title,Цели,Goals
 ui.goals.fold,Свернуть цели,Fold the goals
 ui.goals.unfold,Развернуть цели,Unfold the goals
@@ -1308,14 +1300,8 @@ ui.build.card.limit,Предел {0}/{1},Limit {0}/{1}
 ui.build.reason.era_limit,Предел эпохи: {0} из {1} — в эпохе «{2}» больше нельзя. Эпоха «{3}» позволит {4}.,Era limit: {0} of {1} — no more in the {2} era. The {3} era allows {4}.
 ui.build.reason.era_limit_max,Предел: {0} из {1} — больше таких зданий не бывает.,Limit: {0} of {1} — there can be no more of these.
 ui.build.details.limit,в эпохе {0}/{1},in this era {0}/{1}
-ui.trade.per_lot, за {0}, per {0}
-ui.trade.not_yet,{0}: продают только городу (эпоха «Город»),{0}: sold only to a town (the Town era)
-ui.trade.cheap,▼ дёшево здесь,▼ cheap here
-ui.trade.wanted,▲ здесь нужно,▲ wanted here
-ui.trade.dear,▲ раскуплено,▲ bought up
-ui.trade.glut,▼ завалено,▼ glutted
-ui.trade.memory,"Рынок помнит сделки: каждый купленный десяток дорожает на 10 %, проданный — дешевеет; товар и золото рынка возвращаются на четверть в день. Караваны везут товар своего города.","The market remembers: each ten bought is 10 % dearer, each ten sold cheaper; its goods and gold come back a quarter a day. Caravans carry their town's goods."
-event.trade.refused.not_yet,Ещё рано: этот товар продают только городу,Too early: this is sold only to a town
+ui.trade.not_yet,"{0}: караван продаёт это только поселению постарше (руда — с эпохи «Деревня», слитки и оружие — с эпохи «Город»)","{0}: the caravan sells this only to a grown settlement (ore from the Village era, ingots and weapons from the Town era)"
+event.trade.refused.not_yet,"Ещё рано: караван продаёт это только поселению постарше","Too early: the caravan sells this only to a grown settlement"
 herald.winter,Пришла зима — {0} дней холода,Winter has come — {0} days of cold
 chronicle.winter,Пришла зима.,The winter came.
 letter.winter.title,Зима,Winter
@@ -1367,7 +1353,7 @@ ui.inspector.status.no_smith,Без кузнеца — оружие уровня
 ui.residents.state.healer_treats,Лечит раненых,Treats the wounded
 ui.residents.state.healer_waits,Ждёт раненых: лечит после боя,Waits for the wounded: treats them after a fight
 ui.residents.state.smith_no_forge,Кузнец без кузницы: поставьте его в кузницу («Кого поставить?»),A smith without a forge: put it in a forge («Whom?»)
-ui.trade.none_no_center,"Пока нет костра (центра), караваны не ходят и рынки людей с вами не торгуют: поставьте костёр.","Until there is a campfire (a center), no caravan comes and the human markets do not trade with you: build a campfire."
+ui.trade.none_no_center,"Пока нет костра (центра), караваны не ходят: поставьте костёр.","Until there is a campfire (a center), no caravan comes: build a campfire."
 ui.build.req.hero_level,Слава вождя: уровень {0},Chief's fame: level {0}
 ui.build.reason.need_hero_level,"Нужна слава: уровень вождя {0} (сейчас {1}). Слава — за отбитые набеги, места силы, сундуки и руины, новых жителей и большие сделки","Needs fame: chief level {0} (now {1}). Fame comes from repelled raids, places of power, chests and ruins, newcomers and big deals"
 ui.goals.count.herolevel,слава вождя (уровень),chief's fame (level)
@@ -1455,8 +1441,8 @@ talent.wanderer_stride.name,Скороход,Strider
 talent.wanderer_stride.desc,Вождь ходит на треть быстрее; переходы по карте мира короче на 30%.,The chief walks a third faster; travels across the world map take 30% less.
 talent.wanderer_stride.style,"Вождь в пути: дальние походы, торг в городах, возвращение до набега.","The chief on the road: far journeys, trade in towns, back home before the raid."
 talent.wanderer_trader.name,Торговый гость,Merchant guest
-talent.wanderer_trader.desc,"Караваны и рынки: покупка на 20% дешевле, продажа на 20% дороже.","Caravans and markets: buying 20% cheaper, selling 20% dearer."
-talent.wanderer_trader.style,"Торговля как путь: недостающее — у каравана, лишнее — на рынок.","Trade as a way: what you lack from the caravan, the surplus to the market."
+talent.wanderer_trader.desc,"Караваны: покупка на 20% дешевле, продажа на 20% дороже.","Caravans: buying 20% cheaper, selling 20% dearer."
+talent.wanderer_trader.style,"Торговля как путь: недостающее берём у каравана, лишнее ему же и продаём.","Trade as a way: what you lack from the caravan, the surplus back to it."
 talent.wanderer_seeker.name,Кладоискатель,Treasure seeker
 talent.wanderer_seeker.desc,"Золота в сундуках, руинах и тайниках мест силы вдвое больше.","Twice the gold in chests, ruins and the caches of places of power."
 talent.wanderer_seeker.style,Карта кормит: каждый сундук и каждое логово стоят похода.,The map feeds you: every chest and every lair is worth the trip.
@@ -1775,7 +1761,7 @@ chronicle.campaign_hungry,У войска кончилась еда,The army ran
 ui.campaign.title,Поход,Campaign
 ui.campaign.aim_plunder,Цель: грабить,Aim: plunder
 ui.campaign.aim_destroy,Цель: сжечь,Aim: burn
-ui.factions.tier.friend,Друг (от {0}): скидка {1} % на товары их рынка.,Friend (from {0}): {1} % off the goods of their market.
+ui.factions.tier.friend,Друг (от {0}): скидка {1} % на товары их каравана.,Friend (from {0}): {1} % off the goods of their caravan.
 ui.factions.state.subjugated,"покорён, дань {0} золота в день","subjugated, pays {0} gold a day"
 ui.factions.camp.line,"{1} №{0}, клетка {2},{3}: покорён, платит {4} золота в день.","{1} #{0}, tile {2},{3}: subjugated, pays {4} gold a day."
 ui.factions.camp.release,Отпустить лагерь,Release the camp
@@ -1794,11 +1780,12 @@ ui.factions.deeds.title,Дела с этим народом:,Dealings with this 
 relation.subjugate_camp.name,Покорённый лагерь,Subjugated camp
 relation.captive_released.name,Отпущенный пленный,Captive set free
 relation.captive_ransomed.name,Выкуп пленного,Captive ransomed
-ui.trade.friend_discount,Вы друг этого города: товары на {0} % дешевле.,You are a friend of this town: goods are {0} % cheaper.
+ui.trade.friend_discount,Вы друг этого народа: товары каравана на {0} % дешевле.,You are a friend of this people: the caravan's goods are {0} % cheaper.
 ui.trade.col.item,Товар,Goods
 ui.trade.col.have,У нас,We have
-ui.trade.col.stock,В продаже,For sale
-ui.trade.goods.none,"У партнёра нет товаров, которые можно купить или продать.","The partner has no goods you can buy or sell."
+ui.trade.col.buy,Купить за 10,Buy per 10
+ui.trade.col.sell,Продать за 10,Sell per 10
+ui.trade.goods.none,"У каравана нет товаров, которые можно купить или продать.","The caravan has no goods you can buy or sell."
 ui.trade.pick,Выберите товар в списке,Pick goods from the list
 ui.trade.deal.buy,Купить ×{0} = {1} зол.,Buy ×{0} = {1} gold
 ui.trade.deal.sell,Продать ×{0} = {1} зол.,Sell ×{0} = {1} gold
@@ -1806,8 +1793,7 @@ ui.trade.norm,До нормы: +{0} = {1} зол.,To the norm: +{0} = {1} gold
 ui.trade.norm.idle,До нормы,To the norm
 ui.trade.norm.none,"Для этого товара нет нормы «держать» (задайте её в окне склада).","This item has no hold norm (set one in the storage window)."
 ui.trade.norm.ok,Запас уже не меньше нормы «держать».,The stock already reaches the hold norm.
-ui.trade.buy.none,Караван этого не продаёт.,The partner does not sell this.
-ui.trade.sell.none,Партнёр этого не покупает.,The partner does not buy this.
+ui.trade.sell.none,Караван этого не покупает.,The caravan does not buy this.
 ui.factions.known,Разведано поселений: {0} из {1},Settlements explored: {0} of {1}
 ui.factions.strength,Известная сила: {0} бойцов,Known strength: {0} fighters
 ui.factions.strength.unknown,Сила неизвестна: пошлите следопыта или подойдите героем,Strength unknown: send a scout or walk the hero there
@@ -2187,7 +2173,6 @@ ui.hub.chief,Вождь,Chief
 ui.hub.chief_level,ур. {0},lv {0}
 ui.hub.chief_talent,ждёт талант,a talent waits
 ui.hub.caravan_here,караван: {0} ч,caravan: {0} h
-ui.hub.market_here,торг на рынке,trading at a market
 ui.hub.page.build,Стройка,Build
 ui.hub.page.residents,Жители,Residents
 ui.hub.page.storage,Склад,Storage
@@ -2357,13 +2342,9 @@ ui.storage.basket.tip,Показать предметы этой группы,Sh
 ui.storage.basket.days,{0} дн.,{0} d.
 ui.storage.basket.title,{0} · предметов: {1},{0} · items: {1}
 ui.trade.banner.none,Каравана нет,No caravan
-ui.trade.banner.town,Рынок: {0},Market: {0}
 ui.trade.banner.caravan,Караван: {0} · у склада,Caravan: {0} · at the storage
-ui.trade.banner.refill,пополнится через,refills in
 ui.trade.banner.leaves,уходит через,leaves in
 ui.trade.gold.ours,Наше золото,Our gold
-ui.trade.gold.theirs,У каравана,The caravan has
-ui.trade.gold.market,У рынка,The market has
 ui.building.school.master,{0} на месте,The {0} is here
 ui.building.school.apprentice,"{0} учится ремеслу «{1}»: день {2} из {3}","{0} is learning to be a {1}: day {2} of {3}"
 ui.building.school.none,Нет ученика: нужен свободный работник,No apprentice: a free laborer is needed

@@ -192,7 +192,7 @@
               "marketDiscountPermille"
             ],
             "additionalProperties": false,
-            "description": "Perks of a friendly faction: a cheaper market (wave 6)."
+            "description": "Perks of a friendly faction: a cheaper caravan (wave 6; step 2 wave 2.4б: no town market)."
           },
           "playerRaidFightersByEra": {
             "type": [

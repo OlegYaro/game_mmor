@@ -351,11 +351,6 @@ public partial class InspectorPanel : Control
             {
                 _text.Append('\n').Append(BuildingText.Format(this, "ui.inspector.variant", Tr(BuildingText.NameKey(variantOf))));
             }
-
-            if (string.Equals(def.Id, content.Trade.MarketBuilding, StringComparison.Ordinal))
-            {
-                _text.Append('\n').Append(Tr("ui.inspector.market"));
-            }
         }
 
         // Step 2 wave 2.4б: a school building (the forge, the barracks) says whether its master is here or who learns the trade.

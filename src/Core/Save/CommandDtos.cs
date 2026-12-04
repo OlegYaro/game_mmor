@@ -13,7 +13,7 @@ namespace Core.Save;
 /// line here with the command's <c>KindName</c>, and an arm in <see cref="FromCommand"/>. A test fails for any
 /// <see cref="ISimCommand"/> in Core without a DTO. Kinds are never renamed; a changed payload is a format change.
 /// A removed command's kind is never used again (<c>promote_archer</c>, <c>send_haulers</c>, <c>set_gather_enabled</c>,
-/// <c>call_to_arms</c>, <c>hire_specialist</c>, <c>poach</c>).
+/// <c>call_to_arms</c>, <c>hire_specialist</c>, <c>poach</c>, <c>trade_buy</c>, <c>trade_sell</c>).
 /// </remarks>
 [JsonPolymorphic(
     TypeDiscriminatorPropertyName = KindProperty,
@@ -55,8 +55,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(CommandStationCommandDto), CommandStationCommand.KindName)]
 [JsonDerivedType(typeof(SetSquadCommandDto), SetSquadCommand.KindName)]
 [JsonDerivedType(typeof(ClearSquadCommandDto), ClearSquadCommand.KindName)]
-[JsonDerivedType(typeof(TradeBuyCommandDto), TradeBuyCommand.KindName)]
-[JsonDerivedType(typeof(TradeSellCommandDto), TradeSellCommand.KindName)]
+[JsonDerivedType(typeof(TradeCommandDto), TradeCommand.KindName)]
 [JsonDerivedType(typeof(DevCaravanCommandDto), DevCaravanCommand.KindName)]
 [JsonDerivedType(typeof(TravelCommandDto), TravelCommand.KindName)]
 [JsonDerivedType(typeof(TravelCancelCommandDto), TravelCancelCommand.KindName)]
@@ -141,8 +140,7 @@ public abstract record CommandDto
             CommandStationCommand c => new CommandStationCommandDto(Indices(c.Units), Generations(c.Units), c.Building.Index, c.Building.Generation),
             SetSquadCommand c => new SetSquadCommandDto(c.Number, Indices(c.Units), Generations(c.Units)),
             ClearSquadCommand c => new ClearSquadCommandDto(c.Number),
-            TradeBuyCommand c => new TradeBuyCommandDto(c.Item, c.Count),
-            TradeSellCommand c => new TradeSellCommandDto(c.Item, c.Count),
+            TradeCommand c => new TradeCommandDto(c.Item, c.Count),
             DevCaravanCommand => new DevCaravanCommandDto(),
             TravelCommand c => new TravelCommandDto(c.X, c.Y, Indices(c.Companions), Generations(c.Companions)),
             TravelCancelCommand => new TravelCancelCommandDto(),
@@ -594,22 +592,13 @@ public sealed record ClearSquadCommandDto(int Number) : CommandDto
     public override ISimCommand ToCommand() => new ClearSquadCommand(Number);
 }
 
-/// <summary>DTO of <see cref="TradeBuyCommand"/> (since format v18, 29.10.2026).</summary>
+/// <summary>DTO of <see cref="TradeCommand"/> (since format v104, step 2 wave 2.4б, CUT-12: in place of <c>trade_buy</c> and <c>trade_sell</c>).</summary>
 /// <param name="Item">Item id.</param>
-/// <param name="Count">How many.</param>
-public sealed record TradeBuyCommandDto(string Item, int Count) : CommandDto
+/// <param name="Count">How many to buy (positive) or sell (negative).</param>
+public sealed record TradeCommandDto(string Item, int Count) : CommandDto
 {
     /// <inheritdoc />
-    public override ISimCommand ToCommand() => new TradeBuyCommand(Item, Count);
-}
-
-/// <summary>DTO of <see cref="TradeSellCommand"/> (since format v18, 29.10.2026).</summary>
-/// <param name="Item">Item id.</param>
-/// <param name="Count">How many.</param>
-public sealed record TradeSellCommandDto(string Item, int Count) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new TradeSellCommand(Item, Count);
+    public override ISimCommand ToCommand() => new TradeCommand(Item, Count);
 }
 
 /// <summary>DTO of <see cref="DevCaravanCommand"/> (since format v18, 29.10.2026).</summary>

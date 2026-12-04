@@ -106,7 +106,7 @@ def report_tables(sim):
     print("\n| стратегия | слож. | " + " | ".join(t for _, t in shown) + " |")
     print("|---|---|" + "---|" * len(shown))
     for r in rows:
-        if r["strategy"] in ("idle", "trade_only", "hero_solo", "random", "arbitrage", "poi_hunter") or r["strategy"].startswith("spam_"):
+        if r["strategy"] in ("idle", "hero_solo", "random", "poi_hunter") or r["strategy"].startswith("spam_"):
             continue
         cells = [r[c].replace(" (4/4)", "").replace("-", "—") for c, _ in shown]
         print(f"| {r['strategy']} | {r['difficulty']} | " + " | ".join(cells) + " |")

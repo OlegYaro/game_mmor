@@ -17,7 +17,7 @@ namespace Core.Factions;
 /// once the hero is far away and the camp has been quiet for a while. Nothing of a camp is kept outside its
 /// materialization: its record keeps the level, the garrison points and the treasury, the map keeps the entities only while
 /// it stands there. Human villages, towns and castles come onto the map by the same rule (M5 slice C3, FR-WAR-09), with
-/// peaceful figures going about their work and a market the hero can trade at (<see cref="Trade.TownMarkets"/>); since
+/// peaceful figures going about their work (step 2 wave 2.4б, CUT-12: nothing trades at their market, only the caravan); since
 /// slice 1d every level of both races has a layout of its own that grows with it, and a settlement on the map builds the
 /// next one when it grows.
 /// </summary>

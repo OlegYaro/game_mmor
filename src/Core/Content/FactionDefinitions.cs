@@ -72,7 +72,7 @@ public sealed record FactionBalanceDef(
     [property: Range(1, 1000)] int PlayerRaidMaxEngagedHours,
     [property: Range(1, 1000)] int PlayerRaidAloneHours,
     [property: Description("Subjugating a camp: the hold, the daily tribute by camp level, the relation reason (wave 6).")] SubjugationDef Subjugation,
-    [property: Description("Perks of a friendly faction: a cheaper market (wave 6).")] FriendPerksDef FriendPerks,
+    [property: Description("Perks of a friendly faction: a cheaper caravan (wave 6; step 2 wave 2.4б: no town market).")] FriendPerksDef FriendPerks,
     [property: Description("Iteration 2 (Б18): most fighters of a campaign by the settlement's era (index 0: the first era; the last entry for a later one), never above playerRaidFighters. Omitted: playerRaidFighters in every era.")]
     IReadOnlyList<int>? PlayerRaidFightersByEra = null) : IContentDef
 {
@@ -142,10 +142,11 @@ public sealed record SubjugationDef(
 
 /// <summary>
 /// Perks of a friendly faction (relation at least <see cref="FactionBalanceDef.FriendlyMin"/>, wave 6, <see cref="Factions.FriendPerks"/>):
-/// cheaper goods bought at the market of its town on the map (not what the player sells there, so a deal can never turn back into more
-/// gold; checked against the trade data's prices). Step 2 wave 2.4б (CUT-13): no poaching, so no poaching discount.
+/// cheaper goods bought from its caravan (not what the player sells to it, so a deal can never turn back into more gold; checked against
+/// the trade data's prices). Step 2 wave 2.4б (CUT-13): no poaching, so no poaching discount; (CUT-12) no town market, the caravan of a
+/// friendly faction gives the discount.
 /// </summary>
-/// <param name="MarketDiscountPermille">Discount on what the player buys at the faction's town market, in thousandths.</param>
+/// <param name="MarketDiscountPermille">Discount on what the player buys from the faction's caravan, in thousandths.</param>
 public sealed record FriendPerksDef(
     [property: Range(0, 1000)] int MarketDiscountPermille) : IContentSection;
 

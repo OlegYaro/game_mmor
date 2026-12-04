@@ -1,4 +1,3 @@
-using System.Globalization;
 using Core.Buildings;
 using Core.Content;
 using Core.Economy;
@@ -7,58 +6,9 @@ using Core.Factions;
 using Core.Loot;
 using Core.Residents;
 using Core.Sim;
-using Core.Trade;
 using Core.WorldGen;
 
 namespace Core.Tests.Sim.Strategies;
-
-/// <summary>
-/// Strategy 2, "trade only": build nothing at all. The hero gathers wood, stone and berries and tries to sell them: no
-/// caravan comes without a center, so it walks to the nearest human town's market and sells there. Every refusal is noted
-/// (the gold has nowhere to go without a storage).
-/// </summary>
-internal sealed class TradeOnlyStrategy : StrategyBase
-{
-    private static readonly string[] _goods = ["wood", "stone", "berries"];
-    private int _trips;
-
-    public override string Name => "trade_only";
-
-    public override string Description => "Только торговля, ничего не строить: герой рубит/копает и пытается продать на рынке человеческого города.";
-
-    protected override void Decide(BotContext bot)
-    {
-        if (OnTownTrip || (bot.Backpack("wood") >= 300 && _trips < 6))
-        {
-            if (!OnTownTrip)
-            {
-                _trips++;
-            }
-
-            VisitTown(bot, b =>
-            {
-                foreach (string item in _goods)
-                {
-                    if (b.Stock(item) > 0 && TradeRules.CheckSell(b.Sim, item, Math.Min(b.Stock(item), 50), out _) is var why && why != TradeRefusal.None)
-                    {
-                        b.Note($"trade_only: selling {item} at the town is refused: {why}");
-                    }
-
-                    b.Sell(item, b.Stock(item));
-                }
-
-                return true;
-            });
-            return;
-        }
-
-        if (bot.Task == HeroTaskKind.None && bot.HeroFree)
-        {
-            string item = bot.Backpack("stone") * 3 < bot.Backpack("wood") ? "stone" : "wood";
-            bot.GatherUntil(item, bot.Backpack(item) + 50);
-        }
-    }
-}
 
 /// <summary>
 /// "Hero alone" (custom): campfire and storage, never a house, so nobody comes. The hero gathers and the surplus is sold at
@@ -204,7 +154,7 @@ internal sealed class GreedyStrategy : StrategyBase
     }
 
     private static double Sell(BotContext bot, string item) =>
-        item == FoodSupply.TaxItem ? 1 : bot.Content.Trade.GoodOf(item) is { } good ? (double)good.Sell / good.Lot : 0; // wave 3: per lot
+        item == FoodSupply.TaxItem ? 1 : bot.Content.Trade.GoodOf(item) is { } good ? (double)good.Sell / TradeBalanceDef.PriceCount : 0; // priced per ten
 
     private static double CostValue(BotContext bot, IReadOnlyList<ItemAmountDef> cost) => cost.Sum(c => c.Count * Sell(bot, c.Item));
 
@@ -418,7 +368,7 @@ internal sealed class RandomStrategy : StrategyBase
                 bot.DepositAll();
                 break;
             case 12 or 13:
-                bot.Enqueue(rng.Chance(500) ? new TradeSellCommand(Good(), rng.Range(1, 60)) : new TradeBuyCommand(Good(), rng.Range(1, 30)));
+                bot.Enqueue(rng.Chance(500) ? new TradeCommand(Good(), -rng.Range(1, 60)) : new TradeCommand(Good(), rng.Range(1, 30)));
                 break;
             case 14:
                 // Step 2 wave 2.3в: a pin is the only order that gives a resident a trade.
@@ -506,73 +456,6 @@ internal sealed class RandomStrategy : StrategyBase
 
                 break;
         }
-    }
-}
-
-/// <summary>
-/// "Arbitrage" (custom): a camp with houses and fields; at every partner it tries every buy-and-sell-back loop and the
-/// caravan-to-market and market-to-caravan loops, and keeps a loop only while it earns: the run's gold shows whether any
-/// price difference exists. Also notes what one round of each loop gave.
-/// </summary>
-internal sealed class ArbitrageStrategy : StrategyBase
-{
-    private readonly Dictionary<string, int> _boughtAt = new(StringComparer.Ordinal);
-    private int _lastGold = -1;
-    private long _lastPartnerTick = -1;
-
-    public override string Name => "arbitrage";
-
-    public override string Description => "Арбитраж: покупает у каравана/рынка и продаёт обратно или другому партнёру, если есть разница цен.";
-
-    protected override void Decide(BotContext bot)
-    {
-        if (!FoundCamp(bot))
-        {
-            return;
-        }
-
-        HandInFood(bot);
-        KeepFood(bot);
-        KeepHousing(bot, spare: 1, maxHouses: 4);
-        if (bot.Partner is { Closed: TradeRefusal.None } partner)
-        {
-            if (_lastGold < 0)
-            {
-                // Seed money: sell 200 wood once.
-                bot.Sell("wood", 200);
-                _lastGold = bot.Gold;
-            }
-            else if (bot.Tick - _lastPartnerTick > StrategyRunner.DecisionTicks)
-            {
-                // Wave 3: what five cost and bring at the market's price now (it moves with each unit and remembers the deal).
-                foreach (TradeGoodDef good in bot.Content.Trade.Goods)
-                {
-                    int lot = Math.Max(5, good.Lot);
-                    if (_boughtAt.GetValueOrDefault(good.Item) == 0 && TradeRules.CheckBuy(bot.Sim, good.Item, lot, out int cost) == TradeRefusal.None
-                        && bot.Gold >= cost)
-                    {
-                        _boughtAt[good.Item] = bot.Buy(good.Item, lot) > 0 ? cost : 0;
-                    }
-                    else if (_boughtAt.GetValueOrDefault(good.Item) > 0 && TradeRules.CheckSell(bot.Sim, good.Item, lot, out int brings) == TradeRefusal.None)
-                    {
-                        int paid = _boughtAt[good.Item];
-                        bot.Sell(good.Item, lot);
-                        if (brings >= paid)
-                        {
-                            bot.Note($"arbitrage: {good.Item} sells for {brings} and buys for {paid}: a free loop");
-                        }
-
-                        bot.Note(string.Create(CultureInfo.InvariantCulture,
-                            $"arbitrage: bought {lot} {good.Item} for {paid}, sold back for {brings}: {brings - paid} gold per round"));
-                        _boughtAt[good.Item] = -1;
-                    }
-                }
-            }
-
-            _lastPartnerTick = bot.Tick;
-        }
-
-        GrindNeed(bot);
     }
 }
 

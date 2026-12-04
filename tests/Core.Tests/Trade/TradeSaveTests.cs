@@ -5,28 +5,28 @@ using Core.Save;
 using Core.Sim;
 using Core.Tests.Jobs;
 using Core.Tests.Residents;
-using Core.Tests.Save;
 using Core.Trade;
 using static Core.Tests.Trade.TradeTestWorld;
 
 namespace Core.Tests.Trade;
 
 /// <summary>
-/// The caravans in saves (M5 slice C2, FR-SAVE-04): the caravans and the trade bonus are saved in the factions' table.
+/// The caravans in saves (M5 slice C2, FR-SAVE-04): the caravans and the trade bonus are saved in the factions' table (step 2
+/// wave 2.4б, CUT-12: a caravan carries no purse and no stock, so its record is the schedule and the place).
 /// </summary>
 public sealed class TradeSaveTests
 {
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "FR-ECO-07")]
-    public void ACaravanStandingAtTheStorageIsSavedWithWhatItHasLeft()
+    public void ACaravanStandingAtTheStorageIsSavedWithAPendingDeal()
     {
         (Simulation sim, EntityId storage, _) = NewTradeTown(gold: 600);
         JobTestWorld.Fill(sim, storage, "stone", 30);
         ArriveNow(sim);
-        Run(sim, new TradeBuyCommand("bread", 12));
-        Run(sim, new TradeSellCommand("stone", 30));
-        sim.Enqueue(new TradeBuyCommand("wood", 5));
+        Run(sim, new TradeCommand("bread", 12));
+        Run(sim, new TradeCommand("stone", -30));
+        sim.Enqueue(new TradeCommand("wood", 5));
 
         Simulation loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content).Simulation!;
 
@@ -40,7 +40,7 @@ public sealed class TradeSaveTests
 
         Assert.Null(loaded.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
         Assert.Equal(Caravan(sim), Caravan(loaded));
-        Assert.Equal(5, JobTestWorld.Stored(loaded, loaded.World.Buildings.Entities.ToArray().Single(e => e == storage), "wood"));
+        Assert.Equal(5, JobTestWorld.Stored(loaded, storage, "wood"));
     }
 
     [Fact]
@@ -71,7 +71,6 @@ public sealed class TradeSaveTests
         {
             c => c["tile"] = -1,
             c => c["leaveTick"] = -1,
-            c => c["purse"] = -5,
             c => c["id"] = 7,
             c => c["state"] = "coming",
         })

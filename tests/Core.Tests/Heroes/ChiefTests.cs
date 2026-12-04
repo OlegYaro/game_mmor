@@ -302,6 +302,38 @@ public sealed class ChiefTests
     }
 
     [Fact]
+    [Trait("Req", "FR-HERO-05")]
+    [Trait("Req", "FR-ECO-07")]
+    public void TheTradersTalentMovesTheCaravansPricesAndABigDealAtItIsFame()
+    {
+        // Step 2 wave 2.4б (CUT-12): the caravan is the only partner; the talent scales its constant prices once per deal.
+        (Simulation sim, EntityId storage, _) = Core.Tests.Trade.TradeTestWorld.NewTradeTown(gold: 5000);
+        int big = Chief.Fame.BigDealGold;
+        int lumber = (big * 10 / 13) + 10; // sold at 13 per ten (P-270), worth more than a big deal even without the talent
+        JobTestWorld.Fill(sim, storage, "lumber", lumber);
+        Core.Tests.Trade.TradeTestWorld.ArriveNow(sim);
+        Assert.Equal(Core.Trade.TradeRefusal.None, Core.Trade.TradeRules.Check(sim, "wood", 10, out int plainBuy));
+        Assert.Equal(Core.Trade.TradeRefusal.None, Core.Trade.TradeRules.Check(sim, "lumber", -lumber, out int plainSell));
+        Assert.Equal((26, lumber * 13 / 10), (plainBuy, plainSell)); // the friend's discount, no talent yet
+
+        sim.World!.Chief.TalentList.Add(Id(sim, "wanderer_trader"));
+        Assert.Equal(Core.Trade.TradeRefusal.None, Core.Trade.TradeRules.Check(sim, "wood", 10, out int buy));
+        Assert.Equal(ChiefRules.Scale(sim, TalentEffects.BuyPermille, plainBuy, up: true), buy);
+        Assert.True(buy < plainBuy);
+        Assert.Equal(Core.Trade.TradeRefusal.None, Core.Trade.TradeRules.Check(sim, "lumber", -lumber, out int sell));
+        Assert.Equal(ChiefRules.Scale(sim, TalentEffects.SellPermille, plainSell, up: false), sell);
+        Assert.True(sell > plainSell);
+
+        // A small deal is no fame; the big sale is, once.
+        int fame = ChiefRules.Fame(sim);
+        Assert.True(buy < big);
+        Assert.Equal(buy, Assert.Single(Core.Tests.Trade.TradeTestWorld.Run(sim, new TradeCommand("wood", 10))).Gold);
+        Assert.Equal(fame, ChiefRules.Fame(sim));
+        Assert.Equal(sell, Assert.Single(Core.Tests.Trade.TradeTestWorld.Run(sim, new TradeCommand("lumber", -lumber))).Gold);
+        Assert.Equal(fame + Chief.Fame.BigDeal, ChiefRules.Fame(sim));
+    }
+
+    [Fact]
     [Trait("Req", "FR-BUILD-13")]
     [Trait("Req", "FR-HERO-05")]
     public void TheTitleIsTheEraAndNoCenterNeedsTheChiefsLevel()
