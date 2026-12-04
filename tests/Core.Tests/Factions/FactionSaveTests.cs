@@ -16,7 +16,7 @@ public sealed class FactionSaveTests
     {
         Simulation direct = NewRealGame();
         direct.Step(5000);
-        Assert.True(RelationRules.Add(direct, FactionIds.Player, Orc, Id("poach_resident"), 3));
+        Assert.True(RelationRules.Add(direct, FactionIds.Player, Orc, Id("subjugate_camp"), 3));
         direct.Enqueue(new DevRelationCommand("orc", 30));
         StepTo(direct, (9L * TicksPerDay) + 4321);
 
@@ -33,7 +33,7 @@ public sealed class FactionSaveTests
         Assert.Null(loaded.ComputeHashes().FindFirstMismatch(direct.ComputeHashes()));
         Assert.Equal(direct.World.Factions.CaptureState(), loaded.World.Factions.CaptureState());
         Assert.All(loaded.World.Factions.Settlements, s => Assert.Equal(s.Faction == Orc ? 0 : 1, s.Level)); // wave 2: the camp grows on day 32
-        Assert.Equal(-80 - 2 + 30, RelationRules.Get(loaded, FactionIds.Player, Orc));   // the poach is at 86/180 of its −5
+        Assert.Equal(-80 - 16 + 30, RelationRules.Get(loaded, FactionIds.Player, Orc));   // the camp's subjugation is at 445923/540000 of its −20, rounded towards zero
         Assert.Equal(20 - 15, RelationRules.Get(loaded, FactionIds.Player, Human));
     }
 

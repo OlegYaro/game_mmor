@@ -17,14 +17,13 @@ namespace Game.Ui.Assignments;
 /// first of Core's candidates for the chosen place (<see cref="JobBoard.Candidates"/>: who keeps its trade, then laborers, then who would
 /// change trade), its reasons as chips and «Поставить», «Ещё» for the next one; for a post the roles and the soldiers of the barracks
 /// Core lists for it (<see cref="JobBoard.RecruitCandidates"/>; an ordinary resident is never offered: hiring is the barracks' card's);
-/// then the free hands, or the candidates of the place, as cards to click or drag; and the caravan's masters for hire. A move of a
+/// then the free hands, or the candidates of the place, as cards to click or drag. A move of a
 /// resident who works elsewhere or would change trade, and every soldier stationed, asks first.
 /// </summary>
 public partial class AssignmentsPanel
 {
     private readonly List<FaceCard> _cards = [];
     private readonly List<(KitButton Button, string Profession)> _roles = [];
-    private readonly List<(KitButton Button, string Profession)> _masters = [];
     private VBoxContainer _side = null!;
     private PanelContainer _best = null!;
     private Label _bestFor = null!;
@@ -39,10 +38,7 @@ public partial class AssignmentsPanel
     private Label _freeHead = null!;
     private GridContainer _freeGrid = null!;
     private ScrollContainer _freeScroll = null!;
-    private VBoxContainer _caravan = null!;
-    private Label _caravanNone = null!;
     private int _bestIndex;
-    private bool _caravanMode;
     private CarriedFace? _held;
     private string _role = string.Empty;
     private EntityId _rolesFor = EntityId.None;
@@ -62,12 +58,6 @@ public partial class AssignmentsPanel
 
     /// <summary>The cards of the right column as shown.</summary>
     public IReadOnlyList<FaceCard> Cards => [.. _cards.Where(c => c.Visible)];
-
-    /// <summary>True while the right column lists the caravan's masters.</summary>
-    public bool CaravanShown => _caravanMode;
-
-    /// <summary>The «hire» buttons of the caravan's masters as shown.</summary>
-    public IReadOnlyList<KitButton> MasterButtons => [.. _masters.Where(m => m.Button.Visible).Select(m => m.Button)];
 
     /// <summary>The face picked up by a click (to be placed by a click on a place), or null.</summary>
     public CarriedFace? Held => _held;
@@ -155,30 +145,12 @@ public partial class AssignmentsPanel
         _freeGrid = new GridContainer { Columns = 2, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _freeScroll.AddChild(_freeGrid);
         _side.AddChild(_freeScroll);
-
-        _caravan = new VBoxContainer { Name = "Caravan", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, Visible = false, SizeFlagsVertical = SizeFlags.ExpandFill };
-        _caravan.AddChild(UiTheme.Label("ui.assign.caravan.head", UiTheme.CapsLabel));
-        _caravanNone = UiTheme.Label("ui.assign.caravan.none", UiTheme.Muted);
-        _caravanNone.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _caravan.AddChild(_caravanNone);
-        _side.AddChild(_caravan);
         return _side;
     }
 
-    // The right column: the best for the chosen place (or the hint to choose one), the cards, or the caravan's masters.
+    // The right column: the best for the chosen place (or the hint to choose one) and the cards.
     private void UpdateSide(Simulation sim, GameWorld world)
     {
-        _caravan.Visible = _caravanMode;
-        _freeScroll.Visible = !_caravanMode;
-        _freeHead.Visible = !_caravanMode;
-        if (_caravanMode)
-        {
-            _best.Visible = false;
-            _bestEmpty.Visible = false;
-            UpdateCaravan(sim);
-            return;
-        }
-
         Workplace? place = _places.FirstOrDefault(p => p.Building == Chosen);
         _best.Visible = place is not null;
         _bestEmpty.Visible = place is null;
@@ -389,77 +361,6 @@ public partial class AssignmentsPanel
         return (distance >= 0 ? trade + " · " + BuildingText.Format(this, "ui.picker.tiles", distance) : trade, false);
     }
 
-    // The foot: how many masters the caravan brings.
-    private void UpdateFoot(Simulation sim)
-    {
-        CaravanView? view = TradeView.Build(sim);
-        int masters = view?.Specialists.Count ?? 0;
-        SetText(_caravanButton, BuildingText.Format(this, "ui.assign.caravan", masters));
-        if (masters == 0)
-        {
-            _caravanButton.Disable("ui.assign.caravan.none");
-        }
-        else
-        {
-            _caravanButton.Enable();
-        }
-    }
-
-    // The caravan's masters, one button each with the price and Core's reason when shut.
-    private void UpdateCaravan(Simulation sim)
-    {
-        CaravanView? view = TradeView.Build(sim);
-        IReadOnlyList<TradeSpecialistView> specialists = view?.Specialists ?? [];
-        _caravanNone.Visible = specialists.Count == 0;
-        while (_masters.Count < specialists.Count)
-        {
-            int index = _masters.Count;
-            var button = new KitButton("Master" + index.ToString(CultureInfo.InvariantCulture), ButtonKind.Secondary) { Alignment = HorizontalAlignment.Left };
-            button.Pressed += () => HireMaster(index);
-            _masters.Add((button, string.Empty));
-            _caravan.AddChild(button);
-            _caravan.AddChild(button.ReasonLine);
-        }
-
-        for (int i = 0; i < _masters.Count; i++)
-        {
-            KitButton button = _masters[i].Button;
-            button.Visible = i < specialists.Count;
-            if (!button.Visible)
-            {
-                button.ReasonLine.Visible = false;
-                continue;
-            }
-
-            TradeSpecialistView master = specialists[i];
-            _masters[i] = (button, master.Profession);
-            SetText(button, BuildingText.Format(this, "ui.trade.hire_button", Tr("profession." + master.Profession + ".name"), master.Price));
-            TradeRefusal refusal = TradeRules.CheckHire(sim, master.Profession, out _);
-            if (refusal == TradeRefusal.None)
-            {
-                button.Enable();
-            }
-            else
-            {
-                button.Disable(BuildingText.Format(this, "event.trade.refused." + TradeRefusals.NameOf(refusal), master.Price));
-            }
-        }
-    }
-
-    private void HireMaster(int index)
-    {
-        if (Host is { IsRunning: true } host && index < _masters.Count && _masters[index].Profession.Length > 0)
-        {
-            host.Send(new HireSpecialistCommand(_masters[index].Profession));
-        }
-    }
-
-    private void ToggleCaravan()
-    {
-        _caravanMode = !_caravanMode;
-        Refresh();
-    }
-
     // A click on a column (or its free place): with a face in hand it goes there, else the place is chosen.
     private void OnColumn(WorkColumn column)
     {
@@ -478,7 +379,6 @@ public partial class AssignmentsPanel
 
         Chosen = column.Building;
         _bestIndex = 0;
-        _caravanMode = false;
         Refresh();
     }
 

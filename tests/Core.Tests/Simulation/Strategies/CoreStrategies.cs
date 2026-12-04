@@ -60,12 +60,6 @@ internal sealed record SettlerOptions
     /// </summary>
     public int MineBeyondTiles { get; init; }
 
-    /// <summary>
-    /// Wave 4 (ECO-039, ECO-040): hires a smith and a healer when a partner offers them and the gold is there, puts the smith at
-    /// the first forge and raises that forge to its second level.
-    /// </summary>
-    public bool UseSpecialists { get; init; } = true;
-
     /// <summary>Smelter and forge on swords.</summary>
     public bool IronChain { get; init; } = true;
 
@@ -81,9 +75,6 @@ internal sealed record SettlerOptions
 
     /// <summary>Sells everything above a small reserve (else only the surplus of wood and stone).</summary>
     public bool SellAll { get; init; }
-
-    /// <summary>Hires every specialist a partner offers.</summary>
-    public bool HireSpecialists { get; init; }
 
     /// <summary>Walks to the nearest human town's market every <see cref="MarketEveryDays"/> days to sell.</summary>
     public bool MarketTrips { get; init; }
@@ -518,7 +509,9 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             }
         }
 
-        if (_o.UseSpecialists)
+        // Step 2, wave 2.4b (CUT-13): the smith learns at the forge by itself; the bot only puts it at the first forge and raises
+        // that forge to its second level (a war-only bot builds nothing for the economy beyond the war).
+        if (!_o.WarOnly)
         {
             KeepSmith(bot);
         }
@@ -584,56 +577,16 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         }
     }
 
-    // Gold a player keeps for wages and weapons before it pays for a specialist or the forge's second level.
+    // Gold a player keeps for wages and weapons before it pays for the forge's second level.
     private const int SpecialistReserve = 20;
 
     private static string SmithId(BotContext bot) => bot.Content.Combat.Specialists?.Smith ?? "blacksmith";
 
-    // Wave 4 (ECO-039): a smith once there is a forge, a healer once there are soldiers, while the gold keeps its reserve.
-    private static void HireNeededSpecialists(BotContext bot, Core.Trade.TradePartner partner)
-    {
-        // A mouth more only while the food lasts — a winter's worth when the winter is near (a planning player does not hire into a
-        // hungry winter).
-        int toWinter = Core.Economy.Seasons.DaysUntilWinter(bot.Sim);
-        int days = toWinter is >= 0 and <= 7 ? 12 : 4;
-        if (bot.Content.Combat.Specialists is not { } work || bot.Food < bot.FoodNeed * days)
-        {
-            return;
-        }
-
-        // The healer first: the raids come before the forge's second level pays.
-        foreach ((string profession, bool needed) in new[] { (work.Healer, bot.Soldiers() >= 2), (work.Smith, bot.Count("forge") > 0) })
-        {
-            if (needed && bot.CountProfession(profession) == 0 && partner.Specialists.Any(s => bot.Content.Get(s).Id == profession)
-                && Core.Trade.TradeRules.CheckHire(bot.Sim, profession, out int price) == Core.Trade.TradeRefusal.None && bot.Gold >= price + SpecialistReserve
-                && bot.Hire(profession))
-            {
-                return;
-            }
-        }
-    }
-
     private void Trade(BotContext bot)
     {
-        if (bot.Partner is not { Closed: Core.Trade.TradeRefusal.None } partner)
+        if (bot.Partner is not { Closed: Core.Trade.TradeRefusal.None })
         {
             return;
-        }
-
-        if (_o.UseSpecialists && !_o.HireSpecialists)
-        {
-            HireNeededSpecialists(bot, partner);
-        }
-
-        if (_o.HireSpecialists)
-        {
-            foreach (DefId specialist in partner.Specialists)
-            {
-                if (bot.Hire(bot.Content.Get(specialist).Id))
-                {
-                    break;
-                }
-            }
         }
 
         if (_o.SellAll)

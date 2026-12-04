@@ -132,7 +132,6 @@ internal static class StrategyCatalog
             BuyMilitary = true,
             SellAll = true,
             Walls = false,
-            UseSpecialists = false,
             WarOnly = true,
             Campaign = CampaignTactic.Auto,
             RaidSoldiers = 3,
@@ -336,12 +335,6 @@ internal static class StrategyCatalog
             Walls = false,
             Raid = false,
         }, _normalPeaceful),
-        Settler(new SettlerOptions
-        {
-            Name = "specialists",
-            Description = "Специалисты: design + нанимает каждого специалиста каравана (лекарь, кузнец, бронник).",
-            HireSpecialists = true,
-        }, _normal),
         new("novice_hints", () => new GuidedStrategy(), _normal),
         new("arbitrage", () => new ArbitrageStrategy(), _normal),
         new("poi_hunter", () => new PoiHunterStrategy(), _normal),

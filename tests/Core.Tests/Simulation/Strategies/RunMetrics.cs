@@ -440,7 +440,7 @@ internal sealed class RunMetrics
 
     /// <summary>
     /// Meaningful things the player could do now, besides walking and gathering with the hero: a building to place (walls and
-    /// stairs left out: they are always affordable), an upgrade, a deal, a hire, a recruit. 0 means "nothing to do but wait".
+    /// stairs left out: they are always affordable), an upgrade, a deal, a recruit. 0 means "nothing to do but wait".
     /// </summary>
     public int CountOptions()
     {
@@ -476,7 +476,7 @@ internal sealed class RunMetrics
         }
 
         options += upgradable.Count;
-        if (TradePartners.Current(sim) is { Closed: TradeRefusal.None } partner)
+        if (TradePartners.Current(sim) is { Closed: TradeRefusal.None })
         {
             int gold = TradeRules.GoldOf(sim);
             bool canSell = false;
@@ -489,14 +489,6 @@ internal sealed class RunMetrics
             }
 
             options += (canSell ? 1 : 0) + (canBuy ? 1 : 0);
-            foreach (DefId specialist in partner.Specialists)
-            {
-                if (TradeRules.CheckHire(sim, _bot.Content.Get(specialist).Id, out _) == TradeRefusal.None)
-                {
-                    options++;
-                    break;
-                }
-            }
         }
 
         foreach (string garrison in new[] { "barracks", "tower" })
@@ -607,10 +599,6 @@ internal sealed class RunMetrics
                     case TradeEventKind.Bought:
                         _boughtGold += e.Gold;
                         Reach("first_purchase");
-                        break;
-                    case TradeEventKind.Hired:
-                        _boughtGold += e.Gold;
-                        Reach("first_hire");
                         break;
                     case TradeEventKind.Refused:
                         _refusals++;

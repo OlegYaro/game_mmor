@@ -14,8 +14,7 @@ namespace Core.Tests.Jobs;
 
 /// <summary>
 /// The specialists' work (wave 4, ECO-039, ECO-040, ECO-046, SIM-007, ADR 0025): the smith at the forge lets its level raise the
-/// weapon tier, the healer walks to the wounded and treats them; poaching is cheaper
-/// than hiring and costs the relation.
+/// weapon tier, the healer walks to the wounded and treats them.
 /// </summary>
 [Collection(BuildingTestWorld.Collection)]
 public sealed class SpecialistWorkTests
@@ -114,26 +113,6 @@ public sealed class SpecialistWorkTests
         b = b with { Hp = max };
         Assert.Equal(EntityId.None, Healing.PatientOf(sim, healer));
         Assert.Equal(0, Healing.TreatPerHour(sim, healer, max, [(healer, 0, 0)], out _));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-NPC-14")]
-    [Trait("Req", "FR-FAC-04")]
-    public void PoachingIsCheaperThanHiringButCostsTheRelation()
-    {
-        TradeBalanceDef trade = SimTestData.Real.Trade;
-        PoachingDef poaching = trade.Poaching!;
-        TradeSpecialistDef blacksmith = trade.Specialists.Single(s => s.Profession == "blacksmith");
-        var town = new SettlementRecord(2, 1, 0, 0, 0, 0, 0, SettlementState.Strategic, FactionTable.Never, AssaultMode.None, FactionTable.Never);
-        foreach (int level in new[] { 0, 1, 2 })
-        {
-            int price = PoachRules.Price(poaching, blacksmith, town with { Level = level }, 0);
-            Assert.Equal(blacksmith.Price * 70 / 100, price);
-            Assert.True(price < blacksmith.Price && price < trade.HirePrice(blacksmith));
-        }
-
-        Assert.Equal(blacksmith.Price * 70 / 100 * 150 / 100, PoachRules.Price(poaching, blacksmith, town, 2));
-        Assert.True(SimTestData.Real.RelationModifiers.Single(r => r.Id == poaching.Reason).Delta < 0);
     }
 
     private static void HeroTestWorldSteps(Simulation sim, Func<bool> done, int limit) => Core.Tests.Heroes.HeroTestWorld.StepUntil(sim, done, limit);

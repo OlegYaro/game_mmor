@@ -24,10 +24,8 @@ public sealed class TradeSaveTests
         (Simulation sim, EntityId storage, _) = NewTradeTown(gold: 600);
         JobTestWorld.Fill(sim, storage, "stone", 30);
         ArriveNow(sim);
-        WithSpecialists(sim, "healer", "blacksmith");
         Run(sim, new TradeBuyCommand("bread", 12));
         Run(sim, new TradeSellCommand("stone", 30));
-        Run(sim, new HireSpecialistCommand("blacksmith"));
         sim.Enqueue(new TradeBuyCommand("wood", 5));
 
         Simulation loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content).Simulation!;
@@ -83,9 +81,6 @@ public sealed class TradeSaveTests
             Assert.False(result.Succeeded);
             Assert.Equal(SaveErrorKind.InvalidState, result.Error!.Kind);
         }
-
-        byte[] unknown = Edit(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)), body => body["factions"]!["caravans"]![0]!["specialists"] = new JsonArray("farmer_x"));
-        Assert.False(SaveGame.Read(unknown, sim.Content).Succeeded);
     }
 
     [Fact]

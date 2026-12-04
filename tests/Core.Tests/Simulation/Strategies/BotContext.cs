@@ -546,19 +546,6 @@ internal sealed class BotContext
         return low;
     }
 
-    /// <summary>Hires a specialist of <paramref name="profession"/> from the partner when it offers one and the gold is there.</summary>
-    public bool Hire(string profession)
-    {
-        if (TradeRules.CheckHire(Sim, profession, out int price) != TradeRefusal.None || Gold < price)
-        {
-            return false;
-        }
-
-        Enqueue(new HireSpecialistCommand(profession));
-        Reserve(FoodSupply.TaxItem, price);
-        return true;
-    }
-
     /// <summary>Workers assigned to <paramref name="building"/>.</summary>
     public int Crew(EntityId building) => WorkCrews.Of(World, building).Count;
 

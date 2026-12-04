@@ -16,15 +16,15 @@ public sealed class SaveInfoReaderTests
     [Theory]
     [Trait("Req", "FR-SAVE-02")]
     [InlineData("{\"codec\":\"json\",\"seed\":1}\n{}", "formatVersion")]
-    [InlineData("{\"formatVersion\":103,\"seed\":1}\n{}", "codec")]
-    [InlineData("{\"formatVersion\":103,\"codec\":\"json\"}\n{}", "seed")]
-    [InlineData("{\"formatVersion\":103,\"codec\":\"json\",\"seed\":-5}\n{\"tick\":1}", "seed")]
+    [InlineData("{\"formatVersion\":104,\"seed\":1}\n{}", "codec")]
+    [InlineData("{\"formatVersion\":104,\"codec\":\"json\"}\n{}", "seed")]
+    [InlineData("{\"formatVersion\":104,\"codec\":\"json\",\"seed\":-5}\n{\"tick\":1}", "seed")]
     [InlineData("{\"formatVersion\":99999,\"codec\":\"json\",\"seed\":1}\n{\"tick\":1}", "newer")]
-    [InlineData("{\"formatVersion\":103,\"codec\":\"zip\",\"seed\":1}\n{\"tick\":1}", "codec")]
-    [InlineData("{\"formatVersion\":103,\"codec\":\"json\",\"seed\":1}\n{\"tick\":-1}", "tick")]
-    [InlineData("{\"formatVersion\":103,\"codec\":\"json\",\"seed\":1}\n{\"tick\":\"7\"}", "tick")]
-    [InlineData("{\"formatVersion\":103,\"codec\":\"json\",\"seed\":1}\n[1,2]", "tick")]
-    [InlineData("{\"formatVersion\":103,\"codec\":\"json\",\"seed\":1}\n{not json", "")]
+    [InlineData("{\"formatVersion\":104,\"codec\":\"zip\",\"seed\":1}\n{\"tick\":1}", "codec")]
+    [InlineData("{\"formatVersion\":104,\"codec\":\"json\",\"seed\":1}\n{\"tick\":-1}", "tick")]
+    [InlineData("{\"formatVersion\":104,\"codec\":\"json\",\"seed\":1}\n{\"tick\":\"7\"}", "tick")]
+    [InlineData("{\"formatVersion\":104,\"codec\":\"json\",\"seed\":1}\n[1,2]", "tick")]
+    [InlineData("{\"formatVersion\":104,\"codec\":\"json\",\"seed\":1}\n{not json", "")]
     [InlineData("[1]\n{}", "Header")]
     [InlineData("no newline at all", "header")]
     public void DamagedHeadersAndBodiesGiveAnErrorNotAnException(string text, string mention)
@@ -59,7 +59,7 @@ public sealed class SaveInfoReaderTests
     [Trait("Req", "FR-SAVE-02")]
     public void AGoodSaveReportsItsDayAndIgnoresOddGameMembers()
     {
-        string header = "{\"formatVersion\":103,\"codec\":\"json\",\"seed\":42}\n";
+        string header = "{\"formatVersion\":104,\"codec\":\"json\",\"seed\":42}\n";
 
         Assert.True(SaveSlots.TryReadInfo(Encoding.UTF8.GetBytes(header + "{\"tick\":1250,\"game\":{\"mapSize\":\"big\",\"difficulty\":7}}"), TicksPerDay, out SaveInfo? odd, out _));
         Assert.Equal((42UL, 1250L, 2L, 0), (odd!.Seed, odd.Tick, odd.Day, odd.MapSize));

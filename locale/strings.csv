@@ -422,7 +422,6 @@ unit.orc_peon.name,Батрак,Peon
 unit.siege_mantlet.name,Щит-мантелет,Mantlet
 unit.siege_ballista.name,Баллиста,Ballista
 unit.siege_catapult.name,Катапульта,Catapult
-relation.poach_resident.name,Переманили жителя,Lured a resident away
 relation.raid_loot.name,Грабёж,Plunder
 relation.settlement_destroyed.name,Уничтоженное поселение,Destroyed settlement
 relation.trade.name,Торговля,Trade
@@ -803,14 +802,12 @@ ui.trade.buy,Купить,Buy
 ui.trade.sell,Продать,Sell
 ui.trade.buy_row,"{0}: {1} зол.{5}, в продаже {2} — купить ×{3} = {4} зол.","{0}: {1} gold{5}, {2} for sale — buy ×{3} = {4} gold"
 ui.trade.sell_row,"{0}: {1} зол.{5}, у вас {2} — продать ×{3} = {4} зол.","{0}: {1} gold{5}, you have {2} — sell ×{3} = {4} gold"
-ui.trade.hire_button,Нанять: {0} — {1} зол.,Hire: {0} — {1} gold
 event.trade.arrived,"Пришёл караван ({0}): он стоит у склада, торговля — клавиша T",A caravan ({0}) has arrived and stands at the storage: press T to trade
 event.trade.left,Караван ушёл,The caravan has left
 event.trade.left_alarm,Караван ушёл из-за тревоги,The caravan left because of the alarm
 event.trade.turned_back,Караван повернул назад,The caravan turned back
 event.trade.bought,Куплено: {0} ×{1} за {2} зол.,Bought: {0} ×{1} for {2} gold
 event.trade.sold,Продано: {0} ×{1} за {2} зол.,Sold: {0} ×{1} for {2} gold
-event.trade.hired,Нанят специалист: {0} за {1} зол.,Specialist hired: {0} for {1} gold
 event.trade.refused.none,Сделка отклонена,The deal was refused
 event.trade.refused.no_caravan,"Торговать не с кем: каравана нет, а герой не у рынка","Nobody to trade with: no caravan, and the hero is at no market"
 event.trade.refused.bad_count,Неверное количество,Wrong quantity
@@ -820,20 +817,8 @@ event.trade.refused.no_gold,Не хватает золота: нужно {0},Not
 event.trade.refused.no_room,На складах нет места,No room in the storages
 event.trade.refused.no_items,У вас столько нет,You do not have that many
 event.trade.refused.caravan_no_gold,У торговца не хватает золота: нужно {0},The trader lacks the gold: {0} needed
-event.trade.refused.no_specialist,Такого специалиста нет,No such specialist here
-event.trade.refused.population_cap,Поселение заполнено: новых жителей не принять,The settlement is full: no room for a new resident
 event.trade.refused.relation,"Город не торгует: отношения хуже нейтральных","The town will not trade: the relation is below neutral"
 event.trade.refused.town_closed,"Рынок закрыт: на город идёт ваш набег или он ещё не оправился после грабежа","The market is closed: your raid goes for the town or it has not recovered from a plunder"
-event.trade.refused.not_in_town,"Переманивать можно только в городе людей: подведите героя к рынку","You can poach only in a human town: bring the hero next to its market"
-event.trade.refused.last_specialist,"В городе остался последний такой специалист: его не отпустят","The town has only its last one of these left: it will not let them go"
-event.trade.refused.poach_limit,"Город и так недавно потерял слишком многих: подождите несколько дней","The town has lost too many lately: wait a few days"
-event.trade.refused.no_housing,"В домах нет свободного места: постройте дом","No free place in the houses: build a house"
-event.trade.refused.poach_relation,"Отношения слишком плохи: с вами не станут говорить","The relation is too poor: they will not talk to you"
-event.trade.poached,"Переманен специалист: {0} за {1} зол. Отношения с городом ухудшились, в нём осталось {2}","Specialist poached: {0} for {1} gold. The relation with the town got worse; {2} left there"
-ui.trade.poach.title,Переманить из города,Poach from the town
-ui.trade.poach.hint,"Герой уговаривает специалиста переехать за золото. Каждый стоит {0} к отношениям; цена растёт на {1} % за каждого переманенного за {2} дн.; город не отдаёт последнего и не больше {3} за {4} дн., а потерянных восполняет по одному за {5} дн.","The hero talks a specialist into moving for gold. Each costs {0} relation; the price grows by {1}% per specialist poached in {2} days; a town never gives its last one nor more than {3} in {4} days, and gets one back every {5} days."
-ui.trade.poach.button,"Переманить: {0} — {1} зол. (в городе {2})","Poach: {0} — {1} gold ({2} in the town)"
-ui.trade.poach.unpriced,"{0}: в городе узнаете цену","{0}: you will learn the price in a town"
 ui.residents.state.travelling,В пути с героем,Travelling with the hero
 ui.travel.title,В пути,Travelling
 ui.travel.target,"Цель: {0}, {1} · спутников: {2}","Target: {0}, {1} · companions: {2}"
@@ -1022,8 +1007,7 @@ letter.era.body_none,"{0}, люди готовы к новому делу. Сл�
 ui.command.group_select_first,"Отряд {0}: сначала выберите бойцов (щелчок или рамка), потом Ctrl+{0}","Squad {0}: select fighters first (a click or a box), then Ctrl+{0}"
 ui.hint.hero_hands_off,"Герой в укрытии и ждёт: WASD снова поведут его, когда он выйдет. Камера — стрелки, край экрана, средняя кнопка мыши","The hero is in the shelter and waits: WASD will steer him again once he is out. Camera: the arrows, the screen edge, the middle mouse button"
 ui.factions.action.trade,Торговать,Trade
-ui.factions.action.poach,Переманить мастеров,Poach specialists
-ui.factions.action.hint,С людьми торгуют и переманивают у них мастеров: у рынка их города (подойдите героем) или с караваном у вашего склада. Набегов от друзей нет; поход — только на врагов.,People trade and you can poach their specialists: at their town's market (walk the hero there) or with a caravan at your storage. Friends never raid; marches go against enemies only.
+ui.factions.action.hint,С людьми торгуют: у рынка их города (подойдите героем) или с караваном у вашего склада. Набегов от друзей нет; поход — только на врагов.,People trade: at their town's market (walk the hero there) or with a caravan at your storage. Friends never raid; marches go against enemies only.
 ui.goals.title,Цели,Goals
 ui.goals.fold,Свернуть цели,Fold the goals
 ui.goals.unfold,Развернуть цели,Unfold the goals
@@ -1222,6 +1206,7 @@ ui.event.trade.auto,{1} — теперь {2} (ремеслу не хватало
 ui.event.trade.assigned,{1} — теперь {2} («+» у здания),{1} is a {2} now («+» at the building)
 ui.event.trade.released,{0} {1} — снова {2} («−» у здания),{0} {1} is a {2} again («−» at the building)
 ui.event.trade.staffed,"{1} — теперь {2} (мастерская взяла свободного работника, «−» вернёт)","{1} is a {2} now (the workshop took a free hand; «−» sends it back)"
+ui.event.trade.learned,"{1} — теперь {2} (выучился в своём здании)","{1} is a {2} now (learned the trade in its building)"
 ui.picker.title,Кого поставить?,Whom to assign?
 ui.picker.ok,Поставить,Assign
 ui.picker.hint,"Свободных разнорабочих нет. «+» не забирает людей у других ремёсел молча — выберите сами (сверху те, чьё ремесло подходит, свободные и умелые):","No free laborer. «+» never takes people from another trade silently — pick one yourself (the fitting, free and skilled on top):"
@@ -1790,7 +1775,7 @@ chronicle.campaign_hungry,У войска кончилась еда,The army ran
 ui.campaign.title,Поход,Campaign
 ui.campaign.aim_plunder,Цель: грабить,Aim: plunder
 ui.campaign.aim_destroy,Цель: сжечь,Aim: burn
-ui.factions.tier.friend,Друг (от {0}): скидка {1} % на товары их рынка и {2} % на переманивание мастеров.,Friend (from {0}): {1} % off the goods of their market and {2} % off poaching specialists.
+ui.factions.tier.friend,Друг (от {0}): скидка {1} % на товары их рынка.,Friend (from {0}): {1} % off the goods of their market.
 ui.factions.state.subjugated,"покорён, дань {0} золота в день","subjugated, pays {0} gold a day"
 ui.factions.camp.line,"{1} №{0}, клетка {2},{3}: покорён, платит {4} золота в день.","{1} #{0}, tile {2},{3}: subjugated, pays {4} gold a day."
 ui.factions.camp.release,Отпустить лагерь,Release the camp
@@ -1810,7 +1795,6 @@ relation.subjugate_camp.name,Покорённый лагерь,Subjugated camp
 relation.captive_released.name,Отпущенный пленный,Captive set free
 relation.captive_ransomed.name,Выкуп пленного,Captive ransomed
 ui.trade.friend_discount,Вы друг этого города: товары на {0} % дешевле.,You are a friend of this town: goods are {0} % cheaper.
-ui.trade.poach.friend_discount,Вы друг этого города: мастера на {0} % дешевле.,You are a friend of this town: specialists are {0} % cheaper.
 ui.trade.col.item,Товар,Goods
 ui.trade.col.have,У нас,We have
 ui.trade.col.stock,В продаже,For sale
@@ -1829,7 +1813,7 @@ ui.factions.strength,Известная сила: {0} бойцов,Known strengt
 ui.factions.strength.unknown,Сила неизвестна: пошлите следопыта или подойдите героем,Strength unknown: send a scout or walk the hero there
 ui.factions.gives.evil,"С этим народом не торгуют: он ходит набегами, а на него ходят походом.","This people does not trade: it raids, and you march against it."
 ui.factions.gives.hostile,"Враждебный народ: торговли нет, возможны набеги; поход против него разрешён.","A hostile people: no trade, raids are possible; you may march against it."
-ui.factions.gives.next_friend,"Торгуете по обычным ценам. Друг (от {0}) получает скидки на товары и на переманивание.","You trade at normal prices. A friend (from {0}) gets discounts on goods and on poaching."
+ui.factions.gives.next_friend,"Торгуете по обычным ценам. Друг (от {0}) получает скидку на товары.","You trade at normal prices. A friend (from {0}) gets a discount on goods."
 ui.factions.horde.beaten,Великая орда отбита: твердыня ослаблена.,The Great Horde is beaten off: its stronghold is weakened.
 ui.factions.horde.badge,Орда,Horde
 ui.factions.settlement.garrison,", гарнизон {0}",", garrison {0}"
@@ -2293,7 +2277,6 @@ ui.assign.filter.workshops,Мастерские,Workshops
 ui.assign.filter.army,Армия,Army
 ui.assign.empty,"Мест работы пока нет: постройте поле, лесопилку или мастерскую.","No workplaces yet: build a field, a sawmill or a workshop."
 ui.assign.hint,"Тащите лицо на место · или место, затем лицо · карта сверху не закрыта","Drag a face onto a place · or a place, then a face · the map above stays open"
-ui.assign.caravan.tip,"Мастера, которых привёз караван: нанять за золото",The masters the caravan brought: hire for gold
 ui.assign.foot.garrison,учения,drill
 ui.assign.slot.here,сюда,here
 ui.assign.state.garrison,Гарнизон {0} из {1},Garrison {0} of {1}
@@ -2312,8 +2295,6 @@ ui.assign.side,Свободные и кому лучше,Free hands and who fits
 ui.assign.next,Ещё,Next
 ui.assign.next.tip,Следующий кандидат,The next candidate
 ui.assign.choose_place,"Выберите место на доске — здесь появится, кого лучше поставить и почему.",Choose a place on the board — here you will see whom to place and why.
-ui.assign.caravan.head,Караван · мастера,Caravan · masters
-ui.assign.caravan.none,Каравана с мастерами сейчас нет.,No caravan with masters now.
 ui.assign.free_head,Свободные руки · {0},Free hands · {0}
 ui.assign.candidates_head,Кого поставить · {0},Whom to place · {0}
 ui.assign.best_for,Лучший для: {0},Best for: {0}
@@ -2326,7 +2307,6 @@ ui.assign.place,Поставить: {0},Place: {0}
 ui.assign.station,Поставить на пост: {0},Station: {0}
 ui.assign.station_ok,Поставить,Station
 ui.assign.hurt,ранен · {0} %,hurt · {0} %
-ui.assign.caravan,Нанять у каравана · мастеров: {0},Hire from the caravan · masters: {0}
 ui.assign.post_soldiers_only,"{0} — не солдат: на пост ставят солдат казармы, а нанимают их в карточке казармы","{0} is no soldier: posts take soldiers of a barracks, and they are hired on the barracks' card"
 ui.assign.holding,{0} в руке — щёлкните место,{0} in hand — click a place
 ui.assign.cannot,{0} не может работать здесь: {1},{0} cannot work here: {1}
@@ -2369,7 +2349,6 @@ ui.chronicle.tab.news,Вести,News
 ui.chronicle.tab.letters,Письма,Letters
 ui.chronicle.letters.none,Писем пока не было.,No letters yet.
 ui.storage.hub.title,Склад и торговля,Stock and trade
-ui.storage.tab.masters,Мастера,Masters
 ui.storage.short_only,Только дефицит,Short only
 ui.storage.short_only.tip,"Показать только то, чего не хватает мастерским или еде",Show only what the workshops or the food lack
 ui.storage.thin,Где тонко,Running thin
@@ -2385,9 +2364,9 @@ ui.trade.banner.leaves,уходит через,leaves in
 ui.trade.gold.ours,Наше золото,Our gold
 ui.trade.gold.theirs,У каравана,The caravan has
 ui.trade.gold.market,У рынка,The market has
-ui.trade.masters.note,"Мастеров каравана нанимают в «Назначениях»: там видно, кому из жителей они нужны.","The caravan's masters are hired in «Assignments», where you see who needs them."
-ui.trade.masters.assign,Нанять у каравана,Hire from the caravan
-ui.trade.poach.no_partner,"Переманить мастера можно на рынке города людей, когда вождь стоит у него.",Masters are poached at a human town's market while the chief stands at it.
+ui.building.school.master,{0} на месте,The {0} is here
+ui.building.school.apprentice,"{0} учится ремеслу «{1}»: день {2} из {3}","{0} is learning to be a {1}: day {2} of {3}"
+ui.building.school.none,Нет ученика: нужен свободный работник,No apprentice: a free laborer is needed
 ui.army.squad.line,{0} · {1} · мораль: {2} · {3},{0} · {1} · morale: {2} · {3}
 ui.army.squads.title,Отряды · {0},Squads · {0}
 ui.world.title,Мир и войско,World and army

@@ -10,7 +10,7 @@ using static Core.Tests.Trade.TradeTestWorld;
 
 namespace Core.Tests.Trade;
 
-/// <summary>Buying, selling and hiring at the caravan (M5 slice C2, FR-ECO-07, FR-NPC-14, FR-FAC-04): gold, goods, refusals, the trade modifier.</summary>
+/// <summary>Buying and selling at the caravan (M5 slice C2, FR-ECO-07, FR-FAC-04): gold, goods, refusals, the trade modifier.</summary>
 public sealed class TradeDealTests
 {
     [Fact]
@@ -111,7 +111,6 @@ public sealed class TradeDealTests
         (Simulation sim, EntityId storage, _) = NewTradeTown(gold: 100);
         Assert.Equal(TradeRefusals.NameOf(TradeRefusal.NoCaravan), Assert.Single(Run(sim, new TradeBuyCommand("wood", 1))).Reason);
         Assert.Equal(TradeRefusals.NameOf(TradeRefusal.NoCaravan), Assert.Single(Run(sim, new TradeSellCommand("wood", 1))).Reason);
-        Assert.Equal(TradeRefusals.NameOf(TradeRefusal.NoCaravan), Assert.Single(Run(sim, new HireSpecialistCommand("healer"))).Reason);
 
         // The storage full of stone (step 2 wave 2.3г: its capacity in units): no room for wood.
         JobTestWorld.FillUp(sim, storage, "stone");
@@ -120,74 +119,6 @@ public sealed class TradeDealTests
         Assert.Equal(3, total); // 2.8 rounded up (wave 3)
         Assert.Equal(TradeRefusals.NameOf(TradeRefusal.NoRoom), Assert.Single(Run(sim, new TradeBuyCommand("wood", 1))).Reason);
         Assert.Equal(100, Gold(sim));
-    }
-
-    // Wave 2, BUG-1: hiring at a caravan checks the places in the houses, as poaching in a town does (PoachRules): no homeless
-    // specialist who counts in the population and the era.
-    [Fact]
-    [Trait("Req", "FR-NPC-14")]
-    public void HiringAtACaravanNeedsAFreePlaceInTheHouses()
-    {
-        (Simulation sim, _, _) = NewTradeTown(gold: 500);
-        ArriveNow(sim);
-        WithSpecialists(sim, "healer");
-        Assert.Equal(TradeRefusal.NoHousing, TradeRules.CheckHire(sim, "healer", out _));
-        TradeEvent refused = Assert.Single(Run(sim, new HireSpecialistCommand("healer")));
-        Assert.Equal((TradeEventKind.Refused, TradeRefusals.Names[(int)TradeRefusal.NoHousing]), (refused.Kind, refused.Reason));
-
-        BuildingTestWorld.Build(sim, "house");
-        Assert.Equal(TradeRefusal.None, TradeRules.CheckHire(sim, "healer", out _));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-NPC-14")]
-    public void AHiredSpecialistBecomesAResidentAndLeavesTheCaravan()
-    {
-        (Simulation sim, EntityId storage, _) = NewTradeTown(gold: 500);
-        BuildingTestWorld.Build(sim, "house"); // a place for the specialist (wave 2, BUG-1)
-        ArriveNow(sim);
-        CaravanRecord caravan = WithSpecialists(sim, "healer", "blacksmith");
-        int price = TradeData.HirePrice(TradeData.SpecialistOf("healer")!);
-        Assert.Equal(180, price); // 150 + 20 %
-
-        List<TradeEvent> events = Run(sim, new HireSpecialistCommand("healer"));
-
-        TradeEvent hired = Assert.Single(events);
-        Assert.Equal((TradeEventKind.Hired, "healer", price), (hired.Kind, hired.Item, hired.Gold));
-        Assert.Equal(500 - price, JobTestWorld.Stored(sim, storage, "gold"));
-        Assert.Equal([Id(sim, "blacksmith")], Caravan(sim).Specialists);
-        Assert.Equal(caravan.Purse + price, Caravan(sim).Purse);
-        ResidentEvent arrived = sim.World!.ResidentEvents[^1];
-        Assert.Equal((ResidentEventKind.Arrived, "healer"), (arrived.Kind, arrived.Profession));
-        Assert.Equal(Id(sim, "healer"), sim.World.Residents.Get(arrived.Resident).Profession);
-        Assert.True(Core.Buildings.Construction.HasResidentOf(sim, "healer"));
-
-        // It walks in from the caravan to the center.
-        Assert.Equal((caravan.Tile % sim.World.Size, caravan.Tile / sim.World.Size), (arrived.X, arrived.Y));
-        JobTestWorld.StepUntil(sim, () => sim.World.Residents.Get(arrived.Resident).State != ResidentState.Arriving);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-NPC-14")]
-    public void HiringIsRefusedWithoutTheSpecialistTheGoldOrAPlace()
-    {
-        (Simulation sim, _, _) = NewTradeTown(gold: 100);
-        ArriveNow(sim);
-        WithSpecialists(sim, "healer");
-
-        Assert.Equal(TradeRefusals.NameOf(TradeRefusal.NoSpecialist), Assert.Single(Run(sim, new HireSpecialistCommand("blacksmith"))).Reason);
-        Assert.Equal(TradeRefusals.NameOf(TradeRefusal.NoSpecialist), Assert.Single(Run(sim, new HireSpecialistCommand("farmer"))).Reason);
-        Assert.Equal(TradeRefusals.NameOf(TradeRefusal.NoGold), Assert.Single(Run(sim, new HireSpecialistCommand("healer"))).Reason);
-        Assert.Equal([Id(sim, "healer")], Caravan(sim).Specialists);
-
-        Core.Content.ContentCatalog full = ResidentTestWorld.WithEconomy(json => json.Replace("\"maxResidents\": 100", "\"maxResidents\": 1", StringComparison.Ordinal));
-        (Simulation crowded, EntityId store) = JobTestWorld.NewSettlement(full);
-        War.RaidTestWorld.AddCamp(crowded, Human);
-        JobTestWorld.Fill(crowded, store, "gold", 500);
-        JobTestWorld.Spawn(crowded, "farmer");
-        ArriveNow(crowded);
-        WithSpecialists(crowded, "healer");
-        Assert.Equal(TradeRefusals.NameOf(TradeRefusal.PopulationCap), Assert.Single(Run(crowded, new HireSpecialistCommand("healer"))).Reason);
     }
 
     [Fact]
@@ -227,7 +158,6 @@ public sealed class TradeDealTests
         JobTestWorld.Fill(sim, storage, "lumber", 7);
         Assert.Null(TradeView.Build(sim));
         ArriveNow(sim);
-        WithSpecialists(sim, "blacksmith");
 
         CaravanView view = Assert.IsType<CaravanView>(TradeView.Build(sim));
 
@@ -240,6 +170,5 @@ public sealed class TradeDealTests
         Assert.Equal((-1, 1), (view.Goods.Single(g => g.Item == "wheat").Regional, view.Goods.Single(g => g.Item == "bread").Regional));
         TradeGoodView sword = view.Goods.Single(g => g.Item == "sword");
         Assert.Equal((false, 0, false), (sword.Carried, sword.Stock, sword.NotYet)); // a village carries none (its level), not the era
-        Assert.Equal([new TradeSpecialistView("blacksmith", 240)], view.Specialists);
     }
 }

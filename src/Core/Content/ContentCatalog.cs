@@ -583,7 +583,7 @@ public sealed class ContentCatalog
             }
             else if (def is ProfessionDef profession)
             {
-                CheckProfession(file, index, profession, errors);
+                CheckProfession(file, index, profession, byId, errors);
             }
             else if (def is RecipeDef recipe)
             {
@@ -829,24 +829,9 @@ public sealed class ContentCatalog
             }
         }
 
-        for (int i = 0; i < trade.Specialists.Count; i++)
-        {
-            string path = $"$.items[{index}].specialists[{i}].profession";
-            CheckTarget<ProfessionDef>(file, path, trade.Id, trade.Specialists[i].Profession, "profession", byId, errors);
-            if (byId.TryGetValue(trade.Specialists[i].Profession, out IContentDef? found) && found is ProfessionDef { Kind: not "specialist" })
-            {
-                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{trade.Id}': '{found.Id}' is not a specialist profession."));
-            }
-        }
-
         if (trade.MarketBuilding is { } market)
         {
             CheckTarget<BuildingDef>(file, $"$.items[{index}].marketBuilding", trade.Id, market, "building", byId, errors);
-        }
-
-        if (trade.Poaching is { } poaching)
-        {
-            CheckTarget<RelationModifierDef>(file, $"$.items[{index}].poaching.reason", trade.Id, poaching.Reason, "relation reason", byId, errors);
         }
     }
 
@@ -886,8 +871,31 @@ public sealed class ContentCatalog
         }
     }
 
-    private static void CheckProfession(string file, int index, ProfessionDef profession, List<ContentError> errors)
+    // The job types are known and listed once; step 2 wave 2.4б (CUT-13): only a specialist has a school, which is a building, and
+    // the school and the days of learning come together, at least one day.
+    private static void CheckProfession(string file, int index, ProfessionDef profession, Dictionary<string, IContentDef> byId, List<ContentError> errors)
     {
+        string root = $"$.items[{index}]";
+        if (profession.School is not null || profession.LearnDays is not null)
+        {
+            if (!string.Equals(profession.Kind, "specialist", StringComparison.Ordinal))
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{root}.school", $"Profession '{profession.Id}' is no specialist: only a specialist is learned in a school."));
+            }
+            else if (profession.School is not { } school || profession.LearnDays is not { } days)
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{root}.school", $"Profession '{profession.Id}' needs both a school and its learnDays."));
+            }
+            else
+            {
+                CheckTarget<BuildingDef>(file, $"{root}.school", profession.Id, school, "building", byId, errors);
+                if (days < 1)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{root}.learnDays", $"Profession '{profession.Id}' must be learned for at least one day."));
+                }
+            }
+        }
+
         HashSet<string> seen = new(StringComparer.Ordinal);
         for (int i = 0; i < profession.JobTypes.Count; i++)
         {

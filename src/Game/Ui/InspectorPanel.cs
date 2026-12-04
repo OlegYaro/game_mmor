@@ -358,6 +358,23 @@ public partial class InspectorPanel : Control
             }
         }
 
+        // Step 2 wave 2.4б: a school building (the forge, the barracks) says whether its master is here or who learns the trade.
+        if (own && Core.Residents.Masters.SchoolOf(sim, Selected) is { } school)
+        {
+            string trade = Tr("profession." + school.Profession + ".name");
+            string line = school.HasMaster
+                ? BuildingText.Format(this, "ui.building.school.master", trade)
+                : school.Apprentice != EntityId.None
+                    ? BuildingText.Format(this, "ui.building.school.apprentice", ResidentFaces.NameOf(sim, school.Apprentice), trade, school.Day, school.LearnDays)
+                    : Tr("ui.building.school.none");
+            if (_text.Length > 0)
+            {
+                _text.Append('\n');
+            }
+
+            _text.Append(line);
+        }
+
         SetText(_details, _text.ToString());
         _details.Visible = _text.Length > 0;
     }

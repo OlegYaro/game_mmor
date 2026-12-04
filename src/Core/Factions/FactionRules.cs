@@ -218,7 +218,6 @@ public static class FactionRules
         table.NextCaravanTick = FactionTable.Never;
         table.TradeBonusDay = FactionTable.Never;
         table.TradeBonusCount = 0;
-        table.SpecialistsList.Clear();
 
         for (int faction = FactionIds.Player + 1; faction < FactionIds.Count(content); faction++)
         {
@@ -296,8 +295,6 @@ public static class FactionRules
 
             CampGrowth.Research(sim, world, settlements[i], race); // wave 4a (Б16): the craft points buy the technology it saves for
         }
-
-        SettlementSpecialists.RunHour(sim, world); // M5 slice C4: lost specialists come back, old poachings are forgotten
     }
 
     // True when a party of one side is on the map (engaged or retreating) against the other.

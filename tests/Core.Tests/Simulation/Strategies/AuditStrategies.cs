@@ -322,7 +322,7 @@ internal sealed class SpamStrategy(string target, bool village, bool residents =
 
 /// <summary>
 /// Strategy 6, "random player": in each decision, with a 40% chance, one command drawn from everything the player can order
-/// (buildings at random spots near the center, upgrades, demolitions, moves, cancels, hero walks and gathering, deals, hires,
+/// (buildings at random spots near the center, upgrades, demolitions, moves, cancels, hero walks and gathering, deals,
 /// professions, priorities, filters, workshop orders and recipes, workers, recruits, garrisons, alarm and call to arms,
 /// unit orders, gathering toggles, raid modes, travel), with random arguments from the bot's own seeded dice. Looks for
 /// crashes and states the game does not expect.
@@ -417,11 +417,8 @@ internal sealed class RandomStrategy : StrategyBase
             case 11:
                 bot.DepositAll();
                 break;
-            case 12:
+            case 12 or 13:
                 bot.Enqueue(rng.Chance(500) ? new TradeSellCommand(Good(), rng.Range(1, 60)) : new TradeBuyCommand(Good(), rng.Range(1, 30)));
-                break;
-            case 13:
-                bot.Enqueue(new HireSpecialistCommand(rng.Pick(bot.Content.Trade.Specialists).Profession));
                 break;
             case 14:
                 // Step 2 wave 2.3в: a pin is the only order that gives a resident a trade.

@@ -36,7 +36,7 @@
         "holdTiles": 24,
         "unheldDecayPermille": 100
       },
-      "friendPerks": { "marketDiscountPermille": 100, "poachDiscountPermille": 250 }
+      "friendPerks": { "marketDiscountPermille": 100 }
     }
   ]
 }

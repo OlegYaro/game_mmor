@@ -29,8 +29,11 @@ public static class SaveFormat
     /// <c>tidy</c> job and the <c>yard</c> reservation layer left the format; a v101 file is refused like any older one.
     /// v103 (step 2 wave 2.4a, 04.12.2026, CUT-14): the neighbours' orders (<c>factions.orders</c>), the allies' help
     /// (<c>factions.allyHelps</c>) and the commands <c>order_deliver</c> and <c>buy_engine_blueprint</c> left the format.
+    /// v104 (step 2 wave 2.4б, 04.12.2026, CUT-13): the settlements' specialists (<c>factions.specialists</c>), the specialists of
+    /// the markets and the caravans and the commands <c>hire_specialist</c> and <c>poach</c> left the format (the blacksmith and
+    /// the healer learn in their building; the days learned are the resident's <c>trainCycles</c>); a v103 file is refused.
     /// </remarks>
-    public const int CurrentVersion = 103;
+    public const int CurrentVersion = 104;
 
     /// <summary>Date of the format reset (ADR 0040), for logs and the player's message about an old file.</summary>
     public const string ResetDate = "03.12.2026";

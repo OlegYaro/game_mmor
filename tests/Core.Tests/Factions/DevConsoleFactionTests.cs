@@ -39,7 +39,7 @@ public sealed class DevConsoleFactionTests
         Assert.Equal("relation orc +30 queued for tick 1 (see 'factions')", queued.Text);
         Assert.Equal(new DevRelationCommand("orc", 30), Assert.Single(sim.PendingCommands).Command);
         sim.Step();
-        Assert.True(RelationRules.Add(sim, FactionIds.Player, Orc, Id("poach_resident"), 4));
+        Assert.True(RelationRules.Add(sim, FactionIds.Player, Orc, Id("subjugate_camp"), 4));
         Assert.True(RelationRules.Add(sim, Human, Orc, Id("debug"), 0, 12));
         sim.Step(100);
 
@@ -48,9 +48,9 @@ public sealed class DevConsoleFactionTests
                 "factions: grace until tick 90000 (day 10), hostile at -50 or below",
                 "  human (good): relation 5 (base 20), neutral; anger 0; settlements 1",
                 "    -15 friend_of_evil (now -15, kept, about 2, since tick 1, age 100)",
-                "  orc (evil): relation -54 (base -80), hostile; anger 0; settlements 1",
+                "  orc (evil): relation -69 (base -80), hostile; anger 0; settlements 1",
                 "    +30 debug (now +30, kept, since tick 1, age 100)",
-                "    -5 poach_resident (now -4, fading over 180000 ticks, about 4, since tick 1, age 100)",
+                "    -20 subjugate_camp (now -19, fading over 540000 ticks, about 4, since tick 1, age 100)",
                 "  human-orc: relation 12",
                 "    +12 debug (now +12, kept, since tick 1, age 100)",
             ],

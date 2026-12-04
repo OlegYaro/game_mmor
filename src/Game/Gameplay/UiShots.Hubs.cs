@@ -58,7 +58,7 @@ public partial class UiShots
             await Shot("h01_people");
             residents.Close();
 
-            // «Склад и торговля»: the baskets beside the caravan's exchange, the storages, the masters.
+            // «Склад и торговля»: the baskets beside the caravan's exchange, the storages.
             var storage = _root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
             storage.Trade._Process(0);
             storage.OpenOn("food");
@@ -71,9 +71,6 @@ public partial class UiShots
             storage.ShowTab(StorageWindow.StoragesTab);
             await Frames(4);
             await Shot("h05_stock_storages");
-            storage.ShowTab(StorageWindow.MastersTab);
-            await Frames(4);
-            await Shot("h06_stock_masters");
             storage.ShowTab(StorageWindow.StockTab);
             storage.Close();
 

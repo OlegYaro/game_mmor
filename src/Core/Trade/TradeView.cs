@@ -20,11 +20,6 @@ namespace Core.Trade;
 public sealed record TradeGoodView(string Item, int BuyPrice, int SellPrice, bool Carried, int Stock, int Owned, int Lot = 1, int PricePermille = 1000,
     int Regional = 0, bool NotYet = false, int Normal = 0);
 
-/// <summary>A specialist the caravan brings, as the trade window shows it.</summary>
-/// <param name="Profession">Profession id.</param>
-/// <param name="Price">Gold the hire costs (with the caravan's markup).</param>
-public sealed record TradeSpecialistView(string Profession, int Price);
-
 /// <summary>The partner of a deal (the standing caravan or a town's market) as the trade window and the console show it (read only).</summary>
 /// <param name="Id">Caravan number; 0 for a town.</param>
 /// <param name="Faction">Its faction.</param>
@@ -36,7 +31,6 @@ public sealed record TradeSpecialistView(string Profession, int Price);
 /// <param name="Purse">Gold it has left to buy with.</param>
 /// <param name="Gold">Gold the player can spend.</param>
 /// <param name="Goods">Every kind of goods of the trade data, in data order.</param>
-/// <param name="Specialists">Its specialists, in order.</param>
 /// <param name="Kind">Caravan or town (M5 slice C3).</param>
 /// <param name="Closed">Why the town does not trade now; <see cref="TradeRefusal.None"/> when it does.</param>
 /// <param name="FriendDiscountPermille">
@@ -44,7 +38,7 @@ public sealed record TradeSpecialistView(string Profession, int Price);
 /// 0 otherwise), so the window can tell why the prices are lower.
 /// </param>
 public sealed record CaravanView(int Id, byte Faction, string RaceId, int Source, int X, int Y, long TicksLeft, int Purse, int Gold,
-    IReadOnlyList<TradeGoodView> Goods, IReadOnlyList<TradeSpecialistView> Specialists, TradePartnerKind Kind = TradePartnerKind.Caravan,
+    IReadOnlyList<TradeGoodView> Goods, TradePartnerKind Kind = TradePartnerKind.Caravan,
     TradeRefusal Closed = TradeRefusal.None, int FriendDiscountPermille = 0);
 
 /// <summary>When the next caravan comes, or why none does (shown when there is no partner).</summary>
@@ -88,16 +82,9 @@ public static class TradeView
                 good.MinLevel <= caravan.Level && !offered, normal));
         }
 
-        var specialists = new List<TradeSpecialistView>(caravan.Specialists.Count);
-        foreach (DefId profession in caravan.Specialists)
-        {
-            string id = sim.Content.Get(profession).Id;
-            specialists.Add(new TradeSpecialistView(id, trade.SpecialistOf(id) is { } def ? caravan.HirePrice(trade, def) : 0));
-        }
-
         int size = world.Size;
         return new CaravanView(caravan.CaravanId, caravan.Faction, FactionIds.RaceOf(sim.Content, caravan.Faction).Id, caravan.Settlement, caravan.Tile % size,
-            caravan.Tile / size, caravan.TicksLeft, caravan.Purse, TradeRules.GoldOf(sim), goods, specialists, caravan.Kind, caravan.Closed, discount);
+            caravan.Tile / size, caravan.TicksLeft, caravan.Purse, TradeRules.GoldOf(sim), goods, caravan.Kind, caravan.Closed, discount);
     }
 
     /// <summary>The caravan outlook: the arrival of the one on its way, else the next departure and what stands in its way.</summary>

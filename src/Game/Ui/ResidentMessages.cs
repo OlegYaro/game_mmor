@@ -155,7 +155,7 @@ public partial class ResidentMessages : Node
             {
                 Enqueue(string.Format(CultureInfo.InvariantCulture, Tr(ResidentKilledKey), string.IsNullOrEmpty(entry.Name) ? "?" : entry.Name));
             }
-            else if (entry.Kind == ResidentEventKind.ProfessionChanged && entry.Change is ProfessionChange.Want or ProfessionChange.Assigned or ProfessionChange.Released or ProfessionChange.Staffed)
+            else if (entry.Kind == ResidentEventKind.ProfessionChanged && entry.Change is ProfessionChange.Want or ProfessionChange.Assigned or ProfessionChange.Released or ProfessionChange.Staffed or ProfessionChange.Learned)
             {
                 // Wave 1b: "Laborer Eilin is a stonemason now (the town needs one)". A resident the player picked by hand is not
                 // toasted again. Step 2 wave 2.3в: every trade's want is automatic.

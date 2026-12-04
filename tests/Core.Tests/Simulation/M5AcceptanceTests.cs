@@ -26,9 +26,8 @@ namespace Core.Tests.Sim;
 /// M5 acceptance (GDD §18: "игрок находит, грабит и уничтожает лагерь; через 3–7 дней приходит ответная армия"; ADR 0015,
 /// slice C6) on the real 512² map with the real data, driven by the console and the commands the game sends: the hero
 /// travels with soldiers across the world map to the explored orc camp, plunders and destroys it (−50, −80), travels home
-/// and the retaliation comes 3–7 game days later; a caravan comes, a deal changes the gold and the storage, a specialist is
-/// hired; the hero travels to a human town (it comes onto the map at the hero), trades at its market and poaches a
-/// specialist (−5); a save on the way, in the assault and at the market goes on with the same hashes. Split into three tests
+/// and the retaliation comes 3–7 game days later; a caravan comes, a deal changes the gold and the storage;
+/// the hero travels to a human town (it comes onto the map at the hero) and trades at its market; a save on the way, in the assault and at the market goes on with the same hashes. Split into three tests
 /// so each stays well under a minute.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
@@ -201,7 +200,7 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
     [Trait("Req", "FR-EXP-06")]
     [Trait("Req", "FR-NPC-14")]
     [Trait("Req", "FR-FAC-04")]
-    public void ACaravanComesOnItsOwnTradesForGoldAndBringsASpecialist()
+    public void ACaravanComesOnItsOwnAndTradesForGold()
     {
         (Simulation sim, EntityId storage, ConsoleType console) = Village(gold: 500);
         GameWorld world = sim.World!;
@@ -235,30 +234,11 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
         int bonuses = (woodPrice >= sim.Content.Trade.MinBonusGold ? 1 : 0) + (berriesGold >= sim.Content.Trade.MinBonusGold ? 1 : 0);
         Assert.Equal(relation + Math.Min(bonuses, sim.Content.Trade.BonusesPerDay), TradeTestWorld.Relation(sim));
 
-        // A specialist: the one the caravan brought, or (when the throw gave none) the healer put into its offer.
-        if (caravan.Specialists.Count == 0)
-        {
-            output.WriteLine("the caravan brought no specialist; a healer is put into its offer");
-            caravan = TradeTestWorld.WithSpecialists(sim, "healer");
-        }
-
-        string profession = sim.Content.Get(caravan.Specialists[0]).Id;
-        Build(sim, "house", minDistance: 8); // wave 2, BUG-1: the specialist needs a free place in the houses
-        int residents = world.Residents.Count;
-        gold = TradeRules.GoldOf(sim);
-        Run(console, sim, $"hire {profession}");
-        TradeEvent hired = world.TradeEvents[^1];
-        Assert.True(hired.Kind == TradeEventKind.Hired, $"hire refused: {hired.Reason}");
-        int price = sim.Content.Trade.SpecialistOf(profession)!.Price * (100 + sim.Content.Trade.SpecialistMarkupPercent) / 100;
-        Assert.Equal((residents + 1, gold - price), (world.Residents.Count, TradeRules.GoldOf(sim)));
-        EntityId newcomer = Residents.ResidentTestWorld.Newest(sim);
-        Assert.Equal(profession, sim.Content.Get(world.Residents.Get(newcomer).Profession).Id);
-        Assert.True(Stored(sim, storage, "gold") < 500);
-
+        // Step 2, wave 2.4b (CUT-13): the caravan sells no specialists any more; the two deals above are all it does.
         // The caravan leaves after its day at the storage.
         StepUntil(sim, events, () => CaravanRules.Standing(world) is null, sim.Content.Trade.StandTicks + 10);
         Assert.Contains(world.TradeEvents, e => e.Kind == TradeEventKind.CaravanLeft);
-        output.WriteLine($"caravan set out {setOut}, stood {caravan.ArriveTick}; hired {profession} for {price}; tick {sim.Tick}");
+        output.WriteLine($"caravan set out {setOut}, stood {caravan.ArriveTick}; tick {sim.Tick}");
     }
 
     [Fact]
@@ -268,7 +248,7 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
     [Trait("Req", "FR-NPC-14")]
     [Trait("Req", "FR-FAC-04")]
     [Trait("Req", "FR-SAVE-04")]
-    public void TheHeroTravelsToAHumanTownTradesAtItsMarketAndPoachesASpecialist()
+    public void TheHeroTravelsToAHumanTownAndTradesAtItsMarket()
     {
         (Simulation sim, EntityId storage, ConsoleType console) = Village(gold: 900);
         GameWorld world = sim.World!;
@@ -311,27 +291,10 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
         Assert.Equal(TradeEventKind.Sold, world.TradeEvents[^1].Kind);
         Assert.Equal((gold - breadPrice + berriesGold, berries - 30), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "berries")));
 
-        // Poach a healer: a new resident for gold, the town has one fewer, −5 with the town as the subject.
-        DefId healer = Item(sim, "healer");
-        int healers = SettlementSpecialists.CountOf(sim, TownTestWorld.Record(sim, town.Id), healer);
-        PoachOffer offer = PoachRules.Offers(sim).Single(o => o.Profession == "healer");
-        Assert.Equal(TradeRefusal.None, offer.Refusal);
-        int residents = world.Residents.Count;
-        int relation = TradeTestWorld.Relation(sim);
-        gold = TradeRules.GoldOf(sim);
-        Run(console, sim, "poach healer");
-        TradeEvent poached = world.TradeEvents[^1];
-        Assert.True(poached.Kind == TradeEventKind.Poached, $"poach refused: {poached.Reason}");
-        Assert.Equal((residents + 1, gold - offer.Price), (world.Residents.Count, TradeRules.GoldOf(sim)));
-        Assert.Equal(healers - 1, SettlementSpecialists.CountOf(sim, TownTestWorld.Record(sim, town.Id), healer));
-        Assert.Equal(relation - 5, TradeTestWorld.Relation(sim));
-        RelationPart part = Assert.Single(RelationRules.Breakdown(sim, FactionIds.Player, TownTestWorld.Human), p => p.Reason == sim.Content.Trade.Poaching!.Reason);
-        Assert.Equal((town.Id, -5), (part.Param, part.Delta));
-
-        // (e) A save at the market goes on alike: the poached healer walks home, the town and its market go on.
+        // (e) A save at the market goes on alike: the town and its market go on.
         AssertLoadGoesOnAlike(sim, events, 600);
         Assert.True(Stored(sim, storage, "gold") < 900);
-        output.WriteLine($"bought 5 bread, sold 30 berries, poached a healer for {offer.Price}; relation with the humans {TradeTestWorld.Relation(sim)}; tick {sim.Tick}");
+        output.WriteLine($"bought 5 bread, sold 30 berries; relation with the humans {TradeTestWorld.Relation(sim)}; tick {sim.Tick}");
     }
 
     // The console line that walks the hero to the first passable tile next to the building.

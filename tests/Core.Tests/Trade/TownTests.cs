@@ -136,7 +136,6 @@ public sealed class TownTests(ITestOutputHelper output)
     {
         (Simulation sim, EntityId storage, SettlementRecord town) = NewTown(gold: 500);
         TradeBalanceDef trade = sim.Content.Trade;
-        Buildings.BuildingTestWorld.Build(sim, "house"); // a place for the hired specialist (wave 2, BUG-1)
         HeroAway(sim, town);
         Assert.Null(TradeView.Build(sim));
         Assert.Equal(TradeRefusal.NoCaravan, TradeRules.CheckBuy(sim, "bread", 1, out _));
@@ -165,17 +164,9 @@ public sealed class TownTests(ITestOutputHelper output)
         RelationPart reason = Assert.Single(RelationRules.Breakdown(sim, FactionIds.Player, Human), p => p.Reason == trade.TradeReason);
         Assert.Equal(town.Id, reason.Param);
 
-        // Selling and hiring at the town's price (no caravan markup).
+        // Selling at the town's price.
         JobTestWorld.Fill(sim, storage, "stone", 20);
         Assert.Equal(TradeEventKind.Sold, Assert.Single(TradeTestWorld.Run(sim, new TradeSellCommand("stone", 20))).Kind);
-        TradeSpecialistView specialist = Assert.Single(TradeView.Build(sim)!.Specialists);
-        Assert.Equal(trade.SpecialistOf(specialist.Profession)!.Price, specialist.Price);
-        Assert.True(specialist.Price < trade.HirePrice(trade.SpecialistOf(specialist.Profession)!));
-        int residents = sim.World.Residents.Count;
-        TradeEvent hired = Assert.Single(TradeTestWorld.Run(sim, new HireSpecialistCommand(specialist.Profession)));
-        Assert.Equal((TradeEventKind.Hired, specialist.Price), (hired.Kind, hired.Gold));
-        Assert.Equal(residents + 1, sim.World.Residents.Count);
-        Assert.Empty(TradeView.Build(sim)!.Specialists);
     }
 
     [Fact]
@@ -221,7 +212,7 @@ public sealed class TownTests(ITestOutputHelper output)
         Assert.True(RelationRules.Add(sim, FactionIds.Player, Human, TradeTestWorld.Id(sim, "debug"), 0, sim.Content.Trade.MinRelation - relation - 1));
         Assert.Equal(TradeRefusal.Relation, TradeView.Build(sim)!.Closed);
         Assert.Equal("relation", Assert.Single(TradeTestWorld.Run(sim, new TradeBuyCommand("bread", 1))).Reason);
-        Assert.Equal(TradeRefusal.Relation, TradeRules.CheckHire(sim, "healer", out _));
+        Assert.Equal(TradeRefusal.Relation, TradeRules.CheckSell(sim, "bread", 1, out _));
 
         Assert.True(RelationRules.Add(sim, FactionIds.Player, Human, TradeTestWorld.Id(sim, "debug"), 0, 1));
         Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "bread", 1, out _));

@@ -72,20 +72,22 @@ public sealed class RelationRulesTests
     [Fact]
     [Trait("Req", "FR-FAC-02")]
     [Trait("Req", "FR-FAC-03")]
-    public void APoachedResidentFadesOverTwentyDaysAndIsDroppedInTheNextHour()
+    public void AFadingModifierFadesOverTwentyDaysAndIsDroppedInTheNextHour()
     {
+        // captive_ransomed: +3, fading over 180000 ticks (20 days); the mirror to the good factions lands in another pair.
         Simulation sim = NewRealGame();
         sim.Step(1000);
         long made = sim.Tick;
-        Assert.True(RelationRules.Add(sim, Player, Orc, Id("poach_resident"), 7));
+        Assert.True(RelationRules.Add(sim, Player, Orc, Id("captive_ransomed"), 7));
 
-        Assert.Equal(-85, RelationRules.Get(sim, Player, Orc));
+        Assert.Equal(-77, RelationRules.Get(sim, Player, Orc));
         RelationPart part = Assert.Single(RelationRules.Breakdown(sim, Player, Orc));
-        Assert.Equal(new RelationPart("poach_resident", 7, -5, -5, made, "fading", 180_000), part);
+        Assert.Equal(new RelationPart("captive_ransomed", 7, 3, 3, made, "fading", 180_000), part);
 
-        StepTo(sim, made + 144_000);
-        Assert.Equal(-81, RelationRules.Get(sim, Player, Orc));
-        StepTo(sim, made + 144_001);
+        // 3 × (180000 − age) / 180000 rounded towards zero is still 1 at age 120000 and 0 one tick later.
+        StepTo(sim, made + 120_000);
+        Assert.Equal(-79, RelationRules.Get(sim, Player, Orc));
+        StepTo(sim, made + 120_001);
         Assert.Equal(-80, RelationRules.Get(sim, Player, Orc));
         Assert.Equal(0, Assert.Single(RelationRules.Breakdown(sim, Player, Orc)).Value);
 

@@ -45,14 +45,6 @@ internal static class TradeTestWorld
         return Assert.IsType<CaravanRecord>(CaravanRules.Standing(sim.World!));
     }
 
-    /// <summary>Replaces the standing caravan's specialists with <paramref name="professions"/>; returns the caravan.</summary>
-    public static CaravanRecord WithSpecialists(Simulation sim, params string[] professions)
-    {
-        List<CaravanRecord> caravans = sim.World!.Factions.CaravansList;
-        caravans[0] = caravans[0] with { Specialists = professions.Select(p => JobTestWorld.Item(sim, p)).ToArray() };
-        return caravans[0];
-    }
-
     /// <summary>The standing caravan (fails when none stands).</summary>
     public static CaravanRecord Caravan(Simulation sim) => Assert.IsType<CaravanRecord>(CaravanRules.Standing(sim.World!));
 

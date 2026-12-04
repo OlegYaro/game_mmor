@@ -16,7 +16,7 @@ namespace Game.Ui;
 /// relation as a signed number, a word and a bar, what the player knows of it (settlements seen, the strength as counted by his eyes
 /// and scouts, <see cref="FactionsText.Knowledge"/>) and a mark when its chief's Great Horde is on (<see cref="FactionsText.HordeOf"/>).
 /// A click on a card chooses the faction; under the cards the window says what it gives in its stance, shows its Horde with the
-/// readiness bar, offers what to do with a faction that is not hostile (trade and poach: <see cref="TradeRequested"/> opens the trade
+/// readiness bar, offers what to do with a faction that is not hostile (trade: <see cref="TradeRequested"/> opens the trade
 /// window; wave 1a, ONB-007), lists its deeds (subjugated camps to release, the captives held; wave 6) and the reasons
 /// of the relation with their signs and its settlements (level, place, the garrison as counted). Every button sends the Core command of
 /// the same name and is shut with the Core refusal as its reason. The window only shows <see cref="FactionsView"/>.
@@ -46,12 +46,11 @@ public partial class FactionsPane : HubPane
     private int _selected = -1;
 
     /// <summary>
-    /// Raised by the actions of a faction that is not hostile (wave 1a, ONB-007): true asks for the trade window's "Specialists"
-    /// tab (poaching), false for its goods. The owner opens the trade window.
+    /// Raised by the action of a faction that is not hostile (wave 1a, ONB-007): asks for the trade window. The owner opens it.
     /// </summary>
-    public event Action<bool>? TradeRequested;
+    public event Action? TradeRequested;
 
-    /// <summary>True while the actions of a friendly faction (trade, poach) are shown.</summary>
+    /// <summary>True while the actions of a friendly faction (trade) are shown.</summary>
     public bool ShowsFriendlyActions => _actions.Visible;
 
     /// <summary>The buttons of the deeds now shown (wave 6; named <c>release_camp_&lt;id&gt;</c>, <c>captive_release_&lt;id&gt;</c>, <c>captive_ransom_&lt;id&gt;</c>).</summary>
@@ -135,14 +134,11 @@ public partial class FactionsPane : HubPane
         _hordePanel.AddChild(horde);
         body.AddChild(_hordePanel);
 
-        // Wave 1a (ONB-007): what to do with a faction that is not hostile — trade and poach, not march on it.
+        // Wave 1a (ONB-007): what to do with a faction that is not hostile — trade, not march on it.
         var actions = new HBoxContainer { Name = "Actions", MouseFilter = MouseFilterEnum.Ignore, Visible = false, ThemeTypeVariation = UiTheme.TightRow };
         var trade = new KitButton("Trade", ButtonKind.Secondary, "ui.factions.action.trade");
-        trade.Pressed += () => TradeRequested?.Invoke(false);
-        var poach = new KitButton("Poach", ButtonKind.Secondary, "ui.factions.action.poach");
-        poach.Pressed += () => TradeRequested?.Invoke(true);
+        trade.Pressed += () => TradeRequested?.Invoke();
         actions.AddChild(trade);
-        actions.AddChild(poach);
         _actions = actions;
         body.AddChild(actions);
 

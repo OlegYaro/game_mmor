@@ -40,7 +40,6 @@ public sealed class CaravanTests
             (coming.Id, coming.Faction, coming.Source, coming.Level, coming.State, coming.DepartTick, coming.ArriveTick, coming.LeaveTick, coming.Tile, coming.Purse));
         Assert.Equal(TradeData.Goods.Where(g => g.MinLevel == 0).Select(g => (g.Item, g.Stock)),
             coming.Goods.Select(g => (sim.Content.Get(g.Item).Id, g.Count)));
-        Assert.InRange(coming.Specialists.Count, 0, TradeData.Levels[0].MaxSpecialists);
         long day = sim.Calendar.TicksPerDay;
         Assert.InRange(sim.World.Factions.NextCaravanTick, first + (TradeData.IntervalMinDays * day), first + (TradeData.IntervalMaxDays * day));
         Assert.Equal(TradeEventKind.CaravanSetOut, sim.World.TradeEvents[^1].Kind);

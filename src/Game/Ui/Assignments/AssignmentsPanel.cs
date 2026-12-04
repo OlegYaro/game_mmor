@@ -20,10 +20,10 @@ namespace Game.Ui.Assignments;
 /// of its crew and its free places, the recipe and progress at the foot), filtered «Все / Стоят / Мастерские / Армия» (the old window
 /// «Производство» is the filter «Мастерские»). Right, «Свободные и кому лучше»: for the chosen place the best resident with the reasons
 /// as chips (free or busy, how far, the skill) and «Поставить», then the free hands and whom to move; for a post (a tower, an outpost) the
-/// roles and which soldier of a barracks to station; «Нанять у каравана» lists the caravan's masters. A barracks is no place here: soldiers
+/// roles and which soldier of a barracks to station. A barracks is no place here: soldiers
 /// are hired only on its card (step 2 wave 2.4a, CUT-17, CUT-33). A face is dragged onto a place, or a place is clicked and then a face (or
 /// a face, then a place). Every move goes through Core: <see cref="AssignResidentCommand"/>, <see cref="RecruitSoldierCommand"/> (a
-/// soldier stationed), <see cref="HireSpecialistCommand"/>; a move that drops work or changes a trade, and a soldier stationed, asks first
+/// soldier stationed); a move that drops work or changes a trade, and a soldier stationed, asks first
 /// next to the button with what it costs.
 /// </summary>
 public partial class AssignmentsPanel : ToggleWindow
@@ -57,7 +57,6 @@ public partial class AssignmentsPanel : ToggleWindow
     private ScrollContainer _boardScroll = null!;
     private Label _freeHands = null!;
     private Label _empty = null!;
-    private KitButton _caravanButton = null!;
     private Label _hint = null!;
     private CardPopup _ask = null!;
     private SimulationHost? _watched;
@@ -82,9 +81,6 @@ public partial class AssignmentsPanel : ToggleWindow
 
     /// <summary>The question asked next to a button (a move, a trade change, a recruit); smoke tests answer it.</summary>
     public CardPopup Question => _ask;
-
-    /// <summary>«Нанять у каравана».</summary>
-    public KitButton CaravanButton => _caravanButton;
 
     /// <summary>The line at the foot (the hint, or why a face cannot go to a place).</summary>
     public string HintText => _hint.Text;
@@ -170,7 +166,6 @@ public partial class AssignmentsPanel : ToggleWindow
     {
         Chosen = building;
         _bestIndex = 0;
-        _caravanMode = false;
         _held = null;
         if (_filter != FilterAll && Host is { IsRunning: true } host && host.Simulation.World is { } world && world.Buildings.Has(building))
         {
@@ -293,10 +288,6 @@ public partial class AssignmentsPanel : ToggleWindow
 
         column.AddChild(new HSeparator { MouseFilter = MouseFilterEnum.Ignore });
         var foot = new HBoxContainer { Name = "Foot", MouseFilter = MouseFilterEnum.Ignore };
-        _caravanButton = new KitButton("AssignCaravan", ButtonKind.Secondary) { TooltipText = "ui.assign.caravan.tip" };
-        _caravanButton.Pressed += ToggleCaravan;
-        foot.AddChild(FootIcon(WorkshopUi.WindowIcon("trade")));
-        foot.AddChild(_caravanButton);
         _hint = UiTheme.Label("ui.assign.hint", UiTheme.Muted, HorizontalAlignment.Right);
         _hint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _hint.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -364,19 +355,8 @@ public partial class AssignmentsPanel : ToggleWindow
         _empty.Visible = shown == 0;
         SetText(_freeHands, BuildingText.Format(this, "ui.assign.free_hands", FreeHands(sim, world).Count));
         UpdateSide(sim, world);
-        UpdateFoot(sim);
     }
 
-    private static TextureRect FootIcon(Texture2D? icon) => new()
-    {
-        Texture = icon,
-        MouseFilter = MouseFilterEnum.Ignore,
-        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-        TextureFilter = TextureFilterEnum.Nearest,
-        CustomMinimumSize = new Vector2(Tok.IconM, Tok.IconM),
-        SizeFlagsVertical = SizeFlags.ShrinkCenter,
-    };
 
     // Every finished workplace and post of the player, in the order of the trades (gathering, crafts, food, then the posts). A barracks
     // is no place: it hires on its card.

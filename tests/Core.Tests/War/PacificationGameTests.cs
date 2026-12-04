@@ -158,7 +158,6 @@ public sealed class PacificationGameTests
 
         Assert.Contains("+" + f.FriendlyMin, en, StringComparison.Ordinal);
         Assert.Contains(FactionsText.PercentOf(f.FriendPerks.MarketDiscountPermille) + " %", en, StringComparison.Ordinal);
-        Assert.Contains(FactionsText.PercentOf(f.FriendPerks.PoachDiscountPermille) + " %", en, StringComparison.Ordinal);
         Assert.Equal("друг", Ru("ui.factions.stance.friendly"));
         Assert.Equal("союз", Ru("ui.factions.stance.alliance"));
         Assert.Equal("10", FactionsText.PercentOf(100));

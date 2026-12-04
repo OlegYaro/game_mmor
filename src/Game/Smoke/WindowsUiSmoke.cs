@@ -224,25 +224,6 @@ public static class WindowsUiSmoke
                 return $"windows ui: a refused deal did not come back as the toast '{refused}'";
             }
 
-            // The tab «Мастера» (M5 slice C4; the caravan's masters are hired in «Назначения»): a row per specialist of the data; at a
-            // caravan poaching says "only in a town" in grey, and a press comes back as that refusal's toast.
-            storage.ShowTab(StorageWindow.MastersTab);
-            trade.Refresh();
-            string notInTown = BuildingText.Format(trade, "event.trade.refused.not_in_town", 0);
-            if (!trade.Masters.IsVisibleInTree() || trade.ShownPoachRows != sim.Content.Trade.Specialists.Count || trade.PoachReason(0) != notInTown)
-            {
-                return $"windows ui: the tab «Мастера» shows {trade.ShownPoachRows} poaching rows, reason '{trade.PoachReason(0)}'";
-            }
-
-            trade.PoachButton(0)!.EmitSignal(BaseButton.SignalName.Pressed);
-            sim.Step(1);
-            trade._Process(0);
-            if (Core.Trade.TradeRules.GoldOf(sim) != left || !toasts.Contains(notInTown))
-            {
-                return $"windows ui: a refused poaching did not come back as the toast '{notInTown}'";
-            }
-
-            storage.ShowTab(StorageWindow.StockTab);
         }
         finally
         {
@@ -250,7 +231,7 @@ public static class WindowsUiSmoke
         }
 
         root.HubKeys!.Press(Key.T);
-        GD.Print($"Smoke trade window: {trade.ShownBuyRows} goods for sale, {trade.ShownSellRows} bought, {trade.ShownPoachRows} poaching rows, deal and refusals OK");
+        GD.Print($"Smoke trade window: {trade.ShownBuyRows} goods for sale, {trade.ShownSellRows} bought, deal and refusals OK");
         return trade.IsOpen ? "windows ui: T did not close the trade window" : null;
     }
 

@@ -19,10 +19,9 @@ namespace Core.Trade;
 /// <param name="Day">Game day of the last deal (the numbers are that day's).</param>
 /// <param name="Purse">Gold the market has left to buy the player's goods with.</param>
 /// <param name="Goods">What it has left for sale, in the order of the trade data.</param>
-/// <param name="Specialists">The professions of the specialists it still offers for hire, in order.</param>
-public sealed record MarketRecord(int Settlement, long Day, int Purse, IReadOnlyList<CaravanGoods> Goods, IReadOnlyList<DefId> Specialists) : IStateHashable
+public sealed record MarketRecord(int Settlement, long Day, int Purse, IReadOnlyList<CaravanGoods> Goods) : IStateHashable
 {
-    /// <summary>Writes every field in declaration order (the lists with their count first).</summary>
+    /// <summary>Writes every field in declaration order (the list with its count first).</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -34,37 +33,28 @@ public sealed record MarketRecord(int Settlement, long Day, int Purse, IReadOnly
         {
             goods.WriteState(writer);
         }
-
-        writer.WriteInt32(Specialists.Count);
-        foreach (DefId profession in Specialists)
-        {
-            writer.WriteInt32(profession.Value);
-        }
     }
 
     /// <inheritdoc />
     public bool Equals(MarketRecord? other) =>
-        other is not null && Settlement == other.Settlement && Day == other.Day && Purse == other.Purse && Goods.SequenceEqual(other.Goods)
-        && Specialists.SequenceEqual(other.Specialists);
+        other is not null && Settlement == other.Settlement && Day == other.Day && Purse == other.Purse && Goods.SequenceEqual(other.Goods);
 
     /// <inheritdoc />
     public override int GetHashCode() => (int)((Settlement * 31) + Day);
 }
 
 /// <summary>
-/// The markets of the human towns on the map (M5 slice C3, FR-ECO-07, FR-NPC-14; <c>data/balance/trade.json</c>). The hero
+/// The markets of the human towns on the map (M5 slice C3, FR-ECO-07; <c>data/balance/trade.json</c>). The hero
 /// trades with a town while the town is materialized (<see cref="SettlementMaterializer"/>) and the hero stands within
 /// <see cref="TradeBalanceDef.MarketRadiusTiles"/> (Chebyshev) of the footprint of its market building
 /// (<see cref="TradeBalanceDef.MarketBuilding"/>); the same deals as with a caravan (<see cref="TradeRules"/>), at the same
 /// prices.
 /// </summary>
 /// <remarks>
-/// <para><b>Stock.</b> A town has what a caravan of its level carries (goods, purse; the trade data's levels) and, for hire,
-/// as many specialists as the level's most, chosen without random numbers: the <c>i</c>-th is the trade data's specialist
-/// <c>(settlement + day + i) mod n</c>, skipping a profession the town cannot spare (M5 slice C4, <see cref="Spare"/>). What the
-/// player buys, sells and hires changes the town's <see cref="MarketRecord"/>; since wave 3 (К11) the market remembers it and
+/// <para><b>Stock.</b> A town has what a caravan of its level carries (goods, purse; the trade data's levels). What the
+/// player buys and sells changes the town's <see cref="MarketRecord"/>; since wave 3 (К11) the market remembers it and
 /// comes back to the normal stock and purse a share a day (<see cref="MarketMemory"/>), and its caravans trade from the same
-/// record. A hire costs the bare price (the caravan's markup is for bringing it).</para>
+/// record. Step 2 wave 2.4б (CUT-13): no specialists for hire (they learn in their building, <see cref="Residents.Masters"/>).</para>
 /// <para><b>Closed.</b> A town does not trade while the player's raid goes for it or it recovers from a plunder
 /// (<see cref="TradeRefusal.TownClosed"/>, checked first), nor while its faction is hostile or the relation is below
 /// <see cref="TradeBalanceDef.MinRelation"/> (<see cref="TradeRefusal.Relation"/>).</para>
@@ -142,8 +132,7 @@ public static class TownMarkets
 
     /// <summary>
     /// What the market of <paramref name="town"/> has today (wave 3, <see cref="MarketMemory"/>): the record of its last deal,
-    /// moved back towards the normal stock and purse by the days since; the full stock without a record. The specialists are
-    /// today's (a record of an earlier day has the day's rotation).
+    /// moved back towards the normal stock and purse by the days since; the full stock without a record.
     /// </summary>
     public static MarketRecord Today(Simulation sim, GameWorld world, SettlementRecord town)
     {
@@ -163,7 +152,7 @@ public static class TownMarkets
             }
 
             (int purse, IReadOnlyList<CaravanGoods> goods) = MarketMemory.Restore(sim, town.Level, record.Purse, record.Goods, day - record.Day);
-            return new MarketRecord(town.Id, day, purse, goods, SpecialistsOn(sim, town, day));
+            return new MarketRecord(town.Id, day, purse, goods);
         }
 
         return Full(sim, town, day);
@@ -174,57 +163,7 @@ public static class TownMarkets
     {
         ArgumentNullException.ThrowIfNull(sim);
         (int purse, IReadOnlyList<CaravanGoods> goods) = MarketMemory.Normal(sim, town.Level);
-        return new MarketRecord(town.Id, day, purse, goods, SpecialistsOn(sim, town, day));
-    }
-
-    // The specialists a town offers on `day`: the i-th of the rotation, skipping a profession it cannot spare.
-    private static List<DefId> SpecialistsOn(Simulation sim, SettlementRecord town, long day)
-    {
-        TradeBalanceDef trade = sim.Content.Trade;
-        TradeLevelDef level = trade.LevelAt(town.Level);
-
-        // The i-th of the rotation, skipping a profession the town cannot spare (M5 slice C4: it keeps its last specialists).
-        int count = trade.Specialists.Count == 0 ? 0 : level.MaxSpecialists;
-        var specialists = new List<DefId>(count);
-        for (int i = 0; i < trade.Specialists.Count && specialists.Count < count; i++)
-        {
-            long index = (town.Id + day + i) % trade.Specialists.Count;
-            if (sim.Content.TryGetId(trade.Specialists[(int)index].Profession, out DefId profession)
-                && specialists.Count(p => p == profession) < Spare(sim, town, profession))
-            {
-                specialists.Add(profession);
-            }
-        }
-
-        return specialists;
-    }
-
-    /// <summary>
-    /// How many specialists of <paramref name="profession"/> <paramref name="town"/> can give away now (M5 slice C4): what it has
-    /// above the <see cref="PoachingDef.KeepAtLeast"/> it always keeps.
-    /// </summary>
-    public static int Spare(Simulation sim, SettlementRecord town, DefId profession)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        int keep = sim.Content.Trade.Poaching?.KeepAtLeast ?? 0;
-        return Math.Max(0, SettlementSpecialists.CountOf(sim, town, profession) - keep);
-    }
-
-    /// <summary>The specialists of <paramref name="offered"/> the town can still spare, in order (M5 slice C4: a hire elsewhere or a poaching may have taken some).</summary>
-    public static IReadOnlyList<DefId> Spared(Simulation sim, SettlementRecord town, IReadOnlyList<DefId> offered)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        ArgumentNullException.ThrowIfNull(offered);
-        var kept = new List<DefId>(offered.Count);
-        foreach (DefId profession in offered)
-        {
-            if (kept.Count(p => p == profession) < Spare(sim, town, profession))
-            {
-                kept.Add(profession);
-            }
-        }
-
-        return kept.Count == offered.Count ? offered : kept;
+        return new MarketRecord(town.Id, day, purse, goods);
     }
 
     /// <summary>Ticks until the markets restock again (wave 3: a share of the normal every new game day; the first tick of the next day).</summary>

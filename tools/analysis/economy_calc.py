@@ -203,7 +203,7 @@ for iid, it in ITEMS.items():
 md.append(table(["Предмет", "Категория", "Еда", "Стек", "Покупка/продажа", "Купить за 1", "Продать за 1", "Продажа/покупка",
                  "Норма запаса ур.0/1/2", "Продают"], rows))
 p("\nКошелёк города (и его каравана) по уровням: " + ", ".join(f"ур.{i}: {L['purse']}" for i, L in enumerate(LEVELS))
-  + ". Специалисты: " + ", ".join(f"{s['profession']} {s['price']} (у каравана +{TRADE['specialistMarkupPercent']}%)" for s in TRADE["specialists"]) + ".")
+  + ". Специалистов не продают: кузнец и лекарь учатся в своём здании (шаг 2, волна 2.4б).")
 if MARKET:
     lo, hi = MARKET["minPricePermille"], MARKET["maxPricePermille"]
     bad = [g["item"] for g in TRADE["goods"] if g["sell"] * hi >= g["buy"] * lo]

@@ -17,7 +17,7 @@ public sealed class CivilizationContentTests
         "recipes/recipes.json", // the workshops of buildings.json need their recipes
         "balance/combat.json", "balance/factions.json", "balance/raids.json", "balance/siege.json", "combat/units.json", "combat/weapons.json",
         "settlements/templates.json", // M4 (ADR 0014): required balances; the races' armies name units, the templates buildings
-        "balance/trade.json", // M5 slice C2: required; it names items, specialists, a race and a relation reason
+        "balance/trade.json", // M5 slice C2: required; it names items, a race and a relation reason
         "balance/travel.json", // M5 slice C5: required
         "balance/labor.json", // wave 1b: required; it names professions and items
         "balance/campaign.json", // wave 2, frame K-2: required
@@ -489,12 +489,12 @@ public sealed class CivilizationContentTests
         // Wave 6: subjugating a camp, releasing or ransoming a captive (the orders' reasons went with the orders and the freed
         // captive of a place of power with the captive, step 2 wave 2.4a).
         Assert.Equal(
-            ["captive_ransomed", "captive_released", "debug", "friend_of_evil", "poach_resident", "raid_loot", "settlement_destroyed", "subjugate_camp", "trade"],
+            ["captive_ransomed", "captive_released", "debug", "friend_of_evil","raid_loot", "settlement_destroyed", "subjugate_camp", "trade"],
             reasons.OrderBy(r => r.Id, StringComparer.Ordinal).Select(r => r.Id));
         reasons = [.. reasons.OrderBy(r => r.Id, StringComparer.Ordinal)];
-        Assert.Equal([3, 8, 0, 0, -5, -50, -80, -20, 1], reasons.Select(r => r.Delta));
-        Assert.Equal(["fading", "fading", "none", "none", "fading", "fading", "fading", "fading", "none"], reasons.Select(r => r.DecayKind));
-        Assert.Equal([180_000, 360_000, 0, 0, 180_000, 540_000, 1_080_000, 540_000, 0], reasons.Select(r => r.DecayTicks));
+        Assert.Equal([3, 8, 0, 0, -50, -80, -20, 1], reasons.Select(r => r.Delta));
+        Assert.Equal(["fading", "fading", "none", "none", "fading", "fading", "fading", "none"], reasons.Select(r => r.DecayKind));
+        Assert.Equal([180_000, 360_000, 0, 0, 540_000, 1_080_000, 540_000, 0], reasons.Select(r => r.DecayTicks));
     }
 
     [Fact]
@@ -502,10 +502,10 @@ public sealed class CivilizationContentTests
     public void RelationDecayMustMatchItsKind()
     {
         ContentLoadResult none = LoadWith("balance/relations.json", items => Item(items, "trade")["decayTicks"] = 100);
-        AssertSingleError(none, ContentErrorKind.Validation, "balance/relations.json", "$.items[3].decayTicks");
+        AssertSingleError(none, ContentErrorKind.Validation, "balance/relations.json", "$.items[2].decayTicks");
 
         ContentLoadResult fading = LoadWith("balance/relations.json", items => Item(items, "raid_loot")["decayTicks"] = 0);
-        AssertSingleError(fading, ContentErrorKind.Validation, "balance/relations.json", "$.items[1].decayTicks");
+        AssertSingleError(fading, ContentErrorKind.Validation, "balance/relations.json", "$.items[0].decayTicks");
 
         ContentLoadResult valid = LoadWith("balance/relations.json", items =>
         {
@@ -514,8 +514,8 @@ public sealed class CivilizationContentTests
         });
         Assert.Equal(3000, valid.Catalog!.RelationModifiers.Single(r => r.Id == "raid_loot").DecayTicks);
 
-        Assert.Contains(LoadWith("balance/relations.json", items => Item(items, "trade")["decayKind"] = "forever").Errors, e => e.JsonPath == "$.items[3].decayKind");
-        Assert.Contains(LoadWith("balance/relations.json", items => Item(items, "trade")["delta"] = 101).Errors, e => e.JsonPath == "$.items[3].delta");
+        Assert.Contains(LoadWith("balance/relations.json", items => Item(items, "trade")["decayKind"] = "forever").Errors, e => e.JsonPath == "$.items[2].decayKind");
+        Assert.Contains(LoadWith("balance/relations.json", items => Item(items, "trade")["delta"] = 101).Errors, e => e.JsonPath == "$.items[2].delta");
     }
 
     /// <summary>

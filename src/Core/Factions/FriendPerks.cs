@@ -7,8 +7,7 @@ namespace Core.Factions;
 /// The perks of a friend (wave 6, plan «Замирить край» п. 5; <c>data/balance/factions.json</c>): an AI faction that is not hostile is a
 /// friend from <see cref="FactionBalanceDef.FriendlyMin"/> on. A friend's town sells the player its goods for
 /// <see cref="FriendPerksDef.MarketDiscountPermille"/> less (what the player sells there keeps its price, so a deal never turns back into
-/// more gold, <see cref="ContentCatalog"/> checks the data for it) and lets its specialists be poached for
-/// <see cref="FriendPerksDef.PoachDiscountPermille"/> less. Both are pure functions of the relation now: no state of their own.
+/// more gold, <see cref="ContentCatalog"/> checks the data for it). A pure function of the relation now: no state of its own.
 /// </summary>
 public static class FriendPerks
 {
@@ -27,13 +26,6 @@ public static class FriendPerks
     {
         ArgumentNullException.ThrowIfNull(sim);
         return IsFriend(sim, faction) ? sim.Content.Factions.FriendPerks.MarketDiscountPermille : 0;
-    }
-
-    /// <summary>The discount on poaching a specialist of <paramref name="faction"/> now, in thousandths (0 when it is no friend).</summary>
-    public static int PoachDiscountPermille(Simulation sim, int faction)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        return IsFriend(sim, faction) ? sim.Content.Factions.FriendPerks.PoachDiscountPermille : 0;
     }
 
     /// <summary><paramref name="value"/> less <paramref name="permille"/> thousandths of it, rounded towards zero (the value itself at 0).</summary>

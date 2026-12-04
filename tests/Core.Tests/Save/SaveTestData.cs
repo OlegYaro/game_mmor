@@ -34,7 +34,6 @@ internal static class SaveTestData
         ["outpost"] = BuildOutpostSlice,
         ["caravan"] = BuildCaravanSlice,
         ["town_trade"] = BuildTownTradeSlice,
-        ["poach"] = BuildPoachSlice,
         ["travel"] = BuildTravelSlice,
         ["labor"] = BuildLaborSlice,
         ["raid"] = BuildRaidSlice,
@@ -423,9 +422,8 @@ internal static class SaveTestData
     /// <summary>
     /// A normal 64² game; wood and stone given in tick 1; a campfire and a storage near the hero; a human village (level 0) put into the
     /// factions' table in the far corner; 400 gold and 20 boards put into the storage; a caravan made to stand at the storage
-    /// (<c>dev_caravan</c>) and its specialists set to a healer and a blacksmith; 10 wood bought, 20 boards sold and the healer hired;
-    /// the save is taken 50 ticks later with three commands pending: buy 5 stone, hire the blacksmith (refused: too little gold) and
-    /// sell 1 board (refused: none left).
+    /// (<c>dev_caravan</c>); 10 wood bought and 20 boards sold; the save is taken 50 ticks later with two commands pending: buy 5
+    /// stone and sell 1 board (refused: none left).
     /// </summary>
     public static Simulation BuildCaravanSlice()
     {
@@ -440,14 +438,10 @@ internal static class SaveTestData
         Jobs.JobTestWorld.Fill(sim, storage, "lumber", 20);
         sim.Enqueue(new DevCaravanCommand());
         sim.Step();
-        List<Core.Trade.CaravanRecord> caravans = sim.World!.Factions.CaravansList;
-        caravans[0] = caravans[0] with { Specialists = [Jobs.JobTestWorld.Item(sim, "healer"), Jobs.JobTestWorld.Item(sim, "blacksmith")] };
         sim.Enqueue(new TradeBuyCommand("wood", 10));
         sim.Enqueue(new TradeSellCommand("lumber", 20));
-        sim.Enqueue(new HireSpecialistCommand("healer"));
         sim.Step(50);
         sim.Enqueue(new TradeBuyCommand("stone", 5));
-        sim.Enqueue(new HireSpecialistCommand("blacksmith"));
         sim.Enqueue(new TradeSellCommand("lumber", 1));
         return sim;
     }
@@ -474,30 +468,6 @@ internal static class SaveTestData
         sim.Enqueue(new TradeSellCommand("lumber", 20));
         sim.Step(30);
         sim.Enqueue(new TradeBuyCommand("wood", 5));
-        return sim;
-    }
-
-    /// <summary>
-    /// A normal 64² game; wood and stone given in tick 1; a campfire, a storage and a house near the hero; 1000 gold put into the
-    /// storage; a human town (level 1, full garrison) put into the factions' table on the side of the map away from the center and
-    /// brought onto the map at once; the hero put next to its market; a healer poached there; the save is taken 30 ticks later with one
-    /// command pending: poach a blacksmith.
-    /// </summary>
-    public static Simulation BuildPoachSlice()
-    {
-        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(0x5A5E_0014, 64, Difficulty.Normal));
-        sim.Enqueue(new GiveItemCommand("wood", 150));
-        sim.Enqueue(new GiveItemCommand("stone", 60));
-        sim.Step();
-        PlaceAndBuild(sim, "campfire", 2);
-        EntityId storage = PlaceAndBuild(sim, "storage", 2);
-        PlaceAndBuild(sim, "house", 2);
-        Jobs.JobTestWorld.Fill(sim, storage, "gold", 1000);
-        SettlementRecord town = AddHumanTown(sim, level: 1);
-        Trade.TownTestWorld.HeroAtMarket(sim, town);
-        sim.Enqueue(new PoachCommand("healer"));
-        sim.Step(30);
-        sim.Enqueue(new PoachCommand("blacksmith"));
         return sim;
     }
 
@@ -647,7 +617,7 @@ internal static class SaveTestData
     }
 
     /// <summary>
-    /// Script of the golden sample of the current format (<c>Golden/save_v103.sav</c>, ADR 0040): the chief's game of
+    /// Script of the golden sample of the current format (<c>Golden/save_v104.sav</c>, ADR 0040): the chief's game of
     /// <see cref="BuildChiefSlice"/>, 40 more ticks on so the talent is chosen and the squads of the factions have formed.
     /// </summary>
     public static Simulation BuildGoldenSample()

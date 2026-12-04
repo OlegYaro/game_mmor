@@ -78,14 +78,14 @@ public sealed class FactionsViewTests
         Simulation sim = NewRealGame();
         sim.Step(10);
         Assert.True(RelationRules.Add(sim, Player, Orc, Id("debug"), 0, 4));
-        Assert.True(RelationRules.Add(sim, Player, Orc, Id("poach_resident"), 7));
+        Assert.True(RelationRules.Add(sim, Player, Orc, Id("subjugate_camp"), 7));
         Assert.True(RelationRules.Add(sim, Player, Orc, Id("debug"), 0, -4));
 
         IReadOnlyList<FactionReasonView> reasons = Of(sim, Orc).Reasons;
 
         Assert.Equal(3, reasons.Count);
         Assert.DoesNotContain(reasons, r => r.Reason == FactionsView.OtherReason);
-        Assert.Equal(("poach_resident", 7), (reasons[0].Reason, reasons[0].Param));
+        Assert.Equal(("subjugate_camp", 7),(reasons[0].Reason, reasons[0].Param));
         Assert.Equal([4, -4], reasons.Skip(1).Select(r => r.Value));
     }
 

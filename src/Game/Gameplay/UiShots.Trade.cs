@@ -11,7 +11,7 @@ namespace Game.Gameplay;
 
 /// <summary>
 /// Iteration 2 wave 5-B screenshots (<c>UI_SHOTS_SCENE=trade</c>, B7 and B12): the Trade window on the Kit (the goods list, the deal block
-/// on the chosen row, thirty wood bought and "To the norm", the Specialists tab) and the Factions window as cards (the relation, what is
+/// on the chosen row, thirty wood bought and "To the norm") and the Factions window as cards (the relation, what is
 /// known of the strength, what the stance gives, and the Great Horde of an orc chief with its readiness bar). Not a test: the pictures are
 /// looked at by a person.
 /// </summary>
@@ -57,10 +57,6 @@ public partial class UiShots
             await Frames(4);
             await Shot("w5b_04_trade_to_the_norm");
 
-            _root.GetNode<StorageWindow>("Ui/Root/StorageWindow").ShowTab(StorageWindow.MastersTab);
-            await Frames(4);
-            await Shot("w5b_05_trade_specialists");
-            _root.GetNode<StorageWindow>("Ui/Root/StorageWindow").ShowTab(StorageWindow.StockTab);
             trade.Close();
 
             await FactionsCardsAsync(sim);

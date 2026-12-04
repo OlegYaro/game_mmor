@@ -50,7 +50,6 @@ public readonly record struct CaravanGoods(DefId Item, int Count) : IStateHashab
 /// <param name="Tile">Tile index where it stands; -1 while coming.</param>
 /// <param name="Purse">Gold it has left to buy the player's goods with.</param>
 /// <param name="Goods">What it has for sale, in the order of the trade data.</param>
-/// <param name="Specialists">The professions of the specialists it brings for hire, in the order rolled.</param>
 public sealed record CaravanRecord(
     int Id,
     byte Faction,
@@ -62,8 +61,7 @@ public sealed record CaravanRecord(
     long LeaveTick,
     int Tile,
     int Purse,
-    IReadOnlyList<CaravanGoods> Goods,
-    IReadOnlyList<DefId> Specialists) : IStateHashable
+    IReadOnlyList<CaravanGoods> Goods) : IStateHashable
 {
     /// <summary>How many <paramref name="item"/> it has for sale (0 when it carries none).</summary>
     public int StockOf(DefId item)
@@ -98,19 +96,13 @@ public sealed record CaravanRecord(
         {
             goods.WriteState(writer);
         }
-
-        writer.WriteInt32(Specialists.Count);
-        foreach (DefId profession in Specialists)
-        {
-            writer.WriteInt32(profession.Value);
-        }
     }
 
     /// <inheritdoc />
     public bool Equals(CaravanRecord? other) =>
         other is not null && Id == other.Id && Faction == other.Faction && Source == other.Source && Level == other.Level && State == other.State
         && DepartTick == other.DepartTick && ArriveTick == other.ArriveTick && LeaveTick == other.LeaveTick && Tile == other.Tile && Purse == other.Purse
-        && Goods.SequenceEqual(other.Goods) && Specialists.SequenceEqual(other.Specialists);
+        && Goods.SequenceEqual(other.Goods);
 
     /// <inheritdoc />
     public override int GetHashCode() => (((Id * 31) + Faction) * 31) + (int)State;

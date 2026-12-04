@@ -117,7 +117,7 @@ public partial class UiShots
             sim.Step(BuildTicks / 3);
             await Card(built.GetValueOrDefault("house"), "c14_card_construct");
 
-            // «Назначения»: all, standing, workshops; the barracks' hire on its card; the caravan, a face in hand.
+            // «Назначения»: all, standing, workshops; the barracks' hire on its card; a face in hand.
             if (_root.Assignments is { } panel)
             {
                 panel.Focus(stonecutter);
@@ -140,13 +140,8 @@ public partial class UiShots
                     _root.Selection.Clear();
                 }
 
-                _host.Send(new DevCaravanCommand());
-                sim.Step(2);
                 panel.Focus(EntityId.None);
-                panel.CaravanButton.EmitSignal(BaseButton.SignalName.Pressed);
                 await Frames(6);
-                await Shot("a06_assign_caravan");
-                panel.CaravanButton.EmitSignal(BaseButton.SignalName.Pressed);
                 if (panel.Cards.Count > 0)
                 {
                     panel.Pick(panel.Cards[0].Resident);

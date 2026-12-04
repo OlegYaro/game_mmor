@@ -571,7 +571,7 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
 
             if (run.Strategy == "design" && !run.Milestones.ContainsKey("smith_at_forge"))
             {
-                goals.Add($"{run.Key}: no smith at the forge in {run.Rows.Count} days (no caravan offered one the gold could pay)");
+                goals.Add($"{run.Key}: no smith at the forge in {run.Rows.Count} days (no forge with a worker to learn it)");
             }
 
             if (run.Strategy == "design" && !run.Milestones.ContainsKey("healer_busy"))
@@ -580,7 +580,7 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
             }
         }
 
-        // The smith is a find (a caravan's offer, a town, a captive): most seeds of the design get one to its forge.
+        // The smith learns at the forge (step 2 wave 2.4б, Masters): most seeds of the design get one to its forge.
         List<AuditRun> designs = [.. runs.Where(r => r.Strategy == "design" && r.Difficulty == Difficulty.Normal && r.Rows.Count >= 60)];
         int smiths = designs.Count(r => r.Milestones.ContainsKey("smith_at_forge"));
         if (designs.Count > 0 && smiths * 1000 < designs.Count * DesignAuditThresholds.DesignSmithSeedsPermille)

@@ -233,16 +233,13 @@ internal static class SaveMapper
         table.NextPartyId,
         table.CaravanList.Select(c => new CaravanDto(c.Id, FactionIds.NameOf(content, c.Faction), c.Source, c.Level,
             NameOf(CaravanNames.States, (int)c.State, "caravan state"), c.DepartTick, c.ArriveTick, c.LeaveTick, c.Tile, c.Purse,
-            c.Goods.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray(),
-            c.Specialists.Select(p => content.Get(p).Id).ToArray())).ToArray(),
+            c.Goods.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray())).ToArray(),
         table.NextCaravanId,
         table.NextCaravanTick,
         table.TradeBonusDay,
         table.TradeBonusCount,
-        table.MarketList.Select(m => new MarketDto(m.Settlement, m.Day, m.Purse, m.Goods.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray(),
-            m.Specialists.Select(p => content.Get(p).Id).ToArray())).ToArray(),
-        table.SpecialistList.Select(r => new SpecialistsDto(r.Settlement, r.Counts.Select(c => new SpecialistCountDto(content.Get(c.Profession).Id, c.Count)).ToArray(),
-            r.PoachTicks.ToArray(), r.RefillTick)).ToArray(),
+        table.MarketList.Select(m => new MarketDto(m.Settlement, m.Day, m.Purse, m.Goods.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray()))
+            .ToArray(),
         table.Travel is { } t
             ? [new TravelDto(t.StartTick, t.ArriveTick, t.StartTile, t.TargetTile, t.Members.Select(m => m.Index).ToArray(),
                 t.Members.Select(m => m.Generation).ToArray(), t.Route.ToArray())]
@@ -533,7 +530,7 @@ internal static class SaveMapper
         factions.GraceUntilTick == FactionTable.NotSetUp && factions.States.Count == 0 && factions.Relations.Count == 0 && factions.Settlements.Count == 0
         && factions.Parties.Count == 0 && factions.NextPartyId == FactionTable.FirstPartyId && factions.Caravans.Count == 0
         && factions.NextCaravanId == FactionTable.FirstCaravanId && factions.NextCaravanTick == FactionTable.Never && factions.TradeBonusDay == FactionTable.Never
-        && factions.TradeBonusCount == 0 && factions.Markets.Count == 0 && factions.Specialists.Count == 0 && factions.Travels.Count == 0
+        && factions.TradeBonusCount == 0 && factions.Markets.Count == 0 && factions.Travels.Count == 0
         && factions.Captives.Count == 0 && factions.NextCaptiveId == FactionTable.FirstCaptiveId && factions.LastRaid is null;
 
     private static bool IsEmpty(CombatDto combat) =>
@@ -697,15 +694,13 @@ internal static class SaveMapper
             CaravanDto? c = dto.Caravans[i];
             NotNull(c, "caravan");
             NotNull(c.Goods, "caravan goods");
-            NotNull(c.Specialists, "caravan specialists");
             caravans[i] = new CaravanRecord(c.Id, ToFaction(c.Faction, content), c.Source, c.Level, (CaravanState)ValueOf(CaravanNames.States, c.State, "caravan state"),
                 c.DepartTick, c.ArriveTick, c.LeaveTick, c.Tile, c.Purse,
                 c.Goods.Select(g =>
                 {
                     NotNull(g, "caravan goods entry");
                     return new CaravanGoods(ToDef<ItemDef>(g.Item, content, "item"), g.Count);
-                }).ToArray(),
-                c.Specialists.Select(p => ToDef<ProfessionDef>(p ?? string.Empty, content, "profession")).ToArray());
+                }).ToArray());
         }
 
         NotNull(dto.Markets, "markets");
@@ -715,31 +710,12 @@ internal static class SaveMapper
             MarketDto? m = dto.Markets[i];
             NotNull(m, "market");
             NotNull(m.Goods, "market goods");
-            NotNull(m.Specialists, "market specialists");
             markets[i] = new MarketRecord(m.Settlement, m.Day, m.Purse,
                 m.Goods.Select(g =>
                 {
                     NotNull(g, "market goods entry");
                     return new CaravanGoods(ToDef<ItemDef>(g.Item, content, "item"), g.Count);
-                }).ToArray(),
-                m.Specialists.Select(p => ToDef<ProfessionDef>(p ?? string.Empty, content, "profession")).ToArray());
-        }
-
-        NotNull(dto.Specialists, "specialists");
-        var specialists = new SpecialistRecord[dto.Specialists.Count];
-        for (int i = 0; i < specialists.Length; i++)
-        {
-            SpecialistsDto? r = dto.Specialists[i];
-            NotNull(r, "specialists entry");
-            NotNull(r.Counts, "specialist counts");
-            NotNull(r.PoachTicks, "poach ticks");
-            specialists[i] = new SpecialistRecord(r.Settlement,
-                r.Counts.Select(c =>
-                {
-                    NotNull(c, "specialist count");
-                    return new SpecialistCount(ToDef<ProfessionDef>(c.Profession, content, "profession"), c.Count);
-                }).ToArray(),
-                r.PoachTicks.ToArray(), r.RefillTick);
+                }).ToArray());
         }
 
         NotNull(dto.Travels, "travels");
@@ -780,7 +756,7 @@ internal static class SaveMapper
                 (RaidOutcome)ValueOf(LastRaidNames.Outcomes, last.Outcome, "raid outcome"), last.Fallen, last.Fled ?? 0)
             : null;
         return new FactionTableState(dto.GraceUntilTick, states, relations, settlements, parties, dto.NextPartyId, caravans, dto.NextCaravanId,
-            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets, specialists, travel, captives, dto.NextCaptiveId, lastRaid);
+            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets, travel, captives, dto.NextCaptiveId, lastRaid);
     }
 
     private static CombatSnapshot ToCombat(CombatDto dto, ContentCatalog content)

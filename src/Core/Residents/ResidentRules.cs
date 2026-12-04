@@ -295,36 +295,6 @@ internal static class ResidentRules
         }
     }
 
-    /// <summary>
-    /// A specialist hired at a caravan (M5 slice C2, FR-NPC-14) appears on the caravan's <paramref name="tile"/> and walks to the
-    /// center like a newcomer (an <see cref="ResidentEventKind.Arrived"/> event); when it cannot walk there it appears next to
-    /// the center, waiting. The caller checked the resident limit and the center. Name and skills roll from the events stream.
-    /// </summary>
-    internal static EntityId SpawnHired(Simulation sim, DefId profession, int tile)
-    {
-        GameWorld world = sim.World!;
-        IReadOnlyList<int> meeting = Arrivals.MeetingTiles(sim);
-        int goal = Arrivals.NearestMeetingTile(world, tile, meeting);
-        int spawn = tile;
-        Mover mover = Mover.Idle;
-        ResidentState state = ResidentState.Idle;
-        if (goal >= 0 && AgentMovement.TryPlanFrom(world, tile, goal, 0, sprint: false, out Mover planned))
-        {
-            mover = planned;
-            state = planned.IsMoving ? ResidentState.Arriving : ResidentState.Idle;
-        }
-        else if (meeting.Count > 0)
-        {
-            spawn = meeting[0];
-            goal = spawn;
-        }
-
-        PassabilityGrid grid = world.Pathfinder.Grid;
-        int at = goal >= 0 ? goal : spawn;
-        EntityId home = Housing.FindHome(sim, grid.XOf(at), grid.YOf(at));
-        return Spawn(sim, world, spawn, mover, state, profession, home, ResidentEventKind.Arrived);
-    }
-
     // Creates the resident at once: name and skills from the events stream, position on `tile`.
     private static EntityId Spawn(Simulation sim, GameWorld world, int tile, Mover mover, ResidentState state, DefId profession, EntityId home,
         ResidentEventKind kind)

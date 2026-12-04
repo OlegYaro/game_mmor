@@ -12,8 +12,7 @@ namespace Core.Trade;
 
 /// <summary>
 /// Deals with the partner (<see cref="TradePartners.Current"/>): the standing caravan (M5 slice C2) or the market of a town on
-/// the map at which the hero stands (slice C3; FR-ECO-07, FR-NPC-14): buying its goods, selling the player's, hiring its
-/// specialists, all for gold (the tax item, <see cref="FoodSupply.TaxItem"/>; MVP b3: no barter). Gold is paid from and sold
+/// the map at which the hero stands (slice C3; FR-ECO-07): buying its goods and selling the player's, all for gold (the tax item, <see cref="FoodSupply.TaxItem"/>; MVP b3: no barter). Gold is paid from and sold
 /// into the settlement's treasury (wave 1b, <see cref="Treasury"/>); goods the player sells come like a building cost
 /// (<see cref="CountTradable"/>): the hero's backpack first, then the main storages in entity order (no outpost: ECO-010, its
 /// stock is the mine's ore for the convoy); goods the player buys go into the main storages (no outpost) in entity order. Since
@@ -21,7 +20,8 @@ namespace Core.Trade;
 /// that fails refuses it with a <see cref="TradeEventKind.Refused"/> event and changes nothing. A deal worth at least
 /// <see cref="TradeBalanceDef.MinBonusGold"/> adds a <see cref="TradeBalanceDef.TradeReason"/> modifier (+1 in the data) to the
 /// relation with the partner's faction, at most <see cref="TradeBalanceDef.BonusesPerDay"/> per game day (FR-FAC-04). No
-/// random numbers (a hired specialist's name and skills roll from the events stream like a newcomer's).
+/// random numbers. Step 2 wave 2.4б (CUT-13): no specialists for hire; the blacksmith and the healer learn in their building
+/// (<see cref="Residents.Masters"/>).
 /// </summary>
 public static class TradeRules
 {
@@ -120,42 +120,6 @@ public static class TradeRules
         return TradeRefusal.None;
     }
 
-    /// <summary>Whether the player can hire a specialist of <paramref name="profession"/> from the partner now, and its price.</summary>
-    public static TradeRefusal CheckHire(Simulation sim, string profession, out int price)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        price = 0;
-        if (TradePartners.Current(sim) is not { } partner)
-        {
-            return TradeRefusal.NoCaravan;
-        }
-
-        if (partner.Closed != TradeRefusal.None)
-        {
-            return partner.Closed;
-        }
-
-        if (!sim.Content.TryGetId(profession ?? string.Empty, out DefId id) || !partner.Specialists.Contains(id)
-            || sim.Content.Trade.SpecialistOf(profession!) is not { } specialist)
-        {
-            return TradeRefusal.NoSpecialist;
-        }
-
-        price = partner.HirePrice(sim.Content.Trade, specialist);
-        if (GoldOf(sim) < price)
-        {
-            return TradeRefusal.NoGold;
-        }
-
-        if (Construction.SettlementPopulation(sim) >= Construction.PopulationLimit(sim))
-        {
-            return TradeRefusal.PopulationCap;
-        }
-
-        // Wave 2, BUG-1: a hired specialist needs a place in the houses, as a poached one does (PoachRules).
-        return Housing.TotalFreePlaces(sim) - Housing.CountHomeless(sim.World!) <= 0 ? TradeRefusal.NoHousing : TradeRefusal.None;
-    }
-
     /// <summary>Executes <see cref="TradeBuyCommand"/>.</summary>
     internal static void Buy(Simulation sim, string item, int count)
     {
@@ -172,7 +136,7 @@ public static class TradeRules
         Pay(sim, total);
         int put = PutIntoMainStorages(sim, id, count);
         world.Ledger.Add(LedgerFlow.Given, id, put);
-        TradePartners.Apply(sim, world, partner, (int)Math.Min(int.MaxValue, (long)partner.Purse + total), Moved(sim, partner.Goods, id, -count), partner.Specialists);
+        TradePartners.Apply(sim, world, partner, (int)Math.Min(int.MaxValue, (long)partner.Purse + total), Moved(sim, partner.Goods, id, -count));
         Done(sim, world, partner, TradeEventKind.Bought, item, count, total);
         Heroes.ChiefRules.OnDeal(sim, total); // wave 5a: a big deal is fame (at most BigDealsPerDay a day)
     }
@@ -194,36 +158,9 @@ public static class TradeRules
         world.Ledger.Add(LedgerFlow.Spent, id, count);
         Treasury.Add(sim, total, LedgerFlow.Given);
         // Wave 3 (К11): what the player sells stays at the market (its price falls) until the days wear the surplus off.
-        TradePartners.Apply(sim, world, partner, partner.Purse - total, Moved(sim, partner.Goods, id, count), partner.Specialists);
+        TradePartners.Apply(sim, world, partner, partner.Purse - total, Moved(sim, partner.Goods, id, count));
         Done(sim, world, partner, TradeEventKind.Sold, item, count, total);
         Heroes.ChiefRules.OnDeal(sim, total);
-    }
-
-    /// <summary>Executes <see cref="HireSpecialistCommand"/>.</summary>
-    internal static void Hire(Simulation sim, string profession)
-    {
-        TradeRefusal refusal = CheckHire(sim, profession, out int price);
-        if (refusal != TradeRefusal.None)
-        {
-            Refuse(sim, HireSpecialistCommand.KindName, refusal, profession, 1, price);
-            return;
-        }
-
-        GameWorld world = sim.World!;
-        TradePartner partner = TradePartners.Current(sim)!;
-        sim.Content.TryGetId(profession, out DefId id);
-        Pay(sim, price);
-        var specialists = partner.Specialists.ToList();
-        specialists.RemoveAt(specialists.IndexOf(id));
-        TradePartners.Apply(sim, world, partner, (int)Math.Min(int.MaxValue, (long)partner.Purse + price), partner.Goods, specialists.ToArray());
-        ResidentRules.SpawnHired(sim, id, partner.Tile);
-        // M5 slice C4: the source settlement (the town, or where the caravan came from) has one specialist fewer.
-        if (partner.Settlement > 0)
-        {
-            SettlementSpecialists.Take(sim, world, partner.Settlement, id, poached: false);
-        }
-
-        Done(sim, world, partner, TradeEventKind.Hired, profession, 1, price);
     }
 
     /// <summary>

@@ -20,8 +20,7 @@ namespace Game.Ui;
 /// buys what the stock limit «держать» still lacks (buying 30 wood is three clicks: the hub, the row, the button). A press sends
 /// <see cref="TradeBuyCommand"/> or <see cref="TradeSellCommand"/>; Core decides, a refusal shuts the button with its reason and also
 /// comes back as a line on top (the pane reads <see cref="GameWorld.TradeEvents"/> by sequence, also while closed, so «a caravan
-/// arrived» is a toast too). The caravan's masters are hired in «Назначения» (wave 4); poaching at a town's market lives in
-/// <see cref="Masters"/>, the hub's tab «Мастера». Without a partner the banner says when the next caravan comes or why none does.
+/// arrived» is a toast too). Without a partner the banner says when the next caravan comes or why none does.
 /// </summary>
 public partial class TradePane : HubPane
 {
@@ -31,8 +30,6 @@ public partial class TradePane : HubPane
     private const ulong RefusalMsec = 10_000;
 
     private readonly List<GoodRow> _rows = [];
-    private readonly List<KitButton> _poach = [];
-    private readonly List<string> _poachProfessions = [];
     private StatusLine _refusal = null!;
     private StatusLine _header = null!;
     private Label _bannerTitle = null!;
@@ -49,9 +46,6 @@ public partial class TradePane : HubPane
     private KitButton _buy = null!;
     private KitButton _sell = null!;
     private KitButton _norm = null!;
-    private VBoxContainer _poachColumn = null!;
-    private Label _poachHint = null!;
-    private Label _mastersNote = null!;
     private CoreSimulation? _seen;
     private string _chosen = string.Empty;
     private string _rowsShown = string.Empty;
@@ -68,9 +62,6 @@ public partial class TradePane : HubPane
 
     /// <summary>Number of goods shown with a price in the "sell" column.</summary>
     public int ShownSellRows { get; private set; }
-
-    /// <summary>Number of poaching rows shown (one per specialist of the trade data while there is a partner).</summary>
-    public int ShownPoachRows { get; private set; }
 
     /// <summary>The caravan line (empty without a caravan).</summary>
     public string HeaderText => _header.Visible ? _header.Text : string.Empty;
@@ -96,26 +87,11 @@ public partial class TradePane : HubPane
     /// <summary>The stepper of the quantity (smoke tests type into it as the player does).</summary>
     public Stepper AmountStepper => _amount;
 
-    /// <summary>
-    /// The masters part of the hub (its tab «Мастера»): poaching at a town's market, and the note that the caravan's masters are hired in
-    /// «Назначения». The hub places it; the pane keeps it up to date.
-    /// </summary>
-    public VBoxContainer Masters { get; private set; } = null!;
-
-    /// <summary>The player asked for «Назначения» on the caravan's masters.</summary>
-    public event Action? MastersRequested;
-
     /// <summary>Chooses the row of <paramref name="item"/> (nothing happens for an item that is not listed) and returns its "buy" button, or null.</summary>
     public KitButton? BuyButton(string item) => Pick(item) ? _buy : null;
 
     /// <summary>Chooses the row of <paramref name="item"/> and returns its "sell" button, or null when the item is not listed.</summary>
     public KitButton? SellButton(string item) => Pick(item) ? _sell : null;
-
-    /// <summary>The "poach" button of the specialist at <paramref name="index"/> in the trade data, or null.</summary>
-    public KitButton? PoachButton(int index) => index >= 0 && index < ShownPoachRows ? _poach[index] : null;
-
-    /// <summary>Why the specialist at <paramref name="index"/> cannot be poached now (empty when it can, or without the row).</summary>
-    public string PoachReason(int index) => index >= 0 && index < ShownPoachRows ? _poach[index].Reason : string.Empty;
 
     /// <summary>Chooses the quantity of a deal (1 to <see cref="TradeRules.MaxDealCount"/>).</summary>
     public void ChooseQuantity(int quantity)
@@ -170,27 +146,17 @@ public partial class TradePane : HubPane
         _none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         AddChild(_none);
         BuildGoodsPage();
-        BuildMasters();
     }
 
     /// <inheritdoc/>
     protected override void OnBound()
     {
-        foreach (KitButton button in _poach)
-        {
-            button.ReasonLine.QueueFree();
-            button.QueueFree();
-        }
-
         _rows.Clear();
-        _poach.Clear();
-        _poachProfessions.Clear();
         _chosen = string.Empty;
         _rowsShown = string.Empty;
         _chosenShown = -1;
         ShownBuyRows = 0;
         ShownSellRows = 0;
-        ShownPoachRows = 0;
         _seen = null;
     }
 
@@ -202,7 +168,6 @@ public partial class TradePane : HubPane
         _none.Visible = view is null;
         _header.Visible = view is not null;
         _goodsPage.Visible = view is not null;
-        UpdatePoaching(sim, view is not null);
         if (view is null)
         {
             SetLabel(_none, NoPartnerText(sim));
@@ -341,28 +306,6 @@ public partial class TradePane : HubPane
         column.AddChild(_buy.ReasonLine);
         column.AddChild(_sell.ReasonLine);
         _goodsPage.AddChild(deal);
-    }
-
-    // The hub's tab «Мастера»: the caravan's masters live in «Назначения»; poaching at a town's market stays here.
-    private void BuildMasters()
-    {
-        Masters = new VBoxContainer { Name = "Masters", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var caravan = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
-        _mastersNote = UiTheme.Label("ui.trade.masters.note", UiTheme.Muted);
-        _mastersNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _mastersNote.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        caravan.AddChild(_mastersNote);
-        var assign = new KitButton("MastersAssign", ButtonKind.Secondary, "ui.trade.masters.assign");
-        assign.SetKey("J");
-        assign.Pressed += () => MastersRequested?.Invoke();
-        caravan.AddChild(assign);
-        Masters.AddChild(caravan);
-        _poachColumn = new VBoxContainer { Name = "Poach", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
-        _poachColumn.AddChild(new KitHeader("PoachHead", "ui.trade.poach.title"));
-        _poachHint = UiTheme.Label(string.Empty, UiTheme.Muted);
-        _poachHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _poachColumn.AddChild(_poachHint);
-        Masters.AddChild(_poachColumn);
     }
 
     private void UpdateHeader(CoreSimulation sim, CaravanView view)
@@ -559,69 +502,6 @@ public partial class TradePane : HubPane
         return text + "\n" + Tr(center ? "ui.trade.none" : "ui.trade.none_no_center");
     }
 
-    // The poaching rows: one per specialist of the trade data while there is a partner, with the price, how many the town has and why not.
-    private void UpdatePoaching(CoreSimulation sim, bool partner)
-    {
-        if (sim.Content.Trade.Poaching is not { } poaching || !partner)
-        {
-            _poachColumn.Visible = sim.Content.Trade.Poaching is not null;
-            SetLabel(_poachHint, Tr("ui.trade.poach.no_partner"));
-            for (int i = 0; i < _poach.Count; i++)
-            {
-                _poach[i].Visible = false;
-                _poach[i].ReasonLine.Visible = false;
-            }
-
-            ShownPoachRows = 0;
-            return;
-        }
-
-        _poachColumn.Visible = true;
-        int delta = sim.Content.TryGet(poaching.Reason, out RelationModifierDef reason) ? reason.Delta : 0;
-        IReadOnlyList<PoachOffer> offers = PoachRules.Offers(sim);
-        string hint = BuildingText.Format(this, "ui.trade.poach.hint", delta, poaching.RecentStepPercent, poaching.RecentDays, poaching.LimitCount,
-            poaching.LimitDays, poaching.RefillDays);
-        // Wave 6: a friend's town lets its specialists go cheaper — say so.
-        int friend = offers.Select(o => o.FriendDiscountPermille).FirstOrDefault(d => d > 0);
-        if (friend > 0)
-        {
-            hint += "\n" + BuildingText.Format(this, "ui.trade.poach.friend_discount", FactionsText.PercentOf(friend));
-        }
-
-        SetLabel(_poachHint, hint);
-        while (_poach.Count < offers.Count)
-        {
-            int index = _poach.Count;
-            var button = new KitButton("Poach" + index.ToString(CultureInfo.InvariantCulture), ButtonKind.Secondary) { Alignment = HorizontalAlignment.Left };
-            button.Pressed += () => Poach(index);
-            _poach.Add(button);
-            _poachProfessions.Add(string.Empty);
-            _poachColumn.AddChild(button);
-            _poachColumn.AddChild(button.ReasonLine);
-        }
-
-        for (int i = 0; i < _poach.Count; i++)
-        {
-            bool shown = i < offers.Count;
-            _poach[i].Visible = shown;
-            if (!shown)
-            {
-                _poach[i].ReasonLine.Visible = false;
-                continue;
-            }
-
-            PoachOffer offer = offers[i];
-            _poachProfessions[i] = offer.Profession;
-            string name = Tr("profession." + offer.Profession + ".name");
-            SetText(_poach[i], offer.Refusal == TradeRefusal.NotInTown
-                ? BuildingText.Format(this, "ui.trade.poach.unpriced", name)
-                : BuildingText.Format(this, "ui.trade.poach.button", name, offer.Price, offer.Count));
-            Gate(_poach[i], offer.Refusal, offer.Price);
-        }
-
-        ShownPoachRows = offers.Count;
-    }
-
     // A deal button with its text and total: shut with Core's reason when the deal would be refused.
     private void Set(KitButton button, string text, TradeRefusal refusal, int total, int gold)
     {
@@ -636,19 +516,6 @@ public partial class TradePane : HubPane
             ? BuildingText.Format(this, "ui.trade.short_gold", total - gold)
             : BuildingText.Format(this, "event.trade.refused." + TradeRefusals.NameOf(refusal), total);
         Lock(button, reason);
-    }
-
-    // A button of a poaching: open, or shut with Core's refusal as its reason.
-    private void Gate(KitButton button, TradeRefusal refusal, int price)
-    {
-        if (refusal == TradeRefusal.None)
-        {
-            Unlock(button);
-        }
-        else
-        {
-            Lock(button, BuildingText.Format(this, "event.trade.refused." + TradeRefusals.NameOf(refusal), price));
-        }
     }
 
     private void Shut(KitButton button, string text, string reason)
@@ -737,14 +604,6 @@ public partial class TradePane : HubPane
         }
     }
 
-    private void Poach(int index)
-    {
-        if (Host is { IsRunning: true } host && index < ShownPoachRows)
-        {
-            host.Send(new PoachCommand(_poachProfessions[index]));
-        }
-    }
-
     // Toasts for the new trade events (by sequence, so a loaded game does not repeat old ones).
     private void CollectEvents()
     {
@@ -779,7 +638,7 @@ public partial class TradePane : HubPane
                 _refusal.Visible = true;
                 _refusalAtMsec = Time.GetTicksMsec();
             }
-            else if (e.Kind is TradeEventKind.Bought or TradeEventKind.Sold or TradeEventKind.Hired or TradeEventKind.Poached)
+            else if (e.Kind is TradeEventKind.Bought or TradeEventKind.Sold)
             {
                 _refusal.Visible = false;
             }
@@ -811,8 +670,6 @@ public partial class TradePane : HubPane
             TradeEventKind.CaravanTurnedBack => Tr("event.trade.turned_back"),
             TradeEventKind.Bought => BuildingText.Format(this, "event.trade.bought", ItemName(sim.Content, e.Item), e.Count, e.Gold),
             TradeEventKind.Sold => BuildingText.Format(this, "event.trade.sold", ItemName(sim.Content, e.Item), e.Count, e.Gold),
-            TradeEventKind.Hired => BuildingText.Format(this, "event.trade.hired", Tr("profession." + e.Item + ".name"), e.Gold),
-            TradeEventKind.Poached => BuildingText.Format(this, "event.trade.poached", Tr("profession." + e.Item + ".name"), e.Gold, e.Count),
             TradeEventKind.Refused => BuildingText.Format(this, "event.trade.refused." + e.Reason, e.Gold),
             _ => null,
         };

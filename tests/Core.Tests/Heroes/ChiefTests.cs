@@ -95,13 +95,16 @@ public sealed class ChiefTests
     [Trait("Req", "FR-NPC-01")]
     public void ANewcomerIsTheChiefsFameButASpawnedResidentIsNot()
     {
-        (Simulation sim, _) = JobTestWorld.NewSettlement(SimTestData.Real);
-        Core.Tests.Buildings.BuildingTestWorld.Build(sim, "house");
+        Simulation sim = Core.Tests.Residents.ResidentTestWorld.NewResidentGame(Core.Tests.Residents.ResidentTestWorld.Certain);
+        Core.Tests.Residents.ResidentTestWorld.Settle(sim, houses: 2);
         JobTestWorld.SpawnIdle(sim, "farmer");
         Assert.Equal(0, ChiefRules.Fame(sim));
-        Assert.True(sim.Content.TryGetId("healer", out DefId healer));
-        Core.Residents.ResidentRules.SpawnHired(sim, healer, sim.World!.Pathfinder.Grid.Index(HeroTile(sim).X, HeroTile(sim).Y));
-        Assert.Equal(Chief.Fame.ResidentArrived, ChiefRules.Fame(sim));
+
+        // The morning's newcomers (the arrival roll is certain here) each add the data's fame.
+        Core.Tests.Residents.ResidentTestWorld.StepTo(sim, Core.Tests.Residents.ResidentTestWorld.ArrivalTick(sim, 0));
+        int arrived = sim.World!.ResidentEvents.Count(e => e.Kind == Core.Residents.ResidentEventKind.Arrived);
+        Assert.True(arrived > 0);
+        Assert.Equal(arrived * Chief.Fame.ResidentArrived, ChiefRules.Fame(sim));
     }
 
     [Fact]

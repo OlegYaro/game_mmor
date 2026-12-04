@@ -13,7 +13,7 @@ namespace Core.Save;
 /// line here with the command's <c>KindName</c>, and an arm in <see cref="FromCommand"/>. A test fails for any
 /// <see cref="ISimCommand"/> in Core without a DTO. Kinds are never renamed; a changed payload is a format change.
 /// A removed command's kind is never used again (<c>promote_archer</c>, <c>send_haulers</c>, <c>set_gather_enabled</c>,
-/// <c>call_to_arms</c>).
+/// <c>call_to_arms</c>, <c>hire_specialist</c>, <c>poach</c>).
 /// </remarks>
 [JsonPolymorphic(
     TypeDiscriminatorPropertyName = KindProperty,
@@ -57,9 +57,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(ClearSquadCommandDto), ClearSquadCommand.KindName)]
 [JsonDerivedType(typeof(TradeBuyCommandDto), TradeBuyCommand.KindName)]
 [JsonDerivedType(typeof(TradeSellCommandDto), TradeSellCommand.KindName)]
-[JsonDerivedType(typeof(HireSpecialistCommandDto), HireSpecialistCommand.KindName)]
 [JsonDerivedType(typeof(DevCaravanCommandDto), DevCaravanCommand.KindName)]
-[JsonDerivedType(typeof(PoachCommandDto), PoachCommand.KindName)]
 [JsonDerivedType(typeof(TravelCommandDto), TravelCommand.KindName)]
 [JsonDerivedType(typeof(TravelCancelCommandDto), TravelCancelCommand.KindName)]
 [JsonDerivedType(typeof(SetStockLimitCommandDto), SetStockLimitCommand.KindName)]
@@ -145,9 +143,7 @@ public abstract record CommandDto
             ClearSquadCommand c => new ClearSquadCommandDto(c.Number),
             TradeBuyCommand c => new TradeBuyCommandDto(c.Item, c.Count),
             TradeSellCommand c => new TradeSellCommandDto(c.Item, c.Count),
-            HireSpecialistCommand c => new HireSpecialistCommandDto(c.Profession),
             DevCaravanCommand => new DevCaravanCommandDto(),
-            PoachCommand c => new PoachCommandDto(c.Profession),
             TravelCommand c => new TravelCommandDto(c.X, c.Y, Indices(c.Companions), Generations(c.Companions)),
             TravelCancelCommand => new TravelCancelCommandDto(),
             SetStockLimitCommand c => new SetStockLimitCommandDto(c.Limit, c.Hold),
@@ -616,14 +612,6 @@ public sealed record TradeSellCommandDto(string Item, int Count) : CommandDto
     public override ISimCommand ToCommand() => new TradeSellCommand(Item, Count);
 }
 
-/// <summary>DTO of <see cref="HireSpecialistCommand"/> (since format v18, 29.10.2026).</summary>
-/// <param name="Profession">Profession id.</param>
-public sealed record HireSpecialistCommandDto(string Profession) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new HireSpecialistCommand(Profession);
-}
-
 /// <summary>DTO of <see cref="DevCaravanCommand"/> (since format v18, 29.10.2026).</summary>
 public sealed record DevCaravanCommandDto : CommandDto
 {
@@ -646,14 +634,6 @@ public sealed record BattleDelegateCommandDto(int Theatre, int Squad, bool On) :
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new BattleDelegateCommand(Theatre, Squad, On);
-}
-
-/// <summary>DTO of <see cref="PoachCommand"/> (since format v20, 29.10.2026).</summary>
-/// <param name="Profession">Profession id.</param>
-public sealed record PoachCommandDto(string Profession) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new PoachCommand(Profession);
 }
 
 /// <summary>DTO of <see cref="TravelCommand"/> (since format v21, 29.10.2026).</summary>

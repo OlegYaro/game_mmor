@@ -138,8 +138,8 @@ public static class Construction
 
     /// <summary>
     /// Most residents the settlement may grow to now (wave 5a, К9, SIM-015: the era is a gate): the resident limit of the data
-    /// (<see cref="EconomyBalanceDef.MaxResidents"/>), and below it the current era's <see cref="EraDef.PopulationCap"/>. Wanderers,
-    /// captives, hires and poached specialists stop there; the center of the next era lifts it.
+    /// (<see cref="EconomyBalanceDef.MaxResidents"/>), and below it the current era's <see cref="EraDef.PopulationCap"/>. Wanderers
+    /// and captives stop there; the center of the next era lifts it.
     /// </summary>
     public static int PopulationLimit(Simulation sim)
     {

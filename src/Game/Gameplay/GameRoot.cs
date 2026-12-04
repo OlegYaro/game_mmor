@@ -707,22 +707,17 @@ public partial class GameRoot : Node
             _plates.BuildingRequested += Selection.Select;
             _plates.AssignmentsRequested += () => assignments.Focus(Core.Entities.EntityId.None);
         }
-        // UI v2 wave 5: the hubs lead into «Назначения» — the head of «Люди», the caravan's masters, «Набрать отряд».
+        // UI v2 wave 5: the hubs lead into «Назначения» — the head of «Люди», «Набрать отряд».
         residents.AssignmentsRequested += () => assignments.Focus(Core.Entities.EntityId.None);
         assignments.PeopleRequested += residents.Open;
-        storage.MastersRequested += () =>
-        {
-            assignments.Focus(Core.Entities.EntityId.None);
-            assignments.CaravanButton.EmitSignal(BaseButton.SignalName.Pressed);
-        };
         if (_factions is { } factions)
         {
-            // Wave 1a (ONB-007): the embassies' actions for a friendly faction open «Склад и торговля» on its exchange or its masters.
+            // Wave 1a (ONB-007): the embassies' action for a friendly faction opens «Склад и торговля» on its exchange.
             factions.Bind(host);
-            factions.TradeRequested += specialists =>
+            factions.TradeRequested += () =>
             {
                 storage.Open();
-                storage.ShowTab(specialists ? StorageWindow.MastersTab : StorageWindow.StockTab);
+                storage.ShowTab(StorageWindow.StockTab);
             };
         }
         // A click on a resource slot opens the storage window (the residents slot: the residents window), never closes it.

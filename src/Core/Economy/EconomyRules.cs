@@ -41,6 +41,7 @@ internal static class EconomyRules
         Seasons.OnDayStart(sim, world);
         CollectTax(sim, world);
         PayWages(sim, world);
+        Masters.RunDay(sim, world); // step 2 wave 2.4б (CUT-13): the blacksmith and the healer learn in their building
     }
 
     /// <summary>Executes <see cref="DepositHeroItemsCommand"/>.</summary>

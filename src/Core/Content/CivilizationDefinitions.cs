@@ -360,13 +360,17 @@ public sealed record TechWeightDef(
     [property: Range(1, 100000)] int Permille) : IContentSection;
 
 /// <summary>
-/// A resident profession, <c>data/professions/*.json</c>. Ordinary professions can be taken by any resident;
-/// specialists must be lured, hired or found (FR-NPC-05, P-15).
+/// A resident profession, <c>data/professions/*.json</c>. Ordinary professions can be taken by any resident; a specialist
+/// is learned in its school building (step 2 wave 2.4б, CUT-13, FR-NPC-05, FR-NPC-14; <see cref="Residents.Masters"/>).
 /// </summary>
 /// <param name="Id">Definition id.</param>
 /// <param name="Kind"><c>ordinary</c> or <c>specialist</c>. The specialists are the blacksmith and the healer.</param>
 /// <param name="Skill">The skill this profession works with.</param>
 /// <param name="JobTypes">Job types residents of this profession take from the job board (values of <see cref="Content.JobTypes"/>), no repeats; empty when none yet.</param>
+/// <param name="School">
+/// A specialist only: the building it is learned in (one master per finished building of the player); omitted: nobody learns it.
+/// </param>
+/// <param name="LearnDays">A specialist with a school only: game days an apprentice learns before it becomes one (at least 1).</param>
 public sealed record ProfessionDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression("^(ordinary|specialist)$")]
@@ -374,7 +378,13 @@ public sealed record ProfessionDef(
     string Kind,
     [property: RegularExpression(SkillNames.Pattern)] string Skill,
     [property: Description("Job types this profession takes: chop, plant, quarry, forage, farm, craft, mine or train (a soldier's profession: no other work). No repeats; may be empty.")]
-    IReadOnlyList<string> JobTypes) : IContentDef;
+    IReadOnlyList<string> JobTypes,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Specialist only (step 2 wave 2.4б): the building it is learned in; each finished one of the player trains one master. Omitted: nobody learns it.")]
+    string? School = null,
+    [property: Range(1, 100)]
+    [property: Description("Specialist with a school only: game days an apprentice learns (provisional, P-268).")]
+    int? LearnDays = null) : IContentDef;
 
 /// <summary>Job types of the resident job board (M3a); the pattern is also emitted into the JSON schemas.</summary>
 public static class JobTypes

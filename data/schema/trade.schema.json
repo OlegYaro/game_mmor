@@ -73,12 +73,6 @@
             "maximum": 1000000,
             "description": "Ticks a caravan stands at the storage (provisional: one game day)."
           },
-          "specialistMarkupPercent": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000,
-            "description": "Markup of a specialist at a caravan in percent (provisional: 20)."
-          },
           "tradeReason": {
             "type": "string",
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
@@ -114,18 +108,11 @@
                   "minimum": 0,
                   "maximum": 100000,
                   "description": "Stock multiplier in thousandths (provisional)."
-                },
-                "maxSpecialists": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 8,
-                  "description": "Most specialists the caravan brings: 0 to this, uniform (provisional: 0-2)."
                 }
               },
               "required": [
                 "purse",
-                "stockPermille",
-                "maxSpecialists"
+                "stockPermille"
               ],
               "additionalProperties": false
             }
@@ -193,43 +180,6 @@
               "additionalProperties": false
             }
           },
-          "specialists": {
-            "type": "array",
-            "items": {
-              "type": [
-                "object",
-                "null"
-              ],
-              "properties": {
-                "profession": {
-                  "type": "string",
-                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
-                },
-                "price": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 1000000,
-                  "description": "Price before the markup (research: healer 150, blacksmith 200; provisional)."
-                },
-                "settlementStock": {
-                  "type": [
-                    "array",
-                    "null"
-                  ],
-                  "items": {
-                    "type": "integer"
-                  },
-                  "default": null,
-                  "description": "Specialists of this profession a settlement of a trading race has per level (index = level; provisional, M5 slice C4)."
-                }
-              },
-              "required": [
-                "profession",
-                "price"
-              ],
-              "additionalProperties": false
-            }
-          },
           "marketBuilding": {
             "type": [
               "string",
@@ -245,80 +195,6 @@
             "minimum": 1,
             "maximum": 32,
             "description": "The hero trades with a town while within this many tiles of its market (Chebyshev, provisional)."
-          },
-          "poaching": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "reason": {
-                "type": "string",
-                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
-              },
-              "minRelation": {
-                "type": "integer",
-                "minimum": -100,
-                "maximum": 100,
-                "description": "Least relation at which a town talks (provisional: -10, the trade threshold)."
-              },
-              "recentDays": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000,
-                "description": "Days a poaching raises the price (provisional: 20)."
-              },
-              "recentStepPercent": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000,
-                "description": "Price rise per recent poaching, percent of the base (provisional: 25)."
-              },
-              "limitDays": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000,
-                "description": "Window of the per-settlement limit in days (provisional: 10)."
-              },
-              "limitCount": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 100,
-                "description": "Most poachings per settlement in the window (provisional: 2)."
-              },
-              "keepAtLeast": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100,
-                "description": "Specialists of a profession a settlement always keeps (provisional: 1, never the last)."
-              },
-              "refillDays": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000,
-                "description": "Days per specialist a settlement gets back (provisional: 10)."
-              },
-              "pricePercent": {
-                "type": "integer",
-                "default": 100,
-                "minimum": 1,
-                "maximum": 1000,
-                "description": "Wave 4 (ECO-040): the price in percent of the specialist's price (provisional: 70, below the town's hire)."
-              }
-            },
-            "required": [
-              "reason",
-              "minRelation",
-              "recentDays",
-              "recentStepPercent",
-              "limitDays",
-              "limitCount",
-              "keepAtLeast",
-              "refillDays"
-            ],
-            "additionalProperties": false,
-            "default": null,
-            "description": "Poaching specialists from a town on the map (M5 slice C4, FR-NPC-14, FR-FAC-04); omitted: no poaching."
           },
           "market": {
             "type": [
@@ -423,13 +299,11 @@
           "retryTicks",
           "travelTicksPerTile",
           "standTicks",
-          "specialistMarkupPercent",
           "tradeReason",
           "bonusesPerDay",
           "minBonusGold",
           "levels",
-          "goods",
-          "specialists"
+          "goods"
         ],
         "additionalProperties": false
       }

@@ -43,7 +43,7 @@ public sealed class PacificationContentTests
         Assert.Equal((-20, 8, 3), (Delta(catalog, "subjugate_camp"), Delta(catalog, "captive_released"), Delta(catalog, "captive_ransomed")));
         Assert.Equal((4500, "subjugate_camp", true), (catalog.Factions.Subjugation.SubjugateTicks, catalog.Factions.Subjugation.Reason, catalog.Factions.Subjugation.ReleaseCampAllowed));
         Assert.Equal(catalog.Races.Max(r => r.SettlementLevels.Count), catalog.Factions.Subjugation.TributeGoldPerDayByLevel.Count);
-        Assert.Equal((100, 250), (catalog.Factions.FriendPerks.MarketDiscountPermille, catalog.Factions.FriendPerks.PoachDiscountPermille));
+        Assert.Equal(100, catalog.Factions.FriendPerks.MarketDiscountPermille);
         Assert.Equal((300, 3, "captive_released", "captive_ransomed"), (catalog.Captives.TakeShareStartPermille, catalog.Captives.MaxCaptives, catalog.Captives.ReleasedReason, catalog.Captives.RansomedReason));
 
         // Step 2, wave 2.4a (CUT-14): the neighbours' orders and the ally's help are gone with their data and relation reasons.
@@ -76,7 +76,6 @@ public sealed class PacificationContentTests
         // Step 5: the friend's discount never lets a good be bought below its sale price.
         AssertSingleError(LoadWith(F, i => i["friendPerks"]!["marketDiscountPermille"] = 1000), ContentErrorKind.Validation, F, "$.items[0].friendPerks.marketDiscountPermille");
         AssertSingleError(LoadWith(F, i => i["friendPerks"]!["marketDiscountPermille"] = 200), ContentErrorKind.Validation, F, "$.items[0].friendPerks.marketDiscountPermille");
-        Assert.NotNull(LoadWith(F, i => i["friendPerks"]!["poachDiscountPermille"] = 1000).Catalog); // poaching sells nothing back
     }
 
     [Fact]

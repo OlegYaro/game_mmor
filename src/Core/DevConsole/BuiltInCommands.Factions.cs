@@ -138,7 +138,7 @@ internal static partial class BuiltInCommands
         return ConsoleResult.Ok(lines);
     }
 
-    // "-5 poach_resident (now -4, fading over 180000 ticks, about 3, since tick 1200)".
+    // "-20 subjugate_camp (now -19, fading over 540000 ticks, about 3, since tick 1200)".
     private static string Describe(Simulation sim, RelationPart part)
     {
         CultureInfo inv = CultureInfo.InvariantCulture;

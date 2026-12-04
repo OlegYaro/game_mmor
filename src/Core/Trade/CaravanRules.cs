@@ -17,8 +17,7 @@ namespace Core.Trade;
 /// <item>At <see cref="NextDepartureTick"/> a caravan sets out when it can (<see cref="WhyNoCaravan"/>: a built center, no
 /// alarm and no raid gathering, marching or on the map (a retaliation only planned for later does not stop it), no other caravan, and a source: the settlement of a trading race, not plundered or destroyed,
 /// nearest to the center, whose faction is not hostile and whose relation with the player is at least
-/// <see cref="TradeBalanceDef.MinRelation"/>). It rolls from the <c>events</c> stream, in this order: the number of specialists
-/// (0 to the level's most), each one's profession, then the days until the next caravan (uniform in ticks from
+/// <see cref="TradeBalanceDef.MinRelation"/>). It rolls from the <c>events</c> stream the days until the next caravan (uniform in ticks from
 /// <see cref="TradeBalanceDef.IntervalMinDays"/> to <see cref="TradeBalanceDef.IntervalMaxDays"/>). When it cannot, nothing is
 /// rolled and the next try is <see cref="TradeBalanceDef.RetryTicks"/> later.</item>
 /// <item>It travels <c>straight distance × travelTicksPerTile</c> (at least one tick) on the strategic layer.</item>
@@ -207,7 +206,7 @@ public static class CaravanRules
         Arrive(sim, world, world.Factions.CaravansList.Count - 1, caravan);
     }
 
-    // At the departure tick: a caravan sets out (rolling its specialists and the next interval), or the next try is later.
+    // At the departure tick: a caravan sets out (rolling the next interval), or the next try is later.
     private static void TrySetOut(Simulation sim, GameWorld world)
     {
         TradeBalanceDef trade = sim.Content.Trade;
@@ -239,12 +238,9 @@ public static class CaravanRules
             LogField.Of("arrive", caravan.ArriveTick), LogField.Of("next", table.NextCaravanTick));
     }
 
-    // A new coming caravan from `source`: the goods of its level, its purse, and its specialists (rolled, events stream).
+    // A new coming caravan from `source`: the goods of its level and its purse (nothing rolled).
     private static CaravanRecord Compose(Simulation sim, GameWorld world, SettlementRecord source, long arriveTick)
     {
-        TradeBalanceDef trade = sim.Content.Trade;
-        TradeLevelDef level = trade.LevelAt(source.Level);
-
         // Wave 3 (К11): it carries what its town's market has now (a developer's caravan without a town: the normal stock).
         (int purse, IReadOnlyList<CaravanGoods> goods) = MarketMemory.Normal(sim, source.Level);
         if (source.Id > 0)
@@ -253,19 +249,11 @@ public static class CaravanRules
             (purse, goods) = (market.Purse, market.Goods);
         }
 
-        Xoshiro256StarStar rng = sim.Rng[RngStreamId.Events];
-        int count = level.MaxSpecialists == 0 ? 0 : rng.NextInt(level.MaxSpecialists + 1);
-        var specialists = new DefId[count];
-        for (int i = 0; i < count; i++)
-        {
-            sim.Content.TryGetId(trade.Specialists[rng.NextInt(trade.Specialists.Count)].Profession, out specialists[i]);
-        }
-
         FactionTable table = world.Factions;
         int id = table.NextCaravanId;
         table.NextCaravanId = id + 1;
         return new CaravanRecord(id, source.Faction, source.Id, source.Level, CaravanState.Coming, sim.Tick, arriveTick, FactionTable.Never, -1, purse,
-            goods, specialists);
+            goods);
     }
 
     // The caravan reaches the center: it stands next to the storage, or turns back.
@@ -296,7 +284,7 @@ public static class CaravanRules
             Tile = tile,
         };
         world.Factions.CaravansList[index] = standing;
-        world.AddTradeEvent(sim.Tick, TradeEventKind.CaravanArrived, standing.Faction, standing.Source, string.Empty, standing.Specialists.Count,
+        world.AddTradeEvent(sim.Tick, TradeEventKind.CaravanArrived, standing.Faction, standing.Source, string.Empty, 0,
             standing.Purse, string.Empty, tile);
         sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "Caravan {id} of {faction} stands at tile {tile} until tick {leave}",
             LogField.Of("id", standing.Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, standing.Faction)), LogField.Of("tile", tile),

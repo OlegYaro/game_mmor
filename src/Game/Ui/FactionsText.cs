@@ -22,13 +22,13 @@ public static class FactionsText
     public static string PercentOf(int permille) =>
         permille % 10 == 0 ? (permille / 10).ToString(CultureInfo.InvariantCulture) : (permille / 10.0m).ToString("0.0", CultureInfo.InvariantCulture);
 
-    /// <summary>What the friend's tier gives, from the balance: «Друг (от +10): скидка 10% на товары города, 25% на переманивание.»</summary>
+    /// <summary>What the friend's tier gives, from the balance: «Друг (от +10): скидка 10% на товары города.»</summary>
     public static string Tiers(Simulation sim, Func<string, string> tr)
     {
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(tr);
         FactionBalanceDef f = sim.Content.Factions;
-        return Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille), PercentOf(f.FriendPerks.PoachDiscountPermille));
+        return Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille));
     }
 
     /// <summary>The state of a settlement after its level and place: «разграблено», «уничтожено», or «покорён, дань 30 золота в день».</summary>
@@ -190,7 +190,7 @@ public static class FactionsText
         {
             FactionsView.Hostile => tr("ui.factions.gives.hostile"),
             FactionsView.Alliance or FactionsView.Friendly =>
-                Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille), PercentOf(f.FriendPerks.PoachDiscountPermille)),
+                Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille)),
             _ => Format(tr("ui.factions.gives.next_friend"), Signed(f.FriendlyMin)),
         };
     }

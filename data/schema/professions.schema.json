@@ -36,6 +36,25 @@
               ]
             },
             "description": "Job types this profession takes: chop, plant, quarry, forage, farm, craft, mine or train (a soldier's profession: no other work). No repeats; may be empty."
+          },
+          "school": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Specialist only (step 2 wave 2.4б): the building it is learned in; each finished one of the player trains one master. Omitted: nobody learns it."
+          },
+          "learnDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null,
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Specialist with a school only: game days an apprentice learns (provisional, P-268)."
           }
         },
         "required": [

@@ -43,10 +43,21 @@ internal static class TestPaths
     public static InMemoryContentSource AddEconomyData(this InMemoryContentSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        foreach (string path in _economyFiles.Concat(WarFiles).Where(p => p is not ("balance/raids.json" or "balance/siege.json")))
+        foreach (string path in _economyFiles.Concat(WarFiles).Where(p => p is not ("balance/raids.json" or "balance/siege.json" or "professions/professions.json")))
         {
             source.Add(path, File.ReadAllText(Path.Combine(Data, path)));
         }
+
+        // The professions without the specialists' schools (step 2 wave 2.4b: a school names the forge or the barracks): these sources
+        // hold no buildings, so nobody learns a trade in them.
+        System.Text.Json.Nodes.JsonObject professions = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "professions/professions.json")))!.AsObject();
+        foreach (System.Text.Json.Nodes.JsonNode? profession in professions["items"]!.AsArray())
+        {
+            profession!.AsObject().Remove("school");
+            profession.AsObject().Remove("learnDays");
+        }
+
+        source.Add("professions/professions.json", professions.ToJsonString());
 
         // The siege balance (wave 5b-1) without the ladder's, the cauldron's and the engines' costs: these sources hold no wood, lumber
         // or barracks (the stones and the sortie name nothing).

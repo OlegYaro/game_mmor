@@ -14,14 +14,13 @@ namespace Game.Ui;
 
 /// <summary>
 /// The hub «Склад и торговля» (K, T; UI v2 wave 5, CONTROLS §3, mockup 08_stock; FR-UI-04, FR-ECO-01, FR-ECO-07): one hub window, two
-/// halves. Left, three tabs. «Запасы»: the baskets of the top bar's groups (what is stored, the change per day, food in days; a click
+/// halves. Left, two tabs. «Запасы»: the baskets of the top bar's groups (what is stored, the change per day, food in days; a click
 /// chooses the basket), the items of the chosen basket — in the storages, change per day (green +N, red −N, «нет данных» before the
 /// first full day), «держать N» (the stock limit's stepper, <see cref="StockLimitList"/>) and «!» when the item is short; pointing at a
 /// row shows where the item comes from and where it goes (<see cref="EconomyTrend"/>, <see cref="ItemRoutes"/>); «Где тонко» lists the
 /// short items; at the foot «Склад: N из M» (the storages' capacity in units, step 2 wave 2.3г), the food in days and «Сдать рюкзак
 /// вождя». «Только дефицит» in the head keeps only the short items. «Склады»: the storages (outposts apart) and, for the chosen one,
-/// its fill in units (the storage filters left in step 2 wave 2.3г: every storage takes every item). «Мастера»: poaching at a town's
-/// market (the caravan's masters are hired in «Назначения»).
+/// its fill in units (the storage filters left in step 2 wave 2.3г: every storage takes every item).
 /// Right, the caravan and the exchange (<see cref="TradePane"/>). The window only shows Core state and sends commands; Core decides.
 /// </summary>
 public partial class StorageWindow : KitWindow
@@ -32,15 +31,12 @@ public partial class StorageWindow : KitWindow
     /// <summary>Tab «Склады».</summary>
     public const int StoragesTab = 1;
 
-    /// <summary>Tab «Мастера».</summary>
-    public const int MastersTab = 2;
-
     private const int Unset = -1;
 
     // Food that lasts fewer days than this is a shortage.
     private const long ShortFoodDays = 2;
 
-    private static readonly string[] _tabKeys = ["ui.storage.tab.stock", "ui.storage.tab.storages", "ui.storage.tab.masters"];
+    private static readonly string[] _tabKeys = ["ui.storage.tab.stock", "ui.storage.tab.storages"];
     private static readonly Dictionary<string, AtlasTexture> _icons = new(StringComparer.Ordinal);
 
     private readonly List<StockRow> _itemRows = [];
@@ -55,7 +51,6 @@ public partial class StorageWindow : KitWindow
 
     private VBoxContainer _stockPage = null!;
     private HBoxContainer _storagesPage = null!;
-    private VBoxContainer _mastersPage = null!;
     private ScrollContainer _stockScroll = null!;
     private HBoxContainer _basketRow = null!;
     private Label _groupTitle = null!;
@@ -129,9 +124,6 @@ public partial class StorageWindow : KitWindow
     /// <summary>The tab shown now.</summary>
     public int Tab => _tab;
 
-    /// <summary>The player asked for «Назначения» on the caravan's masters.</summary>
-    public event Action? MastersRequested;
-
     /// <inheritdoc/>
     protected override WindowClass Class => WindowClass.Hub;
 
@@ -163,14 +155,13 @@ public partial class StorageWindow : KitWindow
         }
     }
 
-    /// <summary>Shows tab <paramref name="index"/> (0 stock, 1 storages, 2 masters).</summary>
+    /// <summary>Shows tab <paramref name="index"/> (0 stock, 1 storages).</summary>
     public void ShowTab(int index)
     {
-        _tab = Math.Clamp(index, StockTab, MastersTab);
+        _tab = Math.Clamp(index, StockTab, StoragesTab);
         Tabs?.Select(_tab);
         _stockPage.Visible = _tab == StockTab;
         _storagesPage.Visible = _tab == StoragesTab;
-        _mastersPage.Visible = _tab == MastersTab;
     }
 
     /// <summary>Chooses the basket of <paramref name="group"/> (an <see cref="ItemUiGroups"/> id): the table shows its items.</summary>
@@ -263,8 +254,6 @@ public partial class StorageWindow : KitWindow
         halves.AddChild(left);
         BuildStockPage(left);
         BuildStoragesPage(left);
-        _mastersPage = new VBoxContainer { Name = "MastersPage", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill };
-        left.AddChild(_mastersPage);
         _split = new VSeparator { MouseFilter = MouseFilterEnum.Ignore };
         halves.AddChild(_split);
         _trade = new TradePane
@@ -276,8 +265,6 @@ public partial class StorageWindow : KitWindow
         _trade.OpenHub = Open;
         _trade.CloseHub = Close;
         halves.AddChild(_trade);
-        _mastersPage.AddChild(_trade.Masters);
-        _trade.MastersRequested += () => MastersRequested?.Invoke();
         TabChosen += ShowTab;
         ShowTab(StockTab);
         Resized += Fold;

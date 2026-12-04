@@ -373,7 +373,7 @@ public sealed class AudioRouter
             string? key = e.Kind switch
             {
                 TradeEventKind.CaravanArrived => AudioEventKeys.CaravanArrived,
-                TradeEventKind.Bought or TradeEventKind.Sold or TradeEventKind.Hired => AudioEventKeys.Deal,
+                TradeEventKind.Bought or TradeEventKind.Sold => AudioEventKeys.Deal,
                 TradeEventKind.Refused => AudioEventKeys.TradeRefused,
                 _ => null,
             };

@@ -11,7 +11,7 @@ namespace Core.Tests.Trade;
 
 /// <summary>
 /// The friend's perks (wave 6, plan «Замирить край» п. 5, <see cref="FriendPerks"/>): from the friend's line (relation 10) on, a human
-/// town's market sells for the data's discount less and its specialists are poached for the poaching discount less; one point below
+/// town's market sells for the data's discount less; one point below
 /// nothing changes; a caravan keeps its prices; what the player sells keeps its price, so buying and selling back never pays, at any stock.
 /// </summary>
 [Collection(BuildingTestWorld.Collection)]
@@ -105,7 +105,6 @@ public sealed class FriendPerksTests
         SetRelation(sim, sim.Content.Factions.HostileRelation);
         Assert.False(FriendPerks.IsFriend(sim, Human));
         Assert.Equal(0, FriendPerks.MarketDiscountPermille(sim, Human));
-        Assert.Equal(0, FriendPerks.PoachDiscountPermille(sim, Human));
         Assert.False(FriendPerks.IsFriend(sim, FactionIds.Player)); // the player is nobody's friend of itself
     }
 
@@ -149,35 +148,5 @@ public sealed class FriendPerksTests
                 Assert.True(TradeTestWorld.Gold(sim) < before, $"{item} x{count}: {before} -> {TradeTestWorld.Gold(sim)}");
             }
         }
-    }
-
-    [Fact]
-    [Trait("Req", "FR-FAC-04")]
-    [Trait("Req", "FR-NPC-14")]
-    public void AFriendlyTownLetsItsSpecialistsBePoachedForLessFromTheFriendsLineOn()
-    {
-        Assert.Equal(250, Perks.PoachDiscountPermille);
-        PoachingDef poaching = SimTestData.Real.Trade.Poaching!;
-        TradeSpecialistDef healer = SimTestData.Real.Trade.SpecialistOf("healer")!;
-        var village = new SettlementRecord(2, Human, 0, 0, 0, 0, 0, SettlementState.Active, FactionTable.Never, AssaultMode.None, FactionTable.Never);
-        Assert.Equal(105, PoachRules.Price(poaching, healer, village, 0));
-        Assert.Equal(78, PoachRules.Price(poaching, healer, village, 0, 250)); // 150 × 70 % × 75 %, rounded down once
-        Assert.Equal(98, PoachRules.Price(poaching, healer, village, 1, 250)); // × 125 %
-
-        (Simulation below, _, _) = PoachTests.PoachTown(level: 1);
-        Assert.Equal(FriendlyMin - 1, TradeTestWorld.Relation(below));
-        Assert.Equal(new PoachOffer("healer", 105, 3, TradeRefusal.None, 0), PoachRules.Offers(below).Single(o => o.Profession == "healer"));
-
-        (Simulation friend, _, _) = PoachTests.PoachTown(level: 1, friend: true);
-        SetRelation(friend, FriendlyMin);
-        Assert.Equal(new PoachOffer("healer", 78, 3, TradeRefusal.None, 250), PoachRules.Offers(friend).Single(o => o.Profession == "healer"));
-        int gold = TradeTestWorld.Gold(friend);
-        TradeEvent poached = Assert.Single(TradeTestWorld.Run(friend, new PoachCommand("healer")));
-        Assert.Equal((TradeEventKind.Poached, 78), (poached.Kind, poached.Gold));
-        Assert.Equal(gold - 78, TradeTestWorld.Gold(friend));
-
-        // The poaching cost 5 of the relation: below the friend's line the next one is at the full price again (× 125 % for the recent one).
-        Assert.Equal(FriendlyMin - 5, TradeTestWorld.Relation(friend));
-        Assert.Equal(new PoachOffer("healer", 131, 2, TradeRefusal.None, 0), PoachRules.Offers(friend).Single(o => o.Profession == "healer"));
     }
 }

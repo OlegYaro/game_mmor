@@ -12,27 +12,15 @@
       "retryTicks": 2250,
       "travelTicksPerTile": 4,
       "standTicks": 9000,
-      "specialistMarkupPercent": 20,
       "tradeReason": "trade",
       "bonusesPerDay": 1,
       "minBonusGold": 30,
       "marketBuilding": "market",
       "marketRadiusTiles": 4,
-      "poaching": {
-        "reason": "poach_resident",
-        "minRelation": -10,
-        "recentDays": 20,
-        "recentStepPercent": 25,
-        "limitDays": 10,
-        "limitCount": 2,
-        "keepAtLeast": 1,
-        "refillDays": 10,
-        "pricePercent": 70
-      },
       "levels": [
-        { "purse": 120, "stockPermille": 1000, "maxSpecialists": 1 },
-        { "purse": 250, "stockPermille": 1500, "maxSpecialists": 2 },
-        { "purse": 400, "stockPermille": 2000, "maxSpecialists": 2 }
+        { "purse": 120, "stockPermille": 1000 },
+        { "purse": 250, "stockPermille": 1500 },
+        { "purse": 400, "stockPermille": 2000 }
       ],
       "goods": [
         { "item": "wood", "buy": 28, "sell": 4, "stock": 60, "minLevel": 0, "lot": 10 },
@@ -48,10 +36,6 @@
         { "item": "ingot", "buy": 56, "sell": 8, "stock": 8, "minLevel": 1, "lot": 1, "minEra": "town" },
         { "item": "bow", "buy": 90, "sell": 12, "stock": 3, "minLevel": 1, "lot": 1, "minEra": "town" },
         { "item": "sword", "buy": 150, "sell": 21, "stock": 3, "minLevel": 1, "lot": 1, "minEra": "town" }
-      ],
-      "specialists": [
-        { "profession": "healer", "price": 150, "settlementStock": [ 2, 3, 4 ] },
-        { "profession": "blacksmith", "price": 200, "settlementStock": [ 2, 3, 4 ] }
       ],
       "market": {
         "restorePermillePerDay": 250,

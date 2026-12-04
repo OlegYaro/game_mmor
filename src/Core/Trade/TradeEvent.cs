@@ -21,20 +21,14 @@ public enum TradeEventKind : byte
     /// <summary>The player sold <see cref="TradeEvent.Count"/> <see cref="TradeEvent.Item"/> for <see cref="TradeEvent.Gold"/>.</summary>
     Sold = 5,
 
-    /// <summary>The player hired a specialist (<see cref="TradeEvent.Item"/>: the profession) for <see cref="TradeEvent.Gold"/>.</summary>
-    Hired = 6,
-
     /// <summary>A trade command was refused: <see cref="TradeEvent.Reason"/> is the <see cref="TradeRefusal"/> name.</summary>
-    Refused = 7,
-
-    /// <summary>
-    /// The hero poached a specialist from a town (M5 slice C4; <see cref="TradeEvent.Item"/>: the profession,
-    /// <see cref="TradeEvent.Gold"/>: the price, <see cref="TradeEvent.Count"/>: specialists of it the town has left).
-    /// </summary>
-    Poached = 8,
+    Refused = 6,
 }
 
-/// <summary>Why a trade command was refused (M5 slice C2). Names in <see cref="TradeRefusals.Names"/>; append only.</summary>
+/// <summary>
+/// Why a trade command was refused (M5 slice C2). Names in <see cref="TradeRefusals.Names"/>. Presentation only (events and the
+/// console, never saved), so the values were renumbered when the hire and poaching refusals went (step 2 wave 2.4б, CUT-13).
+/// </summary>
 public enum TradeRefusal : byte
 {
     /// <summary>Not refused.</summary>
@@ -64,44 +58,22 @@ public enum TradeRefusal : byte
     /// <summary>The caravan's purse is too small for what the player offers.</summary>
     CaravanNoGold = 8,
 
-    /// <summary>The caravan brings no specialist of that profession.</summary>
-    NoSpecialist = 9,
-
-    /// <summary>The settlement already has the most residents.</summary>
-    PopulationCap = 10,
-
     /// <summary>The town's faction is hostile or the relation is below the trade data's least (M5 slice C3).</summary>
-    Relation = 11,
+    Relation = 9,
 
     /// <summary>The town does not trade now: the player's raid goes for it or it recovers from a plunder (M5 slice C3).</summary>
-    TownClosed = 12,
-
-    /// <summary>Poaching: the hero is at no town's market (M5 slice C4).</summary>
-    NotInTown = 13,
-
-    /// <summary>Poaching or hiring in a town: the town would lose its last specialists of the profession (M5 slice C4).</summary>
-    LastSpecialist = 14,
-
-    /// <summary>Poaching: the town has already lost the most specialists of the limit window (M5 slice C4).</summary>
-    PoachLimit = 15,
-
-    /// <summary>Poaching: the player's houses have no free place (the newcomers' rule, M5 slice C4).</summary>
-    NoHousing = 16,
-
-    /// <summary>Poaching: the town's faction is hostile or the relation is below the poaching data's least (M5 slice C4).</summary>
-    PoachRelation = 17,
+    TownClosed = 10,
 
     /// <summary>Not offered in the settlement's era yet (wave 3: swords and bows only from the town on).</summary>
-    NotYet = 18,
+    NotYet = 11,
 }
 
-/// <summary>Save, event and translation names of <see cref="TradeRefusal"/>.</summary>
+/// <summary>Event and translation names of <see cref="TradeRefusal"/>.</summary>
 public static class TradeRefusals
 {
     /// <summary>Names indexed by value.</summary>
     public static IReadOnlyList<string> Names { get; } =
-        ["none", "no_caravan", "bad_count", "not_traded", "no_stock", "no_gold", "no_room", "no_items", "caravan_no_gold", "no_specialist", "population_cap",
-            "relation", "town_closed", "not_in_town", "last_specialist", "poach_limit", "no_housing", "poach_relation", "not_yet"];
+        ["none", "no_caravan", "bad_count", "not_traded", "no_stock", "no_gold", "no_room", "no_items", "caravan_no_gold", "relation", "town_closed", "not_yet"];
 
     /// <summary>The name of <paramref name="refusal"/>.</summary>
     public static string NameOf(TradeRefusal refusal) => Names[(int)refusal];

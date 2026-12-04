@@ -31,6 +31,33 @@ internal static partial class JobRules
         ResidentRules.ReportChange(sim, world, entity, former, why);
     }
 
+    /// <summary>
+    /// An apprentice becomes a master (step 2 wave 2.4б, <see cref="Masters"/>): the new profession like any change of trade, but a
+    /// member of a crew whose work it can do as a master keeps its place and the work's priority (the forge's craftsman stays at the
+    /// forge as its smith); anybody else leaves its assignment. The event says <see cref="ProfessionChange.Learned"/>.
+    /// </summary>
+    internal static void Learn(Simulation sim, GameWorld world, EntityId entity, ProfessionDef def)
+    {
+        DefId former = world.Residents.Get(entity).Profession;
+        ChangeProfession(sim, world, entity, def);
+        ref Resident resident = ref world.Residents.Get(entity);
+        EntityId workplace = WorkCrews.WorkplaceOf(world, entity);
+        if (workplace != EntityId.None && world.Buildings.TryGet(workplace, out Building building) && WorkCrews.TryGetWork(sim.Content, building, out JobKind kind, out _)
+            && WorkCrews.CanWork(sim.Content, resident.Profession, Construction.DefOf(sim.Content, building), kind))
+        {
+            if (resident.Priorities.Get(kind) == 0)
+            {
+                resident = resident with { Priorities = resident.Priorities.With(kind, WorkPriorities.ProfessionDefault) };
+            }
+        }
+        else
+        {
+            Unassign(sim, world, entity, "its trade changed");
+        }
+
+        ResidentRules.ReportChange(sim, world, entity, former, ProfessionChange.Learned);
+    }
+
     /// <summary>Executes <see cref="AssignResidentCommand"/> (see there); the outcome is a building event.</summary>
     public static void OrderAssignResident(Simulation sim, EntityId entity, EntityId worker)
     {

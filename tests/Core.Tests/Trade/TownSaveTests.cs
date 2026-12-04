@@ -34,8 +34,6 @@ public sealed class TownSaveTests
             Assert.Equal(SaveErrorKind.InvalidState, result.Error!.Kind);
         }
 
-        byte[] unknown = Edit(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)), body => body["factions"]!["markets"]![0]!["specialists"] = new JsonArray("farmer_x"));
-        Assert.False(SaveGame.Read(unknown, sim.Content).Succeeded);
         Assert.Equal(town.Id, Assert.Single(sim.World!.Factions.Markets).Settlement);
     }
 

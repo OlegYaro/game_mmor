@@ -6,7 +6,7 @@ namespace Core.Economy;
 
 /// <summary>
 /// The settlement's treasury (wave 1b, ECO-012, ECO-047, ECO-050, format v22): gold is no stored item any more. The tax, sales,
-/// loot and plunder go straight into <see cref="GameWorld.Treasury"/>; buying, hiring and poaching pay from it. Gold takes no
+/// loot and plunder go straight into <see cref="GameWorld.Treasury"/>; buying pays from it. Gold takes no
 /// stack, the tax never goes lost for want of room, and a full storage does not stop a sale. The gold item
 /// (<see cref="FoodSupply.TaxItem"/>) stays in the content as the unit of prices and of the loot tables; storages never take it
 /// (<see cref="Storages.Accepts"/>) and a hero who picks some up puts it into the treasury at once.

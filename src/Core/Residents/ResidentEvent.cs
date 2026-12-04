@@ -56,6 +56,9 @@ public enum ProfessionChange : byte
 
     /// <summary>A workshop that had nobody took this free laborer by itself (step 1 of the concept rework, A1-05).</summary>
     Staffed = 5,
+
+    /// <summary>An apprentice learned a specialist's trade in its school building (step 2 wave 2.4б, <see cref="Masters"/>).</summary>
+    Learned = 6,
 }
 
 /// <summary>

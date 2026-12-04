@@ -186,19 +186,13 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000
-              },
-              "poachDiscountPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000
               }
             },
             "required": [
-              "marketDiscountPermille",
-              "poachDiscountPermille"
+              "marketDiscountPermille"
             ],
             "additionalProperties": false,
-            "description": "Perks of a friendly faction: cheaper market and cheaper poaching (wave 6)."
+            "description": "Perks of a friendly faction: a cheaper market (wave 6)."
           },
           "playerRaidFightersByEra": {
             "type": [
