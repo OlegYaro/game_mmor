@@ -174,6 +174,48 @@ public sealed class AdvisorFixTests
             $"need_food stood {BerryHours} game hours: {Core.Economy.FoodSupply.Stored(sim)} food stored of {need * days} ({need} a day), {bot.Backpack("berries")} berries in the backpack");
     }
 
+    /// <summary>
+    /// The era's limit of a building (a limit of 0 too) with nothing of the type to raise: the build menu would refuse a new one, so
+    /// «Исправить» is off (<see cref="FixIntent.None"/>: only the next era helps) for a building, a worker and a soldier alike; below the
+    /// limit it places one, and at the limit with one that may go up it raises the lowest.
+    /// </summary>
+    [Fact]
+    public void AtTheErasLimitWithNothingToRaiseTheFixIsOff()
+    {
+        static ProblemState Problem(FixKind kind, string id) =>
+            new(new ProblemDef("limit_" + id, [new AdviceCondition(AdviceConditionKind.Population, 1)], new AdviceFix(kind, id)), []);
+
+        Simulation sim = NewGame();
+        Build(sim, "campfire");
+
+        // The barracks' limit in the first era is 0: no barracks to place, none to raise, no soldier, no worker for it.
+        Assert.True(AdvisorFixes.AtLimit(sim, "barracks"));
+        Assert.Equal(FixAction.Nothing, AdvisorFixes.Resolve(sim, Problem(FixKind.Build, "barracks")));
+        Assert.Equal(FixAction.Nothing, AdvisorFixes.Resolve(sim, Problem(FixKind.Soldier, "barracks")));
+        Assert.Equal(FixAction.Nothing, AdvisorFixes.Resolve(sim, Problem(FixKind.Staff, "barracks")));
+
+        // One sawmill in the first era: placed below the limit; at it, its second level waits for the village, so the button is off.
+        Assert.Equal(new FixAction(FixIntent.Place, Id: "sawmill"), AdvisorFixes.Resolve(sim, Problem(FixKind.Build, "sawmill")));
+        EntityId first = Build(sim, "sawmill");
+        Assert.True(AdvisorFixes.AtLimit(sim, "sawmill"));
+        Assert.Equal(FixAction.Nothing, AdvisorFixes.Resolve(sim, Problem(FixKind.Build, "sawmill")));
+
+        // The village: two sawmills may stand and the second level is open; at the limit again the lowest one goes up (its card or its
+        // upgrade, never a placement the game refuses).
+        sim.World!.ReachedEra = Core.Tests.War.RaidTestWorld.Id("village");
+        Assert.Equal(new FixAction(FixIntent.Place, Id: "sawmill"), AdvisorFixes.Resolve(sim, Problem(FixKind.Build, "sawmill")));
+        EntityId second = Build(sim, "sawmill");
+        Assert.True(AdvisorFixes.AtLimit(sim, "sawmill"));
+        FixAction up = AdvisorFixes.Resolve(sim, Problem(FixKind.Build, "sawmill"));
+        EntityId raised = up switch
+        {
+            { Intent: FixIntent.Select } => up.Target,
+            { Intent: FixIntent.Command, Command: UpgradeBuildingCommand c } => c.Building,
+            _ => EntityId.None,
+        };
+        Assert.True(raised == first || raised == second, up.ToString());
+    }
+
     // The berries cannot clear the food problem in two game hours: two residents eat 8 a day, three days are 24 food units, and the hero
     // picks about six berries an hour even in the founding (measured 04.12.2026: 28 picked, handed in, the problem gone after 1755 ticks,
     // 4.7 game hours; after the founding he is five times slower). The honest bound of the berries is six game hours; then the problem

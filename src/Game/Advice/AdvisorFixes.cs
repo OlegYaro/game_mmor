@@ -116,9 +116,10 @@ public static class AdvisorFixes
         return hold < 0 || hold >= HoldFor(sim, limitId, problem);
     }
 
-    // A building: its placement; at the era's limit the lowest one goes up instead (the build menu would refuse a new one).
+    // A building: its placement below the era's limit; at the limit (a limit of 0 too) the build menu would refuse a new one, so the
+    // lowest one goes up instead, and with none to raise the button is off (only the next era helps).
     private static FixAction Build(Simulation sim, string id) =>
-        AtLimit(sim, id) && Upgrade(sim, id) is { Intent: not FixIntent.None } up ? up : new FixAction(FixIntent.Place, Id: id);
+        AtLimit(sim, id) ? Upgrade(sim, id) : new FixAction(FixIntent.Place, Id: id);
 
     // The lowest-level finished building of the type whose next level the settlement may build: its upgrade when the game would take it
     // now, else its card (it names what is missing).
