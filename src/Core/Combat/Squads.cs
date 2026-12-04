@@ -722,8 +722,19 @@ public static class Squads
         return fields && order.IssuedTick <= tick && (order.Kind == SquadOrderKind.None || order.IssuedTick >= 0) ? null : "bad order";
     }
 
-    // The start morale of a squad led by `entity` of `unit`: the unit's start, more on a wall or a tower (a garrison behind its wall).
-    private static int StartMorale(Simulation sim, GameWorld world, EntityId entity, UnitDef unit)
+    /// <summary>
+    /// The start morale a squad led by <paramref name="leader"/> loses to the army's debt (step 2 wave 2.4a, CUT-15 «одна мораль»):
+    /// <see cref="MoraleDef.DebtStartPenalty"/> while the leader is a paid soldier of the player and the army is in debt
+    /// (<see cref="IBattleCity.IsSoldierInDebt"/>), else 0.
+    /// </summary>
+    internal static int DebtPenalty(Simulation sim, EntityId leader) =>
+        BattleRules.City(sim).IsSoldierInDebt(leader) ? sim.Content.Combat.MoraleRules.DebtStartPenalty : 0;
+
+    /// <summary>
+    /// The start morale of a squad led by <paramref name="entity"/> of <paramref name="unit"/>: the unit's start, more on a wall or a tower
+    /// (a garrison behind its wall). The army's debt lowers it when a fight begins (<see cref="Morale.OnFightBegins"/>), not here.
+    /// </summary>
+    internal static int StartMorale(Simulation sim, GameWorld world, EntityId entity, UnitDef unit)
     {
         MoraleDef rules = sim.Content.Combat.MoraleRules;
         int start = rules.StartOf(unit.Id);

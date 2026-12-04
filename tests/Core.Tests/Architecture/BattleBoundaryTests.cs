@@ -111,7 +111,8 @@ public sealed partial class BattleBoundaryTests
         Assert.Equal(2, CountText("ref Resident resident = ref world.Residents.Get(member);")); // the record's type and the store
         Assert.Equal(1, CountText("bool has = sim.World.Residents.Has(member);"));
         Assert.Equal(1, CountText("JobRules.HoldForCombat(sim, world, entity, sim.Tick);"));
-        Assert.Equal(1, CountText("if (Economy.ArmyMorale.IsGrumblingSoldier(sim, entity))"));
+        Assert.Equal(1, CountText("if (Economy.ArmyMorale.IsSoldierInDebt(sim, entity))")); // step 2 wave 2.4a: the debt goes through the port
+        Assert.Equal(0, CountText("BattleRules.City(sim).IsSoldierInDebt(leader) ? rules.DebtStartPenalty : 0"));
         Assert.Equal(2, CountText("world.Ledger.Add(LedgerFlow.Found, item, 1);")); // the ledger and its flow
         Assert.Equal(0, CountText("camp.Treasury > 0 && party.StacksTaken > 0")); // a camp's own treasury is no part of the city
         Assert.Equal(0, CountText("settlements[i] = camp with { Treasury = 0, Garrison = 0 };"));

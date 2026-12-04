@@ -127,7 +127,8 @@ internal static class Morale
                     delta += Math.Min(rules.WallBonus, rules.WallMoraleCap - squad.Morale - delta);
                 }
 
-                int start = rules.StartOf(sim.Content.Get(world.Combatants.Get(squad.Leader).Unit).Id);
+                // The quiet brings a squad back up to its start, the debt's lower start while the army is in debt (step 2 wave 2.4a).
+                int start = Math.Max(0, rules.StartOf(sim.Content.Get(world.Combatants.Get(squad.Leader).Unit).Id) - Squads.DebtPenalty(sim, squad.Leader));
                 if (!near.Contact && sim.Tick - near.LastDamageTick >= rules.QuietTicks && squad.Morale < start)
                 {
                     delta += Math.Min(rules.QuietBonus, start - squad.Morale);
@@ -145,6 +146,39 @@ internal static class Morale
             }
 
             Judge(sim, world, i, cause);
+        }
+    }
+
+    /// <summary>
+    /// A fight begins (step 2 wave 2.4a, CUT-15 «одна мораль»: the defence's fight, a campaign's storm, the hero's raid at its camp): while
+    /// the army is in debt, every squad of the player in <paramref name="party"/> (<see cref="SquadRecord.NoParty"/>: the squads at home)
+    /// led by a paid soldier starts it with at most its start less <see cref="MoraleDef.DebtStartPenalty"/>. Once per fight; a squad already
+    /// lower keeps its morale, so it is never taken twice. The quiet brings it back only up to that while the debt lasts (<see cref="Update"/>).
+    /// </summary>
+    internal static void OnFightBegins(Simulation sim, GameWorld world, int party)
+    {
+        List<SquadRecord> squads = world.Combat.SquadsList;
+        for (int i = 0; i < squads.Count; i++)
+        {
+            SquadRecord squad = squads[i];
+            if (squad.Faction != FactionIds.Player || squad.Party != party || squad.IsRouting || !world.Combatants.TryGet(squad.Leader, out Combatant leader))
+            {
+                continue;
+            }
+
+            int penalty = Squads.DebtPenalty(sim, squad.Leader);
+            if (penalty == 0)
+            {
+                continue;
+            }
+
+            int start = Math.Max(0, Squads.StartMorale(sim, world, squad.Leader, sim.Content.Get<UnitDef>(leader.Unit)) - penalty);
+            if (squad.Morale > start)
+            {
+                squads[i] = squad with { Morale = start };
+                sim.Log.Write(sim.Tick, LogLevel.Info, CombatRules.LogCategory, "Squad {id} starts the fight in debt with morale {morale}",
+                    LogField.Of("id", squad.Id), LogField.Of("morale", start));
+            }
         }
     }
 

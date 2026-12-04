@@ -508,11 +508,12 @@ public partial class ResourceBar : HBoxContainer
             {
                 tip.Append('\n').Append(BuildingText.Format(this, "ui.res.wages", day.Wages, day.Soldiers));
 
-                // Wave 3 (К8, P-78): unpaid soldiers grumble; a few days ahead the tooltip says when they will.
+                // Wave 3 (К8, P-78), step 2 wave 2.4a: unpaid wages are a debt to the army (its squads start a fight with lower
+                // morale); a few days ahead the tooltip says when it comes.
                 int unpaidIn = _host?.Simulation is { } now ? ArmyMorale.DaysUntilUnpaid(now) : -1;
                 if (unpaidIn == 0)
                 {
-                    tip.Append('\n').Append(Tr("ui.res.grumbling"));
+                    tip.Append('\n').Append(Tr("ui.res.army_debt"));
                 }
                 else if (unpaidIn > 0)
                 {

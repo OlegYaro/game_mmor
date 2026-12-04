@@ -256,8 +256,8 @@ public static partial class AlarmRules
                 CombatRules.SetOrder(sim, entity, held with { Tile = posts[soldier % posts.Count], IssuedTick = sim.Tick });
             }
 
-            // Wave 3 (К8, P-78): unpaid or unfed soldiers grumble — they defend where they stand and take no post.
-            if (!world.CombatOrders.Has(entity) && CombatRules.IsAlive(sim, entity) && (member || !Economy.ArmyMorale.IsGrumblingSoldier(sim, entity)))
+            // Step 2 wave 2.4a (CUT-15): a soldier takes its post in debt too (the debt only lowers its squad's start morale).
+            if (!world.CombatOrders.Has(entity) && CombatRules.IsAlive(sim, entity))
             {
                 // An archer of a tower holds on top of it, shooting what comes within reach (P-65, 24.10.2026); a soldier
                 // of an outpost's garrison holds its post at the outpost (P-58).

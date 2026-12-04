@@ -186,9 +186,10 @@ public sealed class EconomyContentTests
         Assert.Equal(25, economy.SkillSpeedPermillePerPoint);
         Assert.Equal(6, economy.InitialSkillMax);
 
-        // Wave 3 (К8, К35, P-78): a soldier eats twice, pays a resident's tax and is paid one gold plus one per center level
-        // (always more than the tax); unpaid it grumbles (−2 Attack and Defense, no posts, no raid) but stays.
-        Assert.Equal(new ArmyUpkeepDef(4, 1, 1, PaysTax: true, GrumbleAttackMalus: 2, GrumbleDefenseMalus: 2, WarnDays: 3), economy.Army);
+        // Wave 3 (К8, К35, P-78): a soldier eats twice, pays a resident's tax and is paid a wage that grows with the center level
+        // (always more than the tax); unpaid it stays. Step 2 wave 2.4a (CUT-15): the debt only lowers its squad's start morale, so
+        // the wage went up from 1 + 1 to 0 + 2 per center level — 2 a day at the campfire as before, dearer as the center grows.
+        Assert.Equal(new ArmyUpkeepDef(4, 0, 2, PaysTax: true, WarnDays: 3), economy.Army);
     }
 
     [Fact]

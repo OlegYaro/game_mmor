@@ -135,9 +135,8 @@ public static class WeaponTiers
     /// The stats of <paramref name="entity"/> fighting as <paramref name="combatant"/>: the unit's numbers; a weapon replaces
     /// the damage with its tier's and adds its bonus; the hero adds its Attack and Defense; a resident adds its fighting
     /// skill (shooting for a shooter, melee otherwise) divided by <see cref="CombatBalanceDef.SkillDivisor"/>; a member of the
-    /// militia (wave 2b) adds <see cref="MilitiaDef.AttackBonus"/> and <see cref="MilitiaDef.DefenseBonus"/>; a grumbling soldier
-    /// (wave 3, <see cref="Economy.ArmyMorale"/>) loses <see cref="ArmyUpkeepDef.GrumbleAttackMalus"/> and
-    /// <see cref="ArmyUpkeepDef.GrumbleDefenseMalus"/>.
+    /// militia (wave 2b) adds <see cref="MilitiaDef.AttackBonus"/> and <see cref="MilitiaDef.DefenseBonus"/>. The army's debt takes
+    /// nothing here (step 2 wave 2.4a, CUT-15): it lowers the squad's start morale (<see cref="MoraleDef.DebtStartPenalty"/>).
     /// </summary>
     public static FighterStats StatsOf(Simulation sim, EntityId entity, in Combatant combatant, int forgeLevel)
     {
@@ -193,13 +192,6 @@ public static class WeaponTiers
                     (int bannerAttack, int bannerDefense) = Heroes.ChiefRules.BannerOf(sim, at.TileX, at.TileY);
                     attack += bannerAttack;
                     defense += bannerDefense;
-                }
-
-                // Wave 3 (К8, P-78): an unpaid or unfed soldier fights half-heartedly.
-                if (content.Economy.Army is { } army && Economy.ArmyMorale.IsGrumblingSoldier(sim, entity))
-                {
-                    attack = Math.Max(0, attack - army.GrumbleAttackMalus);
-                    defense = Math.Max(0, defense - army.GrumbleDefenseMalus);
                 }
             }
         }

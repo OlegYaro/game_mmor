@@ -386,9 +386,9 @@ public static class MomentText
                 };
             case MomentKind.SpringCame:
                 return Card(m, herald: TextLine.Of("herald.spring"), chronicle: TextLine.Of("chronicle.spring"));
-            case MomentKind.Grumbling:
-                TextArg grumblers = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                return Card(m, herald: TextLine.Of("herald.grumbling", grumblers), chronicle: TextLine.Of("chronicle.grumbling", grumblers), mark: "mark_cross");
+            case MomentKind.ArmyDebt:
+                TextArg unpaid = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Card(m, herald: TextLine.Of("herald.army_debt", unpaid), chronicle: TextLine.Of("chronicle.army_debt", unpaid), mark: "mark_cross");
             case MomentKind.ColdHouses:
                 return Card(m, herald: TextLine.Of("herald.cold"));
             case MomentKind.Found:

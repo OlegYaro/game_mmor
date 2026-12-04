@@ -10,9 +10,9 @@ using static Core.Tests.Jobs.JobTestWorld;
 namespace Core.Tests.Economy;
 
 /// <summary>
-/// The army's upkeep and the gold sinks (wave 3, К8, К35): a soldier eats twice, pays no tax and is paid 1 gold plus 1 per
-/// center level, so it never brings in gold; unpaid, one soldier a day leaves. Gold costs of buildings come out of the treasury
-/// and go back into it.
+/// The army's upkeep and the gold sinks (wave 3, К8, К35): a soldier eats twice, pays a resident's tax and is paid a wage that
+/// grows with the center level, so it never brings in gold; unpaid, it stays and the army is in debt — its squads start a fight with
+/// lower morale, nothing else (step 2 wave 2.4a, CUT-15). Gold costs of buildings come out of the treasury and go back into it.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class UpkeepTests
@@ -81,7 +81,7 @@ public sealed class UpkeepTests
     [Fact]
     [Trait("Req", "FR-ECO-06")]
     [Trait("Req", "FR-WAR-01")]
-    public void UnpaidSoldiersGrumbleAndStayUntilTheGoldComes()
+    public void UnpaidSoldiersStayInDebtUntilTheGoldComesAndStillFightAndMarch()
     {
         (Simulation sim, _) = Core.Tests.War.RaidTestWorld.NewTown(villagers: 1);
         EntityId farmer = sim.World!.Residents.Entities[0];
@@ -90,47 +90,55 @@ public sealed class UpkeepTests
         ArmyUpkeepDef army = sim.Content.Economy.Army!;
         int wages = FoodSupply.WagesPerDay(sim);
         int tax = FoodSupply.TaxPerDay(sim);
-        Assert.Equal((4, 3), (wages, tax)); // two soldiers at 1 + 1 a day; everyone pays the tax of 1 (AO14)
+        Assert.Equal((2 * army.WageAt(1), 3), (wages, tax)); // two soldiers at the campfire's wage; everyone pays the tax of 1 (AO14)
         sim.World.Treasury = 1000;
         StepToDay(sim, 1); // the first payday: before it nobody has missed a wage
-        sim.World.Treasury = 4;
+        sim.World.Treasury = (3 * wages) - (2 * tax); // the warning's day count: the debt comes on the fourth morning
         sim.Step();
-        Assert.False(ArmyMorale.IsGrumbling(sim));
-        Assert.Equal(4, ArmyMorale.DaysUntilUnpaid(sim)); // 4 + 3 − 4 − 1 × 3 days: the warning starts WarnDays ahead
+        Assert.False(ArmyMorale.InDebt(sim));
+        int days = ArmyMorale.DaysUntilUnpaid(sim);
+        Assert.Equal((sim.World.Treasury + tax - wages) / (wages - tax) + 1, days);
+        Assert.True(days > 0);
+        Core.Combat.FighterStats guardPaid = Stats(sim, guard);
+        Core.Combat.FighterStats farmerPaid = Stats(sim, farmer);
 
-        // A morning without the wages: the soldiers stay (P-78), they grumble — the event, no own raid, weaker in a fight.
+        // A morning without the wages: the soldiers stay (P-78), the army is in debt — the event comes, but nothing is refused and
+        // nobody fights weaker (step 2 wave 2.4a, CUT-15: the debt only lowers the squads' start morale).
         sim.World.Treasury = 0;
         sim.Step();
-        Assert.True(ArmyMorale.IsGrumbling(sim));
+        Assert.True(ArmyMorale.InDebt(sim));
         Assert.Equal(0, ArmyMorale.DaysUntilUnpaid(sim));
-        Core.Combat.FighterStats paid = StatsWithMorale(sim, farmer);
         StepToDay(sim, 2);
         EconomyEvent unpaid = sim.World.EconomyEvents.Last(e => e.Kind == EconomyEventKind.Wages);
         Assert.Equal((tax, wages - tax), (unpaid.Amount, unpaid.Lost)); // the morning's tax paid what it could
-        Assert.Contains(sim.World.EconomyEvents, e => e.Kind == EconomyEventKind.Grumbling && e.Amount == 2);
+        Assert.Contains(sim.World.EconomyEvents, e => e.Kind == EconomyEventKind.ArmyDebt && e.Amount == 2 && e.Lost == wages - tax);
         Assert.All(new[] { guard, archer }, s => Assert.NotEqual(ResidentState.Leaving, sim.World.Residents.Get(s).State));
-        Assert.True(ArmyMorale.IsGrumblingSoldier(sim, guard));
-        Assert.False(ArmyMorale.IsGrumblingSoldier(sim, farmer));
-        Assert.Equal(Core.Raids.PlayerRaidRules.Unpaid, Core.Raids.PlayerRaidRules.WhyNot(sim, OrcCamp(sim), Core.Factions.AssaultMode.Plunder));
-        Core.Combat.FighterStats grumbling = StatsWithMorale(sim, guard);
-        Assert.Equal((army.GrumbleAttackMalus, army.GrumbleDefenseMalus), (FullStats(sim, guard).Attack - grumbling.Attack, FullStats(sim, guard).Defense - grumbling.Defense));
-        Assert.Equal(paid, StatsWithMorale(sim, farmer)); // a villager does not grumble
+        Assert.True(ArmyMorale.IsSoldierInDebt(sim, guard));
+        Assert.False(ArmyMorale.IsSoldierInDebt(sim, farmer)); // a villager (the militia) owes nothing
+        Assert.Equal(guardPaid, Stats(sim, guard));
+        Assert.Equal(farmerPaid, Stats(sim, farmer));
 
-        // The gold comes (a sale, the tax): the grumbling ends at once, nobody went.
+        // The soldiers in debt march: following the hero, the raid on the camp sets out.
+        sim.Enqueue(new CommandFollowCommand(new UnitSelection([guard])));
+        sim.Step();
+        Assert.True(ArmyMorale.InDebt(sim));
+        Assert.Null(Core.Raids.PlayerRaidRules.WhyNot(sim, OrcCamp(sim), Core.Factions.AssaultMode.Plunder));
+
+        // The gold comes (a sale, the tax): the debt ends at once, nobody went.
         sim.World.Treasury = 100;
         sim.Step();
-        Assert.False(ArmyMorale.IsGrumbling(sim));
-        Assert.NotEqual(Core.Raids.PlayerRaidRules.Unpaid, Core.Raids.PlayerRaidRules.WhyNot(sim, OrcCamp(sim), Core.Factions.AssaultMode.Plunder));
+        Assert.False(ArmyMorale.InDebt(sim));
+        Assert.False(ArmyMorale.IsSoldierInDebt(sim, guard));
 
-        // No food grumbles too.
+        // No food is a debt too.
         sim.World.DaysWithoutFood = 1;
         sim.Step();
-        Assert.True(ArmyMorale.IsGrumbling(sim));
+        Assert.True(ArmyMorale.InDebt(sim));
     }
 
     [Fact]
     [Trait("Req", "FR-WAR-03")]
-    public void GrumblingSoldiersTakeNoAlarmPost()
+    public void SoldiersInDebtTakeTheirAlarmPosts()
     {
         (Simulation sim, _) = Core.Tests.War.RaidTestWorld.NewTown(villagers: 0);
         EntityId guard = SpawnIdle(sim, "guard");
@@ -138,35 +146,94 @@ public sealed class UpkeepTests
         StepToDay(sim, 1);
         sim.World.Treasury = 0;
         sim.Step();
-        Assert.True(ArmyMorale.IsGrumbling(sim)); // the guard's own tax of 1 does not pay its wage of 2
+        Assert.True(ArmyMorale.InDebt(sim)); // the guard's own tax of 1 does not pay its wage
         sim.Enqueue(new SetAlarmCommand(true));
         sim.Step(3);
         Assert.Equal(ResidentState.Defending, sim.World.Residents.Get(guard).State);
-        Assert.False(sim.World.CombatOrders.Has(guard));
-
-        // Paid: the guard goes to its post.
-        sim.World.Treasury = 500;
-        sim.Step(3);
-        Assert.True(sim.World.CombatOrders.Has(guard));
+        Assert.True(sim.World.CombatOrders.Has(guard)); // on its post, in debt as paid (step 2 wave 2.4a)
     }
 
-    private static Core.Combat.FighterStats StatsWithMorale(Simulation sim, EntityId entity) =>
-        Core.Combat.WeaponTiers.StatsOf(sim, entity, sim.World!.Combatants.Get(entity), 0);
-
-    // The stats the soldier would have paid: the same with gold in the treasury for this tick's question.
-    private static Core.Combat.FighterStats FullStats(Simulation sim, EntityId entity)
+    [Fact]
+    [Trait("Req", "FR-ECO-06")]
+    [Trait("Req", "FR-COMBAT")]
+    public void ASquadOfSoldiersInDebtStartsTheFightWithLowerMoraleOnceAndTheMilitiaDoesNot()
     {
-        int treasury = sim.World!.Treasury;
-        int days = sim.World.DaysWithoutFood;
-        sim.World.Treasury = 100_000;
-        sim.World.DaysWithoutFood = 0;
-        sim.World.GrumbleTick = -1;
-        Core.Combat.FighterStats stats = StatsWithMorale(sim, entity);
-        sim.World.Treasury = treasury;
-        sim.World.DaysWithoutFood = days;
-        sim.World.GrumbleTick = -1;
-        return stats;
+        MoraleDef morale = SimTestData.Real.Combat.MoraleRules;
+        Assert.InRange(morale.DebtStartPenalty, 1, morale.StartOf("unit_guard") - morale.RoutBelow - 1); // nearer to wavering, never routed at once
+
+        (Simulation sim, _) = Core.Tests.War.RaidTestWorld.NewTown(villagers: 1);
+        GameWorld world = sim.World!;
+        EntityId farmer = world.Residents.Entities[0];
+        world.Treasury = 1000;
+        StepToDay(sim, 1);
+        EntityId guard = SpawnIdle(sim, "guard");
+        SpawnIdle(sim, "archer");
+        sim.Step(sim.Content.Combat.ThinkIntervalTicks);
+        Assert.False(ArmyMorale.InDebt(sim));
+        int index = world.Combat.SquadIndexOf(guard);
+        int start = world.Combat.SquadsList[index].Morale; // formed while paid: the full start
+        Assert.Equal(morale.StartOf(sim.Content.Get(world.Combatants.Get(guard).Unit).Id), start);
+
+        // Paid, a fight begins: the squad keeps its morale.
+        Core.Combat.Morale.OnFightBegins(sim, world, Core.Combat.SquadRecord.NoParty);
+        Assert.Equal(start, world.Combat.SquadsList[index].Morale);
+
+        // In debt: the fight begins at start − penalty, once — a second beginning takes nothing more; a villager owes nothing.
+        world.Treasury = 0;
+        sim.Step();
+        Assert.True(ArmyMorale.InDebt(sim));
+        Core.Combat.Morale.OnFightBegins(sim, world, Core.Combat.SquadRecord.NoParty);
+        Assert.Equal(start - morale.DebtStartPenalty, world.Combat.SquadsList[index].Morale);
+        Core.Combat.Morale.OnFightBegins(sim, world, Core.Combat.SquadRecord.NoParty);
+        Assert.Equal(start - morale.DebtStartPenalty, world.Combat.SquadsList[index].Morale);
+        Assert.Equal(0, Core.Combat.Squads.DebtPenalty(sim, farmer));
+        Assert.Equal(morale.DebtStartPenalty, Core.Combat.Squads.DebtPenalty(sim, guard));
+
+        // A campaign's fight takes nothing from the squads at home.
+        world.Combat.SquadsList[index] = world.Combat.SquadsList[index] with { Morale = start };
+        Core.Combat.Morale.OnFightBegins(sim, world, Core.Combat.SquadRecord.NoParty + 1);
+        Assert.Equal(start, world.Combat.SquadsList[index].Morale);
     }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-06")]
+    [Trait("Req", "FR-WAR-06")]
+    public void ASquadFormedWhilePaidMeetsARaidInDebtWithLowerMoraleAndAPaidOneDoesNot()
+    {
+        MoraleDef morale = SimTestData.Real.Combat.MoraleRules;
+        (int inDebt, int start) = MoraleAtTheRaidsFight(treasury: 0);
+        Assert.InRange(inDebt, start - morale.DebtStartPenalty - morale.OutnumberedPenalty, start - morale.DebtStartPenalty + morale.HeroBonus);
+        (int paid, _) = MoraleAtTheRaidsFight(treasury: 1000);
+        Assert.True(paid >= start, $"a paid squad keeps its morale ({paid} < {start})");
+    }
+
+    // A town past its first payday whose guards and archer formed their squads while paid; then the treasury holds `treasury` and a raid
+    // comes: the morale of a guard's squad in the tick the defence's fight began, and the full start the squad formed with.
+    private static (int Morale, int Start) MoraleAtTheRaidsFight(int treasury)
+    {
+        (Simulation sim, _) = Core.Tests.War.RaidTestWorld.NewTown(villagers: 2);
+        GameWorld world = sim.World!;
+        world.Treasury = 1000;
+        StepToDay(sim, 1);
+        EntityId guard = SpawnIdle(sim, "guard");
+        SpawnIdle(sim, "guard");
+        SpawnIdle(sim, "archer");
+        sim.Step(sim.Content.Combat.ThinkIntervalTicks);
+        Assert.True(Core.Combat.Squads.TryGet(world, guard, out Core.Combat.SquadRecord formed));
+        int start = formed.Morale;
+
+        world.Treasury = treasury;
+        Core.Factions.PartyRecord party = Core.Tests.War.RaidTestWorld.ForceRaid(sim, 60);
+        Core.Tests.Battle.BattleTestWorld.StepTo(sim, party.WarnTick - 1);
+        Core.Battle.BattleTheatre theatre = Assert.IsType<Core.Battle.BattleTheatre>(Core.Battle.BattleRules.OpenDefense(sim, party.Id));
+        Core.Tests.Battle.BattleTestWorld.StepUntil(sim, () => theatre.Phase == Core.Battle.BattlePhase.Fight, 5000);
+        Assert.Equal(treasury == 0, ArmyMorale.InDebt(sim));
+        Assert.True(Core.Combat.Squads.TryGet(world, guard, out Core.Combat.SquadRecord squad));
+        return (squad.Morale, start);
+    }
+
+    private static Core.Combat.FighterStats Stats(Simulation sim, EntityId entity) =>
+        Core.Combat.WeaponTiers.StatsOf(sim, entity, sim.World!.Combatants.Get(entity), 0);
 
     private static int OrcCamp(Simulation sim) =>
         sim.World!.Factions.Settlements.First(s => Core.Factions.FactionIds.RaceOf(sim.Content, s.Faction).Raids).Id;

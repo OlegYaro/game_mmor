@@ -95,23 +95,20 @@ public sealed record EconomyBalanceDef(
 /// What a soldier (guard, archer: <see cref="Jobs.WorkPriorities.IsSoldier"/>) costs a day (wave 3, К8, К13, К35;
 /// <c>data/balance/economy.json</c> <c>army</c>): more food and a wage that grows with the center level (the wage stays above
 /// the tax, so a soldier never brings income). A soldier serves for good (P-78, P-79): when the treasury cannot secure the next
-/// day's wages, or the settlement has no food, the soldiers grumble (<see cref="Economy.ArmyMorale"/>) — no alarm posts, no
-/// own raid, weaker in a fight — until the gold or the food is there again; nobody leaves.
+/// day's wages, or the settlement has no food, the army is in debt (<see cref="Economy.ArmyMorale"/>) until the gold or the food
+/// is there again; nobody leaves, and the soldiers still take their posts, march and fight at full strength — only their squads
+/// start a fight with <see cref="MoraleDef.DebtStartPenalty"/> less morale (step 2 wave 2.4a, CUT-15).
 /// </summary>
 /// <param name="ExtraFoodPerDay">Food units a soldier eats a day on top of a resident's share.</param>
 /// <param name="WageBase">Gold a soldier is paid a day at any center level.</param>
 /// <param name="WagePerCenterLevel">Gold a day per level of the settlement center on top of the base.</param>
 /// <param name="PaysTax">True: a soldier pays a resident's tax (the wage is still higher).</param>
-/// <param name="GrumbleAttackMalus">Attack a grumbling soldier loses.</param>
-/// <param name="GrumbleDefenseMalus">Defense a grumbling soldier loses.</param>
 /// <param name="WarnDays">Days ahead the player is warned that the treasury runs short of the wages.</param>
 public sealed record ArmyUpkeepDef(
     [property: Range(0, 100)] [property: Description("Food units a soldier eats a day on top of a resident's share (provisional).")] int ExtraFoodPerDay,
     [property: Range(0, 1000)] [property: Description("Gold a soldier is paid a day at any center level (provisional).")] int WageBase,
     [property: Range(0, 1000)] [property: Description("Gold a day per settlement center level on top of the base (provisional).")] int WagePerCenterLevel,
     [property: Description("True: a soldier pays a resident's tax; its wage stays higher (К8).")] bool PaysTax = false,
-    [property: Range(0, 100)] [property: Description("Attack a grumbling soldier (unpaid or unfed) loses (provisional).")] int GrumbleAttackMalus = 0,
-    [property: Range(0, 100)] [property: Description("Defense a grumbling soldier (unpaid or unfed) loses (provisional).")] int GrumbleDefenseMalus = 0,
     [property: Range(0, 30)] [property: Description("Days ahead the player is warned that the treasury runs short of the wages (provisional).")] int WarnDays = 3) : IContentSection
 {
     /// <summary>The wage of a soldier at <paramref name="centerLevel"/>.</summary>

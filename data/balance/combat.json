@@ -159,6 +159,7 @@
         "wallStartBonus": 100,
         "wallBonus": 5,
         "wallMoraleCap": 800,
+        "debtStartPenalty": 150,
         "defaultStart": 600,
         "starts": [
           { "unit": "unit_guard", "morale": 600 },

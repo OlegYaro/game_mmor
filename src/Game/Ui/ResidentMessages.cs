@@ -274,7 +274,8 @@ public partial class ResidentMessages : Node
     // The toast host translates what it is given; a text with a number is translated and filled in here (it is a few seconds old at most).
     private string Format(string key, int value) => string.Format(CultureInfo.InvariantCulture, Tr(key), value);
 
-    // Wave 3 (К8, P-78): a morning's warning that the treasury will not pay the soldiers in a few days (they would grumble).
+    // Wave 3 (К8, P-78): a morning's warning that the treasury will not pay the soldiers in a few days (a debt to the army: its
+    // squads would start a fight with lower morale, step 2 wave 2.4a).
     private void WarnOfWages(Core.Sim.Simulation sim)
     {
         int days = ArmyMorale.DaysUntilUnpaid(sim);

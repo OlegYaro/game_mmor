@@ -393,7 +393,7 @@ public static class BattleRules
         if (theatre.Phase == BattlePhase.Deploy && party.State is PartyState.Engaged or PartyState.Retreating)
         {
             SetPhase(sim, world, theatre, BattlePhase.Fight);
-            theatre.FightTick = sim.Tick;
+            BeginFight(sim, world, theatre);
         }
 
         if (theatre.Phase != BattlePhase.Fight)
@@ -432,7 +432,7 @@ public static class BattleRules
             SetPhase(sim, world, theatre, phase);
             if (phase == BattlePhase.Assault && theatre.FightTick < 0)
             {
-                theatre.FightTick = sim.Tick;
+                BeginFight(sim, world, theatre);
             }
         }
 
@@ -450,6 +450,14 @@ public static class BattleRules
         {
             Close(sim, world, theatre, AssaultOutcome(theatre));
         }
+    }
+
+    // The fighting begins (the defence's fight, the assault's first storm): the tick is kept, and the player's squads of the theatre's side
+    // (the squads at home for a defence, the campaign's for an assault) start it with the army's debt on their morale (step 2 wave 2.4a).
+    private static void BeginFight(Simulation sim, GameWorld world, BattleTheatre theatre)
+    {
+        theatre.FightTick = sim.Tick;
+        Morale.OnFightBegins(sim, world, theatre.Setup.Kind == BattleKind.Defense ? SquadRecord.NoParty : theatre.Setup.Party);
     }
 
     private static bool TimedOut(Simulation sim, BattleTheatre theatre) =>
@@ -657,7 +665,7 @@ public static class BattleRules
         var theatre = new BattleTheatre(setup, phase, sim.Tick, hp.ToArray()) { Party = ViewOf(world, party) };
         if (phase is BattlePhase.Fight or BattlePhase.Assault)
         {
-            theatre.FightTick = sim.Tick;
+            BeginFight(sim, world, theatre);
         }
 
         state.Add(theatre);

@@ -441,11 +441,11 @@ public sealed class GameWorld
     /// <summary>The cached answer of <see cref="Economy.Seasons.IsCold"/> for <see cref="ColdTick"/>.</summary>
     internal bool ColdNow { get; set; }
 
-    /// <summary>Tick of the last answer of <see cref="Economy.ArmyMorale.IsGrumbling"/> (wave 3): a cache like <see cref="ColdTick"/>.</summary>
-    internal long GrumbleTick { get; set; } = -1;
+    /// <summary>Tick of the last answer of <see cref="Economy.ArmyMorale.InDebt"/> (wave 3, step 2 wave 2.4a): a cache like <see cref="ColdTick"/>.</summary>
+    internal long DebtTick { get; set; } = -1;
 
-    /// <summary>The cached answer of <see cref="Economy.ArmyMorale.IsGrumbling"/> for <see cref="GrumbleTick"/>.</summary>
-    internal bool GrumbleNow { get; set; }
+    /// <summary>The cached answer of <see cref="Economy.ArmyMorale.InDebt"/> for <see cref="DebtTick"/>.</summary>
+    internal bool DebtNow { get; set; }
 
     /// <summary>
     /// The hold of every stock limit (<see cref="Content.LaborBalanceDef.StockLimits"/> order; -1 no limit); set by

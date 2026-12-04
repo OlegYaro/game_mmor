@@ -428,6 +428,11 @@ public sealed record SquadsDef(
 /// <param name="WallStartBonus">Start morale added to a squad that forms on a wall or a tower (a garrison behind its wall).</param>
 /// <param name="WallBonus">Morale gained per slow step by a squad whose leader stands on a wall or a tower, up to <see cref="WallMoraleCap"/>.</param>
 /// <param name="WallMoraleCap">The highest morale the wall's bonus brings.</param>
+/// <param name="DebtStartPenalty">
+/// Start morale a squad of the player's paid soldiers loses while the army is in debt (step 2 wave 2.4a, CUT-15 «одна мораль»: unpaid
+/// wages or no food, <see cref="Economy.ArmyMorale"/>): a fight begins with at most its start less this, and the quiet brings it back only
+/// up to that until the debt is paid.
+/// </param>
 /// <param name="DefaultStart">Start morale of a unit not in <see cref="Starts"/>.</param>
 /// <param name="Starts">Start morale per unit.</param>
 public sealed record MoraleDef(
@@ -461,6 +466,7 @@ public sealed record MoraleDef(
     [property: Range(0, 1000)] [property: Description("Start morale added to a squad that forms on a wall or a tower.")] int WallStartBonus,
     [property: Range(0, 1000)] [property: Description("Morale gained per slow step on a wall or a tower, up to wallMoraleCap.")] int WallBonus,
     [property: Range(0, 1000)] [property: Description("The highest morale the wall's bonus brings.")] int WallMoraleCap,
+    [property: Range(0, 1000)] [property: Description("Start morale a squad of the player's paid soldiers loses while the army is in debt (unpaid wages or no food).")] int DebtStartPenalty,
     [property: Range(0, 1000)] [property: Description("Start morale of a unit not listed in starts.")] int DefaultStart,
     [property: Description("Start morale per unit.")] IReadOnlyList<MoraleStartDef> Starts) : IContentSection
 {

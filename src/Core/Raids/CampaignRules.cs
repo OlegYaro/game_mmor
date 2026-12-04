@@ -437,11 +437,6 @@ public static partial class CampaignRules
             return PlayerRaidRules.Busy;
         }
 
-        if (Economy.ArmyMorale.IsGrumbling(sim))
-        {
-            return PlayerRaidRules.Unpaid;
-        }
-
         if (units.Count > sim.Content.Combat.MaxCommandUnits)
         {
             return CommandOrders.TooManyUnits;

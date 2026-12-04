@@ -497,7 +497,6 @@ ui.player_raid.refused.busy,Отряд уже идёт на другое пос�
 ui.player_raid.refused.no_raid,Похода на это поселение нет,No raid goes for this settlement
 ui.player_raid.refused.already_plundered,Лагерь ещё не оправился после грабежа,The camp has not recovered from the plunder
 ui.player_raid.refused.no_fighters,"Нет бойцов: прикажите хотя бы одному «за мной» (G), один герой в поход не идёт","No fighters: order at least one to follow you (G); the hero does not march alone"
-ui.player_raid.refused.unpaid,"Солдаты ропщут: жалованье не заплачено или нет еды — в поход не пойдут, пока казна и склад не наполнятся","The soldiers grumble: unpaid or unfed, they will not march until the treasury and the larder are filled"
 ui.player_raid.confirm.friendly_plunder,"Вы нападаете на дружественное поселение ({0}, отношение {1}): грабёж даст {2} к отношению, город закроет рынок. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a plunder costs {2} relation and closes its market. Go on?"
 ui.player_raid.confirm.friendly_destroy,"Вы нападаете на дружественное поселение ({0}, отношение {1}): уничтожение даст {2} к отношению и вызовет ответный поход. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a destruction costs {2} relation and brings a retaliation. Go on?"
 ui.player_raid.confirm.destroy,"Уничтожить поселение ({0})? Это {1} к отношению и ответный поход через несколько дней. Продолжить?","Destroy the settlement ({0})? It costs {1} relation and brings a retaliation within days. Go on?"
@@ -1313,7 +1312,7 @@ ui.hud.winter.rules,"Зима: поля спят, ягод нет; дома жг
 ui.hud.winter.cold,"Дров нет: дома холодные, работа идёт медленнее.","No firewood: the houses are cold, the work is slower."
 ui.hud.winter.coming,Зима через {0} дн.: на неё нужно ≈{1} дров и ≈{2} еды (поля зимой спят).,Winter in {0} days: it needs about {1} firewood and {2} food (the fields sleep in winter).
 ui.res.wages,Жалованье: −{0} в день ({1} солдат; жалованье больше их налога),Wages: −{0} per day ({1} soldiers; the wage is more than their tax)
-ui.res.grumbling,"Солдаты ропщут: казна не платит жалованье — не встают на посты, в поход не идут, слабее в бою","The soldiers grumble: the treasury does not pay them — no posts, no raid, weaker in a fight"
+ui.res.army_debt,Долг войску: казна не платит жалованье — отряды начнут бой с упавшей моралью,Debt to the army: the treasury does not pay the wages — the squads will start a fight with lower morale
 ui.res.wages_for,Казны на жалованье: {0} дн.,The treasury pays the wages for {0} days
 ui.res.balance,Итого в день: {0} (без торговли и строек),Net per day: {0} (before trade and building)
 ui.res.harvest,Урожай полей и пекарен: ≈{0} в день,Harvest of the fields and bakeries: about {0} per day
@@ -1338,14 +1337,14 @@ letter.winter.title,Зима,Winter
 letter.winter.body,"{0}, пришла зима, и продлится она {1} дней. Поля уснули, ягод в лесу нет: до весны едим то, что в амбарах. Каждый дом жжёт дрова — без них люди мёрзнут и работают вполсилы. Орки тоже сидят у своих костров: до весны набегов не будет, но и дороги в снегу — походы дольше.","{0}, the winter has come and will last {1} days. The fields sleep, there are no berries in the woods: until the spring we eat what lies in the barns. Every house burns firewood — without it people freeze and work at half strength. The orcs sit by their fires too: no raids until the spring, but the roads are deep in snow — journeys take longer."
 herald.spring,Весна! Поля снова растут,Spring! The fields grow again
 chronicle.spring,Пришла весна.,The spring came.
-herald.grumbling,"Солдаты ропщут ({0}): жалованье не заплачено — не встают на посты, в поход не идут","The soldiers grumble ({0}): the wages are unpaid — no posts, no raid"
-chronicle.grumbling,"Жалованья не хватило, и {0} солдат роптали, пока казна не наполнилась.","The wages fell short, and {0} soldiers grumbled until the treasury filled."
+herald.army_debt,Долг войску ({0} солдат): жалованье не заплачено — отряды начнут бой с упавшей моралью,Debt to the army ({0} soldiers): the wages are unpaid — the squads will start a fight with lower morale
+chronicle.army_debt,"Жалованья не хватило: {0} солдат служили в долг, пока казна не наполнилась.",The wages fell short: {0} soldiers served on credit until the treasury filled.
 herald.cold,Дров нет — дома холодные,No firewood — the houses are cold
-ui.residents.toast.wages_short,Казны на жалованье хватит на {0} дн.: потом солдаты будут роптать — не встанут на посты и не пойдут в поход,"The treasury pays the soldiers for {0} more days: then they grumble — no posts, no raid"
+ui.residents.toast.wages_short,Казны на жалованье хватит на {0} дн.: потом долг войску — отряды начнут бой с упавшей моралью,The treasury pays the soldiers for {0} more days: then the army is owed — the squads will start a fight with lower morale
 ui.residents.toast.cold,Дров не хватило ({0}): дома холодные — работа медленнее,Firewood ran short ({0}): the houses are cold — slower work
 ui.residents.toast.winter,"Пришла зима на {0} дн.: поля спят, дома жгут дрова, орков не будет до весны","Winter has come for {0} days: the fields sleep, the houses burn firewood, no orcs until the spring"
 ui.residents.toast.autumn,Осень: через {0} дн. зима — запасите еду и дрова,Autumn: winter in {0} days — store food and firewood
-ui.residents.toast.unpaid,"Казна пуста: солдатам не доплатили {0} зол. — ропщут: не встают на посты, в поход не идут и слабее в бою, пока не будет золота","The treasury is empty: the soldiers are {0} gold short — they grumble: no posts, no raid, weaker in a fight until the gold comes"
+ui.residents.toast.unpaid,"Казна пуста: солдатам не доплатили {0} зол. — долг войску: отряды начнут бой с упавшей моралью, пока не будет золота","The treasury is empty: the soldiers are {0} gold short — a debt to the army: the squads start a fight with lower morale until the gold comes"
 hero.order.no_berries_season,Здесь нечего добывать — а зимой и ягод нет: кусты голые до весны,Nothing to gather here — and in winter no berries either: the bushes are bare until the spring
 building.town_hall.name.l3,Замок,Castle
 build.reason.no_barracks_place,Нет места в казарме,No place in a barracks
@@ -1740,7 +1739,6 @@ ui.campaign.refused.no_hero,"Нет героя, чтобы вести войск
 ui.campaign.refused.hero_busy,"Вождь занят: без сознания, в укрытии или в пути","The chief is busy: down, sheltering or away"
 ui.campaign.refused.busy,Войско уже в походе,The army is already out
 ui.campaign.refused.threat,Дома тревога — не время уходить,Alarm at home: no time to leave
-ui.campaign.refused.unpaid,Солдаты ропщут: жалованье не заплачено или нет еды,The soldiers grumble: unpaid or unfed
 ui.campaign.refused.no_fighters,Некого вести: нет солдат (лучники башен и гарнизоны постов остаются дома),Nobody to lead: no soldiers (tower archers and outpost garrisons stay home)
 ui.campaign.refused.unreachable,К лагерю не пройти,The camp cannot be reached
 ui.campaign.refused.too_many_units,Слишком много бойцов в одном приказе,Too many fighters in one order

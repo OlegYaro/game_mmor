@@ -30,7 +30,7 @@
       "trendWindowDays": 3,
       "lowFoodDays": 3,
       "lowStockDays": 3,
-      "army": { "extraFoodPerDay": 4, "wageBase": 1, "wagePerCenterLevel": 1, "paysTax": true, "grumbleAttackMalus": 2, "grumbleDefenseMalus": 2, "warnDays": 3 }
+      "army": { "extraFoodPerDay": 4, "wageBase": 0, "wagePerCenterLevel": 2, "paysTax": true, "warnDays": 3 }
     }
   ]
 }

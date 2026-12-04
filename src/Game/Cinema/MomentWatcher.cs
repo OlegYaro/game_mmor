@@ -541,9 +541,9 @@ public sealed class MomentWatcher
             {
                 moments.Add(new Moment(MomentKind.SpringCame, e.Tick));
             }
-            else if (e.Kind == EconomyEventKind.Grumbling)
+            else if (e.Kind == EconomyEventKind.ArmyDebt)
             {
-                moments.Add(new Moment(MomentKind.Grumbling, e.Tick) { Amount = e.Amount });
+                moments.Add(new Moment(MomentKind.ArmyDebt, e.Tick) { Amount = e.Amount });
             }
             else if (e.Kind == EconomyEventKind.Firewood && e.Lost > 0)
             {

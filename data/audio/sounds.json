@@ -1288,7 +1288,7 @@
       "sound": "cold_shiver"
     },
     {
-      "event": "army.grumbling",
+      "event": "army.debt",
       "sound": "food_warning"
     },
     {

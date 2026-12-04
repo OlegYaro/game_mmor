@@ -74,7 +74,7 @@
     { "kind": "militia_dismissed", "level": 1 },
     { "kind": "winter_came", "level": 2 },
     { "kind": "spring_came", "level": 1 },
-    { "kind": "grumbling", "level": 1 },
+    { "kind": "army_debt", "level": 1 },
     { "kind": "cold_houses", "level": 1 },
     { "kind": "lair_taken", "level": 2 },
     { "kind": "chief_rose", "level": 2 },

@@ -153,6 +153,8 @@ public sealed class BattleContractTests
 
         public EntityId HomeBarracksOf(EntityId entity) => EntityId.None;
 
+        public bool IsSoldierInDebt(EntityId entity) => false;
+
         public int TakeGold(EntityId raider, int wanted)
         {
             Ledger.Add($"gold {wanted}");

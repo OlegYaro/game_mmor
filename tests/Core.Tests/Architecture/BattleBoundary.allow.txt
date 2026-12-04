@@ -7,10 +7,9 @@ src/Core/Combat/Combatants.cs|6|чтение записи жителя: проф
 src/Core/Combat/CommandOrders.cs|10|приказы солдатам-жителям: состояние «в обороне» и снятие с работы; раздел CityCommandContext/BattleCommandContext в 3a-7/3b-3
 src/Core/Combat/Healing.cs|13|лечение жителей в казарме и дома читает и пишет их состояние; лазарет и раненые — вопрос 4 плана, 3b
 src/Core/Combat/Stances.cs|8|стойки читают состояние жителя и бригаду поста; перенос с отрядами-сущностями 3b-1
-src/Core/Combat/WeaponTiers.cs|10|оружие солдата со склада и его профессия; сток мечей — v1 (03 §16 п. 8)
+src/Core/Combat/WeaponTiers.cs|9|оружие солдата со склада и его профессия; сток мечей — v1 (03 §16 п. 8)
 src/Core/Raids/AlarmRules.Militia.cs|15|чтение для цены ополчения (QuoteMilitia, кандидаты по профессиям) и состояние членов; созыв и роспуск — через порт
-src/Core/Raids/AlarmRules.cs|20|посты солдат тревоги: доска работ, жалованье (ArmyMorale), пост башни и аванпоста; укрытие селян — через порт; посты уходят в DefenseCommander (3a-2/3b-2)
+src/Core/Raids/AlarmRules.cs|19|посты солдат тревоги: доска работ, пост башни и аванпоста; укрытие селян — через порт; посты уходят в DefenseCommander (3a-2/3b-2)
 src/Core/Raids/CampaignRules.Supplies.cs|13|припасы похода — поле записи PartyRecord типа Trade.CaravanGoods; дни еды читают склад (FoodSupply); обед в пути пишется в книгу экономики; взятие и возврат — через порт
-src/Core/Raids/PlayerRaidRules.cs|1|чтение ропота армии (ArmyMorale.IsGrumbling) перед походом; файл 3a-2
 src/Core/Raids/PlunderRules.cs|2|id золота (FoodSupply.TaxItem) — разделить казну лагеря и товары в отчёте похода; доставка — через порт
 src/Core/Raids/RaidTactics.cs|16|выбор цели грабежа (склады, их запасы и доля казны) и потеря унесённого с карты (книга экономики); взятие, возврат и трофеи — через порт (3a-2)

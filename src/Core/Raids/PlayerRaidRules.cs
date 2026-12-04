@@ -78,9 +78,6 @@ public static class PlayerRaidRules
     /// <summary>Refusal (wave 6): the settlement is subjugated — it pays tribute and is no target; release it first.</summary>
     public const string SubjugatedTarget = "subjugated";
 
-    /// <summary>Refusal (wave 3, К8): the soldiers grumble — unpaid or unfed, they march nowhere until the gold or the food is there.</summary>
-    public const string Unpaid = "unpaid";
-
     /// <summary>Refusal: no fighter follows the hero, a raid of the hero alone does not set out (P-126).</summary>
     public const string NoFighters = "no_fighters";
 
@@ -167,11 +164,6 @@ public static class PlayerRaidRules
         if (TryGetParty(world, out PartyRecord party))
         {
             return party.Target != settlement ? Busy : null;
-        }
-
-        if (Economy.ArmyMorale.IsGrumbling(sim))
-        {
-            return Unpaid;
         }
 
         return CountFollowers(sim, world) == 0 ? NoFighters : null;
@@ -346,6 +338,9 @@ public static class PlayerRaidRules
 
             sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The hero's raid ({id}) reaches settlement {settlement}: the assault begins",
                 LogField.Of("id", party.Id), LogField.Of("settlement", camp.Id));
+
+            // The hero's raid has no battle theatre: its fight begins here (step 2 wave 2.4a, the army's debt on the squads' morale).
+            Morale.OnFightBegins(sim, world, party.Id);
         }
 
         if (HangsOn(sim, world, index, party, camp, template, members) is { } why)

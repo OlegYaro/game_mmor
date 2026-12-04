@@ -493,8 +493,9 @@ internal static class BotSimulation
             sim.Enqueue(new AssignWorkerCommand(extra, 1));
         }
 
-        // Wave 3: the soldiers' wages for the run (К8: a soldier pays no tax and costs 1 + 1 per center level a day; unpaid, one
-        // leaves a day) — the savings a player's trade would bring — and the archers' arrows, boards in the storage (К10).
+        // Wave 3: the soldiers' wages for the run (К8: a soldier costs economy.json army.wagePerCenterLevel per center level a day;
+        // unpaid, the army is in debt and its squads start a fight with lower morale, step 2 wave 2.4a) — the savings a player's trade
+        // would bring — and the archers' arrows, boards in the storage (К10).
         sim.Enqueue(new GiveItemCommand("gold", RaidWagesGold));
         sim.Enqueue(new GiveItemCommand("lumber", RaidArrowBoards));
         if (raid.Swords > 0)

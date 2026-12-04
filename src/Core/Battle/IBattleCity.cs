@@ -100,4 +100,11 @@ public interface IBattleCity
     /// resident, no barracks): the squads form by barracks («казарма = отряд») and a broken squad of the player flees to its barracks.
     /// </summary>
     EntityId HomeBarracksOf(EntityId entity);
+
+    /// <summary>
+    /// A read, no ledger line (step 2 wave 2.4a, CUT-15 «одна мораль»): true when resident <paramref name="entity"/> is a paid soldier of
+    /// the city (not a villager of the militia) and the army is in debt (unpaid wages or no food): a squad it leads begins a fight with
+    /// <see cref="MoraleDef.DebtStartPenalty"/> less than its start morale.
+    /// </summary>
+    bool IsSoldierInDebt(EntityId entity);
 }

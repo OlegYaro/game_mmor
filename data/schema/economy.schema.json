@@ -203,20 +203,6 @@
                 "default": false,
                 "description": "True: a soldier pays a resident's tax; its wage stays higher (К8)."
               },
-              "grumbleAttackMalus": {
-                "type": "integer",
-                "default": 0,
-                "minimum": 0,
-                "maximum": 100,
-                "description": "Attack a grumbling soldier (unpaid or unfed) loses (provisional)."
-              },
-              "grumbleDefenseMalus": {
-                "type": "integer",
-                "default": 0,
-                "minimum": 0,
-                "maximum": 100,
-                "description": "Defense a grumbling soldier (unpaid or unfed) loses (provisional)."
-              },
               "warnDays": {
                 "type": "integer",
                 "default": 3,

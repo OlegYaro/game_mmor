@@ -104,8 +104,8 @@ public enum MomentKind
 
     // 26 was a luxury building's feast (cut in step 2, wave 2.2, CUT-07); the number stays free.
 
-    /// <summary>Wave 3 (К8): an unpaid soldier left the settlement.</summary>
-    Grumbling = 27,
+    /// <summary>Wave 3 (К8), step 2 wave 2.4a: the wages fell short — the army is in debt and its squads start a fight with lower morale.</summary>
+    ArmyDebt = 27,
 
     /// <summary>Wave 3 (К15): the houses had no firewood this morning: they are cold.</summary>
     ColdHouses = 28,

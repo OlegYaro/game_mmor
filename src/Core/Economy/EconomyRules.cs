@@ -186,8 +186,8 @@ internal static class EconomyRules
         Log(sim, added == gold ? LogLevel.Info : LogLevel.Warning, $"Tax: {added} {FoodSupply.TaxItem} to the treasury{(added == gold ? string.Empty : $", {gold - added} lost")}");
     }
 
-    // Wave 3 (К8): the soldiers' wages out of the treasury after the tax. What the treasury cannot pay makes the soldiers grumble
-    // (ArmyMorale); nobody leaves the service (P-78, P-79).
+    // Wave 3 (К8): the soldiers' wages out of the treasury after the tax. What the treasury cannot pay puts the army in debt
+    // (ArmyMorale: its squads start a fight with lower morale); nobody leaves the service (P-78, P-79).
     private static void PayWages(Simulation sim, GameWorld world)
     {
         int wages = FoodSupply.WagesPerDay(sim);
@@ -206,8 +206,8 @@ internal static class EconomyRules
             return;
         }
 
-        world.AddEconomyEvent(sim.Tick, EconomyEventKind.Grumbling, FoodSupply.TaxItem, soldiers, wages - paid, 0);
-        Log(sim, LogLevel.Warning, $"Wages: only {paid} of {wages} gold paid; the soldiers grumble");
+        world.AddEconomyEvent(sim.Tick, EconomyEventKind.ArmyDebt, FoodSupply.TaxItem, soldiers, wages - paid, 0);
+        Log(sim, LogLevel.Warning, $"Wages: only {paid} of {wages} gold paid; the army is in debt");
     }
 
     // The resident with the lowest id that is not leaving yet.

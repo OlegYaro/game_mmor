@@ -821,6 +821,12 @@
                 "maximum": 1000,
                 "description": "The highest morale the wall's bonus brings."
               },
+              "debtStartPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Start morale a squad of the player's paid soldiers loses while the army is in debt (unpaid wages or no food)."
+              },
               "defaultStart": {
                 "type": "integer",
                 "minimum": 0,
@@ -886,6 +892,7 @@
               "wallStartBonus",
               "wallBonus",
               "wallMoraleCap",
+              "debtStartPenalty",
               "defaultStart",
               "starts"
             ],
@@ -1270,6 +1277,12 @@
                 "maximum": 1000,
                 "description": "The highest morale the wall's bonus brings."
               },
+              "debtStartPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Start morale a squad of the player's paid soldiers loses while the army is in debt (unpaid wages or no food)."
+              },
               "defaultStart": {
                 "type": "integer",
                 "minimum": 0,
@@ -1312,6 +1325,7 @@
               "wallStartBonus",
               "wallBonus",
               "wallMoraleCap",
+              "debtStartPenalty",
               "defaultStart",
               "starts"
             ],

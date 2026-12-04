@@ -77,7 +77,7 @@ public sealed class CampaignTextTests
             CampaignRules.Disabled, CampaignRules.Unexplored, CampaignRules.HeroBusy, CampaignRules.Threat, CampaignRules.Unreachable, CampaignRules.NoCampaign,
             CampaignRules.NotNow, CampaignRules.UnknownOrder, CampaignRules.BadTile, CampaignRules.HeroDown, CampaignRules.NoAim, CampaignRules.Final,
             PlayerRaidRules.NoSettlement, PlayerRaidRules.NotAttackable, PlayerRaidRules.UnknownMode, PlayerRaidRules.NoHero, PlayerRaidRules.Busy,
-            PlayerRaidRules.AlreadyPlundered, PlayerRaidRules.Unpaid, PlayerRaidRules.NoFighters, Core.Combat.CommandOrders.TooManyUnits,
+            PlayerRaidRules.AlreadyPlundered, PlayerRaidRules.NoFighters, Core.Combat.CommandOrders.TooManyUnits,
             CampaignRules.NoArmy,
         })
         {

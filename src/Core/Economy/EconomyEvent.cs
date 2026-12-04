@@ -56,8 +56,11 @@ public enum EconomyEventKind : byte
     /// <summary>The soldiers' pay (wave 3, К8): <see cref="EconomyEvent.Amount"/> paid, <see cref="EconomyEvent.Lost"/> unpaid.</summary>
     Wages = 11,
 
-    /// <summary>The wages fell short and the soldiers grumble (wave 3): <see cref="EconomyEvent.Amount"/> soldiers, <see cref="EconomyEvent.Lost"/> gold unpaid.</summary>
-    Grumbling = 12,
+    /// <summary>
+    /// The wages fell short and the army is in debt (wave 3; step 2 wave 2.4a: its squads start a fight with lower morale,
+    /// <see cref="ArmyMorale"/>): <see cref="EconomyEvent.Amount"/> soldiers, <see cref="EconomyEvent.Lost"/> gold unpaid.
+    /// </summary>
+    ArmyDebt = 12,
 
     // 13 was a luxury building's feast and 14 the luxury buildings' upkeep, never raised since wave 3 (cut in step 2, wave 2.2,
     // CUT-07); the numbers stay free.
