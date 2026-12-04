@@ -609,18 +609,6 @@ public static class AudioEventKeys
     /// <summary>Wave 4: the player took a place of power (a short horn call over a drum).</summary>
     public const string LairTaken = "lair.taken";
 
-    /// <summary>Wave 4: a captive freed at a place of power joins the settlement.</summary>
-    public const string LairCaptive = "lair.captive";
-
-    /// <summary>Wave 4: the herald's word of the orcs coming for a held place, and their arrival.</summary>
-    public const string LairThreat = "lair.threat";
-
-    /// <summary>Wave 4: the band at a held place was beaten.</summary>
-    public const string LairDefended = "lair.defended";
-
-    /// <summary>Wave 4: the band went home with the place's gold.</summary>
-    public const string LairPlundered = "lair.plundered";
-
     /// <summary>Wave 5a: the chief rose to a new level (a fanfare of two horns over a deep bell).</summary>
     public const string ChiefRose = "chief.rose";
 
@@ -733,8 +721,8 @@ public static class AudioEventKeys
         ResidentArrived, ResidentLeft, ResidentKilled, HeroDowned, EnemyKilled, GateBroken, LadderPlaced, CommandRejected,
         Hit, ArrowShot, FoodLow, Tax, Found, CaravanArrived, Deal, TradeRefused, BuildingPlaced, BuildingRemoved, BuildingRefused,
         BuildingDone, EraReached, UiClick, GoalStep, GoalDone, OrderTarget, StorageWarning, RaidRumour, ResidentTrade, LootReturned, Trophies,
-        MilitiaCalled, MilitiaDismissed, WinterCame, ColdHouses, Grumbling, LairGuard, LairTaken, LairCaptive, LairThreat,
-        LairDefended, LairPlundered, ChiefRose, GearWorn, ChiefFound, TalentChosen, EdictIssued, Milestone, PartyWon, PartyLost, Setback,
+        MilitiaCalled, MilitiaDismissed, WinterCame, ColdHouses, Grumbling, LairGuard, LairTaken,
+        ChiefRose, GearWorn, ChiefFound, TalentChosen, EdictIssued, Milestone, PartyWon, PartyLost, Setback,
         Deserted, RamHit, StoneDropped, OilPoured, LadderPushed, EngineBuilt, EngineDestroyed, Sortie, CauldronReady, CampaignMustered,
         CampaignSetOut, CampaignCamped, CampaignAssault, CampaignWithdraw, CampaignHome, CampSubjugated, TributePaid, CaptiveFreed,
         Parry, Din, Volley, BattleCry, Rout, BoltShot, CatapultHit, WallBreached,

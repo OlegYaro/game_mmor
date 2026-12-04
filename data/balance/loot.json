@@ -66,8 +66,6 @@
             "radius": 24,
             "minCount": 1,
             "guard": "squad",
-            "incomeGold": 12,
-            "captivePermille": 400,
             "cache": { "goldMin": 40, "goldMax": 80, "items": [ { "item": "ingot", "weight": 1, "min": 4, "max": 6 } ], "gear": "gear_chief_sword" }
           },
           {
@@ -76,8 +74,6 @@
             "radius": 6,
             "minCount": 5,
             "guard": "pack",
-            "incomeGold": 8,
-            "captivePermille": 0,
             "cache": { "goldMin": 20, "goldMax": 40, "items": [ { "item": "stone_block", "weight": 1, "min": 10, "max": 16 } ], "gear": "gear_wolf_cloak" }
           },
           {
@@ -86,8 +82,6 @@
             "radius": 6,
             "minCount": 14,
             "guard": "pack",
-            "incomeGold": 3,
-            "captivePermille": 0,
             "cache": { "goldMin": 20, "goldMax": 40, "items": [ { "item": "lumber", "weight": 1, "min": 10, "max": 20 } ], "gear": "gear_grove_charm" }
           },
           {
@@ -96,25 +90,10 @@
             "radius": 0,
             "minCount": 0,
             "guard": "squad",
-            "incomeGold": 6,
-            "captivePermille": 700,
             "cache": { "goldMin": 40, "goldMax": 80, "items": [ { "item": "sword", "weight": 1, "min": 1, "max": 1 } ], "gear": "gear_oak_shield" }
           }
         ],
-        "captives": [ "blacksmith", "healer" ],
-        "captiveReason": "freed_captive",
-        "assess": { "heroPoints": 36, "guardPoints": 30, "archerPoints": 25, "forceTiles": 12, "easyPermille": 600, "evenPermille": 1000, "hardPermille": 1600 },
-        "attacks": {
-          "fromDay": 14,
-          "chancePermillePerWeek": 300,
-          "hour": 14,
-          "warnHours": 6,
-          "holdHours": 12,
-          "campPointsPermille": 500,
-          "minPoints": 60,
-          "spawnTiles": 12,
-          "plunderDaysOfIncome": 5
-        }
+        "assess": { "heroPoints": 36, "guardPoints": 30, "archerPoints": 25, "forceTiles": 12, "easyPermille": 600, "evenPermille": 1000, "hardPermille": 1600 }
       }
     }
   ]

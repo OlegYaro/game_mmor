@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Core.Combat;
 using Core.Content;
-using Core.Determinism;
 using Core.Entities;
 using Core.Factions;
 using Core.Jobs;
@@ -38,12 +37,9 @@ public enum LairEstimate : byte
 /// <param name="Guard">The kind of its guard.</param>
 /// <param name="GuardPoints">Points of the guard on today's date (it grows every week).</param>
 /// <param name="GuardUnits">The fighters of the guard by unit id and count, in the order they are picked.</param>
-/// <param name="OnMap">Living fighters of the guard (or of an attacking band) on the map now.</param>
-/// <param name="Taken">True when the player holds the place.</param>
-/// <param name="Occupied">True when a band of the orcs stands at a place the player holds (it pays nothing then).</param>
-/// <param name="Captive">The profession id of the captive held there, or null; a taken place holds none.</param>
+/// <param name="OnMap">Living fighters of the guard on the map now.</param>
+/// <param name="Taken">True when the player has taken the place (its cache is found).</param>
 /// <param name="Estimate">The guard against the player's force near the hero.</param>
-/// <param name="NextAttackTick">Tick of the attack of this week on a held place, or −1.</param>
 public sealed record LairInfo(
     int Point,
     int X,
@@ -54,10 +50,7 @@ public sealed record LairInfo(
     IReadOnlyList<(string Unit, int Count)> GuardUnits,
     int OnMap,
     bool Taken,
-    bool Occupied,
-    string? Captive,
-    LairEstimate Estimate,
-    long NextAttackTick);
+    LairEstimate Estimate);
 
 /// <summary>
 /// The places of power (wave 4, Q9, MOT-016, CON-005; <see cref="LairBalanceDef"/>): every lair of the map. Read-only rules,
@@ -72,15 +65,11 @@ public sealed record LairInfo(
 /// every week of the calendar, at most <see cref="LairGuardDef.MaxPoints"/>; its fighters are picked by weight round by round
 /// (no roll) while their power fits. A fighter of the place's faction belongs to the place when it holds a post
 /// (<see cref="CombatOrderKind.Hold"/>, not the player's) within <see cref="LairBalanceDef.GuardRings"/> of the lair, is no
-/// member of a party and no resident: on a place not taken it is the guard, on a place the player holds an attacking band.</para>
-/// <para><b>Captive and attacks.</b> Whether a place holds a captive, which profession, whether the orcs come for a held place in
-/// a week and on which day are hashes of the seed, the point and the week (<see cref="SplitMix64.Mix"/>): nothing to save.</para>
+/// member of a party and no resident: the guard of a place not taken.</para>
 /// </remarks>
 public static class LairSites
 {
     private const int Permille = 1000;
-    private const ulong CaptiveSalt = 0x4C41495243415054UL; // "LAIRCAPT"
-    private const ulong AttackSalt = 0x4C41495241544B53UL; // "LAIRATKS"
 
     // The most fighters a guard or a band fields.
     private const int MaxFighters = 16;
@@ -204,52 +193,6 @@ public static class LairSites
         return 0;
     }
 
-    /// <summary>The profession id of the captive lair <paramref name="point"/> holds, or null (see the class remarks).</summary>
-    public static string? CaptiveOf(Simulation sim, int point)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        LairBalanceDef lairs = Balance(sim);
-        LairKindDef kind = KindOf(sim, point);
-        if (kind.CaptivePermille <= 0 || lairs.Captives.Count == 0)
-        {
-            return null;
-        }
-
-        ulong hash = Hash(sim.Seed, CaptiveSalt, (ulong)point, 0);
-        return (int)(hash % Permille) < kind.CaptivePermille ? lairs.Captives[(int)((hash >> 20) % (ulong)lairs.Captives.Count)] : null;
-    }
-
-    /// <summary>
-    /// The tick of the orcs' attack on held lair <paramref name="point"/> in week <paramref name="week"/> of the calendar, or −1
-    /// when they do not come that week (before <see cref="LairAttackDef.FromDay"/>, no luck of the hash, or in the winter).
-    /// Whether the place is held and a camp can send a band is the caller's to check.
-    /// </summary>
-    public static long AttackTickOfWeek(Simulation sim, int point, long week)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        LairAttackDef attacks = Balance(sim).Attacks;
-        if (week < 0 || attacks.ChancePermillePerWeek <= 0)
-        {
-            return -1;
-        }
-
-        int daysPerWeek = Math.Max(1, sim.Calendar.Balance.DaysPerWeek);
-        ulong hash = Hash(sim.Seed, AttackSalt, (ulong)point, (ulong)week);
-        if ((int)(hash % Permille) >= attacks.ChancePermillePerWeek)
-        {
-            return -1;
-        }
-
-        long day = (week * daysPerWeek) + (long)((hash >> 20) % (ulong)daysPerWeek);
-        if (day < attacks.FromDay)
-        {
-            return -1;
-        }
-
-        long tick = sim.Calendar.FirstTickOf(day, attacks.Hour);
-        return Economy.Seasons.RaidsAllowed(sim, tick) ? tick : -1;
-    }
-
     /// <summary>
     /// True when <paramref name="entity"/> is a fighter of a place (see the class remarks) and which: its point index.
     /// </summary>
@@ -266,7 +209,7 @@ public static class LairSites
         return IsOccupant(sim, world, CacheOf(sim, world), entity, c, order, out point);
     }
 
-    /// <summary>The living fighters standing for lair <paramref name="point"/> now (its guard or an attacking band), in entity order.</summary>
+    /// <summary>The living fighters standing for lair <paramref name="point"/> now (its guard), in entity order.</summary>
     public static List<EntityId> OccupantsOf(Simulation sim, int point)
     {
         ArgumentNullException.ThrowIfNull(sim);
@@ -370,33 +313,7 @@ public static class LairSites
         }
 
         int points = PointsOf(sim.Content, units);
-        long attack = taken ? AttackTickOfWeek(sim, point, sim.Now.Week) : -1;
-        return new LairInfo(point, poi.X, poi.Y, kind, guard, points, counts, onMap.Count, taken, taken && onMap.Count > 0, taken ? null : CaptiveOf(sim, point),
-            Estimate(lairs.Assess, points, ForcePoints(sim)), attack);
-    }
-
-    /// <summary>
-    /// The gold the places the player holds pay this morning (those without a band on them). Step 2, wave 2.3a: a place no longer
-    /// draws wanderers (the newcomers have three reasons only, <see cref="Residents.Arrivals"/>).
-    /// </summary>
-    public static int Yield(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || !IsEnabled(sim))
-        {
-            return 0;
-        }
-
-        int gold = 0;
-        foreach (int point in CacheOf(sim, world).Lairs)
-        {
-            if (world.Pois.IsOpened(point) && OccupantsOf(sim, point).Count == 0)
-            {
-                gold += KindOf(sim, point).IncomeGold;
-            }
-        }
-
-        return gold;
+        return new LairInfo(point, poi.X, poi.Y, kind, guard, points, counts, onMap.Count, taken, Estimate(lairs.Assess, points, ForcePoints(sim)));
     }
 
     /// <summary>The ring tiles around lair <paramref name="point"/> a guard stands on, ring by ring, row by row, passable for the AI.</summary>
@@ -436,9 +353,6 @@ public static class LairSites
             && cache.PostOwner.TryGetValue(order.Tile, out point) && !world.PartyMembers.Has(entity) && !world.Residents.Has(entity)
             && !world.Heroes.Has(entity);
     }
-
-    private static ulong Hash(ulong seed, ulong salt, ulong a, ulong b) =>
-        SplitMix64.Mix(seed ^ SplitMix64.Mix(salt ^ SplitMix64.Mix((a * 0x9E3779B97F4A7C15UL) ^ (b + 0x632BE59BD9B4E019UL))));
 
     private static LairCache CacheOf(Simulation sim, GameWorld world) => _caches.GetValue(world, w => new LairCache(sim, w));
 

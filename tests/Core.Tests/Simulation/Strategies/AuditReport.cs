@@ -20,7 +20,7 @@ internal static class AuditReport
         "stonecutter", "barracks", "outpost", "mine", "made_ore", "smelter", "forge", "made_ingot", "made_sword", "have_sword", "guard1",
         "archer1", "tower", "wall", "gate", "caravan", "first_sale", "first_purchase", "starvation", "departure_hungry", "raid_warning",
         "raid_arrived", "raid_beaten", "raid_repelled", "raid_lost", "resident_killed", "hero_downed", "player_raid", "plunder_started",
-        "camp_plundered", "camp_destroyed", "settlement_empty", "lair_taken", "captive_freed", "smith_at_forge", "healer_busy",
+        "camp_plundered", "camp_destroyed", "settlement_empty", "lair_taken", "smith_at_forge", "healer_busy",
         "fortress", "level2", "level3", "level4", "level5", "level6", // wave 5a: the third era and the chief's levels
         "milestone1", "milestone2", "milestone3", "milestone4", "victory", "defeat", "setback", "edict", // wave 5b: the party
         "campaign_set_out", "campaign_camped", "campaign_storm", "campaign_took_camp", // wave 5b-2: the campaign
@@ -152,10 +152,6 @@ internal static class AuditReport
             ("pois_opened", last.Get("pois_opened")),
             ("pois_empty", last.Get("pois_empty")),
             ("lairs_taken", last.Get("lairs_taken")),
-            ("lair_income", last.Get("lair_income")),
-            ("lair_attacks", last.Get("lair_attacks")),
-            ("lair_plundered", last.Get("lair_plundered")),
-            ("lair_defended", last.Get("lair_defended")),
             ("specialists", last.Get("specialists")),
             ("healer_busy", last.Get("healer_busy")),
             ("healer_treated", last.Get("healer_treated")),
@@ -258,7 +254,7 @@ internal static class AuditReport
             "population", "max_population", "net_worth", "gold", "buildings", "soldiers", "idle_permille", "idle_real_permille", "idle_laborer_permille", "idle_limit_permille", "no_option_permille",
             "options_avg_x10", "hero_idle_permille", "starving_days", "left_hungry", "killed", "killed_soldiers", "raids_arrived", "raids_ended", "raids_beaten", "raids_repelled",
             "raids_hunger", "raid_civilians_killed", "militia_calls", "militia_called", "stacks_lost", "taxed_gold", "found_gold", "sold_gold", "bought_gold", "made_ingot", "made_sword", "relation_orc", "relation_human", "actions", "decisions", "refusals", "bugs", "seconds",
-            "found_20", "found_value", "worth_20", "pois_opened", "pois_empty", "lairs_taken", "lair_income", "lair_attacks", "lair_plundered", "lair_defended",
+            "found_20", "found_value", "worth_20", "pois_opened", "pois_empty", "lairs_taken",
             "specialists", "healer_busy", "healer_treated",
             "captives_taken", "captives_released", "captives_ransomed", "camps_subjugated", "tribute_gold", "ransom_gold",
         ];
@@ -380,13 +376,13 @@ internal static class AuditReport
         }
 
         // Wave 4: the map, the places of power and the specialists.
-        md.Append("\n## Карта, места силы, специалисты (волна 4)\n\n| стратегия | слож. | с карты к 20-му дню ₲ | ценность к 20-му дню ₲ | с карты всего ₲ | точек открыто / пустых | мест силы взято | доход мест ₲ | нападений / разорено / отбито | специалистов | лекарь за работой (замеров) | лечений |\n");
-        md.Append("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        md.Append("\n## Карта, места силы, специалисты (волна 4)\n\n| стратегия | слож. | с карты к 20-му дню ₲ | ценность к 20-му дню ₲ | с карты всего ₲ | точек открыто / пустых | мест силы взято | специалистов | лекарь за работой (замеров) | лечений |\n");
+        md.Append("|---|---|---|---|---|---|---|---|---|---|\n");
         foreach (var g in groups)
         {
             double B(string c) => g.Average(m => double.Parse(m.Summary.GetValueOrDefault(c, "0") is { Length: > 0 } v ? v : "0", CultureInfo.InvariantCulture));
             md.Append(string.Create(CultureInfo.InvariantCulture,
-                $"| {g.Key.Item1} | {g.Key.Item2} | {B("found_20"):0} | {B("worth_20"):0} | {B("found_value"):0} | {B("pois_opened"):0.#} / {B("pois_empty"):0.#} | {B("lairs_taken"):0.#} | {B("lair_income"):0} | {B("lair_attacks"):0.#} / {B("lair_plundered"):0.#} / {B("lair_defended"):0.#} | {B("specialists"):0.#} | {B("healer_busy"):0} | {B("healer_treated"):0.#} |\n"));
+                $"| {g.Key.Item1} | {g.Key.Item2} | {B("found_20"):0} | {B("worth_20"):0} | {B("found_value"):0} | {B("pois_opened"):0.#} / {B("pois_empty"):0.#} | {B("lairs_taken"):0.#} | {B("specialists"):0.#} | {B("healer_busy"):0} | {B("healer_treated"):0.#} |\n"));
         }
 
         string[] shown =

@@ -15,7 +15,7 @@ internal static partial class BuiltInCommands
 
     private static void RegisterLairs(DevConsole console) =>
         console.Register("lair", "lair",
-            "List the explored places of power nearest to the hero: kind, guard today (points and fighters), whether the player holds it, the captive, the estimate against the force near the hero and this week's attack on a held place. Read-only; send the hero with 'open x y'.",
+            "List the explored places of power nearest to the hero: kind, guard today (points and fighters), whether the player took it and the estimate against the force near the hero. Read-only; send the hero with 'open x y'.",
             ListLairs);
 
     private static ConsoleResult ListLairs(DevConsoleContext context, IReadOnlyList<string> args)
@@ -39,10 +39,10 @@ internal static partial class BuiltInCommands
         CultureInfo inv = CultureInfo.InvariantCulture;
         Position at = sim.Positions.TryGet(hero, out Position p) ? p : default;
         var explored = new List<(int Distance, int Point)>();
-        int held = 0;
+        int taken = 0;
         foreach (int point in LairSites.All(sim))
         {
-            held += world.Pois.IsOpened(point) ? 1 : 0;
+            taken += world.Pois.IsOpened(point) ? 1 : 0;
             PointOfInterest poi = world.Pois.Get(point);
             if (world.Fog.GetState(poi.X, poi.Y) != FogState.Unknown)
             {
@@ -51,19 +51,17 @@ internal static partial class BuiltInCommands
         }
 
         explored.Sort();
-        int gold = LairSites.Yield(sim);
         List<string> lines =
         [
-            string.Create(inv, $"places of power: {LairSites.All(sim).Count}, {explored.Count} explored, {held} held; income {gold} gold a day; force near the hero {LairSites.ForcePoints(sim)} points"),
+            string.Create(inv, $"places of power: {LairSites.All(sim).Count}, {explored.Count} explored, {taken} taken; force near the hero {LairSites.ForcePoints(sim)} points"),
         ];
         foreach ((int distance, int point) in explored.Take(MaxListedLairs))
         {
             LairInfo info = LairSites.Describe(sim, point);
             string units = string.Join(", ", info.GuardUnits.Select(u => string.Create(inv, $"{u.Count} {u.Unit}")));
-            string state = info.Taken ? (info.Occupied ? "held, a band stands on it" : "held") : "guarded";
-            string attack = info.NextAttackTick >= 0 ? string.Create(inv, $", attack at tick {info.NextAttackTick}") : string.Empty;
+            string state = info.Taken ? "taken" : "guarded";
             lines.Add(string.Create(inv,
-                $"  {info.Kind.Id} at {info.X},{info.Y}, {distance} tiles: {state}; {info.Guard.Id} {info.GuardPoints} points ({units}), on the map {info.OnMap}; estimate {info.Estimate}; captive {info.Captive ?? "none"}; income {info.Kind.IncomeGold}{attack}"));
+                $"  {info.Kind.Id} at {info.X},{info.Y}, {distance} tiles: {state}; {info.Guard.Id} {info.GuardPoints} points ({units}), on the map {info.OnMap}; estimate {info.Estimate}"));
         }
 
         return ConsoleResult.Ok(lines);

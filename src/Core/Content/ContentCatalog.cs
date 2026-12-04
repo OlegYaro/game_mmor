@@ -706,10 +706,8 @@ public sealed class ContentCatalog
             return;
         }
 
-        // Wave 4: the places of power name a race, units with health of their own, specialists that are not hidden, a relation
-        // reason and items.
+        // Wave 4: the places of power name a race, units with health of their own and items.
         CheckTarget<RaceDef>(file, $"$.items[{index}].lairs.faction", loot.Id, lairs.Faction, "race", byId, errors);
-        CheckTarget<RelationModifierDef>(file, $"$.items[{index}].lairs.captiveReason", loot.Id, lairs.CaptiveReason, "relation reason", byId, errors);
         for (int g = 0; g < lairs.Guards.Count; g++)
         {
             for (int u = 0; u < lairs.Guards[g].Units.Count; u++)
@@ -720,17 +718,6 @@ public sealed class ContentCatalog
                 {
                     errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{loot.Id}': a guard's unit needs power (the units of the player have none)."));
                 }
-            }
-        }
-
-        for (int i = 0; i < lairs.Captives.Count; i++)
-        {
-            string path = $"$.items[{index}].lairs.captives[{i}]";
-            CheckTarget<ProfessionDef>(file, path, loot.Id, lairs.Captives[i], "profession", byId, errors);
-            if (byId.TryGetValue(lairs.Captives[i], out IContentDef? found) && found is ProfessionDef profession
-                && !string.Equals(profession.Kind, "specialist", StringComparison.Ordinal))
-            {
-                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{loot.Id}': a captive is a specialist of the game."));
             }
         }
 

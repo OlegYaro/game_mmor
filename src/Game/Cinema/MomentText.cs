@@ -396,27 +396,15 @@ public static class MomentText
                 TextArg count = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 return Card(m, herald: TextLine.Of("herald.found", item, count), chronicle: TextLine.Of("chronicle.found", item, count), mark: "mark_sack");
             case MomentKind.LairTaken:
+                // Step 2, wave 2.4a (CUT-25): a one-time find — the letter tells the cache, not an income.
                 TextArg taken = TextArg.Key(LairKey(content, m.Name));
-                TextArg income = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                return Card(m, herald: TextLine.Of("herald.lair_taken", taken, income), chronicle: TextLine.Of("chronicle.lair_taken", taken), mark: "mark_crown") with
+                return Card(m, herald: TextLine.Of("herald.lair_taken", taken), chronicle: TextLine.Of("chronicle.lair_taken", taken), mark: "mark_crown") with
                 {
                     LetterTitle = TextLine.Of("letter.lair_taken.title", taken),
-                    LetterBody = TextLine.Of(m.Name == "grove" ? "letter.lair_taken.body_grove" : "letter.lair_taken.body", ruler, taken, income),
+                    LetterBody = TextLine.Of("letter.lair_taken.body", ruler, taken),
                     Signature = TextLine.Of("letter.lair_taken.sign"),
                     Seal = SealKind.Good,
                 };
-            case MomentKind.LairCaptive:
-                TextArg who = TextArg.Key("profession." + (m.Profession.Length == 0 ? "builder" : m.Profession) + ".name");
-                TextArg where = TextArg.Key(LairKey(content, m.Name));
-                return m.Reason == "freed"
-                    ? Card(m, herald: TextLine.Of("herald.lair_captive_freed", who, where), chronicle: TextLine.Of("chronicle.lair_captive_freed", who, where), mark: "mark_crown")
-                    : Card(m, herald: TextLine.Of("herald.lair_captive_left", who), chronicle: TextLine.Of("chronicle.lair_captive_left", who, where));
-            case MomentKind.LairThreat:
-                TextArg threatened = TextArg.Key(LairKey(content, m.Name));
-                TextArg band = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                return m.Reason == "warned"
-                    ? Card(m, herald: TextLine.Of("herald.lair_warned", threatened, Hours(m.AtTick - m.Tick, ticksPerHour), band), mark: "mark_sword")
-                    : Card(m, herald: TextLine.Of("herald.lair_attacked", threatened, band), chronicle: TextLine.Of("chronicle.lair_attacked", threatened), mark: "mark_sword");
             case MomentKind.ChiefRose:
                 TextArg rank = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 return Card(m, herald: TextLine.Of("herald.chief_rose", ruler, rank), chronicle: TextLine.Of("chronicle.chief_rose", rank), mark: "mark_crown") with
@@ -437,13 +425,6 @@ public static class MomentText
                 // Wave 4a (Б14): the blueprint of a siege engine (the gear's blueprints went with the forge in step 2, CUT-09).
                 TextArg plan = TextArg.Key("unit." + m.Name + ".name");
                 return Card(m, herald: TextLine.Of("herald.blueprint_found", plan), chronicle: TextLine.Of("chronicle.blueprint_found", plan), mark: "mark_sack");
-            case MomentKind.LairDefended:
-                TextArg kept = TextArg.Key(LairKey(content, m.Name));
-                return Card(m, herald: TextLine.Of("herald.lair_defended", kept), chronicle: TextLine.Of("chronicle.lair_defended", kept), mark: "mark_crown");
-            case MomentKind.LairPlundered:
-                TextArg robbed = TextArg.Key(LairKey(content, m.Name));
-                TextArg gold = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                return Card(m, herald: TextLine.Of("herald.lair_plundered", robbed, gold), chronicle: TextLine.Of("chronicle.lair_plundered", robbed, gold), mark: "mark_cross");
             case MomentKind.EdictIssued:
                 TextArg edict = TextArg.Key("edict." + m.Name + ".name");
                 return Card(m, herald: TextLine.Of("herald.edict_issued", ruler, edict), chronicle: TextLine.Of("chronicle.edict_issued", edict), mark: "mark_crown");

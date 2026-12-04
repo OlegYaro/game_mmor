@@ -486,15 +486,15 @@ public sealed class CivilizationContentTests
 
         // A9 (ADR 0014 д): penalties fade (20, 60 and 120 days of 9000 ticks), friendship stays; friend_of_evil and debug
         // have their shift computed.
-        // Wave 4: a freed captive that finds no house goes to the people, who are grateful for 20 days.
-        // Wave 6: subjugating a camp, releasing or ransoming a captive (the orders' reasons went with the orders, step 2 wave 2.4a).
+        // Wave 6: subjugating a camp, releasing or ransoming a captive (the orders' reasons went with the orders and the freed
+        // captive of a place of power with the captive, step 2 wave 2.4a).
         Assert.Equal(
-            ["captive_ransomed", "captive_released", "debug", "freed_captive", "friend_of_evil", "poach_resident", "raid_loot", "settlement_destroyed", "subjugate_camp", "trade"],
+            ["captive_ransomed", "captive_released", "debug", "friend_of_evil", "poach_resident", "raid_loot", "settlement_destroyed", "subjugate_camp", "trade"],
             reasons.OrderBy(r => r.Id, StringComparer.Ordinal).Select(r => r.Id));
         reasons = [.. reasons.OrderBy(r => r.Id, StringComparer.Ordinal)];
-        Assert.Equal([3, 8, 0, 5, 0, -5, -50, -80, -20, 1], reasons.Select(r => r.Delta));
-        Assert.Equal(["fading", "fading", "none", "fading", "none", "fading", "fading", "fading", "fading", "none"], reasons.Select(r => r.DecayKind));
-        Assert.Equal([180_000, 360_000, 0, 180_000, 0, 180_000, 540_000, 1_080_000, 540_000, 0], reasons.Select(r => r.DecayTicks));
+        Assert.Equal([3, 8, 0, 0, -5, -50, -80, -20, 1], reasons.Select(r => r.Delta));
+        Assert.Equal(["fading", "fading", "none", "none", "fading", "fading", "fading", "fading", "none"], reasons.Select(r => r.DecayKind));
+        Assert.Equal([180_000, 360_000, 0, 0, 180_000, 540_000, 1_080_000, 540_000, 0], reasons.Select(r => r.DecayTicks));
     }
 
     [Fact]

@@ -238,16 +238,6 @@
                       "type": "string",
                       "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
                     },
-                    "incomeGold": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 10000
-                    },
-                    "captivePermille": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1000
-                    },
                     "cache": {
                       "type": "object",
                       "properties": {
@@ -290,25 +280,10 @@
                     "radius",
                     "minCount",
                     "guard",
-                    "incomeGold",
-                    "captivePermille",
                     "cache"
                   ],
                   "additionalProperties": false
                 }
-              },
-              "captives": {
-                "type": "array",
-                "items": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "captiveReason": {
-                "type": "string",
-                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
               },
               "assess": {
                 "type": "object",
@@ -359,68 +334,6 @@
                   "hardPermille"
                 ],
                 "additionalProperties": false
-              },
-              "attacks": {
-                "type": "object",
-                "properties": {
-                  "fromDay": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 100000
-                  },
-                  "chancePermillePerWeek": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 1000
-                  },
-                  "hour": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 23
-                  },
-                  "warnHours": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 23
-                  },
-                  "holdHours": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 240
-                  },
-                  "campPointsPermille": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 10000
-                  },
-                  "minPoints": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 10000
-                  },
-                  "spawnTiles": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 64
-                  },
-                  "plunderDaysOfIncome": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 100
-                  }
-                },
-                "required": [
-                  "fromDay",
-                  "chancePermillePerWeek",
-                  "hour",
-                  "warnHours",
-                  "holdHours",
-                  "campPointsPermille",
-                  "minPoints",
-                  "spawnTiles",
-                  "plunderDaysOfIncome"
-                ],
-                "additionalProperties": false
               }
             },
             "required": [
@@ -432,10 +345,7 @@
               "approachRange",
               "guards",
               "kinds",
-              "captives",
-              "captiveReason",
-              "assess",
-              "attacks"
+              "assess"
             ],
             "additionalProperties": false,
             "default": null,

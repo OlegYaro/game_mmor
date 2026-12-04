@@ -110,20 +110,10 @@ public enum MomentKind
     /// <summary>Wave 3 (К15): the houses had no firewood this morning: they are cold.</summary>
     ColdHouses = 28,
 
-    /// <summary>Wave 4 (Q9): the player took a place of power (the letter «Найдено…»: what it holds and pays).</summary>
+    /// <summary>Wave 4 (Q9): the player took a place of power (the letter «Найдено…»: what it held, found once).</summary>
     LairTaken = 29,
 
-    /// <summary>Wave 4: a captive of a place of power is free (joins the settlement, or goes to the people without a house).</summary>
-    LairCaptive = 30,
-
-    /// <summary>Wave 4: the herald's word of the orcs coming for a held place, or their arrival there.</summary>
-    LairThreat = 31,
-
-    /// <summary>Wave 4: the band at a held place was beaten.</summary>
-    LairDefended = 32,
-
-    /// <summary>Wave 4: the band held the place and went home with its gold.</summary>
-    LairPlundered = 33,
+    // 30 to 33 were a place's captive and the orcs' attacks on a held place (cut in step 2, wave 2.4a, CUT-25); the numbers stay free.
 
     /// <summary>Wave 5a: the chief rose to a new level (the letter «Вождь возвысился»: a talent waits to be chosen).</summary>
     ChiefRose = 34,

@@ -16,7 +16,6 @@ namespace Core.Content;
 /// <param name="PerLevel">What each level past the first adds to the hero.</param>
 /// <param name="Branches">The talent branches in the order the offers rotate through them (each level offers the next talent of two branches).</param>
 /// <param name="GearScore">Weights that rank two pieces of gear for one slot (the better one is worn when found).</param>
-/// <param name="CaptiveWaitDays">Days a freed captive waits at its place for a free house before it goes to the people (AP6).</param>
 /// <param name="PlaceRecoverDays">Days a place of power's guard needs to make up the fighters the player killed (AP5).</param>
 /// <param name="Trophies">Gear a repelled raid leaves for the chief, one piece per repelled raid in this order (the trophies of the raid).</param>
 /// <param name="DuplicateGearGold">Gold into the treasury for a piece of gear the chief owns already (no clutter in the armory).</param>
@@ -37,7 +36,6 @@ public sealed record ChiefBalanceDef(
     [property: Description("Talent branches in offer order: a level offers the next talent of two branches in turn.")]
     IReadOnlyList<string> Branches,
     GearScoreDef GearScore,
-    [property: Range(0, 365)] [property: Description("Days a freed captive waits at its place for a free house (AP6).")] int CaptiveWaitDays,
     [property: Range(0, 365)] [property: Description("Days a place of power's guard needs to make up the fighters it lost (AP5).")] int PlaceRecoverDays,
     [property: Description("Gear a repelled raid leaves for the chief, one piece per repelled raid in this order.")] IReadOnlyList<string> Trophies,
     [property: Range(0, 100000)] [property: Description("Gold for a piece of gear the chief owns already.")] int DuplicateGearGold,
@@ -343,10 +341,9 @@ public sealed record HordeDef(
     [property: Range(0, 365)] int WeakenDays) : IContentSection;
 
 /// <summary>Fame for each deed of the chief (wave 5a). Deeds of the settlement count for its chief.</summary>
-/// <param name="ResidentArrived">A newcomer (a wanderer, a freed captive, a hire) joins the settlement: its growth.</param>
+/// <param name="ResidentArrived">A newcomer (a wanderer, a hire) joins the settlement: its growth.</param>
 /// <param name="RaidRepelled">A raid is repelled (the event of wave 2a).</param>
 /// <param name="PlaceTaken">A place of power is cleared and taken.</param>
-/// <param name="PlaceDefended">A band on a held place is beaten.</param>
 /// <param name="PointOpened">A chest or ruins is opened: exploration.</param>
 /// <param name="CampPlundered">The player's raid plunders an enemy settlement.</param>
 /// <param name="CampDestroyed">The player's raid destroys an enemy settlement.</param>
@@ -357,7 +354,6 @@ public sealed record FameDef(
     [property: Range(0, 10000)] int ResidentArrived,
     [property: Range(0, 10000)] int RaidRepelled,
     [property: Range(0, 10000)] int PlaceTaken,
-    [property: Range(0, 10000)] int PlaceDefended,
     [property: Range(0, 10000)] int PointOpened,
     [property: Range(0, 10000)] int CampPlundered,
     [property: Range(0, 10000)] int CampDestroyed,

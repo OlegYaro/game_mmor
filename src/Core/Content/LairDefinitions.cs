@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 
 namespace Core.Content;
@@ -6,11 +5,12 @@ namespace Core.Content;
 /// <summary>
 /// The guarded places of power on the map's lairs (wave 4, owner's decision Q9, MOT-016, CON-005; <c>data/balance/loot.json</c>
 /// <c>lairs</c>; HoMM3 mines with their guards, <c>docs/audit/02_research.md</c> part 7). Every lair of the generated map is one:
-/// what it is follows from what lies around it (<see cref="Kinds"/>, the first that fits), its guard grows with the calendar,
-/// taking it pays a cache once and an income every morning, and the orcs come back for it now and then. Nothing of it is saved
-/// beyond the opened flag of the point (<see cref="Loot.PoiStates"/>) and the fighters on the map. All numbers are provisional.
+/// what it is follows from what lies around it (<see cref="Kinds"/>, the first that fits), its guard grows with the calendar, and
+/// beating the guard pays a cache once (step 2, wave 2.4a, CUT-25: a one-time find; no income, no captive, no orcs coming back).
+/// Nothing of it is saved beyond the opened flag of the point (<see cref="Loot.PoiStates"/>) and the fighters on the map. All numbers
+/// are provisional.
 /// </summary>
-/// <param name="Faction">Race id of the faction whose fighters guard and attack the places (the orcs).</param>
+/// <param name="Faction">Race id of the faction whose fighters guard the places (the orcs).</param>
 /// <param name="MaterializeTiles">A fighter of the player within this many tiles (Chebyshev) of a lair not taken brings its guard onto the map.</param>
 /// <param name="DematerializeTiles">The guard leaves the map again once no fighter of the player is within this many tiles and it is quiet.</param>
 /// <param name="QuietTicks">Ticks without damage after which a guard counts as quiet.</param>
@@ -18,10 +18,7 @@ namespace Core.Content;
 /// <param name="ApproachRange">Chebyshev distance in tiles the hero sent to a lair walks up to.</param>
 /// <param name="Guards">The kinds of guard (a pack of beasts, a squad of fighters).</param>
 /// <param name="Kinds">The kinds of place, tried in order; the last one has no condition and takes every other lair.</param>
-/// <param name="Captives">Professions a captive held at a place can have (specialists).</param>
-/// <param name="CaptiveReason">Relation reason the people give when a freed captive finds no house and goes back to them.</param>
 /// <param name="Assess">How the player's force is weighed against a guard for the words of the estimate.</param>
-/// <param name="Attacks">The orcs' attacks on places the player has taken.</param>
 public sealed record LairBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Faction,
     [property: Range(1, 256)] int MaterializeTiles,
@@ -31,10 +28,7 @@ public sealed record LairBalanceDef(
     [property: Range(1, 16)] int ApproachRange,
     IReadOnlyList<LairGuardDef> Guards,
     IReadOnlyList<LairKindDef> Kinds,
-    IReadOnlyList<string> Captives,
-    [property: RegularExpression(ContentId.Pattern)] string CaptiveReason,
-    LairAssessDef Assess,
-    LairAttackDef Attacks) : IContentSection
+    LairAssessDef Assess) : IContentSection
 {
     /// <summary>The condition of the kind that takes every lair no other kind fits.</summary>
     public const string AnyNear = "none";
@@ -101,11 +95,6 @@ public sealed record LairBalanceDef(
                 yield return ($"kinds[{i}].guard", $"Kind '{kind.Id}' names guard '{kind.Guard}', which is not defined.");
             }
 
-            if (kind.CaptivePermille > 0 && Captives.Count == 0)
-            {
-                yield return ($"kinds[{i}].captivePermille", $"Kind '{kind.Id}' holds captives but no captive profession is listed.");
-            }
-
             if (kind.Cache.GoldMax < kind.Cache.GoldMin)
             {
                 yield return ($"kinds[{i}].cache.goldMax", "goldMax must not be below goldMin.");
@@ -123,24 +112,6 @@ public sealed record LairBalanceDef(
                     yield return ($"kinds[{i}].cache.items[{k}].max", "max must not be below min.");
                 }
             }
-
-            if (kind.IncomeGold == 0)
-            {
-                yield return ($"kinds[{i}].incomeGold", $"A taken '{kind.Id}' gives nothing: it needs an income.");
-            }
-        }
-
-        for (int i = 0; i < Captives.Count; i++)
-        {
-            if (Captives.Take(i).Contains(Captives[i]))
-            {
-                yield return ($"captives[{i}]", $"Profession '{Captives[i]}' is listed twice.");
-            }
-        }
-
-        if (Attacks.HoldHours < 1 || Attacks.WarnHours > Attacks.Hour)
-        {
-            yield return ("attacks.warnHours", "The warning comes on the day of the attack: warnHours must not exceed hour, holdHours at least 1.");
         }
     }
 }
@@ -170,16 +141,13 @@ public sealed record LairUnitDef(
 
 /// <summary>
 /// A kind of place of power (wave 4): what lies around the lair (<paramref name="Near"/> within <paramref name="Radius"/>, at
-/// least <paramref name="MinCount"/> nodes), its guard, what it pays once taken (the cache) and every morning after (the
-/// income), and the chance it holds a captive.
+/// least <paramref name="MinCount"/> nodes), its guard and what it pays once taken (the cache).
 /// </summary>
 /// <param name="Id">Kind id; the name the player reads is <c>lair.kind.&lt;id&gt;</c>.</param>
 /// <param name="Near">A resource node kind looked for around the lair (<c>tree</c>, <c>stone</c>, <c>ore_vein</c>, <c>berry_bush</c>), or <c>none</c>.</param>
 /// <param name="Radius">Chebyshev radius of the look.</param>
 /// <param name="MinCount">Least nodes in the radius (a vein counts by its centre).</param>
 /// <param name="Guard">The guard's id.</param>
-/// <param name="IncomeGold">Gold into the treasury every morning while the place is the player's and nobody occupies it.</param>
-/// <param name="CaptivePermille">Chance in thousandths that the place holds a captive specialist.</param>
 /// <param name="Cache">What the guard kept: found once, when the place is taken.</param>
 public sealed record LairKindDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
@@ -187,8 +155,6 @@ public sealed record LairKindDef(
     [property: Range(0, 64)] int Radius,
     [property: Range(0, 10000)] int MinCount,
     [property: RegularExpression(ContentId.Pattern)] string Guard,
-    [property: Range(0, 10000)] int IncomeGold,
-    [property: Range(0, 1000)] int CaptivePermille,
     LairCacheDef Cache) : IContentSection;
 
 /// <summary>What a taken place pays once: gold and every item entry (each with its count).</summary>
@@ -222,33 +188,3 @@ public sealed record LairAssessDef(
     [property: Range(1, 100000)] int EasyPermille,
     [property: Range(1, 100000)] int EvenPermille,
     [property: Range(1, 100000)] int HardPermille) : IContentSection;
-
-/// <summary>
-/// The orcs' attacks on the places the player holds (wave 4, plan §2.G п. 1: "может быть атаковано орками"): every week of the
-/// calendar from <paramref name="FromDay"/>, outside the winter, each place held is attacked with a chance of
-/// <paramref name="ChancePermillePerWeek"/> (a hash of the seed, the place and the week: nothing to save), on a day of the week
-/// the same hash picks, at <paramref name="Hour"/>; a herald warns <paramref name="WarnHours"/> before. The band is a share of
-/// the raid points of the nearest orc camp (the raid model V1-C of wave 2a), it comes out of the wild
-/// <paramref name="SpawnTiles"/> away on the side of the camp and holds the place: while it stands there the place pays nothing.
-/// Beaten, it leaves nothing but the place; still there <paramref name="HoldHours"/> after the attack and quiet, it goes home
-/// with <paramref name="PlunderDaysOfIncome"/> days of the place's income out of the treasury.
-/// </summary>
-/// <param name="FromDay">First day an attack may come.</param>
-/// <param name="ChancePermillePerWeek">Chance per week and place held.</param>
-/// <param name="Hour">Hour of the attack.</param>
-/// <param name="WarnHours">Hours of warning before it.</param>
-/// <param name="HoldHours">Hours the band holds the place before it goes home.</param>
-/// <param name="CampPointsPermille">Share of the camp's raid points the band gets.</param>
-/// <param name="MinPoints">Least points of a band.</param>
-/// <param name="SpawnTiles">How far from the place the band appears.</param>
-/// <param name="PlunderDaysOfIncome">Days of income the band carries off from the treasury when it was not beaten.</param>
-public sealed record LairAttackDef(
-    [property: Range(0, 100000)] int FromDay,
-    [property: Range(0, 1000)] int ChancePermillePerWeek,
-    [property: Range(0, 23)] int Hour,
-    [property: Range(0, 23)] int WarnHours,
-    [property: Range(0, 240)] int HoldHours,
-    [property: Range(0, 10000)] int CampPointsPermille,
-    [property: Range(0, 10000)] int MinPoints,
-    [property: Range(1, 64)] int SpawnTiles,
-    [property: Range(0, 100)] int PlunderDaysOfIncome) : IContentSection;

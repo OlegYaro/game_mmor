@@ -639,9 +639,7 @@ internal static class SaveTestData
         }
 
         Assert.True(Core.Heroes.GearRules.TryGive(sim, "gear_mail_shirt", "ruins"));
-        Assert.True(sim.Content.TryGetId("healer", out DefId healer));
         Assert.True(world.Pois.Count > 0);
-        world.Chief.CaptiveList.Add(new Core.Heroes.WaitingCaptive(0, healer, sim.Tick + 5000));
         world.Chief.WoundList.Add(new Core.Heroes.PlaceWound(0, 12, sim.Tick + 3000));
         sim.Step(50);
         sim.Enqueue(new ChooseTalentCommand(Core.Heroes.ChiefRules.Offer(sim)[0].Id));
@@ -649,7 +647,7 @@ internal static class SaveTestData
     }
 
     /// <summary>
-    /// Script of the golden sample of the current format (<c>Golden/save_v101.sav</c>, ADR 0040): the chief's game of
+    /// Script of the golden sample of the current format (<c>Golden/save_v103.sav</c>, ADR 0040): the chief's game of
     /// <see cref="BuildChiefSlice"/>, 40 more ticks on so the talent is chosen and the squads of the factions have formed.
     /// </summary>
     public static Simulation BuildGoldenSample()

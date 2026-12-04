@@ -792,13 +792,11 @@ public partial class MinimapView : Control
                     continue;
                 }
 
-                // Wave 4: a place of power after scouting names its kind and guard; a held one shows the player's colour, one with
-                // a band on it the threat's.
+                // Wave 4: a place of power after scouting names its kind and guard; a taken one shows the player's colour.
                 if (kind == PoiKind.Lair && Core.Loot.LairSites.IsLair(Simulation!, i))
                 {
                     bool taken = world.Pois.IsOpened(i);
-                    bool occupied = taken && Core.Loot.LairSites.OccupantsOf(Simulation!, i).Count > 0;
-                    Color color = occupied ? _occupiedColor : taken ? _heldColor : PoiColor(kind);
+                    Color color = taken ? _heldColor : PoiColor(kind);
                     list.Add(new MapMarker(layer, layout.ToLocal(TileCenter(poi.X, poi.Y)), taken ? 2.8f : 2.4f, color, Game.Ui.LairText.MapLabel(this, Simulation!, i), major));
                     continue;
                 }
@@ -846,9 +844,8 @@ public partial class MinimapView : Control
         return true;
     }
 
-    // Wave 4: a place of power the player holds (its banner's blue) and one a band of the orcs stands on (red).
+    // Wave 4: a place of power the player has taken (its banner's blue).
     private static readonly Color _heldColor = new(0.35f, 0.6f, 1f);
-    private static readonly Color _occupiedColor = new(1f, 0.15f, 0.15f);
 
     /// <summary>A place of the big map: its layer, its tile and the translation key (or text) of its name.</summary>
     public readonly record struct MapPlace(MapLayer Layer, int X, int Y, string LabelKey);

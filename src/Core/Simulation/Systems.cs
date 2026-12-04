@@ -247,11 +247,6 @@ internal sealed class ChiefSystem : ISimSystem
         }
 
         int ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
-        if (world.Chief.WaitingCaptives.Count > 0 && sim.Tick % ticksPerHour == 0)
-        {
-            Core.Loot.LairRules.UpdateWaitingCaptives(sim, world);
-        }
-
         if (world.Chief.Edicts.Count > 0)
         {
             Core.Heroes.EdictRules.Update(sim, world);

@@ -4,7 +4,6 @@ using Core.Entities;
 using Core.Factions;
 using Core.Heroes;
 using Core.Loot;
-using Core.Residents;
 using Core.Save;
 using Core.Sim;
 using Core.Tests.Buildings;
@@ -18,24 +17,17 @@ namespace Core.Tests.Loot;
 /// <summary>
 /// The places of power (wave 4, Q9, MOT-016, CON-005; ADR 0025): every lair is a guarded place on a resource, its guard grows
 /// with the calendar, comes onto the map near the player's fighters and leaves when they go; the last guard's death hands the
-/// place over with its cache and captive; a held place pays every morning and the orcs come for it.
+/// place over with its cache. Step 2, wave 2.4a (CUT-25): a one-time find — no income, no captive, the orcs do not come back.
 /// </summary>
 [Collection(LootTestWorld.Collection)]
 public sealed class LairTests
 {
-    private static readonly Lazy<ContentCatalog> _captives = new(() => SimTestData.WithFiles(("balance/loot.json",
-        json => json.Replace("\"captivePermille\": 0,", "\"captivePermille\": 1000,", StringComparison.Ordinal)
-            .Replace("\"captivePermille\": 400,", "\"captivePermille\": 1000,", StringComparison.Ordinal)
-            .Replace("\"captivePermille\": 700,", "\"captivePermille\": 1000,", StringComparison.Ordinal))));
-
     private static LairBalanceDef Lairs => SimTestData.Real.Loot.Lairs!;
 
     // A new game on the 512² map with both races and a campfire; the lair nearest to the center.
-    private static (Simulation Sim, int Point) NewGame(ContentCatalog? content = null)
+    private static (Simulation Sim, int Point) NewGame()
     {
-        Simulation sim = content is null ? FactionTestWorld.NewRealGame()
-            : Simulation.CreateNewGame(content, new NewGameOptions(FactionTestWorld.RealMap.Seed, FactionTestWorld.RealSize, Difficulty.Normal), null,
-                FactionTestWorld.RealMap);
+        Simulation sim = FactionTestWorld.NewRealGame();
         BuildingTestWorld.Build(sim, "campfire");
         (int hx, int hy) = HeroTestWorld.HeroTile(sim);
         int point = LairSites.All(sim).OrderBy(p => Math.Max(Math.Abs(sim.World!.Pois.Get(p).X - hx), Math.Abs(sim.World.Pois.Get(p).Y - hy))).First();
@@ -77,13 +69,9 @@ public sealed class LairTests
         Assert.Empty(SimTestData.Real.Loot.CheckConsistency());
         Assert.Equal(["old_mine", "quarry", "grove", "farmstead"], Lairs.Kinds.Select(k => k.Id));
         Assert.Equal(["ore_vein", "stone", "tree", "none"], Lairs.Kinds.Select(k => k.Near));
-        Assert.Equal([12, 8, 3, 6], Lairs.Kinds.Select(k => k.IncomeGold));
         Assert.Equal(["pack", "squad"], Lairs.Guards.Select(g => g.Id));
-        Assert.Equal(["blacksmith", "healer"], Lairs.Captives);
         Assert.All(Lairs.Kinds, k => Assert.True(k.Cache.GoldMin > 0 && k.Cache.Items.Count > 0, k.Id)); // MOT-016: never empty
         Assert.All(SimTestData.Real.Loot.Tables, t => Assert.True(t.GoldMin > 0, t.Poi)); // a chest and ruins always hold gold
-        Assert.Equal((14, 300, 14, 6, 12, 500), (Lairs.Attacks.FromDay, Lairs.Attacks.ChancePermillePerWeek, Lairs.Attacks.Hour, Lairs.Attacks.WarnHours,
-            Lairs.Attacks.HoldHours, Lairs.Attacks.CampPointsPermille));
     }
 
     [Fact]
@@ -108,10 +96,9 @@ public sealed class LairTests
             }
         }
 
-        // A second game on the same map derives the same kinds and captives.
+        // A second game on the same map derives the same kinds.
         (Simulation again, _) = NewGame();
-        Assert.Equal(lairs.Select(p => (LairSites.KindOf(sim, p).Id, LairSites.CaptiveOf(sim, p))),
-            LairSites.All(again).Select(p => (LairSites.KindOf(again, p).Id, LairSites.CaptiveOf(again, p))));
+        Assert.Equal(lairs.Select(p => LairSites.KindOf(sim, p).Id), LairSites.All(again).Select(p => LairSites.KindOf(again, p).Id));
     }
 
     [Fact]
@@ -175,7 +162,7 @@ public sealed class LairTests
         int before = Take(sim, point);
         GameWorld world = sim.World!;
         LairEvent taken = Assert.Single(world.LairEvents, e => e.Kind == LairEventKind.Taken);
-        Assert.Equal((point, kind.Id, kind.IncomeGold), (taken.Point, taken.Name, taken.Amount));
+        Assert.Equal((point, kind.Id), (taken.Point, taken.Name));
         Assert.InRange(world.Treasury - before, kind.Cache.GoldMin, kind.Cache.GoldMax);
         foreach (LootItemDef item in kind.Cache.Items)
         {
@@ -188,6 +175,32 @@ public sealed class LairTests
         sim.Enqueue(new OpenPointOfInterestCommand(Poi(sim, point).X, Poi(sim, point).Y));
         sim.Step();
         Assert.Equal(HeroOrderResult.AlreadyOpened, HeroTestWorld.HeroOf(sim).LastOrder);
+    }
+
+    /// <summary>
+    /// Step 2, wave 2.4a (CUT-25): a place is a one-time find. Taken, it pays nothing more the next morning (the gold found stays the
+    /// cache's), sends no captive to the settlement and tells of nothing but the taking.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-WORLD-07")]
+    [Trait("Req", "FR-ECO-02")]
+    public void ATakenPlaceIsAOneTimeFind()
+    {
+        (Simulation sim, int point) = NewGame();
+        Take(sim, point);
+        GameWorld world = sim.World!;
+        Assert.True(sim.Content.TryGetId(Core.Economy.FoodSupply.TaxItem, out DefId gold));
+        long found = world.Ledger.Get(Core.Economy.LedgerFlow.Found, gold);
+        int residents = world.Residents.Count;
+
+        long morning = sim.Calendar.FirstTickOf(sim.Now.Day + 1, 1);
+        Core.Tests.Residents.ResidentTestWorld.StepTo(sim, morning);
+
+        Assert.Equal(found, world.Ledger.Get(Core.Economy.LedgerFlow.Found, gold));
+        Assert.Equal(residents, world.Residents.Count);
+        Assert.All(world.LairEvents.Where(e => e.Point == point), e => Assert.True(e.Kind is LairEventKind.GuardSeen or LairEventKind.Taken, e.Kind.ToString()));
+        Assert.Empty(LairSites.OccupantsOf(sim, point));
+        Assert.True(LairSites.Describe(sim, point).Taken);
     }
 
     /// <summary>
@@ -254,157 +267,6 @@ public sealed class LairTests
     }
 
     private static DefId Id(Simulation sim, string id) => sim.Content.TryGetId(id, out DefId found) ? found : throw new InvalidOperationException(id);
-
-    [Fact]
-    [Trait("Req", "FR-WORLD-07")]
-    [Trait("Req", "FR-ECO-02")]
-    public void AHeldPlacePaysEveryMorning()
-    {
-        (Simulation sim, int point) = NewGame();
-        LairKindDef kind = LairSites.KindOf(sim, point);
-        Take(sim, point);
-        Assert.Equal(kind.IncomeGold, LairSites.Yield(sim));
-
-        long morning = sim.Calendar.FirstTickOf(sim.Now.Day + 1, 0);
-        Core.Tests.Residents.ResidentTestWorld.StepTo(sim, morning);
-        LairEvent income = sim.World!.LairEvents.Last(e => e.Kind == LairEventKind.Income);
-        Assert.Equal((morning, kind.IncomeGold, -1), (income.Tick, income.Amount, income.Point));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-WORLD-07")]
-    [Trait("Req", "FR-NPC-14")]
-    public void AFreedCaptiveJoinsWhenAHouseHasRoomElseGoesToThePeople()
-    {
-        (Simulation sim, int point) = NewGame(_captives.Value);
-        string captive = Assert.IsType<string>(LairSites.CaptiveOf(sim, point));
-        BuildingTestWorld.Build(sim, "house");
-        int residents = sim.World!.Residents.Count;
-        Take(sim, point);
-        Assert.Equal(residents + 1, sim.World.Residents.Count);
-        Assert.Single(sim.World.LairEvents, e => e.Kind == LairEventKind.CaptiveFreed && e.Name == captive);
-        Assert.Contains(sim.World.Residents.Values.ToArray(), r => sim.Content.Get(r.Profession).Id == captive);
-        Assert.Null(LairSites.Describe(sim, point).Captive);
-
-        // No house at all: wave 5a (AP6) the next captive waits at its place for captiveWaitDays; a house built meanwhile takes it
-        // in within the hour.
-        (Simulation waiting, int other) = NewGame(_captives.Value);
-        Take(waiting, other);
-        GameWorld world = waiting.World!;
-        Assert.Empty(world.Residents.Values.ToArray());
-        WaitingCaptive held = Assert.Single(world.Chief.WaitingCaptives);
-        Assert.Equal((other, waiting.Tick + ((long)waiting.Content.Chief.CaptiveWaitDays * waiting.Calendar.TicksPerDay)), (held.Point, held.UntilTick));
-        Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.CaptiveWaiting && e.Amount == waiting.Content.Chief.CaptiveWaitDays);
-        Assert.DoesNotContain(world.LairEvents, e => e.Kind == LairEventKind.CaptiveLeft);
-        BuildingTestWorld.Build(waiting, "house");
-        waiting.Step(waiting.Calendar.TicksPerDay / Calendar.HoursPerDay);
-        Assert.Empty(world.Chief.WaitingCaptives);
-        Assert.Single(world.LairEvents, e => e.Kind == LairEventKind.CaptiveFreed);
-        Assert.Contains(world.Residents.Values.ToArray(), r => waiting.Content.Get(r.Profession).Id == LairSites.CaptiveOf(waiting, other));
-
-        // Still no house when its time is up: it goes to the people, who are grateful.
-        (Simulation homeless, int third) = NewGame(_captives.Value);
-        byte human = FactionTestWorld.Human;
-        int relation = RelationRules.Get(homeless, FactionIds.Player, human);
-        Take(homeless, third);
-        List<WaitingCaptive> list = homeless.World!.Chief.CaptiveList;
-        list[0] = list[0] with { UntilTick = homeless.Tick + 1 };
-        homeless.Step(homeless.Calendar.TicksPerDay / Calendar.HoursPerDay);
-        Assert.Empty(homeless.World.Residents.Values.ToArray());
-        Assert.Empty(homeless.World.Chief.WaitingCaptives);
-        Assert.Single(homeless.World.LairEvents, e => e.Kind == LairEventKind.CaptiveLeft);
-        Assert.True(RelationRules.Get(homeless, FactionIds.Player, human) > relation);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-WORLD-07")]
-    [Trait("Req", "FR-WAR-05")]
-    public void TheOrcsComeForAHeldPlaceAndGoHomeWithItsIncome()
-    {
-        (Simulation sim, int point) = NewGame();
-        LairKindDef kind = LairSites.KindOf(sim, point);
-        Take(sim, point);
-        GameWorld world = sim.World!;
-        int garrison = StrategicSettlements.All(world).Where(s => s.Faction == FactionTestWorld.Orc).Sum(s => s.Garrison);
-        Assert.True(LairRules.DevAttack(sim, point, out string? reason), reason);
-        List<EntityId> band = LairSites.OccupantsOf(sim, point);
-        Assert.NotEmpty(band);
-        Assert.Equal(band.Count, Assert.Single(world.LairEvents, e => e.Kind == LairEventKind.Attacked).Amount);
-        int spent = band.Sum(f => sim.Content.Get<UnitDef>(world.Combatants.Get(f).Unit).Power);
-        Assert.Equal(garrison - spent, StrategicSettlements.All(world).Where(s => s.Faction == FactionTestWorld.Orc).Sum(s => s.Garrison));
-        Assert.Equal(0, LairSites.Yield(sim)); // occupied: no income
-        Assert.True(LairSites.Describe(sim, point).Occupied);
-        Assert.False(LairRules.DevAttack(sim, point, out _));
-
-        // Far from the hero the band holds the place and goes home after the hold with five days of income.
-        PointOfInterest poi = Poi(sim, point);
-        (int fx, int fy) = BuildingTestWorld.FindTile(sim, (x, y) => Math.Max(Math.Abs(x - poi.X), Math.Abs(y - poi.Y)) > 40 && world.Pathfinder.Grid.IsPassable(x, y));
-        sim.Positions.Get(HeroTestWorld.Hero(sim)) = Simulation.TileCenter(fx, fy);
-        world.Treasury = 1000;
-        int hour = sim.Calendar.TicksPerDay / Calendar.HoursPerDay;
-        int OrcGarrison() => StrategicSettlements.All(world).Where(s => s.Faction == FactionTestWorld.Orc).Sum(s => s.Garrison);
-        int last = OrcGarrison();
-        int lastTreasury = world.Treasury;
-        for (int i = 0; i < (Lairs.Attacks.HoldHours + 2) * hour && LairSites.OccupantsOf(sim, point).Count > 0; i++)
-        {
-            (last, lastTreasury) = (OrcGarrison(), world.Treasury);
-            sim.Step();
-        }
-
-        Assert.Empty(LairSites.OccupantsOf(sim, point));
-        LairEvent plundered = Assert.Single(world.LairEvents, e => e.Kind == LairEventKind.Plundered);
-        Assert.Equal(kind.IncomeGold * Lairs.Attacks.PlunderDaysOfIncome, plundered.Amount);
-        Assert.True(sim.Tick - plundered.Tick <= 1);
-        Assert.Equal(lastTreasury - plundered.Amount, world.Treasury); // out of the treasury in the tick it went home
-        Assert.True(OrcGarrison() >= last + spent, $"the band's {spent} points go back to its camp ({last} → {OrcGarrison()})");
-        Assert.True(world.Pois.IsOpened(point)); // the place stays the player's
-        Assert.Equal(kind.IncomeGold, LairSites.Yield(sim));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-WORLD-07")]
-    [Trait("Req", "FR-WAR-05")]
-    public void ABeatenBandIsLostToItsCamp()
-    {
-        (Simulation sim, int point) = NewGame();
-        Take(sim, point);
-        GameWorld world = sim.World!;
-        Assert.True(LairRules.DevAttack(sim, point, out _));
-        int garrison = StrategicSettlements.All(world).Where(s => s.Faction == FactionTestWorld.Orc).Sum(s => s.Garrison);
-        KillAll(sim, LairSites.OccupantsOf(sim, point));
-        sim.Step();
-        Assert.Single(world.LairEvents, e => e.Kind == LairEventKind.Defended);
-        Assert.Empty(LairSites.OccupantsOf(sim, point));
-        Assert.Equal(garrison, StrategicSettlements.All(world).Where(s => s.Faction == FactionTestWorld.Orc).Sum(s => s.Garrison));
-        Assert.True(world.Pois.IsOpened(point));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-WORLD-07")]
-    [Trait("Req", "NFR-04")]
-    public void TheAttacksFollowTheSeedTheWeekAndTheSeasons()
-    {
-        (Simulation sim, int point) = NewGame();
-        long[] ticks = [.. Enumerable.Range(0, 20).Select(w => LairSites.AttackTickOfWeek(sim, point, w))];
-        (Simulation again, _) = NewGame();
-        Assert.Equal(ticks, Enumerable.Range(0, 20).Select(w => LairSites.AttackTickOfWeek(again, point, w)));
-        int daysPerWeek = sim.Calendar.Balance.DaysPerWeek;
-        for (int week = 0; week < ticks.Length; week++)
-        {
-            if (ticks[week] < 0)
-            {
-                continue;
-            }
-
-            Core.Sim.CalendarDate date = sim.Calendar.At(ticks[week]);
-            Assert.Equal((week, Lairs.Attacks.Hour, 0), (date.Day / daysPerWeek, date.Hour, date.Minute));
-            Assert.True(date.Day >= Lairs.Attacks.FromDay);
-            Assert.True(Core.Economy.Seasons.RaidsAllowed(sim, ticks[week]));
-        }
-
-        Assert.Contains(ticks, t => t >= 0);
-        Assert.Equal(-1, LairSites.AttackTickOfWeek(sim, point, -1));
-    }
 
     [Fact]
     [Trait("Req", "FR-WORLD-07")]

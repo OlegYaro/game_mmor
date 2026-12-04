@@ -481,7 +481,7 @@ public partial class HeroWindow : KitWindow
         _text.Append(Tr("ui.hero.fame_rule")).Append('\n');
         foreach ((string key, int amount) in new[]
                  {
-                     ("raid", fame.RaidRepelled), ("place", fame.PlaceTaken), ("place_defended", fame.PlaceDefended), ("point", fame.PointOpened),
+                     ("raid", fame.RaidRepelled), ("place", fame.PlaceTaken), ("point", fame.PointOpened),
                      ("resident", fame.ResidentArrived), ("camp_plundered", fame.CampPlundered), ("camp_destroyed", fame.CampDestroyed),
                  })
         {

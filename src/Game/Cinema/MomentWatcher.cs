@@ -558,50 +558,15 @@ public sealed class MomentWatcher
         _lastEconomy = world.LastEconomyEventSequence;
     }
 
-    // Wave 4 (Q9): the places of power. Name: the kind of place (lair.kind.<id>); a captive's profession in Profession.
+    // Wave 4 (Q9): the places of power. Name: the kind of place (lair.kind.<id>). Step 2, wave 2.4a: only the place taken is told (its
+    // captive and the orcs' attacks on a held place are gone).
     private void ReadLairs(GameWorld world, List<Moment> moments)
     {
-        string kind = string.Empty;
         foreach (Core.Loot.LairEvent e in world.LairEvents)
         {
-            if (e.Sequence <= _lastLair)
+            if (e.Sequence > _lastLair && e.Kind == Core.Loot.LairEventKind.Taken)
             {
-                continue;
-            }
-
-            if (e.Point >= 0)
-            {
-                kind = e.Kind is Core.Loot.LairEventKind.CaptiveFreed or Core.Loot.LairEventKind.CaptiveLeft ? kind : e.Name;
-            }
-
-            switch (e.Kind)
-            {
-                case Core.Loot.LairEventKind.Taken:
-                    moments.Add(new Moment(MomentKind.LairTaken, e.Tick, e.X, e.Y) { Name = e.Name, Amount = e.Amount });
-                    break;
-                case Core.Loot.LairEventKind.CaptiveFreed or Core.Loot.LairEventKind.CaptiveLeft:
-                    moments.Add(new Moment(MomentKind.LairCaptive, e.Tick, e.X, e.Y)
-                    {
-                        Name = kind,
-                        Profession = e.Name,
-                        Reason = e.Kind == Core.Loot.LairEventKind.CaptiveFreed ? "freed" : "left",
-                    });
-                    break;
-                case Core.Loot.LairEventKind.AttackWarned or Core.Loot.LairEventKind.Attacked:
-                    moments.Add(new Moment(MomentKind.LairThreat, e.Tick, e.X, e.Y)
-                    {
-                        Name = e.Name,
-                        Amount = e.Amount,
-                        AtTick = e.AtTick,
-                        Reason = e.Kind == Core.Loot.LairEventKind.AttackWarned ? "warned" : "attacked",
-                    });
-                    break;
-                case Core.Loot.LairEventKind.Defended:
-                    moments.Add(new Moment(MomentKind.LairDefended, e.Tick, e.X, e.Y) { Name = e.Name });
-                    break;
-                case Core.Loot.LairEventKind.Plundered:
-                    moments.Add(new Moment(MomentKind.LairPlundered, e.Tick, e.X, e.Y) { Name = e.Name, Amount = e.Amount });
-                    break;
+                moments.Add(new Moment(MomentKind.LairTaken, e.Tick, e.X, e.Y) { Name = e.Name });
             }
         }
 

@@ -7,7 +7,6 @@
     { "id": "trade", "delta": 1, "decayKind": "none", "decayTicks": 0 },
     { "id": "friend_of_evil", "delta": 0, "decayKind": "none", "decayTicks": 0 },
     { "id": "debug", "delta": 0, "decayKind": "none", "decayTicks": 0 },
-    { "id": "freed_captive", "delta": 5, "decayKind": "fading", "decayTicks": 180000 },
     { "id": "subjugate_camp", "delta": -20, "decayKind": "fading", "decayTicks": 540000 },
     { "id": "captive_released", "delta": 8, "decayKind": "fading", "decayTicks": 360000 },
     { "id": "captive_ransomed", "delta": 3, "decayKind": "fading", "decayTicks": 180000 }

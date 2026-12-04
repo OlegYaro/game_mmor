@@ -32,8 +32,7 @@ public enum ChiefEventKind : byte
     /// <summary>The hero put on or took off gear by hand (<see cref="ChiefEvent.Name"/>, <see cref="ChiefEvent.Reason"/> the slot).</summary>
     GearChanged = 7,
 
-    /// <summary>A freed captive (<see cref="ChiefEvent.Name"/> its profession) waits at its place for a house, <see cref="ChiefEvent.Amount"/> days at most.</summary>
-    CaptiveWaiting = 8,
+    // 8 was a freed captive of a place of power waiting for a house (cut in step 2, wave 2.4a, CUT-25); the number stays free.
 
     /// <summary>A chief's command was refused: <see cref="ChiefEvent.Name"/> the command kind, <see cref="ChiefEvent.Reason"/> why.</summary>
     Refused = 9,
@@ -119,9 +118,6 @@ public static class ChiefDeeds
 
     /// <summary>A place of power was taken.</summary>
     public const string Place = "place";
-
-    /// <summary>A band on a held place was beaten.</summary>
-    public const string PlaceDefended = "place_defended";
 
     /// <summary>A chest or ruins was opened.</summary>
     public const string Point = "point";
@@ -405,7 +401,6 @@ public static class ChiefRules
             ChiefDeeds.Resident => fame.ResidentArrived,
             ChiefDeeds.Raid => fame.RaidRepelled,
             ChiefDeeds.Place => fame.PlaceTaken,
-            ChiefDeeds.PlaceDefended => fame.PlaceDefended,
             ChiefDeeds.Point => fame.PointOpened,
             ChiefDeeds.CampPlundered => fame.CampPlundered,
             ChiefDeeds.CampDestroyed => fame.CampDestroyed,
@@ -496,7 +491,7 @@ public static class ChiefRules
     /// <summary>
     /// Loads the saved chief (format v24; the defaults without one), validating it: the talents are distinct talents, no more than
     /// the levels gave; the armory, the blueprints (ascending, distinct) and the forge's orders (ready after the save's tick) name gear;
-    /// the waiting captives name places of power and professions; the wounds name places, ascending; the counts are not negative;
+    /// the wounds name places, ascending; the counts are not negative;
     /// the decrees, the goal, the mode and the outcome of wave 5b are consistent.
     /// </summary>
     /// <exception cref="ArgumentException">The saved chief is inconsistent.</exception>
@@ -529,11 +524,10 @@ public static class ChiefRules
         }
 
         int points = world.Pois.Count;
-        if (!saved.WaitingCaptives.All(c => c.Point >= 0 && c.Point < points && Is<ProfessionDef>(c.Profession))
-            || !saved.Wounds.All(w => w.Point >= 0 && w.Point < points && w.LostPoints > 0)
+        if (!saved.Wounds.All(w => w.Point >= 0 && w.Point < points && w.LostPoints > 0)
             || saved.Wounds.Zip(saved.Wounds.Skip(1)).Any(p => p.First.Point >= p.Second.Point))
         {
-            throw new ArgumentException("The chief's waiting captives or the places' wounds are invalid.", nameof(state));
+            throw new ArgumentException("The places' wounds are invalid.", nameof(state));
         }
 
         // Wave 5b: the decrees are known, issued before the save and in issue order, no more in force than the data allows; the goal,

@@ -40,7 +40,6 @@ internal static class EconomyRules
         Eat(sim, world);
         Seasons.OnDayStart(sim, world);
         CollectTax(sim, world);
-        Loot.LairRules.CollectIncome(sim, world); // wave 4: the places of power pay before the wages
         PayWages(sim, world);
     }
 

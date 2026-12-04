@@ -587,9 +587,9 @@ public sealed class GameWorld
     }
 
     /// <summary>Appends a lair event (dropping the oldest beyond <see cref="LairEventCapacity"/>) and returns it.</summary>
-    internal Loot.LairEvent AddLairEvent(long tick, Loot.LairEventKind kind, int point, int x, int y, string name, int amount, long atTick)
+    internal Loot.LairEvent AddLairEvent(long tick, Loot.LairEventKind kind, int point, int x, int y, string name, int amount)
     {
-        var added = new Loot.LairEvent(++LastLairEventSequence, tick, kind, point, x, y, name, amount, atTick);
+        var added = new Loot.LairEvent(++LastLairEventSequence, tick, kind, point, x, y, name, amount);
         if (_lairEvents.Count == LairEventCapacity)
         {
             _lairEvents.RemoveAt(0);

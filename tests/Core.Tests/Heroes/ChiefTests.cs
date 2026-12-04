@@ -32,7 +32,7 @@ public sealed class ChiefTests
         Assert.Equal([0, 20, 60, 150, 230, 330, 460, 610, 800], Chief.LevelFame);
         Assert.Equal(9, Chief.MaxLevel);
         Assert.Equal(["warlord", "steward", "wanderer"], Chief.Branches);
-        Assert.Equal((3, 40, 30, 15, 3), (Chief.Fame.ResidentArrived, Chief.Fame.RaidRepelled, Chief.Fame.PlaceTaken, Chief.Fame.PlaceDefended, Chief.Fame.PointOpened));
+        Assert.Equal((3, 40, 30, 3), (Chief.Fame.ResidentArrived, Chief.Fame.RaidRepelled, Chief.Fame.PlaceTaken, Chief.Fame.PointOpened));
         Assert.Equal(12, SimTestData.Real.Talents.Count);
         Assert.All(Chief.Branches, b => Assert.Equal([1, 2, 3, 4], SimTestData.Real.Talents.Where(t => t.Branch == b).Select(t => t.Rank)));
         Assert.Equal(14, SimTestData.Real.Gear.Count);
@@ -72,7 +72,7 @@ public sealed class ChiefTests
         Assert.Equal(5, ChiefRules.PendingChoices(sim));
 
         // Every deed of the data counts; nothing for 0, and fame never falls.
-        foreach (string deed in new[] { ChiefDeeds.Resident, ChiefDeeds.PlaceDefended, ChiefDeeds.Point, ChiefDeeds.CampPlundered, ChiefDeeds.CampDestroyed })
+        foreach (string deed in new[] { ChiefDeeds.Resident, ChiefDeeds.Place, ChiefDeeds.Point, ChiefDeeds.CampPlundered, ChiefDeeds.CampDestroyed })
         {
             int before = ChiefRules.Fame(sim);
             ChiefRules.OnDeed(sim, deed);
@@ -368,9 +368,8 @@ public sealed class ChiefTests
         Assert.Null(restored.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
         Assert.Equal(SaveGame.ToBytes(sim), SaveGame.ToBytes(restored));
 
-        // The mail shirt from the ruins is worn; the captive still waits (the house is full).
+        // The mail shirt from the ruins is worn.
         Assert.Contains(GearRules.Worn(restored), g => g.Id == "gear_mail_shirt");
-        Assert.Single(restored.World!.Chief.WaitingCaptives);
     }
 
     [Fact]
@@ -382,7 +381,6 @@ public sealed class ChiefTests
         Assert.False(Load(sim, c => c with { Talents = [.. c.Talents, c.Talents[0]] }));
         Assert.False(Load(sim, c => c with { Fame = 0 })); // two talents for level 1
         Assert.False(Load(sim, c => c with { Armory = [Id(sim, "wood")] }));
-        Assert.False(Load(sim, c => c with { WaitingCaptives = [new WaitingCaptive(100_000, Id(sim, "healer"), 1)] }));
         Assert.False(Load(sim, c => c with { Wounds = [new PlaceWound(0, 0, 1)] }));
         Assert.False(Load(sim, c => c with { TrophiesGiven = 99 }));
         Assert.True(Load(sim, c => c));

@@ -321,10 +321,6 @@ public sealed class AudioRouter
             {
                 Core.Loot.LairEventKind.GuardSeen => AudioEventKeys.LairGuard,
                 Core.Loot.LairEventKind.Taken => AudioEventKeys.LairTaken,
-                Core.Loot.LairEventKind.CaptiveFreed => AudioEventKeys.LairCaptive,
-                Core.Loot.LairEventKind.AttackWarned or Core.Loot.LairEventKind.Attacked => AudioEventKeys.LairThreat,
-                Core.Loot.LairEventKind.Defended => AudioEventKeys.LairDefended,
-                Core.Loot.LairEventKind.Plundered => AudioEventKeys.LairPlundered,
                 _ => null,
             };
             Add(cues, key);

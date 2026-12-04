@@ -39,7 +39,7 @@ public sealed record SaveHeader(int FormatVersion, string GameVersion, int World
 /// <param name="Pois">Opened chests and ruins (since v9).</param>
 /// <param name="Factions">The factions' table (since v10).</param>
 /// <param name="Combat">The alarm and the projectiles in flight (since v10).</param>
-/// <param name="Chief">The hero as chief (since v24, frame K-3 «вождь»): fame, talents, armory, waiting captives, wounds of the places, the frame of wave 5b.</param>
+/// <param name="Chief">The hero as chief (since v24, frame K-3 «вождь»): fame, talents, armory, wounds of the places, the frame of wave 5b.</param>
 /// <param name="Battles">
 /// Iteration 2 (Б21, ADR 0038): the battle theatres; a v24 field with a natural default, written only once a theatre was opened, a file
 /// without it reads as a game in which none was.
@@ -78,14 +78,13 @@ public sealed record SaveBodyDto(
 
 /// <summary>
 /// The hero as chief (format v24, frame K-3 «вождь», wave 5a, ADR 0026). Without a world, and in a v23 save, it is
-/// <c>{fame: 0, talents: [], armory: [], captives: [], wounds: [], bigDealDay: -1, bigDeals: 0,
+/// <c>{fame: 0, talents: [], armory: [], wounds: [], bigDealDay: -1, bigDeals: 0,
 /// trophies: 0, edicts: [], goal: "", mode: "soft", milestone: 0, outcome: "none", outcomeTick: -1}</c>. The worn gear is the
 /// hero's inventory equipment.
 /// </summary>
 /// <param name="Fame">Fame (the level follows from it).</param>
 /// <param name="Talents">Talent ids in the order they were chosen.</param>
 /// <param name="Armory">Spare gear ids in the order they came.</param>
-/// <param name="Captives">Freed captives waiting for a house (AP6).</param>
 /// <param name="Wounds">Guard points the places of power lost (AP5), by point.</param>
 /// <param name="BigDealDay">Day of <paramref name="BigDeals"/>; -1 before the first big deal.</param>
 /// <param name="BigDeals">Big deals that brought fame that day.</param>
@@ -105,17 +104,11 @@ public sealed record SaveBodyDto(
 /// Concept rework step 1 (A2-38), format v25 without a bump: the party's «лёгкая разведка» (a raid's camp is explored when the raid ends);
 /// written only when on, a file without it reads as off.
 /// </param>
-public sealed record ChiefDto(int Fame, IReadOnlyList<string> Talents, IReadOnlyList<string> Armory, IReadOnlyList<WaitingCaptiveDto> Captives, IReadOnlyList<PlaceWoundDto> Wounds, long BigDealDay, int BigDeals,
+public sealed record ChiefDto(int Fame, IReadOnlyList<string> Talents, IReadOnlyList<string> Armory, IReadOnlyList<PlaceWoundDto> Wounds, long BigDealDay, int BigDeals,
     int Trophies, IReadOnlyList<EdictDto> Edicts, string Goal, string Mode, int Milestone, string Outcome, long OutcomeTick,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? RuinTick = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Setbacks = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EasyScouting = null);
-
-/// <summary>A freed captive waiting at its place (format v24).</summary>
-/// <param name="Point">Index of the place of power.</param>
-/// <param name="Profession">Profession id.</param>
-/// <param name="UntilTick">Tick it goes to the people.</param>
-public sealed record WaitingCaptiveDto(int Point, string Profession, long UntilTick);
 
 /// <summary>Guard points a place of power lost (format v24).</summary>
 /// <param name="Point">Index of the place of power.</param>

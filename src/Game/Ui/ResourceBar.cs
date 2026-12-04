@@ -504,11 +504,6 @@ public partial class ResourceBar : HBoxContainer
             // Wave 3 (К8): the day's balance: tax in, wages out (trade and building come on top: the trend above).
             DailyBalance day = _balance ?? new DailyBalance(overview.TaxPerDay, 0, 0, 0, 0, 0, -1);
             tip.Append('\n').Append(BuildingText.Format(this, "ui.res.tax", day.Tax));
-            if (day.Places > 0)
-            {
-                tip.Append('\n').Append(BuildingText.Format(this, "ui.res.places", day.Places)); // wave 4: the places of power
-            }
-
             if (day.Wages > 0)
             {
                 tip.Append('\n').Append(BuildingText.Format(this, "ui.res.wages", day.Wages, day.Soldiers));

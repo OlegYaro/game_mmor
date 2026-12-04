@@ -131,6 +131,6 @@ internal static partial class BuiltInCommands
             string.Create(inv, $"bonus: attack +{bonus.Attack}, defense +{bonus.Defense}, health +{bonus.Health}, sight +{bonus.Sight}, speed +{bonus.SpeedPermille}‰"),
             "talents: " + Names(chief.Talents) + "; offered: " + (ChiefRules.Offer(sim) is { Count: > 0 } offer ? string.Join(" | ", offer.Select(t => t.Id)) : "none"),
             "gear worn: " + (GearRules.Worn(sim).Any() ? string.Join(", ", GearRules.Worn(sim).Select(g => g.Id)) : "none") + "; armory: " + Names(chief.Armory),
-            string.Create(inv, $"waiting captives: {chief.WaitingCaptives.Count}; wounded places: {chief.Wounds.Count}; trophies given: {chief.TrophiesGiven}"));
+            string.Create(inv, $"wounded places: {chief.Wounds.Count}; trophies given: {chief.TrophiesGiven}"));
     }
 }

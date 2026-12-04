@@ -57,7 +57,7 @@ public partial class UiShots
             GD.Print($"UI_SHOTS lairs: {LairSites.KindOf(sim, point).Id} at {poi.X},{poi.Y}, guard {LairSites.OccupantsOf(sim, point).Count}: {LairText.Card(_root, sim, point)}");
             await Shot("w4_01_lair_guard");
 
-            // The guard falls: the letter «Найдено…» (the cache and the income), then the place under the player's banner. The
+            // The guard falls: the letter «Найдено…» (the cache; step 2 wave 2.4a: a one-time find), then the taken place. The
             // director looks at the game first (its first look is silent).
             director.Enabled = true;
             await Frames(5);
@@ -79,7 +79,7 @@ public partial class UiShots
             await Seconds(1);
             await Shot("w4_03_lair_taken");
 
-            // The map: every place of power named after scouting (kind and guard, or «ваше»).
+            // The map: every place of power named after scouting (kind and guard, or «взято»).
             if (_root.Minimap is { Window: null } minimap)
             {
                 minimap.ToggleExpanded();

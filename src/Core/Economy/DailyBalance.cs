@@ -15,11 +15,10 @@ namespace Core.Economy;
 /// <param name="Harvest">Food units a day the staffed fields and bakeries give now (<see cref="FoodSupply.HarvestPerDay"/>).</param>
 /// <param name="Firewood">Firewood a day of this winter, or of the coming one (0 without a winter).</param>
 /// <param name="DaysToWinter">Days to the next winter (0 in winter, -1 without one).</param>
-/// <param name="Places">Wave 4: gold the places of power the player holds pay this morning (<see cref="Loot.LairSites.Yield"/>).</param>
-public sealed record DailyBalance(int Tax, int Wages, int Soldiers, long ArmyFood, long Harvest, long Firewood, int DaysToWinter, int Places = 0)
+public sealed record DailyBalance(int Tax, int Wages, int Soldiers, long ArmyFood, long Harvest, long Firewood, int DaysToWinter)
 {
-    /// <summary>Tax and the places' income less wages.</summary>
-    public int Net => Tax + Places - Wages;
+    /// <summary>Tax less wages.</summary>
+    public int Net => Tax - Wages;
 
     /// <summary>The balance now.</summary>
     public static DailyBalance Of(Simulation sim)
@@ -28,6 +27,6 @@ public sealed record DailyBalance(int Tax, int Wages, int Soldiers, long ArmyFoo
         int toWinter = Seasons.DaysUntilWinter(sim);
         SeasonDef winter = toWinter < 0 ? Seasons.Current(sim) : Seasons.OfDay(sim, sim.Now.Day + toWinter);
         return new DailyBalance(FoodSupply.TaxPerDay(sim), FoodSupply.WagesPerDay(sim), FoodSupply.Soldiers(sim), FoodSupply.ArmyFoodPerDay(sim),
-            FoodSupply.HarvestPerDay(sim), toWinter < 0 ? 0 : Seasons.FirewoodPerDay(sim, winter), toWinter, Loot.LairSites.Yield(sim));
+            FoodSupply.HarvestPerDay(sim), toWinter < 0 ? 0 : Seasons.FirewoodPerDay(sim, winter), toWinter);
     }
 }

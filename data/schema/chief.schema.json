@@ -39,11 +39,6 @@
                 "minimum": 0,
                 "maximum": 10000
               },
-              "placeDefended": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000
-              },
               "pointOpened": {
                 "type": "integer",
                 "minimum": 0,
@@ -79,7 +74,6 @@
               "residentArrived",
               "raidRepelled",
               "placeTaken",
-              "placeDefended",
               "pointOpened",
               "campPlundered",
               "campDestroyed",
@@ -169,12 +163,6 @@
               "speedPermille"
             ],
             "additionalProperties": false
-          },
-          "captiveWaitDays": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 365,
-            "description": "Days a freed captive waits at its place for a free house (AP6)."
           },
           "placeRecoverDays": {
             "type": "integer",
@@ -481,7 +469,6 @@
           "perLevel",
           "branches",
           "gearScore",
-          "captiveWaitDays",
           "placeRecoverDays",
           "trophies",
           "duplicateGearGold",

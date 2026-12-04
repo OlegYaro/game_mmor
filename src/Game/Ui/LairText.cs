@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using Core.Content;
 using Core.Loot;
 using Core.Sim;
@@ -9,8 +8,8 @@ namespace Game.Ui;
 
 /// <summary>
 /// The places of power in words (wave 4, Q9; Core says what they are, <see cref="LairSites.Describe"/>): the kind and its
-/// guard («Стая волков: 3 волка»), the estimate against the force near the hero, what taking it pays and who is held there; a
-/// held place's income or the band on it. Shared by the click on a place, the map's markers and the toasts.
+/// guard («Стая волков: 3 волка»), the estimate against the force near the hero and the cache taking it finds once (step 2,
+/// wave 2.4a: a one-time find). Shared by the click on a place, the map's markers and the toasts.
 /// </summary>
 public static class LairText
 {
@@ -37,43 +36,29 @@ public static class LairText
         return owner.Tr("lair.estimate." + estimate.ToString().ToLowerInvariant());
     }
 
-    /// <summary>What a taken place pays: «+12 зол. в день».</summary>
+    /// <summary>What taking the place finds once: «клад: 40–80 зол., Слиток ×4–6».</summary>
     public static string Reward(Node owner, LairKindDef kind)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(kind);
-        return string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.income"), kind.IncomeGold);
+        string items = string.Concat(kind.Cache.Items.Select(i => ", " + owner.Tr("item." + i.Item + ".name") + " ×"
+            + (i.Min == i.Max ? i.Min.ToString(CultureInfo.InvariantCulture) : string.Create(CultureInfo.InvariantCulture, $"{i.Min}–{i.Max}"))));
+        return string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.cache"), kind.Cache.GoldMin, kind.Cache.GoldMax, items);
     }
 
-    /// <summary>
-    /// The whole card of place <paramref name="point"/>: a guarded one — kind, guard, estimate, reward, captive; a held one —
-    /// its income, or the band on it.
-    /// </summary>
+    /// <summary>The whole card of place <paramref name="point"/>: a guarded one — kind, guard, estimate, its cache; a taken one — that it is taken.</summary>
     public static string Card(Node owner, Simulation sim, int point)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(sim);
         LairInfo info = LairSites.Describe(sim, point);
         string name = KindName(owner, info.Kind.Id);
-        if (info.Taken)
-        {
-            return info.Occupied
-                ? string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.card.occupied"), name, info.OnMap)
-                : string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.card.held"), name, Reward(owner, info.Kind));
-        }
-
-        var text = new StringBuilder();
-        text.Append(string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.card.guarded"), name, Guard(owner, info), Estimate(owner, info.Estimate),
-            Reward(owner, info.Kind)));
-        if (info.Captive is { } captive)
-        {
-            text.Append(' ').Append(string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.card.captive"), owner.Tr("profession." + captive + ".name").ToLowerInvariant()));
-        }
-
-        return text.ToString();
+        return info.Taken
+            ? string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.card.held"), name)
+            : string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.card.guarded"), name, Guard(owner, info), Estimate(owner, info.Estimate), Reward(owner, info.Kind));
     }
 
-    /// <summary>The short label of a place on the map: «Каменоломня · Стая (3)» or «Каменоломня · ваша».</summary>
+    /// <summary>The short label of a place on the map: «Каменоломня · Стая (3)» or «Каменоломня · взято».</summary>
     public static string MapLabel(Node owner, Simulation sim, int point)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -82,7 +67,7 @@ public static class LairText
         string name = KindName(owner, info.Kind.Id);
         if (info.Taken)
         {
-            return string.Format(CultureInfo.InvariantCulture, owner.Tr(info.Occupied ? "ui.lair.map.occupied" : "ui.lair.map.held"), name);
+            return string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.map.held"), name);
         }
 
         int fighters = info.GuardUnits.Sum(u => u.Count);

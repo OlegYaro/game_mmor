@@ -148,14 +148,13 @@ internal static class SaveMapper
     }
 
     /// <summary>The chief with nothing earned: what a v23 save and a save without a world hold (format v24).</summary>
-    public static ChiefDto DefaultChief { get; } = new(0, [], [], [], [], -1, 0, 0, [], string.Empty, Heroes.ChiefState.DefaultMode, 0, "none", -1);
+    public static ChiefDto DefaultChief { get; } = new(0, [], [], [], -1, 0, 0, [], string.Empty, Heroes.ChiefState.DefaultMode, 0, "none", -1);
 
     // Frame K-3 (format v24): the chief by ids.
     private static ChiefDto ToDto(Heroes.ChiefSnapshot chief, ContentCatalog content) => new(
         chief.Fame,
         chief.Talents.Select(t => content.Get(t).Id).ToArray(),
         chief.Armory.Select(g => content.Get(g).Id).ToArray(),
-        chief.WaitingCaptives.Select(c => new WaitingCaptiveDto(c.Point, content.Get(c.Profession).Id, c.UntilTick)).ToArray(),
         chief.Wounds.Select(w => new PlaceWoundDto(w.Point, w.LostPoints, w.UntilTick)).ToArray(),
         chief.BigDealDay,
         chief.BigDeals,
@@ -179,11 +178,6 @@ internal static class SaveMapper
             dto.Fame,
             (dto.Talents ?? throw new InvalidDataException("The chief has no talents list.")).Select(t => Id(t, "talent")).ToArray(),
             (dto.Armory ?? throw new InvalidDataException("The chief has no armory.")).Select(g => Id(g, "gear")).ToArray(),
-            (dto.Captives ?? throw new InvalidDataException("The chief has no captives list.")).Select(c =>
-            {
-                NotNull(c, "waiting captive");
-                return new Heroes.WaitingCaptive(c.Point, Id(c.Profession, "profession"), c.UntilTick);
-            }).ToArray(),
             (dto.Wounds ?? throw new InvalidDataException("The chief has no wounds list.")).Select(w =>
             {
                 NotNull(w, "place wound");
@@ -502,7 +496,7 @@ internal static class SaveMapper
     // A chief with nothing earned (a save without a world holds only this).
     private static bool IsDefault(ChiefDto? chief) =>
         chief is not null && chief.Fame == 0 && (chief.Talents?.Count ?? 0) == 0 && (chief.Armory?.Count ?? 0) == 0
-        && (chief.Captives?.Count ?? 0) == 0 && (chief.Wounds?.Count ?? 0) == 0 && chief.BigDealDay == -1 && chief.BigDeals == 0
+        && (chief.Wounds?.Count ?? 0) == 0 && chief.BigDealDay == -1 && chief.BigDeals == 0
         && chief.Trophies == 0 && (chief.Edicts?.Count ?? 0) == 0 && chief.Goal == string.Empty && chief.Mode == Heroes.ChiefState.DefaultMode && chief.Milestone == 0
         && chief.Outcome == "none" && chief.OutcomeTick == -1 && chief.RuinTick is null && chief.Setbacks is null && chief.EasyScouting is null;
 

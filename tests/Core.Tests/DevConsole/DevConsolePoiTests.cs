@@ -71,7 +71,7 @@ public sealed class DevConsolePoiTests
         Assert.False(console.Execute("lair x").Success);
         ConsoleResult none = console.Execute("lair");
         Assert.True(none.Success, none.Text);
-        Assert.StartsWith($"places of power: {Core.Loot.LairSites.All(sim).Count}, 0 explored, 0 held; income 0 gold a day", none.Lines[0], StringComparison.Ordinal);
+        Assert.StartsWith($"places of power: {Core.Loot.LairSites.All(sim).Count}, 0 explored, 0 taken; force near the hero", none.Lines[0], StringComparison.Ordinal);
 
         sim.Enqueue(new RevealAllCommand());
         sim.Step();

@@ -144,14 +144,9 @@ internal sealed class RunMetrics
     private int _militiaWithdrew;
     private int _caravans;
 
-    // Wave 4: the places of power (taken, income, attacks), the healers' treatments, the points opened without a find.
+    // Wave 4: the places of power taken (step 2, wave 2.4a: a one-time find), the healers' treatments, the points opened without a find.
     private long _lastLair;
     private int _lairsTaken;
-    private int _captivesFreed;
-    private long _lairIncome;
-    private int _lairAttacks;
-    private int _lairPlundered;
-    private int _lairDefended;
     private int _treated;
     private int _healerBusy;
     private int _openedSeen;
@@ -921,11 +916,6 @@ internal sealed class RunMetrics
         Add("pois_opened", world.Pois.OpenedCount);
         Add("pois_empty", _emptyOpened);
         Add("lairs_taken", _lairsTaken);
-        Add("captives_freed", _captivesFreed);
-        Add("lair_income", _lairIncome);
-        Add("lair_attacks", _lairAttacks);
-        Add("lair_plundered", _lairPlundered);
-        Add("lair_defended", _lairDefended);
         Add("smith_at_forge", SmithAtForge(sim) ? 1 : 0);
         Add("healer_treated", _treated);
         Add("healer_busy", _healerBusy);
@@ -1281,28 +1271,10 @@ internal sealed class RunMetrics
             }
 
             _lastLair = e.Sequence;
-            switch (e.Kind)
+            if (e.Kind == Core.Loot.LairEventKind.Taken)
             {
-                case Core.Loot.LairEventKind.Taken:
-                    _lairsTaken++;
-                    Reach("lair_taken");
-                    break;
-                case Core.Loot.LairEventKind.CaptiveFreed:
-                    _captivesFreed++;
-                    Reach("captive_freed");
-                    break;
-                case Core.Loot.LairEventKind.Income:
-                    _lairIncome += e.Amount;
-                    break;
-                case Core.Loot.LairEventKind.Attacked:
-                    _lairAttacks++;
-                    break;
-                case Core.Loot.LairEventKind.Plundered:
-                    _lairPlundered++;
-                    break;
-                case Core.Loot.LairEventKind.Defended:
-                    _lairDefended++;
-                    break;
+                _lairsTaken++;
+                Reach("lair_taken");
             }
         }
 

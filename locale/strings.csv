@@ -1377,40 +1377,19 @@ lair.estimate.even,равный бой,an even fight
 lair.estimate.hard,опасно: можно проиграть,dangerous: you may lose
 lair.estimate.deadly,"не по силам тем, кто рядом с героем: приведите отряд",beyond the force near the hero: bring a squad
 ui.lair.guard,{0}: {1},{0}: {1}
-ui.lair.income,+{0} зол. в день,+{0} gold a day
+ui.lair.cache,клад: {0}–{1} зол.{2},cache: {0}–{1} gold{2}
 ui.lair.card.guarded,{0} · {1} — {2}. Возьмёте: {3}.,{0} · {1} — {2}. Take it: {3}.
-ui.lair.card.captive,"В плену: {0} — придёт к вам, если в доме есть место.",Held captive: {0} — joins you if a house has room.
-ui.lair.card.held,{0} — ваше место: {1}.,{0} — your place: {1}.
-ui.lair.card.occupied,"{0}: на месте орки ({1}) — дохода нет, пока их не прогнать.",{0}: orcs hold it ({1}) — no income until they are driven off.
+ui.lair.card.held,"{0} — взято, клад найден.","{0} — taken, its cache found."
 ui.lair.map.guarded,{0} · {1} ({2}),{0} · {1} ({2})
-ui.lair.map.held,{0} · ваше,{0} · yours
-ui.lair.map.occupied,{0} · орки!,{0} · orcs!
+ui.lair.map.held,{0} · взято,{0} · taken
 ui.lair.toast.seen,{0}: {1} — {2},{0}: {1} — {2}
-ui.lair.toast.taken,Место «{0}» — ваше! Доход +{1} зол. в день,{0} is yours! Income +{1} gold a day
-ui.lair.toast.captive_freed,Освобождён пленник: {0} — идёт в поселение,A captive is free: the {0} walks to the settlement
-ui.lair.toast.captive_left,Пленник ({0}) ушёл к людям: свободного места в домах не было. Люди благодарны,The captive ({0}) went to the people: no house had room. The people are grateful
-ui.lair.toast.warned,Гонец: орки идут к месту «{0}» ({1} бойцов),Messenger: orcs march on {0} ({1} fighters)
-ui.lair.toast.attacked,Орки у места «{0}»: {1} бойцов. Пока они там — дохода нет,Orcs at {0}: {1} fighters. While they stay there is no income
-ui.lair.toast.defended,Место «{0}» отбито!,{0} is held!
-ui.lair.toast.plundered,Орки ушли от места «{0}» и унесли {1} зол.,The orcs left {0} with {1} gold
+ui.lair.toast.taken,Место «{0}» взято: клад найден,{0} is taken: its cache is found
 herald.found,Найдено: {0} — {1},Found: {0} — {1}
-herald.lair_taken,Место «{0}» — наше: +{1} зол. в день,{0} is ours: +{1} gold a day
+herald.lair_taken,Место «{0}» взято,{0} is taken
 chronicle.lair_taken,Взято место силы: {0}.,A place of power is taken: {0}.
 letter.lair_taken.title,Найдено: {0},Found: {0}
-letter.lair_taken.body,"{0}! Охрана пала, и место «{1}» теперь наше. Что хранила стража, отдано в казну и на склады; отныне место приносит {2} зол. каждое утро. Берегите его: орки вернутся за своим — аванпост с гарнизоном рядом их встретит.",{0}! The guard has fallen and {1} is ours. What it kept went to the treasury and the storages; from now on the place pays {2} gold every morning. Guard it: the orcs will come back for it — an outpost with a garrison nearby will meet them.
-letter.lair_taken.body_grove,"{0}! Охрана пала, и место «{1}» теперь наше. Что хранила стража, отдано на склады; место приносит {2} зол. в день. Берегите его: орки вернутся.","{0}! The guard has fallen and {1} is ours. What it kept went to the storages; the place pays {2} gold a day. Guard it: the orcs will be back."
+letter.lair_taken.body,"{0}! Охрана пала, и место «{1}» взято. Что хранила стража, отдано в казну и на склады.",{0}! The guard has fallen and {1} is taken. What it kept went to the treasury and the storages.
 letter.lair_taken.sign,Ваш верный разведчик,Your faithful scout
-herald.lair_captive_freed,Освобождён пленник: {0} из места «{1}»,A captive is free: the {0} of {1}
-chronicle.lair_captive_freed,Из плена в месте «{1}» освобождён: {0}.,Freed from captivity at {1}: the {0}.
-herald.lair_captive_left,Пленник ({0}) ушёл к людям: в домах не было места,The captive ({0}) went to the people: no house had room
-chronicle.lair_captive_left,Пленник ({0}) из места «{1}» ушёл к людям.,The captive ({0}) of {1} went to the people.
-herald.lair_warned,"Гонец: орки идут к месту «{0}» — через {1} ч, {2} бойцов","Messenger: orcs march on {0} — in {1} h, {2} fighters"
-herald.lair_attacked,Орки у места «{0}»: {1} бойцов,Orcs at {0}: {1} fighters
-chronicle.lair_attacked,Орки напали на место «{0}».,The orcs fell on {0}.
-herald.lair_defended,Место «{0}» отбито,{0} is held
-chronicle.lair_defended,Отбито место «{0}».,{0} was held.
-herald.lair_plundered,"Орки ушли от места «{0}», унеся {1} зол.",The orcs left {0} with {1} gold
-chronicle.lair_plundered,Орки разорили место «{0}» и унесли {1} зол.,The orcs plundered {0} and took {1} gold.
 ui.inspector.status.outpost_no_escort,Конвой не выйдет: нужен 1 стражник или лучник — назначьте «+» (солдата казармы или жителя через казарму),"The convoy cannot leave: it needs 1 guard or archer — assign one with «+» (a soldier of a barracks, or a resident through a barracks)"
 ui.inspector.status.outpost_barracks_escort,Своего гарнизона нет: конвой поведёт солдат казармы,No garrison of its own: a soldier of the barracks escorts the convoy
 ui.inspector.status.no_smith,Без кузнеца — оружие уровня {1}. {0} в кузнице поднимет его до уровня кузницы,Without a smith — weapons of tier {1}. A {0} at the forge lifts them to the forge's level
@@ -1420,7 +1399,6 @@ ui.residents.state.smith_no_forge,Кузнец без кузницы: поста
 ui.recruit.via_barracks,наймётся через казарму,hired through a barracks
 ui.recruit.confirm_post_hire,"Нанять {0} как {1} и поставить сюда? Место в казарме останется за ним. Назад вернуть нельзя: солдат не распускают, оружие не вернётся.","Recruit {0} as {1} and station them here? Their place in a barracks stays. There is no way back: soldiers are not disbanded, the weapon does not come back."
 ui.trade.none_no_center,"Пока нет костра (центра), караваны не ходят и рынки людей с вами не торгуют: поставьте костёр.","Until there is a campfire (a center), no caravan comes and the human markets do not trade with you: build a campfire."
-ui.res.places,места силы: +{0},places of power: +{0}
 ui.build.req.hero_level,Слава вождя: уровень {0},Chief's fame: level {0}
 ui.build.reason.need_hero_level,"Нужна слава: уровень вождя {0} (сейчас {1}). Слава — за отбитые набеги, места силы, сундуки и руины, новых жителей и большие сделки","Needs fame: chief level {0} (now {1}). Fame comes from repelled raids, places of power, chests and ruins, newcomers and big deals"
 ui.goals.count.herolevel,слава вождя (уровень),chief's fame (level)
@@ -1439,7 +1417,6 @@ ui.hero.fame_top,Слава: {0} — высший уровень,Fame: {0} — t
 ui.hero.fame_rule,Слава — опыт вождя. Её приносят дела поселения и его вождя:,Fame is the chief's experience. The deeds of the settlement and its chief bring it:
 ui.hero.deed.raid,отбитый набег: +{0},a repelled raid: +{0}
 ui.hero.deed.place,взятое место силы: +{0},a place of power taken: +{0}
-ui.hero.deed.place_defended,отбитое у орков место силы: +{0},a place of power held against the orcs: +{0}
 ui.hero.deed.point,открытый сундук или руины: +{0},a chest or ruins opened: +{0}
 ui.hero.deed.resident,новый житель: +{0},a newcomer: +{0}
 ui.hero.deed.camp_plundered,разграбленный лагерь: +{0},a camp plundered: +{0}
@@ -1846,7 +1823,6 @@ ui.factions.refused.release_off,Отпускать лагеря нельзя,Cam
 ui.factions.refused.not_subjugated,Этот лагерь не покорён,This camp is not subjugated
 ui.factions.refused.no_settlement,Такого поселения нет,No such settlement
 ui.factions.deeds.title,Дела с этим народом:,Dealings with this people:
-relation.freed_captive.name,Освобождённый пленный,Freed captive
 relation.subjugate_camp.name,Покорённый лагерь,Subjugated camp
 relation.captive_released.name,Отпущенный пленный,Captive set free
 relation.captive_ransomed.name,Выкуп пленного,Captive ransomed

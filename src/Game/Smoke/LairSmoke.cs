@@ -118,7 +118,7 @@ public static class LairSmoke
             return "lairs: the guard fell but the place was not taken";
         }
 
-        var moment = new Game.Cinema.Moment(Game.Cinema.MomentKind.LairTaken, sim.Tick, poi.X, poi.Y) { Name = LairSites.KindOf(sim, nearest).Id, Amount = 5 };
+        var moment = new Game.Cinema.Moment(Game.Cinema.MomentKind.LairTaken, sim.Tick, poi.X, poi.Y) { Name = LairSites.KindOf(sim, nearest).Id };
         Game.Cinema.MomentCard card = Game.Cinema.MomentText.For(moment, Construction(sim), sim.Calendar.TicksPerDay / Calendar.HoursPerDay, sim.Content);
         string title = card.LetterTitle?.Key is { } key ? root.Tr(key) : string.Empty;
         if (title.Length == 0 || title.Contains("letter.", StringComparison.Ordinal))

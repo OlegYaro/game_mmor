@@ -63,7 +63,7 @@ public sealed class NewsFeedTests
         foreach (string bad in new[]
         {
             "event.faction.raid_warning", "event.faction.raid_arrived", "event.faction.player_raid_ended.beaten",
-            "event.faction.player_raid_ended.losses", "event.travel.interrupted.raid", "ui.lair.toast.attacked", "ui.poi.toast.lost",
+            "event.faction.player_raid_ended.losses", "event.travel.interrupted.raid", "ui.poi.toast.lost",
             "ui.res.storage.toast_full", "ui.residents.toast.food_low", "ui.outpost.full.toast",
         })
         {

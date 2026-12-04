@@ -260,25 +260,7 @@ public partial class ResidentMessages : Node
                     Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.seen"), name, LairText.Guard(this, info), LairText.Estimate(this, info.Estimate)));
                     break;
                 case Core.Loot.LairEventKind.Taken when !MomentDirector.Covers(MomentKind.LairTaken):
-                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.taken"), name, e.Amount));
-                    break;
-                case Core.Loot.LairEventKind.CaptiveFreed when !MomentDirector.Covers(MomentKind.LairCaptive):
-                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.captive_freed"), Tr("profession." + e.Name + ".name")));
-                    break;
-                case Core.Loot.LairEventKind.CaptiveLeft when !MomentDirector.Covers(MomentKind.LairCaptive):
-                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.captive_left"), Tr("profession." + e.Name + ".name")));
-                    break;
-                case Core.Loot.LairEventKind.AttackWarned when !MomentDirector.Covers(MomentKind.LairThreat):
-                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.warned"), name, e.Amount));
-                    break;
-                case Core.Loot.LairEventKind.Attacked when !MomentDirector.Covers(MomentKind.LairThreat):
-                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.attacked"), name, e.Amount));
-                    break;
-                case Core.Loot.LairEventKind.Defended when !MomentDirector.Covers(MomentKind.LairDefended):
-                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.defended"), name));
-                    break;
-                case Core.Loot.LairEventKind.Plundered when !MomentDirector.Covers(MomentKind.LairPlundered):
-                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.plundered"), name, e.Amount));
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.taken"), name));
                     break;
             }
         }
