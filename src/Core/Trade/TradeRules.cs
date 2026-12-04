@@ -18,7 +18,7 @@ namespace Core.Trade;
 /// (<see cref="TradeCommand"/>: a positive count buys, a negative one sells). Gold is paid from and sold into the settlement's
 /// treasury (wave 1b, <see cref="Treasury"/>); goods the player sells come like a building cost (<see cref="CountTradable"/>): the
 /// hero's backpack first, then the main storages in entity order (no outpost: ECO-010, its stock is the mine's ore for the
-/// convoy); goods the player buys go into the main storages (no outpost) in entity order. A deal is all or nothing: a check that
+/// outpost's cart); goods the player buys go into the main storages (no outpost) in entity order. A deal is all or nothing: a check that
 /// fails refuses it with a <see cref="TradeEventKind.Refused"/> event and changes nothing. A deal worth at least
 /// <see cref="TradeBalanceDef.MinBonusGold"/> adds a <see cref="TradeBalanceDef.TradeReason"/> modifier (+1 in the data) to the
 /// relation with the caravan's faction, at most <see cref="TradeBalanceDef.BonusesPerDay"/> per game day (FR-FAC-04). No random
@@ -173,7 +173,7 @@ public static class TradeRules
 
     /// <summary>
     /// How many of <paramref name="item"/> the player can sell: the hero's backpack and the main storages (ECO-010: an
-    /// outpost's storage holds its mine's ore for the convoy, not goods for sale).
+    /// outpost's storage holds its mine's ore for its cart, not goods for sale).
     /// </summary>
     public static int CountTradable(Simulation sim, DefId item)
     {

@@ -323,7 +323,6 @@ ui.residents.phase.to_target,идёт на место,on the way there
 ui.residents.phase.working,за работой,at work
 ui.residents.phase.to_storage,несёт добычу на склад,carrying the yield to a storage
 ui.residents.phase.to_source,идёт за сырьём,fetching the materials
-ui.residents.phase.waiting,ждёт конвой,waiting for the convoy
 ui.residents.home.yes,Есть,Yes
 ui.residents.home.no,Бездомный,Homeless
 ui.residents.summary.population,Жителей: {0} из {1} мест в домах,Residents: {0} with {1} places in houses
@@ -676,7 +675,7 @@ building.wall_stairs.desc,"Лестница вплотную к стене: по
 building.barracks.desc,"Казарма. Кнопкой «+» нанимается мечник (меч со склада) или лучник (лук со склада); солдат не распускают. Солдаты тренируются, патрулируют и защищают поселение по тревоге.","Barracks. “+” recruits a swordsman (a sword from a storage) or an archer (a bow from a storage); soldiers are never disbanded. Soldiers drill, patrol and defend the settlement on alarm."
 building.siege_workshop.desc,"Осадная мастерская собирает мантелеты, баллисты и катапульты для штурма лагерей и стен. Машины изготавливаются здесь из дерева и камня и ждут приказа у мастерской.","The siege workshop builds mantlets, ballistas and catapults for assaulting camps and walls. Engines are made here from wood and stone and wait for orders by the workshop."
 building.scout_lodge.desc,"Дом разведчиков: здесь живут один-два следопыта из жителей. Они разведывают известный лагерь по метке и приносят свежие сведения, но могут не вернуться.","The scout lodge houses one or two scouts taken from the residents. They scout a known camp by its mark and bring back fresh intelligence, but may not return."
-building.outpost.desc,"Аванпост за пределами территории: закрепляет за поселением дальний участок земли и его ресурсы. Склад — только для шахты на его земле; руду домой везёт конвой с охраной: солдат гарнизона или, без него, солдат казармы.","An outpost beyond the territory: it claims a distant piece of land and its resources. Its stock is for the mine on its land only; a convoy with an escort carries the ore home: a soldier of its garrison or, without one, a soldier of a barracks."
+building.outpost.desc,"Аванпост за пределами территории: закрепляет за поселением дальний участок земли и его ресурсы. Склад — только для шахты на его земле; раз в сутки он сам отправляет повозку с рудой по дороге на главный склад. Гарнизон только для обороны.","An outpost beyond the territory: it claims a distant piece of land and its resources. Its stock is for the mine on its land only; once a day it sends a cart with the ore along the road to the main storage. The garrison is for defence only."
 building.orc_hall.desc,Шатёр вождя в лагере орков.,The chieftain's hall of an orc camp.
 building.orc_hut.desc,Хижина в лагере орков.,A hut of an orc camp.
 building.human_hall.desc,"Ратуша деревни, города или замка людей: при уничтожении поселение исчезает.","The hall of a human village, town or castle: when it falls, the settlement is gone."
@@ -758,17 +757,13 @@ ui.map.zoom_reset,Вся карта (0),Whole map (0)
 ui.map.layer_tip,Показать или скрыть на карте,Show or hide on the map
 build.reason.no_soldier,Нет свободного солдата,No free soldier
 ui.build.result.no_soldier,"Нет свободного солдата: наймите его в казарме, пост берёт солдат только оттуда","No free soldier: recruit one in the barracks, a post takes soldiers only from there"
-ui.residents.work.haul,Везёт груз с аванпоста,Hauling from an outpost
-ui.residents.state.load_outpost_full,Ждёт вывоза: склад аванпоста полон ({0}),Waiting for pickup: the outpost's stock is full ({0})
-ui.residents.state.idle_outpost_full,Ждёт вывоза: склад аванпоста полон,Waiting for pickup: the outpost's stock is full
+ui.residents.state.load_outpost_full,Аванпост полон ({0}) — ждёт повозку в {1},The outpost is full ({0}) — waits for the cart at {1}
+ui.residents.state.idle_outpost_full,Аванпост полон — ждёт повозку в {0},The outpost is full — waits for the cart at {0}
 ui.inspector.garrison.away,на посту: {0},on a post: {0}
 ui.inspector.garrison.add_post,Поставить солдата из казармы (слот в казарме остаётся за ним),Station a soldier of the barracks (its place in the barracks stays)
 ui.inspector.garrison.remove_post,Вернуть последнего солдата в его казарму,Send the last soldier back to its barracks
 ui.recruit.empty_post,"Некого поставить: в казармах нет свободных солдат этой роли. Нанимают их в карточке казармы","Nobody to station: no free soldier of this role in the barracks. They are hired on the barracks' card"
 ui.recruit.confirm_post,Поставить {0} сюда как {1}?,Station {0} here as {1}?
-ui.outpost.full.title,Аванпост полон,Outpost full
-ui.outpost.full.text,"Склад аванпоста полон ({0} из {1}): шахтёры ждут вывоза. Руду вывезет конвой с охраной — солдат гарнизона или, без него, солдат казармы; без солдат вывоза нет.","The outpost's stock is full ({0} of {1}): its miners wait for pickup. A convoy with an escort carries the ore away — a soldier of the garrison or, without one, a soldier of a barracks; without soldiers there is no convoy."
-ui.outpost.full.toast,"Аванпост полон: шахтёры ждут вывоза","Outpost full: the miners wait for pickup"
 ui.window.factions_button,Фракции (O),Factions (O)
 ui.factions.empty,Фракции ещё не определены,No factions yet
 ui.factions.race.human,Люди,Humans
@@ -1348,8 +1343,11 @@ chronicle.lair_taken,Взято место силы: {0}.,A place of power is ta
 letter.lair_taken.title,Найдено: {0},Found: {0}
 letter.lair_taken.body,"{0}! Охрана пала, и место «{1}» взято. Что хранила стража, отдано в казну и на склады.",{0}! The guard has fallen and {1} is taken. What it kept went to the treasury and the storages.
 letter.lair_taken.sign,Ваш верный разведчик,Your faithful scout
-ui.inspector.status.outpost_no_escort,Конвой не выйдет: нужен 1 стражник или лучник — назначьте «+» (солдата казармы или жителя через казарму),"The convoy cannot leave: it needs 1 guard or archer — assign one with «+» (a soldier of a barracks, or a resident through a barracks)"
-ui.inspector.status.outpost_barracks_escort,Своего гарнизона нет: конвой поведёт солдат казармы,No garrison of its own: a soldier of the barracks escorts the convoy
+ui.inspector.outpost.fill,Склад аванпоста: {0} из {1},Outpost stock: {0} of {1}
+ui.inspector.outpost.cart_at,Повозка: в {0},Cart: at {0}
+ui.inspector.outpost.cart_road,"Повозка: в пути, ещё ~{0} ч","Cart: on the road, ~{0} h left"
+ui.inspector.outpost.cart_waits,Повозка: ждёт места на складе,Cart: waits for room in the storages
+ui.inspector.outpost.cart_no_road,Повозка: нет дороги к складу,Cart: no road to a storage
 ui.inspector.status.no_smith,Без кузнеца — оружие уровня {1}. {0} в кузнице поднимет его до уровня кузницы,Without a smith — weapons of tier {1}. A {0} at the forge lifts them to the forge's level
 ui.residents.state.healer_treats,Лечит раненых,Treats the wounded
 ui.residents.state.healer_waits,Ждёт раненых: лечит после боя,Waits for the wounded: treats them after a fight
@@ -1844,7 +1842,7 @@ ui.storage.col.state,Состояние,State
 ui.storage.cells,Склад: {0} из {1} · складов: {2},Storage: {0} of {1} · storages: {2}
 ui.storage.full,Склады почти полны: постройте склад или поднимите уровень,Storages are almost full: build a storage or upgrade one
 ui.storage.nodata,нет данных,no data
-ui.storage.outposts,Аванпосты: только для шахтёров в радиусе,Outposts: for the miners in their radius only
+ui.storage.outposts,"Аванпосты: шахтёры кладут сюда, повозка раз в сутки везёт на склад","Outposts: the miners store here, a cart takes it to the storage once a day"
 ui.storage.deposit.none,Выберите склад,Choose a storage
 ui.storage.detail.none,Выберите склад в списке,Choose a storage in the list
 ui.storage.limit.unit_days,дн.,d.

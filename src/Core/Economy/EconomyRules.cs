@@ -29,10 +29,19 @@ internal static class EconomyRules
     /// <summary>Log category of economy events.</summary>
     public const string LogCategory = "economy";
 
-    /// <summary>Economy system body: at the start of a day the meal, a shortage's consequences and the tax.</summary>
+    /// <summary>
+    /// Economy system body: every tick the outposts' carts (step 2 wave 2.4б, <see cref="OutpostCarts"/>); at the start of a day
+    /// the meal, a shortage's consequences and the tax.
+    /// </summary>
     public static void Update(Simulation sim)
     {
-        if (sim.World is not { } world || sim.Tick == 0 || sim.Now.TickOfDay != 0)
+        if (sim.World is not { } world || sim.Tick == 0)
+        {
+            return;
+        }
+
+        OutpostCarts.Update(sim, world);
+        if (sim.Now.TickOfDay != 0)
         {
             return;
         }

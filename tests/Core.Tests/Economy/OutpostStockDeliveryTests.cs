@@ -39,7 +39,7 @@ public sealed class OutpostStockDeliveryTests
 
     private static int Total(Simulation sim, EntityId storage) => Storages.TotalStored(sim.World!, storage);
 
-    // Wave 3 (ECO-010): the outpost's ore is for its convoy, not for sale: the trade counts and takes the main storages only.
+    // Wave 3 (ECO-010): the outpost's ore is for its cart (step 2 wave 2.4б), not for sale: the trade counts and takes the main storages only.
     [Fact]
     [Trait("Req", "FR-BUILD-10")]
     [Trait("Req", "FR-ECO-07")]

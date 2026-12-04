@@ -111,7 +111,7 @@ public partial class InspectorPanel
     /// <summary>The workers line: «Работники N/M» and the names, one per line after the first.</summary>
     public string WorkersText => _workersText;
 
-    /// <summary>Why the building stands or what holds it (wave 4: the outpost's convoy rule, the forge without its smith), empty when nothing.</summary>
+    /// <summary>Why the building stands or what holds it (wave 4: the forge without its smith), empty when nothing.</summary>
     public string WorkStatusText => _work.Visible ? _statusText ?? string.Empty : string.Empty;
 
     /// <summary>The work speed of a workshop's level (25.10.2026: an upgrade makes it faster); empty for other buildings.</summary>
@@ -315,11 +315,9 @@ public partial class InspectorPanel
         ShowResource(world, content, building, kind);
         string? reason = garrison ? null : WorkshopUi.IdleReason(sim, Selected, building, kind, crew.Count, recipe, shop);
 
-        // Wave 4: the outpost's convoy rule (SIM-009) and the forge without its smith (ECO-039) are said on the building.
+        // Wave 4: the forge without its smith (ECO-039) is said on the building.
         string? status = BuildingStatuses.Of(sim, Selected) switch
         {
-            { Kind: BuildingStatusKind.OutpostNoEscort } => Tr("ui.inspector.status.outpost_no_escort"),
-            { Kind: BuildingStatusKind.OutpostBarracksEscort } => Tr("ui.inspector.status.outpost_barracks_escort"),
             { Kind: BuildingStatusKind.NoSmith } smith => BuildingText.Format(this, "ui.inspector.status.no_smith", Tr("profession." + smith.Item + ".name"), smith.Count),
             _ => null,
         };

@@ -51,9 +51,6 @@ internal sealed record SettlerOptions
 
     public bool Mine { get; init; } = true;
 
-    /// <summary>Posts a soldier into the outpost's garrison (wave 4: without one a soldier of the barracks escorts the convoy).</summary>
-    public bool PostOutpostSoldier { get; init; } = true;
-
     /// <summary>
     /// Wave 4 (SIM-009): the mine goes on the nearest vein farther than this many tiles from the center (0: the nearest vein), so
     /// it stays behind an outpost even once the town's land has grown.
@@ -451,7 +448,7 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         {
             if (_o.Mine)
             {
-                KeepMine(bot, postSoldier: _o.PostOutpostSoldier, beyond: _o.MineBeyondTiles);
+                KeepMine(bot, beyond: _o.MineBeyondTiles);
             }
 
             if (_o.IronChain)
@@ -469,16 +466,13 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
                     if (BotQueries.IsActive(bot, forges[i]))
                     {
                         bot.Staff(forges[i], 1);
-
-                        // A bow first when an outpost waits for a soldier and no sword is there (its convoy needs one).
-                        bool bowForOutpost = i == 0 && OutpostNeedsSoldier && bot.Stored("sword") == 0 && bot.Stored("bow") == 0;
-                        if (_o.IronChain && _o.Bows && i == 1 && !bowForOutpost)
+                        if (_o.IronChain && _o.Bows && i == 1)
                         {
                             // Wave 2: the second forge of the design makes the bows its archers lack, not the whole lumber.
                             int archers = Math.Min(_o.Archers, Math.Max(2, bot.Population / 6));
                             bot.KeepWorkshopUpTo(forges[i], "recipe_bow", archers - bot.CountProfession("archer") - bot.Stored("bow"));
                         }
-                        else if (!bowForOutpost && _o.Bows && !_o.IronChain)
+                        else if (_o.Bows && !_o.IronChain)
                         {
                             // Wave 3: a bow-only army makes the bows its archers lack (boards are arrows too, К10), not the whole lumber.
                             int archers = Math.Min(_o.Archers, Math.Max(2, bot.Population / 6));
@@ -486,7 +480,7 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
                         }
                         else
                         {
-                            bot.KeepWorkshop(forges[i], bowForOutpost || (_o.Bows && (!_o.IronChain || i == 1)) ? "recipe_bow" : "recipe_sword");
+                            bot.KeepWorkshop(forges[i], _o.Bows && (!_o.IronChain || i == 1) ? "recipe_bow" : "recipe_sword");
                         }
                     }
                 }

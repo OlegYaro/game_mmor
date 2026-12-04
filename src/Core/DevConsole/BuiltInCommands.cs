@@ -511,12 +511,26 @@ internal static partial class BuiltInCommands
                     $" | stock {Economy.Storages.TotalStored(world, owners[i])}/{Economy.Storages.CapacityOf(sim.Content, b)}{(items.Length == 0 ? string.Empty : ": " + items)}");
             }
 
+            // Step 2 wave 2.4б: an outpost's cart.
+            Economy.OutpostCartStatus cart = Economy.OutpostCarts.StatusOf(sim, owners[i]);
+            if (cart.State != Economy.OutpostCartState.None)
+            {
+                line += string.Create(inv, $" | cart {cart.State.ToString().ToLowerInvariant()}{(cart.Tick > 0 ? $" tick {cart.Tick}" : string.Empty)}{(cart.Load > 0 ? $" with {cart.Load}" : string.Empty)}");
+            }
+
             lines.Add(line);
         }
 
         if (owners.Length == 0)
         {
             lines.Add("no buildings");
+        }
+
+        foreach (Economy.OutpostCart cart in world.Carts)
+        {
+            string goods = string.Join(", ", cart.Load.Select(s => string.Create(inv, $"{sim.Content.Get(s.Item).Id} {s.Count}")));
+            lines.Add(string.Create(inv,
+                $"cart of {cart.Outpost} -> storage {cart.Storage}: left tick {cart.DepartTick}, {(sim.Tick < cart.ArriveTick ? "arrives" : "waits for room since")} tick {cart.ArriveTick}, {cart.Path.Count} tiles: {goods}"));
         }
 
         if (world.BuildingEvents.Count > 0)

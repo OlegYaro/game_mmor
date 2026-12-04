@@ -64,7 +64,7 @@ public sealed class NewsFeedTests
         {
             "event.faction.raid_warning", "event.faction.raid_arrived", "event.faction.player_raid_ended.beaten",
             "event.faction.player_raid_ended.losses", "event.travel.interrupted.raid", "ui.poi.toast.lost",
-            "ui.res.storage.toast_full", "ui.residents.toast.food_low", "ui.outpost.full.toast",
+            "ui.res.storage.toast_full", "ui.residents.toast.food_low",
         })
         {
             Assert.NotEqual(NewsLevel.News, File.LevelOf(bad));

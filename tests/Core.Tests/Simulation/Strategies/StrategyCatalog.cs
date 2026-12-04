@@ -219,8 +219,7 @@ internal static class StrategyCatalog
         Settler(new SettlerOptions
         {
             Name = "design_nopost",
-            Description = "Как design, но рудник за аванпостом (жила дальше 140 тайлов, вне земли и города) и без своего гарнизона на посту: с волны 4 конвой ведёт солдат казармы (SIM-009).",
-            PostOutpostSoldier = false,
+            Description = "Как design, но рудник за дальним аванпостом (жила дальше 140 тайлов, вне земли и города), без гарнизона на посту: руду домой раз в сутки везёт повозка аванпоста (шаг 2, волна 2.4б; до неё — конвой с солдатом казармы, SIM-009).",
             MineBeyondTiles = 140,
             Bows = true,
         }, _normal),

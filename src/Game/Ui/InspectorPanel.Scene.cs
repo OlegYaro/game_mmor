@@ -21,10 +21,17 @@ public partial class InspectorPanel
     private const int NightFrom = 21;
     private const int DayFrom = 6;
 
+    /// <summary>
+    /// Step 2 wave 2.4б (ADR 0041): the cart line of an outpost's card («Повозка: в 06:00», «в пути, ещё ~2 ч», «ждёт места на складе»,
+    /// «нет дороги к складу»); empty for any other building.
+    /// </summary>
+    public string OutpostCartText { get; private set; } = string.Empty;
+
     private void ShowScene(Simulation sim, GameWorld world, BuildingDef def, Building building)
     {
         ContentCatalog content = sim.Content;
         _fix = null;
+        OutpostCartText = string.Empty;
         Godot.Texture2D? icon = WorkshopUi.BuildingIcon(def.Id);
         bool own = building.Settlement == Building.PlayerSettlement;
         if (building.State != BuildingState.Active)
@@ -88,6 +95,12 @@ public partial class InspectorPanel
     private void ShowWorkState(Simulation sim, GameWorld world, BuildingDef def, Godot.Texture2D? icon)
     {
         ContentCatalog content = sim.Content;
+        if (_garrison && Outposts.IsOutpost(def) && world.Inventories.Has(Selected))
+        {
+            ShowOutpost(sim, world, icon);
+            return;
+        }
+
         if (_garrison)
         {
             StatusKind kind = _crewCount >= _slotCount ? StatusKind.Good : StatusKind.Info;
@@ -112,7 +125,7 @@ public partial class InspectorPanel
 
         if (_statusText is not null)
         {
-            // The forge without its smith, the outpost's convoy: it works, but the player should know.
+            // The forge without its smith: it works, but the player should know.
             _fix = () => AssignmentsRequested?.Invoke(Selected);
             _ribbon.Set(StatusKind.Warn, icon, _statusText, string.Empty, string.Empty, -1, true);
             _mark.Set(StatusKind.Warn, MarkGlyph.Check, icon);
@@ -131,6 +144,38 @@ public partial class InspectorPanel
         }
 
         _mark.Set(StatusKind.Good, MarkGlyph.Check, icon);
+    }
+
+    // Step 2 wave 2.4б (ADR 0041, replaces the plaque «аванпост полон»): an outpost's line is its stock «Склад аванпоста: N из 500»
+    // with the fill bar, and under it its cart; red without a road, amber while the cart waits for room or the stock fills up.
+    private void ShowOutpost(Simulation sim, GameWorld world, Godot.Texture2D? icon)
+    {
+        int stored = Storages.TotalStored(world, Selected);
+        int capacity = Storages.CapacityOf(sim.Content, world.Buildings.Get(Selected));
+        int permille = capacity == 0 ? 0 : (int)Math.Min(1000, (long)stored * 1000 / capacity);
+        OutpostCartStatus cart = OutpostCarts.StatusOf(sim, Selected);
+        OutpostCartText = CartLine(sim, cart);
+        Goals.StorageAlert alert = StorageAlertOf(stored, capacity);
+        StatusKind kind = cart.State == OutpostCartState.NoRoad ? StatusKind.Bad
+            : cart.State == OutpostCartState.WaitsForRoom || alert != Goals.StorageAlert.None ? StatusKind.Warn
+            : StatusKind.Good;
+        _ribbon.Set(kind, icon, BuildingText.Format(this, "ui.inspector.outpost.fill", stored, capacity), OutpostCartText, Percent(permille),
+            capacity == 0 ? -1 : permille, false);
+        _mark.Set(kind, MarkGlyph.Icon, icon);
+    }
+
+    // The words of an outpost's cart.
+    private string CartLine(Simulation sim, OutpostCartStatus cart)
+    {
+        long hour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+        return cart.State switch
+        {
+            OutpostCartState.OnRoad => BuildingText.Format(this, "ui.inspector.outpost.cart_road", Math.Max(1, (cart.Tick - sim.Tick + hour - 1) / hour)),
+            OutpostCartState.WaitsForRoom => Tr("ui.inspector.outpost.cart_waits"),
+            OutpostCartState.NoRoad => Tr("ui.inspector.outpost.cart_no_road"),
+            _ => BuildingText.Format(this, "ui.inspector.outpost.cart_at",
+                string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{sim.Content.Economy.OutpostCart.Hour:D2}:00")),
+        };
     }
 
     // What a click on the reason does: «Назначения» for a missing worker, the maker of a missing input, the storage for a full store.

@@ -461,27 +461,13 @@ internal abstract class StrategyBase : IStrategy
     /// A mine on the nearest vein, staffed with miners: the hero explores the vein first; outside the territory an outpost
     /// goes next to it first (village era). False while it is not there yet.
     /// </summary>
-    protected bool KeepMine(BotContext bot, int maxDistance = 220, bool postSoldier = true, int beyond = 0)
+    protected static bool KeepMine(BotContext bot, int maxDistance = 220, int beyond = 0)
     {
-        // The crew by the mine's "+" (step 2 wave 2.3в: the only way to miners, no residents window's want). An outpost's convoy
-        // hauls the ore home only with crews and a soldier in the outpost's garrison.
+        // The crew by the mine's "+" (step 2 wave 2.3в: the only way to miners, no residents window's want). Step 2 wave 2.4б: an
+        // outpost's cart takes the ore home once a day by itself, no garrison needed.
         foreach (EntityId mine in bot.Own("mine"))
         {
             bot.Staff(mine, bot.WorkSlots(mine));
-        }
-
-        OutpostNeedsSoldier = false;
-        foreach (EntityId outpost in bot.Own("outpost"))
-        {
-            if (postSoldier && BotQueries.IsActive(bot, outpost) && bot.Crew(outpost) == 0 && !bot.Recruit(outpost, "guard") && !bot.Recruit(outpost, "archer"))
-            {
-                OutpostNeedsSoldier = true;
-                bot.Wait("outpost_needs_soldier");
-                if (bot.Soldiers() > 0)
-                {
-                    bot.Note($"outpost: soldiers exist but none can be posted to the outpost ({Core.Jobs.JobBoard.RecruitCheck(bot.Sim, outpost)})");
-                }
-            }
         }
 
         if (bot.Count("mine") > 0)
@@ -541,12 +527,6 @@ internal abstract class StrategyBase : IStrategy
         bot.Wait("mine_outpost_building");
         return false;
     }
-
-    /// <summary>
-    /// True when an outpost stands without a soldier and no weapon is there to recruit one: its convoy cannot haul the ore
-    /// home (set by <see cref="KeepMine"/>).
-    /// </summary>
-    protected bool OutpostNeedsSoldier { get; private set; }
 
     // ------------------------------------------------------------ military
 

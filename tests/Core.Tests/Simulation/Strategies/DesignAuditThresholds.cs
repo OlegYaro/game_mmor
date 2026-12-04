@@ -124,7 +124,7 @@ internal static class DesignAuditThresholds
 
     /// <summary>
     /// Wave 4 (SIM-009, 03_plan §F «первый меч через собственное производство не позже дня 22»): design, design_nopost (the mine behind
-    /// an outpost without a garrison) and ore_trade forge their first sword by this day on every seed, and make ingots at all.
+    /// a far outpost without a garrison; step 2 wave 2.4б: its cart takes the ore home) and ore_trade forge their first sword by this day on every seed, and make ingots at all.
     /// </summary>
     public const int FirstOwnSwordByDay = 22;
 

@@ -425,6 +425,7 @@ internal static class SaveMapper
                 || components.Job.Count != 0 || components.Workshop.Count != 0 || components.WorkCrew.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Settlement.Treasury != 0 || body.Settlement.StockLimits.Count != 0
+                || (body.Settlement.Carts?.Count ?? 0) != 0
                 || body.Pois.Opened.Count != 0
                 || components.Combatant.Count != 0 || components.CombatOrder.Count != 0 || components.PartyMember.Count != 0
                 || components.Durability.Count != 0 || components.Ladder.Count != 0 || !IsEmpty(body.Factions)
@@ -480,7 +481,8 @@ internal static class SaveMapper
             ToFactions(body.Factions, content),
             ToCombat(body.Combat, content),
             ToLabor(body.Settlement, content),
-            ToChief(body.Chief, content));
+            ToChief(body.Chief, content),
+            ToCarts(body.Settlement, content));
     }
 
     // A chief with nothing earned (a save without a world holds only this).
@@ -496,13 +498,37 @@ internal static class SaveMapper
     {
         if (world is null)
         {
-            return new SettlementDto(string.Empty, 0, Sim.GameWorld.NoLeaveDay, 0, []);
+            return new SettlementDto(string.Empty, 0, Sim.GameWorld.NoLeaveDay, 0, [], []);
         }
 
         LaborBalanceDef labor = content.Labor;
         LaborState state = world.Labor;
         return new SettlementDto(content.Get(world.ReachedEra).Id, world.DaysWithoutFood, world.LastLeaveDay, state.Treasury,
-            state.Holds.Select((hold, i) => new StockLimitDto(labor.StockLimits[i].Id, hold)).ToArray());
+            state.Holds.Select((hold, i) => new StockLimitDto(labor.StockLimits[i].Id, hold)).ToArray(),
+            (world.Carts ?? []).Select(c => new OutpostCartDto(c.Outpost.Index, c.Outpost.Generation, c.Storage.Index, c.Storage.Generation, c.DepartTick,
+                c.ArriveTick, c.Path.ToArray(), c.Load.Select(l => new CartLoadDto(content.Get(l.Item).Id, l.Count)).ToArray())).ToArray());
+    }
+
+    // Step 2 wave 2.4б: the outposts' carts (their shape is checked on restore, OutpostCarts.Restore).
+    private static Economy.OutpostCart[] ToCarts(SettlementDto settlement, ContentCatalog content)
+    {
+        NotNull(settlement.Carts, "carts");
+        var carts = new Economy.OutpostCart[settlement.Carts.Count];
+        for (int i = 0; i < carts.Length; i++)
+        {
+            OutpostCartDto? c = settlement.Carts[i];
+            NotNull(c, "cart");
+            NotNull(c.Path, "cart path");
+            NotNull(c.Load, "cart load");
+            carts[i] = new Economy.OutpostCart(new EntityId(c.OutpostIndex, c.OutpostGeneration), new EntityId(c.StorageIndex, c.StorageGeneration), c.DepartTick,
+                c.ArriveTick, c.Path.ToArray(), c.Load.Select(l =>
+                {
+                    NotNull(l, "cart goods");
+                    return new ItemSlot(ToItem(l.Item, content), l.Count);
+                }).ToArray());
+        }
+
+        return carts;
     }
 
     // The saved holds in data order: a limit the file does not name keeps the data's default (a limit added to the data after

@@ -54,7 +54,7 @@ WINTER = next((s for s in SEASONS if s.get("winter")), None)
 
 # ---------------------------------------------------------------- the labor model of the prices (wave 3, V2 = A)
 # A worker-day is worth LABOR_GOLD_PER_DAY gold; a gatherer or farmer loses LABOR_WALK of the day to walking; ore pays
-# LABOR_ORE_LOGISTICS for the vein far away (outpost, convoy). Buying costs LABOR_BUY × the work, selling brings LABOR_SELL ×.
+# LABOR_ORE_LOGISTICS for the vein far away (outpost, its daily cart). Buying costs LABOR_BUY × the work, selling brings LABOR_SELL ×.
 LABOR_GOLD_PER_DAY = 80
 LABOR_WALK = 1.5
 LABOR_FIELD_WALK = 1.2

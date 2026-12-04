@@ -150,11 +150,35 @@
             "maximum": 64,
             "description": "Tiles beyond the territory border where residents still look for resource nodes to work (provisional)."
           },
-          "convoyWaitTicks": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100000,
-            "description": "Ticks the first member of an outpost's convoy waits at the outpost with its load for the others before the convoy leaves without them (provisional)."
+          "outpostCart": {
+            "type": "object",
+            "properties": {
+              "hour": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 23,
+                "description": "Hour of the day (0..23) the outposts' carts leave (provisional)."
+              },
+              "capacity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "Items an outpost's cart takes at most (provisional)."
+              },
+              "ticksPerTile": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Ticks a cart needs for a straight step on plain ground; a road is cheaper, so faster (provisional)."
+              }
+            },
+            "required": [
+              "hour",
+              "capacity",
+              "ticksPerTile"
+            ],
+            "additionalProperties": false,
+            "description": "Step 2 wave 2.4б: the outpost's daily cart that takes its stock to the main storages (it replaced the convoy)."
           },
           "trendWindowDays": {
             "type": "integer",
@@ -252,7 +276,7 @@
           "skillSpeedPermillePerPoint",
           "initialSkillMax",
           "jobSearchMarginTiles",
-          "convoyWaitTicks",
+          "outpostCart",
           "trendWindowDays",
           "lowFoodDays",
           "lowStockDays"

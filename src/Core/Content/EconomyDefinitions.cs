@@ -37,7 +37,7 @@ namespace Core.Content;
 /// <param name="SkillSpeedPermillePerPoint">Work speed gain per skill point, in thousandths.</param>
 /// <param name="InitialSkillMax">A newcomer starts with each skill between 0 and this value.</param>
 /// <param name="JobSearchMarginTiles">Tiles beyond the territory border where residents still look for resource nodes to work.</param>
-/// <param name="ConvoyWaitTicks">Ticks the first member of an outpost's convoy waits at the outpost with its load for the others before the convoy leaves without them (28.10.2026, ADR 0014).</param>
+/// <param name="OutpostCart">The outpost's daily cart (step 2 wave 2.4б, ADR 0041: it replaced the convoy; <see cref="Economy.OutpostCarts"/>).</param>
 /// <param name="TrendWindowDays">Completed game days the top bar's trend averages over (<see cref="Economy.EconomyTrend"/>).</param>
 /// <param name="LowFoodDays">The top bar marks food as low while it lasts fewer days than this (and as gone at 0 days).</param>
 /// <param name="LowStockDays">The top bar marks a slot as low while its trend empties it in fewer days than this (and as gone at 0).</param>
@@ -69,7 +69,7 @@ public sealed record EconomyBalanceDef(
     [property: Range(0, 100)] [property: Description("Work speed gain per skill point, in thousandths (provisional).")] int SkillSpeedPermillePerPoint,
     [property: Range(0, 20)] [property: Description("A newcomer starts with each skill between 0 and this value (provisional).")] int InitialSkillMax,
     [property: Range(0, 64)] [property: Description("Tiles beyond the territory border where residents still look for resource nodes to work (provisional).")] int JobSearchMarginTiles,
-    [property: Range(1, 100000)] [property: Description("Ticks the first member of an outpost's convoy waits at the outpost with its load for the others before the convoy leaves without them (provisional).")] int ConvoyWaitTicks,
+    [property: Description("Step 2 wave 2.4б: the outpost's daily cart that takes its stock to the main storages (it replaced the convoy).")] OutpostCartDef OutpostCart,
     [property: Range(1, Economy.EconomyTrend.MaxWindowDays)] [property: Description("Completed game days the top bar's trend (inflow minus outflow per day) averages over.")] int TrendWindowDays,
     [property: Range(0, 100)] [property: Description("The top bar marks food as low (amber, '!') while it lasts fewer days than this; 0 days is 'none' (red).")] int LowFoodDays,
     [property: Range(0, 100)] [property: Description("The top bar marks a slot as low while its daily trend empties it in fewer days than this; an empty slot is 'none'.")] int LowStockDays,
@@ -90,6 +90,24 @@ public sealed record EconomyBalanceDef(
     }
 }
 
+
+/// <summary>
+/// The outpost's cart (step 2 wave 2.4б, CUT-11, ADR 0041; <c>data/balance/economy.json</c> <c>outpostCart</c>): once a day at
+/// <see cref="Hour"/> every finished outpost of the player with goods in its stock and no cart out sends one with up to
+/// <see cref="Capacity"/> of them along a walking path to the nearest main storage it can reach; it goes
+/// <see cref="TicksPerTile"/> ticks a straight tile of plain ground (a road is cheaper, so faster). <see cref="Economy.OutpostCarts"/>.
+/// </summary>
+/// <param name="Hour">Hour of the day (0..23) the carts leave.</param>
+/// <param name="Capacity">Items a cart takes at most.</param>
+/// <param name="TicksPerTile">Ticks a cart needs for a straight step on plain ground (the path's cost sets the time).</param>
+public sealed record OutpostCartDef(
+    [property: Range(0, 23)] [property: Description("Hour of the day (0..23) the outposts' carts leave (provisional).")] int Hour,
+    [property: Range(1, OutpostCartDef.MaxCapacity)] [property: Description("Items an outpost's cart takes at most (provisional).")] int Capacity,
+    [property: Range(1, 1000)] [property: Description("Ticks a cart needs for a straight step on plain ground; a road is cheaper, so faster (provisional).")] int TicksPerTile) : IContentSection
+{
+    /// <summary>The upper bound of <see cref="Capacity"/> in the data's range check (and of a saved cart's load).</summary>
+    public const int MaxCapacity = 100000;
+}
 
 /// <summary>
 /// What a soldier (guard, archer: <see cref="Jobs.WorkPriorities.IsSoldier"/>) costs a day (wave 3, К8, К13, К35;

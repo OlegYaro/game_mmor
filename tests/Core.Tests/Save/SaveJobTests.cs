@@ -161,6 +161,7 @@ public sealed class SaveJobTests
     [InlineData("deliver walking to a target")]
     [InlineData("deliver priority")]
     [InlineData("haul job")]
+    [InlineData("waiting phase")]
     [InlineData("output reservation")]
     [InlineData("yard reservation")]
     [InlineData("tidy job")]
@@ -234,7 +235,8 @@ public sealed class SaveJobTests
                 farm["phase"] = "to_target";
                 break;
             case "deliver priority": lumberjack["priorities"]!.AsArray().Insert(0, new JsonObject { ["job"] = "deliver", ["priority"] = 1 }); break;
-            case "haul job": chop["kind"] = "haul"; break;
+            case "haul job": chop["kind"] = "haul"; break; // the convoy's job, retired in v104 (step 2 wave 2.4б)
+            case "waiting phase": chop["phase"] = "waiting"; break; // the convoy's phase, retired in v104 (step 2 wave 2.4б)
             case "output reservation": reservations.First(r => (string?)r!["layer"] == "work_slot")!["layer"] = "output"; break;
             case "yard reservation": reservations.First(r => (string?)r!["layer"] == "storage")!["layer"] = "yard"; break; // retired with v102
             case "tidy job": chop["kind"] = "tidy"; break; // retired with v102

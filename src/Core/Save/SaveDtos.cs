@@ -476,7 +476,26 @@ public sealed record PoisDto(IReadOnlyList<int> Opened);
 /// <param name="LastLeaveDay">Day the last hungry resident left in the current shortage; -1 when none did.</param>
 /// <param name="Treasury">The settlement's gold outside the storages (format v22, wave 1b); 0 without a world.</param>
 /// <param name="StockLimits">The holds of the stock limits "hold N" in data order (the one production knob, v101); empty without a world.</param>
-public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay, int Treasury, IReadOnlyList<StockLimitDto> StockLimits);
+/// <param name="Carts">The outposts' carts out, in the order they left (v104, step 2 wave 2.4б, ADR 0041); empty without one.</param>
+public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay, int Treasury, IReadOnlyList<StockLimitDto> StockLimits,
+    IReadOnlyList<OutpostCartDto> Carts);
+
+/// <summary>An outpost's cart on its way (v104, step 2 wave 2.4б, <see cref="Core.Economy.OutpostCart"/>).</summary>
+/// <param name="OutpostIndex">Entity index of the outpost that sent it.</param>
+/// <param name="OutpostGeneration">Entity generation of the outpost.</param>
+/// <param name="StorageIndex">Entity index of the main storage it heads for.</param>
+/// <param name="StorageGeneration">Entity generation of the storage.</param>
+/// <param name="DepartTick">The tick it left.</param>
+/// <param name="ArriveTick">The tick it reaches the end of its path.</param>
+/// <param name="Path">Tile indices of its route, start first.</param>
+/// <param name="Load">Its goods in item order.</param>
+public sealed record OutpostCartDto(int OutpostIndex, int OutpostGeneration, int StorageIndex, int StorageGeneration, long DepartTick, long ArriveTick,
+    IReadOnlyList<int> Path, IReadOnlyList<CartLoadDto> Load);
+
+/// <summary>Goods on an outpost's cart (v104).</summary>
+/// <param name="Item">Item id.</param>
+/// <param name="Count">How many, above 0.</param>
+public sealed record CartLoadDto(string Item, int Count);
 
 /// <summary>A stock limit "hold N" (format v22).</summary>
 /// <param name="Limit">Stock limit id.</param>

@@ -175,7 +175,7 @@ public static class Outposts
     }
 
     /// <summary>
-    /// The outpost whose land <paramref name="workplace"/> stands on (28.10.2026, its convoy): the outpost itself, else the
+    /// The outpost whose land <paramref name="workplace"/> stands on (28.10.2026): the outpost itself, else the
     /// outpost whose zone holds the building's middle tile while that tile is outside the center's territory;
     /// <see cref="EntityId.None"/> otherwise, and always without a center or without outposts.
     /// </summary>

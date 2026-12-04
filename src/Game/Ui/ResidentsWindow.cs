@@ -624,18 +624,21 @@ public partial class ResidentsWindow : KitWindow
 
         /// <summary>
         /// The words for a resident the storages have no room for (<see cref="IsNoRoom"/>): with a load in hand "nowhere to put {item}",
-        /// else "no room in the storages"; on an outpost's land "waiting for pickup".
+        /// else "no room in the storages"; on an outpost's land (step 2 wave 2.4б) "the outpost is full, waits for the cart at 06:00".
         /// </summary>
         internal static string NoRoomText(Node owner, ContentCatalog content, IdleReason why, ResidentJob job)
         {
             bool outpost = why.Cause == IdleCause.OutpostFull;
+            string hour = string.Create(CultureInfo.InvariantCulture, $"{content.Economy.OutpostCart.Hour:D2}:00");
             if (!job.IsCarrying)
             {
-                return owner.Tr(outpost ? "ui.residents.state.idle_outpost_full" : "ui.residents.state.idle_full");
+                return outpost ? BuildingText.Format(owner, "ui.residents.state.idle_outpost_full", hour) : owner.Tr("ui.residents.state.idle_full");
             }
 
-            return BuildingText.Format(owner, outpost ? "ui.residents.state.load_outpost_full" : "ui.residents.state.load_full",
-                owner.Tr(content.Get<ItemDef>(job.CarryItem).EffectiveNameKey));
+            string item = owner.Tr(content.Get<ItemDef>(job.CarryItem).EffectiveNameKey);
+            return outpost
+                ? BuildingText.Format(owner, "ui.residents.state.load_outpost_full", item, hour)
+                : BuildingText.Format(owner, "ui.residents.state.load_full", item);
         }
 
         // "ui.residents.idle.no_workplace.farm", "ui.residents.idle.full.craft"…; wave 1b: "ui.residents.idle.limit.chop" (its stock
@@ -654,7 +657,7 @@ public partial class ResidentsWindow : KitWindow
             {
                 string work = window.Tr("ui.residents.work." + JobKinds.Names[(int)job.Kind]);
                 // «Собирает ягоды: идёт на место» is a technical line (04_ui_design §B5): the phase is named only when it says
-                // something the work does not (a load on its way to a storage, the inputs fetched, a convoy waiting).
+                // something the work does not (a load on its way to a storage, the inputs fetched).
                 return job.Phase is JobPhase.None or JobPhase.ToTarget or JobPhase.Working
                     ? work
                     : BuildingText.Format(window, "ui.residents.work_format", work, window.Tr("ui.residents.phase." + JobKinds.PhaseNames[(int)job.Phase]));

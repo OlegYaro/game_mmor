@@ -34,15 +34,6 @@ public enum BuildingStatusKind : byte
     StorageFull = 6,
 
     /// <summary>
-    /// Wave 4 (SIM-009): an outpost whose garrison has no soldier and no barracks has one free: its convoy cannot leave ("needs 1
-    /// guard — assign one").
-    /// </summary>
-    OutpostNoEscort = 8,
-
-    /// <summary>Wave 4: an outpost without a soldier of its own; a soldier of a barracks escorts its convoy.</summary>
-    OutpostBarracksEscort = 9,
-
-    /// <summary>
     /// Wave 4 (ECO-039): a forge above the base tier without the smith at it: its weapons are of the base tier
     /// (<see cref="BuildingStatus.Count"/>).
     /// </summary>
@@ -79,14 +70,6 @@ public static class BuildingStatuses
         }
 
         BuildingDef def = Construction.DefOf(sim.Content, b);
-        if (Outposts.IsOutpost(def) && WorkCrews.TryGetGarrison(sim.Content, b, out _, out _) && !HasPostSoldier(world, building))
-        {
-            // Wave 4 (SIM-009): the convoy's rule on the building.
-            return JobRules.BarracksEscortOf(sim, world, building) == EntityId.None
-                ? new BuildingStatus(BuildingStatusKind.OutpostNoEscort)
-                : new BuildingStatus(BuildingStatusKind.OutpostBarracksEscort);
-        }
-
         if (Construction.IsStorage(def))
         {
             return Storages.IsFull(sim, building) ? new BuildingStatus(BuildingStatusKind.StorageFull) : default;
@@ -158,21 +141,6 @@ public static class BuildingStatuses
         }
 
         return default;
-    }
-
-    // True when the garrison of an outpost holds a soldier who is here (not away, leaving or hiding).
-    private static bool HasPostSoldier(GameWorld world, EntityId outpost)
-    {
-        foreach (EntityId member in WorkCrews.Of(world, outpost))
-        {
-            if (world.Residents.TryGet(member, out Residents.Resident resident) && resident.State is not (Residents.ResidentState.Leaving
-                or Residents.ResidentState.Travelling or Residents.ResidentState.Arriving))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     // Items of `item` in the available main storages (where craft workers fetch their inputs).

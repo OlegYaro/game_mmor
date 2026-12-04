@@ -33,13 +33,13 @@ public partial class GameRoot : Node
     private SiegeLayer? _siege;
     private CampaignLayer? _campaign;
     private CaravanLayer? _caravan;
+    private OutpostCartLayer? _outpostCarts;
     private Bodies? _bodies;
     private AmbientLife? _animals;
     private LifeFx? _lifeFx;
     private CreatureShadows? _creatureShadows;
     private ResidentPicker? _residentPicker;
     private ResidentMessages? _residentMessages;
-    private OutpostFullPanel? _outpostFull;
     private RaidPanel? _raidPanel;
     private PartyOutcomePanel? _outcome;
     private CommandMode? _commandMode;
@@ -87,9 +87,6 @@ public partial class GameRoot : Node
     /// <summary>The card of the party's outcome (wave 5b), or null before <c>_Ready</c>.</summary>
     public PartyOutcomePanel? Outcome => _outcome;
 
-    /// <summary>The "outpost full" window (27.10.2026); smoke tests read it.</summary>
-    public OutpostFullPanel? OutpostFull => _outpostFull;
-
     /// <summary>The army control (selection, orders, squads; no mode since 30.10.2026); null when the world view is missing.</summary>
     public CommandMode? CommandMode => _commandMode;
 
@@ -104,6 +101,9 @@ public partial class GameRoot : Node
 
     /// <summary>The caravan standing at the storage on the map (M5 slice C2), or null when the world view is missing.</summary>
     public CaravanLayer? CaravanLayer => _caravan;
+
+    /// <summary>Step 2 wave 2.4б: the outposts' carts on the map (smoke tests and the review shots read it).</summary>
+    public OutpostCartLayer? OutpostCartLayer => _outpostCarts;
 
     /// <summary>The falls and bodies of killed creatures (ADR 0018), or null without a world view.</summary>
     public Bodies? Bodies => _bodies;
@@ -230,6 +230,8 @@ public partial class GameRoot : Node
             _worldView.ObjectsRoot.AddChild(_campaign);
             _caravan = new CaravanLayer { Name = "Caravan" };
             _worldView.ObjectsRoot.AddChild(_caravan);
+            _outpostCarts = new OutpostCartLayer { Name = "OutpostCarts" };
+            _worldView.ObjectsRoot.AddChild(_outpostCarts);
             // Added after the hero input: unhandled input reaches the later node first, so a resident is picked before the hero walks.
             _residentPicker = new ResidentPicker { Name = "ResidentPicker" };
             AddChild(_residentPicker);
@@ -284,8 +286,6 @@ public partial class GameRoot : Node
         UiRoot ui = UiRoot;
         _residentMessages = new ResidentMessages { Name = "ResidentMessages" };
         ui.AddChild(_residentMessages);
-        _outpostFull = new OutpostFullPanel { Name = "OutpostFullPanel" };
-        ui.AddChild(_outpostFull);
         _raidPanel = new RaidPanel { Name = "RaidPanel" };
         // The raid block stacks under the HUD strip (the player's own raid follows it, added by the HUD's Bind).
         GetNode<Hud>("Ui/Root/Hud").AlertColumn.AddChild(_raidPanel);
@@ -578,7 +578,6 @@ public partial class GameRoot : Node
         Hud warpHud = GetNode<Hud>("Ui/Root/Hud");
         warpHud.Warp.Letters = () => Director?.LettersShown ?? 0;
         warpHud.Warp.News = () => GetNodeOrNull<ToastHost>("../Overlay/Root/Toasts")?.ImportantShown ?? 0;
-        _outpostFull?.Bind(host);
         _raidPanel?.Bind(host);
         if (_raidPanel is not null)
         {
@@ -828,12 +827,14 @@ public partial class GameRoot : Node
 
         _combat.Unbind();
         _caravan?.Unbind();
+        _outpostCarts?.Unbind();
         _siege?.Unbind();
         _campaign?.Unbind();
         if (WorldArt.TryGetShared(out WorldArt art, out _))
         {
             _combat.Bind(_host.Simulation, art, _entities, _residents);
             _caravan?.Bind(_host.Simulation, art);
+            _outpostCarts?.Bind(_host.Simulation, art);
             _siege?.Bind(_host.Simulation, art);
             _campaign?.Bind(_host.Simulation, art);
         }

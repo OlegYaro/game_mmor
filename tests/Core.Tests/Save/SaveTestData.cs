@@ -384,8 +384,8 @@ internal static class SaveTestData
     /// A normal 64² game; wood and stone given in tick 1; a campfire and a storage near the hero, a sword and a bow put into the storage;
     /// a barracks, a tower and an outpost put straight into the world; a farmer recruited by choice as a swordsman and a lumberjack as an
     /// archer, both of the barracks; "+" on the tower takes the archer up and "+" on the outpost the swordsman; 25 ore put into the
-    /// outpost's stock; the save is taken while the swordsman walks to the outpost for its first load, with two commands pending: "−" on
-    /// the tower and "−" on the outpost.
+    /// outpost's stock; the save is taken 3 ticks after the outpost's cart left with the ore at the carts' hour (step 2 wave 2.4б), with
+    /// two commands pending: "−" on the tower and "−" on the outpost.
     /// </summary>
     public static Simulation BuildOutpostSlice()
     {
@@ -412,7 +412,8 @@ internal static class SaveTestData
         sim.Enqueue(new AssignWorkerCommand(outpost, 1));
         sim.Step();
         Jobs.JobTestWorld.Fill(sim, outpost, "ore", 25);
-        Heroes.HeroTestWorld.StepUntil(sim, () => world.Jobs.Get(farmer) is { Kind: Core.Jobs.JobKind.Haul, Phase: Core.Jobs.JobPhase.ToSource }, limit: 2000);
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Carts.Count > 0, limit: sim.Calendar.TicksPerDay + 10);
+        sim.Step(3); // step 2 wave 2.4б: the outpost's cart is on the road with the ore
         sim.Enqueue(new AssignWorkerCommand(tower, -1));
         sim.Enqueue(new AssignWorkerCommand(outpost, -1));
         return sim;

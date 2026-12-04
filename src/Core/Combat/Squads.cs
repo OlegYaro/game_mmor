@@ -164,7 +164,7 @@ public static class Squads
 
     /// <summary>
     /// True when a squad of the player is «on posts» (03 §16 п. 3, OD-D07, OD-D28): a member stands on a wall or a tower without the
-    /// squad's order to take the wall, or is a resident at its work (training, patrolling, hauling: no order of the fight holds it and it
+    /// squad's order to take the wall, or is a resident at its work (training, patrolling: no order of the fight holds it and it
     /// is not called to arms). Its morale is not judged then; «Собрать отряд» brings the members back. A squad that took the wall as a
     /// squad is judged, with the wall's bonus (03 §3.4). The AI has no posts.
     /// </summary>

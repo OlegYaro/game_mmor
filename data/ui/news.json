@@ -35,7 +35,6 @@
     { "prefix": "event.trade.left_alarm", "level": "important" },
     { "prefix": "event.travel.interrupted", "level": "important" },
     { "prefix": "ui.poi.toast.lost", "level": "important" },
-    { "prefix": "ui.outpost.full.toast", "level": "important" },
     { "prefix": "ui.res.storage.toast_full", "level": "important" },
     { "prefix": "ui.residents.toast.food_low", "level": "important" },
     { "prefix": "ui.residents.toast.food_last_day", "level": "important" },

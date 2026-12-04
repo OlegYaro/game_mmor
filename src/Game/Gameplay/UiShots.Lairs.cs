@@ -15,7 +15,7 @@ namespace Game.Gameplay;
 /// Wave 4 screenshots (<c>UI_SHOTS_SCENE=lairs</c>, ADR 0025): the town of the atmosphere shots, then the place of power nearest to
 /// it — its guard on the map with the card of the place (the toast of a click), the letter «Найдено…» when the guard falls, the
 /// taken place with the player's banner, the map with the places named after scouting; then the forge without its smith, the
-/// outpost's convoy rule, the healer in the residents window and the recruit picker of a post offering a resident through the
+/// outpost's stock and cart (step 2 wave 2.4б), the healer in the residents window and the recruit picker of a post offering a resident through the
 /// barracks. Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
@@ -119,16 +119,29 @@ public partial class UiShots
             await Frames(3);
             await Shot("w4_05_forge_no_smith");
 
-            // An outpost without a garrison: its convoy rule on the building; the recruit picker offers a resident through a barracks.
+            // Step 2 wave 2.4б: an outpost without a garrison shows its stock «N из 500» and its cart («Повозка: в 06:00»); the recruit
+            // picker offers a resident through a barracks.
             var made = new List<EntityId>();
             if (Smoke.BuildingRenderSmoke.TryFreeArea(sim, 6, 6, out int ox, out int oy))
             {
                 EntityId outpost = Smoke.BuildingRenderSmoke.PutFinished(sim, "outpost", ox + 1, oy + 1, 0, made);
+                if (!world.Inventories.Has(outpost))
+                {
+                    world.Inventories.Add(outpost, Core.Heroes.Inventory.Create(0, 0));
+                }
+
+                if (sim.Content.TryGetId("ore", out Core.Content.DefId ore))
+                {
+                    ref Core.Heroes.Inventory stock = ref world.Inventories.Get(outpost);
+                    stock = stock.AddPile(ore, 320);
+                }
+
                 _host.Send(new SpawnResidentCommand("farmer"));
                 sim.Step(2);
                 inspector.Show(outpost);
                 await Frames(3);
-                await Shot("w4_06_outpost_rule");
+                GD.Print($"UI_SHOTS lairs: outpost '{inspector.Ribbon.Text}' / '{inspector.OutpostCartText}'");
+                await Shot("w4_06_outpost_cart");
                 _root.Assignments?.Focus(outpost);
                 await Seconds(0.3);
                 await Shot("w4_07_recruit_post");

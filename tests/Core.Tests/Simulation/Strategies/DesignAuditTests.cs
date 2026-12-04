@@ -543,7 +543,7 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
     }
 
     // Wave 4 (SIM-009, SIM-021, MOT-016, ECO-039, the plan's measures of wave 4): the iron chain makes ingots on every seed and
-    // a sword of its own by day 22 — also behind an outpost without a garrison (design_nopost) and on bought ore (ore_trade); the
+    // a sword of its own by day 22 — also behind a far outpost without a garrison whose cart takes the ore home (design_nopost) and on bought ore (ore_trade); the
     // map pays the explorer more in 20 days than the forest pays the hero alone; no point of interest is ever empty; the design
     // puts a smith at its forge and keeps a healer at work.
     private static void CheckIronAndPlaces(IReadOnlyList<AuditRun> runs, List<string> failures, List<string> goals)

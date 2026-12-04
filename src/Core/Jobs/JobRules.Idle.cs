@@ -74,7 +74,7 @@ internal static partial class JobRules
     /// <summary>
     /// Why an idle <paramref name="resident"/> still holds its load (read-only, for <see cref="JobBoard.IdleReasonOf"/>): no
     /// storage it delivers to (<see cref="DeliveryScope"/>) has room (<see cref="IdleCause.StoragesFull"/>, on an outpost's land
-    /// <see cref="IdleCause.OutpostFull"/>: it waits for the haulers); none when one has room (it only waits for its next look).
+    /// <see cref="IdleCause.OutpostFull"/>: it waits for the outpost's cart); none when one has room (it only waits for its next look).
     /// </summary>
     internal static IdleReason LoadReasonOf(Simulation sim, GameWorld world, EntityId entity, Resident resident, ResidentJob job)
     {

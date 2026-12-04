@@ -25,21 +25,19 @@ public sealed class JobKindTests
 
         Assert.False(JobKinds.TryParse("none", out _));
         Assert.False(JobKinds.TryParse(null, out _));
-        // "haul" was format v4's name of deliver (renamed by the v4 -> v5 migration); since v16 it is the soldiers' haul, no board job.
-        Assert.True(JobKinds.TryParse("haul", out JobKind haul));
-        Assert.Equal(JobKind.Haul, haul);
-        Assert.False(JobKinds.IsWorkType(JobKind.Haul));
-        Assert.False(JobTypes.IsValid("haul"));
+        // Step 2 wave 2.4б (ADR 0041): the convoy's "haul" and its phase "waiting" are gone; the outpost's cart is no job.
+        Assert.False(JobKinds.TryParse("haul", out _));
+        Assert.DoesNotContain("waiting", JobKinds.PhaseNames);
+        Assert.Equal(JobKind.Build, (JobKind)10);
         Assert.Equal("deliver", JobKinds.NameOf(JobKind.Deliver));
         Assert.False(JobKinds.IsWorkType(JobKind.Deliver));
         Assert.False(JobKinds.IsWorkType(JobKind.None));
         Assert.Throws<ArgumentOutOfRangeException>(() => JobKinds.NameOf((JobKind)40));
-        Assert.Equal(JobKinds.Count - 3, JobKinds.WorkTypes.Distinct().Count()); // not deliver, haul and the hands work "build" (wave 1b)
+        Assert.Equal(JobKinds.Count - 2, JobKinds.WorkTypes.Distinct().Count()); // not deliver and the hands work "build" (wave 1b)
         Assert.False(JobKinds.IsWorkType(JobKind.Build));
         Assert.Equal("build", JobKinds.NameOf(JobKind.Build));
         Assert.False(JobKinds.TryParse("tidy", out _)); // step 2 wave 2.3г: the yards and their unloading are gone
         Assert.DoesNotContain(JobKind.Deliver, JobKinds.WorkTypes);
-        Assert.DoesNotContain(JobKind.Haul, JobKinds.WorkTypes);
         Assert.Equal(JobKinds.WorkTypes, JobKinds.TierOrder);
         Assert.Equal([JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant, JobKind.Train], JobKinds.TierOrder); // food, then orders, then raw materials, soldiers last
         Assert.Equal("train", JobKinds.NameOf(JobKind.Train)); // 24.10.2026, format v11

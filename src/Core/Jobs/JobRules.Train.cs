@@ -71,11 +71,6 @@ internal static partial class JobRules
         }
 
         ResidentJob job = world.Jobs.Get(entity);
-        if (job.Kind == JobKind.Haul)
-        {
-            return SoldierDuty.Haul;
-        }
-
         if (job.Kind == JobKind.Train)
         {
             return job.TargetTile >= 0 ? SoldierDuty.Patrol

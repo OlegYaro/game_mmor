@@ -53,6 +53,7 @@ namespace Core.Sim;
 /// <see cref="LaborState.Empty"/> keeps the defaults of the data.
 /// </param>
 /// <param name="Chief">The hero as chief (format v24, frame K-3); null: the defaults (a save before v24, a test state).</param>
+/// <param name="Carts">The outposts' carts out (format v104, step 2 wave 2.4б, <see cref="OutpostCarts"/>), in the order they left; null: none.</param>
 public sealed record WorldState(
     int MapSize,
     int GeneratorVersion,
@@ -81,7 +82,8 @@ public sealed record WorldState(
     FactionTableState Factions,
     CombatSnapshot Combat,
     LaborState Labor,
-    Heroes.ChiefSnapshot? Chief = null);
+    Heroes.ChiefSnapshot? Chief = null,
+    IReadOnlyList<OutpostCart>? Carts = null);
 
 /// <summary>
 /// The settlement state of wave 1b (ADR 0021): gold outside the storages and the stock limits "hold N" (step 2 wave 2.3в: the
@@ -173,8 +175,8 @@ public sealed class GameWorld
     // Wave 1b (format v22): the stock limits in data order.
     private readonly List<int> _holds = [];
 
-    // The outposts whose "full" event was given and not re-armed yet (presentation, like the events: not saved, not hashed).
-    private readonly HashSet<EntityId> _fullOutposts = [];
+    /// <summary>Step 2 wave 2.4б (CUT-11): the outposts' carts out, in the order they left (<see cref="OutpostCarts"/>).</summary>
+    internal List<OutpostCart> CartsList { get; } = [];
 
     internal GameWorld(WorldMap map, ulong mapHash, EntityWorld entities, DefId firstEra, RoadsBalanceDef roads, int contentCount)
     {
@@ -632,9 +634,9 @@ public sealed class GameWorld
     }
 
     /// <summary>Appends an economy event (dropping the oldest beyond <see cref="EconomyEventCapacity"/>) and returns it.</summary>
-    internal EconomyEvent AddEconomyEvent(long tick, EconomyEventKind kind, string item, int amount, int lost, int daysLeft, EntityId building = default)
+    internal EconomyEvent AddEconomyEvent(long tick, EconomyEventKind kind, string item, int amount, int lost, int daysLeft)
     {
-        var added = new EconomyEvent(++LastEconomyEventSequence, tick, kind, item, amount, lost, daysLeft, building);
+        var added = new EconomyEvent(++LastEconomyEventSequence, tick, kind, item, amount, lost, daysLeft);
         if (_economyEvents.Count == EconomyEventCapacity)
         {
             _economyEvents.RemoveAt(0);
@@ -645,38 +647,18 @@ public sealed class GameWorld
     }
 
     /// <summary>
-    /// Remembers whether the "outpost full" event of <paramref name="outpost"/> is armed: true (and remembered) when
-    /// <paramref name="full"/> and no event was given since it was last emptied; an empty outpost arms it again.
-    /// Presentation only, like the events: a loaded game starts afresh (a full outpost reports once more after a load).
-    /// </summary>
-    internal bool TryMarkOutpostFull(EntityId outpost, bool full, bool emptied)
-    {
-        if (full)
-        {
-            return _fullOutposts.Add(outpost);
-        }
-
-        if (emptied)
-        {
-            _fullOutposts.Remove(outpost);
-        }
-
-        return false;
-    }
-
-    /// <summary>True while the "outpost full" event of <paramref name="outpost"/> was given and the outpost has not been emptied since.</summary>
-    public bool IsOutpostReportedFull(EntityId outpost) => _fullOutposts.Contains(outpost);
-
-    /// <summary>
     /// The walking spots of the materialized faction settlements by settlement number (slice 1d): derived from their buildings
     /// and checked against them before use, so a loaded game that builds them anew walks the same. Not part of the state:
     /// not saved, not hashed.
     /// </summary>
     internal Dictionary<int, Factions.SettlementSpots> SettlementSpots { get; } = [];
 
+    /// <summary>The outposts' carts out, in the order they left (step 2 wave 2.4б, <see cref="OutpostCarts"/>).</summary>
+    public IReadOnlyList<OutpostCart> Carts => CartsList;
+
     /// <summary>
     /// Writes the food state (days without food, the last leave day), then wave 1b's state: the treasury and the holds (count,
-    /// then each).
+    /// then each), then the outposts' carts (count, then each; step 2 wave 2.4б).
     /// </summary>
     internal void WriteEconomyState(StateWriter writer)
     {
@@ -687,6 +669,12 @@ public sealed class GameWorld
         foreach (int hold in _holds)
         {
             writer.WriteInt32(hold);
+        }
+
+        writer.WriteInt32(CartsList.Count);
+        foreach (OutpostCart cart in CartsList)
+        {
+            cart.WriteState(writer);
         }
     }
 

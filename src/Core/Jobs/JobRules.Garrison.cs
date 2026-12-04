@@ -494,31 +494,6 @@ internal static partial class JobRules
         }
     }
 
-    // Every tick: an outpost whose stock has just filled up gives the "outpost full" event once; it is given again only
-    // after the stock went below one load (presentation, not state).
-    private static void WatchOutposts(Simulation sim, GameWorld world)
-    {
-        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
-        Span<Building> buildings = world.Buildings.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            if (!Outposts.IsOutpost(Construction.DefOf(sim.Content, buildings[i])) || !Construction.IsAvailableStorage(world, owners[i], buildings[i]))
-            {
-                continue;
-            }
-
-            // Step 2 wave 2.3г: full is its capacity in units held.
-            int stored = Storages.TotalStored(world, owners[i]);
-            int capacity = Storages.CapacityOf(sim.Content, buildings[i]);
-            bool emptied = stored < sim.Content.Economy.CarryCapacity;
-            if (world.TryMarkOutpostFull(owners[i], Storages.IsFull(sim, owners[i]), emptied))
-            {
-                world.AddEconomyEvent(sim.Tick, EconomyEventKind.OutpostFull, string.Empty, stored, capacity, 0, owners[i]);
-                Log(sim, LogLevel.Warning, $"Outpost {owners[i]} is full: {stored} of {capacity}; its miners wait for the stock to be carried away");
-            }
-        }
-    }
-
     // A soldier of a garrison: a resident not leaving whose profession the building's garrison takes; in a barracks also one
     // whose home the barracks is (27.10.2026).
     private static bool IsGarrisonMember(Simulation sim, GameWorld world, EntityId worker, EntityId entity, Building building) =>
@@ -673,11 +648,6 @@ internal static partial class JobRules
 
         return true;
     }
-
-    // A standing outpost of the player (any state but gone).
-    private static bool TryGetOutpost(Simulation sim, GameWorld world, EntityId entity, out Building building) =>
-        world.Buildings.TryGet(entity, out building) && building.Settlement == Building.PlayerSettlement
-        && Outposts.IsOutpost(Construction.DefOf(sim.Content, building));
 
     private static DefId ProfessionId(ContentCatalog content, string profession) => content.TryGetId(profession, out DefId id) ? id : default;
 

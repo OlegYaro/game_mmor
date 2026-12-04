@@ -116,7 +116,7 @@ public static class JobBoard
     /// <summary>
     /// Why <paramref name="resident"/> stands idle (wave 1a, UI-016: the residents window, the resident's card and the <c>jobs</c>
     /// console command say it in words instead of "waiting for work"). With a load in hand: no storage it delivers to has room
-    /// (<see cref="IdleCause.StoragesFull"/>; on an outpost's land <see cref="IdleCause.OutpostFull"/>, it waits for the haulers).
+    /// (<see cref="IdleCause.StoragesFull"/>; on an outpost's land <see cref="IdleCause.OutpostFull"/>, it waits for the outpost's cart).
     /// With empty hands: a laborer without hands work, the stock limit of its trade reached, no room for what its work yields
     /// (step 2 wave 2.3г: the storages hold their capacity in units, so "no room" is the one storage reason left), no field, mine
     /// or workshop of its work, or every one full. <see cref="IdleCause.None"/> otherwise (gathering work, it has a job or a place,
@@ -306,7 +306,4 @@ public enum SoldierDuty : byte
 
     /// <summary>At its post or fighting in an alarm.</summary>
     Defend = 5,
-
-    /// <summary>Carrying an outpost's stock to the main storages (<see cref="JobKind.Haul"/>, 27.10.2026).</summary>
-    Haul = 6,
 }

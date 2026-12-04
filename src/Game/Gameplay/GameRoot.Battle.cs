@@ -341,7 +341,7 @@ public partial class GameRoot
             GetNode("Ui/Root/HeroWindow"), GetNode("Ui/Root/AssignmentsPanel"), GetNode("Ui/Root/BuildMenu"), GetNode("Ui/Root/InspectorPanel"), BuildMode,
         ];
         // Wave 3b: the city's squad badges and selection line give way to the battle's strip and squad panel; «Войско» is the city's window.
-        foreach (Node? node in new Node?[] { _outpostFull, _playerInput, _residentPicker, _selectionBar, _squadStrip, _army, _factions, _hubKeys })
+        foreach (Node? node in new Node?[] { _playerInput, _residentPicker, _selectionBar, _squadStrip, _army, _factions, _hubKeys })
         {
             if (node is not null)
             {

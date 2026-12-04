@@ -109,7 +109,7 @@ public static class Storages
 
     /// <summary>
     /// <see cref="FindNearest(Simulation, int, int, DefId, EntityId, out int)"/> among the storages of <paramref name="scope"/>
-    /// only (27.10.2026: an outpost's residents deliver on the outpost's land, soldiers haul to the main storages).
+    /// only (27.10.2026: an outpost's miners deliver on the outpost's land, everybody else to the main storages).
     /// </summary>
     public static EntityId FindNearest(Simulation sim, int x, int y, DefId item, EntityId holder, StorageScope scope, out int room)
     {
@@ -188,7 +188,7 @@ public static class Storages
     /// <summary>
     /// <see cref="FindNearestHolding(Simulation, int, int, DefId, EntityId, out int)"/> among the storages of
     /// <paramref name="scope"/> only (28.10.2026: a workshop's input and a recruit's weapon come from the main storages,
-    /// never from an outpost's stock, which only its convoy carries away).
+    /// never from an outpost's stock, which only its cart carries away, <see cref="OutpostCarts"/>).
     /// </summary>
     public static EntityId FindNearestHolding(Simulation sim, int x, int y, DefId item, EntityId holder, StorageScope scope, out int available)
     {
@@ -375,7 +375,7 @@ public static class Storages
 
 /// <summary>
 /// Which storages a search covers (27.10.2026, ADR 0014 «Аванпост: вывоз»): every storage of the player
-/// (<see cref="Any"/>), the main storages only (<see cref="Main"/>: never an outpost's stock; the soldiers' haul), or the
+/// (<see cref="Any"/>), the main storages only (<see cref="Main"/>: never an outpost's stock; where an outpost's cart unloads), or the
 /// storages whose middle tile lies on one outpost's land and outside the center's territory (<see cref="In"/>: the outpost's
 /// residents deliver there and wait when they are full instead of walking to the far storages; a storage the two discs
 /// share counts as the center's).

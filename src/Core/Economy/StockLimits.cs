@@ -141,8 +141,9 @@ public static class StockLimits
     }
 
     /// <summary>
-    /// The units of limit <paramref name="index"/> in loads on their way to a storage: being delivered, or held by a craft worker
-    /// while it runs the next cycle (an input carried to a workshop is not stock).
+    /// The units of limit <paramref name="index"/> in loads on their way to a storage: being delivered, held by a craft worker
+    /// while it runs the next cycle (an input carried to a workshop is not stock), or on an outpost's cart (step 2 wave 2.4б:
+    /// they left the outpost's stock and are not in a main storage yet, <see cref="OutpostCarts"/>).
     /// </summary>
     public static long OnTheWay(Simulation sim, int index)
     {
@@ -159,6 +160,14 @@ public static class StockLimits
             if (job.CarryCount > 0 && (job.Kind == JobKind.Deliver || job is { Kind: JobKind.Craft, Phase: JobPhase.Working }))
             {
                 units += Units(sim.Content, def, job.CarryItem, job.CarryCount, index);
+            }
+        }
+
+        foreach (OutpostCart cart in world.Carts)
+        {
+            foreach (ItemSlot slot in cart.Load)
+            {
+                units += Units(sim.Content, def, slot.Item, slot.Count, index);
             }
         }
 

@@ -37,13 +37,8 @@ public enum EconomyEventKind : byte
     /// </summary>
     Found = 6,
 
-    /// <summary>
-    /// An outpost's stock is full (27.10.2026): <see cref="EconomyEvent.Building"/> holds as many items as it stores, its miners
-    /// wait for the stock to be carried away; <see cref="EconomyEvent.Amount"/> is the items it holds and
-    /// <see cref="EconomyEvent.Lost"/> its capacity in units (step 2 wave 2.3г). Once when it fills up, and again only after it
-    /// has been emptied below one load (<see cref="Content.EconomyBalanceDef.CarryCapacity"/>).
-    /// </summary>
-    OutpostFull = 7,
+    // 7 was OutpostFull (an outpost's stock filled up and waited for its convoy), cut in step 2 wave 2.4б with the convoy
+    // (ADR 0041): the outpost's cart takes the stock once a day and the outpost's card shows its fill; the number stays free.
 
     /// <summary>A season began (wave 3): <see cref="EconomyEvent.Item"/> is its id, <see cref="EconomyEvent.Amount"/> its index, <see cref="EconomyEvent.DaysLeft"/> its length.</summary>
     SeasonBegan = 8,
@@ -78,6 +73,4 @@ public enum EconomyEventKind : byte
 /// <param name="Amount">See <see cref="EconomyEventKind"/>.</param>
 /// <param name="Lost">See <see cref="EconomyEventKind"/>.</param>
 /// <param name="DaysLeft">See <see cref="EconomyEventKind"/>; 0 where it has no meaning.</param>
-/// <param name="Building">The building the event is about (an outpost that is full); <see cref="Entities.EntityId.None"/> otherwise.</param>
-public sealed record EconomyEvent(long Sequence, long Tick, EconomyEventKind Kind, string Item, int Amount, int Lost, int DaysLeft,
-    Entities.EntityId Building = default);
+public sealed record EconomyEvent(long Sequence, long Tick, EconomyEventKind Kind, string Item, int Amount, int Lost, int DaysLeft);

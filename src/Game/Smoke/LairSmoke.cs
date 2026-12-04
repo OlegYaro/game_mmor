@@ -16,7 +16,7 @@ namespace Game.Smoke;
 /// The places of power of wave 4 in the game scene (ADR 0025): every lair has the art of its kind and of a taken place; the card of
 /// a place and its map label are worded (no raw key); the hero next to a place brings out its guard, whose fighters have their
 /// art (the wolf's own); the guard's fall hands the place over with the words of the letter «Найдено…»; an outpost without a
-/// garrison says its convoy rule in the inspector. Returns null when everything passed, otherwise the reason.
+/// garrison shows its stock and its cart in the inspector (step 2 wave 2.4б). Returns null when everything passed, otherwise the reason.
 /// </summary>
 public static class LairSmoke
 {
@@ -126,7 +126,7 @@ public static class LairSmoke
             return $"lairs: the letter «Найдено…» has no words ('{title}')";
         }
 
-        // An outpost without a garrison says its convoy rule.
+        // Step 2 wave 2.4б (ADR 0041): an outpost without a garrison shows its stock «N из 500» and its cart, no rule about soldiers.
         var made = new List<EntityId>();
         if (!BuildingRenderSmoke.TryFreeArea(sim, 5, 5, out int x, out int y))
         {
@@ -136,8 +136,17 @@ public static class LairSmoke
         EntityId outpost = BuildingRenderSmoke.PutFinished(sim, "outpost", x + 1, y + 1, 0, made);
         var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         inspector.Show(outpost);
-        string rule = root.Tr("ui.inspector.status.outpost_no_escort");
-        return inspector.WorkStatusText == rule ? null : $"lairs: the outpost says '{inspector.WorkStatusText}', want its convoy rule";
+        int capacity = Core.Economy.Storages.CapacityOf(sim.Content, world.Buildings.Get(outpost));
+        string fill = string.Format(System.Globalization.CultureInfo.InvariantCulture, root.Tr("ui.inspector.outpost.fill"), 0, capacity);
+        if (inspector.Ribbon.Text != fill)
+        {
+            return $"lairs: the outpost's line says '{inspector.Ribbon.Text}', want '{fill}'";
+        }
+
+        string cart = inspector.OutpostCartText;
+        return cart.Length > 8 && !cart.Contains("ui.", StringComparison.Ordinal) && inspector.WorkStatusText.Length == 0
+            ? null
+            : $"lairs: the outpost's cart line is '{cart}' (status '{inspector.WorkStatusText}')";
     }
 
     // The era id the letters address the ruler by.

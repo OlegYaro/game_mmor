@@ -255,7 +255,7 @@ internal static partial class BuiltInCommands
     private static string DescribeIdle(IdleReason why, bool carrying) => why.Cause switch
     {
         IdleCause.StoragesFull => carrying ? ", nowhere to put the load: the storages are full" : ", no room in the storages for its work",
-        IdleCause.OutpostFull => carrying ? ", nowhere to put the load: the outpost's stock is full" : ", no room in the outpost's stock for its work",
+        IdleCause.OutpostFull => carrying ? ", nowhere to put the load: the outpost's stock is full until its cart" : ", no room in the outpost's stock for its work until its cart",
         IdleCause.LimitReached => ", the stock of what its work yields reached its limit",
         _ => string.Empty,
     };

@@ -143,7 +143,7 @@ internal static partial class JobRules
             return null;
         }
 
-        // The inputs come from the main storages only (28.10.2026): an outpost's stock is its convoy's to carry.
+        // The inputs come from the main storages only (28.10.2026): an outpost's stock is its cart's to carry (OutpostCarts).
         EntityId source = Storages.FindNearestHolding(sim, building.X, building.Y, item, entity, StorageScope.Main, out int available);
         if (source == EntityId.None)
         {

@@ -62,24 +62,14 @@ public enum JobKind : byte
     Train = 9,
 
     /// <summary>
-    /// The haul of an outpost's convoy (27.10.2026, save format v16; a convoy since 28.10.2026, ADR 0014 «Аванпост: вывоз»): a
-    /// member of the convoy (a soldier of the outpost's garrison, a worker of a workplace on its land) walks to the outpost
-    /// (<see cref="JobPhase.ToSource"/>, holding a <see cref="ReservationLayer.Stock"/> reservation on it and a
-    /// <see cref="ReservationLayer.Storage"/> one on the main storage), takes a load of its stock, waits there for the others
-    /// (<see cref="JobPhase.Waiting"/>) and carries it to the main storage with the convoy (<see cref="JobPhase.ToStorage"/>).
-    /// Not a board job (no priority): a member takes it before any work, and the alarm takes it away like any job. Saved as
-    /// <c>haul</c> (the name of v4's <c>deliver</c>, which no save after v4 holds).
-    /// </summary>
-    Haul = 10,
-
-    /// <summary>
     /// Hands work "build" (wave 1b, К12, save format v22): a resident without work of its own (a laborer, or a trade whose stock
     /// reached its limit) helps at a construction or upgrade site of the player (<see cref="Buildings.BuildingState.Constructing"/>,
     /// <see cref="Buildings.BuildingState.Upgrading"/>), holding one of its <see cref="Content.LaborBalanceDef.BuildHelpersPerSite"/>
     /// work slots; every finished action (<see cref="Content.LaborBalanceDef.BuildActionTicks"/> at its construction speed) takes
-    /// construction ticks off the site. Not a board job (no priority).
+    /// construction ticks off the site. Not a board job (no priority). Value 10 since step 2 wave 2.4б (the convoy's <c>haul</c>
+    /// went, ADR 0041; jobs are saved by name).
     /// </summary>
-    Build = 11,
+    Build = 10,
 }
 
 /// <summary>Where a resident is in its job (ADR 0009: the linear job body). Values are hashed; save names are <see cref="JobKinds.PhaseNames"/>. Append only.</summary>
@@ -97,40 +87,29 @@ public enum JobPhase : byte
     /// <summary>Carrying the load to the reserved storage, where it is handed in on arrival.</summary>
     ToStorage = 3,
 
-    /// <summary>
-    /// Walking to the storage that holds a reserved recipe input (<see cref="JobKind.Craft"/>), to take it to the workshop; or
-    /// to the outpost whose stock a <see cref="JobKind.Haul"/> takes.
-    /// </summary>
+    /// <summary>Walking to the storage that holds a reserved recipe input (<see cref="JobKind.Craft"/>), to take it to the workshop.</summary>
     ToSource = 4,
-
-    /// <summary>
-    /// A member of an outpost's convoy (<see cref="JobKind.Haul"/>, 28.10.2026) stands at the outpost with its load and waits
-    /// for the others; <see cref="ResidentJob.WorkLeft"/> counts the ticks it still waits. The convoy leaves together
-    /// (<see cref="ToStorage"/>).
-    /// </summary>
-    Waiting = 5,
 }
 
 /// <summary>Names, order and data links of the job types.</summary>
 public static class JobKinds
 {
-    /// <summary>Number of job kinds (every <see cref="JobKind"/> but <see cref="JobKind.None"/>; <see cref="JobKind.Deliver"/>, <see cref="JobKind.Haul"/> and the hands work included).</summary>
-    public const int Count = 11;
+    /// <summary>Number of job kinds (every <see cref="JobKind"/> but <see cref="JobKind.None"/>; <see cref="JobKind.Deliver"/> and the hands work included).</summary>
+    public const int Count = 10;
 
     /// <summary>
     /// Stable names indexed by <see cref="JobKind"/> value (index 0 is <see cref="JobKind.None"/>); the job type names of
-    /// the data and the saves. Append only; index 1 was <c>haul</c> up to save format v4 (the v4 → v5 migration renames
-    /// it, so the name is free for the soldiers' haul of v16 at index 10).
+    /// the data and the saves. Step 2 wave 2.4б: the convoy's <c>haul</c> went (ADR 0041), <c>build</c> moved to index 10.
     /// </summary>
-    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train", "haul", "build"];
+    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train", "build"];
 
-    /// <summary>Stable save names of <see cref="JobPhase"/>, indexed by value. Append only.</summary>
-    public static IReadOnlyList<string> PhaseNames { get; } = ["none", "to_target", "working", "to_storage", "to_source", "waiting"];
+    /// <summary>Stable save names of <see cref="JobPhase"/>, indexed by value. Step 2 wave 2.4б: the convoy's <c>waiting</c> went.</summary>
+    public static IReadOnlyList<string> PhaseNames { get; } = ["none", "to_target", "working", "to_storage", "to_source"];
 
     /// <summary>
     /// The job types of the job board, the ones with a work priority (<see cref="WorkPriorities"/>), professions'
     /// <see cref="ProfessionDef.JobTypes"/> and building work: every kind but <see cref="JobKind.None"/>,
-    /// <see cref="JobKind.Deliver"/> and <see cref="JobKind.Haul"/>. Listed in <see cref="TierOrder"/>. No building work is
+    /// <see cref="JobKind.Deliver"/> and <see cref="JobKind.Build"/>. Listed in <see cref="TierOrder"/>. No building work is
     /// <see cref="JobKind.Train"/> (soldiers train at a garrison).
     /// </summary>
     public static IReadOnlyList<JobKind> WorkTypes { get; } =
@@ -149,10 +128,10 @@ public static class JobKinds
     public static string NameOf(JobKind kind) =>
         (int)kind < Names.Count ? Names[(int)kind] : throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown job kind.");
 
-    /// <summary>True for a job type of the board (<see cref="WorkTypes"/>): not <see cref="JobKind.None"/>, <see cref="JobKind.Deliver"/> or <see cref="JobKind.Haul"/>.</summary>
+    /// <summary>True for a job type of the board (<see cref="WorkTypes"/>): not <see cref="JobKind.None"/>, <see cref="JobKind.Deliver"/> or <see cref="JobKind.Build"/>.</summary>
     public static bool IsWorkType(JobKind kind) => kind is >= JobKind.Chop and <= JobKind.Train;
 
-    /// <summary>The board job type (<see cref="WorkTypes"/>) named <paramref name="name"/>; false for anything else, <c>deliver</c> and <c>haul</c> included.</summary>
+    /// <summary>The board job type (<see cref="WorkTypes"/>) named <paramref name="name"/>; false for anything else, <c>deliver</c> and <c>build</c> included.</summary>
     public static bool TryParseWorkType(string? name, out JobKind kind)
     {
         if (TryParse(name, out kind) && IsWorkType(kind))
@@ -164,7 +143,7 @@ public static class JobKinds
         return false;
     }
 
-    /// <summary>The job kind named <paramref name="name"/> (not <c>none</c>; <c>deliver</c> and <c>haul</c> included); false for anything else.</summary>
+    /// <summary>The job kind named <paramref name="name"/> (not <c>none</c>; <c>deliver</c> and <c>build</c> included); false for anything else.</summary>
     public static bool TryParse(string? name, out JobKind kind)
     {
         for (int i = 1; i < Names.Count; i++)
@@ -270,7 +249,10 @@ public enum IdleCause : byte
     /// </summary>
     StoragesFull = 5,
 
-    /// <summary>Step 2 wave 2.3г: like <see cref="StoragesFull"/> on an outpost's land: its stock is full, the residents wait for the haulers.</summary>
+    /// <summary>
+    /// Step 2 wave 2.3г: like <see cref="StoragesFull"/> on an outpost's land: its stock is full, the residents wait for its cart
+    /// (<see cref="Economy.OutpostCarts"/>, wave 2.4б).
+    /// </summary>
     OutpostFull = 6,
 }
 

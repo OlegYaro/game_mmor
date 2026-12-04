@@ -28,11 +28,11 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     public const int OtherWorkDefault = 0;
 
     /// <summary>
-    /// The job kinds that have bits in the packed word: values 1 to this (<see cref="JobKind.Deliver"/> to <see cref="JobKind.Haul"/>,
+    /// The job kinds that have bits in the packed word: values 1 to this (<see cref="JobKind.Deliver"/> to <see cref="JobKind.Train"/>,
     /// whose bits stay 0 but for the work types). The hands work of wave 1b (<see cref="JobKind.Build"/>) has no
     /// priority and no bits.
     /// </summary>
-    public const int PackedKinds = 10;
+    public const int PackedKinds = 9;
 
     private const int BitsPerKind = 3;
     private const int KindMask = (1 << BitsPerKind) - 1;
@@ -118,7 +118,7 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
         return new WorkPriorities((Bits & ~(KindMask << shift)) | (priority << shift));
     }
 
-    /// <summary>True when every priority is 0..<see cref="Max"/> and the unused bits (<see cref="JobKind.Deliver"/>'s and <see cref="JobKind.Haul"/>'s included) are 0.</summary>
+    /// <summary>True when every priority is 0..<see cref="Max"/> and the unused bits (<see cref="JobKind.Deliver"/>'s included) are 0.</summary>
     public bool IsValid()
     {
         if (Bits < 0 || Bits >> (PackedKinds * BitsPerKind) != 0)

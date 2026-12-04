@@ -75,7 +75,7 @@ internal sealed class GuidedStrategy : StrategyBase
                         continue;
                     }
 
-                    KeepMine(bot, MineReach, postSoldier: false);
+                    KeepMine(bot, MineReach);
                     return true;
                 case GoalConditionKind.Building:
                     // Wave 3: "town hall II" is the next level of the one that stands (the inspector's Upgrade), not a second hall.

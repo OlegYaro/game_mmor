@@ -14,7 +14,7 @@ namespace Core.Tests.Jobs;
 /// <summary>
 /// The outpost's storage serves its mine only (29.10.2026, ADR 0014 «Аванпост: склад только для шахты»): only a resident of
 /// the outpost carrying mined ore delivers there; everybody else (the center's residents, a lumberjack on the outpost's
-/// land) delivers to the main storages, and only the convoy takes anything out.
+/// land) delivers to the main storages, and only the outpost's cart takes anything out (step 2 wave 2.4б, <see cref="OutpostCarts"/>).
 /// </summary>
 [Collection(BuildingTestWorld.Collection)]
 public sealed class OutpostStorageScopeTests

@@ -26,7 +26,7 @@
       "initialSkillMax": 6,
       "jobSearchMarginTiles": 8,
       "jobDangerTiles": 12,
-      "convoyWaitTicks": 300,
+      "outpostCart": { "hour": 6, "capacity": 500, "ticksPerTile": 6 },
       "trendWindowDays": 3,
       "lowFoodDays": 3,
       "lowStockDays": 3,
