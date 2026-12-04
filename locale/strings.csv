@@ -1290,6 +1290,7 @@ ui.hud.winter.cold,"Дров нет: дома холодные, работа и�
 ui.hud.winter.coming,Зима через {0} дн.: на неё нужно ≈{1} дров и ≈{2} еды (поля зимой спят).,Winter in {0} days: it needs about {1} firewood and {2} food (the fields sleep in winter).
 ui.res.wages,Жалованье: −{0} в день ({1} солдат; жалованье больше их налога),Wages: −{0} per day ({1} soldiers; the wage is more than their tax)
 ui.res.army_debt,Долг войску: казна не платит жалованье — отряды начнут бой с упавшей моралью,Debt to the army: the treasury does not pay the wages — the squads will start a fight with lower morale
+ui.res.edicts,Указы: −{0} в день,Decrees: −{0} per day
 ui.res.wages_for,Казны на жалованье: {0} дн.,The treasury pays the wages for {0} days
 ui.res.balance,Итого в день: {0} (без торговли и строек),Net per day: {0} (before trade and building)
 ui.res.harvest,Урожай полей и пекарен: ≈{0} в день,Harvest of the fields and bakeries: about {0} per day
@@ -1472,17 +1473,20 @@ chronicle.gear_found,У вождя новая вещь: {0}.,The chief has a new
 herald.blueprint_found,Найден чертёж: {0}. Строится в осадной мастерской,A blueprint found: {0}. The siege workshop can build it now
 chronicle.blueprint_found,Найден чертёж: {0}.,A blueprint was found: {0}.
 ui.hero.edicts,Указы вождя,The chief's decrees
-ui.hero.edicts_rule,"Указ стоит золота из казны, действует несколько часов и потом отдыхает. Одновременно в силе не больше {0}. Указ объявляется от костра или ратуши.","A decree costs gold from the treasury, lasts a few hours and then rests. At most {0} are in force at once. A decree is proclaimed from the campfire or the town hall."
-ui.hero.edict_card,"{0} · {1} зол. · {2} ч
+ui.hero.edicts_rule,"Указ действует, пока не отменён, и каждое утро берёт из казны свою цену. Не хватит золота — указ отменится сам. Включается от костра или ратуши, отменяется бесплатно. Пир — раз в новую эпоху.","A decree stays in force until it is lifted and takes its price from the treasury every morning. If the gold runs short, it is lifted by itself. It is proclaimed from the campfire or the town hall and lifted for free. The feast comes once per new era."
+ui.hero.edict_card,"{0} · {1} зол. в день
+{2}","{0} · {1} gold a day
+{2}"
+ui.hero.feast_card,"{0} · {1} зол. · {2} ч
 {3}","{0} · {1} gold · {2} h
 {3}"
 ui.hero.edict_in_force,В силе ещё {0} ч,In force for {0} more h
-ui.hero.edict_resting,Отдыхает ещё {0} ч,Rests for {0} more h
-ui.hero.edict_ready,"Нажмите, чтобы объявить: золото спишется сразу.",Click to proclaim it: the gold is paid at once.
+ui.hero.edict_ready,"Нажмите, чтобы объявить: первый день оплачивается сразу.",Click to proclaim it: the first day is paid at once.
+ui.hero.edict_on,"Указ действует. Нажмите, чтобы отменить: это бесплатно.",The decree is in force. Click to lift it: that is free.
+ui.hero.feast_ready,"Нажмите, чтобы устроить пир: золото спишется сразу.",Click to hold the feast: the gold is paid at once.
 ui.hero.edict_refusal.unknown,Такого указа нет.,There is no such decree.
-ui.hero.edict_refusal.in_force,Указ уже действует.,The decree is in force already.
-ui.hero.edict_refusal.resting,"Указ отдыхает: люди не любят, когда одно и то же объявляют каждый день.",The decree rests: people do not like the same thing proclaimed every day.
-ui.hero.edict_refusal.limit,"Уже действуют все указы, какие можно разом.",As many decrees as may be at once are in force already.
+ui.hero.edict_refusal.in_force,Уже действует.,In force already.
+ui.hero.edict_refusal.feast_closed,"Пир устраивают раз в новую эпоху: дождитесь следующей.",The feast is held once per new era: wait for the next one.
 ui.hero.edict_refusal.no_gold,В казне не хватает золота.,Not enough gold in the treasury.
 ui.hero.edict_refusal.no_center,"Нужен костёр или ратуша, чтобы объявить указ.",A campfire or a town hall is needed to proclaim a decree.
 ui.hero.edict_refusal.over,Партия окончена.,The game is over.
@@ -1495,9 +1499,7 @@ edict.feast.desc,"Столы на площади и музыка: утром п�
 edict.call_wanderers.name,Призыв странников,Call of the wanderers
 edict.call_wanderers.desc,Гонцы по дорогам зовут людей в ваш край: утром приходит на одного странника больше.,Messengers on the roads call people to your land: one more wanderer comes each morning.
 edict.martial_law.name,Военное положение,Martial law
-edict.martial_law.desc,"Муштра каждый день: обучение солдат вдвое быстрее, ополчение больше и крепче (+15 % жителей, +1/+1). Налог меньше на полмонеты с человека.","Drill every day: soldiers train twice as fast, the militia is larger and sturdier (+15 % of the villagers, +1/+1). The tax is half a coin less a head."
-edict.watch.name,Дозор,Watch
-edict.watch.desc,"Вождь сам обходит посты: обзор +6, бойцы в 10 клетках от него крепче (Защита +2).","The chief walks the posts himself: sight +6, fighters within 10 tiles of him are sturdier (Defense +2)."
+edict.martial_law.desc,"Муштра каждый день: обучение солдат вдвое быстрее, ополчение больше и крепче (+15 % жителей, +1/+1).","Drill every day: soldiers train twice as fast, the militia is larger and sturdier (+15 % of the villagers, +1/+1)."
 ui.hero.party,Цель партии,Goal of the game
 ui.hero.party_line,{0} · режим: {1},{0} · mode: {1}
 ui.hero.milestone_done,✓ {0},✓ {0}
@@ -1562,6 +1564,7 @@ ui.outcome.watch,Остаться и посмотреть,Stay and look
 herald.edict_issued,{0} объявляет указ: {1},The {0} proclaims a decree: {1}
 chronicle.edict_issued,Объявлен указ «{0}».,The decree «{0}» was proclaimed.
 herald.edict_ended,Указ «{0}» больше не действует,The decree «{0}» is no longer in force
+herald.edict_unpaid,Казне нечем платить: указ «{0}» отменён,The treasury cannot pay: the decree «{0}» is lifted
 chronicle.goal_chosen,Цель партии: {0}.,The goal of the game: {0}.
 herald.milestone,Веха цели: {0},A milestone of the goal: {0}
 chronicle.milestone,Веха цели «{0}»: {1}.,A milestone of «{0}»: {1}.
@@ -2326,7 +2329,7 @@ ui.hero.recent.all,Вся летопись,The whole chronicle
 ui.hero.station.done,пройдено,passed
 ui.hero.station.progress,{0} из {1},{0} of {1}
 ui.hero.station.later,впереди,ahead
-ui.hero.edicts_count,в силе {0} из {1},in force {0} of {1}
+ui.hero.edicts_per_day,{0} зол. в день,{0} gold a day
 ui.hero.talent.take,Взять,Take
 ui.hero.talent.taken,✓ взят,✓ taken
 ui.hero.talents_later,Новый талант — на ур. {0} (слава {1}),A new talent at level {0} (fame {1})

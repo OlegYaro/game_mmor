@@ -10,8 +10,8 @@ namespace Game.Smoke;
 
 /// <summary>
 /// The party of wave 5b in the game scene (ADR 0027): a new game started with the iron mode and the goal «become king» sends both on
-/// the first tick; the hero window words the goal, its milestones and the decrees (no raw key); a decree's card proclaims it (gold
-/// paid, the card shows it in force) and the others say why not; the next milestone shows on the goal panel's long line; a victory
+/// the first tick; the hero window words the goal, its milestones and the decrees (no raw key); a decree's card proclaims it (the first
+/// day paid, the card lit) and a second click lifts it for free; the era's feast says why not in the first era; the next milestone shows on the goal panel's long line; a victory
 /// pauses the game under the outcome card with «Continue», which gives the game back; a defeat shows the card with «Load» and
 /// «Menu»; the setback's letter has its words. Returns null when everything passed, otherwise the reason.
 /// </summary>
@@ -79,13 +79,14 @@ public static class PartySmoke
             return $"party: the goal in the hero window has raw keys or no words: '{party}'";
         }
 
-        Button feast = window.EdictButton(0);
-        if (!feast.Disabled || feast.Text.Contains("edict.", StringComparison.Ordinal) || window.MilitiaButton.Text.Contains("ui.hero", StringComparison.Ordinal))
+        Button call = window.EdictButton(0);
+        if (!call.Disabled || call.Text.Contains("edict.", StringComparison.Ordinal) || window.MilitiaButton.Text.Contains("ui.hero", StringComparison.Ordinal)
+            || !window.FeastButton.Disabled || window.FeastButton.Text.Contains("edict.", StringComparison.Ordinal))
         {
-            return $"party: a decree's card without a center: '{feast.Text}' (disabled {feast.Disabled})";
+            return $"party: a decree's card without a center: '{call.Text}' (disabled {call.Disabled}), feast '{window.FeastButton.Text}'";
         }
 
-        // A center and gold: the feast's card proclaims it.
+        // A center and gold: the first decree's card switches it on, a second click lifts it; the era's feast stays closed in the first era.
         host.Send(new GiveItemCommand("wood", 40));
         sim.Step(2);
         (int hx, int hy) = (sim.Positions.Get(world.HeroEntity).TileX, sim.Positions.Get(world.HeroEntity).TileY);
@@ -107,18 +108,32 @@ public static class PartySmoke
         sim.Step(2);
         int gold = world.Treasury;
         window.Refresh();
+        Core.Content.EdictDef first = sim.Content.Chief.Edicts[0];
         if (window.EdictButton(0).Disabled)
         {
-            return $"party: the feast cannot be proclaimed with a campfire and {gold} gold: '{window.EdictButton(0).TooltipText}' "
+            return $"party: the decree {first.Id} cannot be proclaimed with a campfire and {gold} gold: '{window.EdictButton(0).TooltipText}' "
                 + $"(outcome {world.Chief.Outcome}: {world.ChiefEvents.LastOrDefault(e => e.Kind == ChiefEventKind.Defeat)?.Reason})";
+        }
+
+        if (!window.FeastButton.Disabled || window.FeastButton.TooltipText.Contains("ui.hero", StringComparison.Ordinal))
+        {
+            return $"party: the era's feast is open in the first era ('{window.FeastButton.TooltipText}')";
         }
 
         window.EdictButton(0).EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step(2);
         window.Refresh();
-        if (EdictRules.RecordOf(sim, "feast") is null || world.Treasury != gold - sim.Content.Chief.EdictOf("feast")!.Gold || !window.EdictButton(0).ButtonPressed)
+        if (!EdictRules.IsOn(sim, first.Id) || world.Treasury != gold - first.GoldPerDay || !window.EdictButton(0).ButtonPressed)
         {
-            return "party: a click on the feast's card did not proclaim it";
+            return $"party: a click on the card of {first.Id} did not proclaim it";
+        }
+
+        window.EdictButton(0).EmitSignal(BaseButton.SignalName.Pressed);
+        sim.Step(2);
+        window.Refresh();
+        if (EdictRules.IsOn(sim, first.Id) || world.Treasury != gold - first.GoldPerDay || window.EdictButton(0).ButtonPressed)
+        {
+            return $"party: a second click on the card of {first.Id} did not lift it for free";
         }
 
         window.Close();
@@ -176,7 +191,7 @@ public static class PartySmoke
             return $"party: the setback's letter has no words ('{title}')";
         }
 
-        GD.Print($"Smoke party: '{party.Split('\n')[0]}', feast proclaimed, victory card and «Continue», defeat card OK");
+        GD.Print($"Smoke party: '{party.Split('\n')[0]}', decree on and off, feast closed, victory card and «Continue», defeat card OK");
         return null;
     }
 }

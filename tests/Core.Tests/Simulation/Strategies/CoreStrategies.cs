@@ -133,7 +133,7 @@ internal sealed record SettlerOptions
     /// <summary>Wave 4b (Г10, <c>war_only</c>): the bot builds nothing for the economy beyond what the war needs (no bread or specialists).</summary>
     public bool WarOnly { get; init; }
 
-    /// <summary>Wave 5b (К28): the chief proclaims decrees when they pay (see <see cref="SettlerStrategy"/>).</summary>
+    /// <summary>Wave 5b (К28): the chief keeps the decrees on while the treasury affords them and holds the era's feast (see <see cref="SettlerStrategy"/>).</summary>
     public bool Edicts { get; init; }
 
     /// <summary>Wave 5b (Q2): the party's mode chosen on the first decision (null: the default, soft).</summary>
@@ -347,31 +347,28 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         }
     }
 
-    // Wave 5b (К28): a player who uses the decrees: the call of the wanderers while houses stand empty and the gold is spare, the
-    // feast while the town grows (the building speed and a pull on newcomers), martial law while the barracks drill and no tax is
-    // needed, the watch when a raid is announced. Each only when its price leaves a reserve of 150 gold (the soldiers' pay).
+    // Wave 5b (К28), step 2 wave 2.4b (CUT-08): a player who uses the decrees: each toggle goes on once the treasury holds a reserve
+    // of 150 gold (the soldiers' pay) above a week of its price and off when the reserve runs out (never an unpaid morning); the
+    // feast of a new era is held whenever it opens and its price leaves the reserve.
     private static void ProclaimEdicts(BotContext bot)
     {
-        bool Ready(string id) => Core.Heroes.EdictRules.Check(bot.Sim, id) == Core.Heroes.EdictRefusal.None
-            && bot.Gold >= (bot.Content.Chief.EdictOf(id)?.Gold ?? 0) + 150;
+        const int Reserve = 150;
+        foreach (Core.Content.EdictDef edict in bot.Content.Chief.Edicts)
+        {
+            bool on = Core.Heroes.EdictRules.IsOn(bot.Sim, edict.Id);
+            if (!on && Core.Heroes.EdictRules.Check(bot.Sim, edict.Id) == Core.Heroes.EdictRefusal.None && bot.Gold >= Reserve + (7 * edict.GoldPerDay))
+            {
+                bot.Enqueue(new Core.Sim.SetEdictCommand(edict.Id, true));
+            }
+            else if (on && bot.Gold < Reserve)
+            {
+                bot.Enqueue(new Core.Sim.SetEdictCommand(edict.Id, false));
+            }
+        }
 
-        bool announced = bot.World.Factions.Parties.Any(p => p.Target == Core.Buildings.Building.PlayerSettlement
-            && p.State is Core.Factions.PartyState.Marching or Core.Factions.PartyState.Engaged);
-        if (announced && Ready("watch"))
+        if (Core.Heroes.EdictRules.CheckFeast(bot.Sim) == Core.Heroes.EdictRefusal.None && bot.Gold >= Reserve + bot.Content.Chief.EraFeast.Gold)
         {
-            bot.Enqueue(new Core.Sim.IssueEdictCommand("watch"));
-        }
-        else if (bot.FreePlaces >= 3 && Ready("call_wanderers"))
-        {
-            bot.Enqueue(new Core.Sim.IssueEdictCommand("call_wanderers"));
-        }
-        else if (bot.Population >= 10 && Ready("feast"))
-        {
-            bot.Enqueue(new Core.Sim.IssueEdictCommand("feast"));
-        }
-        else if (bot.Count("barracks") > 0 && bot.Soldiers() > 0 && bot.Soldiers() < 6 && Ready("martial_law"))
-        {
-            bot.Enqueue(new Core.Sim.IssueEdictCommand("martial_law"));
+            bot.Enqueue(new Core.Sim.HoldFeastCommand());
         }
     }
 

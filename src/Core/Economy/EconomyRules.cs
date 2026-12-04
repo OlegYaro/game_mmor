@@ -41,6 +41,7 @@ internal static class EconomyRules
         Seasons.OnDayStart(sim, world);
         CollectTax(sim, world);
         PayWages(sim, world);
+        EdictRules.PayDay(sim, world); // step 2 wave 2.4b (CUT-08): the decrees that are on take their gold a day
         Masters.RunDay(sim, world); // step 2 wave 2.4б (CUT-13): the blacksmith and the healer learn in their building
     }
 

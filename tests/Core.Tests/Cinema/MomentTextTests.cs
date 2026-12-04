@@ -58,9 +58,13 @@ public sealed partial class MomentTextTests
         }
         foreach (EdictDef edict in Content.Chief.Edicts)
         {
-            yield return new Moment(MomentKind.EdictIssued, 10) { Name = edict.Id, Amount = edict.Hours };
+            yield return new Moment(MomentKind.EdictIssued, 10) { Name = edict.Id, Amount = edict.GoldPerDay };
             yield return new Moment(MomentKind.EdictEnded, 10) { Name = edict.Id };
+            yield return new Moment(MomentKind.EdictEnded, 10) { Name = edict.Id, Reason = Core.Heroes.EdictRules.UnpaidReason }; // step 2 wave 2.4b
         }
+
+        yield return new Moment(MomentKind.EdictIssued, 10) { Name = EraFeastDef.Id, Reason = Core.Heroes.EdictRules.EraFeastReason, Amount = Content.Chief.EraFeast.Hours };
+        yield return new Moment(MomentKind.EdictEnded, 10) { Name = EraFeastDef.Id };
 
         foreach (PartyGoalDef goal in Content.Chief.Goals)
         {

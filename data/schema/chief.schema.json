@@ -186,12 +186,6 @@
             "maximum": 100000,
             "description": "Gold for a piece of gear the chief owns already."
           },
-          "edictsInForce": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 8,
-            "description": "Decrees that may be in force at once (wave 5b, К28)."
-          },
           "edicts": {
             "type": "array",
             "items": {
@@ -204,20 +198,10 @@
                   "type": "string",
                   "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
                 },
-                "gold": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 100000
-                },
-                "hours": {
+                "goldPerDay": {
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 720
-                },
-                "restHours": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 2400
+                  "maximum": 100000
                 },
                 "effects": {
                   "type": "array",
@@ -243,23 +227,44 @@
                     ],
                     "additionalProperties": false
                   }
-                },
-                "eraFeast": {
-                  "type": "boolean",
-                  "default": false,
-                  "description": "Wave 4b (Г9): true for the feast of a new era — once a new era is reached it may be issued out of turn, past its rest and the limit of decrees in force."
                 }
               },
               "required": [
                 "id",
-                "gold",
-                "hours",
-                "restHours",
+                "goldPerDay",
                 "effects"
               ],
               "additionalProperties": false
             },
-            "description": "The chief's decrees (wave 5b, К28): price from the treasury, hours in force, hours of rest, effects."
+            "description": "The chief's decrees (wave 5b, К28; step 2 wave 2.4b, CUT-08): permanent toggles, each paid from the treasury every day it is on."
+          },
+          "eraFeast": {
+            "type": "object",
+            "properties": {
+              "gold": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "hours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 720
+              },
+              "effects": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/properties/items/items/properties/edicts/items/properties/effects/items"
+                }
+              }
+            },
+            "required": [
+              "gold",
+              "hours",
+              "effects"
+            ],
+            "additionalProperties": false,
+            "description": "The feast of a new era (wave 4b, Г9): once per new era, paid at once, in force for its hours."
           },
           "defaultGoal": {
             "type": "string",
@@ -472,8 +477,8 @@
           "placeRecoverDays",
           "trophies",
           "duplicateGearGold",
-          "edictsInForce",
           "edicts",
+          "eraFeast",
           "defaultGoal",
           "goals",
           "modes",

@@ -19,8 +19,10 @@ namespace Core.Content;
 /// <param name="PlaceRecoverDays">Days a place of power's guard needs to make up the fighters the player killed (AP5).</param>
 /// <param name="Trophies">Gear a repelled raid leaves for the chief, one piece per repelled raid in this order (the trophies of the raid).</param>
 /// <param name="DuplicateGearGold">Gold into the treasury for a piece of gear the chief owns already (no clutter in the armory).</param>
-/// <param name="EdictsInForce">Wave 5b (К28): decrees that may be in force at once.</param>
-/// <param name="Edicts">Wave 5b (К28): the chief's decrees, each with its price, duration, rest and effects.</param>
+/// <param name="Edicts">
+/// Wave 5b (К28), step 2 wave 2.4b (CUT-08): the chief's decrees, permanent toggles, each with its gold a day and its effects.
+/// </param>
+/// <param name="EraFeast">Wave 4b (Г9): the feast of a new era, held once per era: its price, hours and effects.</param>
 /// <param name="DefaultGoal">Wave 5b (Q1): the goal of a party that chose none.</param>
 /// <param name="Goals">Wave 5b (Q1, plan §2.K): the goals of the party with their milestones.</param>
 /// <param name="Modes">Wave 5b (Q2): the party's modes (what a fallen settlement costs).</param>
@@ -39,8 +41,8 @@ public sealed record ChiefBalanceDef(
     [property: Range(0, 365)] [property: Description("Days a place of power's guard needs to make up the fighters it lost (AP5).")] int PlaceRecoverDays,
     [property: Description("Gear a repelled raid leaves for the chief, one piece per repelled raid in this order.")] IReadOnlyList<string> Trophies,
     [property: Range(0, 100000)] [property: Description("Gold for a piece of gear the chief owns already.")] int DuplicateGearGold,
-    [property: Range(1, 8)] [property: Description("Decrees that may be in force at once (wave 5b, К28).")] int EdictsInForce,
-    [property: Description("The chief's decrees (wave 5b, К28): price from the treasury, hours in force, hours of rest, effects.")] IReadOnlyList<EdictDef> Edicts,
+    [property: Description("The chief's decrees (wave 5b, К28; step 2 wave 2.4b, CUT-08): permanent toggles, each paid from the treasury every day it is on.")] IReadOnlyList<EdictDef> Edicts,
+    [property: Description("The feast of a new era (wave 4b, Г9): once per new era, paid at once, in force for its hours.")] EraFeastDef EraFeast,
     [property: RegularExpression(ContentId.Pattern)] [property: Description("The goal of a party that chose none (wave 5b, Q1).")] string DefaultGoal,
     [property: Description("Goals of the party with their milestones in order; the last one wins it (wave 5b, Q1).")] IReadOnlyList<PartyGoalDef> Goals,
     [property: Description("Modes of the party (wave 5b, Q2); 'soft' is the default.")] IReadOnlyList<PartyModeDef> Modes,
@@ -112,11 +114,11 @@ public sealed record ChiefBalanceDef(
             }
         }
 
-        // Wave 5b: decrees, goals and modes are named uniquely; a decree changes something; the default goal and mode exist;
-        // every milestone names what its kind needs.
+        // Wave 5b: decrees, goals and modes are named uniquely; a decree and the feast change something, and no decree takes the
+        // feast's name (its texts); the default goal and mode exist; every milestone names what its kind needs.
         for (int i = 0; i < Edicts.Count; i++)
         {
-            if (Edicts.Take(i).Any(e => e.Id == Edicts[i].Id))
+            if (Edicts.Take(i).Any(e => e.Id == Edicts[i].Id) || Edicts[i].Id == EraFeastDef.Id)
             {
                 yield return ($"edicts[{i}].id", $"Duplicate decree '{Edicts[i].Id}'.");
             }
@@ -125,6 +127,11 @@ public sealed record ChiefBalanceDef(
             {
                 yield return ($"edicts[{i}].effects", $"Decree '{Edicts[i].Id}' changes nothing.");
             }
+        }
+
+        if (EraFeast.Effects.Count == 0)
+        {
+            yield return ("eraFeast.effects", "The feast of an era changes nothing.");
         }
 
         if (GoalOf(DefaultGoal) is null)
@@ -170,28 +177,36 @@ public sealed record ChiefBalanceDef(
 }
 
 /// <summary>
-/// A decree of the chief (wave 5b, `04_critic.md` К28: the ruler's levers with a visible price; plan раздел 7 К26–К31). Issued with
-/// <c>issue_edict</c>, paid at once from the treasury, in force for <see cref="Hours"/>, then it rests for <see cref="RestHours"/>
-/// before it can be issued again. Its effects act through the parameters the talents use (<see cref="TalentEffects"/>): no new
-/// system, no random numbers. The militia stays its own command (wave 2b, ADR 0023) and is shown with the decrees.
+/// A decree of the chief (wave 5b, `04_critic.md` К28: the ruler's levers with a visible price; step 2 wave 2.4b, CUT-08: a permanent
+/// toggle). Switched on with <c>set_edict</c>, which pays the first day at once; then every day starts with <see cref="GoldPerDay"/>
+/// from the treasury, and a day it cannot pay switches it off. Off is free. Its effects act through the parameters the talents use
+/// (<see cref="TalentEffects"/>): no new system, no random numbers. The militia stays its own command (wave 2b, ADR 0023) and is shown
+/// with the decrees.
 /// </summary>
 /// <param name="Id">Decree id; its texts are <c>edict.{id}.name</c> and <c>.desc</c>.</param>
-/// <param name="Gold">Gold paid from the treasury when it is issued.</param>
-/// <param name="Hours">Game hours it stays in force.</param>
-/// <param name="RestHours">Game hours after it ends before it can be issued again.</param>
-/// <param name="Effects">What it changes while in force.</param>
-/// <param name="EraFeast">
-/// Wave 4b (Г9, «пир эпохи»): true for the feast of a new era — once the settlement reaches a new era it may be issued out of turn, past
-/// its rest and the limit of decrees in force (<see cref="Heroes.EdictRules.EraFeastOpen"/>).
-/// </param>
+/// <param name="GoldPerDay">Gold paid from the treasury for each day it is on (the first when it is switched on).</param>
+/// <param name="Effects">What it changes while on.</param>
 public sealed record EdictDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
+    [property: Range(1, 100000)] int GoldPerDay,
+    IReadOnlyList<TalentEffectDef> Effects) : IContentSection;
+
+/// <summary>
+/// The feast of a new era (wave 4b, Г9, «пир эпохи»): once the settlement reaches a new era the chief may hold it once
+/// (<c>hold_feast</c>, <see cref="Heroes.EdictRules.EraFeastOpen"/>), paid at once from the treasury and in force for <see cref="Hours"/>.
+/// Its texts are those of the decree <see cref="Id"/>.
+/// </summary>
+/// <param name="Gold">Gold paid from the treasury when it is held.</param>
+/// <param name="Hours">Game hours it stays in force.</param>
+/// <param name="Effects">What it changes while in force.</param>
+public sealed record EraFeastDef(
     [property: Range(0, 100000)] int Gold,
     [property: Range(1, 720)] int Hours,
-    [property: Range(0, 2400)] int RestHours,
-    IReadOnlyList<TalentEffectDef> Effects,
-    [property: Description("Wave 4b (Г9): true for the feast of a new era — once a new era is reached it may be issued out of turn, past its rest and the limit of decrees in force.")]
-    bool EraFeast = false) : IContentSection;
+    IReadOnlyList<TalentEffectDef> Effects) : IContentSection
+{
+    /// <summary>The feast's name in events and texts (<c>edict.feast.name</c>).</summary>
+    public const string Id = "feast";
+}
 
 /// <summary>Kinds of a milestone of the party's goal (<see cref="MilestoneDef.Kind"/>).</summary>
 public static class MilestoneKinds

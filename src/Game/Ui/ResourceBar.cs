@@ -521,6 +521,11 @@ public partial class ResourceBar : HBoxContainer
                 }
             }
 
+            if (day.Edicts > 0)
+            {
+                tip.Append('\n').Append(BuildingText.Format(this, "ui.res.edicts", day.Edicts)); // step 2 wave 2.4b: the decrees that are on
+            }
+
             tip.Append('\n').Append(BuildingText.Format(this, "ui.res.balance", Signed(day.Net)));
         }
 

@@ -7,7 +7,7 @@ namespace Core.DevConsole;
 
 /// <summary>
 /// Console commands of the chief (wave 5a, NFR-07): chief [fame N | gear id | talent id]; wave 5b: party [goal id |
-/// mode id | edict id | step | win | lose | setback].
+/// mode id | edict id | feast | step | win | lose | setback].
 /// </summary>
 internal static partial class BuiltInCommands
 {
@@ -16,14 +16,14 @@ internal static partial class BuiltInCommands
         console.Register("chief", "chief [fame N | gear id | talent id]",
             "The chief: level, fame and the next threshold, talents taken and offered, gear worn, the armory. With 'fame N' the chief earns N fame, with 'gear id' he gets a piece of gear, with 'talent id' he takes an offered talent (all as commands of the next tick).",
             Chief);
-        console.Register("party", "party [goal id | mode id | edict id | step | win | lose | setback]",
-            "The party (wave 5b): goal and milestones, mode, outcome, the ruin clock, the decrees in force and at rest. With 'goal id' or 'mode id' the party chooses (while it may), with 'edict id' the chief issues a decree, 'step' reaches the next milestone, 'win' the goal, 'lose' ends the party, 'setback' sets the settlement back as the soft mode does (all as commands of the next tick).",
+        console.Register("party", "party [goal id | mode id | edict id | feast | step | win | lose | setback]",
+            "The party (wave 5b): goal and milestones, mode, outcome, the ruin clock, the decrees that are on and the era's feast. With 'goal id' or 'mode id' the party chooses (while it may), 'edict id' switches a decree on or off, 'feast' holds the feast of a new era, 'step' reaches the next milestone, 'win' the goal, 'lose' ends the party, 'setback' sets the settlement back as the soft mode does (all as commands of the next tick).",
             Party);
     }
 
     private static ConsoleResult Party(DevConsoleContext context, IReadOnlyList<string> args)
     {
-        const string UsageText = "Usage: party [goal id | mode id | edict id | step | win | lose | setback]";
+        const string UsageText = "Usage: party [goal id | mode id | edict id | feast | step | win | lose | setback]";
         if (!TryGetWorld(context, out GameWorld? world))
         {
             return ConsoleResult.Fail("There is no world.");
@@ -46,12 +46,18 @@ internal static partial class BuiltInCommands
                 case "mode":
                     return ConsoleResult.Fail($"'{arg}' is no mode: {string.Join(", ", rules.Modes.Select(m => m.Id))}");
                 case "edict" when rules.EdictOf(arg) is not null:
-                    return ConsoleResult.Ok(string.Create(inv, $"edict {arg} queued for tick {sim.Enqueue(new IssueEdictCommand(arg)).ExecuteTick}"));
+                    bool on = !EdictRules.IsOn(sim, arg);
+                    return ConsoleResult.Ok(string.Create(inv, $"edict {arg} {(on ? "on" : "off")} queued for tick {sim.Enqueue(new SetEdictCommand(arg, on)).ExecuteTick}"));
                 case "edict":
                     return ConsoleResult.Fail($"'{arg}' is no decree: {string.Join(", ", rules.Edicts.Select(e => e.Id))}");
                 default:
                     return ConsoleResult.Fail(UsageText);
             }
+        }
+
+        if (args.Count == 1 && args[0] == "feast")
+        {
+            return ConsoleResult.Ok(string.Create(inv, $"feast queued for tick {sim.Enqueue(new HoldFeastCommand()).ExecuteTick}"));
         }
 
         if (args.Count == 1)
@@ -80,8 +86,9 @@ internal static partial class BuiltInCommands
 
         int ruin = PartyRules.RuinDaysLeft(sim);
         lines.Add(string.Create(inv, $"ruin clock: {(ruin < 0 ? "off" : $"{ruin} days left")}; setbacks: {chief.Setbacks}"));
-        lines.Add("decrees: " + (chief.Edicts.Count == 0 ? "none" : string.Join(", ", chief.Edicts.Select(e =>
-            string.Create(inv, $"{e.Edict} {(EdictRules.InForce(sim, e) ? $"in force until tick {e.UntilTick}" : $"rests until tick {EdictRules.RestUntil(sim, e)}")}")))));
+        lines.Add("decrees: " + (chief.Edicts.Count == 0 ? "none" : string.Join(", ", chief.Edicts))
+            + string.Create(inv, $" ({EdictRules.GoldPerDay(sim)} gold a day); feast of the era: ")
+            + (EdictRules.FeastInForce(sim) ? string.Create(inv, $"in force until tick {chief.FeastUntilTick}") : EdictRules.EraFeastOpen(sim) ? "open" : "closed"));
         return ConsoleResult.Ok([.. lines]);
     }
 

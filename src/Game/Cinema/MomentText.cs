@@ -429,7 +429,9 @@ public static class MomentText
                 TextArg edict = TextArg.Key("edict." + m.Name + ".name");
                 return Card(m, herald: TextLine.Of("herald.edict_issued", ruler, edict), chronicle: TextLine.Of("chronicle.edict_issued", edict), mark: "mark_crown");
             case MomentKind.EdictEnded:
-                return Card(m, herald: TextLine.Of("herald.edict_ended", TextArg.Key("edict." + m.Name + ".name")));
+                // Step 2 wave 2.4b: a decree the treasury could not pay says so.
+                return Card(m, herald: TextLine.Of(m.Reason == Core.Heroes.EdictRules.UnpaidReason ? "herald.edict_unpaid" : "herald.edict_ended",
+                    TextArg.Key("edict." + m.Name + ".name")));
             case MomentKind.GoalChosen:
                 return Card(m, chronicle: TextLine.Of("chronicle.goal_chosen", TextArg.Key("goal.party." + m.Name + ".title")), mark: "mark_crown");
             case MomentKind.MilestoneReached:

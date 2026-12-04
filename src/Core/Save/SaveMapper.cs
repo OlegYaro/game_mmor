@@ -157,7 +157,7 @@ internal static class SaveMapper
         chief.BigDealDay,
         chief.BigDeals,
         chief.TrophiesGiven,
-        chief.Edicts.Select(e => new EdictDto(e.Edict, e.StartTick, e.UntilTick)).ToArray(),
+        chief.Edicts.ToArray(),
         chief.Goal,
         chief.Mode,
         chief.Milestone,
@@ -165,7 +165,8 @@ internal static class SaveMapper
         chief.OutcomeTick,
         chief.RuinSinceTick == -1 ? null : chief.RuinSinceTick,
         chief.Setbacks == 0 ? null : chief.Setbacks,
-        chief.EasyScouting ? true : null);
+        chief.EasyScouting ? true : null,
+        chief.FeastUntilTick == -1 ? null : chief.FeastUntilTick);
 
     // The saved chief: ids must name the content's kinds (the simulation checks the rest on restore).
     private static Heroes.ChiefSnapshot ToChief(ChiefDto? dto, ContentCatalog content)
@@ -185,10 +186,7 @@ internal static class SaveMapper
             dto.BigDeals,
             dto.Trophies,
             (dto.Edicts ?? throw new InvalidDataException("The chief has no edicts list.")).Select(e =>
-            {
-                NotNull(e, "edict");
-                return new Heroes.EdictRecord(e.Edict ?? throw new InvalidDataException("An edict has no id."), e.StartTick, e.UntilTick);
-            }).ToArray(),
+                e ?? throw new InvalidDataException("An edict has no id.")).ToArray(),
             dto.Goal ?? throw new InvalidDataException("The chief has no goal."),
             dto.Mode ?? throw new InvalidDataException("The chief has no mode."),
             dto.Milestone,
@@ -196,7 +194,8 @@ internal static class SaveMapper
             dto.OutcomeTick,
             dto.RuinTick ?? -1,
             dto.Setbacks ?? 0,
-            dto.EasyScouting ?? false);
+            dto.EasyScouting ?? false,
+            dto.FeastUntil ?? -1);
     }
 
     private static CombatantEntryDto ToDto(ComponentEntry<Combatant> entry, ContentCatalog content)
@@ -489,7 +488,8 @@ internal static class SaveMapper
         chief is not null && chief.Fame == 0 && (chief.Talents?.Count ?? 0) == 0 && (chief.Armory?.Count ?? 0) == 0
         && (chief.Wounds?.Count ?? 0) == 0 && chief.BigDealDay == -1 && chief.BigDeals == 0
         && chief.Trophies == 0 && (chief.Edicts?.Count ?? 0) == 0 && chief.Goal == string.Empty && chief.Mode == Heroes.ChiefState.DefaultMode && chief.Milestone == 0
-        && chief.Outcome == "none" && chief.OutcomeTick == -1 && chief.RuinTick is null && chief.Setbacks is null && chief.EasyScouting is null;
+        && chief.Outcome == "none" && chief.OutcomeTick == -1 && chief.RuinTick is null && chief.Setbacks is null && chief.EasyScouting is null
+        && chief.FeastUntil is null;
 
     // Wave 1b: the treasury and the holds in data order.
     private static SettlementDto ToDto(WorldState? world, ContentCatalog content)

@@ -669,7 +669,7 @@ public sealed class MomentWatcher
                     moments.Add(new Moment(MomentKind.EdictIssued, e.Tick) { Name = e.Name, Amount = e.Amount });
                     break;
                 case Core.Heroes.ChiefEventKind.EdictEnded:
-                    moments.Add(new Moment(MomentKind.EdictEnded, e.Tick) { Name = e.Name });
+                    moments.Add(new Moment(MomentKind.EdictEnded, e.Tick) { Name = e.Name, Reason = e.Reason });
                     break;
                 case Core.Heroes.ChiefEventKind.GoalChosen:
                     moments.Add(new Moment(MomentKind.GoalChosen, e.Tick) { Name = e.Name });

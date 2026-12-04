@@ -156,12 +156,14 @@ internal static class AuditReport
             ("healer_busy", last.Get("healer_busy")),
             ("healer_treated", last.Get("healer_treated")),
 
-            // Wave 5b: the party (the goal, the milestones reached, the outcome, the setbacks, the decrees proclaimed).
+            // Wave 5b: the party (the goal, the milestones reached, the outcome, the setbacks); step 2 wave 2.4b: the days the decrees
+            // were on and the era's feasts held.
             ("goal", last.Get("goal")),
             ("milestone", last.Get("milestone")),
             ("outcome", last.Get("outcome")),
             ("setbacks", last.Get("setbacks")),
-            ("edicts_issued", last.Get("edicts_issued")),
+            ("edict_days", last.Get("edict_days")),
+            ("era_feasts", last.Get("era_feasts")),
 
             // Wave 5b-2: the campaigns.
             ("campaigns", last.Get("campaigns")),
@@ -334,14 +336,14 @@ internal static class AuditReport
         }
 
         // Wave 5b: the party's goal, its outcome, the setbacks and the decrees.
-        md.Append("\n## Цель партии, указы (волна 5b)\n\n| стратегия | слож. | цель | вех (средн.) | победа: день (k/n) | поражение: день (k/n) | отброшено раз | указов объявлено |\n");
-        md.Append("|---|---|---|---|---|---|---|---|\n");
+        md.Append("\n## Цель партии, указы (волна 5b, шаг 2 волна 2.4б)\n\n| стратегия | слож. | цель | вех (средн.) | победа: день (k/n) | поражение: день (k/n) | отброшено раз | дней указов в силе | пиров эпохи |\n");
+        md.Append("|---|---|---|---|---|---|---|---|---|\n");
         foreach (var g in groups)
         {
             double P(string c) => g.Average(m => double.Parse(m.Summary.GetValueOrDefault(c, "0") is { Length: > 0 } v ? v : "0", CultureInfo.InvariantCulture));
             string goal = string.Join(' ', g.GroupBy(m => m.Summary.GetValueOrDefault("goal", "-")).Select(e => e.Key));
             md.Append(string.Create(CultureInfo.InvariantCulture,
-                $"| {g.Key.Item1} | {g.Key.Item2} | {goal} | {P("milestone"):0.#} | {MilestoneCell(g, "victory")} | {MilestoneCell(g, "defeat")} | {P("setbacks"):0.#} | {P("edicts_issued"):0.#} |\n"));
+                $"| {g.Key.Item1} | {g.Key.Item2} | {goal} | {P("milestone"):0.#} | {MilestoneCell(g, "victory")} | {MilestoneCell(g, "defeat")} | {P("setbacks"):0.#} | {P("edict_days"):0.#} | {P("era_feasts"):0.#} |\n"));
         }
 
         // Wave 5b-2: the campaigns (only the strategies that went on one).

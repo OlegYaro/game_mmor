@@ -13,7 +13,7 @@ namespace Core.Save;
 /// line here with the command's <c>KindName</c>, and an arm in <see cref="FromCommand"/>. A test fails for any
 /// <see cref="ISimCommand"/> in Core without a DTO. Kinds are never renamed; a changed payload is a format change.
 /// A removed command's kind is never used again (<c>promote_archer</c>, <c>send_haulers</c>, <c>set_gather_enabled</c>,
-/// <c>call_to_arms</c>, <c>hire_specialist</c>, <c>poach</c>, <c>trade_buy</c>, <c>trade_sell</c>).
+/// <c>call_to_arms</c>, <c>hire_specialist</c>, <c>poach</c>, <c>trade_buy</c>, <c>trade_sell</c>, <c>issue_edict</c>).
 /// </remarks>
 [JsonPolymorphic(
     TypeDiscriminatorPropertyName = KindProperty,
@@ -66,7 +66,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(UnequipGearCommandDto), UnequipGearCommand.KindName)]
 [JsonDerivedType(typeof(DevFameCommandDto), DevFameCommand.KindName)]
 [JsonDerivedType(typeof(DevGearCommandDto), DevGearCommand.KindName)]
-[JsonDerivedType(typeof(IssueEdictCommandDto), IssueEdictCommand.KindName)]
+[JsonDerivedType(typeof(SetEdictCommandDto), SetEdictCommand.KindName)]
+[JsonDerivedType(typeof(HoldFeastCommandDto), HoldFeastCommand.KindName)]
 [JsonDerivedType(typeof(ChooseGoalCommandDto), ChooseGoalCommand.KindName)]
 [JsonDerivedType(typeof(ChooseModeCommandDto), ChooseModeCommand.KindName)]
 [JsonDerivedType(typeof(DevPartyCommandDto), DevPartyCommand.KindName)]
@@ -151,7 +152,8 @@ public abstract record CommandDto
             UnequipGearCommand c => new UnequipGearCommandDto(c.Slot),
             DevFameCommand c => new DevFameCommandDto(c.Amount),
             DevGearCommand c => new DevGearCommandDto(c.Gear),
-            IssueEdictCommand c => new IssueEdictCommandDto(c.Edict),
+            SetEdictCommand c => new SetEdictCommandDto(c.Edict, c.On),
+            HoldFeastCommand => new HoldFeastCommandDto(),
             ChooseGoalCommand c => new ChooseGoalCommandDto(c.Goal),
             ChooseModeCommand c => new ChooseModeCommandDto(c.Mode),
             DevPartyCommand c => new DevPartyCommandDto(c.Action),
@@ -684,12 +686,20 @@ public sealed record DevGearCommandDto(string Gear) : CommandDto
     public override ISimCommand ToCommand() => new DevGearCommand(Gear ?? string.Empty);
 }
 
-/// <summary>DTO of <see cref="IssueEdictCommand"/> (format v24, wave 5b: a new command kind, no new format).</summary>
+/// <summary>DTO of <see cref="SetEdictCommand"/> (format v104, step 2 wave 2.4b, CUT-08).</summary>
 /// <param name="Edict">Decree id.</param>
-public sealed record IssueEdictCommandDto(string Edict) : CommandDto
+/// <param name="On">On or off.</param>
+public sealed record SetEdictCommandDto(string Edict, bool On) : CommandDto
 {
     /// <inheritdoc />
-    public override ISimCommand ToCommand() => new IssueEdictCommand(Edict ?? string.Empty);
+    public override ISimCommand ToCommand() => new SetEdictCommand(Edict ?? string.Empty, On);
+}
+
+/// <summary>DTO of <see cref="HoldFeastCommand"/> (format v104, step 2 wave 2.4b).</summary>
+public sealed record HoldFeastCommandDto : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new HoldFeastCommand();
 }
 
 /// <summary>DTO of <see cref="ChooseGoalCommand"/> (format v24, wave 5b).</summary>

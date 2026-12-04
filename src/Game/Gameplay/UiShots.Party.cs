@@ -43,9 +43,10 @@ public partial class UiShots
             await Frames(3);
             await Shot("w5b_01_hero_window_party");
 
-            // Two decrees in force; the others say why not (the limit).
+            // Both decrees on with their gold a day, and the era's feast when the town's era opened it (else its card says why not).
             hero.EdictButton(0).EmitSignal(BaseButton.SignalName.Pressed);
-            hero.EdictButton(3).EmitSignal(BaseButton.SignalName.Pressed);
+            hero.EdictButton(1).EmitSignal(BaseButton.SignalName.Pressed);
+            hero.FeastButton.EmitSignal(BaseButton.SignalName.Pressed);
             sim.Step(2);
             hero.Refresh();
             await Frames(2);

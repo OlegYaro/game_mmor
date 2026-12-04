@@ -8,25 +8,21 @@ using Core.Sim;
 
 namespace Core.Heroes;
 
-/// <summary>Why a decree cannot be issued now (<see cref="EdictRules.Check"/>). Values index <see cref="EdictRules.RefusalNames"/>; append only.</summary>
+/// <summary>Why a decree cannot be switched on, or the era's feast held, now (<see cref="EdictRules.Check"/>, <see cref="EdictRules.CheckFeast"/>).</summary>
 public enum EdictRefusal : byte
 {
-    /// <summary>It can be issued.</summary>
+    /// <summary>It can be done.</summary>
     None = 0,
 
     /// <summary>No such decree.</summary>
     Unknown = 1,
 
-    /// <summary>It is in force already.</summary>
+    /// <summary>The decree is on already, or the feast is in force.</summary>
     InForce = 2,
 
-    /// <summary>It ended and rests (<see cref="EdictDef.RestHours"/>).</summary>
-    Resting = 3,
+    // 3 and 4 were a decree's rest and the limit of decrees in force (cut in step 2, wave 2.4b, CUT-08); the numbers stay free.
 
-    /// <summary><see cref="ChiefBalanceDef.EdictsInForce"/> decrees are in force already.</summary>
-    Limit = 4,
-
-    /// <summary>The treasury holds less than its price.</summary>
+    /// <summary>The treasury holds less than its price (a decree's first day, the feast's gold).</summary>
     NoGold = 5,
 
     /// <summary>There is no finished settlement center to proclaim it from.</summary>
@@ -34,30 +30,44 @@ public enum EdictRefusal : byte
 
     /// <summary>The party is lost.</summary>
     Over = 7,
+
+    /// <summary>The feast of a new era is not open: the settlement reached no new era since the last feast (wave 4b, Г9).</summary>
+    FeastClosed = 8,
 }
 
 /// <summary>
-/// The chief's decrees (wave 5b, `04_critic.md` К28, plan раздел 7 К26–К31, ADR 0027): the ruler's levers with a visible price.
-/// A decree is issued with <see cref="IssueEdictCommand"/> from a finished settlement center, paid at once from the treasury
-/// (<see cref="EdictDef.Gold"/>), stays in force for <see cref="EdictDef.Hours"/> game hours and then rests for
-/// <see cref="EdictDef.RestHours"/> before it can be issued again; at most <see cref="ChiefBalanceDef.EdictsInForce"/> are in force at
-/// once. While in force its effects add to the talents' (<see cref="ChiefRules.Effect"/>: the tax, the drill, the militia, the
-/// arrival chance, the building speed, the hero's sight and banner) — no system of its own, no random numbers. The record stays in
-/// <see cref="ChiefState.Edicts"/> until its rest is over; the <c>chief</c> system reports the end of each decree and drops the rested
-/// ones. Wave 4b (Г9): at a new era its feast comes out of turn (<see cref="EraFeastOpen"/>).
+/// The chief's decrees (wave 5b, `04_critic.md` К28, ADR 0027; step 2 wave 2.4b, CUT-08): the ruler's levers with a visible price. A
+/// decree is a permanent toggle (<see cref="SetEdictCommand"/>): switching it on needs a finished settlement center and pays its first
+/// day at once (<see cref="EdictDef.GoldPerDay"/>); every day then starts with its gold from the treasury, after the soldiers' wages
+/// (<see cref="PayDay"/>), and a day the treasury cannot pay switches it off with <see cref="ChiefEventKind.EdictEnded"/> — no debt.
+/// Switching off is free. While on, its effects add to the talents' (<see cref="ChiefRules.Effect"/>) — no system of its own, no
+/// random numbers. Wave 4b (Г9): once per new era the chief may hold its feast (<see cref="HoldFeastCommand"/>, <see cref="EraFeastOpen"/>),
+/// paid at once and in force for <see cref="EraFeastDef.Hours"/>; the <c>chief</c> system reports its end.
 /// </summary>
 public static class EdictRules
 {
     /// <summary>The <see cref="ChiefEvent.Reason"/> of <see cref="ChiefEventKind.EdictIssued"/> for the feast of a new era (wave 4b, Г9).</summary>
     public const string EraFeastReason = "era_feast";
 
-    /// <summary>Save, event and translation names of <see cref="EdictRefusal"/>, indexed by value.</summary>
-    public static IReadOnlyList<string> RefusalNames { get; } = ["none", "unknown", "in_force", "resting", "limit", "no_gold", "no_center", "over"];
+    /// <summary>The <see cref="ChiefEvent.Reason"/> of <see cref="ChiefEventKind.EdictEnded"/> when the treasury could not pay the day.</summary>
+    public const string UnpaidReason = "unpaid";
+
+    /// <summary>The save, event and translation name of <paramref name="refusal"/>.</summary>
+    public static string RefusalName(EdictRefusal refusal) => refusal switch
+    {
+        EdictRefusal.None => "none",
+        EdictRefusal.Unknown => "unknown",
+        EdictRefusal.InForce => "in_force",
+        EdictRefusal.NoGold => "no_gold",
+        EdictRefusal.NoCenter => "no_center",
+        EdictRefusal.Over => "over",
+        EdictRefusal.FeastClosed => "feast_closed",
+        _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, "Unknown refusal."),
+    };
 
     /// <summary>
     /// True while the feast of a new era is open (wave 4b, Г9, 05_progression §3.1 «пир эпохи», `00_status` §2.H): the settlement's era is
-    /// past the first one and past the last era whose feast was held (<see cref="EraFeastState"/>). A decree with <see cref="EdictDef.EraFeast"/>
-    /// may then be issued out of turn — past its rest and the limit of decrees in force; issuing it holds the feast of this era.
+    /// past the first one and past the last era whose feast was held (<see cref="EraFeastState"/>). Holding it holds the feast of this era.
     /// </summary>
     public static bool EraFeastOpen(Simulation sim)
     {
@@ -73,78 +83,172 @@ public static class EdictRules
         return Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
     }
 
-    /// <summary>The record of the decree <paramref name="edictId"/> (in force or resting), or null.</summary>
-    public static EdictRecord? RecordOf(Simulation sim, string edictId)
+    /// <summary>True while the decree <paramref name="edictId"/> is on.</summary>
+    public static bool IsOn(Simulation sim, string edictId)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world)
+        return sim.World is { } world && world.Chief.Edicts.Contains(edictId, StringComparer.Ordinal);
+    }
+
+    /// <summary>True while the feast of an era is in force.</summary>
+    public static bool FeastInForce(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && world.Chief.FeastUntilTick > sim.Tick;
+    }
+
+    /// <summary>Gold the decrees that are on take from the treasury each day.</summary>
+    public static int GoldPerDay(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        int gold = 0;
+        foreach (string id in sim.World?.Chief.Edicts ?? [])
         {
-            return null;
+            gold += sim.Content.Chief.EdictOf(id)?.GoldPerDay ?? 0;
         }
 
-        foreach (EdictRecord record in world.Chief.Edicts)
-        {
-            if (string.Equals(record.Edict, edictId, StringComparison.Ordinal))
-            {
-                return record;
-            }
-        }
-
-        return null;
+        return gold;
     }
 
-    /// <summary>True while <paramref name="record"/> is in force.</summary>
-    public static bool InForce(Simulation sim, EdictRecord record)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        return record.UntilTick > sim.Tick;
-    }
-
-    /// <summary>Decrees in force now.</summary>
-    public static int InForceCount(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        int count = 0;
-        foreach (EdictRecord record in sim.World?.Chief.Edicts ?? [])
-        {
-            count += record.UntilTick > sim.Tick ? 1 : 0;
-        }
-
-        return count;
-    }
-
-    /// <summary>The first tick <paramref name="record"/> may be issued again (its end plus its rest).</summary>
-    public static long RestUntil(Simulation sim, EdictRecord record)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        int rest = sim.Content.Chief.EdictOf(record.Edict)?.RestHours ?? 0;
-        return record.UntilTick + (rest * TicksPerHour(sim));
-    }
-
-    /// <summary>Whether the decree <paramref name="edictId"/> can be issued now (see <see cref="EdictRefusal"/>).</summary>
+    /// <summary>Whether the decree <paramref name="edictId"/> can be switched on now (see <see cref="EdictRefusal"/>).</summary>
     public static EdictRefusal Check(Simulation sim, string edictId)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || sim.Content.Chief.EdictOf(edictId) is not { } edict)
+        if (sim.World is null || sim.Content.Chief.EdictOf(edictId) is not { } edict)
         {
             return EdictRefusal.Unknown;
         }
 
+        return Proclaim(sim, IsOn(sim, edictId), open: true, edict.GoldPerDay);
+    }
+
+    /// <summary>Whether the feast of a new era can be held now (see <see cref="EdictRefusal"/>).</summary>
+    public static EdictRefusal CheckFeast(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is null
+            ? EdictRefusal.Unknown
+            : Proclaim(sim, FeastInForce(sim), EraFeastOpen(sim), sim.Content.Chief.EraFeast.Gold);
+    }
+
+    /// <summary>
+    /// Executes <see cref="SetEdictCommand"/>: on pays the first day and switches the decree on (an event and a log line); off switches it
+    /// off for free (a decree that is off stays off). The refusal otherwise; nothing changes then.
+    /// </summary>
+    internal static EdictRefusal Set(Simulation sim, string edictId, bool on)
+    {
+        if (on)
+        {
+            EdictRefusal refusal = Check(sim, edictId);
+            if (refusal != EdictRefusal.None)
+            {
+                return refusal;
+            }
+
+            EdictDef edict = sim.Content.Chief.EdictOf(edictId)!;
+            GameWorld world = sim.World!;
+            Treasury.Pay(sim, edict.GoldPerDay);
+            List<string> list = world.Chief.EdictList;
+            list.Add(edict.Id);
+            list.Sort((a, b) => IndexOf(sim, a).CompareTo(IndexOf(sim, b)));
+            world.Chief.EdictVersion++;
+            world.AddChiefEvent(sim.Tick, ChiefEventKind.EdictIssued, edict.Id, string.Empty, edict.GoldPerDay);
+            sim.Log.Write(sim.Tick, LogLevel.Info, ChiefRules.LogCategory, "The chief proclaims the decree {edict} ({gold} gold a day)",
+                LogField.Of("edict", edict.Id), LogField.Of("gold", edict.GoldPerDay));
+            return EdictRefusal.None;
+        }
+
+        if (sim.World is null || sim.Content.Chief.EdictOf(edictId) is null)
+        {
+            return EdictRefusal.Unknown;
+        }
+
+        if (IsOn(sim, edictId))
+        {
+            End(sim, sim.World, edictId, string.Empty);
+        }
+
+        return EdictRefusal.None;
+    }
+
+    /// <summary>
+    /// Executes <see cref="HoldFeastCommand"/>: pays the feast, puts it in force for its hours and marks this era's feast held (an event and
+    /// a log line). The refusal otherwise; nothing changes then.
+    /// </summary>
+    internal static EdictRefusal HoldFeast(Simulation sim)
+    {
+        EdictRefusal refusal = CheckFeast(sim);
+        if (refusal != EdictRefusal.None)
+        {
+            return refusal;
+        }
+
+        GameWorld world = sim.World!;
+        EraFeastDef feast = sim.Content.Chief.EraFeast;
+        Treasury.Pay(sim, feast.Gold);
+        world.EraFeast.FeastedEraOrder = Construction.CurrentEra(sim).Order;
+        world.Chief.FeastUntilTick = sim.Tick + (feast.Hours * TicksPerHour(sim));
+        world.Chief.EdictVersion++;
+        world.AddChiefEvent(sim.Tick, ChiefEventKind.EdictIssued, EraFeastDef.Id, EraFeastReason, feast.Hours);
+        sim.Log.Write(sim.Tick, LogLevel.Info, ChiefRules.LogCategory, "The chief holds the feast of the era for {hours} h ({gold} gold)",
+            LogField.Of("hours", feast.Hours), LogField.Of("gold", feast.Gold));
+        return EdictRefusal.None;
+    }
+
+    /// <summary>
+    /// The economy's part at the start of every day, after the soldiers' wages: each decree that is on, in data order, takes its gold
+    /// from the treasury; one the treasury cannot pay is switched off (no debt).
+    /// </summary>
+    internal static void PayDay(Simulation sim, GameWorld world)
+    {
+        List<string> on = world.Chief.EdictList;
+        for (int i = 0; i < on.Count;)
+        {
+            string id = on[i];
+            int gold = sim.Content.Chief.EdictOf(id)?.GoldPerDay ?? 0;
+            if (world.Treasury >= gold)
+            {
+                Treasury.Pay(sim, gold);
+                i++;
+                continue;
+            }
+
+            End(sim, world, id, UnpaidReason);
+        }
+    }
+
+    /// <summary>The <c>chief</c> system's part, every tick while the feast is in force: its end is reported in its tick.</summary>
+    internal static void Update(Simulation sim, GameWorld world)
+    {
+        if (sim.Tick < world.Chief.FeastUntilTick)
+        {
+            return;
+        }
+
+        world.Chief.FeastUntilTick = -1;
+        world.Chief.EdictVersion++;
+        world.AddChiefEvent(sim.Tick, ChiefEventKind.EdictEnded, EraFeastDef.Id, string.Empty, 0);
+        sim.Log.Write(sim.Tick, LogLevel.Info, ChiefRules.LogCategory, "The feast of the era ends");
+    }
+
+    // The common checks of a decree switched on and of the feast: the party, the decree or feast already on, the feast's era, the
+    // center, the gold.
+    private static EdictRefusal Proclaim(Simulation sim, bool inForce, bool open, int gold)
+    {
+        GameWorld world = sim.World!;
         if (world.Chief.Outcome == PartyRules.Defeat)
         {
             return EdictRefusal.Over;
         }
 
-        // Wave 4b (Г9): the feast of a new era comes out of turn — past its rest and the limit of decrees in force.
-        bool eraFeast = edict.EraFeast && EraFeastOpen(sim);
-        if (RecordOf(sim, edictId) is { } record && (InForce(sim, record) || !eraFeast))
+        if (inForce)
         {
-            return InForce(sim, record) ? EdictRefusal.InForce : EdictRefusal.Resting;
+            return EdictRefusal.InForce;
         }
 
-        if (!eraFeast && InForceCount(sim) >= sim.Content.Chief.EdictsInForce)
+        if (!open)
         {
-            return EdictRefusal.Limit;
+            return EdictRefusal.FeastClosed;
         }
 
         EntityId center = Construction.FindCenter(sim);
@@ -153,66 +257,31 @@ public static class EdictRules
             return EdictRefusal.NoCenter;
         }
 
-        return Treasury.GoldOf(sim) < edict.Gold ? EdictRefusal.NoGold : EdictRefusal.None;
+        return Treasury.GoldOf(sim) < gold ? EdictRefusal.NoGold : EdictRefusal.None;
     }
 
-    /// <summary>
-    /// Executes <see cref="IssueEdictCommand"/>: pays the price from the treasury and puts the decree in force for its hours (an event
-    /// and a log line). The refusal otherwise; nothing changes then.
-    /// </summary>
-    internal static EdictRefusal Issue(Simulation sim, string edictId)
+    // Switches the decree off: an event (with the reason: empty when the chief did it) and a log line.
+    private static void End(Simulation sim, GameWorld world, string edictId, string reason)
     {
-        EdictRefusal refusal = Check(sim, edictId);
-        if (refusal != EdictRefusal.None)
-        {
-            return refusal;
-        }
-
-        GameWorld world = sim.World!;
-        EdictDef edict = sim.Content.Chief.EdictOf(edictId)!;
-        bool eraFeast = edict.EraFeast && EraFeastOpen(sim);
-        Treasury.Pay(sim, edict.Gold);
-        if (eraFeast)
-        {
-            // Wave 4b (Г9): the feast of this era is held; a resting record of it gives way to the new one.
-            world.EraFeast.FeastedEraOrder = Construction.CurrentEra(sim).Order;
-            world.Chief.EdictList.RemoveAll(r => string.Equals(r.Edict, edict.Id, StringComparison.Ordinal));
-        }
-
-        world.Chief.EdictList.Add(new EdictRecord(edict.Id, sim.Tick, sim.Tick + (edict.Hours * TicksPerHour(sim))));
+        world.Chief.EdictList.Remove(edictId);
         world.Chief.EdictVersion++;
-        world.AddChiefEvent(sim.Tick, ChiefEventKind.EdictIssued, edict.Id, eraFeast ? EraFeastReason : string.Empty, edict.Hours);
-        sim.Log.Write(sim.Tick, LogLevel.Info, ChiefRules.LogCategory, "The chief issues the decree {edict} for {hours} h ({gold} gold)",
-            LogField.Of("edict", edict.Id), LogField.Of("hours", edict.Hours), LogField.Of("gold", edict.Gold));
-        return EdictRefusal.None;
+        world.AddChiefEvent(sim.Tick, ChiefEventKind.EdictEnded, edictId, reason, 0);
+        sim.Log.Write(sim.Tick, reason.Length == 0 ? LogLevel.Info : LogLevel.Warning, ChiefRules.LogCategory, "The decree {edict} is off{why}",
+            LogField.Of("edict", edictId), LogField.Of("why", reason.Length == 0 ? string.Empty : ": the treasury cannot pay the day"));
     }
 
-    /// <summary>
-    /// The <c>chief</c> system's part for the decrees, every tick while there is one: a decree whose end is this tick is reported as
-    /// ended; a decree whose rest is over is dropped.
-    /// </summary>
-    internal static void Update(Simulation sim, GameWorld world)
+    private static int IndexOf(Simulation sim, string edictId)
     {
-        List<EdictRecord> records = world.Chief.EdictList;
-        for (int i = 0; i < records.Count;)
+        IReadOnlyList<EdictDef> edicts = sim.Content.Chief.Edicts;
+        for (int i = 0; i < edicts.Count; i++)
         {
-            EdictRecord record = records[i];
-            if (record.UntilTick == sim.Tick)
+            if (string.Equals(edicts[i].Id, edictId, StringComparison.Ordinal))
             {
-                world.Chief.EdictVersion++;
-                world.AddChiefEvent(sim.Tick, ChiefEventKind.EdictEnded, record.Edict, string.Empty, 0);
-                sim.Log.Write(sim.Tick, LogLevel.Info, ChiefRules.LogCategory, "The decree {edict} ends", LogField.Of("edict", record.Edict));
+                return i;
             }
-
-            if (sim.Tick >= RestUntil(sim, record))
-            {
-                records.RemoveAt(i);
-                world.Chief.EdictVersion++;
-                continue;
-            }
-
-            i++;
         }
+
+        return edicts.Count;
     }
 }
 

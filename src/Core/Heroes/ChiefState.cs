@@ -10,21 +10,12 @@ namespace Core.Heroes;
 public readonly record struct PlaceWound(int Point, int LostPoints, long UntilTick);
 
 /// <summary>
-/// A decree of the chief (frame K-3, wave 5b, <see cref="EdictRules"/>): in force from <paramref name="StartTick"/> while the tick is
-/// below <paramref name="UntilTick"/>, then resting until its rest is over (the record is dropped then).
-/// </summary>
-/// <param name="Edict">Decree id.</param>
-/// <param name="StartTick">Tick it was issued.</param>
-/// <param name="UntilTick">First tick it is no longer in force.</param>
-public readonly record struct EdictRecord(string Edict, long StartTick, long UntilTick);
-
-/// <summary>
 /// The state of the hero as chief (wave 5a, frame K-3 «вождь», format v24, ADR 0026): fame (= the hero's experience; the level
 /// follows from it), the talents chosen in order, the spare gear of the armory, the wounds of the places of power, the day's big
-/// deals; and wave 5b: the decrees in force or at rest (<see cref="EdictRules"/>), the party's goal,
-/// mode, milestones and outcome, the ruin clock and the setbacks (<see cref="PartyRules"/>). The worn gear is the hero's
-/// <see cref="Inventory.Equipment"/>. Step 2, wave 2.2 (CUT-09): the gear's blueprints and the forge's orders went with the forging;
-/// wave 2.4a (CUT-25): the captives waiting for a house went with the places' captives.
+/// deals; and wave 5b: the decrees (<see cref="EdictRules"/>: step 2 wave 2.4b, CUT-08, the toggles that are on and the end of the
+/// era's feast), the party's goal, mode, milestones and outcome, the ruin clock and the setbacks (<see cref="PartyRules"/>). The worn
+/// gear is the hero's <see cref="Inventory.Equipment"/>. Step 2, wave 2.2 (CUT-09): the gear's blueprints and the forge's orders went
+/// with the forging; wave 2.4a (CUT-25): the captives waiting for a house went with the places' captives.
 /// </summary>
 public sealed class ChiefState
 {
@@ -34,7 +25,7 @@ public sealed class ChiefState
     private readonly List<DefId> _talents = [];
     private readonly List<DefId> _armory = [];
     private readonly List<PlaceWound> _wounds = [];
-    private readonly List<EdictRecord> _edicts = [];
+    private readonly List<string> _edicts = [];
 
     /// <summary>Fame earned (never falls).</summary>
     public int Fame { get; internal set; }
@@ -57,8 +48,11 @@ public sealed class ChiefState
     /// <summary>Repelled raids that left a trophy (the next trophy is <see cref="ChiefBalanceDef.Trophies"/> at this index).</summary>
     public int TrophiesGiven { get; internal set; }
 
-    /// <summary>Decrees in force or at rest, in the order they were issued (wave 5b).</summary>
-    public IReadOnlyList<EdictRecord> Edicts => _edicts;
+    /// <summary>The decrees that are on, in data order (wave 5b; step 2 wave 2.4b, CUT-08: permanent toggles).</summary>
+    public IReadOnlyList<string> Edicts => _edicts;
+
+    /// <summary>The first tick the feast of an era is no longer in force; -1 while none is (wave 4b, Г9).</summary>
+    public long FeastUntilTick { get; internal set; } = -1;
 
     /// <summary>The party's goal id; empty: the data's default (wave 5b).</summary>
     public string Goal { get; internal set; } = string.Empty;
@@ -89,7 +83,7 @@ public sealed class ChiefState
 
     /// <summary>True while every field has its default (a new game, or a save before format v24): then it adds nothing to the state hash.</summary>
     public bool IsDefault => Fame == 0 && _talents.Count == 0 && _armory.Count == 0
-        && _wounds.Count == 0 && BigDealDay == -1 && BigDeals == 0 && TrophiesGiven == 0 && _edicts.Count == 0 && Goal.Length == 0
+        && _wounds.Count == 0 && BigDealDay == -1 && BigDeals == 0 && TrophiesGiven == 0 && _edicts.Count == 0 && FeastUntilTick == -1 && Goal.Length == 0
         && Mode == DefaultMode && Milestone == 0 && Outcome == PartyRules.None && OutcomeTick == -1 && RuinSinceTick == -1 && Setbacks == 0 && !EasyScouting;
 
     internal List<DefId> TalentList => _talents;
@@ -103,12 +97,12 @@ public sealed class ChiefState
 
     internal List<PlaceWound> WoundList => _wounds;
 
-    internal List<EdictRecord> EdictList => _edicts;
+    internal List<string> EdictList => _edicts;
 
-    // Bumped whenever the decrees change (EdictRules), so the effects' cache (ChiefRules) is rebuilt.
+    // Bumped whenever the decrees or the feast change (EdictRules), so the effects' cache (ChiefRules) is rebuilt.
     internal int EdictVersion { get; set; }
 
-    // The decrees' version and the tick the cached effects stay valid until (the first end of a decree in force).
+    // The decrees' version and the tick the cached effects stay valid until (the end of the feast in force).
     internal int EffectCacheEdicts { get; set; } = -1;
 
     internal long EffectCacheUntil { get; set; } = -1;
@@ -127,6 +121,7 @@ public sealed class ChiefState
         BigDeals = snapshot.BigDeals;
         TrophiesGiven = snapshot.TrophiesGiven;
         Reset(_edicts, snapshot.Edicts);
+        FeastUntilTick = snapshot.FeastUntilTick;
         EdictVersion++;
         Goal = snapshot.Goal;
         Mode = snapshot.Mode;
@@ -140,7 +135,7 @@ public sealed class ChiefState
 
     /// <summary>A copy of everything for a save.</summary>
     public ChiefSnapshot Snapshot() => new(Fame, [.. _talents], [.. _armory], [.. _wounds], BigDealDay, BigDeals,
-        TrophiesGiven, [.. _edicts], Goal, Mode, Milestone, Outcome, OutcomeTick, RuinSinceTick, Setbacks, EasyScouting);
+        TrophiesGiven, [.. _edicts], Goal, Mode, Milestone, Outcome, OutcomeTick, RuinSinceTick, Setbacks, EasyScouting, FeastUntilTick);
 
     /// <summary>
     /// Writes the state when it is not <see cref="IsDefault"/> (a marker, then every field in declaration order), nothing
@@ -172,13 +167,12 @@ public sealed class ChiefState
         writer.WriteInt32(BigDeals);
         writer.WriteInt32(TrophiesGiven);
         writer.WriteInt32(_edicts.Count);
-        foreach (EdictRecord edict in _edicts)
+        foreach (string edict in _edicts)
         {
-            writer.WriteString(edict.Edict);
-            writer.WriteInt64(edict.StartTick);
-            writer.WriteInt64(edict.UntilTick);
+            writer.WriteString(edict);
         }
 
+        writer.WriteInt64(FeastUntilTick);
         writer.WriteString(Goal);
         writer.WriteString(Mode);
         writer.WriteInt32(Milestone);
@@ -222,7 +216,7 @@ public sealed class ChiefState
 /// <param name="BigDealDay">Day of the big deals.</param>
 /// <param name="BigDeals">Big deals that day.</param>
 /// <param name="TrophiesGiven">Trophies given.</param>
-/// <param name="Edicts">Decrees in force.</param>
+/// <param name="Edicts">Decrees that are on, in data order.</param>
 /// <param name="Goal">The party's goal.</param>
 /// <param name="Mode">The party's mode.</param>
 /// <param name="Milestone">Milestones reached.</param>
@@ -231,6 +225,7 @@ public sealed class ChiefState
 /// <param name="RuinSinceTick">Tick since which the settlement has had no resident; -1 while it has one (wave 5b).</param>
 /// <param name="Setbacks">Times the settlement was set back (wave 5b).</param>
 /// <param name="EasyScouting">The party's «лёгкая разведка» (concept rework step 1, A2-38).</param>
+/// <param name="FeastUntilTick">The end of the era's feast in force; -1 without one (step 2 wave 2.4b).</param>
 public sealed record ChiefSnapshot(
     int Fame,
     IReadOnlyList<DefId> Talents,
@@ -239,7 +234,7 @@ public sealed record ChiefSnapshot(
     long BigDealDay,
     int BigDeals,
     int TrophiesGiven,
-    IReadOnlyList<EdictRecord> Edicts,
+    IReadOnlyList<string> Edicts,
     string Goal,
     string Mode,
     int Milestone,
@@ -247,4 +242,5 @@ public sealed record ChiefSnapshot(
     long OutcomeTick,
     long RuinSinceTick = -1,
     int Setbacks = 0,
-    bool EasyScouting = false);
+    bool EasyScouting = false,
+    long FeastUntilTick = -1);

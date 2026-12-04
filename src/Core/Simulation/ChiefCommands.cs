@@ -157,12 +157,16 @@ public sealed record DevGearCommand(string Gear) : ISimCommand
     }
 }
 
-/// <summary>The chief issues the decree <paramref name="Edict"/> (wave 5b, К28, <see cref="EdictRules.Issue"/>).</summary>
+/// <summary>
+/// The chief switches the decree <paramref name="Edict"/> on or off (wave 5b, К28; step 2 wave 2.4b, CUT-08: a permanent toggle with a
+/// price a day, <see cref="EdictRules.Set"/>).
+/// </summary>
 /// <param name="Edict">Decree id.</param>
-public sealed record IssueEdictCommand(string Edict) : ISimCommand
+/// <param name="On">True: on (the first day is paid at once); false: off (free).</param>
+public sealed record SetEdictCommand(string Edict, bool On) : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "issue_edict";
+    public const string KindName = "set_edict";
 
     /// <inheritdoc />
     public string Kind => KindName;
@@ -171,19 +175,44 @@ public sealed record IssueEdictCommand(string Edict) : ISimCommand
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        EdictRefusal refusal = EdictRules.Issue(sim, Edict);
+        EdictRefusal refusal = EdictRules.Set(sim, Edict, On);
         if (refusal != EdictRefusal.None)
         {
-            ChiefRules.Refuse(sim, KindName, EdictRules.RefusalNames[(int)refusal]);
+            ChiefRules.Refuse(sim, KindName, EdictRules.RefusalName(refusal));
         }
     }
 
-    /// <summary>Writes the decree id.</summary>
+    /// <summary>Writes the decree id and the switch.</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
         writer.WriteString(Edict);
+        writer.WriteBool(On);
     }
+}
+
+/// <summary>The chief holds the feast of a new era (wave 4b, Г9; step 2 wave 2.4b, <see cref="EdictRules.HoldFeast"/>).</summary>
+public sealed record HoldFeastCommand : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "hold_feast";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        EdictRefusal refusal = EdictRules.HoldFeast(sim);
+        if (refusal != EdictRefusal.None)
+        {
+            ChiefRules.Refuse(sim, KindName, EdictRules.RefusalName(refusal));
+        }
+    }
+
+    /// <summary>Writes nothing: the command has no fields.</summary>
+    public void WriteState(StateWriter writer) => ArgumentNullException.ThrowIfNull(writer);
 }
 
 /// <summary>The party's goal becomes <paramref name="Goal"/> (wave 5b, Q1, <see cref="PartyRules.ChooseGoal"/>): at the start or until its first milestone.</summary>

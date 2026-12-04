@@ -108,7 +108,7 @@ public sealed class PartyTests
         Assert.False(PartyRules.Win(sim));
         Assert.False(PartyRules.CanChooseGoal(sim));
         Assert.Equal(events, world.ChiefEvents.Count);
-        sim.Enqueue(new IssueEdictCommand("watch"));
+        sim.Enqueue(new SetEdictCommand("martial_law", true));
         sim.Step();
         Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.Refused && e.Reason == "no_center"); // decrees still work after a victory
     }
@@ -206,7 +206,8 @@ public sealed class PartyTests
         Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.Defeat && e.Reason == PartyRules.RuinReason);
 
         // A lost party proclaims no decree.
-        Assert.Equal(EdictRefusal.Over, EdictRules.Check(sim, "watch"));
+        Assert.Equal(EdictRefusal.Over, EdictRules.Check(sim, "martial_law"));
+        Assert.Equal(EdictRefusal.Over, EdictRules.CheckFeast(sim));
     }
 
     [Fact]
@@ -290,12 +291,14 @@ public sealed class PartyTests
         world.Treasury = 200;
         sim.Enqueue(new ChooseModeCommand("hard"));
         sim.Enqueue(new ChooseGoalCommand("become_king"));
-        sim.Enqueue(new IssueEdictCommand("feast"));
-        sim.Enqueue(new IssueEdictCommand("watch"));
+        world.ReachedEra = Core.Tests.War.RaidTestWorld.Id("village");
+        sim.Enqueue(new HoldFeastCommand());
+        sim.Enqueue(new SetEdictCommand("martial_law", true));
         sim.Step();
         world.Chief.Setbacks = 1;
         world.Chief.RuinSinceTick = sim.Tick;
-        Assert.Equal(2, EdictRules.InForceCount(sim));
+        Assert.Equal(["martial_law"], world.Chief.Edicts);
+        Assert.True(EdictRules.FeastInForce(sim));
 
         byte[] bytes = SaveGame.ToBytes(sim);
         string json = System.Text.Encoding.UTF8.GetString(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true))).Replace(" ", string.Empty, StringComparison.Ordinal);
@@ -307,15 +310,16 @@ public sealed class PartyTests
         Assert.Equal((world.Chief.Goal, world.Chief.Mode, world.Chief.Milestone, world.Chief.Outcome, world.Chief.RuinSinceTick, world.Chief.Setbacks),
             (back.Goal, back.Mode, back.Milestone, back.Outcome, back.RuinSinceTick, back.Setbacks));
         Assert.Equal(world.Chief.Edicts, back.Edicts);
+        Assert.Equal(world.Chief.FeastUntilTick, back.FeastUntilTick);
         Assert.Equal(ChiefRules.Effect(sim, TalentEffects.ArrivalPeople), ChiefRules.Effect(restored, TalentEffects.ArrivalPeople));
 
-        // Both go on through the end of the watch: the same ticks, the same effects, the same bytes.
-        long end = world.Chief.Edicts.Max(e => e.UntilTick) + 10;
+        // Both go on through the end of the feast: the same ticks, the same effects, the same bytes.
+        long end = world.Chief.FeastUntilTick + 10;
         while (sim.Tick < end)
         {
             sim.Step();
             restored.Step();
-            Assert.Equal(ChiefRules.Effect(sim, TalentEffects.BannerRadius), ChiefRules.Effect(restored, TalentEffects.BannerRadius));
+            Assert.Equal(ChiefRules.Effect(sim, TalentEffects.BuildPermille), ChiefRules.Effect(restored, TalentEffects.BuildPermille));
         }
 
         Assert.Null(restored.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
@@ -335,14 +339,15 @@ public sealed class PartyTests
         Assert.False(Load(sim, c => c with { OutcomeTick = 5 })); // a tick without an outcome
         Assert.False(Load(sim, c => c with { RuinSinceTick = sim.Tick + 10 }));
         Assert.False(Load(sim, c => c with { Setbacks = -1 }));
-        Assert.False(Load(sim, c => c with { Edicts = [new EdictRecord("nap", 0, 10)] }));
-        Assert.False(Load(sim, c => c with { Edicts = [new EdictRecord("feast", 5, 5)] }));
-        Assert.False(Load(sim, c => c with { Edicts = [.. c.Edicts, c.Edicts[0]] }));
-        Assert.False(Load(sim, c => c with { Edicts = [c.Edicts[0], c.Edicts[1] with { StartTick = c.Edicts[0].StartTick - 1 }] })); // out of issue order
-        Assert.False(Load(sim, c => c with
-        {
-            Edicts = [.. c.Edicts.Select(e => e with { UntilTick = sim.Tick + 100 }), new EdictRecord("martial_law", c.Edicts[^1].StartTick, sim.Tick + 100)],
-        })); // three in force
+        // Step 2 wave 2.4b: the decrees that are on are known and in data order; the feast in force ends after the save and within its hours.
+        long hours = Chief.EraFeast.Hours * EdictRules.TicksPerHour(sim);
+        Assert.False(Load(sim, c => c with { Edicts = ["nap"] }));
+        Assert.False(Load(sim, c => c with { Edicts = ["feast"] }));
+        Assert.False(Load(sim, c => c with { Edicts = ["martial_law", "martial_law"] }));
+        Assert.False(Load(sim, c => c with { Edicts = ["martial_law", "call_wanderers"] })); // out of data order
+        Assert.False(Load(sim, c => c with { FeastUntilTick = sim.Tick }));
+        Assert.False(Load(sim, c => c with { FeastUntilTick = sim.Tick + hours + 1 }));
+        Assert.True(Load(sim, c => c with { Edicts = ["call_wanderers", "martial_law"], FeastUntilTick = sim.Tick + hours }));
         Assert.True(Load(sim, c => c));
     }
 
@@ -353,7 +358,7 @@ public sealed class PartyTests
     {
         (Simulation sim, _) = JobTestWorld.NewSettlement(SimTestData.Real);
         sim.World!.Treasury = 100;
-        ISimCommand[] commands = [new ChooseModeCommand("hard"), new ChooseGoalCommand("become_king"), new IssueEdictCommand("watch"), new DevPartyCommand("step")];
+        ISimCommand[] commands = [new ChooseModeCommand("hard"), new ChooseGoalCommand("become_king"), new SetEdictCommand("martial_law", true), new DevPartyCommand("step")];
         foreach (ISimCommand command in commands)
         {
             sim.Enqueue(command);
@@ -387,17 +392,19 @@ public sealed class PartyTests
         Assert.Contains(status.Lines, l => l.Contains("[ ] beat_raid", StringComparison.Ordinal));
         Assert.True(console.Execute("party goal become_king").Success);
         Assert.True(console.Execute("party mode hard").Success);
-        Assert.True(console.Execute("party edict feast").Success);
+        Assert.Contains("on queued", console.Execute("party edict martial_law").Lines[0], StringComparison.Ordinal);
+        Assert.True(console.Execute("party feast").Success);
         Assert.True(console.Execute("party step").Success);
         Assert.False(console.Execute("party goal nap").Success);
         Assert.False(console.Execute("party mode iron").Success);
         Assert.False(console.Execute("party edict nap").Success);
+        Assert.False(console.Execute("party edict feast").Success); // the era's feast is no toggle
         Assert.False(console.Execute("party fly").Success);
         Assert.False(console.Execute("party a b c").Success);
         sim.Step();
         Assert.Equal(("become_king", "hard", 1), (sim.World!.Chief.Goal, sim.World.Chief.Mode, sim.World.Chief.Milestone));
         Assert.Contains(console.Execute("party").Lines, l => l.Contains("[x] king_village", StringComparison.Ordinal));
-        Assert.Contains(console.Execute("party").Lines, l => l.Contains("decrees: none", StringComparison.Ordinal)); // no center: refused
+        Assert.Contains(console.Execute("party").Lines, l => l.Contains("decrees: none (0 gold a day); feast of the era: closed", StringComparison.Ordinal)); // no center: refused
     }
 
     // The commands' own state writers (the queue hashes them while they wait).
@@ -405,7 +412,7 @@ public sealed class PartyTests
     {
         switch (command)
         {
-            case IssueEdictCommand c:
+            case SetEdictCommand c:
                 c.WriteState(writer);
                 break;
             case ChooseGoalCommand c:

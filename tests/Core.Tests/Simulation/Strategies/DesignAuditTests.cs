@@ -437,10 +437,11 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
         AuditRun[] edicts = [.. runs.Where(r => r.Strategy == "design_edicts" && r.Difficulty == Difficulty.Normal)];
         if (design.Length > 0 && edicts.Length > 0)
         {
-            long issued = edicts.Sum(r => r.Last.Long("edicts_issued"));
-            if (issued == 0)
+            // Step 2 wave 2.4b: the decrees are toggles; the check counts the days one was on.
+            long days = edicts.Sum(r => r.Last.Long("edict_days"));
+            if (days == 0)
             {
-                failures.Add("design_edicts: no decree proclaimed in any run");
+                failures.Add("design_edicts: no decree on in any run");
             }
 
             foreach (string column in new[] { "population", "net_worth" })

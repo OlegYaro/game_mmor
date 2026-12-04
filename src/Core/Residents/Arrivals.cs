@@ -36,7 +36,7 @@ namespace Core.Residents;
 /// </param>
 /// <param name="Quiet">The quiet reason: no raid on the map and none ended within <see cref="EconomyBalanceDef.ArrivalQuietDays"/> days.</param>
 /// <param name="Group">Newcomers a morning brings by the settlement's size: <see cref="EconomyBalanceDef.ArrivalGroupSize"/> while it is young, else 1.</param>
-/// <param name="EdictPeople">More newcomers a morning from the decrees in force (<see cref="TalentEffects.ArrivalPeople"/>).</param>
+/// <param name="EdictPeople">More newcomers a morning from the decrees that are on and the era's feast (<see cref="TalentEffects.ArrivalPeople"/>).</param>
 /// <param name="TalentPeople">More newcomers a morning from the chief's talents (<see cref="TalentEffects.ArrivalPeople"/>).</param>
 /// <param name="People">
 /// Newcomers who come when the roll succeeds: the group with the decrees and talents, at most <paramref name="Room"/> and as many as

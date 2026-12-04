@@ -270,8 +270,8 @@ public static class ChiefRules
     }
 
     /// <summary>
-    /// The value of the effect <paramref name="kind"/> (<see cref="TalentEffects"/>) of the chosen talents and the decrees in force
-    /// (wave 5b): summed, or the largest or smallest one by the kind (see <see cref="TalentEffects"/>); its neutral value (0, or 1000
+    /// The value of the effect <paramref name="kind"/> (<see cref="TalentEffects"/>) of the chosen talents, the decrees that are on and
+    /// the era's feast in force (wave 5b): summed, or the largest or smallest one by the kind (see <see cref="TalentEffects"/>); its neutral value (0, or 1000
     /// for a share) without one.
     /// </summary>
     public static int Effect(Simulation sim, string kind)
@@ -530,15 +530,17 @@ public static class ChiefRules
             throw new ArgumentException("The places' wounds are invalid.", nameof(state));
         }
 
-        // Wave 5b: the decrees are known, issued before the save and in issue order, no more in force than the data allows; the goal,
-        // the mode and the outcome are known, the milestones within the goal, the outcome's tick set with it; the ruin clock is past.
+        // Wave 5b (step 2 wave 2.4b): the decrees that are on are known and in data order (so none twice); the feast in force ends
+        // after the save's tick and no later than its hours from it; the goal, the mode and the outcome are known, the milestones within
+        // the goal, the outcome's tick set with it; the ruin clock is past.
         ChiefBalanceDef rules = content.Chief;
-        if (!saved.Edicts.All(e => rules.EdictOf(e.Edict) is not null && e.StartTick >= 0 && e.StartTick <= sim.Tick && e.UntilTick > e.StartTick)
-            || saved.Edicts.Zip(saved.Edicts.Skip(1)).Any(p => p.First.StartTick > p.Second.StartTick)
-            || saved.Edicts.Select(e => e.Edict).Distinct(StringComparer.Ordinal).Count() != saved.Edicts.Count
-            || saved.Edicts.Count(e => e.UntilTick > sim.Tick) > rules.EdictsInForce)
+        int Order(string id) => rules.Edicts.ToList().FindIndex(e => string.Equals(e.Id, id, StringComparison.Ordinal));
+        if (saved.Edicts is null || !saved.Edicts.All(e => Order(e) >= 0)
+            || saved.Edicts.Zip(saved.Edicts.Skip(1)).Any(p => Order(p.First) >= Order(p.Second))
+            || (saved.FeastUntilTick != -1
+                && (saved.FeastUntilTick <= sim.Tick || saved.FeastUntilTick > sim.Tick + (rules.EraFeast.Hours * EdictRules.TicksPerHour(sim)))))
         {
-            throw new ArgumentException("The chief's decrees are unknown, repeated, out of order or more than may be in force.", nameof(state));
+            throw new ArgumentException("The chief's decrees are unknown, repeated or out of order, or the feast's end is invalid.", nameof(state));
         }
 
         if ((saved.Goal.Length > 0 && rules.GoalOf(saved.Goal) is null) || rules.ModeOf(saved.Mode) is null
@@ -554,8 +556,9 @@ public static class ChiefRules
     }
 
     /// <summary>
-    /// The value of the effect <paramref name="kind"/> of the decrees in force alone (wave 5b; the neutral value without one): what the
-    /// screens show apart from the talents (e.g. the newcomers the decrees call, <see cref="Residents.ArrivalOdds.EdictPeople"/>).
+    /// The value of the effect <paramref name="kind"/> of the decrees that are on and the era's feast in force alone (wave 5b; the neutral
+    /// value without one): what the screens show apart from the talents (e.g. the newcomers the decrees call,
+    /// <see cref="Residents.ArrivalOdds.EdictPeople"/>).
     /// </summary>
     public static int EdictEffect(Simulation sim, string kind)
     {
@@ -567,19 +570,13 @@ public static class ChiefRules
         }
 
         int[] values = Defaults(out bool[] seen);
-        foreach (EdictRecord record in world.Chief.Edicts)
-        {
-            if (record.UntilTick > sim.Tick && sim.Content.Chief.EdictOf(record.Edict) is { } edict)
-            {
-                Apply(values, seen, edict.Effects);
-            }
-        }
-
+        ApplyEdicts(sim, world.Chief, values, seen);
         return values[index];
     }
 
-    // The effects of the chosen talents and of the decrees in force (wave 5b), cached on the state until the talents or the decrees
-    // change or a decree in force ends: a pure function of the saved state and the tick, so a loaded game sees the same effects.
+    // The effects of the chosen talents, of the decrees that are on and of the era's feast in force (wave 5b), cached on the state until
+    // the talents or the decrees change or the feast ends: a pure function of the saved state and the tick, so a loaded game sees the
+    // same effects.
     private static int[] Effects(Simulation sim, ChiefState chief)
     {
         if (chief.EffectCache is { } cached && chief.EffectCacheCount == chief.Talents.Count && chief.EffectCacheEdicts == chief.EdictVersion
@@ -594,21 +591,29 @@ public static class ChiefRules
             Apply(values, seen, sim.Content.Get<TalentDef>(id).Effects);
         }
 
-        long until = long.MaxValue;
-        foreach (EdictRecord record in chief.Edicts)
-        {
-            if (record.UntilTick > sim.Tick && sim.Content.Chief.EdictOf(record.Edict) is { } edict)
-            {
-                Apply(values, seen, edict.Effects);
-                until = Math.Min(until, record.UntilTick);
-            }
-        }
-
+        ApplyEdicts(sim, chief, values, seen);
         chief.EffectCache = values;
         chief.EffectCacheCount = chief.Talents.Count;
         chief.EffectCacheEdicts = chief.EdictVersion;
-        chief.EffectCacheUntil = until;
+        chief.EffectCacheUntil = chief.FeastUntilTick > sim.Tick ? chief.FeastUntilTick : long.MaxValue;
         return values;
+    }
+
+    // Step 2 wave 2.4b: the decrees that are on, then the era's feast while it is in force.
+    private static void ApplyEdicts(Simulation sim, ChiefState chief, int[] values, bool[] seen)
+    {
+        foreach (string id in chief.Edicts)
+        {
+            if (sim.Content.Chief.EdictOf(id) is { } edict)
+            {
+                Apply(values, seen, edict.Effects);
+            }
+        }
+
+        if (chief.FeastUntilTick > sim.Tick)
+        {
+            Apply(values, seen, sim.Content.Chief.EraFeast.Effects);
+        }
     }
 
     private static int[] Defaults(out bool[] seen)

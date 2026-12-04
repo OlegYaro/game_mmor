@@ -19,8 +19,9 @@ namespace Game.Ui;
 /// passed, the next with its progress, the later ones; the outcome, the ruin clock and, while it may still change, the other goals).
 /// Left, the hero: the title and the level with the fame towards the next one (the tooltip names every deed and how much), the portrait
 /// between the equipment slots (a click takes a piece off) and the armory under it (a click puts a piece on). Middle, the chief's strength as tiles (attack, defence, health, sight, step — the tooltip
-/// says where each comes from) and the chronicle's last lines. Right, the decrees as scrolls (the
-/// price, the hours and what it does; in force or resting with the hours left, or why it cannot be proclaimed) with the militia last.
+/// says where each comes from) and the chronicle's last lines. Right, the decrees as scrolls (step 2 wave 2.4b: toggles with their gold a
+/// day and what they do, lit while on, or why one cannot be proclaimed), the era's feast (its price and hours, the hours left while in
+/// force, or why not) and the militia last.
 /// Below, the talents as cards: those taken, the two offered at a new level (a click takes one), those still to come. The tab «Летопись»
 /// (H) holds the <see cref="ChroniclePane"/> with its «Вести» and «Письма». The window only reads Core and sends the chief's commands.
 /// </summary>
@@ -69,6 +70,7 @@ public partial class HeroWindow : KitWindow
     private Label _edictRule = null!;
     private VBoxContainer _edictList = null!;
     private Label _recent = null!;
+    private Button _feast = null!;
     private Button _militia = null!;
     private ConfirmationDialog? _militiaQuestion;
     private ConfirmationDialog? _goalQuestion;
@@ -99,6 +101,9 @@ public partial class HeroWindow : KitWindow
 
     /// <summary>The card of the decree <paramref name="index"/> of the data (for the smoke test).</summary>
     public Button EdictButton(int index) => _edicts[index];
+
+    /// <summary>The card of the era's feast among the decrees (for the smoke test).</summary>
+    public Button FeastButton => _feast;
 
     /// <summary>The militia's card among the decrees (for the smoke test).</summary>
     public Button MilitiaButton => _militia;
@@ -326,7 +331,7 @@ public partial class HeroWindow : KitWindow
         return middle;
     }
 
-    // The right: the decrees as scrolls, the militia last.
+    // The right: the decrees as scrolls, the era's feast, the militia last.
     private VBoxContainer BuildEdicts()
     {
         var right = new VBoxContainer { Name = "Edicts", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, CustomMinimumSize = new Vector2(Tok.BuildingCardWidth, 0) };
@@ -340,6 +345,9 @@ public partial class HeroWindow : KitWindow
         right.AddChild(head);
         _edictList = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         right.AddChild(_edictList);
+        _feast = EdictCard();
+        _feast.Pressed += HoldFeast;
+        _edictList.AddChild(_feast);
         _militia = EdictCard();
         _militia.Pressed += PressMilitia;
         _edictList.AddChild(_militia);
@@ -701,42 +709,46 @@ public partial class HeroWindow : KitWindow
         }
     }
 
-    // ------------------------------------------------------------ decrees (wave 5b)
+    // ------------------------------------------------------------ decrees (wave 5b; step 2 wave 2.4b: toggles with a price a day)
 
     private void FillEdicts(CoreSimulation sim, GameWorld world)
     {
         ChiefBalanceDef rules = sim.Content.Chief;
-        _edictRule.Text = BuildingText.Format(this, "ui.hero.edicts_count", EdictRules.InForceCount(sim), rules.EdictsInForce);
-        _edictRule.TooltipText = BuildingText.Format(this, "ui.hero.edicts_rule", rules.EdictsInForce);
+        _edictRule.Text = BuildingText.Format(this, "ui.hero.edicts_per_day", EdictRules.GoldPerDay(sim));
+        _edictRule.TooltipText = Tr("ui.hero.edicts_rule");
         while (_edicts.Count < rules.Edicts.Count)
         {
             Button b = EdictCard();
             int index = _edicts.Count;
-            b.Pressed += () => Issue(index);
+            b.Pressed += () => Toggle(index);
             _edicts.Add(b);
             _edictList.AddChild(b);
         }
 
-        long perHour = EdictRules.TicksPerHour(sim);
         for (int i = 0; i < rules.Edicts.Count; i++)
         {
             EdictDef edict = rules.Edicts[i];
             Button b = _edicts[i];
+            bool on = EdictRules.IsOn(sim, edict.Id);
             EdictRefusal refusal = EdictRules.Check(sim, edict.Id);
-            string state = string.Empty;
-            if (EdictRules.RecordOf(sim, edict.Id) is { } record)
-            {
-                state = EdictRules.InForce(sim, record)
-                    ? BuildingText.Format(this, "ui.hero.edict_in_force", Math.Max(1, (record.UntilTick - sim.Tick + perHour - 1) / perHour))
-                    : BuildingText.Format(this, "ui.hero.edict_resting", Math.Max(1, (EdictRules.RestUntil(sim, record) - sim.Tick + perHour - 1) / perHour));
-            }
-
-            b.Text = BuildingText.Format(this, "ui.hero.edict_card", Tr("edict." + edict.Id + ".name"), edict.Gold, edict.Hours, Tr("edict." + edict.Id + ".desc"))
-                + (state.Length > 0 ? "\n" + state : string.Empty);
-            b.Disabled = refusal is not (EdictRefusal.None or EdictRefusal.InForce); // a decree in force stays lit, not greyed
-            b.ButtonPressed = refusal == EdictRefusal.InForce;
-            b.TooltipText = refusal == EdictRefusal.None ? Tr("ui.hero.edict_ready") : Tr("ui.hero.edict_refusal." + EdictRules.RefusalNames[(int)refusal]);
+            b.Text = BuildingText.Format(this, "ui.hero.edict_card", Tr("edict." + edict.Id + ".name"), edict.GoldPerDay, Tr("edict." + edict.Id + ".desc"));
+            b.Disabled = !on && refusal != EdictRefusal.None; // a decree that is on stays lit and can always be lifted
+            b.ButtonPressed = on;
+            b.TooltipText = on ? Tr("ui.hero.edict_on") : refusal == EdictRefusal.None ? Tr("ui.hero.edict_ready") : Tr("ui.hero.edict_refusal." + EdictRules.RefusalName(refusal));
         }
+
+        // Wave 4b (Г9): the feast of a new era, once per era, after the decrees; lit while it is in force.
+        EraFeastDef feast = rules.EraFeast;
+        EdictRefusal feastRefusal = EdictRules.CheckFeast(sim);
+        long perHour = EdictRules.TicksPerHour(sim);
+        string left = EdictRules.FeastInForce(sim)
+            ? "\n" + BuildingText.Format(this, "ui.hero.edict_in_force", Math.Max(1, (world.Chief.FeastUntilTick - sim.Tick + perHour - 1) / perHour))
+            : string.Empty;
+        _edictList.MoveChild(_feast, _edictList.GetChildCount() - 1);
+        _feast.Text = BuildingText.Format(this, "ui.hero.feast_card", Tr("edict." + EraFeastDef.Id + ".name"), feast.Gold, feast.Hours, Tr("edict." + EraFeastDef.Id + ".desc")) + left;
+        _feast.Disabled = feastRefusal is not (EdictRefusal.None or EdictRefusal.InForce);
+        _feast.ButtonPressed = feastRefusal == EdictRefusal.InForce;
+        _feast.TooltipText = feastRefusal == EdictRefusal.None ? Tr("ui.hero.feast_ready") : Tr("ui.hero.edict_refusal." + EdictRules.RefusalName(feastRefusal));
 
         // The militia (wave 2b, ADR 0023): its own command, shown among the decrees (К33); its price is in people, asked before the call.
         Core.Combat.MilitiaState? militia = world.Combat.Militia;
@@ -747,20 +759,31 @@ public partial class HeroWindow : KitWindow
         _militia.TooltipText = militia is null ? (_militia.Disabled ? "ui.raid.militia_too_few" : "ui.raid.militia_tooltip") : "ui.raid.militia_dismiss_tooltip";
     }
 
-    private void Issue(int index)
+    // A decree's card: on while it is off and may be proclaimed, off while it is on.
+    private void Toggle(int index)
     {
         if (Host is { IsRunning: true } host && index < host.Simulation.Content.Chief.Edicts.Count)
         {
             string id = host.Simulation.Content.Chief.Edicts[index].Id;
-            if (EdictRules.Check(host.Simulation, id) == EdictRefusal.None)
+            bool on = EdictRules.IsOn(host.Simulation, id);
+            if (on || EdictRules.Check(host.Simulation, id) == EdictRefusal.None)
             {
-                Send(new IssueEdictCommand(id));
+                Send(new SetEdictCommand(id, !on));
             }
-            else
-            {
-                _shown = long.MinValue; // a lit card pressed again: back to its state at the next update
-            }
+
+            _shown = long.MinValue; // the card shows the simulation's state at the next update, not the toggle's own
         }
+    }
+
+    // The feast's card: held while it may be; a lit card pressed again goes back to its state.
+    private void HoldFeast()
+    {
+        if (Host is { IsRunning: true } host && EdictRules.CheckFeast(host.Simulation) == EdictRefusal.None)
+        {
+            Send(new HoldFeastCommand());
+        }
+
+        _shown = long.MinValue;
     }
 
     // The militia's card: dismissed at once while it stands; otherwise the question with its price, as at the raid's bell.
@@ -1052,8 +1075,10 @@ public partial class HeroWindow : KitWindow
         hash = (hash * 1_000_003) ^ chief.Armory.Count;
         hash = (hash * 1_000_003) ^ world.ReachedEra.Value;
         hash = (hash * 1_000_003) ^ world.Treasury;
-        // Wave 5b: the decrees (count, and their hours through the tick below), the goal, the milestones, the outcome, the militia.
+        // Wave 5b: the decrees (count and the feast's end; its hours through the tick below), the goal, the milestones, the outcome,
+        // the militia.
         hash = (hash * 1_000_003) ^ chief.Edicts.Count;
+        hash = (hash * 1_000_003) ^ chief.FeastUntilTick;
         hash = (hash * 1_000_003) ^ chief.Milestone;
         hash = (hash * 1_000_003) ^ chief.Goal.Length;
         hash = (hash * 1_000_003) ^ chief.Outcome.Length;

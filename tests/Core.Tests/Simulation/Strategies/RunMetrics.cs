@@ -188,8 +188,10 @@ internal sealed class RunMetrics
         }
     }
 
-    // Wave 5b: the decrees proclaimed so far and the last chief's event read.
-    private int _edictsIssued;
+    // Wave 5b, step 2 wave 2.4b (CUT-08): the days each decree was on (counted at the first sample of a day) and the era's feasts held.
+    private int _edictDays;
+    private long _edictDay = -1;
+    private int _eraFeasts;
 
     // Wave 5b-1: the assault both ways.
     private int _ownLadders;
@@ -363,6 +365,12 @@ internal sealed class RunMetrics
             Reach("setback");
         }
 
+        if (_bot.Sim.Now.Day != _edictDay)
+        {
+            _edictDay = _bot.Sim.Now.Day;
+            _edictDays += world.Chief.Edicts.Count;
+        }
+
         foreach (Core.Heroes.ChiefEvent e in world.ChiefEvents)
         {
             if (e.Sequence <= _lastChiefEvent)
@@ -373,7 +381,7 @@ internal sealed class RunMetrics
             switch (e.Kind)
             {
                 case Core.Heroes.ChiefEventKind.EdictIssued:
-                    _edictsIssued++;
+                    _eraFeasts += e.Reason == Core.Heroes.EdictRules.EraFeastReason ? 1 : 0;
                     Reach("edict");
                     break;
                 case Core.Heroes.ChiefEventKind.BlueprintFound:
@@ -794,8 +802,9 @@ internal sealed class RunMetrics
         Add("milestone", world.Chief.Milestone);
         Add("outcome", world.Chief.Outcome);
         Add("setbacks", world.Chief.Setbacks);
-        Add("edicts_issued", _edictsIssued);
-        Add("edicts_in_force", Core.Heroes.EdictRules.InForceCount(sim));
+        Add("edict_days", _edictDays);
+        Add("edicts_on", world.Chief.Edicts.Count);
+        Add("era_feasts", _eraFeasts);
         // Wave 5b-1: the assault both ways.
         Add("own_ladders", _ownLadders);
         Add("enemy_gates_broken", _enemyGatesBroken);

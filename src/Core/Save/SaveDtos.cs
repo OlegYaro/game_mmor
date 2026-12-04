@@ -89,7 +89,7 @@ public sealed record SaveBodyDto(
 /// <param name="BigDealDay">Day of <paramref name="BigDeals"/>; -1 before the first big deal.</param>
 /// <param name="BigDeals">Big deals that brought fame that day.</param>
 /// <param name="Trophies">Repelled raids that left a trophy.</param>
-/// <param name="Edicts">Decrees in force or at rest, in issue order (wave 5b).</param>
+/// <param name="Edicts">Ids of the decrees that are on, in data order (wave 5b; format v104, step 2 wave 2.4b: permanent toggles).</param>
 /// <param name="Goal">The party's goal id (wave 5b; empty: the data's default).</param>
 /// <param name="Mode">The party's mode (wave 5b; <c>soft</c> by default).</param>
 /// <param name="Milestone">Milestones of the goal reached (wave 5b).</param>
@@ -104,23 +104,22 @@ public sealed record SaveBodyDto(
 /// Concept rework step 1 (A2-38), format v25 without a bump: the party's «лёгкая разведка» (a raid's camp is explored when the raid ends);
 /// written only when on, a file without it reads as off.
 /// </param>
+/// <param name="FeastUntil">
+/// Format v104 (step 2 wave 2.4b): the first tick the feast of an era in force is over; written only while one is, a file without it
+/// has none.
+/// </param>
 public sealed record ChiefDto(int Fame, IReadOnlyList<string> Talents, IReadOnlyList<string> Armory, IReadOnlyList<PlaceWoundDto> Wounds, long BigDealDay, int BigDeals,
-    int Trophies, IReadOnlyList<EdictDto> Edicts, string Goal, string Mode, int Milestone, string Outcome, long OutcomeTick,
+    int Trophies, IReadOnlyList<string> Edicts, string Goal, string Mode, int Milestone, string Outcome, long OutcomeTick,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? RuinTick = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Setbacks = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EasyScouting = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EasyScouting = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? FeastUntil = null);
 
 /// <summary>Guard points a place of power lost (format v24).</summary>
 /// <param name="Point">Index of the place of power.</param>
 /// <param name="LostPoints">Points lost.</param>
 /// <param name="UntilTick">Tick the guard is whole again.</param>
 public sealed record PlaceWoundDto(int Point, int LostPoints, long UntilTick);
-
-/// <summary>A decree in force or at rest (format v24, wave 5b).</summary>
-/// <param name="Edict">Decree id.</param>
-/// <param name="StartTick">Tick it was issued.</param>
-/// <param name="UntilTick">First tick it is no longer in force (it rests from then on).</param>
-public sealed record EdictDto(string Edict, long StartTick, long UntilTick);
 
 /// <summary>
 /// The factions' table (M4, ADR 0014 a, format v10; the caravans and the trade bonus since v18, the travelling party since v21; the

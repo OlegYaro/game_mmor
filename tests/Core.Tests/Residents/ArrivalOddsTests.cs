@@ -237,7 +237,7 @@ public sealed class ArrivalOddsTests
         Simulation sim = NewResidentGame(CertainGroups());
         Settle(sim, houses: 2);
         sim.World!.Treasury = 100;
-        sim.Enqueue(new IssueEdictCommand("call_wanderers"));
+        sim.Enqueue(new SetEdictCommand("call_wanderers", true));
         sim.Step();
 
         ArrivalOdds called = Arrivals.ComputeOdds(sim);
