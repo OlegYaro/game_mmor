@@ -266,12 +266,7 @@
             "additionalProperties": false,
             "description": "The feast of a new era (wave 4b, Г9): once per new era, paid at once, in force for its hours."
           },
-          "defaultGoal": {
-            "type": "string",
-            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
-            "description": "The goal of a party that chose none (wave 5b, Q1)."
-          },
-          "goals": {
+          "arc": {
             "type": "array",
             "items": {
               "type": [
@@ -282,6 +277,9 @@
                 "id": {
                   "type": "string",
                   "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "raids": {
+                  "type": "boolean"
                 },
                 "milestones": {
                   "type": "array",
@@ -297,13 +295,7 @@
                       },
                       "kind": {
                         "type": "string",
-                        "pattern": "^(raid_repelled|camp_plundered|camps_destroyed|camps_all_destroyed|era|chief_level|population|relation_at_least|camp_subjugated|camps_all_pacified|horde_beaten|stronghold_taken)$"
-                      },
-                      "count": {
-                        "type": "integer",
-                        "default": 1,
-                        "minimum": 1,
-                        "maximum": 100000
+                        "pattern": "^(era|raid_repelled|camp_found|camp_plundered|horde_beaten|stronghold_taken)$"
                       },
                       "side": {
                         "type": [
@@ -332,11 +324,12 @@
               },
               "required": [
                 "id",
+                "raids",
                 "milestones"
               ],
               "additionalProperties": false
             },
-            "description": "Goals of the party with their milestones in order; the last one wins it (wave 5b, Q1)."
+            "description": "«Летопись в трёх актах» (step 2 wave 2.5): the acts of the one arc in order, each with its milestones in order; the last milestone wins the party. An act of the raids is skipped on a difficulty without raids."
           },
           "modes": {
             "type": "array",
@@ -479,8 +472,7 @@
           "duplicateGearGold",
           "edicts",
           "eraFeast",
-          "defaultGoal",
-          "goals",
+          "arc",
           "modes",
           "defeat"
         ],

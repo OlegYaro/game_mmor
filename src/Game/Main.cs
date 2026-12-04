@@ -262,14 +262,11 @@ public partial class Main : Node2D
         return _loading;
     }
 
-    // «Зерно 8413207 · 1024 × 1024 · Обычная · Покорить орков».
-    private string DescribeNew(NewGameOptions options, PartyChoice party)
-    {
-        string goal = party.Goal.Length > 0 ? party.Goal : _host.Content.Chief.DefaultGoal;
-        return string.Join(" · ", BuildingText.Format(this, "ui.saves.seed", options.Seed),
+    // «Зерно 8413207 · 1024 × 1024 · Обычная · Мягкий» (step 2 wave 2.5: one arc for every party, so the mode instead of a goal).
+    private string DescribeNew(NewGameOptions options, PartyChoice party) =>
+        string.Join(" · ", BuildingText.Format(this, "ui.saves.seed", options.Seed),
             string.Create(CultureInfo.InvariantCulture, $"{options.MapSize} × {options.MapSize}"),
-            Tr("ui.difficulty." + DifficultyNames.ToName(options.Difficulty)), Tr("goal.party." + goal + ".title"));
-    }
+            Tr("ui.difficulty." + DifficultyNames.ToName(options.Difficulty)), Tr("party.mode." + party.Mode + ".name"));
 
     // «Автосохранение 1 · день 23, 14:05 · Обычная · 1024 × 1024».
     private string DescribeSave(SaveSlotId id, SaveSlotEntry? entry)

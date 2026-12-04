@@ -8,25 +8,31 @@ using Core.Sim;
 
 namespace Core.Heroes;
 
-/// <summary>What a milestone of the goal counts now (the goal panel, the chief's window, the bots).</summary>
-/// <param name="Current">What the settlement has (camps, level, residents, the era's order; 0 or 1 for a deed).</param>
+/// <summary>What a milestone of the arc counts now (the advisor, the chief's window, the bots).</summary>
+/// <param name="Current">What the settlement has (the era's order; 0 or 1 for a deed and a camp, the Horde, the stronghold).</param>
 /// <param name="Target">What the milestone needs.</param>
 /// <param name="Met">True when it is reached (a milestone reached stays reached).</param>
 public readonly record struct MilestoneProgress(long Current, long Target, bool Met);
 
+/// <summary>A milestone of the arc with the act it belongs to (<see cref="PartyRules.Arc"/>).</summary>
+/// <param name="Act">The act.</param>
+/// <param name="Milestone">The milestone.</param>
+public sealed record ArcStep(ArcActDef Act, MilestoneDef Milestone);
+
 /// <summary>
-/// The party (wave 5b, plan §2.K, owner's decisions Q1 and Q2, ADR 0027): its goal with milestones, its mode, victory, the fall
-/// of the settlement and defeat. State in <see cref="ChiefState"/> (frame K-3): goal, mode, milestone, outcome and its tick, the ruin
-/// clock and the setbacks.
+/// The party (wave 5b, plan §2.K, owner's decisions Q1 and Q2, ADR 0027; step 2 wave 2.5, CUT-27): the one arc «Летопись в трёх актах»
+/// with its milestones, the mode, victory, the fall of the settlement and defeat. State in <see cref="ChiefState"/> (frame K-3): mode,
+/// milestone, outcome and its tick, the ruin clock and the setbacks.
 /// </summary>
 /// <remarks>
-/// <para><b>Goal</b> (Q1: one goal with milestones in the data, <see cref="ChiefBalanceDef.Goals"/>; «conquer the orcs» by default,
-/// «become king» chosen at the start or in the chief's window until the first milestone). A milestone of a deed (a raid repelled, a
-/// camp plundered) counts when the deed happens; a milestone of the state (camps destroyed, the era, the chief's level, the
-/// residents) every game hour and right after a camp falls. A later milestone reached first marks the earlier ones reached; the
-/// last one wins the party (<see cref="Victory"/>). The game goes on after a victory («continue»): nothing more is counted, nothing
-/// ends it. Wave 4b (Г7): «conquer the orcs» ends with the Great Horde beaten off and its chief's stronghold taken
-/// (<see cref="HordeRules"/>); a Horde not beaten off sets the settlement back in any mode (<see cref="OnHordeNotBeaten"/>).</para>
+/// <para><b>Arc</b> (step 2 wave 2.5, STEP2-PLAN row 23: the three goals of the party, their choice and the peaceful victory are gone).
+/// The acts of <see cref="ChiefBalanceDef.Arc"/> in order — the founding (a town), the raids (a raid beaten, its source found and punished),
+/// the war (the Great Horde beaten off, its stronghold taken); an act of the raids is skipped on a difficulty without raids, so a peaceful
+/// party ends its arc with the town. The milestones are reached one after another: only the next one counts — a deed (a raid repelled, a
+/// camp plundered) when it happens, a state (the era, a camp known, the Horde, the stronghold) every game hour and right after a camp falls
+/// or the Horde is beaten; a state that already holds when its milestone comes up counts at once. The last one wins the party
+/// (<see cref="Victory"/>) and the game goes on as free play: nothing more is counted, nothing ends it. A Horde not beaten off sets the
+/// settlement back in any mode (<see cref="OnHordeNotBeaten"/>).</para>
 /// <para><b>Mode</b> (Q2: chosen on the first day, «soft» by default, <see cref="ChiefBalanceDef.Modes"/>). The settlement's center
 /// falls when a raid stands at it with no defender left (<see cref="Raids.RaidTactics"/>, the «undefended» retreat); when no
 /// resident is left either, the soft mode sets the settlement back — a share of every stack and of the treasury is lost and a share
@@ -61,11 +67,39 @@ public static class PartyRules
 
     private const int Permille = 1000;
 
-    /// <summary>The party's goal (the data's default without a choice).</summary>
-    public static PartyGoalDef Goal(Simulation sim)
+    /// <summary>
+    /// The milestones of the arc this party plays, over its acts in order: every act on a difficulty with raids, only the acts that are not
+    /// of the raids without them (<see cref="ArcActDef.Raids"/>).
+    /// </summary>
+    public static IReadOnlyList<ArcStep> Arc(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.Content.Chief.GoalOf(sim.World?.Chief.Goal) ?? sim.Content.Chief.GoalOf(null)!;
+        bool raids = HasRaids(sim);
+        var steps = new List<ArcStep>();
+        foreach (ArcActDef act in sim.Content.Chief.Arc)
+        {
+            if (raids || !act.Raids)
+            {
+                steps.AddRange(act.Milestones.Select(m => new ArcStep(act, m)));
+            }
+        }
+
+        return steps;
+    }
+
+    /// <summary>The acts of the arc this party plays, in order (<see cref="Arc"/>).</summary>
+    public static IReadOnlyList<ArcActDef> Acts(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        bool raids = HasRaids(sim);
+        return [.. sim.Content.Chief.Arc.Where(a => raids || !a.Raids)];
+    }
+
+    /// <summary>True unless the party's difficulty has no raids (<see cref="RaidDifficultyDef.IntervalPermille"/> 0).</summary>
+    public static bool HasRaids(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.Content.Raids.DifficultyOf(sim.Difficulty).IntervalPermille > 0;
     }
 
     /// <summary>The party's mode.</summary>
@@ -82,23 +116,23 @@ public static class PartyRules
         return sim.World?.Chief.Outcome ?? None;
     }
 
-    /// <summary>Milestones of the goal reached.</summary>
+    /// <summary>Milestones of the arc reached.</summary>
     public static int Milestone(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         return sim.World?.Chief.Milestone ?? 0;
     }
 
-    /// <summary>The next milestone of the goal, or null once every one is reached.</summary>
-    public static MilestoneDef? NextMilestone(Simulation sim)
+    /// <summary>The next milestone of the arc with its act, or null once every one is reached.</summary>
+    public static ArcStep? NextStep(Simulation sim)
     {
-        IReadOnlyList<MilestoneDef> milestones = Goal(sim).Milestones;
+        IReadOnlyList<ArcStep> arc = Arc(sim);
         int reached = Milestone(sim);
-        return reached < milestones.Count ? milestones[reached] : null;
+        return reached < arc.Count ? arc[reached] : null;
     }
 
-    /// <summary>True while the goal may still be changed: the party goes on and no milestone of its goal is reached.</summary>
-    public static bool CanChooseGoal(Simulation sim) => Outcome(sim) == None && Milestone(sim) == 0;
+    /// <summary>The next milestone of the arc, or null once every one is reached.</summary>
+    public static MilestoneDef? NextMilestone(Simulation sim) => NextStep(sim)?.Milestone;
 
     /// <summary>True while the mode may still be changed: the party goes on and it is its first day.</summary>
     public static bool CanChooseMode(Simulation sim)
@@ -125,11 +159,11 @@ public static class PartyRules
     {
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(milestone);
-        IReadOnlyList<MilestoneDef> milestones = Goal(sim).Milestones;
+        IReadOnlyList<ArcStep> arc = Arc(sim);
         int index = -1;
-        for (int i = 0; i < milestones.Count; i++)
+        for (int i = 0; i < arc.Count; i++)
         {
-            if (ReferenceEquals(milestones[i], milestone))
+            if (ReferenceEquals(arc[i].Milestone, milestone))
             {
                 index = i;
             }
@@ -145,40 +179,6 @@ public static class PartyRules
 
     /// <summary>Camps of the races of <paramref name="side"/> destroyed.</summary>
     public static int CampsDestroyed(Simulation sim, string side) => CountCamps(sim, side, destroyedOnly: true);
-
-    /// <summary>
-    /// Executes <see cref="ChooseGoalCommand"/>: while <see cref="CanChooseGoal"/>, the goal becomes <paramref name="goalId"/> (stored
-    /// empty when it is the default) and the milestones the state already meets are counted at once. False with a reason otherwise.
-    /// </summary>
-    internal static bool ChooseGoal(Simulation sim, string goalId, out string? refusal)
-    {
-        refusal = null;
-        ChiefBalanceDef rules = sim.Content.Chief;
-        if (sim.World is not { } world || rules.GoalOf(goalId) is not { } goal || goalId.Length == 0)
-        {
-            refusal = $"'{goalId}' is no goal";
-            return false;
-        }
-
-        if (!CanChooseGoal(sim))
-        {
-            refusal = world.Chief.Outcome != None ? "the party is over" : "the goal is set once its first milestone is reached";
-            return false;
-        }
-
-        string stored = string.Equals(goal.Id, rules.DefaultGoal, StringComparison.Ordinal) ? string.Empty : goal.Id;
-        if (string.Equals(stored, world.Chief.Goal, StringComparison.Ordinal))
-        {
-            refusal = $"the goal is '{goal.Id}' already";
-            return false;
-        }
-
-        world.Chief.Goal = stored;
-        world.AddChiefEvent(sim.Tick, ChiefEventKind.GoalChosen, goal.Id, string.Empty, goal.Milestones.Count);
-        sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "The party's goal: {goal}", LogField.Of("goal", goal.Id));
-        CheckState(sim, world);
-        return true;
-    }
 
     /// <summary>Executes <see cref="ChooseModeCommand"/>: on the first day, the mode becomes <paramref name="modeId"/>. False with a reason otherwise.</summary>
     internal static bool ChooseMode(Simulation sim, string modeId, out string? refusal)
@@ -238,7 +238,7 @@ public static class PartyRules
         return true;
     }
 
-    /// <summary>A raid on the settlement was repelled (<see cref="Raids.RaidTactics"/>): a deed milestone of the goal.</summary>
+    /// <summary>A raid on the settlement was repelled (<see cref="Raids.RaidTactics"/>): a deed milestone of the arc.</summary>
     internal static void OnRaidRepelled(Simulation sim) => OnDeed(sim, MilestoneKinds.RaidRepelled, -1);
 
     /// <summary>The player's raid plundered the camp of <paramref name="faction"/> (<see cref="Raids.PlunderRules"/>).</summary>
@@ -246,7 +246,7 @@ public static class PartyRules
 
     /// <summary>
     /// The player's raid destroyed the camp of <paramref name="faction"/>: it counts as plundered too, and the state milestones are
-    /// counted at once (the last camp wins the party in the tick it falls).
+    /// counted at once (the stronghold taken wins the party in the tick it falls).
     /// </summary>
     internal static void OnCampDestroyed(Simulation sim, int faction)
     {
@@ -258,8 +258,8 @@ public static class PartyRules
     }
 
     /// <summary>
-    /// The player's raid subjugated a camp (<see cref="Raids.SubjugationRules"/>): the state milestones are counted at once, so a
-    /// release later cannot take the milestone back (a reached milestone stays reached).
+    /// The player's raid subjugated a camp (<see cref="Raids.SubjugationRules"/>): the state milestones are counted at once (a stronghold
+    /// subjugated is taken), so a release later cannot take the milestone back (a reached milestone stays reached).
     /// </summary>
     internal static void OnCampSubjugated(Simulation sim)
     {
@@ -365,7 +365,7 @@ public static class PartyRules
     /// <summary>The console's and the smoke's way to the next milestone (<see cref="DevPartyCommand"/>). False when every one is reached.</summary>
     internal static bool Step(Simulation sim)
     {
-        if (sim.World is not { } world || world.Chief.Outcome != None || world.Chief.Milestone >= Goal(sim).Milestones.Count)
+        if (sim.World is not { } world || world.Chief.Outcome != None || world.Chief.Milestone >= Arc(sim).Count)
         {
             return false;
         }
@@ -382,7 +382,7 @@ public static class PartyRules
             return false;
         }
 
-        Reach(sim, world, Goal(sim).Milestones.Count - 1);
+        Reach(sim, world, Arc(sim).Count - 1);
         return true;
     }
 
@@ -410,65 +410,61 @@ public static class PartyRules
         return true;
     }
 
-    // A deed: the first milestone from the next one on of its kind (and side) is reached, with every one before it.
+    // A deed: the next milestone is reached when it is of the deed's kind (and side); then the states that hold after it count too.
     private static void OnDeed(Simulation sim, string kind, int faction)
     {
-        if (sim.World is not { } world || world.Chief.Outcome != None)
+        if (sim.World is not { } world || world.Chief.Outcome != None || NextMilestone(sim) is not { } m)
         {
             return;
         }
 
-        IReadOnlyList<MilestoneDef> milestones = Goal(sim).Milestones;
-        for (int i = world.Chief.Milestone; i < milestones.Count; i++)
+        if (string.Equals(m.Kind, kind, StringComparison.Ordinal) && (m.Side is null || (faction >= 0 && IsOfSide(sim.Content, faction, m.Side))))
         {
-            MilestoneDef m = milestones[i];
-            if (string.Equals(m.Kind, kind, StringComparison.Ordinal) && (m.Side is null || (faction >= 0 && IsOfSide(sim.Content, faction, m.Side))))
-            {
-                Reach(sim, world, i);
-                return;
-            }
+            Reach(sim, world, world.Chief.Milestone);
+            CheckState(sim, world);
         }
     }
 
-    // The state milestones: the last one the state meets is reached, with every one before it.
+    // The state milestones: while the next one is a state the settlement meets, it is reached (several can come in one tick).
     private static void CheckState(Simulation sim, GameWorld world)
     {
-        IReadOnlyList<MilestoneDef> milestones = Goal(sim).Milestones;
-        for (int i = milestones.Count - 1; i >= world.Chief.Milestone; i--)
+        IReadOnlyList<ArcStep> arc = Arc(sim);
+        while (world.Chief.Outcome == None && world.Chief.Milestone < arc.Count)
         {
-            MilestoneDef m = milestones[i];
-            if (!MilestoneKinds.IsDeed(m.Kind))
+            MilestoneDef m = arc[world.Chief.Milestone].Milestone;
+            (long current, long target) = Measure(sim, m);
+            if (MilestoneKinds.IsDeed(m.Kind) || current < target)
             {
-                (long current, long target) = Measure(sim, m);
-                if (current >= target)
-                {
-                    Reach(sim, world, i);
-                    return;
-                }
+                return;
             }
+
+            Reach(sim, world, world.Chief.Milestone);
         }
     }
 
-    // Milestones up to `index` are reached (an event each); the last one wins the party.
+    // Milestones up to `index` are reached (an event each, its act as the reason); the last one wins the party, which plays on freely.
     private static void Reach(Simulation sim, GameWorld world, int index)
     {
-        PartyGoalDef goal = Goal(sim);
+        IReadOnlyList<ArcStep> arc = Arc(sim);
         ChiefState chief = world.Chief;
-        for (int i = chief.Milestone; i <= index; i++)
+        for (int i = chief.Milestone; i <= index && i < arc.Count; i++)
         {
             chief.Milestone = i + 1;
-            world.AddChiefEvent(sim.Tick, ChiefEventKind.MilestoneReached, goal.Milestones[i].Id, goal.Id, i + 1);
-            sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "Milestone {milestone} of {goal} reached ({n}/{count})", LogField.Of("milestone", goal.Milestones[i].Id),
-                LogField.Of("goal", goal.Id), LogField.Of("n", i + 1), LogField.Of("count", goal.Milestones.Count));
+            ArcStep step = arc[i];
+            world.AddChiefEvent(sim.Tick, ChiefEventKind.MilestoneReached, step.Milestone.Id, step.Act.Id, i + 1);
+            sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "Milestone {milestone} of the act {act} reached ({n}/{count})", LogField.Of("milestone", step.Milestone.Id),
+                LogField.Of("act", step.Act.Id), LogField.Of("n", i + 1), LogField.Of("count", arc.Count));
         }
 
-        if (chief.Milestone >= goal.Milestones.Count && chief.Outcome == None)
+        if (chief.Milestone >= arc.Count && chief.Outcome == None)
         {
+            string last = arc.Count > 0 ? arc[^1].Act.Id : string.Empty;
             chief.Outcome = Victory;
             chief.OutcomeTick = sim.Tick;
             chief.RuinSinceTick = -1;
-            world.AddChiefEvent(sim.Tick, ChiefEventKind.Victory, goal.Id, string.Empty, (int)sim.Now.Day);
-            sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "The party is won: {goal} on day {day}", LogField.Of("goal", goal.Id), LogField.Of("day", sim.Now.Day));
+            world.AddChiefEvent(sim.Tick, ChiefEventKind.Victory, last, string.Empty, (int)sim.Now.Day);
+            sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "The arc is played through with the act {act} on day {day}: free play",
+                LogField.Of("act", last), LogField.Of("day", sim.Now.Day));
         }
     }
 
@@ -572,84 +568,42 @@ public static class PartyRules
     {
         switch (m.Kind)
         {
-            case MilestoneKinds.CampsDestroyed:
-                return (CampsDestroyed(sim, m.Side!), m.Count);
-            case MilestoneKinds.CampsAllDestroyed:
-                int all = Camps(sim, m.Side!);
-                return (all == 0 ? 0 : CampsDestroyed(sim, m.Side!), Math.Max(1, all));
             case MilestoneKinds.Era:
                 int wanted = sim.Content.TryGet(m.Era!, out EraDef era) ? era.Order : int.MaxValue;
                 return (sim.World is null ? 0 : Construction.CurrentEra(sim).Order, wanted);
-            case MilestoneKinds.ChiefLevel:
-                return (ChiefRules.Level(sim), m.Count);
-            case MilestoneKinds.Population:
-                return (Construction.SettlementPopulation(sim), m.Count);
-            case MilestoneKinds.RelationAtLeast:
-                return (BestRelation(sim, m.Side!), m.Count);
-            case MilestoneKinds.CampSubjugated:
-                return (CountSubjugated(sim, m.Side), m.Count);
-            case MilestoneKinds.CampsAllPacified:
-                int camps = Camps(sim, m.Side!);
-                int held = CountSubjugated(sim, m.Side!);
-                return (held == 0 ? 0 : camps - CountFree(sim, m.Side!), Math.Max(1, camps));
+            case MilestoneKinds.CampFound:
+                return (CampFound(sim, m.Side!) ? 1 : 0, 1);
             case MilestoneKinds.HordeBeaten:
-                return (HordeRules.IsBeaten(sim) ? 1 : 0, 1);
+                // Step 2 wave 2.5: with no camp of the side left nobody calls a Horde, so that counts too (the arc never stalls on it).
+                return (HordeRules.IsBeaten(sim) || NoCampLeft(sim, m.Side!) ? 1 : 0, 1);
             case MilestoneKinds.StrongholdTaken:
                 // Wave 4b (Г7): the beaten Horde's stronghold taken; with no camp of the side left nobody calls a Horde, so that counts too.
-                int sideCamps = Camps(sim, m.Side!);
-                bool noneLeft = sideCamps > 0 && CampsDestroyed(sim, m.Side!) == sideCamps;
-                return (HordeRules.StrongholdTaken(sim) || noneLeft ? 1 : 0, 1);
+                return (HordeRules.StrongholdTaken(sim) || NoCampLeft(sim, m.Side!) ? 1 : 0, 1);
             default:
                 return (0, 1);
         }
     }
 
-    // The player's best relation with a faction of `side` (a side, or a race id: that race's faction); 0 when there is none. For
-    // «good» this is «any good faction»: one friendly faction is enough.
-    private static int BestRelation(Simulation sim, string side)
+    // Every camp of `side` is destroyed, and there was one.
+    private static bool NoCampLeft(Simulation sim, string side)
     {
-        int best = int.MinValue;
-        for (int faction = FactionIds.Player + 1; faction < FactionIds.Count(sim.Content); faction++)
-        {
-            RaceDef race = FactionIds.RaceOf(sim.Content, faction);
-            if (string.Equals(race.Side, side, StringComparison.Ordinal) || string.Equals(race.Id, side, StringComparison.Ordinal))
-            {
-                best = Math.Max(best, RelationRules.Get(sim, FactionIds.Player, faction));
-            }
-        }
-
-        return best == int.MinValue ? 0 : best;
+        int camps = Camps(sim, side);
+        return camps > 0 && CampsDestroyed(sim, side) == camps;
     }
 
-    // Camps held now (subjugated and not destroyed) of `side`, or of any faction when it is null.
-    private static int CountSubjugated(Simulation sim, string? side)
+    // Step 2 wave 2.5: a camp of `side` the player knows (its mark on the map: a scout's report, the hunters' word, a sight), or one he
+    // destroyed already (a destroyed camp leaves the map but was found).
+    private static bool CampFound(Simulation sim, string side)
     {
-        int count = 0;
         foreach (SettlementRecord s in sim.World?.Factions.Settlements ?? [])
         {
-            if (s.IsSubjugated && s.State != SettlementState.Destroyed && FactionIds.IsAi(sim.Content, s.Faction)
-                && (side is null || IsOfSide(sim.Content, s.Faction, side)))
+            if (IsOfSide(sim.Content, s.Faction, side) && (s.State == SettlementState.Destroyed || Raids.Scouting.IsKnownCamp(sim, s.Id)))
             {
-                count++;
+                return true;
             }
         }
 
-        return count;
-    }
-
-    // Camps of `side` that are neither destroyed nor subjugated.
-    private static int CountFree(Simulation sim, string side)
-    {
-        int count = 0;
-        foreach (SettlementRecord s in sim.World?.Factions.Settlements ?? [])
-        {
-            if (IsOfSide(sim.Content, s.Faction, side) && s.State != SettlementState.Destroyed && !s.IsSubjugated)
-            {
-                count++;
-            }
-        }
-
-        return count;
+        return false;
     }
 
     private static int CountCamps(Simulation sim, string side, bool destroyedOnly)

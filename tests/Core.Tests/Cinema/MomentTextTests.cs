@@ -19,11 +19,11 @@ public sealed partial class MomentTextTests
     // Every variant of every moment: each kind, both raid kinds, the ends of the player's raid, with and without the fallen.
     private static IEnumerable<Moment> Variants()
     {
-        // Wave 5a: the chief's moments name a talent or a piece of gear (their own variants below); wave 5b: a decree, a goal, a
-        // milestone of a goal or the numbers of a setback.
+        // Wave 5a: the chief's moments name a talent or a piece of gear (their own variants below); wave 5b: a decree, a milestone of
+        // the arc (step 2 wave 2.5) or the numbers of a setback.
         MomentKind[] chief =
         [
-            MomentKind.TalentChosen, MomentKind.GearFound, MomentKind.BlueprintFound, MomentKind.EdictIssued, MomentKind.EdictEnded, MomentKind.GoalChosen,
+            MomentKind.TalentChosen, MomentKind.GearFound, MomentKind.BlueprintFound, MomentKind.EdictIssued, MomentKind.EdictEnded,
             MomentKind.MilestoneReached, MomentKind.PartyWon, MomentKind.Setback, MomentKind.EngineBuilt, MomentKind.EngineDestroyed,
         ];
         foreach (MomentKind kind in Enum.GetValues<MomentKind>().Where(k => k != MomentKind.Found && !chief.Contains(k)))
@@ -66,13 +66,16 @@ public sealed partial class MomentTextTests
         yield return new Moment(MomentKind.EdictIssued, 10) { Name = EraFeastDef.Id, Reason = Core.Heroes.EdictRules.EraFeastReason, Amount = Content.Chief.EraFeast.Hours };
         yield return new Moment(MomentKind.EdictEnded, 10) { Name = EraFeastDef.Id };
 
-        foreach (PartyGoalDef goal in Content.Chief.Goals)
+        // Step 2 wave 2.5: the arc's milestones name their act (Reason) and their number in the arc; a victory names the last act (the war,
+        // or the founding of a peaceful party).
+        int number = 0;
+        foreach (ArcActDef act in Content.Chief.Arc)
         {
-            yield return new Moment(MomentKind.GoalChosen, 10) { Name = goal.Id };
-            yield return new Moment(MomentKind.PartyWon, 10) { Name = goal.Id, Amount = 40 };
-            for (int i = 0; i < goal.Milestones.Count; i++)
+            yield return new Moment(MomentKind.PartyWon, 10) { Name = act.Id, Amount = 40 };
+            foreach (MilestoneDef milestone in act.Milestones)
             {
-                yield return new Moment(MomentKind.MilestoneReached, 10) { Name = goal.Milestones[i].Id, Reason = goal.Id, Amount = i + 1 };
+                number++;
+                yield return new Moment(MomentKind.MilestoneReached, 10) { Name = milestone.Id, Reason = act.Id, Amount = number };
             }
         }
 
@@ -250,21 +253,30 @@ public sealed partial class MomentTextTests
     [Fact]
     public void AMilestoneLetterSaysWhatIsDoneAndWhatIsNextAndTheLastOneLeavesTheLetterToTheOutcomeScreen()
     {
-        PartyGoalDef goal = Content.Chief.GoalOf(null)!;
-        MomentCard first = MomentText.For(new Moment(MomentKind.MilestoneReached, 0) { Name = goal.Milestones[0].Id, Reason = goal.Id, Amount = 1 }, "camp", 100, Content);
-        MomentCard last = MomentText.For(new Moment(MomentKind.MilestoneReached, 0) { Name = goal.Milestones[^1].Id, Reason = goal.Id, Amount = goal.Milestones.Count },
-            "camp", 100, Content);
+        // Step 2 wave 2.5: the arc — the town (the founding) first, the stronghold (the war) last; the letter names the act.
+        ArcActDef founding = Content.Chief.Arc[0];
+        ArcActDef war = Content.Chief.Arc[^1];
+        MilestoneDef[] arc = [.. Content.Chief.Arc.SelectMany(a => a.Milestones)];
+        MomentCard first = MomentText.For(new Moment(MomentKind.MilestoneReached, 0) { Name = arc[0].Id, Reason = founding.Id, Amount = 1 }, "camp", 100, Content);
+        MomentCard last = MomentText.For(new Moment(MomentKind.MilestoneReached, 0) { Name = arc[^1].Id, Reason = war.Id, Amount = arc.Length }, "camp", 100, Content);
 
         Assert.True(first.HasLetter);
         Assert.Equal(SealKind.Good, first.Seal);
-        Assert.Equal("goal." + goal.Milestones[1].Id + ".title", first.LetterBody!.Args[4].Value);
-        Assert.Equal((goal.Milestones.Count - 1).ToString(System.Globalization.CultureInfo.InvariantCulture), first.LetterBody.Args[3].Value);
+        Assert.Equal("arc.act.founding.title", first.LetterBody!.Args[2].Value);
+        Assert.Equal("goal." + arc[1].Id + ".title", first.LetterBody.Args[4].Value);
+        Assert.Equal((arc.Length - 1).ToString(System.Globalization.CultureInfo.InvariantCulture), first.LetterBody.Args[3].Value);
+        Assert.Equal("arc.act.founding.title", first.Chronicle!.Args[0].Value);
         Assert.False(last.HasLetter);
-        Assert.NotNull(last.Chronicle);
-        Assert.Equal("goal." + goal.Milestones[0].Id + ".done", first.LetterTitle!.Args[0].Value);
+        Assert.Equal("arc.act.war.title", last.Chronicle!.Args[0].Value);
+        Assert.Equal("goal." + arc[0].Id + ".done", first.LetterTitle!.Args[0].Value);
+
+        // The victory speaks of the arc, whichever act ended it.
+        MomentCard won = MomentText.For(new Moment(MomentKind.PartyWon, 0) { Name = founding.Id, Amount = 12 }, "camp", 100, Content);
+        Assert.Equal("arc.title", won.Herald!.Args[0].Value);
+        Assert.Equal("arc.title", won.Chronicle!.Args[0].Value);
 
         // Milestones reached together: the overtaken one keeps only its chronicle entry.
-        MomentCard quiet = MomentText.For(new Moment(MomentKind.MilestoneReached, 0) { Name = goal.Milestones[1].Id, Reason = goal.Id, Amount = 2, Quiet = true }, "camp", 100, Content);
+        MomentCard quiet = MomentText.For(new Moment(MomentKind.MilestoneReached, 0) { Name = arc[1].Id, Reason = Content.Chief.Arc[1].Id, Amount = 2, Quiet = true }, "camp", 100, Content);
         Assert.Null(quiet.Herald);
         Assert.False(quiet.HasLetter);
         Assert.NotNull(quiet.Chronicle);

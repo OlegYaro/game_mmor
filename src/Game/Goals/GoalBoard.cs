@@ -80,7 +80,7 @@ public sealed class GoalBoard
     /// <summary>Milestones of the goal of the game.</summary>
     public int PartySteps { get; private set; } = 1;
 
-    /// <summary>The id of the party's goal (the text keys <c>goal.party.&lt;id&gt;.*</c>); empty before the first update.</summary>
+    /// <summary>The id of the arc's act now (the text keys <c>arc.act.&lt;id&gt;.*</c>; the last act once played through); empty before the first update.</summary>
     public string PartyGoalId { get; private set; } = string.Empty;
 
     /// <summary>The file next to the saves that keeps the board of the game of <paramref name="seed"/> on a map of <paramref name="mapSize"/>.</summary>
@@ -176,20 +176,20 @@ public sealed class GoalBoard
         }
     }
 
-    // Wave 5b: the long line is the next milestone of the party's goal of Core (its progress as one condition); a milestone reached
-    // since the last look is ticked off (the last one with the party won).
+    // Wave 5b (step 2 wave 2.5: the arc): the long line is the next milestone of Core's arc (its progress as one condition); a milestone
+    // reached since the last look is ticked off (the last one with the arc played through).
     private void EvaluateParty(Simulation sim, GameWorld world)
     {
-        Core.Content.PartyGoalDef goal = Core.Heroes.PartyRules.Goal(sim);
-        PartyGoalId = goal.Id;
-        PartySteps = goal.Milestones.Count;
+        IReadOnlyList<Core.Heroes.ArcStep> arc = Core.Heroes.PartyRules.Arc(sim);
+        PartySteps = arc.Count;
         PartyStep = world.Chief.Milestone;
+        PartyGoalId = Core.Heroes.PartyRules.NextStep(sim)?.Act.Id ?? (arc.Count > 0 ? arc[^1].Act.Id : string.Empty);
         int h = (int)GoalHorizon.Long;
         if (_primed && _partySeen >= 0 && PartyStep > _partySeen)
         {
-            for (int i = _partySeen; i < PartyStep && i < goal.Milestones.Count; i++)
+            for (int i = _partySeen; i < PartyStep && i < arc.Count; i++)
             {
-                _completed.Add(new GoalCompletion(goal.Milestones[i].Id, GoalHorizon.Long, world.Chief.Outcome == Core.Heroes.PartyRules.Victory && i == goal.Milestones.Count - 1));
+                _completed.Add(new GoalCompletion(arc[i].Milestone.Id, GoalHorizon.Long, world.Chief.Outcome == Core.Heroes.PartyRules.Victory && i == arc.Count - 1));
             }
         }
 

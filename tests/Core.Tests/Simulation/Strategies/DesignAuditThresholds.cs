@@ -413,21 +413,8 @@ internal static class DesignAuditThresholds
     /// <summary>P13 (goal): the share (permille) of the seeds on which design_ladder beats the Horde off.</summary>
     public const int LadderBeatsHordeSeedsPermille = 750;
 
-    // ------------------------------------------------------------ wave 6: the living world (ADR 0030, plan «Замирить край»)
-
-    /// <summary>
-    /// Wave 6 (plan «Проверка»): the bot that chooses «Замирить край» (subjugate_auto) wins the party — every orc camp subjugated or burnt,
-    /// one of them subjugated, the humans' relation at 50 — by this day…
-    /// </summary>
-    public const int PacifyRealmByDay = 60;
-
-    /// <summary>
-    /// …on at least this share (permille) of the seeds on normal (2 of 4) — strict. Measured on 05.11.2026 (60 days, 4 seeds): 4 of 4, on days
-    /// 31.6, 29.5, 29.8 and 31.1, by one campaign each (seed 4004: the first came to nothing). The map has one orc camp, and the state milestone
-    /// «all camps pacified» takes the earlier ones with it (<c>PartyRules.CheckState</c>), so the party is won with the camp, before the humans'
-    /// relation reaches 50 (day 57, 35, 49 and never).
-    /// </summary>
-    public const int PacifyRealmSeedsPermille = 500;
+    // ------------------------------------------------------------ wave 6: the living world (ADR 0030; the goal «Замирить край» and its
+    // thresholds went with the one arc, step 2 wave 2.5)
 
     /// <summary>
     /// Wave 6 (К18): captives_release (design without its own raid, every captive set free) ends 60 days with a better relation with the orcs

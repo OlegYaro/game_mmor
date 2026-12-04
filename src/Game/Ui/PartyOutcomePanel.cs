@@ -10,7 +10,7 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The outcome of the party (wave 5b, plan §2.K, ADR 0027): when the goal is reached or the party is lost, the game pauses under a
+/// The outcome of the party (wave 5b, plan §2.K, ADR 0027): when the arc «Летопись в трёх актах» is played through or the party is lost, the game pauses under a
 /// parchment card — the title, what happened and on which day, and the party in numbers (residents, buildings, treasury, the chief's
 /// title, level and fame, the orc camps burnt, the milestones, the mode, the setbacks). A victory offers «Continue» (the game goes on:
 /// the land is the player's); a defeat offers loading a save, the main menu, or staying to look at the map. A loaded game that is
@@ -183,18 +183,18 @@ public partial class PartyOutcomePanel : Control
         }
     }
 
-    // Shows the card of `outcome` (`detail`: the goal reached, or why the party was lost; empty after a load).
+    // Shows the card of `outcome` (`detail`: the last act played, or why the party was lost; empty after a load).
     private void Open(Simulation sim, string outcome, string detail)
     {
         GameWorld world = sim.World!;
         ChiefState chief = world.Chief;
         long day = (Math.Max(0, chief.OutcomeTick) / sim.Calendar.TicksPerDay) + 1;
-        PartyGoalDef goal = PartyRules.Goal(sim);
+        IReadOnlyList<ArcStep> arc = PartyRules.Arc(sim);
         bool won = outcome == PartyRules.Victory;
         _title.Text = Tr(won ? "ui.outcome.victory.title" : "ui.outcome.defeat.title");
         string reason = detail is PartyRules.RuinReason or PartyRules.FallenReason or PartyRules.HeroReason ? detail : "other";
         _body.Text = won
-            ? BuildingText.Format(this, "ui.outcome.victory.body", Tr("goal.party." + goal.Id + ".title"), day)
+            ? BuildingText.Format(this, "ui.outcome.victory.body", Tr("arc.title"), day)
             : BuildingText.Format(this, "ui.outcome.defeat." + reason, day);
 
         int buildings = 0;
@@ -203,10 +203,10 @@ public partial class PartyOutcomePanel : Control
             buildings += b.Settlement == Building.PlayerSettlement ? 1 : 0;
         }
 
-        string side = goal.Milestones.FirstOrDefault(m => m.Side is not null)?.Side ?? "evil";
+        string side = sim.Content.Chief.Arc.SelectMany(a => a.Milestones).FirstOrDefault(m => m.Side is not null)?.Side ?? "evil";
         _stats.Text = BuildingText.Format(this, "ui.outcome.stats", Construction.SettlementPopulation(sim), buildings, world.Treasury,
             Tr("title.ruler." + ChiefRules.Title(sim).Id), ChiefRules.Level(sim), chief.Fame, PartyRules.CampsDestroyed(sim, side),
-            PartyRules.Camps(sim, side), chief.Milestone, goal.Milestones.Count, Tr("party.mode." + PartyRules.Mode(sim).Id + ".name"), chief.Setbacks);
+            PartyRules.Camps(sim, side), chief.Milestone, arc.Count, Tr("party.mode." + PartyRules.Mode(sim).Id + ".name"), chief.Setbacks);
         _continue.Visible = won;
         _load.Visible = !won;
         _watch.Visible = !won;

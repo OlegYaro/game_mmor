@@ -120,13 +120,17 @@ internal static class TestPaths
         // The chief (wave 5a, frame K-3: required) without its trophies: these sources hold no gear.
         System.Text.Json.Nodes.JsonObject chief = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/chief.json")))!.AsObject();
         chief["items"]![0]!["trophies"] = new System.Text.Json.Nodes.JsonArray();
-        // Wave 5b: nor races, so the goal's milestones of the camps of a side go (the deed of a repelled raid stays).
-        foreach (System.Text.Json.Nodes.JsonNode? goal in chief["items"]![0]!["goals"]!.AsArray())
+        // Wave 5b (step 2 wave 2.5: the arc): nor races, so the arc's milestones of the camps of a side go (the town and the deed of a
+        // repelled raid stay), and an act left without a milestone goes with them (the war).
+        System.Text.Json.Nodes.JsonArray arc = chief["items"]![0]!["arc"]!.AsArray();
+        foreach (System.Text.Json.Nodes.JsonNode? act in arc)
         {
-            System.Text.Json.Nodes.JsonArray milestones = goal!["milestones"]!.AsArray();
+            System.Text.Json.Nodes.JsonArray milestones = act!["milestones"]!.AsArray();
             System.Text.Json.Nodes.JsonArray noSides = [.. milestones.Where(m => m!["side"] is null).Select(m => m!.DeepClone())];
-            goal["milestones"] = noSides;
+            act["milestones"] = noSides;
         }
+
+        chief["items"]![0]!["arc"] = new System.Text.Json.Nodes.JsonArray([.. arc.Where(a => a!["milestones"]!.AsArray().Count > 0).Select(a => a!.DeepClone())]);
 
         source.Add("balance/chief.json", chief.ToJsonString());
 

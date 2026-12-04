@@ -671,9 +671,6 @@ public sealed class MomentWatcher
                 case Core.Heroes.ChiefEventKind.EdictEnded:
                     moments.Add(new Moment(MomentKind.EdictEnded, e.Tick) { Name = e.Name, Reason = e.Reason });
                     break;
-                case Core.Heroes.ChiefEventKind.GoalChosen:
-                    moments.Add(new Moment(MomentKind.GoalChosen, e.Tick) { Name = e.Name });
-                    break;
                 case Core.Heroes.ChiefEventKind.MilestoneReached:
                     bool overtaken = world.ChiefEvents.Any(o => o.Sequence > e.Sequence && o.Tick == e.Tick
                         && o.Kind is Core.Heroes.ChiefEventKind.MilestoneReached or Core.Heroes.ChiefEventKind.Victory);

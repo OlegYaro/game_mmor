@@ -6,8 +6,8 @@ using Core.Sim;
 namespace Core.DevConsole;
 
 /// <summary>
-/// Console commands of the chief (wave 5a, NFR-07): chief [fame N | gear id | talent id]; wave 5b: party [goal id |
-/// mode id | edict id | feast | step | win | lose | setback].
+/// Console commands of the chief (wave 5a, NFR-07): chief [fame N | gear id | talent id]; wave 5b: party [mode id | edict id | feast |
+/// step | win | lose | setback] (step 2 wave 2.5: one arc, no goal to choose).
 /// </summary>
 internal static partial class BuiltInCommands
 {
@@ -16,14 +16,14 @@ internal static partial class BuiltInCommands
         console.Register("chief", "chief [fame N | gear id | talent id]",
             "The chief: level, fame and the next threshold, talents taken and offered, gear worn, the armory. With 'fame N' the chief earns N fame, with 'gear id' he gets a piece of gear, with 'talent id' he takes an offered talent (all as commands of the next tick).",
             Chief);
-        console.Register("party", "party [goal id | mode id | edict id | feast | step | win | lose | setback]",
-            "The party (wave 5b): goal and milestones, mode, outcome, the ruin clock, the decrees that are on and the era's feast. With 'goal id' or 'mode id' the party chooses (while it may), 'edict id' switches a decree on or off, 'feast' holds the feast of a new era, 'step' reaches the next milestone, 'win' the goal, 'lose' ends the party, 'setback' sets the settlement back as the soft mode does (all as commands of the next tick).",
+        console.Register("party", "party [mode id | edict id | feast | step | win | lose | setback]",
+            "The party (wave 5b, the arc of step 2 wave 2.5): the acts and milestones of the arc, mode, outcome, the ruin clock, the decrees that are on and the era's feast. With 'mode id' the party chooses its mode (on the first day), 'edict id' switches a decree on or off, 'feast' holds the feast of a new era, 'step' reaches the next milestone, 'win' the whole arc, 'lose' ends the party, 'setback' sets the settlement back as the soft mode does (all as commands of the next tick).",
             Party);
     }
 
     private static ConsoleResult Party(DevConsoleContext context, IReadOnlyList<string> args)
     {
-        const string UsageText = "Usage: party [goal id | mode id | edict id | feast | step | win | lose | setback]";
+        const string UsageText = "Usage: party [mode id | edict id | feast | step | win | lose | setback]";
         if (!TryGetWorld(context, out GameWorld? world))
         {
             return ConsoleResult.Fail("There is no world.");
@@ -37,10 +37,6 @@ internal static partial class BuiltInCommands
             string arg = args[1];
             switch (args[0])
             {
-                case "goal" when rules.GoalOf(arg) is not null:
-                    return ConsoleResult.Ok(string.Create(inv, $"goal {arg} queued for tick {sim.Enqueue(new ChooseGoalCommand(arg)).ExecuteTick}"));
-                case "goal":
-                    return ConsoleResult.Fail($"'{arg}' is no goal: {string.Join(", ", rules.Goals.Select(g => g.Id))}");
                 case "mode" when rules.ModeOf(arg) is not null:
                     return ConsoleResult.Ok(string.Create(inv, $"mode {arg} queued for tick {sim.Enqueue(new ChooseModeCommand(arg)).ExecuteTick}"));
                 case "mode":
@@ -73,15 +69,15 @@ internal static partial class BuiltInCommands
         }
 
         ChiefState chief = world.Chief;
-        PartyGoalDef goal = PartyRules.Goal(sim);
+        IReadOnlyList<ArcStep> arc = PartyRules.Arc(sim);
         var lines = new List<string>
         {
-            string.Create(inv, $"goal {goal.Id}: {chief.Milestone}/{goal.Milestones.Count} milestones; mode {PartyRules.Mode(sim).Id}; outcome {chief.Outcome}{(chief.OutcomeTick >= 0 ? $" at tick {chief.OutcomeTick}" : string.Empty)}"),
+            string.Create(inv, $"arc: {chief.Milestone}/{arc.Count} milestones in {PartyRules.Acts(sim).Count} acts{(PartyRules.HasRaids(sim) ? string.Empty : " (no raids: the acts of the raids are skipped)")}; mode {PartyRules.Mode(sim).Id}; outcome {chief.Outcome}{(chief.OutcomeTick >= 0 ? $" at tick {chief.OutcomeTick}" : string.Empty)}"),
         };
-        foreach (MilestoneDef milestone in goal.Milestones)
+        foreach (ArcStep step in arc)
         {
-            MilestoneProgress progress = PartyRules.Progress(sim, milestone);
-            lines.Add(string.Create(inv, $"  {(progress.Met ? "[x]" : "[ ]")} {milestone.Id} ({milestone.Kind}) {progress.Current}/{progress.Target}"));
+            MilestoneProgress progress = PartyRules.Progress(sim, step.Milestone);
+            lines.Add(string.Create(inv, $"  {(progress.Met ? "[x]" : "[ ]")} {step.Act.Id}: {step.Milestone.Id} ({step.Milestone.Kind}) {progress.Current}/{progress.Target}"));
         }
 
         int ruin = PartyRules.RuinDaysLeft(sim);

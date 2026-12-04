@@ -83,7 +83,6 @@
     { "kind": "blueprint_found", "level": 1 },
     { "kind": "edict_issued", "level": 1 },
     { "kind": "edict_ended", "level": 1 },
-    { "kind": "goal_chosen", "level": 0 },
     { "kind": "milestone_reached", "level": 2 },
     { "kind": "party_won", "level": 1 },
     { "kind": "party_lost", "level": 0 },

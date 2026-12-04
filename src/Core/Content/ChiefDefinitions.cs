@@ -23,8 +23,10 @@ namespace Core.Content;
 /// Wave 5b (К28), step 2 wave 2.4b (CUT-08): the chief's decrees, permanent toggles, each with its gold a day and its effects.
 /// </param>
 /// <param name="EraFeast">Wave 4b (Г9): the feast of a new era, held once per era: its price, hours and effects.</param>
-/// <param name="DefaultGoal">Wave 5b (Q1): the goal of a party that chose none.</param>
-/// <param name="Goals">Wave 5b (Q1, plan §2.K): the goals of the party with their milestones.</param>
+/// <param name="Arc">
+/// Step 2 wave 2.5 (CUT-27): «Летопись в трёх актах», the one arc of every party — its acts in order, each with its milestones in order;
+/// played through, the party is won and goes on as free play.
+/// </param>
 /// <param name="Modes">Wave 5b (Q2): the party's modes (what a fallen settlement costs).</param>
 /// <param name="Defeat">Wave 5b (Q2): when a settlement falls, what the setback takes and when the ruin ends the party.</param>
 /// <param name="Horde">Wave 4b (Г7): the final «Великая орда»; null: none.</param>
@@ -43,8 +45,7 @@ public sealed record ChiefBalanceDef(
     [property: Range(0, 100000)] [property: Description("Gold for a piece of gear the chief owns already.")] int DuplicateGearGold,
     [property: Description("The chief's decrees (wave 5b, К28; step 2 wave 2.4b, CUT-08): permanent toggles, each paid from the treasury every day it is on.")] IReadOnlyList<EdictDef> Edicts,
     [property: Description("The feast of a new era (wave 4b, Г9): once per new era, paid at once, in force for its hours.")] EraFeastDef EraFeast,
-    [property: RegularExpression(ContentId.Pattern)] [property: Description("The goal of a party that chose none (wave 5b, Q1).")] string DefaultGoal,
-    [property: Description("Goals of the party with their milestones in order; the last one wins it (wave 5b, Q1).")] IReadOnlyList<PartyGoalDef> Goals,
+    [property: MinLength(1)] [property: Description("«Летопись в трёх актах» (step 2 wave 2.5): the acts of the one arc in order, each with its milestones in order; the last milestone wins the party. An act of the raids is skipped on a difficulty without raids.")] IReadOnlyList<ArcActDef> Arc,
     [property: Description("Modes of the party (wave 5b, Q2); 'soft' is the default.")] IReadOnlyList<PartyModeDef> Modes,
     DefeatDef Defeat,
     [property: Description("Wave 4b (Г7, AR3, 05_progression §4.4): the final «Великая орда»: when the chief of a hostile faction declares it, how big it is, what follows; omitted: no Horde.")]
@@ -56,13 +57,6 @@ public sealed record ChiefBalanceDef(
 
     /// <summary>The decree <paramref name="id"/>, or null.</summary>
     public EdictDef? EdictOf(string? id) => Edicts.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.Ordinal));
-
-    /// <summary>The goal <paramref name="id"/> (empty: <see cref="DefaultGoal"/>), or null.</summary>
-    public PartyGoalDef? GoalOf(string? id)
-    {
-        string wanted = string.IsNullOrEmpty(id) ? DefaultGoal : id;
-        return Goals.FirstOrDefault(g => string.Equals(g.Id, wanted, StringComparison.Ordinal));
-    }
 
     /// <summary>The mode <paramref name="id"/>, or null.</summary>
     public PartyModeDef? ModeOf(string? id) => Modes.FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.Ordinal));
@@ -114,8 +108,9 @@ public sealed record ChiefBalanceDef(
             }
         }
 
-        // Wave 5b: decrees, goals and modes are named uniquely; a decree and the feast change something, and no decree takes the
-        // feast's name (its texts); the default goal and mode exist; every milestone names what its kind needs.
+        // Wave 5b: decrees, acts, milestones and modes are named uniquely; a decree and the feast change something, and no decree takes
+        // the feast's name (its texts); the default mode exists; every milestone names what its kind needs; the first act is not one of
+        // the raids (a party without raids plays at least it).
         for (int i = 0; i < Edicts.Count; i++)
         {
             if (Edicts.Take(i).Any(e => e.Id == Edicts[i].Id) || Edicts[i].Id == EraFeastDef.Id)
@@ -134,29 +129,30 @@ public sealed record ChiefBalanceDef(
             yield return ("eraFeast.effects", "The feast of an era changes nothing.");
         }
 
-        if (GoalOf(DefaultGoal) is null)
+        if (Arc.Count > 0 && Arc[0].Raids)
         {
-            yield return ("defaultGoal", $"The default goal '{DefaultGoal}' is not one of the goals.");
+            yield return ("arc[0].raids", $"The first act '{Arc[0].Id}' is one of the raids: a party without raids would have no act.");
         }
 
-        for (int i = 0; i < Goals.Count; i++)
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < Arc.Count; i++)
         {
-            if (Goals.Take(i).Any(g => g.Id == Goals[i].Id))
+            if (Arc.Take(i).Any(a => a.Id == Arc[i].Id))
             {
-                yield return ($"goals[{i}].id", $"Duplicate goal '{Goals[i].Id}'.");
+                yield return ($"arc[{i}].id", $"Duplicate act '{Arc[i].Id}'.");
             }
 
-            IReadOnlyList<MilestoneDef> milestones = Goals[i].Milestones;
+            IReadOnlyList<MilestoneDef> milestones = Arc[i].Milestones;
             for (int k = 0; k < milestones.Count; k++)
             {
-                if (milestones.Take(k).Any(m => m.Id == milestones[k].Id))
+                if (!seen.Add(milestones[k].Id))
                 {
-                    yield return ($"goals[{i}].milestones[{k}].id", $"Duplicate milestone '{milestones[k].Id}'.");
+                    yield return ($"arc[{i}].milestones[{k}].id", $"Duplicate milestone '{milestones[k].Id}'.");
                 }
 
                 if (milestones[k].Problem() is { } problem)
                 {
-                    yield return ($"goals[{i}].milestones[{k}]", problem);
+                    yield return ($"arc[{i}].milestones[{k}]", problem);
                 }
             }
         }
@@ -208,43 +204,31 @@ public sealed record EraFeastDef(
     public const string Id = "feast";
 }
 
-/// <summary>Kinds of a milestone of the party's goal (<see cref="MilestoneDef.Kind"/>).</summary>
+/// <summary>Kinds of a milestone of the arc (<see cref="MilestoneDef.Kind"/>).</summary>
 public static class MilestoneKinds
 {
     /// <summary>Pattern of a milestone kind.</summary>
-    public const string Pattern = "^(raid_repelled|camp_plundered|camps_destroyed|camps_all_destroyed|era|chief_level|population|relation_at_least|camp_subjugated|camps_all_pacified|horde_beaten|stronghold_taken)$";
-
-    /// <summary>A raid on the settlement is repelled (a deed: counted when it happens).</summary>
-    public const string RaidRepelled = "raid_repelled";
-
-    /// <summary>The player's raid plunders (or destroys) a camp of <see cref="MilestoneDef.Side"/> (a deed).</summary>
-    public const string CampPlundered = "camp_plundered";
-
-    /// <summary>At least <see cref="MilestoneDef.Count"/> camps of <see cref="MilestoneDef.Side"/> are destroyed (the state).</summary>
-    public const string CampsDestroyed = "camps_destroyed";
-
-    /// <summary>Every camp of <see cref="MilestoneDef.Side"/> on the map is destroyed, and there was one (the state).</summary>
-    public const string CampsAllDestroyed = "camps_all_destroyed";
+    public const string Pattern = "^(era|raid_repelled|camp_found|camp_plundered|horde_beaten|stronghold_taken)$";
 
     /// <summary>The settlement reached the era <see cref="MilestoneDef.Era"/> (the state; the title is the era).</summary>
     public const string Era = "era";
 
-    /// <summary>The chief reached level <see cref="MilestoneDef.Count"/> (the state).</summary>
-    public const string ChiefLevel = "chief_level";
+    /// <summary>A raid on the settlement is repelled (a deed: counted when it happens).</summary>
+    public const string RaidRepelled = "raid_repelled";
 
-    /// <summary>The settlement has at least <see cref="MilestoneDef.Count"/> residents (the state).</summary>
-    public const string Population = "population";
+    /// <summary>
+    /// Step 2 wave 2.5: the player knows a camp of <see cref="MilestoneDef.Side"/> — a scout on a raid's track, the hunters' word, the
+    /// sight of a scout, the hero or a soldier (the state: Core's intel).
+    /// </summary>
+    public const string CampFound = "camp_found";
 
-    /// <summary>The relation with <see cref="MilestoneDef.Side"/> (a side or a race) is at least <see cref="MilestoneDef.Count"/> (the state; wave 6).</summary>
-    public const string RelationAtLeast = "relation_at_least";
+    /// <summary>The player's raid plunders (or destroys) a camp of <see cref="MilestoneDef.Side"/> (a deed).</summary>
+    public const string CampPlundered = "camp_plundered";
 
-    /// <summary>At least <see cref="MilestoneDef.Count"/> camps (of <see cref="MilestoneDef.Side"/> when named) are subjugated (the state; wave 6).</summary>
-    public const string CampSubjugated = "camp_subjugated";
-
-    /// <summary>Every camp of <see cref="MilestoneDef.Side"/> is subjugated or destroyed, and there was one (the state; wave 6).</summary>
-    public const string CampsAllPacified = "camps_all_pacified";
-
-    /// <summary>The Great Horde was beaten off (the state; wave 4b, Г7, <see cref="Factions.HordeRules"/>).</summary>
+    /// <summary>
+    /// The Great Horde was beaten off (the state; wave 4b, Г7, <see cref="Factions.HordeRules"/>), or every camp of <see cref="MilestoneDef.Side"/>
+    /// is destroyed, and there was one (step 2 wave 2.5: nobody is left to call a Horde, so the arc cannot stall on it).
+    /// </summary>
     public const string HordeBeaten = "horde_beaten";
 
     /// <summary>
@@ -257,41 +241,46 @@ public static class MilestoneKinds
     public static bool IsDeed(string kind) => kind is RaidRepelled or CampPlundered;
 }
 
-/// <summary>A goal of the party (wave 5b, Q1, plan §2.K): milestones in order; reaching the last one wins the party.</summary>
-/// <param name="Id">Goal id; its texts are <c>goal.party.{id}.*</c>.</param>
+/// <summary>
+/// An act of «Летопись в трёх актах» (step 2 wave 2.5, CUT-27, STEP2-PLAN row 23): its milestones in order. The acts are played one after
+/// another: the milestones of a later act do not count before it opens.
+/// </summary>
+/// <param name="Id">Act id; its texts are <c>arc.act.{id}.title</c> and <c>.desc</c>.</param>
+/// <param name="Raids">
+/// True for an act of the raids and the war: skipped on a difficulty without raids (<see cref="RaidDifficultyDef.IntervalPermille"/> 0), so a
+/// peaceful party ends its arc with the acts before it and plays on freely.
+/// </param>
 /// <param name="Milestones">The milestones in order (at least one).</param>
-public sealed record PartyGoalDef(
+public sealed record ArcActDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
+    bool Raids,
     [property: MinLength(1)] IReadOnlyList<MilestoneDef> Milestones) : IContentSection;
 
 /// <summary>
-/// One milestone of a goal. A later milestone reached first marks the earlier ones reached (the player found his own way); a
-/// milestone reached stays reached.
+/// One milestone of the arc. The milestones are reached one after another, each from the moment the one before it is (a deed done earlier
+/// does not count; a state that already holds counts at once); a milestone reached stays reached.
 /// </summary>
-/// <param name="Id">Milestone id; its texts are <c>goal.{id}.title</c>, <c>.why</c> and <c>.opens</c>.</param>
+/// <param name="Id">Milestone id; its texts are <c>goal.{id}.title</c>, <c>.why</c>, <c>.opens</c> and <c>.done</c>.</param>
 /// <param name="Kind">One of <see cref="MilestoneKinds"/>.</param>
-/// <param name="Count">The number the kind counts to (camps, level, residents); 1 for the deeds and the era.</param>
-/// <param name="Side">For the camp kinds: the side of the races whose camps count (e.g. <c>evil</c>); for <see cref="MilestoneKinds.RelationAtLeast"/> also a race id.</param>
+/// <param name="Side">For the camp kinds: the side of the races whose camps count (e.g. <c>evil</c>).</param>
 /// <param name="Era">For <see cref="MilestoneKinds.Era"/>: the era id.</param>
 public sealed record MilestoneDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression(MilestoneKinds.Pattern)] string Kind,
-    [property: Range(1, 100000)] int Count = 1,
     [property: RegularExpression(ContentId.Pattern)] string? Side = null,
     [property: RegularExpression(ContentId.Pattern)] string? Era = null) : IContentSection
 {
+    /// <summary>True for the kinds that count the camps of a side.</summary>
+    [JsonIgnore]
+    public bool NeedsSide => Kind is MilestoneKinds.CampFound or MilestoneKinds.CampPlundered or MilestoneKinds.HordeBeaten or MilestoneKinds.StrongholdTaken;
+
     /// <summary>What is wrong with the milestone's fields for its kind, or null.</summary>
     public string? Problem() => Kind switch
     {
-        MilestoneKinds.CampPlundered or MilestoneKinds.CampsDestroyed or MilestoneKinds.CampsAllDestroyed
-            or MilestoneKinds.RelationAtLeast or MilestoneKinds.CampsAllPacified or MilestoneKinds.StrongholdTaken when Side is null =>
-            $"Milestone '{Id}' ({Kind}) needs a side.",
+        _ when NeedsSide && Side is null => $"Milestone '{Id}' ({Kind}) needs a side.",
+        _ when !NeedsSide && Side is not null => $"Milestone '{Id}' ({Kind}) names a side it does not use.",
         MilestoneKinds.Era when Era is null => $"Milestone '{Id}' (era) needs an era.",
         _ when Kind is not MilestoneKinds.Era && Era is not null => $"Milestone '{Id}' ({Kind}) names an era it does not use.",
-        MilestoneKinds.RelationAtLeast when Count > 100 => $"Milestone '{Id}' (relation_at_least) asks for a relation above 100.",
-        _ when Kind is not (MilestoneKinds.CampPlundered or MilestoneKinds.CampsDestroyed or MilestoneKinds.CampsAllDestroyed
-            or MilestoneKinds.RelationAtLeast or MilestoneKinds.CampSubjugated or MilestoneKinds.CampsAllPacified or MilestoneKinds.StrongholdTaken) && Side is not null =>
-            $"Milestone '{Id}' ({Kind}) names a side it does not use.",
         _ => null,
     };
 }

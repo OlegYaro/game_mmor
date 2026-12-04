@@ -15,8 +15,8 @@ namespace Game.Ui;
 
 /// <summary>
 /// The hub «Вождь» (C; UI v2 wave 5, CONTROLS §3, mockup 07_hero; iteration 2 В12, wave 5a MOT-008…010, CON-014, CON-015, ADR 0026, wave
-/// 5b ADR 0027): one page and the chronicle. The page has three zones under the road of the party's goal (its milestones as stations:
-/// passed, the next with its progress, the later ones; the outcome, the ruin clock and, while it may still change, the other goals).
+/// 5b ADR 0027): one page and the chronicle. The page has three zones under the road of the arc «Летопись в трёх актах» (step 2 wave 2.5:
+/// its milestones as stations: passed, the next with its progress, the later ones; the outcome and the ruin clock; no goal to choose).
 /// Left, the hero: the title and the level with the fame towards the next one (the tooltip names every deed and how much), the portrait
 /// between the equipment slots (a click takes a piece off) and the armory under it (a click puts a piece on). Middle, the chief's strength as tiles (attack, defence, health, sight, step — the tooltip
 /// says where each comes from) and the chronicle's last lines. Right, the decrees as scrolls (step 2 wave 2.4b: toggles with their gold a
@@ -43,7 +43,6 @@ public partial class HeroWindow : KitWindow
     private readonly List<Button> _slots = [];
     private readonly List<Button> _armory = [];
     private readonly List<Button> _edicts = [];
-    private readonly List<Button> _goals = [];
     private readonly List<Control> _taken = [];
     private readonly List<Control> _stations = [];
     private readonly Label[] _statValues = new Label[5];
@@ -65,15 +64,12 @@ public partial class HeroWindow : KitWindow
     private Label _goalStep = null!;
     private HBoxContainer _road = null!;
     private Label _party = null!;
-    private Label _goalHint = null!;
-    private HFlowContainer _goalRow = null!;
     private Label _edictRule = null!;
     private VBoxContainer _edictList = null!;
     private Label _recent = null!;
     private Button _feast = null!;
     private Button _militia = null!;
     private ConfirmationDialog? _militiaQuestion;
-    private ConfirmationDialog? _goalQuestion;
     private long _shown = long.MinValue;
     private int _recentShown = -1;
     private bool _languageDirty = true;
@@ -96,7 +92,7 @@ public partial class HeroWindow : KitWindow
     /// <summary>The button of equipment slot <paramref name="index"/> (for the smoke test).</summary>
     public Button SlotButton(int index) => _slots[index];
 
-    /// <summary>The text of the party's goal (goal, mode, milestones, outcome), for the smoke test.</summary>
+    /// <summary>The text of the arc (its title, mode, milestones, outcome), for the smoke test.</summary>
     public string PartyText => _party.TooltipText + (_party.Text.Length > 0 ? "\n" + _party.Text : string.Empty);
 
     /// <summary>The card of the decree <paramref name="index"/> of the data (for the smoke test).</summary>
@@ -107,9 +103,6 @@ public partial class HeroWindow : KitWindow
 
     /// <summary>The militia's card among the decrees (for the smoke test).</summary>
     public Button MilitiaButton => _militia;
-
-    /// <summary>The buttons of the other goals to choose (visible while the goal may change), for the smoke test.</summary>
-    public IReadOnlyList<Button> GoalButtons => _goals;
 
     /// <summary>The chronicle of the tab «Летопись».</summary>
     public ChroniclePane Chronicle => _chronicle;
@@ -207,11 +200,11 @@ public partial class HeroWindow : KitWindow
         ShowTab(ChiefTab);
     }
 
-    // The road of the party's goal: its title and the milestone reached, the stations, then the outcome lines and the other goals.
+    // The road of the arc «Летопись в трёх актах»: its title, the act and the milestone reached, the stations, then the outcome lines.
     private void BuildRoad(VBoxContainer page)
     {
         var head = new HBoxContainer { Name = "GoalHead", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
-        head.AddChild(Caps("ui.hero.goal"));
+        head.AddChild(Caps("ui.hero.arc"));
         _goalTitle = UiTheme.Label(string.Empty, UiTheme.Heading);
         _goalTitle.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         _goalTitle.MouseFilter = MouseFilterEnum.Stop;
@@ -229,11 +222,6 @@ public partial class HeroWindow : KitWindow
         _party.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         _party.MouseFilter = MouseFilterEnum.Stop;
         page.AddChild(_party);
-        _goalHint = UiTheme.Label("ui.hero.goal_hint", UiTheme.Muted);
-        _goalHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        page.AddChild(_goalHint);
-        _goalRow = new HFlowContainer { Name = "Goals", MouseFilter = MouseFilterEnum.Ignore };
-        page.AddChild(_goalRow);
     }
 
     // The hero: title, level and fame; the portrait between the slots; the armory.
@@ -388,7 +376,7 @@ public partial class HeroWindow : KitWindow
     /// <inheritdoc/>
     protected override void OnBound()
     {
-        foreach (Button b in _slots.Concat(_armory).Concat(_edicts).Concat(_goals))
+        foreach (Button b in _slots.Concat(_armory).Concat(_edicts))
         {
             b.QueueFree();
         }
@@ -401,7 +389,6 @@ public partial class HeroWindow : KitWindow
         _slots.Clear();
         _armory.Clear();
         _edicts.Clear();
-        _goals.Clear();
         _taken.Clear();
         _stations.Clear();
         _shown = long.MinValue;
@@ -545,25 +532,28 @@ public partial class HeroWindow : KitWindow
         _recent.Text = count == 0 ? Tr("ui.chronicle.empty") : _text.ToString().TrimEnd('\n');
     }
 
-    // ------------------------------------------------------------ the party's goal (wave 5b)
+    // ------------------------------------------------------------ the arc «Летопись в трёх актах» (wave 5b; step 2 wave 2.5)
 
     private void FillParty(CoreSimulation sim, GameWorld world)
     {
-        PartyGoalDef goal = PartyRules.Goal(sim);
+        IReadOnlyList<ArcStep> arc = PartyRules.Arc(sim);
+        IReadOnlyList<ArcActDef> acts = PartyRules.Acts(sim);
         PartyModeDef mode = PartyRules.Mode(sim);
         ChiefState chief = world.Chief;
-        _goalTitle.Text = Tr("goal.party." + goal.Id + ".title");
-        _goalTitle.TooltipText = Tr("goal.party." + goal.Id + ".desc") + "\n\n" + Tr("party.mode." + mode.Id + ".desc");
-        _goalStep.Text = BuildingText.Format(this, "ui.hero.goal_step", Math.Min(chief.Milestone, goal.Milestones.Count), goal.Milestones.Count,
-            Tr("party.mode." + mode.Id + ".name"));
-        FillRoad(sim, goal, chief);
+        ArcActDef act = PartyRules.NextStep(sim)?.Act ?? acts[^1];
+        _goalTitle.Text = Tr("arc.title");
+        _goalTitle.TooltipText = Tr("arc.desc") + (PartyRules.HasRaids(sim) ? string.Empty : "\n" + Tr("arc.peaceful"))
+            + "\n\n" + Tr("party.mode." + mode.Id + ".desc");
+        _goalStep.Text = BuildingText.Format(this, "ui.hero.arc_step", acts.ToList().IndexOf(act) + 1, acts.Count, Tr("arc.act." + act.Id + ".title"),
+            Math.Min(chief.Milestone, arc.Count), arc.Count, Tr("party.mode." + mode.Id + ".name"));
+        FillRoad(sim, arc, chief);
 
         _text.Clear();
-        _text.Append(BuildingText.Format(this, "ui.hero.party_line", Tr("goal.party." + goal.Id + ".title"), Tr("party.mode." + mode.Id + ".name"))).Append('\n');
-        for (int i = 0; i < goal.Milestones.Count; i++)
+        _text.Append(BuildingText.Format(this, "ui.hero.party_line", Tr("arc.title"), Tr("party.mode." + mode.Id + ".name"))).Append('\n');
+        for (int i = 0; i < arc.Count; i++)
         {
-            MilestoneDef m = goal.Milestones[i];
-            string title = Tr("goal." + m.Id + ".title");
+            MilestoneDef m = arc[i].Milestone;
+            string title = Tr("arc.act." + arc[i].Act.Id + ".title") + ": " + Tr("goal." + m.Id + ".title");
             _text.Append(i < chief.Milestone ? BuildingText.Format(this, "ui.hero.milestone_done", title)
                 : i == chief.Milestone && chief.Outcome == PartyRules.None ? BuildingText.Format(this, "ui.hero.milestone_next", title, string.Empty)
                 : BuildingText.Format(this, "ui.hero.milestone_later", title)).Append('\n');
@@ -594,36 +584,13 @@ public partial class HeroWindow : KitWindow
         _party.Visible = outcome.Length > 0;
         _party.TooltipText = _text.ToString().TrimEnd('\n');
         _party.ThemeTypeVariation = chief.Outcome == PartyRules.Defeat || PartyRules.RuinDaysLeft(sim) >= 0 ? UiTheme.WarnText : UiTheme.Muted;
-
-        // The other goals, while the goal may still change.
-        PartyGoalDef[] others = [.. sim.Content.Chief.Goals.Where(g => g.Id != goal.Id)];
-        while (_goals.Count < others.Length)
-        {
-            var b = new KitButton("HeroGoal" + _goals.Count.ToString(CultureInfo.InvariantCulture), ButtonKind.Danger);
-            int index = _goals.Count;
-            b.Pressed += () => AskGoal(index);
-            _goals.Add(b);
-            _goalRow.AddChild(b);
-        }
-
-        bool canChoose = PartyRules.CanChooseGoal(sim);
-        _goalHint.Visible = canChoose;
-        _goalRow.Visible = canChoose;
-        for (int i = 0; i < _goals.Count; i++)
-        {
-            _goals[i].Visible = canChoose && i < others.Length;
-            if (i < others.Length)
-            {
-                _goals[i].Text = BuildingText.Format(this, "ui.hero.goal_choose", Tr("goal.party." + others[i].Id + ".title"));
-                _goals[i].TooltipText = Tr("goal.party." + others[i].Id + ".desc") + "\n" + Tr("ui.hero.goal_choose_tip");
-            }
-        }
     }
 
-    // One station per milestone: a tick when passed, the goal's icon on the next one, a muted ring later; its title and what it needs.
-    private void FillRoad(CoreSimulation sim, PartyGoalDef goal, ChiefState chief)
+    // One station per milestone of the arc: a tick when passed, the chief's icon on the next one, a muted ring later; its act and title,
+    // and what it needs.
+    private void FillRoad(CoreSimulation sim, IReadOnlyList<ArcStep> arc, ChiefState chief)
     {
-        while (_stations.Count < goal.Milestones.Count)
+        while (_stations.Count < arc.Count)
         {
             var station = new VBoxContainer { MouseFilter = MouseFilterEnum.Stop, ThemeTypeVariation = UiTheme.TightColumn, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             station.AddChild(new StateMark { SizeFlagsHorizontal = SizeFlags.ShrinkCenter });
@@ -642,18 +609,18 @@ public partial class HeroWindow : KitWindow
         for (int i = 0; i < _stations.Count; i++)
         {
             Control station = _stations[i];
-            station.Visible = i < goal.Milestones.Count;
+            station.Visible = i < arc.Count;
             if (!station.Visible)
             {
                 continue;
             }
 
-            MilestoneDef m = goal.Milestones[i];
+            MilestoneDef m = arc[i].Milestone;
             var mark = station.GetChild<StateMark>(0);
             var title = station.GetChild<Label>(1);
             var sub = station.GetChild<Label>(2);
             title.Text = Tr("goal." + m.Id + ".title");
-            station.TooltipText = Tr("goal." + m.Id + ".why");
+            station.TooltipText = Tr("arc.act." + arc[i].Act.Id + ".title") + "\n" + Tr("goal." + m.Id + ".why");
             if (i < chief.Milestone)
             {
                 mark.Set(StatusKind.Good, MarkGlyph.Check, null);
@@ -675,37 +642,6 @@ public partial class HeroWindow : KitWindow
                 sub.Text = Tr("ui.hero.station.later");
                 title.ThemeTypeVariation = UiTheme.Muted;
             }
-        }
-    }
-
-    // A change of the goal changes the party's strategy: ask first, then send.
-    private void AskGoal(int index)
-    {
-        if (Host is not { IsRunning: true } host)
-        {
-            return;
-        }
-
-        PartyGoalDef[] others = [.. host.Simulation.Content.Chief.Goals.Where(g => g.Id != PartyRules.Goal(host.Simulation).Id)];
-        if (index >= others.Length)
-        {
-            return;
-        }
-
-        if (_goalQuestion is not null && IsInstanceValid(_goalQuestion))
-        {
-            _goalQuestion.QueueFree();
-        }
-
-        string id = others[index].Id;
-        _goalQuestion = UiKit.AskText(this, BuildingText.Format(this, "ui.hero.goal_confirm", Tr("goal.party." + id + ".title")), () => ChooseGoal(id));
-    }
-
-    private void ChooseGoal(string goal)
-    {
-        if (Host is { IsRunning: true } host && PartyRules.CanChooseGoal(host.Simulation))
-        {
-            host.Send(new ChooseGoalCommand(goal));
         }
     }
 
@@ -1075,12 +1011,11 @@ public partial class HeroWindow : KitWindow
         hash = (hash * 1_000_003) ^ chief.Armory.Count;
         hash = (hash * 1_000_003) ^ world.ReachedEra.Value;
         hash = (hash * 1_000_003) ^ world.Treasury;
-        // Wave 5b: the decrees (count and the feast's end; its hours through the tick below), the goal, the milestones, the outcome,
+        // Wave 5b: the decrees (count and the feast's end; its hours through the tick below), the milestones of the arc, the outcome,
         // the militia.
         hash = (hash * 1_000_003) ^ chief.Edicts.Count;
         hash = (hash * 1_000_003) ^ chief.FeastUntilTick;
         hash = (hash * 1_000_003) ^ chief.Milestone;
-        hash = (hash * 1_000_003) ^ chief.Goal.Length;
         hash = (hash * 1_000_003) ^ chief.Outcome.Length;
         hash = (hash * 1_000_003) ^ (world.Combat.Militia?.Members.Count ?? -1);
         return (hash * 1_000_003) ^ (sim.Tick / 100);

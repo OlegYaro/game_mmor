@@ -68,7 +68,6 @@ namespace Core.Save;
 [JsonDerivedType(typeof(DevGearCommandDto), DevGearCommand.KindName)]
 [JsonDerivedType(typeof(SetEdictCommandDto), SetEdictCommand.KindName)]
 [JsonDerivedType(typeof(HoldFeastCommandDto), HoldFeastCommand.KindName)]
-[JsonDerivedType(typeof(ChooseGoalCommandDto), ChooseGoalCommand.KindName)]
 [JsonDerivedType(typeof(ChooseModeCommandDto), ChooseModeCommand.KindName)]
 [JsonDerivedType(typeof(DevPartyCommandDto), DevPartyCommand.KindName)]
 [JsonDerivedType(typeof(CommandLadderCommandDto), CommandLadderCommand.KindName)]
@@ -154,7 +153,6 @@ public abstract record CommandDto
             DevGearCommand c => new DevGearCommandDto(c.Gear),
             SetEdictCommand c => new SetEdictCommandDto(c.Edict, c.On),
             HoldFeastCommand => new HoldFeastCommandDto(),
-            ChooseGoalCommand c => new ChooseGoalCommandDto(c.Goal),
             ChooseModeCommand c => new ChooseModeCommandDto(c.Mode),
             DevPartyCommand c => new DevPartyCommandDto(c.Action),
             CommandLadderCommand c => new CommandLadderCommandDto(Indices(c.Units), Generations(c.Units), c.WallTile),
@@ -700,14 +698,6 @@ public sealed record HoldFeastCommandDto : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new HoldFeastCommand();
-}
-
-/// <summary>DTO of <see cref="ChooseGoalCommand"/> (format v24, wave 5b).</summary>
-/// <param name="Goal">Goal id.</param>
-public sealed record ChooseGoalCommandDto(string Goal) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new ChooseGoalCommand(Goal ?? string.Empty);
 }
 
 /// <summary>DTO of <see cref="ChooseModeCommand"/> (format v24, wave 5b).</summary>

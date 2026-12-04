@@ -43,19 +43,21 @@ public enum ChiefEventKind : byte
     /// <summary>Wave 5b: the decree <see cref="ChiefEvent.Name"/> ended (it rests now).</summary>
     EdictEnded = 11,
 
-    /// <summary>Wave 5b: the party's goal is now <see cref="ChiefEvent.Name"/>.</summary>
-    GoalChosen = 12,
+    // 12 was the party's goal chosen (one arc for every party since step 2, wave 2.5, CUT-27); the number stays free.
 
     /// <summary>Wave 5b: the party's mode is now <see cref="ChiefEvent.Name"/>.</summary>
     ModeChosen = 13,
 
     /// <summary>
-    /// Wave 5b: the milestone <see cref="ChiefEvent.Name"/> of the goal <see cref="ChiefEvent.Reason"/> is reached; it is milestone
-    /// <see cref="ChiefEvent.Amount"/> (from 1).
+    /// Wave 5b (step 2 wave 2.5: the arc): the milestone <see cref="ChiefEvent.Name"/> of the act <see cref="ChiefEvent.Reason"/> is
+    /// reached; it is milestone <see cref="ChiefEvent.Amount"/> (from 1) of the arc.
     /// </summary>
     MilestoneReached = 14,
 
-    /// <summary>Wave 5b: the goal <see cref="ChiefEvent.Name"/> is reached — the party is won (<see cref="ChiefEvent.Amount"/> the day).</summary>
+    /// <summary>
+    /// Wave 5b (step 2 wave 2.5): the arc is played through — the party is won and goes on as free play (<see cref="ChiefEvent.Name"/> the
+    /// last act, <see cref="ChiefEvent.Amount"/> the day).
+    /// </summary>
     Victory = 15,
 
     /// <summary>
@@ -507,7 +509,7 @@ public static class ChiefRules
         ContentCatalog content = sim.Content;
         bool Is<T>(DefId id) where T : class, IContentDef => id.Value >= 1 && id.Value <= content.Count && content.Get(id) is T;
         if (saved.Fame < 0 || saved.BigDeals < 0 || saved.TrophiesGiven < 0 || saved.TrophiesGiven > content.Chief.Trophies.Count || saved.Milestone < 0
-            || saved.Goal is null || saved.Mode is null || saved.Outcome is null)
+            || saved.Mode is null || saved.Outcome is null)
         {
             throw new ArgumentException("The chief's fame, counts or names are invalid.", nameof(state));
         }
@@ -531,8 +533,8 @@ public static class ChiefRules
         }
 
         // Wave 5b (step 2 wave 2.4b): the decrees that are on are known and in data order (so none twice); the feast in force ends
-        // after the save's tick and no later than its hours from it; the goal, the mode and the outcome are known, the milestones within
-        // the goal, the outcome's tick set with it; the ruin clock is past.
+        // after the save's tick and no later than its hours from it; the mode and the outcome are known, the milestones within the
+        // arc of the party's difficulty (step 2 wave 2.5), the outcome's tick set with it; the ruin clock is past.
         ChiefBalanceDef rules = content.Chief;
         int Order(string id) => rules.Edicts.ToList().FindIndex(e => string.Equals(e.Id, id, StringComparison.Ordinal));
         if (saved.Edicts is null || !saved.Edicts.All(e => Order(e) >= 0)
@@ -543,13 +545,12 @@ public static class ChiefRules
             throw new ArgumentException("The chief's decrees are unknown, repeated or out of order, or the feast's end is invalid.", nameof(state));
         }
 
-        if ((saved.Goal.Length > 0 && rules.GoalOf(saved.Goal) is null) || rules.ModeOf(saved.Mode) is null
-            || saved.Milestone > (rules.GoalOf(saved.Goal)?.Milestones.Count ?? 0)
+        if (rules.ModeOf(saved.Mode) is null || saved.Milestone > PartyRules.Arc(sim).Count
             || saved.Outcome is not (PartyRules.None or PartyRules.Victory or PartyRules.Defeat)
             || (saved.Outcome == PartyRules.None) != (saved.OutcomeTick == -1) || saved.OutcomeTick > sim.Tick
             || saved.RuinSinceTick < -1 || saved.RuinSinceTick > sim.Tick || saved.Setbacks < 0)
         {
-            throw new ArgumentException("The party's goal, mode, milestones, outcome or ruin clock are invalid.", nameof(state));
+            throw new ArgumentException("The party's mode, milestones, outcome or ruin clock are invalid.", nameof(state));
         }
 
         world.Chief.Load(saved);

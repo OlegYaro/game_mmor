@@ -350,10 +350,6 @@ internal sealed class RunMetrics
         if (world.Chief.Outcome == Core.Heroes.PartyRules.Victory)
         {
             Reach("victory");
-            if (string.Equals(Core.Heroes.PartyRules.Goal(_bot.Sim).Id, "pacify_realm", StringComparison.Ordinal))
-            {
-                Reach("pacify_realm"); // wave 6: the goal «Замирить край» reached
-            }
         }
         else if (world.Chief.Outcome == Core.Heroes.PartyRules.Defeat)
         {
@@ -797,8 +793,8 @@ internal sealed class RunMetrics
             b[..1].ToUpperInvariant() + world.Chief.Talents.Count(t => sim.Content.Get<TalentDef>(t).Branch == b).ToString(CultureInfo.InvariantCulture))));
         Add("gear_worn", GearRules.Worn(sim).Count());
         Add("gear_armory", world.Chief.Armory.Count);
-        // Wave 5b: the party.
-        Add("goal", Core.Heroes.PartyRules.Goal(sim).Id);
+        // Wave 5b: the party (step 2 wave 2.5: the act of the arc now, the last one once it is played through).
+        Add("act", Core.Heroes.PartyRules.NextStep(sim)?.Act.Id ?? (Core.Heroes.PartyRules.Acts(sim) is { Count: > 0 } acts ? acts[^1].Id : "-"));
         Add("milestone", world.Chief.Milestone);
         Add("outcome", world.Chief.Outcome);
         Add("setbacks", world.Chief.Setbacks);

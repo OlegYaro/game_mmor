@@ -155,11 +155,10 @@ internal static class StrategyCatalog
         Settler(new SettlerOptions
         {
             Name = "subjugate_auto",
-            Description = "Цель «Замирить край» (волна 6): как campaign_auto, но лагерь не грабит, а подчиняет и отпускает пленных (заказы соседей вырезаны в шаге 2, волна 2.4а).",
+            Description = "Подчинение лагерей (волна 6): как campaign_auto, но лагерь не грабит, а подчиняет и отпускает пленных (заказы соседей вырезаны в шаге 2, волна 2.4а; цель «Замирить край» вырезана в шаге 2, волна 2.5: одна летопись).",
             Bows = true,
             Campaign = CampaignTactic.Auto,
             Subjugate = true,
-            Goal = "pacify_realm",
             Captives = CaptivePolicy.Release,
         }, _normal),
         Settler(new SettlerOptions
@@ -170,7 +169,6 @@ internal static class StrategyCatalog
             Bows = true,
             Campaign = CampaignTactic.Auto,
             Subjugate = true,
-            Goal = "pacify_realm",
             RaidDay = 12, // wave 4a (Г6): the camp grows into a warcamp by day 20 (200 growth points at 10 a day), before the old day 20 of the bot
         }, _normal),
         Settler(new SettlerOptions

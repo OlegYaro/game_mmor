@@ -133,13 +133,12 @@ public enum MomentKind
     /// <summary>Wave 5b: a decree is no longer in force (the herald).</summary>
     EdictEnded = 39,
 
-    /// <summary>Wave 5b (Q1): the party's goal was chosen (the chronicle).</summary>
-    GoalChosen = 40,
+    // 40 was the party's goal chosen (one arc for every party since step 2, wave 2.5, CUT-27); the number stays free.
 
-    /// <summary>Wave 5b (Q1): a milestone of the party's goal is reached (a letter: what is done and what is next).</summary>
+    /// <summary>Wave 5b (step 2 wave 2.5: the arc): a milestone of the arc is reached (a letter: what is done and what is next).</summary>
     MilestoneReached = 41,
 
-    /// <summary>Wave 5b: the goal of the party is reached (the herald and the chronicle; the outcome screen shows the rest).</summary>
+    /// <summary>Wave 5b (step 2 wave 2.5): the arc is played through (the herald and the chronicle; the outcome screen shows the rest).</summary>
     PartyWon = 42,
 
     /// <summary>Wave 5b (Q2): the party is lost (the chronicle; the outcome screen shows the rest).</summary>

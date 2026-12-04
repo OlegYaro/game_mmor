@@ -339,8 +339,8 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
 
     // Wave 6 (ADR 0030): the living world. Invariants over every run: a subjugated camp sends no raid and the gold never goes below zero
     // (both also come as bugs of the run), a camp that stood subjugated pays tribute. The bots of the wave (all strict since the first run
-    // reached them): subjugate_auto wins «Замирить край», captives_release gains goodwill with the orcs over the bot that keeps its captives.
-    // The orders' invariant and the bot orders_helper went with the neighbours' orders (step 2, wave 2.4a, CUT-14).
+    // reached them): captives_release gains goodwill with the orcs over the bot that keeps its captives (the goal «Замирить край» that
+    // subjugate_auto had to win went with the one arc, step 2 wave 2.5). The orders' invariant and the bot orders_helper went with the neighbours' orders (step 2, wave 2.4a, CUT-14).
     private static void CheckLivingWorld(IReadOnlyList<AuditRun> runs, List<string> failures, List<string> goals)
     {
         foreach (AuditRun run in runs)
@@ -364,16 +364,6 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
                 && run.Rows.Sum(r => r.Long("tribute_gold")) == 0)
             {
                 failures.Add($"{run.Key}: a camp subjugated on day {day:0.#} paid no tribute");
-            }
-        }
-
-        AuditRun[] pacify = [.. runs.Where(r => r.Strategy == "subjugate_auto" && r.Difficulty == Difficulty.Normal && r.Rows.Count > 0)];
-        if (pacify.Length > 0)
-        {
-            int won = pacify.Count(r => r.DayOf("pacify_realm") is { } day && day <= DesignAuditThresholds.PacifyRealmByDay);
-            if (won * 1000 < pacify.Length * DesignAuditThresholds.PacifyRealmSeedsPermille)
-            {
-                failures.Add($"subjugate_auto: «Замирить край» by day {DesignAuditThresholds.PacifyRealmByDay} on {won} of {pacify.Length} seeds");
             }
         }
 

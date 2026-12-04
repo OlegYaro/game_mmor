@@ -575,7 +575,7 @@ public sealed class ContentCatalog
                     CheckTarget<GearDef>(file, $"$.items[{index}].trophies[{i}]", chief.Id, chief.Trophies[i], "gear", byId, errors);
                 }
 
-                CheckGoals(file, index, chief, loaded, byId, errors);
+                CheckArc(file, index, chief, loaded, byId, errors);
             }
             else if (def is TalentDef talent)
             {
@@ -746,24 +746,23 @@ public sealed class ContentCatalog
         CheckTarget<ItemDef>(file, path, owner, target, "item", byId, errors);
     }
 
-    // Wave 5b: a milestone's era is an era, and its side is the side of some race (the camps of that side count).
-    private static void CheckGoals(string file, int index, ChiefBalanceDef chief, List<(string File, int Index, IContentDef Def)> loaded,
+    // Wave 5b (step 2 wave 2.5: the arc): a milestone's era is an era, and its side is the side of some race (the camps of that side count).
+    private static void CheckArc(string file, int index, ChiefBalanceDef chief, List<(string File, int Index, IContentDef Def)> loaded,
         Dictionary<string, IContentDef> byId, List<ContentError> errors)
     {
         HashSet<string> sides = [.. loaded.Select(l => l.Def).OfType<RaceDef>().Select(r => r.Side)];
-        for (int g = 0; g < chief.Goals.Count; g++)
+        for (int a = 0; a < chief.Arc.Count; a++)
         {
-            for (int k = 0; k < chief.Goals[g].Milestones.Count; k++)
+            for (int k = 0; k < chief.Arc[a].Milestones.Count; k++)
             {
-                MilestoneDef milestone = chief.Goals[g].Milestones[k];
-                string path = $"$.items[{index}].goals[{g}].milestones[{k}]";
+                MilestoneDef milestone = chief.Arc[a].Milestones[k];
+                string path = $"$.items[{index}].arc[{a}].milestones[{k}]";
                 if (milestone.Era is { } era)
                 {
                     CheckTarget<EraDef>(file, path + ".era", chief.Id, era, "era", byId, errors);
                 }
 
-                bool namesRace = milestone.Kind == MilestoneKinds.RelationAtLeast && byId.TryGetValue(milestone.Side ?? string.Empty, out IContentDef? named) && named is RaceDef;
-                if (milestone.Side is { } side && !namesRace && !sides.Contains(side))
+                if (milestone.Side is { } side && !sides.Contains(side))
                 {
                     errors.Add(new ContentError(ContentErrorKind.Reference, file, path + ".side", $"'{chief.Id}': no race is of the side '{side}'."));
                 }

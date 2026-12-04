@@ -358,9 +358,9 @@ public partial class GoalPanel : PanelContainer
             if (state is null)
             {
                 string? empty = (GoalHorizon)h == GoalHorizon.Long && board.PartyStep >= board.PartySteps
-                    ? Tr("goal.party." + board.PartyGoalId + ".reached")
+                    ? Tr("arc.reached")
                     : null;
-                _lines[h].Set(empty is null ? null : Tr("goal.party." + board.PartyGoalId + ".title"), empty, string.Empty, string.Empty, false);
+                _lines[h].Set(empty is null ? null : Tr("arc.title"), empty, string.Empty, string.Empty, false);
                 continue;
             }
 
@@ -371,7 +371,7 @@ public partial class GoalPanel : PanelContainer
             string tag = Tr(_lines[h].TagKey);
             if ((GoalHorizon)h == GoalHorizon.Long)
             {
-                tag = BuildingText.Format(this, "ui.goals.tag.party", Tr("goal.party." + board.PartyGoalId + ".title"), board.PartyStep + 1, board.PartySteps);
+                tag = BuildingText.Format(this, "ui.goals.tag.party", Tr("arc.act." + board.PartyGoalId + ".title"), board.PartyStep + 1, board.PartySteps);
             }
 
             _lines[h].Set(tag, title, hint, opens, def.Reactive);

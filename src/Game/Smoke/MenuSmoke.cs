@@ -105,9 +105,10 @@ public static class MenuSmoke
 
             menu.NewGame.DifficultyCards[0].Press();
             menu.NewGame.SizeCards[0].Press();
-            if (menu.NewGame.ChosenDifficulty != Difficulty.Peaceful || menu.NewGame.ChosenSize != NewGamePanel.MenuSizes[0] || menu.NewGame.GoalCards.Count != host.Content.Chief.Goals.Count)
+            // Step 2 wave 2.5: no goal to choose (one arc); the mode starts on the default.
+            if (menu.NewGame.ChosenDifficulty != Difficulty.Peaceful || menu.NewGame.ChosenSize != NewGamePanel.MenuSizes[0] || menu.NewGame.ChosenMode != PartyChoice.DefaultMode)
             {
-                return "menu: the new game cards do not choose, or the goals of the content are not all offered";
+                return "menu: the new game cards do not choose, or the mode does not start on the default";
             }
 
             // Concept rework step 1 (A2-38): «Разведка» starts on the track and turns to «Лёгкая разведка».

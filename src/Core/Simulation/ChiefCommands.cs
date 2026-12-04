@@ -215,34 +215,6 @@ public sealed record HoldFeastCommand : ISimCommand
     public void WriteState(StateWriter writer) => ArgumentNullException.ThrowIfNull(writer);
 }
 
-/// <summary>The party's goal becomes <paramref name="Goal"/> (wave 5b, Q1, <see cref="PartyRules.ChooseGoal"/>): at the start or until its first milestone.</summary>
-/// <param name="Goal">Goal id.</param>
-public sealed record ChooseGoalCommand(string Goal) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "choose_goal";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        if (!PartyRules.ChooseGoal(sim, Goal, out string? refusal))
-        {
-            ChiefRules.Refuse(sim, KindName, refusal!);
-        }
-    }
-
-    /// <summary>Writes the goal id.</summary>
-    public void WriteState(StateWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        writer.WriteString(Goal);
-    }
-}
-
 /// <summary>The party's mode becomes <paramref name="Mode"/> (wave 5b, Q2, <see cref="PartyRules.ChooseMode"/>): on the first day only.</summary>
 /// <param name="Mode">Mode id.</param>
 public sealed record ChooseModeCommand(string Mode) : ISimCommand

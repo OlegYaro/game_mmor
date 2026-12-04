@@ -32,8 +32,11 @@ public static class SaveFormat
     /// v104 (step 2 wave 2.4б, 04.12.2026, CUT-13): the settlements' specialists (<c>factions.specialists</c>), the specialists of
     /// the markets and the caravans and the commands <c>hire_specialist</c> and <c>poach</c> left the format (the blacksmith and
     /// the healer learn in their building; the days learned are the resident's <c>trainCycles</c>); a v103 file is refused.
+    /// v105 (step 2 wave 2.5, 04.12.2026, CUT-27): one arc «Летопись в трёх актах» for every party — the chief's goal
+    /// (<c>chief.goal</c>) and the command <c>choose_goal</c> left the format, <c>chief.milestone</c> counts the arc's milestones; a
+    /// v104 file is refused.
     /// </remarks>
-    public const int CurrentVersion = 104;
+    public const int CurrentVersion = 105;
 
     /// <summary>Date of the format reset (ADR 0040), for logs and the player's message about an old file.</summary>
     public const string ResetDate = "03.12.2026";

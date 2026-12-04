@@ -136,9 +136,6 @@ internal sealed record SettlerOptions
     /// <summary>Wave 5b (Q2): the party's mode chosen on the first decision (null: the default, soft).</summary>
     public string? Mode { get; init; }
 
-    /// <summary>Wave 6: the party's goal chosen on the first decision (null: the default, «conquer the orcs»).</summary>
-    public string? Goal { get; init; }
-
     /// <summary>
     /// Wave 6: the campaign subjugates the camp (the third aim, <c>subjugate</c>) instead of plundering and burning it; the camps that
     /// already pay tribute are no target, so each campaign goes for the next free one.
@@ -202,11 +199,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         if (_o.Mode is { } mode && bot.Tick == 0)
         {
             bot.Enqueue(new Core.Sim.ChooseModeCommand(mode)); // wave 5b: the iron mode is chosen at the start
-        }
-
-        if (_o.Goal is { } goal && bot.Tick == 0)
-        {
-            bot.Enqueue(new Core.Sim.ChooseGoalCommand(goal)); // wave 6: «Замирить край» is chosen before its first milestone
         }
 
         if (_o.Edicts)

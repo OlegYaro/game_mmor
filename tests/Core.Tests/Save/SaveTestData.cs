@@ -592,7 +592,7 @@ internal static class SaveTestData
     }
 
     /// <summary>
-    /// Script of the golden sample of the current format (<c>Golden/save_v104.sav</c>, ADR 0040): the chief's game of
+    /// Script of the golden sample of the current format (<c>Golden/save_v105.sav</c>, ADR 0040): the chief's game of
     /// <see cref="BuildChiefSlice"/>, 40 more ticks on so the talent is chosen and the squads of the factions have formed.
     /// </summary>
     public static Simulation BuildGoldenSample()

@@ -13,7 +13,7 @@ namespace Core.Tests.Factions;
 /// The final «Великая орда» (wave 4b, stream 4b-3, Г7; 05_progression §4.4, §9 п. 8, 11; <c>chief.json horde</c>): the chief of a hostile
 /// faction with a free stronghold declares it only when roused and from its day on, the letter comes and it marches after the warning, the
 /// free camps and the unheld subjects send their share (the held ones and those on the map do not), the cap of the Horde is its own and not
-/// the raids', a Horde beaten off weakens the stronghold and counts the milestones of «conquer the orcs» up to the stronghold, one not beaten
+/// the raids', a Horde beaten off weakens the stronghold and counts the arc's milestone of the Horde (step 2 wave 2.5: once it is next), one not beaten
 /// off sets the settlement back and the party goes on, a stronghold that falls before the march calls it off, and the state goes through its
 /// save block and the hash alike.
 /// </summary>
@@ -90,7 +90,16 @@ public sealed class HordeRulesTests
         Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.HordeMarched && e.Amount == horde.Fighters);
         Assert.Equal(1000, HordeRules.ReadinessPermille(sim));
 
-        // Beaten off: every fighter fell. The stronghold keeps 400 ‰ of its garrison and the Horde's milestone (and those before it) is reached.
+        // Step 2 wave 2.5: the arc counts only its next milestone, so the acts of the founding and the raids are played first (the
+        // console's way): the Great Horde is next.
+        for (int i = 0; i < 4; i++)
+        {
+            Assert.True(PartyRules.Step(sim));
+        }
+
+        Assert.Equal("beat_horde", PartyRules.NextMilestone(sim)?.Id);
+
+        // Beaten off: every fighter fell. The stronghold keeps 400 ‰ of its garrison and the Horde's milestone is reached.
         int strongBefore = Garrison(world, stronghold);
         EndParty(world, horde.Party, fallen: true);
         sim.Step();
@@ -100,7 +109,7 @@ public sealed class HordeRulesTests
         Assert.Equal(strongBefore * (1000 - rules.WeakenPermille) / 1000, horde.WeakGarrison);
         Assert.Equal(horde.BeatenTick + ((long)rules.WeakenDays * sim.Calendar.TicksPerDay), horde.WeakUntilTick);
         Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.HordeBeaten && e.Amount == rules.WeakenDays);
-        Assert.Equal(4, PartyRules.Milestone(sim));
+        Assert.Equal(5, PartyRules.Milestone(sim));
         Assert.Equal("take_stronghold", PartyRules.NextMilestone(sim)?.Id);
 
         // While weak, the stronghold does not grow back; afterwards it may.
@@ -118,7 +127,32 @@ public sealed class HordeRulesTests
         SetState(world, stronghold, SettlementState.Destroyed);
         PartyRules.OnCampDestroyed(sim, Orc);
         Assert.True(HordeRules.StrongholdTaken(sim));
-        Assert.Equal((PartyRules.Victory, 5), (world.Chief.Outcome, world.Chief.Milestone));
+        Assert.Equal((PartyRules.Victory, 6), (world.Chief.Outcome, world.Chief.Milestone));
+    }
+
+    // Step 2 wave 2.5: a party without raids plays no act of the war, so no chief declares a Horde there — not even a hostile one roused by
+    // his stronghold's might after the Horde's day; the same world on the normal difficulty does.
+    [Fact]
+    [Trait("Req", "FR-WAR")]
+    public void OnADifficultyWithoutRaidsNoHordeIsDeclared()
+    {
+        (Simulation normal, _, int stronghold) = NewWorld();
+        Simulation sim = Simulation.Restore(Content, normal.CaptureState() with { Difficulty = Difficulty.Peaceful });
+        GameWorld world = sim.World!;
+        Assert.False(PartyRules.HasRaids(sim));
+        Assert.True(RelationRules.Get(sim, FactionIds.Player, Orc) <= Content.Chief.Horde!.DeclareRelationAtMost);
+        Assert.True(sim.Now.Day >= Content.Chief.Horde.MinDay);
+
+        SetMight(world, stronghold, RaceOf(sim).SettlementLevels[2].Might);
+        for (int hour = 0; hour < 24; hour++)
+        {
+            StepToHour(sim);
+        }
+
+        Assert.True(world.Factions.Horde.IsDefault);
+        Assert.DoesNotContain(world.ChiefEvents, e => e.Kind == ChiefEventKind.HordeDeclared);
+
+        Declare(normal, stronghold);
     }
 
     [Fact]

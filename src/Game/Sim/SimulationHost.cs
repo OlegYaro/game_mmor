@@ -157,8 +157,8 @@ public partial class SimulationHost : Node
     public string? StartNew(NewGameOptions options) => StartNew(options, null);
 
     /// <summary>
-    /// Starts a new game with the party's choice (wave 5b, Q1, Q2): a goal or a mode other than the content's default is chosen by the
-    /// first tick's commands (they go into the replay like any other order). Returns null on success or a localization key.
+    /// Starts a new game with the party's choice (wave 5b, Q2; step 2 wave 2.5: no goal, one arc for every party): a mode other than the
+    /// default and the easy scouting are chosen by the first tick's commands (they go into the replay like any other order). Returns null on success or a localization key.
     /// </summary>
     public string? StartNew(NewGameOptions options, PartyChoice? party)
     {
@@ -214,18 +214,13 @@ public partial class SimulationHost : Node
                 Send(new ChooseModeCommand(party.Mode));
             }
 
-            if (party.Goal.Length > 0 && party.Goal != Content.Chief.DefaultGoal)
-            {
-                Send(new ChooseGoalCommand(party.Goal));
-            }
-
             if (party.EasyScouting)
             {
                 Send(new ChooseScoutingCommand(true)); // concept rework step 1 (A2-38)
             }
         }
 
-        GD.Print($"Game started: seed {simulation.Seed}, map {options.MapSize}, difficulty {DifficultyNames.ToName(options.Difficulty)}, goal {(party?.Goal is { Length: > 0 } g ? g : Content.Chief.DefaultGoal)}, mode {party?.Mode ?? PartyChoice.DefaultMode}, scouting {(party?.EasyScouting == true ? "easy" : "track")}");
+        GD.Print($"Game started: seed {simulation.Seed}, map {options.MapSize}, difficulty {DifficultyNames.ToName(options.Difficulty)}, mode {party?.Mode ?? PartyChoice.DefaultMode}, scouting {(party?.EasyScouting == true ? "easy" : "track")}");
         return null;
     }
 
@@ -460,13 +455,12 @@ public partial class SimulationHost : Node
 }
 
 /// <summary>
-/// The party chosen on the new game form (wave 5b, Q1, Q2): the goal id and the mode id (empty goal: the content's default); concept rework
-/// step 1 (A2-38): «лёгкая разведка».
+/// The party chosen on the new game form (wave 5b, Q2): the mode id; concept rework step 1 (A2-38): «лёгкая разведка». Step 2 wave 2.5:
+/// no goal to choose, every party plays the one arc.
 /// </summary>
-/// <param name="Goal">Goal id.</param>
 /// <param name="Mode">Mode id.</param>
 /// <param name="EasyScouting">True: a raid's camp is explored when the raid ends (no track to follow).</param>
-public sealed record PartyChoice(string Goal, string Mode, bool EasyScouting = false)
+public sealed record PartyChoice(string Mode, bool EasyScouting = false)
 {
     /// <summary>The mode of a party that chose none (Q2: the soft catastrophe).</summary>
     public const string DefaultMode = Core.Content.PartyModeDef.DefaultId;

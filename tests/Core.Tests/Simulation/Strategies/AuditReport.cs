@@ -22,9 +22,9 @@ internal static class AuditReport
         "raid_arrived", "raid_beaten", "raid_repelled", "raid_lost", "resident_killed", "hero_downed", "player_raid", "plunder_started",
         "camp_plundered", "camp_destroyed", "settlement_empty", "lair_taken", "smith_at_forge", "healer_busy",
         "fortress", "level2", "level3", "level4", "level5", "level6", // wave 5a: the third era and the chief's levels
-        "milestone1", "milestone2", "milestone3", "milestone4", "victory", "defeat", "setback", "edict", // wave 5b: the party
+        "milestone1", "milestone2", "milestone3", "milestone4", "milestone5", "milestone6", "victory", "defeat", "setback", "edict", // wave 5b: the party (step 2 wave 2.5: the arc's six)
         "campaign_set_out", "campaign_camped", "campaign_storm", "campaign_took_camp", // wave 5b-2: the campaign
-        "camp_subjugated", "tribute", "captives_taken", "relation_human_50", "relation_good_50", "pacify_realm", // wave 6: the living world
+        "camp_subjugated", "tribute", "captives_taken", "relation_human_50", "relation_good_50", // wave 6: the living world
     ];
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
@@ -156,9 +156,9 @@ internal static class AuditReport
             ("healer_busy", last.Get("healer_busy")),
             ("healer_treated", last.Get("healer_treated")),
 
-            // Wave 5b: the party (the goal, the milestones reached, the outcome, the setbacks); step 2 wave 2.4b: the days the decrees
-            // were on and the era's feasts held.
-            ("goal", last.Get("goal")),
+            // Wave 5b: the party (the act of the arc, the milestones reached, the outcome, the setbacks); step 2 wave 2.4b: the days the
+            // decrees were on and the era's feasts held.
+            ("act", last.Get("act")),
             ("milestone", last.Get("milestone")),
             ("outcome", last.Get("outcome")),
             ("setbacks", last.Get("setbacks")),
@@ -335,15 +335,15 @@ internal static class AuditReport
                 $"| {g.Key.Item1} | {g.Key.Item2} | {g.Count()} | {string.Join(' ', g.GroupBy(m => m.Summary["era"]).Select(e => e.Key + "×" + e.Count()))} | {A("population"):0.#} / {A("max_population"):0.#} | {A("net_worth"):0} | {A("gold"):0} | {A("buildings"):0.#} | {A("soldiers"):0.#} | {A("idle_real_permille"):0} ({A("idle_laborer_permille"):0}) | {A("idle_limit_permille"):0} | {A("no_option_permille"):0} | {A("starving_days"):0.#} | {A("left_hungry"):0.#} | {A("raids_arrived"):0.#} / {A("raids_repelled"):0.#} / {A("raids_beaten"):0.#} | {A("raid_civilians_killed"):0.#} | {A("raids_hunger"):0.#} | {A("stacks_lost"):0.#} | {A("bugs"):0.#} |\n"));
         }
 
-        // Wave 5b: the party's goal, its outcome, the setbacks and the decrees.
-        md.Append("\n## Цель партии, указы (волна 5b, шаг 2 волна 2.4б)\n\n| стратегия | слож. | цель | вех (средн.) | победа: день (k/n) | поражение: день (k/n) | отброшено раз | дней указов в силе | пиров эпохи |\n");
+        // Wave 5b: the party's arc (step 2 wave 2.5: the act it stands in), its outcome, the setbacks and the decrees.
+        md.Append("\n## Летопись, указы (волна 5b, шаг 2 волны 2.4б и 2.5)\n\n| стратегия | слож. | акт | вех (средн.) | победа: день (k/n) | поражение: день (k/n) | отброшено раз | дней указов в силе | пиров эпохи |\n");
         md.Append("|---|---|---|---|---|---|---|---|---|\n");
         foreach (var g in groups)
         {
             double P(string c) => g.Average(m => double.Parse(m.Summary.GetValueOrDefault(c, "0") is { Length: > 0 } v ? v : "0", CultureInfo.InvariantCulture));
-            string goal = string.Join(' ', g.GroupBy(m => m.Summary.GetValueOrDefault("goal", "-")).Select(e => e.Key));
+            string act = string.Join(' ', g.GroupBy(m => m.Summary.GetValueOrDefault("act", "-")).Select(e => e.Key + "×" + e.Count()));
             md.Append(string.Create(CultureInfo.InvariantCulture,
-                $"| {g.Key.Item1} | {g.Key.Item2} | {goal} | {P("milestone"):0.#} | {MilestoneCell(g, "victory")} | {MilestoneCell(g, "defeat")} | {P("setbacks"):0.#} | {P("edict_days"):0.#} | {P("era_feasts"):0.#} |\n"));
+                $"| {g.Key.Item1} | {g.Key.Item2} | {act} | {P("milestone"):0.#} | {MilestoneCell(g, "victory")} | {MilestoneCell(g, "defeat")} | {P("setbacks"):0.#} | {P("edict_days"):0.#} | {P("era_feasts"):0.#} |\n"));
         }
 
         // Wave 5b-2: the campaigns (only the strategies that went on one).
@@ -363,8 +363,8 @@ internal static class AuditReport
         }
 
         // Wave 6: the living world (captives, subjugated camps, tribute) — strategies that met any of it.
-        md.Append("\n## Живой мир (волна 6)\n\n| стратегия | слож. | отношение: люди / орки | пленных взято / отпущено / выкуплено | лагерей подчинено | дань ₲ | выкуп ₲ | «Замирить край»: день (k/n) | отношение ≥ 50: день (k/n) |\n");
-        md.Append("|---|---|---|---|---|---|---|---|---|\n");
+        md.Append("\n## Живой мир (волна 6)\n\n| стратегия | слож. | отношение: люди / орки | пленных взято / отпущено / выкуплено | лагерей подчинено | дань ₲ | выкуп ₲ | отношение ≥ 50: день (k/n) |\n");
+        md.Append("|---|---|---|---|---|---|---|---|\n");
         foreach (var g in groups)
         {
             double W(string c) => g.Average(m => double.Parse(m.Summary.GetValueOrDefault(c, "0") is { Length: > 0 } v ? v : "0", CultureInfo.InvariantCulture));
@@ -374,7 +374,7 @@ internal static class AuditReport
             }
 
             md.Append(string.Create(CultureInfo.InvariantCulture,
-                $"| {g.Key.Item1} | {g.Key.Item2} | {W("relation_human"):0.#} / {W("relation_orc"):0.#} | {W("captives_taken"):0.#} / {W("captives_released"):0.#} / {W("captives_ransomed"):0.#} | {W("camps_subjugated"):0.#} | {W("tribute_gold"):0} | {W("ransom_gold"):0} | {MilestoneCell(g, "pacify_realm")} | {MilestoneCell(g, "relation_human_50")} |\n"));
+                $"| {g.Key.Item1} | {g.Key.Item2} | {W("relation_human"):0.#} / {W("relation_orc"):0.#} | {W("captives_taken"):0.#} / {W("captives_released"):0.#} / {W("captives_ransomed"):0.#} | {W("camps_subjugated"):0.#} | {W("tribute_gold"):0} | {W("ransom_gold"):0} | {MilestoneCell(g, "relation_human_50")} |\n"));
         }
 
         // Wave 4: the map, the places of power and the specialists.

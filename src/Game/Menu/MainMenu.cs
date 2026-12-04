@@ -130,7 +130,7 @@ public partial class MainMenu : Control
 
         if (_newGame is not null && host.IsInitialized)
         {
-            _newGame.SetParty(host.Content.Chief); // wave 5b: the goals and modes of the content
+            _newGame.SetParty(host.Content.Chief); // wave 5b: the modes of the content
         }
     }
 

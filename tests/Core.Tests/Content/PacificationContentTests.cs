@@ -107,17 +107,4 @@ public sealed class PacificationContentTests
         Assert.Null(result.Catalog);
         Assert.Contains(result.Errors, e => e.Kind == ContentErrorKind.Missing);
     }
-
-    [Fact]
-    [Trait("Req", "FR-FAC-02")]
-    public void TheNewMilestoneKindsNeedTheirFields()
-    {
-        Assert.Null(new MilestoneDef("a", MilestoneKinds.RelationAtLeast, 50, "good").Problem());
-        Assert.NotNull(new MilestoneDef("a", MilestoneKinds.RelationAtLeast, 50).Problem());
-        Assert.NotNull(new MilestoneDef("a", MilestoneKinds.RelationAtLeast, 101, "good").Problem());
-        Assert.Null(new MilestoneDef("a", MilestoneKinds.CampSubjugated).Problem());
-        Assert.Null(new MilestoneDef("a", MilestoneKinds.CampSubjugated, Side: "evil").Problem());
-        Assert.Null(new MilestoneDef("a", MilestoneKinds.CampsAllPacified, Side: "evil").Problem());
-        Assert.NotNull(new MilestoneDef("a", MilestoneKinds.CampsAllPacified).Problem());
-    }
 }

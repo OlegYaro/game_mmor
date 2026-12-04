@@ -54,13 +54,13 @@ public sealed class ChiefState
     /// <summary>The first tick the feast of an era is no longer in force; -1 while none is (wave 4b, Г9).</summary>
     public long FeastUntilTick { get; internal set; } = -1;
 
-    /// <summary>The party's goal id; empty: the data's default (wave 5b).</summary>
-    public string Goal { get; internal set; } = string.Empty;
-
     /// <summary>The party's mode (wave 5b).</summary>
     public string Mode { get; internal set; } = DefaultMode;
 
-    /// <summary>Milestones of the goal reached (wave 5b).</summary>
+    /// <summary>
+    /// Milestones of the chronicle's arc reached, counted over its acts in order (wave 5b; step 2 wave 2.5: one arc for every party,
+    /// <see cref="PartyRules.Arc"/>).
+    /// </summary>
     public int Milestone { get; internal set; }
 
     /// <summary>The party's outcome: <see cref="PartyRules.None"/>, <see cref="PartyRules.Victory"/> or <see cref="PartyRules.Defeat"/> (wave 5b).</summary>
@@ -83,7 +83,7 @@ public sealed class ChiefState
 
     /// <summary>True while every field has its default (a new game, or a save before format v24): then it adds nothing to the state hash.</summary>
     public bool IsDefault => Fame == 0 && _talents.Count == 0 && _armory.Count == 0
-        && _wounds.Count == 0 && BigDealDay == -1 && BigDeals == 0 && TrophiesGiven == 0 && _edicts.Count == 0 && FeastUntilTick == -1 && Goal.Length == 0
+        && _wounds.Count == 0 && BigDealDay == -1 && BigDeals == 0 && TrophiesGiven == 0 && _edicts.Count == 0 && FeastUntilTick == -1
         && Mode == DefaultMode && Milestone == 0 && Outcome == PartyRules.None && OutcomeTick == -1 && RuinSinceTick == -1 && Setbacks == 0 && !EasyScouting;
 
     internal List<DefId> TalentList => _talents;
@@ -123,7 +123,6 @@ public sealed class ChiefState
         Reset(_edicts, snapshot.Edicts);
         FeastUntilTick = snapshot.FeastUntilTick;
         EdictVersion++;
-        Goal = snapshot.Goal;
         Mode = snapshot.Mode;
         Milestone = snapshot.Milestone;
         Outcome = snapshot.Outcome;
@@ -135,7 +134,7 @@ public sealed class ChiefState
 
     /// <summary>A copy of everything for a save.</summary>
     public ChiefSnapshot Snapshot() => new(Fame, [.. _talents], [.. _armory], [.. _wounds], BigDealDay, BigDeals,
-        TrophiesGiven, [.. _edicts], Goal, Mode, Milestone, Outcome, OutcomeTick, RuinSinceTick, Setbacks, EasyScouting, FeastUntilTick);
+        TrophiesGiven, [.. _edicts], Mode, Milestone, Outcome, OutcomeTick, RuinSinceTick, Setbacks, EasyScouting, FeastUntilTick);
 
     /// <summary>
     /// Writes the state when it is not <see cref="IsDefault"/> (a marker, then every field in declaration order), nothing
@@ -173,7 +172,6 @@ public sealed class ChiefState
         }
 
         writer.WriteInt64(FeastUntilTick);
-        writer.WriteString(Goal);
         writer.WriteString(Mode);
         writer.WriteInt32(Milestone);
         writer.WriteString(Outcome);
@@ -217,9 +215,8 @@ public sealed class ChiefState
 /// <param name="BigDeals">Big deals that day.</param>
 /// <param name="TrophiesGiven">Trophies given.</param>
 /// <param name="Edicts">Decrees that are on, in data order.</param>
-/// <param name="Goal">The party's goal.</param>
 /// <param name="Mode">The party's mode.</param>
-/// <param name="Milestone">Milestones reached.</param>
+/// <param name="Milestone">Milestones of the arc reached.</param>
 /// <param name="Outcome">The party's outcome.</param>
 /// <param name="OutcomeTick">Tick of the outcome.</param>
 /// <param name="RuinSinceTick">Tick since which the settlement has had no resident; -1 while it has one (wave 5b).</param>
@@ -235,7 +232,6 @@ public sealed record ChiefSnapshot(
     int BigDeals,
     int TrophiesGiven,
     IReadOnlyList<string> Edicts,
-    string Goal,
     string Mode,
     int Milestone,
     string Outcome,

@@ -13,8 +13,8 @@ namespace Core.Factions;
 /// State in <see cref="HordeState"/>.
 /// </summary>
 /// <remarks>
-/// <para><b>Declaration</b> (the first tick of a game hour, from day <see cref="HordeDef.MinDay"/>, while no Horde is declared or beaten and the
-/// party is not lost): the chief of the first AI faction (by number) that raids, whose relation to the player is at most
+/// <para><b>Declaration</b> (the first tick of a game hour, from day <see cref="HordeDef.MinDay"/>, while no Horde is declared or beaten, the
+/// party is not lost and its difficulty has raids — step 2 wave 2.5: a peaceful party plays no act of the war, <see cref="PartyRules.HasRaids"/>): the chief of the first AI faction (by number) that raids, whose relation to the player is at most
 /// <see cref="HordeDef.DeclareRelationAtMost"/>, that has no party against the player and no raid cooldown, and that holds a free stronghold
 /// (a settlement of its race's last level, neither destroyed, subjugated nor plundered; the lowest number), declares it when he is roused: his
 /// anger reached this cycle's threshold, or the stronghold's might reached its level's, or his scouts saw stone walls at the player's town
@@ -29,7 +29,7 @@ namespace Core.Factions;
 /// warning. A stronghold destroyed or subjugated before calls it off.</para>
 /// <para><b>Outcome</b> (every tick while it marches): the party ending with its fallen at the raids' retreat line, or gone, is beaten off: the
 /// stronghold loses <see cref="HordeDef.WeakenPermille"/> of its garrison and does not grow back for <see cref="HordeDef.WeakenDays"/> days, the
-/// milestones of the goal are counted (<see cref="PartyRules.OnHordeBeaten"/>), and no Horde comes again. A party that went home before is not
+/// milestones of the arc are counted (<see cref="PartyRules.OnHordeBeaten"/>), and no Horde comes again. A party that went home before is not
 /// beaten off: the soft defeat (<see cref="PartyRules.OnHordeNotBeaten"/>, the setback of <see cref="ChiefBalanceDef.Defeat"/>, the party goes
 /// on), and a chief may declare again.</para>
 /// <para>Integers only; nothing rolls here (the composition rolls in the <c>factions</c> stream like any raid's).</para>
@@ -158,7 +158,7 @@ public static class HordeRules
 
     private static void TryDeclare(Simulation sim, GameWorld world, HordeDef rules)
     {
-        if (sim.Now.Day < rules.MinDay)
+        if (sim.Now.Day < rules.MinDay || !PartyRules.HasRaids(sim))
         {
             return;
         }

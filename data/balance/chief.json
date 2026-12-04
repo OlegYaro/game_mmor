@@ -39,33 +39,26 @@
         "gold": 40, "hours": 48,
         "effects": [{ "kind": "arrival_people", "value": 1 }, { "kind": "build_permille", "value": 250 }]
       },
-      "defaultGoal": "conquer_orcs",
-      "goals": [
+      "arc": [
         {
-          "id": "conquer_orcs",
+          "id": "founding", "raids": false,
+          "milestones": [
+            { "id": "found_town", "kind": "era", "era": "town" }
+          ]
+        },
+        {
+          "id": "raids", "raids": true,
           "milestones": [
             { "id": "beat_raid", "kind": "raid_repelled" },
-            { "id": "plunder_camp", "kind": "camp_plundered", "side": "evil" },
-            { "id": "destroy_camp", "kind": "camps_destroyed", "count": 1, "side": "evil" },
-            { "id": "beat_horde", "kind": "horde_beaten" },
+            { "id": "find_camp", "kind": "camp_found", "side": "evil" },
+            { "id": "punish_camp", "kind": "camp_plundered", "side": "evil" }
+          ]
+        },
+        {
+          "id": "war", "raids": true,
+          "milestones": [
+            { "id": "beat_horde", "kind": "horde_beaten", "side": "evil" },
             { "id": "take_stronghold", "kind": "stronghold_taken", "side": "evil" }
-          ]
-        },
-        {
-          "id": "pacify_realm",
-          "milestones": [
-            { "id": "beat_raid", "kind": "raid_repelled" },
-            { "id": "befriend_realm", "kind": "relation_at_least", "count": 50, "side": "good" },
-            { "id": "subjugate_camp", "kind": "camp_subjugated", "count": 1, "side": "evil" },
-            { "id": "pacify_all_camps", "kind": "camps_all_pacified", "side": "evil" }
-          ]
-        },
-        {
-          "id": "become_king",
-          "milestones": [
-            { "id": "king_village", "kind": "era", "era": "village" },
-            { "id": "king_town", "kind": "era", "era": "town" },
-            { "id": "king_fortress", "kind": "era", "era": "fortress" }
           ]
         }
       ],

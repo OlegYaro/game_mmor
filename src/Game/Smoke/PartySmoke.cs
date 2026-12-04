@@ -9,8 +9,8 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Smoke;
 
 /// <summary>
-/// The party of wave 5b in the game scene (ADR 0027): a new game started with the iron mode and the goal «become king» sends both on
-/// the first tick; the hero window words the goal, its milestones and the decrees (no raw key); a decree's card proclaims it (the first
+/// The party of wave 5b in the game scene (ADR 0027): a new game started with the iron mode sends it on the first tick (step 2 wave 2.5:
+/// no goal to choose, one arc); the hero window words the arc, its milestones and the decrees (no raw key); a decree's card proclaims it (the first
 /// day paid, the card lit) and a second click lifts it for free; the era's feast says why not in the first era; the next milestone shows on the goal panel's long line; a victory
 /// pauses the game under the outcome card with «Continue», which gives the game back; a defeat shows the card with «Load» and
 /// «Menu»; the setback's letter has its words. Returns null when everything passed, otherwise the reason.
@@ -34,7 +34,7 @@ public static class PartySmoke
                 return "party: host did not initialize";
             }
 
-            if (host.StartNew(new NewGameOptions(seed, MapSize, Difficulty.Normal), new PartyChoice("become_king", "hard")) is { } error)
+            if (host.StartNew(new NewGameOptions(seed, MapSize, Difficulty.Normal), new PartyChoice("hard")) is { } error)
             {
                 return "party: new game did not start " + error;
             }
@@ -56,9 +56,9 @@ public static class PartySmoke
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
         sim.Step(2);
-        if (PartyRules.Mode(sim).Id != "hard" || PartyRules.Goal(sim).Id != "become_king")
+        if (PartyRules.Mode(sim).Id != "hard")
         {
-            return $"party: the new game's choice did not reach the simulation (mode {PartyRules.Mode(sim).Id}, goal {PartyRules.Goal(sim).Id})";
+            return $"party: the new game's choice did not reach the simulation (mode {PartyRules.Mode(sim).Id})";
         }
 
         // The rest in the soft mode (still the first day): the hero walks among wolves here, and the iron mode ends the party at his fall.
@@ -69,14 +69,14 @@ public static class PartySmoke
             return $"party: the mode did not change on the first day ({PartyRules.Mode(sim).Id}, {world.Chief.Outcome})";
         }
 
-        // The window words the goal and the decrees; without a center every decree says why not.
+        // The window words the arc and the decrees; without a center every decree says why not.
         var window = root.GetNode<HeroWindow>("Ui/Root/HeroWindow");
         root.Hud.Dock.Press(Hub.Chief);
         window.Refresh();
         string party = window.PartyText;
         if (party.Length < 20 || party.Contains("goal.", StringComparison.Ordinal) || party.Contains("party.", StringComparison.Ordinal) || party.Contains("ui.hero", StringComparison.Ordinal))
         {
-            return $"party: the goal in the hero window has raw keys or no words: '{party}'";
+            return $"party: the arc in the hero window has raw keys or no words: '{party}'";
         }
 
         Button call = window.EdictButton(0);
@@ -138,7 +138,7 @@ public static class PartySmoke
 
         window.Close();
 
-        // The goal panel's long line is the party's next milestone.
+        // The goal panel's long line is the arc's next milestone.
         GoalPanel? goals = root.FindChild(GoalPanel.NodeName, true, false) as GoalPanel;
         goals?.Refresh(10);
         if (goals is null || goals.TitleOf(Game.Goals.GoalHorizon.Long).Length == 0 || goals.TitleOf(Game.Goals.GoalHorizon.Long).Contains("goal.", StringComparison.Ordinal))

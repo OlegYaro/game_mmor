@@ -87,10 +87,10 @@ public sealed class GoalBoardTests
 
         Assert.Equal("gather_wood", board.ShortGoal?.Def.Id);
         Assert.Equal("become_village", board.MediumGoal?.Def.Id);
-        Assert.Equal("beat_raid", board.LongGoal?.Def.Id);
+        Assert.Equal("found_town", board.LongGoal?.Def.Id); // step 2 wave 2.5: the arc opens with the founding
         Assert.Equal(0, board.PartyStep);
-        Assert.Equal(5, board.PartySteps); // wave 4b (Г7): ... the Great Horde and its chief's stronghold
-        Assert.Equal("conquer_orcs", board.PartyGoalId);
+        Assert.Equal(6, board.PartySteps); // the town; a raid beaten, its camp found and punished; the Great Horde and its stronghold
+        Assert.Equal("founding", board.PartyGoalId);
         ConditionState residents = board.MediumGoal!.Conditions[0];
         Assert.Equal((0, 4, false), (residents.Current, residents.Target, residents.Met));
         Assert.Empty(board.TakeCompleted());
@@ -310,7 +310,7 @@ public sealed class GoalBoardTests
     }
 
     [Fact]
-    public void TheLongLineIsThePartysGoalOfCoreAndItsLastMilestoneReachesTheGoalOfTheGame()
+    public void TheLongLineIsTheArcOfCoreAndItsLastMilestoneReachesTheGoalOfTheGame()
     {
         Simulation sim = NewGame();
         GameWorld world = sim.World!;
@@ -318,31 +318,31 @@ public sealed class GoalBoardTests
         board.Update(sim);
         byte orc = FactionIds.TryOfRace(sim.Content, "orc", out byte o) ? o : throw new InvalidOperationException("no orcs");
 
-        // A repelled raid is Core's first milestone (wave 5b): the board shows the next one and ticks the first off.
+        // Step 2 wave 2.5: the town is the arc's first milestone; a raid repelled or a camp destroyed before it counts nothing.
         Core.Heroes.PartyRules.OnRaidRepelled(sim);
-        board.Update(sim);
-        Assert.Equal("plunder_camp", board.LongGoal?.Def.Id);
-        Assert.Equal(1, board.PartyStep);
-        Assert.Equal([new GoalCompletion("beat_raid", GoalHorizon.Long, false)], board.TakeCompleted());
-
-        // The only orc camp destroyed: plundered, destroyed and every camp gone at once — nobody is left to call the Horde, so the Horde and
-        // the stronghold are counted with them and the goal of the game is reached.
-        int camp = world.Factions.Settlements.Count == 0 ? FactionTable.FirstSettlementId : world.Factions.Settlements[^1].Id + 1;
-        foreach (SettlementRecord other in world.Factions.Settlements.Where(r => r.Faction == orc).ToArray())
-        {
-            world.Factions.SettlementsList[world.Factions.SettlementsList.IndexOf(other)] = other with { State = SettlementState.Destroyed };
-        }
-
-        world.Factions.SettlementsList.Add(new SettlementRecord(camp, orc, 1, 1, 0, 0, 0, SettlementState.Destroyed, FactionTable.Never, AssaultMode.None,
-            FactionTable.Never));
         Core.Heroes.PartyRules.OnCampDestroyed(sim, orc);
         board.Update(sim);
+        Assert.Equal(("found_town", 0, "founding"), (board.LongGoal?.Def.Id, board.PartyStep, board.PartyGoalId));
+        Assert.Empty(board.TakeCompleted());
+
+        // The town reached: the board shows the raids' act and ticks the town off.
+        Assert.True(sim.Content.TryGetId("town", out Core.Content.DefId town));
+        world.ReachedEra = town;
+        Core.Heroes.PartyRules.Update(sim, world);
+        board.Update(sim);
+        Assert.Equal(("beat_raid", 1, "raids"), (board.LongGoal?.Def.Id, board.PartyStep, board.PartyGoalId));
+        Assert.Equal([new GoalCompletion("found_town", GoalHorizon.Long, false)], board.TakeCompleted());
+
+        // The rest of the arc at once (the console's victory): every milestone is ticked off, the last one with the goal of the game.
+        Assert.True(Core.Heroes.PartyRules.Win(sim));
+        board.Update(sim);
         Assert.Null(board.LongGoal);
-        Assert.Equal(5, board.PartyStep);
+        Assert.Equal((6, "war"), (board.PartyStep, board.PartyGoalId));
         Assert.Equal(
             [
-                new GoalCompletion("plunder_camp", GoalHorizon.Long, false),
-                new GoalCompletion("destroy_camp", GoalHorizon.Long, false),
+                new GoalCompletion("beat_raid", GoalHorizon.Long, false),
+                new GoalCompletion("find_camp", GoalHorizon.Long, false),
+                new GoalCompletion("punish_camp", GoalHorizon.Long, false),
                 new GoalCompletion("beat_horde", GoalHorizon.Long, false),
                 new GoalCompletion("take_stronghold", GoalHorizon.Long, true),
             ],

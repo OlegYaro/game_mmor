@@ -1000,8 +1000,8 @@ ui.goals.fold,Свернуть цели,Fold the goals
 ui.goals.unfold,Развернуть цели,Unfold the goals
 ui.goals.tag.short,Сейчас,Now
 ui.goals.tag.medium,Дальше,Next
-ui.goals.tag.long,Цель партии,Goal of the game
-ui.goals.tag.party,Цель партии: {0} · веха {1} из {2},Goal of the game: {0} · milestone {1} of {2}
+ui.goals.tag.long,Летопись,Chronicle
+ui.goals.tag.party,Летопись: {0} · веха {1} из {2},Chronicle: {0} · milestone {1} of {2}
 ui.goals.count.population,жители,residents
 ui.goals.count.soldiers,бойцы,fighters
 ui.goals.count.freeplaces,свободные места,free places
@@ -1107,18 +1107,19 @@ goal.beat_horde.why,"Вождь орков с твердыней соберёт 
 goal.beat_horde.opens,"Откроет: твердыню вождя, ослабленную на несколько дней","Opens: the chief's stronghold, weakened for some days"
 goal.take_stronghold.title,Возьмите твердыню вождя,Take the chief's stronghold
 goal.take_stronghold.why,"После Орды твердыня ослаблена. Сожгите её или подчините: катапульта ломает камень.","After the Horde the stronghold is weak. Burn it or subdue it: the catapult breaks the stone."
-goal.take_stronghold.opens,Это конец партии: орки покорены,This ends the game's goal: the orcs are conquered
+goal.take_stronghold.opens,Это конец летописи: орки покорены,This ends the chronicle: the orcs are conquered
+goal.found_town.title,Станьте городом,Become a town
+goal.found_town.why,"Ратуша II и шестнадцать жителей.","Town hall II and sixteen residents."
+goal.found_town.opens,"Титул: господин. Дальше — акт набегов","Title: lord. Next: the act of the raids"
 goal.beat_raid.title,Отбейте набег орков,Beat off an orc raid
 goal.beat_raid.why,"Набег отбит, когда пали все налётчики. Помогут стены, башни и бойцы у ворот.","A raid is beaten when every raider has fallen. Walls, towers and fighters at the gate help."
-goal.beat_raid.opens,Откроет: поход на лагерь орков,Opens: the march on the orc camp
-goal.plunder_camp.title,Разграбьте лагерь орков,Plunder an orc camp
-goal.plunder_camp.why,Соберите бойцов за героем (выберите их и нажмите G) и нажмите «В поход: грабёж» в панели похода.,"Gather fighters behind the hero (select them and press G), then press «March: plunder» in the raid panel."
-goal.plunder_camp.opens,Откроет: добычу из их казны,Opens: the loot of their treasury
-goal.destroy_camp.title,Сожгите лагерь орков,Burn down an orc camp
-goal.destroy_camp.why,Сломайте ворота и сожгите их зал: «В поход: уничтожить».,Break the gate and burn their hall: «March: destroy».
-goal.destroy_camp.opens,"Дальше: Великая орда, её объявит вождь с твердыней","Next: the Great Horde, declared by a chief with a stronghold"
-goal.party.conquer_orcs.title,Покорить орков,Conquer the orcs
-goal.party.conquer_orcs.reached,Орки покорены! Цель партии достигнута — игра продолжается.,The orcs are conquered! The goal of the game is reached — play on.
+goal.beat_raid.opens,"Дальше: найти, откуда пришли налётчики","Next: find where the raiders came from"
+goal.find_camp.title,Найдите лагерь налётчиков,Find the raiders' camp
+goal.find_camp.why,"После набега нажмите «Пойти по следу»: следопыт найдёт лагерь за день-два. Лагерь виден и рядом с героем или бойцом.","After a raid press «Follow the track»: a scout finds the camp in a day or two. A camp is also seen when the hero or a fighter is near."
+goal.find_camp.opens,Откроет: поход на этот лагерь,Opens: a march on that camp
+goal.punish_camp.title,Накажите лагерь,Punish the camp
+goal.punish_camp.why,"Соберите поход и разграбьте или сожгите лагерь орков.","Gather a march and plunder or burn an orc camp."
+goal.punish_camp.opens,"Дальше: акт войны — Великая орда","Next: the act of war, the Great Horde"
 herald.raid_rumour,Слух с границы: {0} собираются в набег — дня через {1},Word from the border: {0} gather for a raid — in about {1} days
 chronicle.raid_rumour,С границы пришли слухи: {0} собираются в набег.,Rumours came from the border: {0} gather for a raid.
 letter.raid_rumour.title,Слухи с границы,Rumours from the border
@@ -1498,50 +1499,30 @@ edict.call_wanderers.name,Призыв странников,Call of the wanderer
 edict.call_wanderers.desc,Гонцы по дорогам зовут людей в ваш край: утром приходит на одного странника больше.,Messengers on the roads call people to your land: one more wanderer comes each morning.
 edict.martial_law.name,Военное положение,Martial law
 edict.martial_law.desc,"Муштра каждый день: обучение солдат вдвое быстрее, ополчение больше и крепче (+15 % жителей, +1/+1).","Drill every day: soldiers train twice as fast, the militia is larger and sturdier (+15 % of the villagers, +1/+1)."
-ui.hero.party,Цель партии,Goal of the game
 ui.hero.party_line,{0} · режим: {1},{0} · mode: {1}
 ui.hero.milestone_done,✓ {0},✓ {0}
 ui.hero.milestone_next,→ {0}{1},→ {0}{1}
 ui.hero.milestone_later,· {0},· {0}
-ui.hero.party_won,Цель достигнута на {0}-й день. Игра продолжается: край ваш.,The goal was reached on day {0}. The game goes on: the land is yours.
+ui.hero.party_won,Летопись завершена на {0}-й день. Игра продолжается: край ваш.,The chronicle was completed on day {0}. The game goes on: the land is yours.
 ui.hero.party_lost,Партия проиграна на {0}-й день.,The game was lost on day {0}.
-ui.hero.goal_choose,Сменить цель: {0},Change the goal: {0}
-ui.hero.goal_choose_tip,"Цель можно сменить, пока не достигнута её первая веха.",The goal can be changed until its first milestone is reached.
 ui.hero.ruin,"В поселении никого нет: если за {0} дн. никто не поселится, партия окончится.","Nobody lives in the settlement: if nobody settles within {0} days, the game ends."
 ui.hero.setbacks,Поселение отбрасывали: {0} раз.,The settlement was set back: {0} times.
 party.mode.soft.name,Мягкий,Soft
 party.mode.soft.desc,"Если ратуша пала и жителей не осталось, поселение отброшено: половина запасов и зданий пропадает, но игра идёт дальше. Конец — только если поселение пустует несколько дней.","If the town hall falls with nobody left, the settlement is set back: half the stores and buildings are lost, but the game goes on. It ends only if the settlement stays empty for several days."
 party.mode.hard.name,Железный,Iron
 party.mode.hard.desc,Ратуша пала и жителей не осталось — конец партии. Вождь пал в бою — конец партии: наследника нет.,The town hall falls with nobody left — the game ends. The chief falls in a fight — the game ends: there is no heir.
-goal.party.conquer_orcs.desc,"Сломите орков: отбейтесь, сожгите лагерь, отбейте Великую орду и возьмите твердыню её вождя.","Break the orcs: hold them off, burn a camp, beat off the Great Horde and take its chief's stronghold."
-goal.party.become_king.title,Стать государем,Become the sovereign
-goal.party.become_king.desc,"Вырастите лагерь в крепость: деревня, город, крепость. Титул — это эпоха.","Grow the camp into a fortress: village, town, fortress. The title is the era."
-goal.party.become_king.reached,Вы — государь! Цель партии достигнута — игра продолжается.,You are the sovereign! The goal of the game is reached — play on.
-goal.party.pacify_realm.title,Усмирить край,Pacify the realm
-goal.party.pacify_realm.desc,"Подружитесь с добрыми соседями и подчините орков: пусть каждый лагерь платит дань, а не горит.","Befriend the good neighbours and subdue the orcs: every camp pays tribute instead of burning."
-goal.party.pacify_realm.reached,Край усмирён! Цель партии достигнута — игра продолжается.,The realm is pacified! The goal of the game is reached — play on.
-goal.befriend_realm.title,Подружитесь с людьми,Befriend the humans
-goal.befriend_realm.why,"Отношение хотя бы с одной доброй стороной — 50 и выше: торговля, дары, помощь в беде.","Reach a relation of 50 or more with at least one good faction: trade, gifts, help in need."
-goal.befriend_realm.opens,Откроет: поход на лагерь орков,Opens: the march on the orc camp
-goal.subjugate_camp.title,Подчините лагерь орков,Subdue an orc camp
-goal.subjugate_camp.why,"Сломайте гарнизон и удерживайте зал: «В поход: подчинить». Лагерь станет данником.","Break the garrison and hold the hall: «March: subjugate». The camp becomes a tributary."
-goal.subjugate_camp.opens,Откроет: дань золотом каждый день,Opens: gold tribute every day
-goal.pacify_all_camps.title,Усмирите все лагеря орков,Pacify every orc camp
-goal.pacify_all_camps.why,"Каждый лагерь должен платить дань или лежать в пепле, и хотя бы один — данник.","Every camp must pay tribute or lie in ashes, and at least one must pay."
-goal.pacify_all_camps.opens,Это конец партии: край усмирён,This ends the game's goal: the realm is pacified
-goal.king_village.title,Станьте деревней,Become a village
-goal.king_village.why,"Четыре жителя и ратуша — и вас назовут старостой.","Four residents and a town hall — and they will call you headman."
-goal.king_village.opens,Титул: староста,Title: headman
-goal.king_town.title,Станьте городом,Become a town
-goal.king_town.why,"Ратуша II и шестнадцать жителей.","Town hall II and sixteen residents."
-goal.king_town.opens,Титул: господин,Title: lord
-goal.king_fortress.title,Станьте крепостью,Become a fortress
-goal.king_fortress.why,"Замок (ратуша III) и сорок жителей.","A castle (town hall III) and forty residents."
-goal.king_fortress.opens,Это конец партии: вы — государь,This ends the game's goal: you are the sovereign
-ui.newgame.goal,Цель партии,Goal of the game
+arc.title,Летопись в трёх актах,Chronicle in three acts
+arc.desc,"Основание: станьте городом. Набеги: отбейте набег, найдите лагерь, откуда он пришёл, и накажите его. Война: отбейте Великую орду и возьмите твердыню. Потом игра идёт свободно.","Founding: become a town. Raids: beat off a raid, find the camp it came from and punish it. War: beat off the Great Horde and take its stronghold. Then the game goes on freely."
+arc.peaceful,"Без набегов: акты II и III пропускаются, после города игра свободная.","No raids: acts II and III are skipped, after the town the game is free."
+arc.reached,Летопись завершена — игра продолжается свободно.,The chronicle is complete — the game goes on freely.
+arc.act.founding.title,Акт I · Основание,Act I · Founding
+arc.act.raids.title,Акт II · Набеги,Act II · Raids
+arc.act.war.title,Акт III · Война,Act III · War
+ui.hero.arc,Путь вождя,The chief's road
+ui.hero.arc_step,· {2} ({0} из {1}) · вех {3} из {4} · {5},· {2} ({0} of {1}) · milestones {3} of {4} · {5}
 ui.newgame.mode,Режим,Mode
 ui.outcome.victory.title,Победа!,Victory!
-ui.outcome.victory.body,{0}. День {1}-й. Край помнит своего вождя.,{0}. Day {1}. The land remembers its chief.
+ui.outcome.victory.body,{0} завершена. День {1}-й. Край помнит своего вождя.,{0} is complete. Day {1}. The land remembers its chief.
 ui.outcome.defeat.title,Поражение,Defeat
 ui.outcome.defeat.ruin,Поселение опустело и никто не вернулся. День {0}-й.,The settlement stood empty and nobody came back. Day {0}.
 ui.outcome.defeat.fallen,"Ратуша пала, и защищать её было некому. День {0}-й.",The town hall fell and there was nobody to defend it. Day {0}.
@@ -1549,7 +1530,7 @@ ui.outcome.defeat.hero,"Вождь пал в бою, а наследника н�
 ui.outcome.defeat.other,Партия окончена. День {0}-й.,The game is over. Day {0}.
 ui.outcome.stats,"Жителей: {0} · зданий: {1} · казна: {2} зол.
 {3}: уровень {4}, слава {5}
-Лагерей орков сожжено: {6} из {7} · вех цели: {8} из {9}
+Лагерей орков сожжено: {6} из {7} · вех летописи: {8} из {9}
 Режим: {10} · поселение отбрасывали: {11}","Residents: {0} · buildings: {1} · treasury: {2} gold
 {3}: level {4}, fame {5}
 Orc camps burnt: {6} of {7} · milestones: {8} of {9}
@@ -1563,14 +1544,13 @@ herald.edict_issued,{0} объявляет указ: {1},The {0} proclaims a dec
 chronicle.edict_issued,Объявлен указ «{0}».,The decree «{0}» was proclaimed.
 herald.edict_ended,Указ «{0}» больше не действует,The decree «{0}» is no longer in force
 herald.edict_unpaid,Казне нечем платить: указ «{0}» отменён,The treasury cannot pay: the decree «{0}» is lifted
-chronicle.goal_chosen,Цель партии: {0}.,The goal of the game: {0}.
-herald.milestone,Веха цели: {0},A milestone of the goal: {0}
-chronicle.milestone,Веха цели «{0}»: {1}.,A milestone of «{0}»: {1}.
+herald.milestone,Веха летописи: {0},A milestone of the chronicle: {0}
+chronicle.milestone,"Летопись, {0}: {1}.","The chronicle, {0}: {1}."
 letter.milestone.title,{0},{0}
-letter.milestone.body,{0}! Свершилось: {1}. До цели «{2}» осталось вех: {3}. Дальше: {4}.,{0}! It is done: {1}. Milestones left to «{2}»: {3}. Next: {4}.
+letter.milestone.body,{0}! Свершилось: {1} ({2}). До конца летописи осталось вех: {3}. Дальше: {4}.,{0}! It is done: {1} ({2}). Milestones left in the chronicle: {3}. Next: {4}.
 letter.milestone.sign,Ваш летописец,Your chronicler
-herald.party_won,Цель партии достигнута: {0}!,The goal of the game is reached: {0}!
-chronicle.party_won,Цель партии достигнута: {0}.,The goal of the game was reached: {0}.
+herald.party_won,{0} завершена!,{0} is complete!
+chronicle.party_won,{0} завершена: край ваш.,{0} is complete: the land is yours.
 herald.party_lost,Партия проиграна,The game is lost
 chronicle.party_lost,Партия проиграна.,The game was lost.
 herald.setback,"Поселение отброшено: пропало {0} вещей и {1} зол., рухнуло зданий: {2}","The settlement is set back: {0} goods and {1} gold lost, {2} buildings fell"
@@ -1583,17 +1563,12 @@ chronicle.deserted,Поселение опустело.,The settlement stood emp
 letter.deserted.title,Поселение опустело,The settlement stands empty
 letter.deserted.body,"{0}! В домах никого: ни жителей, ни солдат. Если за {1} дн. никто не поселится — партия окончена. Нужны свободный дом и еда: тогда странники придут.","{0}! The houses are empty: no residents, no soldiers. If nobody settles within {1} days, the game is over. A free house and food are needed: then wanderers come."
 letter.deserted.sign,Ветер над пустой площадью,The wind over the empty square
+goal.found_town.done,Поселение стало городом,The settlement became a town
 goal.beat_raid.done,Набег орков отбит,An orc raid is beaten off
-goal.plunder_camp.done,Лагерь орков разграблен,An orc camp is plundered
-goal.destroy_camp.done,Лагерь орков сожжён,An orc camp is burnt
+goal.find_camp.done,Лагерь налётчиков найден,The raiders' camp is found
+goal.punish_camp.done,Лагерь налётчиков наказан,The raiders' camp is punished
 goal.beat_horde.done,Великая орда отбита,The Great Horde is beaten off
 goal.take_stronghold.done,Твердыня вождя взята,The chief's stronghold is taken
-goal.befriend_realm.done,Добрые соседи стали друзьями,A good neighbour became a friend
-goal.subjugate_camp.done,Лагерь орков подчинён,An orc camp is subdued
-goal.pacify_all_camps.done,Все лагеря орков усмирены,Every orc camp is pacified
-goal.king_village.done,Поселение стало деревней,The settlement became a village
-goal.king_town.done,Поселение стало городом,The settlement became a town
-goal.king_fortress.done,Поселение стало крепостью,The settlement became a fortress
 ui.command.reason.engine,таран бьёт только постройки,a ram strikes only buildings
 ui.command.reason.no_ladders,лестниц нет,there are no ladders
 ui.command.reason.not_an_enemy_wall,это не стена врага,this is no enemy wall
@@ -2106,8 +2081,6 @@ ui.newgame.party,Партия,The game
 ui.newgame.advanced,Дополнительно: зерно мира,More: the seed of the world
 ui.hero.tab.chief,Вождь,Chief
 ui.hero.tab.edicts,Указы,Decrees
-ui.hero.goal_hint,"Цель можно сменить, пока не достигнута её первая веха.","The goal can be changed until its first milestone is reached."
-ui.hero.goal_confirm,"Сменить цель на «{0}»? Это меняет стратегию партии.","Change the goal to «{0}»? This changes the strategy of the game."
 ui.goals.more,Подробнее,Details
 ui.goals.less,Свернуть подробности,Hide details
 ui.goals.chain,Путь вперёд,The way ahead
@@ -2314,8 +2287,6 @@ ui.residents.count,{0} из {1},{0} of {1}
 ui.assign.people,Жители,Residents
 ui.assign.people.tip,"Хаб «Люди»: ремёсла, порядок работ и все жители","The hub «People»: the trades, the order of work and every resident"
 ui.hero.tab.chronicle,Летопись,Chronicle
-ui.hero.goal,Цель партии,Party goal
-ui.hero.goal_step,· веха {0} из {1} · {2},· milestone {0} of {1} · {2}
 ui.hero.strength,Сила вождя,The chief's strength
 ui.hero.stat.attack,Атака,Attack
 ui.hero.stat.defense,Защита,Defence
@@ -2441,7 +2412,7 @@ ui.menu.build_dev,Сборка разработки · Core {0} · Godot {1},Dev
 ui.menu.build_release,Core {0} · Godot {1},Core {0} · Godot {1}
 ui.menu.last_save,Последнее сохранение,Last save
 ui.menu.close,Закрыть (Esc),Close (Esc)
-ui.newgame.sub,"Мир, правила и цель партии","The world, the rules and the goal of the game"
+ui.newgame.sub,"Мир, правила и режим партии","The world, the rules and the mode of the game"
 ui.newgame.seed_hint,Число или текст. Одно зерно — один и тот же мир.,"A number or a text. One seed, one and the same world."
 ui.newgame.summary,Итог,Summary
 ui.newgame.summary_seed,зерно {0},seed {0}
@@ -2501,7 +2472,7 @@ ui.pause.no_save,Сохранений ещё нет,No saves yet
 ui.loading.new,Создание мира…,Making the world…
 ui.loading.save,Загрузка сохранения…,Loading the save…
 ui.loading.step.world,Мир по зерну,The world from the seed
-ui.loading.step.party,Цель партии,The goal
+ui.loading.step.party,Летопись,The chronicle
 ui.loading.step.read,Чтение файла,Reading the file
 ui.loading.step.scene,Сцена игры,The game scene
 ui.loading.step.view,Карта и жители,The map and the residents

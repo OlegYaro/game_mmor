@@ -79,7 +79,7 @@ public sealed record SaveBodyDto(
 /// <summary>
 /// The hero as chief (format v24, frame K-3 «вождь», wave 5a, ADR 0026). Without a world, and in a v23 save, it is
 /// <c>{fame: 0, talents: [], armory: [], wounds: [], bigDealDay: -1, bigDeals: 0,
-/// trophies: 0, edicts: [], goal: "", mode: "soft", milestone: 0, outcome: "none", outcomeTick: -1}</c>. The worn gear is the
+/// trophies: 0, edicts: [], mode: "soft", milestone: 0, outcome: "none", outcomeTick: -1}</c>. The worn gear is the
 /// hero's inventory equipment.
 /// </summary>
 /// <param name="Fame">Fame (the level follows from it).</param>
@@ -90,9 +90,8 @@ public sealed record SaveBodyDto(
 /// <param name="BigDeals">Big deals that brought fame that day.</param>
 /// <param name="Trophies">Repelled raids that left a trophy.</param>
 /// <param name="Edicts">Ids of the decrees that are on, in data order (wave 5b; format v104, step 2 wave 2.4b: permanent toggles).</param>
-/// <param name="Goal">The party's goal id (wave 5b; empty: the data's default).</param>
 /// <param name="Mode">The party's mode (wave 5b; <c>soft</c> by default).</param>
-/// <param name="Milestone">Milestones of the goal reached (wave 5b).</param>
+/// <param name="Milestone">Milestones of the arc reached (wave 5b; format v105, step 2 wave 2.5: one arc, no goal field).</param>
 /// <param name="Outcome">The party's outcome: <c>none</c>, <c>victory</c> or <c>defeat</c> (wave 5b).</param>
 /// <param name="OutcomeTick">Tick of the outcome; -1 without one.</param>
 /// <param name="RuinTick">
@@ -109,7 +108,7 @@ public sealed record SaveBodyDto(
 /// has none.
 /// </param>
 public sealed record ChiefDto(int Fame, IReadOnlyList<string> Talents, IReadOnlyList<string> Armory, IReadOnlyList<PlaceWoundDto> Wounds, long BigDealDay, int BigDeals,
-    int Trophies, IReadOnlyList<string> Edicts, string Goal, string Mode, int Milestone, string Outcome, long OutcomeTick,
+    int Trophies, IReadOnlyList<string> Edicts, string Mode, int Milestone, string Outcome, long OutcomeTick,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? RuinTick = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Setbacks = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EasyScouting = null,

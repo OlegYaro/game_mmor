@@ -432,12 +432,10 @@ public static class MomentText
                 // Step 2 wave 2.4b: a decree the treasury could not pay says so.
                 return Card(m, herald: TextLine.Of(m.Reason == Core.Heroes.EdictRules.UnpaidReason ? "herald.edict_unpaid" : "herald.edict_ended",
                     TextArg.Key("edict." + m.Name + ".name")));
-            case MomentKind.GoalChosen:
-                return Card(m, chronicle: TextLine.Of("chronicle.goal_chosen", TextArg.Key("goal.party." + m.Name + ".title")), mark: "mark_crown");
             case MomentKind.MilestoneReached:
                 return MilestoneCard(m, ruler, content);
             case MomentKind.PartyWon:
-                TextArg won = TextArg.Key("goal.party." + m.Name + ".title");
+                TextArg won = TextArg.Key("arc.title");
                 return Card(m, herald: TextLine.Of("herald.party_won", won), chronicle: TextLine.Of("chronicle.party_won", won), mark: "mark_crown");
             case MomentKind.PartyLost:
                 return Card(m, herald: TextLine.Of("herald.party_lost"), chronicle: TextLine.Of("chronicle.party_lost"), mark: "mark_cross");
@@ -502,14 +500,15 @@ public static class MomentText
         }
     }
 
-    // Wave 5b: a milestone of the goal (Name the milestone, Reason the goal, Amount its number): the letter says what is done, how
-    // many are left and which is next; the last one has no letter (the outcome screen is its letter), and one overtaken in its tick by
-    // a later one (Quiet) keeps only its chronicle entry.
+    // Wave 5b (step 2 wave 2.5: the arc): a milestone (Name the milestone, Reason its act, Amount its number in the arc): the letter says
+    // what is done, how many are left and which is next; the last one has no letter (the outcome screen is its letter: the arc of a
+    // peaceful party ends with its first act, a victory in the same tick), and one overtaken in its tick by a later one (Quiet) keeps only
+    // its chronicle entry.
     private static MomentCard MilestoneCard(Moment m, TextArg ruler, ContentCatalog content)
     {
         TextArg done = TextArg.Key("goal." + m.Name + ".done");
-        TextArg goal = TextArg.Key("goal.party." + m.Reason + ".title");
-        IReadOnlyList<MilestoneDef> milestones = content.Chief.GoalOf(m.Reason)?.Milestones ?? [];
+        TextArg goal = TextArg.Key("arc.act." + m.Reason + ".title");
+        List<MilestoneDef> milestones = [.. content.Chief.Arc.SelectMany(a => a.Milestones)];
         TextLine chronicle = TextLine.Of("chronicle.milestone", goal, done);
         if (m.Quiet)
         {

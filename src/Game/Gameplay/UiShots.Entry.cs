@@ -72,13 +72,9 @@ public partial class UiShots
             menu.ShowWindow(menu.NewGame);
             await Frames(4);
             await Shot("e05_new_game");
-            if (menu.NewGame.GoalCards.Count > 1)
-            {
-                menu.NewGame.GoalCards[1].Press();
-                menu.NewGame.DifficultyCards[^1].Press();
-                await Frames(3);
-                await Shot("e06_new_game_choice");
-            }
+            menu.NewGame.DifficultyCards[^1].Press();
+            await Frames(3);
+            await Shot("e06_new_game_choice");
 
             menu.ShowWindow(menu.Saves);
             await Frames(4);
