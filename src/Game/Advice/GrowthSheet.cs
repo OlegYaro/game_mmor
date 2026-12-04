@@ -3,7 +3,7 @@ using Core.Content;
 using Core.Entities;
 using Core.Sim;
 
-namespace Game.Goals;
+namespace Game.Advice;
 
 /// <summary>What one row of the growth sheet counts.</summary>
 public enum GrowthRowKind
@@ -50,7 +50,7 @@ public sealed record GrowthOutlook(EraDef Era, string Center, int Level, bool Pa
 /// <summary>
 /// The growth sheet (concept rework step 1, wave 1b, A1-34): what the next era asks for and how much is left — the residents, the
 /// materials and the gold of the center's next level (the town hall without the chief's level since wave 1a) — read from the content
-/// and the settlement, never changing anything. The goals panel shows it under its lines; Godot-free, so the tests read it too.
+/// and the settlement, never changing anything. The advisor's panel shows it in its details; Godot-free, so the tests read it too.
 /// </summary>
 public static class GrowthSheet
 {

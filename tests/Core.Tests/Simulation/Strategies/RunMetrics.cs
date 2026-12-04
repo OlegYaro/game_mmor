@@ -227,9 +227,10 @@ internal sealed class RunMetrics
     private int _tributeDays;
     private int _subjugatedRaids;
 
-    // Wave 4b (Г10, 05_progression §6.3 п. 5): the goals panel of the run (the same board the game shows), the ticks its goals were done,
-    // the decisions with an empty middle line (P5), the engines built by kind, the units the campaigns stormed with (P8).
-    private readonly Game.Goals.GoalBoard _board = new(GuidedStrategy.Data);
+    // Wave 4b (Г10, 05_progression §6.3 п. 5; step 2 wave 2.5: the advisor «Что мешает?»): the advisor of the run (the same the game
+    // shows), the ticks its prologue problems, steps of the way and milestones of the arc were done, the decisions with nothing ahead (P5),
+    // the engines built by kind, the units the campaigns stormed with (P8).
+    private readonly Game.Advice.Advisor _board = new(GuidedStrategy.Data);
     private readonly List<long> _goalTicks = [];
     private readonly Dictionary<string, int> _enginesBuilt = new(StringComparer.Ordinal);
     private readonly HashSet<string> _stormKinds = new(StringComparer.Ordinal);
@@ -248,11 +249,13 @@ internal sealed class RunMetrics
         _milestones.TryAdd(milestone, _bot.Tick);
     }
 
-    // The panel of this decision: the goals done since the last one (the gap between two is P1/P2), the empty lines (P5), the next goal.
+    // The advisor of this decision: what got done since the last one (the gap between two is P1/P2 and the gauge's metric 5; step 2
+    // wave 2.5: the prologue problems, the steps of the way and the arc's milestones — a problem that stands and goes is no milestone),
+    // the decisions with nothing ahead (P5: neither a step of the way nor a milestone of the arc), the problem and the step now.
     private void SampleGoals(GameWorld world)
     {
         _board.Update(_bot.Sim);
-        foreach (Game.Goals.GoalCompletion done in _board.TakeCompleted())
+        foreach (Game.Advice.AdviceCompletion done in _board.TakeCompleted())
         {
             _goalTicks.Add(_bot.Tick);
             _lastGoalTick = _bot.Tick;
@@ -270,10 +273,10 @@ internal sealed class RunMetrics
             Reach("camp_scouted");
         }
 
-        _shortGoal = _board.ShortGoal?.Def.Id ?? "-";
-        _mediumGoal = _board.MediumGoal?.Def.Id ?? "-";
-        _shortEmpty += _board.ShortGoal is null ? 1 : 0;
-        _mediumEmpty += _board.MediumGoal is null && world.Chief.Outcome == PartyRules.None ? 1 : 0;
+        _shortGoal = _board.Problem?.Def.Id ?? "-";
+        _mediumGoal = _board.Next?.Def.Id ?? "-";
+        _shortEmpty += _board.Problem is null ? 1 : 0;
+        _mediumEmpty += _board.Next is null && _board.Arc is null && world.Chief.Outcome == PartyRules.None ? 1 : 0;
     }
 
     // The longest wait between two goals done in the days [from, to) — the start counts as a goal done at tick 0 (P1, P2).
@@ -962,7 +965,8 @@ internal sealed class RunMetrics
         Add("camp_level", CampOf(sim) is { } camp ? camp.Level : -1);
         Add("camp_garrison", CampOf(sim) is { } garrison ? garrison.Garrison : -1);
 
-        // Wave 4b (Г10, 05_progression §6.3 п. 5): the goals panel and the new rungs of the ladder.
+        // Wave 4b (Г10, 05_progression §6.3 п. 5): the advisor (step 2 wave 2.5; the old column names: short_goal is the problem,
+        // next_goal the step of the way) and the new rungs of the ladder.
         Add("short_goal", _shortGoal);
         Add("next_goal", _mediumGoal);
         Add("goal_gap_ticks", sim.Tick - _lastGoalTick);

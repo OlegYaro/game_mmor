@@ -2,7 +2,6 @@ using Core.Entities;
 using Core.Geometry;
 using Core.Sim;
 using Core.WorldGen;
-using Game.Goals;
 using Game.Sim;
 using Game.Ui;
 using Game.World;
@@ -12,8 +11,9 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Gameplay;
 
 /// <summary>
-/// Wave 5-D screenshots (<c>UI_SHOTS_SCENE=goals</c>, iteration 2, В14 and В11): the goals panel as two compact lines and with its details
-/// (the chain of the middle line), the inspector with the art head, the state line and the progress bar, the world map with its icon
+/// Wave 5-D screenshots (<c>UI_SHOTS_SCENE=goals</c>, iteration 2, В14 and В11; step 2 wave 2.5: the advisor «Что мешает?»): the advisor
+/// with the first problem and its «Исправить», a problem of a running settlement with the others under «ещё» in the details (the chain of
+/// the way), the inspector with the art head, the state line and the progress bar, the world map with its icon
 /// filters and the parchment plates under the names, the card of a place (a chest, a place of power) and the filters with a layer off. Not
 /// a test: the pictures are looked at by a person.
 /// </summary>
@@ -28,21 +28,15 @@ public partial class UiShots
             CoreSimulation sim = _host.Simulation;
             _host.Send(new RevealAllCommand());
             sim.Step();
-            if (FindView(_root) is not { } view || _root.Selection is not { } selection || _root.Hud.Goals is not { } goals)
+            if (FindView(_root) is not { } view || _root.Selection is not { } selection || _root.Hud.Advisor is not { } advisor)
             {
-                GD.PushError("UI_SHOTS goals: no view, selection or goals panel");
+                GD.PushError("UI_SHOTS goals: no view, selection or advisor");
                 return;
             }
 
-            goals.Refresh(1.0);
+            advisor.Refresh(1.0);
             await Frames(8);
-            await Shot("w5d_01_goals_compact");
-            goals.ToggleDetails();
-            goals.Refresh(1.0);
-            await Frames(8);
-            await Shot("w5d_02_goals_details");
-            goals.ToggleDetails();
-            goals.Refresh(1.0);
+            await Shot("w25_01_advisor_first_problem");
 
             _host.Send(new GiveItemCommand("gold", 1000));
             _host.Send(new GiveItemCommand("wood", 200));
@@ -54,6 +48,31 @@ public partial class UiShots
             }
 
             EntityId hall = Smoke.BuildingRenderSmoke.PutFinished(sim, "town_hall", x, y, 0, []);
+
+            // A settlement with residents and a field nobody works: the field's worker is the problem, the houses under «ещё».
+            if (Smoke.BuildingRenderSmoke.TryFreeArea(sim, 3, 3, out int fx, out int fy))
+            {
+                Smoke.BuildingRenderSmoke.PutFinished(sim, "field", fx, fy, 0, []);
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                _host.Send(new SpawnResidentCommand("builder"));
+            }
+
+            sim.Step(2);
+            advisor.Refresh(1.0); // what got done is ticked off in green...
+            advisor.Refresh(Ui.AdvisorPanel.DoneSeconds + 0.1); // ...and fades
+            advisor.Refresh(1.0);
+            await Frames(8);
+            await Shot("w25_02_advisor_problem_fix");
+            advisor.ToggleDetails();
+            advisor.Refresh(1.0);
+            await Frames(8);
+            await Shot("w25_03_advisor_details");
+            advisor.ToggleDetails();
+            advisor.Refresh(1.0);
+            GD.Print($"UI_SHOTS goals: advisor '{advisor.ProblemText}' / '{advisor.NextText}' / '{advisor.ArcText}'");
             sim.Step(2);
             view.Camera.SetZoom(4f);
             view.Camera.CenterOnTile(x + 1, y + 1);

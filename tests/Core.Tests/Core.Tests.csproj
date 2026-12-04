@@ -58,10 +58,11 @@
     <Compile Include="../../src/Game/Cinema/MomentPlanner.cs" Link="Cinema/MomentPlanner.cs" />
     <Compile Include="../../src/Game/Cinema/Chronicle.cs" Link="Cinema/Chronicle.cs" />
     <Compile Include="../../src/Game/Cinema/SceneAim.cs" Link="Cinema/SceneAim.cs" />
-    <!-- The Godot-free logic of the goals panel, the storage alerts and the key rules (wave 1a); the goals data type comes with SchemaGen. -->
-    <Compile Include="../../src/Game/Goals/GoalBoard.cs" Link="Goals/GoalBoard.cs" />
-    <Compile Include="../../src/Game/Goals/StorageAlerts.cs" Link="Goals/StorageAlerts.cs" />
-    <Compile Include="../../src/Game/Goals/GrowthSheet.cs" Link="Goals/GrowthSheet.cs" />
+    <!-- The Godot-free logic of the advisor (step 2 wave 2.5), the storage alerts and the key rules; the advisor's data type comes with SchemaGen. -->
+    <Compile Include="../../src/Game/Advice/Advisor.cs" Link="Advice/Advisor.cs" />
+    <Compile Include="../../src/Game/Advice/AdvisorFixes.cs" Link="Advice/AdvisorFixes.cs" />
+    <Compile Include="../../src/Game/Advice/StorageAlerts.cs" Link="Advice/StorageAlerts.cs" />
+    <Compile Include="../../src/Game/Advice/GrowthSheet.cs" Link="Advice/GrowthSheet.cs" />
     <Compile Include="../../src/Game/Gameplay/InputRules.cs" Link="Gameplay/InputRules.cs" />
     <!-- The Godot-free logic of the battle mode's squads (iteration 2, Б22 part 2). -->
     <Compile Include="../../src/Game/Battle/BattleOrders.cs" Link="Battle/BattleOrders.cs" />

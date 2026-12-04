@@ -1,16 +1,16 @@
 using Core.Economy;
 using Core.Entities;
-using Game.Goals;
+using Game.Advice;
 
-namespace Core.Tests.Goals;
+namespace Core.Tests.Advice;
 
 /// <summary>
 /// The storage fill's colour and toasts (wave 1a, UI-006, UI-007): by the event of crossing a line, not once a day per item; no
-/// flicker at the line; a gap between two toasts; a silent first look.
+/// flicker at the line; a gap between two toasts; a silent first look. The thresholds live in data/ui/advisor.json since step 2 wave 2.5.
 /// </summary>
 public sealed class StorageAlertsTests
 {
-    private static readonly GoalAlerts _alerts = new(StorageWarnPermille: 800, StorageFullPermille: 1000, StorageRearmPermille: 700, StorageToastGapSeconds: 30);
+    private static readonly AdvisorAlerts _alerts = new(StorageWarnPermille: 800, StorageFullPermille: 1000, StorageRearmPermille: 700, StorageToastGapSeconds: 30);
 
     // Step 2 wave 2.3г: the fill counts units; twenty units keep the thresholds readable (16 of 20 = 800‰).
     private static StorageFill Fill(int used, int capacity = 20) => new(used, capacity, [new StorageUnits(new EntityId(1, 0), used, capacity)]);
@@ -64,7 +64,7 @@ public sealed class StorageAlertsTests
     public void TheDataWarnsFromNinetyPercentAndRearmsBelowIt()
     {
         // Step 2 wave 2.3г: «Склад: N из M» turns amber at 90 % of the capacity in units and red when full.
-        GoalAlerts data = GoalBoardTests.Data.Alerts;
+        AdvisorAlerts data = AdvisorTests.Data.Alerts;
         Assert.Equal(900, data.StorageWarnPermille);
         Assert.Equal(1000, data.StorageFullPermille);
         Assert.True(data.StorageRearmPermille < data.StorageWarnPermille);

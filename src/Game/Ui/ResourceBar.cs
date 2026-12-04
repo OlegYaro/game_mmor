@@ -4,7 +4,7 @@ using Core.Buildings;
 using Core.Content;
 using Core.Economy;
 using Core.Sim;
-using Game.Goals;
+using Game.Advice;
 using Game.Sim;
 using Game.Ui.Kit;
 using Godot;
@@ -120,7 +120,7 @@ public partial class ResourceBar : HBoxContainer
         _host = host;
         _shownSim = null;
         _languageDirty = true;
-        _alerts ??= GoalsConfig.Shared is { } goals ? new StorageAlerts(goals.Alerts) : null;
+        _alerts ??= AdvisorConfig.Shared is { } advisor ? new StorageAlerts(advisor.Alerts) : null;
     }
 
     /// <summary>Recomputes the numbers now instead of waiting for the next refresh frame.</summary>

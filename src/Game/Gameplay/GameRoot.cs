@@ -637,6 +637,14 @@ public partial class GameRoot : Node
         inspector.AssignmentsRequested += entity => _assignments?.Focus(entity);
         inspector.SelectRequested += Selection.Select;
         inspector.StorageRequested += () => GetNode<StorageWindow>("Ui/Root/StorageWindow").Open();
+
+        // Step 2 wave 2.5: the advisor's «Исправить» — the build mode with a building, a building's card, the hero to gather with.
+        if (GetNode<Hud>("Ui/Root/Hud").Advisor is { } advisor)
+        {
+            advisor.PlaceRequested += id => BuildMode.Begin(id);
+            advisor.SelectRequested += Selection.Select;
+            advisor.HeroRequested += FocusHero;
+        }
         BuildMode.Refused += key => _host?.ShowToast(key);
         inspector.CloseRequested += Selection.Clear;
         // UI v2 wave 6: B opens the build menu of the settings — the shelf, or the ring around the cursor.
@@ -936,6 +944,17 @@ public partial class GameRoot : Node
         {
             camera.CenterOnWorld(camera.DrawnCenter + new Vector2(0, (screen.Y - want) / Math.Max(0.01f, camera.CurrentZoom)));
         }
+    }
+
+    // Step 2 wave 2.5 (the advisor's «Исправить» of a problem that asks to gather): nothing else is chosen, so a right click orders the
+    // hero, and the camera follows him again.
+    private void FocusHero()
+    {
+        BuildMode.Cancel();
+        Selection.Clear();
+        ResidentSelection.Clear();
+        _commandMode?.ClearSelection();
+        _worldView?.Camera.Recenter();
     }
 
     private void CenterCamera(int tileX, int tileY)

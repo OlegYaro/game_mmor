@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "GoalsFile",
+  "title": "AdvisorFile",
   "type": [
     "object",
     "null"
@@ -38,7 +38,7 @@
       ],
       "additionalProperties": false
     },
-    "goals": {
+    "problems": {
       "type": "array",
       "items": {
         "type": [
@@ -49,13 +49,6 @@
           "id": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]*$"
-          },
-          "horizon": {
-            "enum": [
-              "short",
-              "medium",
-              "long"
-            ]
           },
           "conditions": {
             "type": "array",
@@ -82,14 +75,13 @@
                     "firewood",
                     "winter_food",
                     "guarded",
-                    "hero_level",
-                    "milestone",
                     "scouted",
                     "camp_taken",
                     "blueprint",
-                    "horde_beaten",
-                    "stronghold_taken",
-                    "militia"
+                    "militia",
+                    "trade",
+                    "enemy_near",
+                    "stock_short"
                   ]
                 },
                 "count": {
@@ -119,7 +111,36 @@
               "additionalProperties": false
             }
           },
-          "reactive": {
+          "fix": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "gather",
+                  "build",
+                  "upgrade",
+                  "staff",
+                  "militia",
+                  "alarm",
+                  "soldier",
+                  "hold"
+                ]
+              },
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null,
+                "pattern": "^[a-z][a-z0-9_]*$"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "once": {
             "type": "boolean",
             "default": false
           },
@@ -129,14 +150,50 @@
               "null"
             ],
             "items": {
-              "$ref": "#/properties/goals/items/properties/conditions/items"
+              "$ref": "#/properties/problems/items/properties/conditions/items"
             },
             "default": null
           }
         },
         "required": [
           "id",
-          "horizon",
+          "conditions",
+          "fix"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/properties/problems/items/properties/conditions/items"
+            }
+          },
+          "when": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/properties/problems/items/properties/conditions/items"
+            },
+            "default": null
+          }
+        },
+        "required": [
+          "id",
           "conditions"
         ],
         "additionalProperties": false
@@ -152,7 +209,8 @@
   },
   "required": [
     "alerts",
-    "goals"
+    "problems",
+    "steps"
   ],
   "additionalProperties": false
 }

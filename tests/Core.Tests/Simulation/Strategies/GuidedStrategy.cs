@@ -2,34 +2,35 @@ using Core.Content;
 using Core.Economy;
 using Core.Residents;
 using Core.Tests.Content;
-using Game.Goals;
+using Game.Advice;
 
 namespace Core.Tests.Sim.Strategies;
 
 /// <summary>
-/// "A novice who follows the hints" (wave 1a, docs/audit/03_plan.md §2.A "Как проверить"): the bot reads the goals panel
-/// (<see cref="GoalBoard"/>, the same logic the game shows) and does only what its lines say — the "now" line first, then the
-/// "next" one — the way a newcomer who knows nothing else would: a goal that names an item makes the hero gather it, a building
-/// is placed near the center as soon as it can be (the hero gathers what the build menu says is missing), a free place means a
-/// house, food a field, room a storage. Residents, eras, raids and soldiers it cannot make by hand; it waits for them. It never
-/// looks at anything the panel does not name. The metric of wave 1a: the day it becomes a village.
+/// "A novice who follows the hints" (wave 1a, docs/audit/03_plan.md §2.A "Как проверить"; step 2 wave 2.5: the advisor «Что мешает?»):
+/// the bot reads the advisor (<see cref="Advisor"/>, the same logic the game shows) and does only what it says — the main problem first,
+/// then the step of the way, and when the way has nothing ready the arc's next milestone — the way a newcomer who knows nothing else
+/// would: a condition that names an item makes the hero gather it, a building is placed near the center as soon as it can be (the hero
+/// gathers what the build menu says is missing), a free place means a house, food a field, room a storage; a problem the old panel did
+/// not have is fixed by its «Исправить» (<see cref="AdvisorFixes"/>). Residents, eras, raids and soldiers it cannot make by hand; it waits
+/// for them. It never looks at anything the advisor does not name. The metric of wave 1a: the day it becomes a village.
 /// </summary>
 internal sealed class GuidedStrategy : StrategyBase
 {
-    private static readonly Lazy<GoalsFile> _data = new(() =>
-        GoalsFile.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, GoalsFile.Folder, GoalsFile.FileName))));
+    private static readonly Lazy<AdvisorFile> _data = new(() =>
+        AdvisorFile.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, AdvisorFile.Folder, AdvisorFile.FileName))));
 
-    /// <summary>The goals of the data (the board the metrics of a run read the same way).</summary>
-    internal static GoalsFile Data => _data.Value;
+    /// <summary>The advisor's data (the metrics of a run read the same advisor).</summary>
+    internal static AdvisorFile Data => _data.Value;
 
-    private GoalBoard? _board;
+    private Advisor? _advisor;
 
     public override string Name => "novice_hints";
 
     public override string Description =>
-        "Новичок по подсказкам (волна 1a): делает только то, что пишет панель целей — сначала строку «Сейчас», потом «Дальше»; герой добывает то, чего не хватает для названной постройки; остальное ждёт.";
+        "Новичок по подсказкам (волна 1a, шаг 2 волна 2.5): делает только то, что пишет советник «Что мешает?» — сначала главную помеху (её «Исправить»), потом шаг пути, потом веху летописи; герой добывает то, чего не хватает для названной постройки; остальное ждёт.";
 
-    /// <summary>The goal the bot followed in its last decision (traces and tests).</summary>
+    /// <summary>The problem, step or milestone the bot followed in its last decision (traces and tests).</summary>
     public string? Following { get; private set; }
 
     // Concept rework step 1 (Р5): the letter of a raid's end says «пошли следопыта» with its button «Пойти по следу»: the novice presses it.
@@ -37,25 +38,73 @@ internal sealed class GuidedStrategy : StrategyBase
 
     protected override void Decide(BotContext bot)
     {
-        _board ??= new GoalBoard(_data.Value);
-        _board.Update(bot.Sim);
+        _advisor ??= new Advisor(_data.Value);
+        _advisor.Update(bot.Sim);
         Following = null;
-        foreach (GoalState? goal in new[] { _board.ShortGoal, _board.MediumGoal })
+        if (_advisor.Problem is { } problem && Follow(bot, problem.Conditions, problem))
         {
-            if (goal is not null && Follow(bot, goal))
-            {
-                Following = goal.Def.Id;
-                return;
-            }
+            Following = problem.Def.Id;
+            return;
+        }
+
+        if (_advisor.Next is { } step && Follow(bot, step.Conditions, null))
+        {
+            Following = step.Def.Id;
+            return;
+        }
+
+        if (_advisor.Next is null && _advisor.Arc is { } arc && FollowArc(bot, arc.Milestone))
+        {
+            Following = arc.Milestone.Id;
+            return;
         }
 
         bot.Wait("hints_say_wait");
     }
 
-    // Acts on the first unmet condition of the goal it can act on; false when there is nothing to do for it by hand.
-    private bool Follow(BotContext bot, GoalState goal)
+    // Step 2 wave 2.5: the arc's next milestone once the way has nothing ready — a camp to find is scouted (after a raid, on its track), a
+    // camp to punish or the stronghold to take is a campaign; a raid or the Horde to beat off, and the town, are waited for.
+    private bool FollowArc(BotContext bot, MilestoneDef milestone)
     {
-        foreach (ConditionState c in goal.Conditions)
+        switch (milestone.Kind)
+        {
+            case MilestoneKinds.CampFound:
+                return ScoutACamp(bot);
+            case MilestoneKinds.CampPlundered or MilestoneKinds.StrongholdTaken:
+                return GoalTargetsAnArmy(bot);
+            default:
+                bot.Wait("hint_arc_waits:" + milestone.Kind);
+                return false;
+        }
+    }
+
+    // Step 2 wave 2.5: «Исправить» of a problem the goals panel did not have — the command goes to the simulation, a building is placed
+    // where the bot places every building, the hero gathers, a card that needs the player's pick is what «+» does by the bot's hands.
+    private static bool PressFix(BotContext bot, ProblemState problem)
+    {
+        FixAction action = AdvisorFixes.Resolve(bot.Sim, problem);
+        switch (action.Intent)
+        {
+            case FixIntent.Command:
+                bot.Enqueue(action.Command!);
+                return true;
+            case FixIntent.Place:
+                return Build(bot, action.Id!);
+            case FixIntent.Gather:
+                Grind(bot, action.Id!, 20);
+                return true;
+            case FixIntent.Select:
+                return bot.World.Buildings.Has(action.Target) && bot.Staff(action.Target, bot.WorkSlots(action.Target), planned: false);
+            default:
+                return false;
+        }
+    }
+
+    // Acts on the first unmet condition it can act on; false when there is nothing to do for it by hand. The conditions of the goals
+    // panel keep their old helpers (the novice's measure moves only where the advisor differs); a problem of a new kind presses its fix.
+    private bool Follow(BotContext bot, IReadOnlyList<ConditionState> conditions, ProblemState? problem)
+    {
+        foreach (ConditionState c in conditions)
         {
             if (c.Met)
             {
@@ -64,10 +113,12 @@ internal sealed class GuidedStrategy : StrategyBase
 
             switch (c.Condition.Kind)
             {
-                case GoalConditionKind.Item:
+                case AdviceConditionKind.Trade or AdviceConditionKind.EnemyNear when problem is not null:
+                    return PressFix(bot, problem);
+                case AdviceConditionKind.Item:
                     Grind(bot, c.Condition.Id!, (int)Math.Max(1, c.Target - c.Current));
                     return true;
-                case GoalConditionKind.Building when c.Condition.Id == "mine":
+                case AdviceConditionKind.Building when c.Condition.Id == "mine":
                     // Concept rework 1b («iron_chain»): "a mine stands on an ore vein; beyond your land an outpost goes first" — the hint's
                     // words, done the way the design bot does them. A map without a vein in reach leaves the step to the next condition.
                     if (NearestVein(bot) is not { } vein || Math.Max(Math.Abs(vein.X - bot.CenterTile.X), Math.Abs(vein.Y - bot.CenterTile.Y)) > MineReach)
@@ -77,12 +128,12 @@ internal sealed class GuidedStrategy : StrategyBase
 
                     KeepMine(bot, MineReach);
                     return true;
-                case GoalConditionKind.Building:
+                case AdviceConditionKind.Building:
                     // Wave 3: "town hall II" is the next level of the one that stands (the inspector's Upgrade), not a second hall.
                     return c.Condition.Level > 1 && bot.Count(c.Condition.Id!) > 0 ? UpgradeOne(bot, c.Condition.Id!) : Build(bot, c.Condition.Id!);
-                case GoalConditionKind.FreePlaces:
+                case AdviceConditionKind.FreePlaces:
                     return Build(bot, "house");
-                case GoalConditionKind.FoodDays:
+                case AdviceConditionKind.FoodDays:
                     // "Food runs short — lay out a field": a field when there is none or the farmers outnumber two per field (the
                     // panel's title asks for one), then the hero picks berries and hands them in.
                     if (UnderConstruction(bot, "field") == 0 && bot.Count("field") < Math.Max(1, (bot.CountProfession("farmer") + 1) / 2)
@@ -94,7 +145,7 @@ internal sealed class GuidedStrategy : StrategyBase
                     HandInFood(bot, atLeast: 10);
                     Grind(bot, "berries", 20);
                     return true;
-                case GoalConditionKind.Workers:
+                case AdviceConditionKind.Workers:
                     // "click the field and press +".
                     foreach (Core.Entities.EntityId building in bot.Own(c.Condition.Id!))
                     {
@@ -106,15 +157,15 @@ internal sealed class GuidedStrategy : StrategyBase
 
                     bot.Wait("hint_no_free_worker");
                     return false;
-                case GoalConditionKind.Places:
+                case AdviceConditionKind.Places:
                     // "The farmers need more fields": the work place of the trade the hint names.
                     return Build(bot, c.Condition.Id == "farmer" ? "field" : c.Condition.Id!);
-                case GoalConditionKind.StorageBelow:
+                case AdviceConditionKind.StorageBelow:
                     return Build(bot, "storage");
-                case GoalConditionKind.BelowLimit:
+                case AdviceConditionKind.BelowLimit:
                     // Wave 3: "upgrade the houses": the era allows no more of them.
                     return UpgradeOne(bot, c.Condition.Id!);
-                case GoalConditionKind.Harvest or GoalConditionKind.WinterFood:
+                case AdviceConditionKind.Harvest or AdviceConditionKind.WinterFood:
                     // Wave 3: "more farmers, and fields for them" — a farmer more by a field's "+" while the fields have a free place
                     // (step 2 wave 2.3в: no want to raise), else a field while the era allows one; in winter the fields sleep and
                     // nothing helps by hand.
@@ -136,23 +187,23 @@ internal sealed class GuidedStrategy : StrategyBase
                     }
 
                     continue;
-                case GoalConditionKind.Firewood:
+                case AdviceConditionKind.Firewood:
                     // Wave 3: "firewood for the winter" (step 2 wave 2.3в: the lumberjacks come by themselves, no want to raise; the
                     // novice leaves the hold as it is, like before): the hero chops.
                     Grind(bot, "wood", (int)Math.Max(10, c.Target - c.Current));
                     return true;
-                case GoalConditionKind.Militia:
+                case AdviceConditionKind.Militia:
                     // Concept rework 1b: "the orcs are at the walls — the raid panel's «Militia»", once per alarm.
                     CallMilitiaOnRaid(bot, atWarning: false);
                     return true;
-                case GoalConditionKind.Guarded:
+                case AdviceConditionKind.Guarded:
                     // Wave 3 (AO14): "one guard or archer is enough" after a raid that met no soldier.
                     return GetSoldier(bot, 1);
-                case GoalConditionKind.Soldiers:
+                case AdviceConditionKind.Soldiers:
                     // Wave 3: "a fighter needs a weapon (a sword from the forge or a bow); recruit at the barracks with +" — the
                     // caravan sells no weapons before the town, so the novice makes a bow (boards in the forge).
                     return GetSoldier(bot, (int)(c.Target - c.Current));
-                case GoalConditionKind.Scouted:
+                case AdviceConditionKind.Scouted:
                     // Wave 4b (Г8): "a scout lodge and «Разведать» on a camp of the map" — or the hero walks to the camp.
                     if (ScoutACamp(bot))
                     {
@@ -160,7 +211,7 @@ internal sealed class GuidedStrategy : StrategyBase
                     }
 
                     continue;
-                case GoalConditionKind.CampTaken or GoalConditionKind.StrongholdTaken:
+                case AdviceConditionKind.CampTaken:
                     // Wave 4b (Г8): "take a camp with a campaign": six soldiers, then «Выступить» and «Штурм!» as the panel says.
                     if (GoalTargetsAnArmy(bot))
                     {
@@ -168,7 +219,7 @@ internal sealed class GuidedStrategy : StrategyBase
                     }
 
                     continue;
-                case GoalConditionKind.Blueprint:
+                case AdviceConditionKind.Blueprint:
                     // Wave 4b (Г8): "the blueprint lies in the ruins, or a friend sells it": the hero opens ruins and chests.
                     if (SeekFame(bot, maxTiles: 400))
                     {
@@ -230,7 +281,8 @@ internal sealed class GuidedStrategy : StrategyBase
         return true;
     }
 
-    // Wave 4b (Г8, «take_warcamp», «take_stronghold»): a few soldiers, then the campaign of the first camp the player sees, one after another.
+    // Wave 4b (Г8, «take_warcamp»; the arc's «punish_camp» and «take_stronghold»): a few soldiers, then the campaign of the first camp the
+    // player sees, one after another.
     private bool GoalTargetsAnArmy(BotContext bot)
     {
         if (bot.Soldiers() < 6)

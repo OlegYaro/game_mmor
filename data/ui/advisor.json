@@ -1,142 +1,142 @@
 {
-  "$schema": "../schema/ui_goals.schema.json",
+  "$schema": "../schema/ui_advisor.schema.json",
   "alerts": { "storageWarnPermille": 900, "storageFullPermille": 1000, "storageRearmPermille": 800, "storageToastGapSeconds": 30 },
-  "goals": [
+  "problems": [
     {
       "id": "gather_wood",
-      "horizon": "short",
+      "once": true,
       "conditions": [
         { "kind": "item", "id": "wood", "count": 5 }
-      ]
+      ],
+      "fix": { "kind": "gather", "id": "wood" }
     },
     {
       "id": "light_fire",
-      "horizon": "short",
+      "once": true,
       "conditions": [
         { "kind": "building", "id": "campfire", "count": 1 }
-      ]
+      ],
+      "fix": { "kind": "build", "id": "campfire" }
     },
     {
       "id": "build_house",
-      "horizon": "short",
+      "once": true,
       "conditions": [
         { "kind": "building", "id": "house", "count": 1 }
-      ]
+      ],
+      "fix": { "kind": "build", "id": "house" }
     },
     {
       "id": "build_storage",
-      "horizon": "short",
+      "once": true,
       "conditions": [
         { "kind": "building", "id": "storage", "count": 1 }
-      ]
+      ],
+      "fix": { "kind": "build", "id": "storage" }
     },
     {
       "id": "plant_field",
-      "horizon": "short",
+      "once": true,
       "conditions": [
         { "kind": "building", "id": "field", "count": 1 }
-      ]
+      ],
+      "fix": { "kind": "build", "id": "field" }
     },
     {
       "id": "raid_militia",
-      "horizon": "short",
-      "reactive": true,
       "conditions": [
         { "kind": "militia", "count": 0 }
-      ]
+      ],
+      "fix": { "kind": "militia" }
+    },
+    {
+      "id": "enemy_near",
+      "conditions": [
+        { "kind": "enemy_near", "count": 0 }
+      ],
+      "fix": { "kind": "alarm" }
     },
     {
       "id": "need_food",
-      "horizon": "short",
-      "reactive": true,
       "conditions": [
         { "kind": "food_days", "count": 3 }
-      ]
+      ],
+      "fix": { "kind": "gather", "id": "berries" }
     },
     {
       "id": "need_farmer",
-      "horizon": "short",
-      "reactive": true,
       "when": [
         { "kind": "building", "id": "field", "count": 1 }
       ],
       "conditions": [
         { "kind": "workers", "id": "field", "count": 1 }
-      ]
+      ],
+      "fix": { "kind": "staff", "id": "field" }
     },
     {
       "id": "need_fields",
-      "horizon": "short",
-      "reactive": true,
       "when": [
         { "kind": "building", "id": "field", "count": 1 },
         { "kind": "below_limit", "id": "field", "count": 0 }
       ],
       "conditions": [
         { "kind": "places", "id": "farmer", "count": 0 }
-      ]
+      ],
+      "fix": { "kind": "build", "id": "field" }
     },
     {
       "id": "need_house",
-      "horizon": "short",
-      "reactive": true,
       "conditions": [
         { "kind": "free_places", "count": 1 }
-      ]
+      ],
+      "fix": { "kind": "build", "id": "house" }
     },
     {
       "id": "need_room",
-      "horizon": "short",
-      "reactive": true,
       "conditions": [
         { "kind": "storage_below", "count": 900 }
-      ]
+      ],
+      "fix": { "kind": "build", "id": "storage" }
     },
     {
       "id": "spare_house",
-      "horizon": "short",
-      "reactive": true,
       "conditions": [
         { "kind": "free_places", "count": 2 }
-      ]
+      ],
+      "fix": { "kind": "build", "id": "house" }
     },
     {
       "id": "need_harvest",
-      "horizon": "short",
-      "reactive": true,
       "when": [
         { "kind": "population", "count": 4 }
       ],
       "conditions": [
         { "kind": "harvest", "count": 0 }
-      ]
+      ],
+      "fix": { "kind": "staff", "id": "field" }
     },
     {
       "id": "winter_food",
-      "horizon": "short",
-      "reactive": true,
       "when": [
         { "kind": "population", "count": 2 }
       ],
       "conditions": [
         { "kind": "winter_food", "count": 0 }
-      ]
+      ],
+      "fix": { "kind": "hold", "id": "food" }
     },
     {
       "id": "winter_wood",
-      "horizon": "short",
-      "reactive": true,
       "when": [
         { "kind": "population", "count": 2 }
       ],
       "conditions": [
         { "kind": "firewood", "count": 0 }
-      ]
+      ],
+      "fix": { "kind": "hold", "id": "wood" }
     },
     {
       "id": "prepare_raid",
-      "horizon": "short",
-      "reactive": true,
       "when": [
         { "kind": "population", "count": 5 },
         { "kind": "era", "id": "village", "count": 1 }
@@ -144,33 +144,53 @@
       "conditions": [
         { "kind": "building", "id": "barracks", "count": 1 },
         { "kind": "soldiers", "count": 2 }
-      ]
+      ],
+      "fix": { "kind": "soldier", "id": "barracks" }
     },
     {
       "id": "guard_after_raid",
-      "horizon": "short",
-      "reactive": true,
       "when": [
         { "kind": "population", "count": 4 }
       ],
       "conditions": [
         { "kind": "guarded", "count": 7 }
-      ]
+      ],
+      "fix": { "kind": "soldier", "id": "barracks" }
     },
     {
       "id": "house_limit",
-      "horizon": "short",
-      "reactive": true,
       "when": [
         { "kind": "building", "id": "house", "count": 1 }
       ],
       "conditions": [
         { "kind": "below_limit", "id": "house", "count": 0 }
-      ]
+      ],
+      "fix": { "kind": "upgrade", "id": "house" }
     },
     {
+      "id": "no_lumberjacks",
+      "when": [
+        { "kind": "stock_short", "id": "wood", "count": 0 }
+      ],
+      "conditions": [
+        { "kind": "trade", "id": "lumberjack", "count": 1 }
+      ],
+      "fix": { "kind": "gather", "id": "wood" }
+    },
+    {
+      "id": "no_stonemasons",
+      "when": [
+        { "kind": "stock_short", "id": "stone", "count": 0 }
+      ],
+      "conditions": [
+        { "kind": "trade", "id": "stonemason", "count": 1 }
+      ],
+      "fix": { "kind": "gather", "id": "stone" }
+    }
+  ],
+  "steps": [
+    {
       "id": "become_village",
-      "horizon": "medium",
       "conditions": [
         { "kind": "population", "count": 4 },
         { "kind": "building", "id": "town_hall", "count": 1 },
@@ -179,7 +199,6 @@
     },
     {
       "id": "staff_sawmill",
-      "horizon": "medium",
       "conditions": [
         { "kind": "building", "id": "sawmill", "count": 1 },
         { "kind": "workers", "id": "sawmill", "count": 1 }
@@ -187,7 +206,6 @@
     },
     {
       "id": "staff_stonecutter",
-      "horizon": "medium",
       "conditions": [
         { "kind": "building", "id": "stonecutter", "count": 1 },
         { "kind": "workers", "id": "stonecutter", "count": 1 }
@@ -195,7 +213,6 @@
     },
     {
       "id": "bread_chain",
-      "horizon": "medium",
       "conditions": [
         { "kind": "building", "id": "wheat_field", "count": 1 },
         { "kind": "building", "id": "mill", "count": 1 },
@@ -206,21 +223,18 @@
     },
     {
       "id": "storage_two",
-      "horizon": "medium",
       "conditions": [
         { "kind": "building", "id": "storage", "count": 1, "level": 2 }
       ]
     },
     {
       "id": "houses_two",
-      "horizon": "medium",
       "conditions": [
         { "kind": "building", "id": "house", "count": 3, "level": 2 }
       ]
     },
     {
       "id": "become_town",
-      "horizon": "medium",
       "conditions": [
         { "kind": "population", "count": 16 },
         { "kind": "building", "id": "town_hall", "count": 1, "level": 2 },
@@ -229,7 +243,6 @@
     },
     {
       "id": "iron_chain",
-      "horizon": "medium",
       "conditions": [
         { "kind": "building", "id": "mine", "count": 1 },
         { "kind": "workers", "id": "mine", "count": 1 },
@@ -239,14 +252,12 @@
     },
     {
       "id": "houses_three",
-      "horizon": "medium",
       "conditions": [
         { "kind": "building", "id": "house", "count": 3, "level": 3 }
       ]
     },
     {
       "id": "scout_camp",
-      "horizon": "medium",
       "when": [
         { "kind": "building", "id": "barracks", "count": 1 }
       ],
@@ -256,7 +267,6 @@
     },
     {
       "id": "build_siege_workshop",
-      "horizon": "medium",
       "when": [
         { "kind": "soldiers", "count": 4 }
       ],
@@ -266,7 +276,6 @@
     },
     {
       "id": "take_warcamp",
-      "horizon": "medium",
       "when": [
         { "kind": "soldiers", "count": 6 }
       ],
@@ -276,7 +285,6 @@
     },
     {
       "id": "find_catapult_blueprint",
-      "horizon": "medium",
       "when": [
         { "kind": "building", "id": "siege_workshop", "count": 1 }
       ],
@@ -286,25 +294,10 @@
     },
     {
       "id": "become_fortress",
-      "horizon": "medium",
       "conditions": [
         { "kind": "population", "count": 40 },
         { "kind": "building", "id": "town_hall", "count": 1, "level": 3 },
         { "kind": "era", "id": "fortress", "count": 1 }
-      ]
-    },
-    {
-      "id": "beat_horde",
-      "horizon": "medium",
-      "conditions": [
-        { "kind": "horde_beaten", "count": 1 }
-      ]
-    },
-    {
-      "id": "take_stronghold",
-      "horizon": "medium",
-      "conditions": [
-        { "kind": "stronghold_taken", "count": 1 }
       ]
     }
   ]

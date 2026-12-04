@@ -995,21 +995,14 @@ ui.command.group_select_first,"Отряд {0}: сначала выберите �
 ui.hint.hero_hands_off,"Герой в укрытии и ждёт: WASD снова поведут его, когда он выйдет. Камера — стрелки, край экрана, средняя кнопка мыши","The hero is in the shelter and waits: WASD will steer him again once he is out. Camera: the arrows, the screen edge, the middle mouse button"
 ui.factions.action.trade,Торговать,Trade
 ui.factions.action.hint,С людьми торгуют через их караван у вашего склада. Набегов от друзей нет; поход — только на врагов.,People trade through their caravan at your storage. Friends never raid; marches go against enemies only.
-ui.goals.title,Цели,Goals
-ui.goals.fold,Свернуть цели,Fold the goals
-ui.goals.unfold,Развернуть цели,Unfold the goals
-ui.goals.tag.short,Сейчас,Now
-ui.goals.tag.medium,Дальше,Next
-ui.goals.tag.long,Летопись,Chronicle
-ui.goals.tag.party,Летопись: {0} · веха {1} из {2},Chronicle: {0} · milestone {1} of {2}
-ui.goals.count.population,жители,residents
-ui.goals.count.soldiers,бойцы,fighters
-ui.goals.count.freeplaces,свободные места,free places
-ui.goals.count.storagebelow,склад,storage
-ui.goals.count.fooddays,"еда, дней","food, days"
-ui.goals.count.raidsbeaten,набеги отбиты,raids beaten
-ui.goals.count.campsplundered,лагеря разграблены,camps plundered
-ui.goals.count.campsdestroyed,лагеря сожжены,camps destroyed
+ui.advisor.title,Что мешает?,What's in the way?
+ui.advisor.fold,Свернуть советника,Fold the advisor
+ui.advisor.unfold,Развернуть советника,Unfold the advisor
+ui.advisor.count.population,жители,residents
+ui.advisor.count.soldiers,бойцы,fighters
+ui.advisor.count.freeplaces,свободные места,free places
+ui.advisor.count.storagebelow,склад,storage
+ui.advisor.count.fooddays,"еда, дней","food, days"
 ui.goals.today,сегодня,today
 ui.goals.tomorrow,завтра,tomorrow
 ui.goals.in_days,через {0} дн.,in {0} d
@@ -1131,13 +1124,11 @@ goal.need_farmer.opens,Откроет: урожай — еду для всех,O
 goal.need_fields.title,Фермерам не хватает полей,The farmers need more fields
 goal.need_fields.why,"На поле работают двое. Фермер без поля собирает ягоды, а кусты у деревни кончаются — постройте ещё поле.","Two work on a field. A farmer without one picks berries, and the bushes near the village run out — lay out another field."
 goal.need_fields.opens,Откроет: урожай для всех фермеров,Opens: a harvest for every farmer
-ui.goals.count.workers,работники,workers
-ui.goals.count.places,места работы,work places
-ui.goals.count.guarded,стража,guard
+ui.advisor.count.guarded,стража,guard
 goal.spare_house.title,Ещё один дом — места для новичков,One more house — room for newcomers
 goal.spare_house.why,"Странники приходят утром по нескольку (пока жителей меньше 20 — по двое), и каждому нужно свободное место.","Wanderers come several at a time in the morning (two at once below 20 residents), and each needs a free place."
 goal.spare_house.opens,Откроет: быстрее рост поселения,Opens: faster growth of the settlement
-ui.goals.missing,— нет,— none yet
+ui.advisor.missing,— нет,— none yet
 ui.residents.idle.no_workplace.farm,Ждёт работы: нет поля — постройте поле,Waiting for work: no field — build one
 ui.residents.idle.no_workplace.mine,Ждёт работы: нет рудника — поставьте его на жилу,Waiting for work: no mine — put one on a vein
 ui.residents.idle.no_workplace.craft,Ждёт работы: нет мастерской,Waiting for work: no workshop
@@ -1145,8 +1136,8 @@ ui.residents.idle.full.farm,Ждёт работы: на полях нет мес
 ui.residents.idle.full.mine,Ждёт работы: в рудниках нет мест,Waiting for work: the mines are full
 ui.residents.idle.full.craft,Ждёт работы: в мастерских нет мест,Waiting for work: the workshops are full
 ui.inspector.work.slots_full,Все места заняты: улучшите здание или постройте ещё одно,Every place is taken: upgrade the building or build another one
-ui.goals.and_upgrades, и улучшения: {0} зд., and upgrades: {0} buildings
-ui.goals.only_upgrades,улучшения: {0} зд.,upgrades: {0} buildings
+ui.advisor.and_upgrades, и улучшения: {0} зд., and upgrades: {0} buildings
+ui.advisor.only_upgrades,улучшения: {0} зд.,upgrades: {0} buildings
 profession.builder.plural,Разнорабочие,Laborers
 profession.farmer.plural,Фермеры,Farmers
 profession.lumberjack.plural,Лесорубы,Lumberjacks
@@ -1356,12 +1347,10 @@ ui.residents.state.smith_no_forge,Кузнец без кузницы: поста
 ui.trade.none_no_center,"Пока нет костра (центра), караваны не ходят: поставьте костёр.","Until there is a campfire (a center), no caravan comes: build a campfire."
 ui.build.req.hero_level,Слава вождя: уровень {0},Chief's fame: level {0}
 ui.build.reason.need_hero_level,"Нужна слава: уровень вождя {0} (сейчас {1}). Слава — за отбитые набеги, места силы, сундуки и руины, новых жителей и большие сделки","Needs fame: chief level {0} (now {1}). Fame comes from repelled raids, places of power, chests and ruins, newcomers and big deals"
-ui.goals.count.herolevel,слава вождя (уровень),chief's fame (level)
-ui.goals.count.scouted,лагеря разведаны,camps scouted
-ui.goals.count.camptaken,лагеря взяты,camps taken
-ui.goals.count.blueprint,чертёж,blueprint
-ui.goals.count.hordebeaten,Орда отбита,Horde beaten off
-ui.goals.count.strongholdtaken,твердыня взята,stronghold taken
+ui.advisor.count.herolevel,слава вождя (уровень),chief's fame (level)
+ui.advisor.count.scouted,лагеря разведаны,camps scouted
+ui.advisor.count.camptaken,лагеря взяты,camps taken
+ui.advisor.count.blueprint,чертёж,blueprint
 ui.window.hero_button,Вождь (C),Chief (C)
 ui.window.hero_level,Вождь · ур. {0} (C),Chief · lv {0} (C)
 ui.window.hero_talent,Вождь: талант! (C),Chief: talent! (C)
@@ -2081,26 +2070,44 @@ ui.newgame.party,Партия,The game
 ui.newgame.advanced,Дополнительно: зерно мира,More: the seed of the world
 ui.hero.tab.chief,Вождь,Chief
 ui.hero.tab.edicts,Указы,Decrees
-ui.goals.more,Подробнее,Details
-ui.goals.less,Свернуть подробности,Hide details
-ui.goals.chain,Путь вперёд,The way ahead
-ui.goals.count.workers_of,работники ({0}),workers ({0})
-ui.goals.plan," — замысел, когда будете готовы"," — a plan, when you are ready"
-ui.goals.plan_tip,"Замысел: в ленте он появится сам, когда войско будет готово (казарма, бойцы). Хозяйство идёт первым.","A plan: it comes into the ribbon by itself once the army is ready (barracks, fighters). The economy comes first."
-ui.goals.growth.head,"Путь к эпохе «{0}» ({1}):","The way to the era «{0}» ({1}):"
-ui.goals.growth.paid,{0} строится,{0} is being built
-ui.goals.growth.opens,Откроет: {0},Opens: {0}
-ui.goals.growth.last,"Последняя эпоха: дальше растут только дома, мастерские и войско.","The last era: from here only the houses, the workshops and the army grow."
-ui.goals.founding.left,"Основание: ещё {0} дн. {1} ч — вождь добывает ×{2}","Founding: {0} d {1} h left — the chief gathers ×{2}"
-ui.goals.founding.tip,"Первые {0} дня — основание: вождь рубит и копает в {1} раз быстрее, чтобы поставить лагерь своими руками. Потом дерево и камень носят жители: лесорубы и каменщики появляются сами (окно «Жители»).","The first {0} days are the founding: the chief chops and digs {1} times faster to raise the camp by his own hands. After it the residents bring the wood and the stone: lumberjacks and stonemasons come by themselves (the residents window)."
-ui.goals.founding.over,"Основание завершено: вождь теперь добывает в {0} раз медленнее. Дерево и камень носят лесорубы и каменщики.","The founding is over: the chief now gathers {0} times slower. The lumberjacks and stonemasons bring the wood and the stone."
+ui.advisor.more,Подробнее,Details
+ui.advisor.less,Свернуть подробности,Hide details
+ui.advisor.chain,Путь вперёд,The way ahead
+ui.advisor.count.workers_of,работники ({0}),workers ({0})
+ui.advisor.plan," — замысел, когда будете готовы"," — a plan, when you are ready"
+ui.advisor.plan_tip,"Замысел: в советнике он появится сам, когда войско будет готово (казарма, бойцы). Хозяйство идёт первым.","A plan: the advisor brings it up by itself once the army is ready (barracks, fighters). The economy comes first."
+ui.advisor.growth.head,"Путь к эпохе «{0}» ({1}):","The way to the era «{0}» ({1}):"
+ui.advisor.growth.paid,{0} строится,{0} is being built
+ui.advisor.growth.opens,Откроет: {0},Opens: {0}
+ui.advisor.growth.last,"Последняя эпоха: дальше растут только дома, мастерские и войско.","The last era: from here only the houses, the workshops and the army grow."
+ui.advisor.founding.left,"Основание: ещё {0} дн. {1} ч — вождь добывает ×{2}","Founding: {0} d {1} h left — the chief gathers ×{2}"
+ui.advisor.founding.tip,"Первые {0} дня — основание: вождь рубит и копает в {1} раз быстрее, чтобы поставить лагерь своими руками. Потом дерево и камень носят жители: лесорубы и каменщики появляются сами (окно «Жители»).","The first {0} days are the founding: the chief chops and digs {1} times faster to raise the camp by his own hands. After it the residents bring the wood and the stone: lumberjacks and stonemasons come by themselves (the residents window)."
+ui.advisor.founding.over,"Основание завершено: вождь теперь добывает в {0} раз медленнее. Дерево и камень носят лесорубы и каменщики.","The founding is over: the chief now gathers {0} times slower. The lumberjacks and stonemasons bring the wood and the stone."
+ui.advisor.fix,Исправить,Fix
+ui.advisor.fix_none,"Кнопкой сейчас не помочь — что делать, сказано в подсказке","No button helps now — the hint says what to do"
+ui.advisor.gather_hint,"Вождь соберёт «{0}»: щёлкните правой кнопкой по дереву, камню или кусту рядом","The chief gathers «{0}»: right-click a tree, a rock or a bush nearby"
+ui.advisor.none,Ничего не мешает,Nothing is in the way
+ui.advisor.next,Дальше: {0},Next: {0}
+ui.advisor.arc,Летопись · {0}: {1},Chronicle · {0}: {1}
+ui.advisor.arc_done,Летопись завершена,The chronicle is complete
+ui.advisor.others,Ещё мешает,Also in the way
+ui.advisor.under_way,{0} — уже исправляется,{0} — being fixed
+goal.enemy_near.title,Враг у границы — бейте в колокол,The enemy is at the border — ring the bell
+goal.enemy_near.why,"Гонец предупредил о набеге, а тревога выключена: жители работают в поле и встретят налётчиков без укрытия, бойцы не на постах.","A messenger warned of a raid, but the alarm is off: the residents work in the open and meet the raiders without shelter, the fighters are not at their posts."
+goal.enemy_near.opens,"Что делать: «Исправить» поднимет тревогу — жители уйдут в укрытия, бойцы встанут на посты","What to do: «Fix» raises the alarm — the residents take shelter, the fighters man their posts"
+goal.no_lumberjacks.title,Нет лесорубов — дерево не идёт,No lumberjacks — no wood comes in
+goal.no_lumberjacks.why,"Лесорубом становится только лишний разнорабочий: несколько всегда остаются строить. Сейчас все руки заняты — на полях, в мастерских, в казарме. Новый житель идёт в то ремесло, чьего запаса меньше всего: дерева — значит, в лесорубы.","Only a spare laborer becomes a lumberjack: a few always stay to build. Every hand is busy now — in the fields, the workshops, the barracks. A newcomer takes the trade whose stock is lowest: short of wood, he becomes a lumberjack."
+goal.no_lumberjacks.opens,"Что делать: пока дерево рубит вождь (ПКМ по дереву); свободные места в домах приводят новых жителей","What to do: meanwhile the chief chops (right-click a tree); free places in the houses bring newcomers"
+goal.no_stonemasons.title,Нет каменщиков — камень не идёт,No stonemasons — no stone comes in
+goal.no_stonemasons.why,"Каменщиком становится только лишний разнорабочий: несколько всегда остаются строить. Сейчас все руки заняты — на полях, в мастерских, в казарме. Новый житель идёт в то ремесло, чьего запаса меньше всего: камня — значит, в каменщики.","Only a spare laborer becomes a stonemason: a few always stay to build. Every hand is busy now — in the fields, the workshops, the barracks. A newcomer takes the trade whose stock is lowest: short of stone, he becomes a stonemason."
+goal.no_stonemasons.opens,"Что делать: пока камень добывает вождь (ПКМ по камню); свободные места в домах приводят новых жителей","What to do: meanwhile the chief quarries (right-click a rock); free places in the houses bring newcomers"
 goal.houses_three.title,Улучшите три дома до III,Upgrade three houses to III
 goal.houses_three.why,"Крепости нужно сорок жителей, а город даёт не больше двадцати четырёх домов. Дом III — ещё место в каждом.","A fortress needs forty residents, and a town allows at most twenty-four houses. A house III adds a place in each."
 goal.houses_three.opens,Откроет: места для крепости,Opens: places for the fortress
 goal.raid_militia.title,Орки у стен — созовите ополчение,The orcs are at the walls — call the militia
 goal.raid_militia.why,"Двух бойцов на большой набег мало. Ополчение — до трети жителей с вилами у постов рядом с бойцами, на время боя; раненые уходят в укрытие.","Two fighters are too few for a big raid. The militia is up to a third of the villagers with pitchforks at the posts beside the fighters, for the fight; the wounded go to the shelters."
 goal.raid_militia.opens,Что делать: панель набега → «Ополчение»,What to do: the raid panel → «Militia»
-ui.goals.count.militia,ополчение,militia
+ui.advisor.count.militia,ополчение,militia
 goal.staff_sawmill.title,Поставьте лесопилку с работником,Set up a sawmill with a worker
 goal.staff_sawmill.why,"Доски нужны ратуше II, складу II и домам III. Готовая мастерская сама берёт свободного разнорабочего; если людей мало — щёлкните по ней и нажмите «+».","Boards go into town hall II, storage II and houses III. A finished workshop takes a free laborer by itself; with few people click it and press «+»."
 goal.staff_sawmill.opens,Откроет: доски из дерева,Opens: boards out of wood

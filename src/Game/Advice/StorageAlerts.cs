@@ -1,6 +1,6 @@
 using Core.Economy;
 
-namespace Game.Goals;
+namespace Game.Advice;
 
 /// <summary>A storage toast to show (<see cref="StorageAlerts.Observe"/>).</summary>
 public enum StorageAlert
@@ -8,30 +8,30 @@ public enum StorageAlert
     /// <summary>Nothing to say.</summary>
     None = 0,
 
-    /// <summary>The fill crossed <see cref="GoalAlerts.StorageWarnPermille"/>: almost full.</summary>
+    /// <summary>The fill crossed <see cref="AdvisorAlerts.StorageWarnPermille"/>: almost full.</summary>
     AlmostFull = 1,
 
-    /// <summary>The fill reached <see cref="GoalAlerts.StorageFullPermille"/>: full, the residents will stand with their loads.</summary>
+    /// <summary>The fill reached <see cref="AdvisorAlerts.StorageFullPermille"/>: full, the residents will stand with their loads.</summary>
     Full = 2,
 }
 
 /// <summary>
 /// The storage fill's colour and toasts (wave 1a, UI-006, UI-007): amber from the warning share, red at the full share; a toast
 /// when the fill crosses either line upwards — by the event, not once a day per item — and again only after it fell below the
-/// rearm share (no flicker at the line), never two within <see cref="GoalAlerts.StorageToastGapSeconds"/> real seconds (a held
+/// rearm share (no flicker at the line), never two within <see cref="AdvisorAlerts.StorageToastGapSeconds"/> real seconds (a held
 /// toast comes once the gap passed, if the fill is still up). The first look at a game is silent: a loaded full storage is red at
 /// once, without a toast. Godot-free (tested).
 /// </summary>
 public sealed class StorageAlerts
 {
-    private readonly GoalAlerts _data;
+    private readonly AdvisorAlerts _data;
     private bool _primed;
     private bool _warnArmed = true;
     private bool _fullArmed = true;
     private double _lastToast = double.NegativeInfinity;
 
     /// <summary>Creates the alerts with the thresholds of <paramref name="data"/>.</summary>
-    public StorageAlerts(GoalAlerts data) => _data = data ?? throw new ArgumentNullException(nameof(data));
+    public StorageAlerts(AdvisorAlerts data) => _data = data ?? throw new ArgumentNullException(nameof(data));
 
     /// <summary>The colour of the storage slot: <see cref="StockLevel.Low"/> (amber) from the warning share, <see cref="StockLevel.None"/> (red) at the full share.</summary>
     public StockLevel LevelOf(StorageFill fill)
@@ -48,7 +48,7 @@ public sealed class StorageAlerts
     /// storage's card): <see cref="StorageAlert.Full"/> at the full share, <see cref="StorageAlert.AlmostFull"/> from the warning
     /// share (90 %), else <see cref="StorageAlert.None"/>.
     /// </summary>
-    public static StorageAlert WarningOf(GoalAlerts data, int used, int capacity)
+    public static StorageAlert WarningOf(AdvisorAlerts data, int used, int capacity)
     {
         ArgumentNullException.ThrowIfNull(data);
         int permille = capacity <= 0 ? 0 : (int)Math.Min(1000, (long)used * 1000 / capacity);

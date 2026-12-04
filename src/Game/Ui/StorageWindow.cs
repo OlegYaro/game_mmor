@@ -480,7 +480,7 @@ public partial class StorageWindow : KitWindow
         _cellsBar.Set(fill.Used, fill.Capacity);
 
         // Step 2 wave 2.3г: «Склад: N из M» in units; from 90 % (data/ui/goals.json alerts) the bar is amber, the line asks for room.
-        Goals.StorageAlert alert = AlertOf(fill.Used, fill.Capacity);
+        Advice.StorageAlert alert = AlertOf(fill.Used, fill.Capacity);
         BarKind kind = FillKind(alert, fill.Used, fill.Capacity);
         if (_cellsBar.Kind != kind)
         {
@@ -490,11 +490,11 @@ public partial class StorageWindow : KitWindow
         _cellsText.Text = fill.Capacity == 0
             ? Tr("ui.storage.none")
             : BuildingText.Format(this, "ui.storage.cells", fill.Used, fill.Capacity, fill.Storages.Count);
-        bool full = fill.Capacity > 0 && alert != Goals.StorageAlert.None;
+        bool full = fill.Capacity > 0 && alert != Advice.StorageAlert.None;
         _full.Visible = full;
         if (full)
         {
-            _full.Set(alert == Goals.StorageAlert.Full ? StatusKind.Bad : StatusKind.Warn, Tr(alert == Goals.StorageAlert.Full ? "ui.res.storage.full" : "ui.storage.full"));
+            _full.Set(alert == Advice.StorageAlert.Full ? StatusKind.Bad : StatusKind.Warn, Tr(alert == Advice.StorageAlert.Full ? "ui.res.storage.full" : "ui.storage.full"));
         }
 
         long days = FoodSupply.DaysLeft(sim);
@@ -941,7 +941,7 @@ public partial class StorageWindow : KitWindow
         StorageEntry entry = _entries[at];
         _detailTitle.Text = BuildingText.Format(this, "ui.storage.row.title", Tr(BuildingText.NameKey(entry.DefId)), entry.Level);
         _detailBar.Set(entry.Used, entry.Capacity);
-        Goals.StorageAlert alert = AlertOf(entry.Used, entry.Capacity);
+        Advice.StorageAlert alert = AlertOf(entry.Used, entry.Capacity);
         BarKind kind = FillKind(alert, entry.Used, entry.Capacity);
         if (_detailBar.Kind != kind)
         {
@@ -950,20 +950,20 @@ public partial class StorageWindow : KitWindow
 
         _detailCells.Text = BuildingText.Format(this, InspectorPanel.StorageFillKey, entry.Used, entry.Capacity);
         _detailState.Set(
-            alert == Goals.StorageAlert.Full ? StatusKind.Bad : alert == Goals.StorageAlert.AlmostFull ? StatusKind.Warn : StatusKind.Good,
-            Tr(alert == Goals.StorageAlert.Full ? "ui.inspector.storage_full" : alert == Goals.StorageAlert.AlmostFull ? "ui.inspector.storage_almost" : "ui.storage.room"));
+            alert == Advice.StorageAlert.Full ? StatusKind.Bad : alert == Advice.StorageAlert.AlmostFull ? StatusKind.Warn : StatusKind.Good,
+            Tr(alert == Advice.StorageAlert.Full ? "ui.inspector.storage_full" : alert == Advice.StorageAlert.AlmostFull ? "ui.inspector.storage_almost" : "ui.storage.room"));
     }
 
-    // The warning of a fill of `used` of `capacity` units (data/ui/goals.json alerts: from 90 %, full); none without the goals data.
-    private static Goals.StorageAlert AlertOf(int used, int capacity) =>
-        GoalsConfig.Shared is { } goals ? Goals.StorageAlerts.WarningOf(goals.Alerts, used, capacity) : Goals.StorageAlert.None;
+    // The warning of a fill of `used` of `capacity` units (data/ui/advisor.json alerts: from 90 %, full); none without the advisor's data.
+    private static Advice.StorageAlert AlertOf(int used, int capacity) =>
+        AdvisorConfig.Shared is { } advisor ? Advice.StorageAlerts.WarningOf(advisor.Alerts, used, capacity) : Advice.StorageAlert.None;
 
-    // The colour of a fill bar: red when full, amber from the warning share, else green (the plain thresholds without the goals data).
-    private static BarKind FillKind(Goals.StorageAlert alert, int used, int capacity) =>
+    // The colour of a fill bar: red when full, amber from the warning share, else green (the plain thresholds without the advisor's data).
+    private static BarKind FillKind(Advice.StorageAlert alert, int used, int capacity) =>
         capacity == 0 ? BarKind.Neutral
-        : GoalsConfig.Shared is null ? Bar.KindFor((int)Math.Min(1000, (long)used * 1000 / capacity))
-        : alert == Goals.StorageAlert.Full ? BarKind.Bad
-        : alert == Goals.StorageAlert.AlmostFull ? BarKind.Warn
+        : AdvisorConfig.Shared is null ? Bar.KindFor((int)Math.Min(1000, (long)used * 1000 / capacity))
+        : alert == Advice.StorageAlert.Full ? BarKind.Bad
+        : alert == Advice.StorageAlert.AlmostFull ? BarKind.Warn
         : BarKind.Good;
 
     // The backpack goes to the storage chosen on «Склады», else to the first storage.

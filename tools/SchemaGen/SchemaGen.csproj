@@ -18,8 +18,8 @@
     <Compile Include="../../src/Game/Sound/AudioData.cs" Link="Game/AudioData.cs" />
     <!-- The cinema and interface data (ADR 0019) likewise. -->
     <Compile Include="../../src/Game/Cinema/CinemaData.cs" Link="Game/CinemaData.cs" />
-    <!-- The goals panel and the storage alerts (wave 1a) likewise. -->
-    <Compile Include="../../src/Game/Goals/GoalData.cs" Link="Game/GoalData.cs" />
+    <!-- The advisor «Что мешает?» and the storage alerts (step 2 wave 2.5; the goals panel of wave 1a before it) likewise. -->
+    <Compile Include="../../src/Game/Advice/AdvisorData.cs" Link="Game/AdvisorData.cs" />
     <!-- The camera's zoom (iteration 2, ADR 0031) likewise; its Godot-free arithmetic comes along for the tests. -->
     <Compile Include="../../src/Game/World/CameraData.cs" Link="Game/CameraData.cs" />
     <Compile Include="../../src/Game/World/CameraZoomMath.cs" Link="Game/CameraZoomMath.cs" />

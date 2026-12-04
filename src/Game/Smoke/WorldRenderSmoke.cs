@@ -745,7 +745,7 @@ public static class WorldRenderSmoke
         return null;
     }
 
-    // The wheel over a panel (the build menu stops the mouse, the goals panel passes it) belongs to the panel, never to the map.
+    // The wheel over a panel (the build menu stops the mouse, the advisor passes it) belongs to the panel, never to the map.
     private static string? CheckZoomOverPanels(Game.Gameplay.GameRoot root)
     {
         WorldCamera camera = root.View!.Camera;
@@ -755,7 +755,7 @@ public static class WorldRenderSmoke
         try
         {
             var panels = new List<Control> { menu };
-            panels.AddRange(root.FindChildren("*", string.Empty, true, false).OfType<Game.Ui.GoalPanel>().Where(c => c.IsVisibleInTree()));
+            panels.AddRange(root.FindChildren("*", string.Empty, true, false).OfType<Game.Ui.AdvisorPanel>().Where(c => c.IsVisibleInTree()));
             foreach (Control panel in panels)
             {
                 Vector2 point = panel.GetGlobalRect().GetCenter();

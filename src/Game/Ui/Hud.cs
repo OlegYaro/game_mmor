@@ -62,11 +62,11 @@ public partial class Hud : Control
     /// <summary>The urgent column under the bar beside the dock: the raid block and the bell (filled by the owner).</summary>
     public VBoxContainer AlertColumn { get; private set; } = null!;
 
-    /// <summary>The task column at the top right: the goals panel as the task ribbon.</summary>
+    /// <summary>The task column at the top right: the advisor «Что мешает?» heads it.</summary>
     public VBoxContainer TaskColumn { get; private set; } = null!;
 
-    /// <summary>The goals panel (the task ribbon); null before <see cref="Bind"/>.</summary>
-    public GoalPanel? Goals { get; private set; }
+    /// <summary>The advisor «Что мешает?» (step 2 wave 2.5, in the place of the goals ribbon); null before <see cref="Bind"/>.</summary>
+    public AdvisorPanel? Advisor { get; private set; }
 
     /// <summary>The top bar (clock, speed, resources, tools).</summary>
     public TopBar Bar { get; private set; } = null!;
@@ -190,7 +190,7 @@ public partial class Hud : Control
         // Iteration 2 (wave 3b, 04_ui_design §B6 п. 7): the panel «Свой набег» is gone from the column; the «Войско» window and the target
         // card of the world map took its place.
         _host = host;
-        Goals = GoalPanel.Attach(TaskColumn, host); // wave 1a: the goals panel is the task ribbon
+        Advisor = AdvisorPanel.Attach(TaskColumn, host); // step 2 wave 2.5: the advisor heads the task column
         Resources.Bind(host);
         _shown = string.Empty;
     }

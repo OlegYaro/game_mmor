@@ -44,10 +44,10 @@ public static class SchemaGenerator
             JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Cinema.CinemaFile)), options),
             nameof(Game.Cinema.CinemaFile));
 
-        // The goals panel and the storage alerts (data/ui/goals.json, wave 1a): the same strict options.
-        result[Game.Goals.GoalsFile.SchemaFileName] = Write(
-            JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Goals.GoalsFile)), options),
-            nameof(Game.Goals.GoalsFile));
+        // The advisor and the storage alerts (data/ui/advisor.json, step 2 wave 2.5): the same strict options.
+        result[Game.Advice.AdvisorFile.SchemaFileName] = Write(
+            JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Advice.AdvisorFile)), options),
+            nameof(Game.Advice.AdvisorFile));
 
         // The camera's zoom (data/ui/camera.json, ADR 0031): the same strict options.
         result[Game.World.CameraFile.SchemaFileName] = Write(

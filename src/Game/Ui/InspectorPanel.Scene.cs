@@ -79,8 +79,8 @@ public partial class InspectorPanel
             int stored = Storages.TotalStored(world, Selected);
             int capacity = Storages.CapacityOf(content, building);
             int permille = capacity == 0 ? 0 : (int)Math.Min(1000, (long)stored * 1000 / capacity);
-            Goals.StorageAlert alert = StorageAlertOf(stored, capacity);
-            StatusKind kind = alert == Goals.StorageAlert.Full ? StatusKind.Bad : alert == Goals.StorageAlert.AlmostFull ? StatusKind.Warn : StatusKind.Good;
+            Advice.StorageAlert alert = StorageAlertOf(stored, capacity);
+            StatusKind kind = alert == Advice.StorageAlert.Full ? StatusKind.Bad : alert == Advice.StorageAlert.AlmostFull ? StatusKind.Warn : StatusKind.Good;
             _ribbon.Set(kind, icon, BuildingText.Format(this, StorageFillKey, stored, capacity), StorageWarning(stored, capacity) is { } warning ? Tr(warning) : string.Empty,
                 Percent(permille), capacity == 0 ? -1 : permille, false);
             _mark.Set(kind, MarkGlyph.Icon, icon);
@@ -155,9 +155,9 @@ public partial class InspectorPanel
         int permille = capacity == 0 ? 0 : (int)Math.Min(1000, (long)stored * 1000 / capacity);
         OutpostCartStatus cart = OutpostCarts.StatusOf(sim, Selected);
         OutpostCartText = CartLine(sim, cart);
-        Goals.StorageAlert alert = StorageAlertOf(stored, capacity);
+        Advice.StorageAlert alert = StorageAlertOf(stored, capacity);
         StatusKind kind = cart.State == OutpostCartState.NoRoad ? StatusKind.Bad
-            : cart.State == OutpostCartState.WaitsForRoom || alert != Goals.StorageAlert.None ? StatusKind.Warn
+            : cart.State == OutpostCartState.WaitsForRoom || alert != Advice.StorageAlert.None ? StatusKind.Warn
             : StatusKind.Good;
         _ribbon.Set(kind, icon, BuildingText.Format(this, "ui.inspector.outpost.fill", stored, capacity), OutpostCartText, Percent(permille),
             capacity == 0 ? -1 : permille, false);
@@ -259,14 +259,14 @@ public partial class InspectorPanel
     internal const string StorageFillKey = "ui.inspector.storage_fill";
 
     // The warning share of one storage (data/ui/goals.json alerts: amber from 90 %, red when full); none without the goals data.
-    private static Goals.StorageAlert StorageAlertOf(int stored, int capacity) =>
-        GoalsConfig.Shared is { } goals ? Goals.StorageAlerts.WarningOf(goals.Alerts, stored, capacity) : Goals.StorageAlert.None;
+    private static Advice.StorageAlert StorageAlertOf(int stored, int capacity) =>
+        AdvisorConfig.Shared is { } advisor ? Advice.StorageAlerts.WarningOf(advisor.Alerts, stored, capacity) : Advice.StorageAlert.None;
 
     // The words of that warning ("almost full", "full"), or null.
     private static string? StorageWarning(int stored, int capacity) => StorageAlertOf(stored, capacity) switch
     {
-        Goals.StorageAlert.Full => "ui.inspector.storage_full",
-        Goals.StorageAlert.AlmostFull => "ui.inspector.storage_almost",
+        Advice.StorageAlert.Full => "ui.inspector.storage_full",
+        Advice.StorageAlert.AlmostFull => "ui.inspector.storage_almost",
         _ => null,
     };
 

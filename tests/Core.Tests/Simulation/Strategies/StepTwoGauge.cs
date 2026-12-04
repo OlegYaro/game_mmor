@@ -17,7 +17,7 @@ internal sealed record GaugeValue(string Metric, string Strategy, double Value, 
 /// </summary>
 internal static class StepTwoGauge
 {
-    /// <summary>The bots of the gauge: the novice who follows the goals panel only, and the bot that plays by design.</summary>
+    /// <summary>The bots of the gauge: the novice who follows the advisor «Что мешает?» only, and the bot that plays by design.</summary>
     public static readonly string[] Strategies = ["novice_hints", "design"];
 
     /// <summary>Metric 1: the game day (index) the novice's settlement becomes a town, the mean over the seeds; a seed without a town counts the run's days.</summary>
@@ -41,7 +41,10 @@ internal static class StepTwoGauge
     /// <summary>Metric 5: the player's decisions per real hour at ×1 (a game day is 15 minutes) from day <see cref="LateFromDay"/> on, the mean over the seeds.</summary>
     public const string DecisionsPerHour = "decisions_per_hour";
 
-    /// <summary>Metric 5: the longest wait between two goals of the panel done in the days <see cref="LateFromDay"/>–60, in game days, the worst seed.</summary>
+    /// <summary>
+    /// Metric 5: the longest wait between two milestones in the days <see cref="LateFromDay"/>–60, in game days, the worst seed (step 2
+    /// wave 2.5: the advisor's prologue problems, steps of the way and arc milestones done; the goals panel's warnings before).
+    /// </summary>
     public const string GoalGap = "goal_gap_days";
 
     /// <summary>The first day (index) of the «middle of the party» the decisions and the waits are measured over.</summary>

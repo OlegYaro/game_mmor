@@ -57,12 +57,15 @@ internal static class StepTwoGaugeThresholds
         new(StepTwoGauge.Repelled, "design", Ceiling: false, Quick: 700, Full: 750),
 
         // Metric 5: «не обеднело». The decisions per real hour at ×1 from day 12 on: before novice 7.7 | 5.9, design 25.6 | 26.7;
-        // the bound is the plan's own «at least 80 % of the measure before». The longest wait between two goals of the panel on the days
-        // 12–30 | 12–60, the worst seed: novice 5.8 | 7.4, design 14.9 | 13.9 days; goal: not longer than before (+3 days of noise).
+        // the bound is the plan's own «at least 80 % of the measure before». The longest wait between two milestones on the days
+        // 12–30 | 12–60, the worst seed; goal: not longer than before (+3 days of noise). Step 2 wave 2.5: a milestone is whatever the
+        // advisor ticks off — a problem that was the main one and holds again (the goals panel's warnings, the same rule), the prologue,
+        // the steps of the way, the arc's milestones. Its measure before is the goals panel's on HEAD 3204cbdf (same bots and seeds, the
+        // same rule): novice 5.2 | 9, design 6.4 | 5.2 days (the measure of wave 2.0 was 5.8 | 7.4 and 14.9 | 13.9).
         new(StepTwoGauge.DecisionsPerHour, "novice_hints", Ceiling: false, Quick: 6, Full: 4.7),
         new(StepTwoGauge.DecisionsPerHour, "design", Ceiling: false, Quick: 20.5, Full: 21.3),
-        new(StepTwoGauge.GoalGap, "novice_hints", Ceiling: true, Quick: 8.8, Full: 10.4),
-        new(StepTwoGauge.GoalGap, "design", Ceiling: true, Quick: 17.9, Full: 16.9),
+        new(StepTwoGauge.GoalGap, "novice_hints", Ceiling: true, Quick: 8.2, Full: 12),
+        new(StepTwoGauge.GoalGap, "design", Ceiling: true, Quick: 9.4, Full: 8.2),
     ];
 
     /// <summary>The bound of a measured value, or null when it has none.</summary>

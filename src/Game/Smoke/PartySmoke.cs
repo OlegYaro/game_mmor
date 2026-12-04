@@ -138,12 +138,13 @@ public static class PartySmoke
 
         window.Close();
 
-        // The goal panel's long line is the arc's next milestone.
-        GoalPanel? goals = root.FindChild(GoalPanel.NodeName, true, false) as GoalPanel;
-        goals?.Refresh(10);
-        if (goals is null || goals.TitleOf(Game.Goals.GoalHorizon.Long).Length == 0 || goals.TitleOf(Game.Goals.GoalHorizon.Long).Contains("goal.", StringComparison.Ordinal))
+        // The advisor's arc line names the arc's next milestone (step 2 wave 2.5).
+        AdvisorPanel? advisor = root.FindChild(AdvisorPanel.NodeName, true, false) as AdvisorPanel;
+        advisor?.Refresh(10);
+        if (advisor?.Advisor?.Arc is not { } arc || !advisor.ArcText.Contains(advisor.Tr("goal." + arc.Milestone.Id + ".title"), StringComparison.Ordinal)
+            || advisor.ArcText.Contains("goal.", StringComparison.Ordinal) || advisor.ArcText.Contains("ui.", StringComparison.Ordinal))
         {
-            return $"party: the goal panel shows no milestone of the party ('{goals?.TitleOf(Game.Goals.GoalHorizon.Long)}')";
+            return $"party: the advisor shows no milestone of the arc ('{advisor?.ArcText}')";
         }
 
         // A victory pauses under the outcome card; «Continue» gives the game back.
