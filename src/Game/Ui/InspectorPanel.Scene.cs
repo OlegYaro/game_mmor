@@ -95,7 +95,7 @@ public partial class InspectorPanel
     private void ShowWorkState(Simulation sim, GameWorld world, BuildingDef def, Godot.Texture2D? icon)
     {
         ContentCatalog content = sim.Content;
-        if (_garrison && Outposts.IsOutpost(def) && world.Inventories.Has(Selected))
+        if (_garrison && Outposts.IsOutpost(def))
         {
             ShowOutpost(sim, world, icon);
             return;
