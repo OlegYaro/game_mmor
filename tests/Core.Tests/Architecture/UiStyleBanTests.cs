@@ -28,7 +28,7 @@ public sealed partial class UiStyleBanTests
         // UI v2 wave 7: the menus.
         "src/Game/Ui/NewGamePanel.cs", "src/Game/Ui/SlotListPanel.cs", "src/Game/Ui/CreditsPanel.cs", "src/Game/Ui/TravelScreen.cs",
         "src/Game/Ui/ResourceIcon.cs", "src/Game/Ui/DevConsolePanel.cs", "src/Game/Menu/MenuKit.cs", "src/Game/Menu/MainMenu.cs",
-        "src/Game/Menu/PauseMenu.cs", "src/Game/Menu/LoadingScreen.cs", "src/Game/Menu/BuildMenuPreview.cs",
+        "src/Game/Menu/PauseMenu.cs", "src/Game/Menu/LoadingScreen.cs",
 
         // UI v2 wave 8: the last one-off styles left the list.
         "src/Game/Ui/FloatingText.cs", "src/Game/Ui/LetterCard.cs", "src/Game/Ui/RaidPanel.cs",

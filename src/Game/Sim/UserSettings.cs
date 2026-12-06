@@ -35,7 +35,6 @@ public static class UserSettings
     private const string ScrollZoomsKey = "trackpad_scroll_zooms";
     private const string UiScaleKey = "ui_scale";
     private const string ColorPresetKey = "color_preset";
-    private const string BuildMenuKey = "build_menu";
     private const string PlatesKey = "plates_for_all";
     private const string WarpBrakeKey = "warp_brake_construction";
     private const string WeatherKey = "weather";
@@ -219,23 +218,6 @@ public static class UserSettings
         }
     }
 
-    /// <summary>«Меню стройки» (FINAL-SPEC §1, §5.9): the shelf at the bottom (the default) or the ring at the cursor.</summary>
-    public static BuildMenuMode BuildMenu { get; private set; } = BuildMenuMode.Shelf;
-
-    /// <summary>Raised after <see cref="BuildMenu"/> changed.</summary>
-    public static event Action? BuildMenuChanged;
-
-    /// <summary>Chooses the build menu, tells the game and saves.</summary>
-    public static void SetBuildMenu(BuildMenuMode mode)
-    {
-        if (Enum.IsDefined(mode) && mode != BuildMenu)
-        {
-            BuildMenu = mode;
-            BuildMenuChanged?.Invoke();
-            Save();
-        }
-    }
-
     /// <summary>
     /// «Плашки жителей у всех» (UI v2 wave 6, CONTROLS §4.3): every resident carries its plate on the map; off (the default) only those
     /// who need a look do (soldiers, the hurt, the idle, the selected and the pointed one).
@@ -330,7 +312,6 @@ public static class UserSettings
             TrackpadScrollZooms = config.GetValue(Section, ScrollZoomsKey, false).AsBool();
             UiScale = Math.Max(0, config.GetValue(Section, UiScaleKey, 0).AsInt32());
             ColorPreset = config.GetValue(Section, ColorPresetKey, string.Empty).AsString();
-            BuildMenu = UiPrefs.BuildMenuOr(config.GetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenuMode.Shelf)).AsString());
             PlatesForAll = config.GetValue(Section, PlatesKey, false).AsBool();
             WarpBrakeOnConstruction = config.GetValue(Section, WarpBrakeKey, false).AsBool();
             Weather = config.GetValue(Section, WeatherKey, true).AsBool();
@@ -431,7 +412,6 @@ public static class UserSettings
         config.SetValue(Section, ScrollZoomsKey, TrackpadScrollZooms);
         config.SetValue(Section, UiScaleKey, UiScale);
         config.SetValue(Section, ColorPresetKey, ColorPreset);
-        config.SetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenu));
         config.SetValue(Section, PlatesKey, PlatesForAll);
         config.SetValue(Section, WarpBrakeKey, WarpBrakeOnConstruction);
         config.SetValue(Section, WeatherKey, Weather);

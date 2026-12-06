@@ -1,11 +1,10 @@
 namespace Game.Ui;
 
 /// <summary>
-/// The geometry of the rings at the cursor (UI v2 wave 6: the ring of orders, FINAL-SPEC §5.7, and the build ring, CONTROLS §4.5 B),
+/// The geometry of the ring of orders at the cursor (UI v2 wave 6, FINAL-SPEC §5.7; the build ring went in step 2 wave 2.7, P-256),
 /// Godot-free so the tests check it: where the slots stand (the first at the top, then clockwise, as in mockup 09), which slot a point
-/// falls in (by its angle, between an inner dead zone and an outer reach), where the arc of a second level spreads around its parent's
-/// angle, and where the centre goes so the whole ring stays on the canvas. Angles in radians, 0 to the right, growing clockwise (the
-/// screen's y points down).
+/// falls in (by its angle, between an inner dead zone and an outer reach), and where the centre goes so the whole ring stays on the
+/// canvas. Angles in radians, 0 to the right, growing clockwise (the screen's y points down).
 /// </summary>
 public static class RingMath
 {
@@ -39,51 +38,6 @@ public static class RingMath
         float step = 2 * MathF.PI / count;
         float angle = Normalize(MathF.Atan2(dy, dx) - Top + (step / 2));
         return Math.Min(count - 1, (int)(angle / step));
-    }
-
-    /// <summary>
-    /// The angles of <paramref name="count"/> slots of a second level on an arc of <paramref name="radius"/>, centred on
-    /// <paramref name="around"/> and <paramref name="spacing"/> pixels apart along the arc (the medallions never overlap).
-    /// </summary>
-    public static float[] ArcAngles(float around, int count, float radius, float spacing)
-    {
-        var angles = new float[Math.Max(0, count)];
-        if (count <= 0 || radius <= 0)
-        {
-            return angles;
-        }
-
-        float step = spacing / radius;
-        float first = around - (step * (count - 1) / 2);
-        for (int i = 0; i < count; i++)
-        {
-            angles[i] = first + (i * step);
-        }
-
-        return angles;
-    }
-
-    /// <summary>
-    /// The one of <paramref name="points"/> (offsets from the centre) whose disc of <paramref name="radius"/> holds the offset
-    /// (<paramref name="dx"/>, <paramref name="dy"/>), the nearest when discs overlap; -1 for none.
-    /// </summary>
-    public static int DiscAt(float dx, float dy, IReadOnlyList<(float X, float Y)> points, float radius)
-    {
-        ArgumentNullException.ThrowIfNull(points);
-        int best = -1;
-        float bestDistance = radius * radius;
-        for (int i = 0; i < points.Count; i++)
-        {
-            float ex = dx - points[i].X;
-            float ey = dy - points[i].Y;
-            float d = (ex * ex) + (ey * ey);
-            if (d <= bestDistance)
-            {
-                (best, bestDistance) = (i, d);
-            }
-        }
-
-        return best;
     }
 
     /// <summary>The centre moved as little as needed so a ring reaching <paramref name="reach"/> around it stays inside the canvas.</summary>

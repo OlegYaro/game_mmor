@@ -68,9 +68,6 @@ public partial class ResidentsWindow : KitWindow
     protected override string TitleKey => "ui.hub.city";
 
     /// <inheritdoc/>
-    protected override Key ToggleKey => Key.P;
-
-    /// <inheritdoc/>
     protected override WindowClass Class => WindowClass.Hub;
 
     /// <inheritdoc/>

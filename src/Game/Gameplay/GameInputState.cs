@@ -7,7 +7,10 @@ namespace Game.Gameplay;
 /// </remarks>
 public enum InputMode
 {
-    /// <summary>The hero: WASD and clicks steer it, the camera follows it; a click on a fighter selects it, the right button orders the selection.</summary>
+    /// <summary>
+    /// The city (the name is kept from the time the hero was steered by hand): the left button selects a fighter, a squad or the chief,
+    /// the right button orders the selection (the chief when no fighter is selected), W, A, S and D pan the camera (step 2 wave 2.7).
+    /// </summary>
     Hero = 0,
 
     /// <summary>
@@ -19,7 +22,7 @@ public enum InputMode
     /// <summary>
     /// The battle mode (iteration 2, Б22, owner's decision 05.11.2026 OD-E01, 03_combat_design §17): a battle theatre is shown. The keys
     /// of the city do not work (<c>data/ui/keys.json</c>, context <c>battle</c>), the city's windows are closed, WASD pans the camera
-    /// within the theatre's bounds, the clicks select and order fighters as in the city; the hero is not steered.
+    /// within the theatre's bounds, the clicks select and order fighters as in the city; the chief is not selected or sent.
     /// </summary>
     Battle = 3,
 }
@@ -30,15 +33,8 @@ public enum InputMode
 /// </summary>
 public sealed class GameInputState
 {
-    /// <summary>Who the player steers now (the hero, or the world map is open).</summary>
+    /// <summary>What the player plays now (the city, the world map, the battle mode).</summary>
     public InputMode Mode { get; set; }
-
-    /// <summary>
-    /// True while the hero is out of the player's hands (30.10.2026): it sits in the shelter or walks there (the alarm), or the
-    /// player chose to command its own raid from afar. Clicks and WASD
-    /// do not steer the hero then; WASD pans the free camera. Set by <see cref="CommandMode"/>.
-    /// </summary>
-    public bool HeroHandsOff { get; set; }
 
     /// <summary>True while the build mode owns the mouse (preview, placement, move); hero clicks are ignored.</summary>
     public bool BuildModeActive { get; set; }

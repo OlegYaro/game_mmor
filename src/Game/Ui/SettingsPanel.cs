@@ -35,7 +35,6 @@ public partial class SettingsPanel : MenuWindow
     private readonly MenuItemButton[] _tabs = new MenuItemButton[_tabKeys.Length];
     private readonly HSlider[] _busVolumes = new HSlider[BusVolumeKeys.Length];
     private readonly Label[] _busValues = new Label[BusVolumeKeys.Length];
-    private readonly List<ChoiceCard> _buildCards = [];
     private readonly int[] _scaleSteps;
     private readonly ScrollContainer _pageScroll;
     private Segmented _uiScale = null!;
@@ -47,7 +46,6 @@ public partial class SettingsPanel : MenuWindow
     private CheckButton _raidPause = null!;
     private CheckButton _instantText = null!;
     private CheckButton _trackpadZoom = null!;
-    private Segmented _buildMenu = null!;
     private CheckButton _platesForAll = null!;
     private CheckButton _weather = null!;
     private Segmented _shake = null!;
@@ -126,12 +124,6 @@ public partial class SettingsPanel : MenuWindow
     /// <summary>The scale steps of <see cref="UiScaleSelector"/>: 0 «Авто», then the percent steps.</summary>
     public IReadOnlyList<int> ScaleSteps => _scaleSteps;
 
-    /// <summary>The «Меню стройки» choice, in the order of <see cref="UiPrefs.BuildMenuModes"/> (smoke tests and review shots).</summary>
-    public Segmented BuildMenuChoice => _buildMenu;
-
-    /// <summary>The cards of the build menus, in the order of <see cref="UiPrefs.BuildMenuModes"/>.</summary>
-    public IReadOnlyList<ChoiceCard> BuildMenuCards => _buildCards;
-
     /// <summary>The «Плашки жителей у всех» switch (smoke tests).</summary>
     public CheckButton PlatesForAllBox => _platesForAll;
 
@@ -180,13 +172,6 @@ public partial class SettingsPanel : MenuWindow
     public void Refresh()
     {
         _refreshing = true;
-        int build = Math.Max(0, UiPrefs.BuildMenuModes.ToList().IndexOf(UserSettings.BuildMenu));
-        _buildMenu.Select(build);
-        for (int i = 0; i < _buildCards.Count; i++)
-        {
-            _buildCards[i].Chosen = i == build;
-        }
-
         _platesForAll.ButtonPressed = UserSettings.PlatesForAll;
         _uiScale.Select(Math.Max(0, Array.IndexOf(_scaleSteps, UserSettings.UiScale)));
         ThemeScale scale = ThemeConfig.Shared.Scale;
@@ -254,30 +239,10 @@ public partial class SettingsPanel : MenuWindow
         }
     }
 
-    // The build menu (UI v2 wave 6) as cards with their pictures; the scale (ADR 0032), the plates, the cinema (ADR 0019): level,
-    // the pause at a raid letter, the instant text. The interface has one style (ADR 0041), so there is no choice of it.
+    // The scale (ADR 0032), the plates, the cinema (ADR 0019): level, the pause at a raid letter, the instant text. The interface has one
+    // style (ADR 0041) and one build menu, the shelf (step 2 wave 2.7, P-256), so there is no choice of either.
     private void BuildInterface(VBoxContainer page)
     {
-        // UI v2 wave 6 (FINAL-SPEC §5.9): «Меню стройки» — the shelf at the bottom or the ring at the cursor, switched at once.
-        page.AddChild(MenuKit.Section("ui.settings.build_menu"));
-        _buildMenu = new Segmented("BuildMenuMode", [.. UiPrefs.BuildMenuModes.Select(m => "ui.settings.build_menu." + UiPrefs.Id(m))]) { Visible = false };
-        _buildMenu.Chosen += index => Apply(() => UserSettings.SetBuildMenu(UiPrefs.BuildMenuModes[index]));
-        page.AddChild(_buildMenu);
-        var builds = new HBoxContainer { Name = "BuildMenus", MouseFilter = MouseFilterEnum.Ignore };
-        for (int i = 0; i < UiPrefs.BuildMenuModes.Count; i++)
-        {
-            int index = i;
-            string id = UiPrefs.Id(UiPrefs.BuildMenuModes[i]);
-            ChoiceCard card = PictureCard("BuildCard" + id, new BuildMenuPreview(UiPrefs.BuildMenuModes[i]), "ui.settings.build_menu." + id, "ui.settings.build_menu." + id + ".desc");
-            card.Pressed += () => _buildMenu.Press(index);
-            _buildCards.Add(card);
-            builds.AddChild(card);
-        }
-
-        builds.AddChild(Aside("ui.settings.build_menu.tip"));
-        page.AddChild(builds);
-
-        page.AddChild(MenuKit.Gap(0, Tok.SpaceS));
         page.AddChild(MenuKit.Section("ui.settings.section.screen"));
         _uiScale = new Segmented("UiScale", [.. _scaleSteps.Select(p => p == UiScaleMath.Auto ? "ui.settings.ui_scale.auto" : string.Create(CultureInfo.InvariantCulture, $"{p} %"))]);
         _uiScale.Chosen += index => Apply(() => UserSettings.SetUiScale(_scaleSteps[index]));
@@ -446,25 +411,6 @@ public partial class SettingsPanel : MenuWindow
         }
     }
 
-    private static ChoiceCard PictureCard(string id, Control picture, string titleKey, string descKey)
-    {
-        var card = new ChoiceCard(id, null, titleKey, descKey) { SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        card.Content.AddChild(picture);
-        card.Content.MoveChild(picture, 0);
-        card.Content.AddChild(MenuKit.Gap(0, Tok.SpaceXs));
-        card.Content.MoveChild(card.Content.GetChild(card.Content.GetChildCount() - 1), 1);
-        return card;
-    }
-
-    private static Label Aside(string key)
-    {
-        Label text = UiTheme.Label(key, UiTheme.Muted);
-        text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        text.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        return text;
-    }
-
     private static HBoxContainer Row(Control a, Control b)
     {
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -524,7 +470,6 @@ public partial class SettingsPanel : MenuWindow
                 UserSettings.SetShake(ShakeLevel.Full);
                 break;
             case 1:
-                UserSettings.SetBuildMenu(BuildMenuMode.Shelf);
                 UserSettings.SetUiScale(UiScaleMath.Auto);
                 UserSettings.SetPlatesForAll(false);
                 UserSettings.SetCinema(cinema?.Level ?? CinemaLevel.Full);

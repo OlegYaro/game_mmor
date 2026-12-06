@@ -8,13 +8,13 @@ public enum Hub
     /// <summary>«Стройка»: the build shelf (B); no window.</summary>
     Build = 0,
 
-    /// <summary>«Город»: the stock and the trade, the workplaces, the residents (K; J and P open its other pages).</summary>
+    /// <summary>«Город»: the stock and the trade, the workplaces, the residents (K).</summary>
     City = 1,
 
-    /// <summary>«Мир»: the world map with the army and the embassies (M; O and V open it too).</summary>
+    /// <summary>«Мир»: the world map with the army and the embassies (M).</summary>
     World = 2,
 
-    /// <summary>«Летопись»: the chief, his talents and decrees, the news and the letters (C; H opens its chronicle).</summary>
+    /// <summary>«Летопись»: the chief, his talents and decrees, the news and the letters (C).</summary>
     Chronicle = 3,
 }
 
@@ -24,7 +24,7 @@ public enum Hub
 /// <param name="Id">Stable id (<c>storage</c>, <c>residents</c>, <c>map</c>…).</param>
 /// <param name="Hub">The window it belongs to.</param>
 /// <param name="TitleKey">Translation key of its short name (the tab of the window's page bar).</param>
-/// <param name="Key">The key that opens it («K», «P»).</param>
+/// <param name="Key">The window's key on its main page («K»), empty on the other pages (step 2 wave 2.7: one key per window).</param>
 /// <param name="IsOpen">True while it is shown.</param>
 /// <param name="Open">Shows it.</param>
 /// <param name="Close">Hides it.</param>
@@ -34,7 +34,7 @@ public sealed record HubPage(string Id, Hub Hub, string TitleKey, string Key, Fu
 /// <summary>
 /// The one place that knows which page belongs to which window (UI v2 wave 3, CONTROLS §2 «не больше одного большого окна»; step 2
 /// wave 2.6b: three windows «Город», «Мир», «Летопись»): the pages register here with their window; a page that opens — by the dock, by
-/// its own key (J, K, T, P, M, O, V, C, H) or by any other path — closes every other big page; the active window is the window of the
+/// its window's key (K, M, C; step 2 wave 2.7) or by any other path — closes every other big page; the active window is the window of the
 /// big page open (else of the build shelf), the dock lights it and the window's page bar (<see cref="WindowPageBar"/>) marks the page.
 /// A press on a window's button opens its preferred page (<see cref="Prefer"/>), else its first one; a press on the active window closes
 /// it. Esc stays with the windows. Godot-free: it only calls the pages' delegates.

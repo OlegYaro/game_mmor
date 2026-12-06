@@ -181,7 +181,7 @@ public partial class UiShots : Node
 
         if (GameSettings.UiShotsScene == "build")
         {
-            await RunBuildAsync(); // UI v2 wave 6: the build shelf, its hover card, the ghost's plate, the build ring
+            await RunBuildAsync(); // UI v2 wave 6: the build shelf, its hover card, the ghost's plate
             GetTree().Quit(0);
             return;
         }
@@ -424,6 +424,18 @@ public partial class UiShots : Node
         _host.Simulation.Step(3);
         mode._Process(0);
         mode.Refresh();
+
+        // Step 2 wave 2.7 (P-257): the chief selected like a squad — his ring, the group panel's line and his verb at the cursor.
+        if (mode.SelectChief())
+        {
+            mode.SetSelection(mode.Squad.Select(m => m.Entity), add: false);
+            Vector2 fighters = MiddleOfSelection(mode);
+            mode.SelectChief();
+            Hover(fighters + new Vector2(200, -60));
+            await Shot("07a_chief_selected");
+            mode.ClearSelection();
+        }
+
         mode.SetSelection(mode.Squad.Select(m => m.Entity), add: false);
         Vector2 middle = MiddleOfSelection(mode);
         Vector2 ground = middle + new Vector2(260, 90);

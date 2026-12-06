@@ -14,14 +14,13 @@ namespace Game.Gameplay;
 /// UI v2 wave 6 screenshots of the build menu (<c>UI_SHOTS_SCENE=build</c>; mockup 03_build): a small settlement stands, then the shelf on
 /// «Еда» with the mill pointed at (its hover card over the tile, its price lit in the top bar), a category with its locked buildings folded
 /// into the group and unfolded, every category in turn, the ghost of a building on a taken spot (the plate at the cursor with the refusal)
-/// and on a free one, and the build ring of the settings (the categories, the arc of «Еда» with the mill pointed at). The setting is put
-/// back afterwards. Not a test: the pictures are looked at by a person.
+/// and on a free one. Step 2 wave 2.7 (P-256): the shelf is the one build menu, the build ring is gone. Not a test: the pictures are looked
+/// at by a person.
 /// </summary>
 public partial class UiShots
 {
     private async Task RunBuildAsync()
     {
-        BuildMenuMode before = UserSettings.BuildMenu;
         try
         {
             await Frames(10);
@@ -30,7 +29,6 @@ public partial class UiShots
             Give("wood", 120);
             Give("stone", 40);
             await Frames(10);
-            UserSettings.SetBuildMenu(BuildMenuMode.Shelf);
             var menu = _root.GetNode<BuildMenu>("Ui/Root/BuildMenu");
             menu.ToggleVisible();
             await ShelfShot(menu, "food", "mill", "b01_shelf_food_mill");
@@ -58,33 +56,12 @@ public partial class UiShots
             menu.Hover(null);
             menu.ToggleVisible();
             await GhostShots(built);
-
-            // The build ring of the settings: the categories, then the arc of «Еда» with the mill pointed at.
-            UserSettings.SetBuildMenu(BuildMenuMode.Ring);
-            if (_root.BuildRing is { } ring)
-            {
-                Vector2 middle = GetViewport().GetVisibleRect().Size / 2;
-                _root.ToggleBuildMenu(middle);
-                await Frames(4);
-                await Shot("b20_ring_categories");
-                ring.ShowCategory(menu.Categories.ToList().IndexOf("food"));
-                int mill = ring.ArcIds.ToList().IndexOf("mill");
-                ring.PointBuilding(Math.Max(0, mill));
-                await Seconds(1.2);
-                await Shot("b21_ring_food_mill");
-                ring.Close();
-            }
-
             GD.Print($"UI_SHOTS done: {_count} files in {_dir} (shelf {menu.Size})");
         }
         catch (Exception e)
         {
             GD.PrintErr($"UI_SHOTS: failed: {e}");
             GetTree().Quit(1);
-        }
-        finally
-        {
-            UserSettings.SetBuildMenu(before);
         }
     }
 

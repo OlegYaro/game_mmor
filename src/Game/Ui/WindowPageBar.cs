@@ -7,7 +7,7 @@ namespace Game.Ui;
 /// The page tabs of a window made of several surfaces (step 2 wave 2.6b, UX-35: «Город» — «Склад», «Назначения», «Люди»): every
 /// surface of the window carries one in its head after the window's title, so the player sees one window whose tabs swap its page. A
 /// tab opens its page through the <see cref="HubRouter"/> (which closes the page open before); the bar marks the page open now and
-/// follows the router. The tab's tooltip names the page's key.
+/// follows the router. The main page's tab names the window's key in its tooltip (the other pages have no key, step 2 wave 2.7).
 /// </summary>
 public partial class WindowPageBar : KitTabBar
 {
@@ -24,7 +24,10 @@ public partial class WindowPageBar : KitTabBar
         foreach (HubPage page in _pages)
         {
             KitTab tab = Add("Page_" + page.Id, page.TitleKey);
-            tab.TooltipText = page.Key;
+            if (page.Key.Length > 0)
+            {
+                tab.TooltipText = page.Key;
+            }
         }
 
         TabChosen += index => _router.Open(_pages[index].Id);

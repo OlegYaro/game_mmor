@@ -248,9 +248,9 @@ public partial class GameRoot : Node
             _residentPicker = new ResidentPicker { Name = "ResidentPicker" };
             AddChild(_residentPicker);
             // After the resident picker for the same reason: the army control sees the mouse and keys first. A ground click it
-            // held back for a box comes back here and goes on to the resident picker, then to the hero.
-            _commandMode = new CommandMode { Name = "CommandMode", GroundClick = OnGroundClick };
-            _commandMode.HandsOffChanged += ApplyHandsOff;
+            // held back for a box comes back here and goes on to the resident picker; the right click without fighters selected is the
+            // chief's (step 2 wave 2.7, P-257: the left button selects, the right one does).
+            _commandMode = new CommandMode { Name = "CommandMode", GroundClick = OnGroundClick, ChiefAct = OnChiefClick };
             AddChild(_commandMode);
             if (_minimapView is not null)
             {
@@ -370,7 +370,7 @@ public partial class GameRoot : Node
         _outcome.LoadRequested += () => GetNode<PauseMenu>("Ui/Root/PauseMenu").OpenLoad();
         _outcome.MenuRequested += () => ExitToMenuRequested?.Invoke();
 
-        // UI v2 wave 6: the build ring, the ring of orders and the resident's mini-card (GameRoot.Rings.cs).
+        // UI v2 wave 6: the ring of orders and the resident's mini-card (GameRoot.Rings.cs).
         AddRings(ui);
 
         // Iteration 2 (Б22): the battle mode's HUD, intro and result card (GameRoot.Battle.cs).
@@ -477,8 +477,6 @@ public partial class GameRoot : Node
             _host.SimulationChanged -= OnSimulationChanged;
         }
 
-        UnwireRings();
-
         // The price lit in the top bar is static and its owner (the build ghost, the shelf) goes with this scene.
         CostHighlight.Reset();
 
@@ -486,21 +484,19 @@ public partial class GameRoot : Node
         CreatureLook.Release();
     }
 
-    // A left click on the map the army control held back (no fighter there, no box): a resident gets its card, else the hero
-    // walks there when `walk` (with fighters selected the click only dropped them).
-    // In the battle mode the ground belongs to the battle: no resident's card, no hero walking (03_combat_design §17.3).
-    private void OnGroundClick(Vector2 screen, bool walk)
+    // A left click on the map the army control held back (no fighter or chief there, no box): a resident gets its card. It never walks
+    // anybody (step 2 wave 2.7, P-257). In the battle mode the ground belongs to the battle: no resident's card (03_combat_design §17.3).
+    private void OnGroundClick(Vector2 screen)
     {
-        if (InputState.BattleActive)
+        if (!InputState.BattleActive)
         {
-            return;
-        }
-
-        if (_residentPicker?.ClickAt(screen) != true && walk)
-        {
-            _playerInput?.ClickAt(screen);
+            _residentPicker?.ClickAt(screen);
         }
     }
+
+    // The right click without fighters selected (the chief selected, or nobody): the chief gathers, opens or walks there. Never in the
+    // battle mode, where the hero input is switched off and the ground belongs to the battle.
+    private bool OnChiefClick(Vector2 screen) => !InputState.BattleActive && _playerInput?.ClickAt(screen) == true;
 
     // The big map opened (the world map mode) or closed (back to the mode before, unless the alarm changed it meanwhile).
     private void OnMapExpanded(bool open)
@@ -644,7 +640,7 @@ public partial class GameRoot : Node
 
         WireBuildingUi();
         WireWindows(host);
-        WireRings(host, GetNode<BuildMenu>("Ui/Root/BuildMenu"));
+        WireRings(host);
         DevConsolePanel console = GetNode<DevConsolePanel>("Ui/Root/DevConsolePanel");
         console.Bind(host);
         console.CameraRequested += (x, y) => CenterCamera(x, y);
@@ -694,8 +690,8 @@ public partial class GameRoot : Node
         }
         BuildMode.Refused += key => _host?.ShowToast(key);
         inspector.CloseRequested += Selection.Clear;
-        // UI v2 wave 6: B opens the build menu of the settings — the shelf, or the ring around the cursor.
-        BuildMode.ToggleRequested += () => ToggleBuildMenu(GetViewport().GetMousePosition());
+        // B opens the build shelf (step 2 wave 2.7, P-256: the one build menu).
+        BuildMode.ToggleRequested += ToggleBuildMenu;
         menu.BuildingHovered += id =>
         {
             _hoveredBuilding = id;
@@ -710,12 +706,13 @@ public partial class GameRoot : Node
 
             UpdateVeinHighlight();
         };
-        // A building and a resident are never selected together.
+        // A building and a resident are never selected together, nor with the chief (step 2 wave 2.7: a card that opens takes the selection).
         ResidentSelection.ResidentSelected += resident =>
         {
             if (resident != Core.Entities.EntityId.None)
             {
                 Selection.Clear();
+                _commandMode?.DeselectChief();
             }
         };
         Selection.BuildingSelected += entity =>
@@ -723,6 +720,7 @@ public partial class GameRoot : Node
             if (entity != Core.Entities.EntityId.None)
             {
                 ResidentSelection.Clear();
+                _commandMode?.DeselectChief();
             }
 
             if (entity == Core.Entities.EntityId.None)
@@ -811,8 +809,6 @@ public partial class GameRoot : Node
             _minimapView.Bind(_host.Simulation, _worldView?.Camera);
         }
 
-        // A new game starts with the hero in the player's hands (the army control takes it out again next frame if it shelters).
-        _commandMode?.SetHandsOff(false);
         BindHero();
         BindResidents();
         BindCombat();
@@ -824,11 +820,11 @@ public partial class GameRoot : Node
 
         if (_entities is { HasHero: true } entities && _worldView is not null)
         {
-            // Follow the hero (F returns to it). Wave 1a (CTRL-011): WASD always belong to the hero and never pan; the arrows,
-            // the screen edge, the middle button and the wheel move the camera.
+            // The camera starts on the chief and follows him until the player moves it; F returns to him. Step 2 wave 2.7 (P-257, ADR
+            // 0041): W, A, S and D always pan, like the arrows, the screen edge and the middle button; the wheel zooms.
             _worldView.Camera.FollowProvider = () => entities.HeroFollowPoint;
             _worldView.Camera.KeyPanEnabled = true;
-            _worldView.Camera.WasdPanEnabled = false;
+            _worldView.Camera.WasdPanEnabled = true;
             _worldView.Camera.Recenter();
         }
     }
@@ -949,27 +945,6 @@ public partial class GameRoot : Node
         return _combat?.NodeOf(entity) is { Visible: true } other ? other.Position + (_combat.SpriteOf(entity)?.Position ?? Vector2.Zero) : null;
     }
 
-    // The hero went out of the player's hands (the shelter, commanding its raid from afar): the camera stops following it and
-    // pans with the arrows, the edge and the middle button (wave 1a, CTRL-011: WASD never pan, they wait for the hero); back
-    // in the player's hands the camera follows the hero again.
-    private void ApplyHandsOff(bool off)
-    {
-        // In the battle mode the camera is free whatever the hero does (it comes back with the mode's end).
-        if (_worldView is null || _entities is not { HasHero: true } || InputState.BattleActive)
-        {
-            return;
-        }
-
-        if (off)
-        {
-            _worldView.Camera.Release();
-        }
-        else
-        {
-            _worldView.Camera.Recenter();
-        }
-    }
-
     // UI v2 wave 4 (FINAL-SPEC §5.6): «Назначения» opened on a place that would sit under the panel: the camera moves the place up
     // into the strip of the town left above the panel.
     private void NudgeCamera(Core.Entities.EntityId building)
@@ -991,14 +966,14 @@ public partial class GameRoot : Node
         }
     }
 
-    // Step 2 wave 2.5 (the advisor's «Исправить» of a problem that asks to gather): nothing else is chosen, so a right click orders the
-    // hero, and the camera follows him again.
+    // Step 2 wave 2.5 (the advisor's «Исправить» of a problem that asks to gather): the chief is selected (step 2 wave 2.7), so a right
+    // click orders him, and the camera follows him again.
     private void FocusHero()
     {
         BuildMode.Cancel();
         Selection.Clear();
         ResidentSelection.Clear();
-        _commandMode?.ClearSelection();
+        _commandMode?.SelectChief();
         _worldView?.Camera.Recenter();
     }
 

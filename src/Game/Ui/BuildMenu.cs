@@ -18,8 +18,8 @@ namespace Game.Ui;
 /// the name, the building site rising, what it gives, what it needs); a click chooses the building (<see cref="BuildingChosen"/>), the
 /// panel closes and the build mode puts the ghost on the map. The tiles that are not open yet are folded at the row's end into one group
 /// «Откроется: Ратуша ур. 2 · 3 здания»; a click on the group unfolds them (dimmed, with their reason) and folds them back. The panel does
-/// not handle B: <see cref="ToggleVisible"/> is called by the owner. The same entries feed the build ring (<see cref="BuildRing"/>), the
-/// other «Меню стройки» of the settings.
+/// not handle B: <see cref="ToggleVisible"/> is called by the owner. Since step 2 wave 2.7 (P-256) it is the one build menu: the build
+/// ring at the cursor is gone.
 /// </summary>
 public partial class BuildMenu : Control
 {
@@ -99,9 +99,6 @@ public partial class BuildMenu : Control
 
     /// <summary>Quarter turns asked for the next placement (0..3); the owner applies and clears it.</summary>
     public int PendingRotation { get; set; }
-
-    /// <summary>The icon id of a category (the ring draws it too).</summary>
-    public string IconOf(string category) => _layout.Tabs.FirstOrDefault(t => t.Id == category)?.Icon ?? string.Empty;
 
     public override void _Ready()
     {
@@ -355,17 +352,7 @@ public partial class BuildMenu : Control
         return true;
     }
 
-    /// <summary>Fills <paramref name="card"/> with building <paramref name="id"/> as the shelf's hover card shows it (the ring's card).</summary>
-    public void FillCard(BuildTipCard card, string id)
-    {
-        ArgumentNullException.ThrowIfNull(card);
-        if (_host is { IsRunning: true } host && _entries.TryGetValue(id, out Entry? entry))
-        {
-            card.Show(host.Simulation, entry.Def, "ui.build.tab." + entry.Tab, entry.FullReason, PendingRotation);
-        }
-    }
-
-    /// <summary>Raises <see cref="BuildingHovered"/> (the ring points at its buildings through the shelf's wiring).</summary>
+    /// <summary>Raises <see cref="BuildingHovered"/> as pointing at a tile does (review shots light a price through it).</summary>
     public void Hover(string? id) => BuildingHovered?.Invoke(id);
 
     /// <summary>Recomputes every tile now.</summary>

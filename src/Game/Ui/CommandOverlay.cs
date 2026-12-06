@@ -172,7 +172,7 @@ public partial class CommandOverlay : Control
             hint = _mode!.HintAt(_mode.MouseOverWorld!.Value);
         }
 
-        ApplyVerb(overWorld ? CursorVerbs.Of(hint, _mode!.Selected.Count > 0) : CursorVerb.Plain);
+        ApplyVerb(overWorld ? CursorVerbs.Of(hint, _mode!.HasSelection) : CursorVerb.Plain);
         if (hint is { } key && _mode is { MouseOverWorld: { } mouse } mode)
         {
             text = mode.HintText(key);
@@ -221,6 +221,7 @@ public partial class CommandOverlay : Control
         float zoom = mode.Zoom;
         EntityId hovered = mode.MouseOverWorld is { } mouse && mode.DragRect is null && mode.InputAllowed ? mode.PickFighter(mouse) : EntityId.None;
         DrawSentinel(mode);
+        DrawChief(mode, zoom, hovered);
         if (!mode.MarkersShown)
         {
             // Peace and nobody selected: only the fighter at the mouse (a click selects it), the squads' banners, the box and the
@@ -270,6 +271,30 @@ public partial class CommandOverlay : Control
         DrawFlash(mode, zoom);
         DrawBox(mode);
         DrawRingTarget(mode);
+    }
+
+    // Step 2 wave 2.7 (P-257): the chief is selected like a fighter — the same bright ring under him while selected, the white one while
+    // the mouse is on him (a left click selects him); none while he sits in the shelter.
+    private void DrawChief(CommandMode mode, float zoom, EntityId hovered)
+    {
+        EntityId hero = mode.Hero;
+        if (hero == EntityId.None || mode.HeroSheltered || mode.DrawnFeet?.Invoke(hero) is not { } feet)
+        {
+            return;
+        }
+
+        Vector2 foot = mode.WorldToScreen(feet);
+        if (mode.ChiefSelected)
+        {
+            float radius = Math.Clamp(10f * zoom, 15f, 42f);
+            DrawRing(foot, radius, _rimColor, 7f);
+            DrawRing(foot, radius, _selectedColor, 3.5f);
+        }
+
+        if (hovered == EntityId.None && mode.MouseOverWorld is { } mouse && mode.DragRect is null && mode.InputAllowed && mode.IsHeroAt(mouse))
+        {
+            DrawRing(foot, Math.Clamp(11f * zoom, 17f, 46f), _hoverColor, 2f);
+        }
     }
 
     /// <summary>True when the goal of the order pointed at on the ring of orders was drawn last frame (UI v2 wave 6).</summary>

@@ -27,8 +27,8 @@ public enum DigitAction
 /// <summary>
 /// The key rules of the game screen (wave 1a, CTRL-009, CTRL-011), Godot-free so the tests check them: digits 1–9 are squads only,
 /// the game speed has its own keys (<c>[</c> slower, <c>]</c> faster, Space pause), Ctrl+digit without a selection never
-/// disbands anything (only the confirmed right click on a squad badge does), and WASD belongs to the hero — the camera pans with
-/// the arrows, the screen edge, the middle button and the wheel zooms.
+/// disbands anything (only the confirmed right click on a squad badge does). Since step 2 wave 2.7 (P-257) W, A, S and D pan the camera
+/// like the arrows, the screen edge and the middle button; the wheel zooms; the chief is a banner selected by the mouse.
 /// </summary>
 public static class InputRules
 {

@@ -24,30 +24,32 @@ public readonly record struct OrderGhost(Vector2 From, Vector2 To, CombatOrderKi
 /// <summary>
 /// The army control of the world input (FR-WAR-02, FR-WAR-14, FR-UI-11; <c>docs/research/command-mode.md</c>, ADR 0014). Since
 /// 30.10.2026 there is no command mode (variant B of <c>docs/research/command-ux.md</c>, the owner: «выбираешь человека и
-/// тыкаешь, куда идти»): selecting and ordering work in the hero mode.
+/// тыкаешь, куда идти»). Since step 2 wave 2.7 (P-257, ADR 0041, UX-01) one grammar of the mouse: the left button selects, the
+/// right button does; the chief is a banner the player selects like a squad, W, A, S and D are the camera's.
 /// <list type="bullet">
 /// <item>Left click on a fighter selects it (a squad member brings its whole squad, Alt only it, Shift adds it or takes it out,
 /// Ctrl or Cmd adds or takes out its whole squad); a box selects several (Shift, Ctrl, Cmd add); a double click every fighter
-/// of the same unit on screen. The hero is never selected: the player steers it.</item>
-/// <item>Left click on the ground: with nobody selected the hero walks there, as before (held back until the release, so a
-/// press can still become a box, <see cref="GroundClick"/>); with a selection the click only drops the selection (one click,
-/// one effect: the hero does not run off when the player meant to deselect).</item>
+/// of the same unit on screen. A left click on the chief selects him (<see cref="ChiefSelected"/>; the fighters are let go —
+/// the chief and the fighters are never selected together).</item>
+/// <item>Left click on the ground only selects or lets go: it drops the selection (held back until the release, so a press can
+/// still become a box) and goes on to the resident picker (<see cref="GroundClick"/>); it never walks anybody.</item>
 /// <item>Right click with fighters selected orders them by what lies under the cursor (<see cref="CommandSelection.TargetOf"/>):
-/// an enemy is attacked, the hero followed, the player's tower or wall manned (<see cref="TryPlanStation"/>), the barracks
-/// sends them back to duty, the ground (or a building) is the goal of a move. Without a selection the right click is the
-/// hero's (<see cref="PlayerInput"/>). Since UI v2 wave 6 the order goes on the release; the right button held still opens the
-/// ring of orders at the cursor (<see cref="Ring"/>, <see cref="RunOrder"/>; Z opens it too).</item>
-/// <item>Keys by context (iteration 2, Б22, <c>data/ui/keys.json</c>): in the city (<see cref="CityCommandContext"/>) H holds, R
-/// releases, G follows the hero (only with a selection), Esc drops the selection; in the battle mode (<see cref="BattleCommandContext"/>)
-/// the keys of the city do not work.</item>
+/// an enemy is attacked, the chief followed, the player's tower or wall manned (<see cref="TryPlanStation"/>), the barracks
+/// sends them back to duty, the ground (or a building) is the goal of a move. Without fighters selected — the chief selected, or
+/// nobody — the right click is the chief's (<see cref="ChiefAct"/>: he gathers or opens what is there, or walks there). The
+/// fighters' order goes on the release; the right button held still opens the ring of orders at the cursor (<see cref="Ring"/>,
+/// <see cref="RunOrder"/>; Z opens it too).</item>
+/// <item>Keys by context (iteration 2, Б22, <c>data/ui/keys.json</c>): in the city (<see cref="CityCommandContext"/>) H holds, Q
+/// attacks, X falls back, T takes the wall (only with fighters selected), Esc drops the selection (the chief's too); release,
+/// follow and the tower are the ring's; in the battle mode (<see cref="BattleCommandContext"/>) the keys of the city do not work and
+/// the chief cannot be selected.</item>
 /// <item>Squads: Ctrl+digit (Cmd+digit on macOS) stores the selection as squad N (with nobody selected it only says to
 /// select fighters first, wave 1a), the digit selects squad N (twice within <see cref="DoubleTapMs"/>: the camera goes there),
 /// Shift+digit adds squad N to the selection. Digits mean squads only (<see cref="InputRules.Digit"/>); a digit without a squad
 /// says how to make one. The squad badges by the minimap do the same with clicks (<see cref="Ui.SquadStrip"/>).</item>
 /// </list>
-/// The alarm calls everyone to the defence by itself (Core); while the hero sits in the shelter, or the player commands its
-/// own raid from afar (<see cref="RaidCommands"/>), the hero is out of the player's hands (<see cref="HandsOff"/>): the camera
-/// is free and WASD pans it. The selection is interface state: only ready lists of ids go into the commands, built from the
+/// The alarm calls everyone to the defence by itself (Core); while the chief sits in the shelter his right click says so and sends
+/// nothing (the camera is the player's all the time, the chief is never taken out of the player's hands). The selection is interface state: only ready lists of ids go into the commands, built from the
 /// snapshot <see cref="CommandOrders.CollectSquad"/> (at most <see cref="MaxUnits"/>, the rules in <see cref="CommandSelection"/>),
 /// so an order given while the game is paused waits in the simulation's queue as it is. Skipped and refused orders come back
 /// from Core as combat events and become toasts.
@@ -119,18 +121,30 @@ public partial class CommandMode : Node
     /// <summary>The selection changed (the selection bar redraws).</summary>
     public event Action? SelectionChanged;
 
-    /// <summary>The hero went out of the player's hands or came back (<see cref="HandsOff"/>; the owner frees or re-follows the camera).</summary>
-    public event Action<bool>? HandsOffChanged;
-
     /// <summary>An order was sent.</summary>
     public event Action? OrderSent;
 
     /// <summary>
-    /// A left click on the map that selected no fighter, released without a box: the viewport position and whether the hero
-    /// may walk there (false when the click only dropped a selection). <c>GameRoot</c> hands it to the resident picker and the
-    /// hero input, which never saw the press (this mode held it back while it could still become a box).
+    /// A left click on the map that selected no fighter and not the chief, released without a box: the viewport position.
+    /// <c>GameRoot</c> hands it to the resident picker, which never saw the press (this mode held it back while it could still become a
+    /// box). It never walks the chief (step 2 wave 2.7: the left button only selects).
     /// </summary>
-    public Action<Vector2, bool>? GroundClick { get; set; }
+    public Action<Vector2>? GroundClick { get; set; }
+
+    /// <summary>
+    /// The chief's right click at a viewport position (step 2 wave 2.7, P-257): he gathers or opens what is there, or walks there; true
+    /// when the click was his (an order sent or a refusal said). Set by <c>GameRoot</c> (the hero input, never in the battle mode).
+    /// </summary>
+    public Func<Vector2, bool>? ChiefAct { get; set; }
+
+    /// <summary>
+    /// True while the chief is selected (step 2 wave 2.7, P-257: the chief is a banner the player selects like a squad). He is never
+    /// selected together with fighters; a right click without fighters is his whether he is selected or nobody is.
+    /// </summary>
+    public bool ChiefSelected { get; private set; }
+
+    /// <summary>True while fighters or the chief are selected.</summary>
+    public bool HasSelection => _selected.Count > 0 || ChiefSelected;
 
     /// <summary>The squad whose banner is drawn at a viewport position, or 0 (set by the army overlay, wave 2b).</summary>
     public Func<Vector2, int>? BannerAt { get; set; }
@@ -161,15 +175,6 @@ public partial class CommandMode : Node
 
     /// <summary>True while a click on the map reaches this mode: a game runs, no menu or world map is open and build mode is off.</summary>
     public bool InputAllowed => Running && !WorldInputBlocked && !_state.BuildModeActive;
-
-    /// <summary>
-    /// True while the player chose that the hero commands its own raid from afar (the raid panel's switch, A11 variant 3): the
-    /// hero stays where it is and the camera is free, as while it sits in the shelter.
-    /// </summary>
-    public bool RaidCommands { get; set; }
-
-    /// <summary>True while the hero is out of the player's hands: in the shelter (or on its way there) or commanding its raid from afar.</summary>
-    public bool HandsOff => _state.HeroHandsOff;
 
     /// <summary>True when the overlay shows the markers of every fighter (their rings, orders, squad numbers): something is selected or the alarm is on.</summary>
     public bool MarkersShown => _selected.Count > 0 || AlarmOn;
@@ -331,12 +336,44 @@ public partial class CommandMode : Node
     public float Zoom => _view?.Camera.Zoom.X is float z && z > 0 ? z : 1f;
     // ---------------------------------------------------------------- selection
 
-    /// <summary>Empties the selection.</summary>
+    /// <summary>Empties the selection (the fighters and the chief).</summary>
     public void ClearSelection()
     {
-        if (_selected.Count > 0)
+        if (_selected.Count > 0 || ChiefSelected)
         {
             _selected.Clear();
+            ChiefSelected = false;
+            SelectionChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Selects the chief (step 2 wave 2.7, P-257): the fighters are let go, the right click is his. False when there is no chief to select
+    /// (no game, no hero, or the battle mode, where the ground belongs to the battle).
+    /// </summary>
+    public bool SelectChief()
+    {
+        if (Hero == EntityId.None || _state.BattleActive)
+        {
+            return false;
+        }
+
+        if (!ChiefSelected || _selected.Count > 0)
+        {
+            _selected.Clear();
+            ChiefSelected = true;
+            SelectionChanged?.Invoke();
+        }
+
+        return true;
+    }
+
+    /// <summary>Lets the chief go when he is selected (a building's or a resident's card took the selection).</summary>
+    public void DeselectChief()
+    {
+        if (ChiefSelected)
+        {
+            ChiefSelected = false;
             SelectionChanged?.Invoke();
         }
     }
@@ -419,7 +456,7 @@ public partial class CommandMode : Node
     /// Left click at a viewport position: picks the fighter drawn there and changes the selection by
     /// <paramref name="modifier"/> (<see cref="CommandSelection.Click"/>: a squad member brings its whole squad unless Alt).
     /// </summary>
-    /// <returns>True when a fighter was picked (false: nothing changed).</returns>
+    /// <returns>True when a fighter or the chief was picked (false: nothing changed).</returns>
     public bool SelectAt(Vector2 screen, ClickModifier modifier = ClickModifier.Replace)
     {
         // Wave 2b: a click on a squad's banner selects the squad (with a modifier it joins or leaves the selection).
@@ -431,7 +468,8 @@ public partial class CommandMode : Node
         EntityId best = PickFighter(screen);
         if (best == EntityId.None)
         {
-            return false;
+            // Step 2 wave 2.7 (P-257): the chief's banner is selected like a squad's (a fighter drawn in front of him wins).
+            return IsHeroAt(screen) && SelectChief();
         }
 
         int group = GroupOf(best);
@@ -482,7 +520,14 @@ public partial class CommandMode : Node
             _host?.ShowToast(string.Format(CultureInfo.InvariantCulture, Tr("ui.command.selection_capped"), MaxUnits));
         }
 
-        if (!next.SequenceEqual(_selected))
+        // The chief and the fighters are never selected together: fighters taken let the chief go.
+        bool chief = ChiefSelected && next.Count > 0;
+        if (chief)
+        {
+            ChiefSelected = false;
+        }
+
+        if (!next.SequenceEqual(_selected) || chief)
         {
             _selected.Clear();
             _selected.AddRange(next);
@@ -866,14 +911,14 @@ public partial class CommandMode : Node
         OrderSent?.Invoke();
     }
 
-    /// <summary>H: the selected fighters stand and fight where they are.</summary>
+    /// <summary>H (or the ring): the selected fighters stand and fight where they are.</summary>
     public bool Hold() => SendToSelected(units => new CommandHoldCommand(units));
 
-    /// <summary>R: the selected fighters drop their orders (they go back to their post or work).</summary>
+    /// <summary>«Вернуть к делам» of the ring and the group panel: the selected fighters drop their orders (they go back to their post or work).</summary>
     public bool Release() => SendToSelected(units => new CommandReleaseCommand(units));
 
     /// <summary>
-    /// G or a right click on the hero: the selected fighters follow the hero and join its squad. Works whatever the hero does:
+    /// A right click on the chief or «За вождём» of the ring: the selected fighters follow the hero and join its squad. Works whatever the hero does:
     /// in the shelter the fighters gather by it there, when it is down at the settlement center (Core reports both, see
     /// <see cref="CommandOrders.HeroSheltered"/>). Without a fighter selected it says what to do instead.
     /// </summary>
@@ -1112,7 +1157,8 @@ public partial class CommandMode : Node
 
     /// <summary>
     /// The translation key of the hint at the cursor (what a click there does) for a viewport position, or null for none: over
-    /// a fighter how a click selects it; with fighters selected what a right click orders. The overlay shows it next to the mouse.
+    /// a fighter or the chief how a click selects him; with fighters selected what a right click orders; with the chief selected what
+    /// his right click does. The overlay shows it next to the mouse.
     /// </summary>
     public string? HintAt(Vector2 screen)
     {
@@ -1133,6 +1179,11 @@ public partial class CommandMode : Node
             }
 
             return _selected.Contains(fighter) ? "ui.command.hint.fighter_selected" : "ui.command.hint.fighter";
+        }
+
+        if (_selected.Count == 0)
+        {
+            return ChiefHintAt(screen);
         }
 
         switch (TargetAt(screen, out EntityId enemy, out StationPlan? plan))
@@ -1166,6 +1217,39 @@ public partial class CommandMode : Node
             default:
                 return null;
         }
+    }
+
+    // Step 2 wave 2.7 (P-257): without fighters selected. Over the chief: a left click selects him. With the chief selected, what his right
+    // click does there — open a chest or ruins, gather a resource, walk to the ground — or that he sits in the shelter. Without any
+    // selection the ground says nothing (the right click is still the chief's, but a line at every tree would only be noise).
+    private string? ChiefHintAt(Vector2 screen)
+    {
+        if (_state.BattleActive || Hero == EntityId.None || _view is null)
+        {
+            return null;
+        }
+
+        if (IsHeroAt(screen))
+        {
+            return "ui.command.hint.chief";
+        }
+
+        if (!ChiefSelected)
+        {
+            return null;
+        }
+
+        if (HeroSheltered)
+        {
+            return "ui.command.hint.chief_sheltered";
+        }
+
+        if (WorldPicker.TryPickTarget(_view, screen, out _, out _, out bool point))
+        {
+            return point ? "ui.command.hint.chief_open" : "ui.command.hint.chief_gather";
+        }
+
+        return WorldPicker.TryPickTile(_view, screen, out _, out _) ? "ui.command.hint.chief_move" : null;
     }
 
     // Wave 5b-1: what one ladder costs, in words of the item names (for the hint).
@@ -1338,27 +1422,31 @@ public partial class CommandMode : Node
         CoreSimulation? sim = Running ? _host!.Simulation : null;
         if (!ReferenceEquals(sim, _sim))
         {
-            // A new game or a load: nothing selected, the hero in the player's hands, without touching the new simulation.
+            // A new game or a load: nothing selected (the chief neither), without touching the new simulation.
             _sim = sim;
             _dragging = false;
             _boxing = false;
             _selected.Clear();
+            ChiefSelected = false;
             _squad.Clear();
             _groups.Clear();
             _groupsSeen = (-1, -1, -1);
             _squadSeen = (-1, -1);
-            RaidCommands = false;
             _lastEvent = sim?.World?.LastCombatEventSequence ?? 0;
             SelectionChanged?.Invoke();
         }
 
         if (sim is null)
         {
-            SetHandsOff(false);
             return;
         }
 
-        SetHandsOff(Hero != EntityId.None && (HeroSheltered || RaidCommands));
+        // The chief gone (no hero) or the battle mode on: his banner is no selection any more.
+        if (ChiefSelected && (Hero == EntityId.None || _state.BattleActive))
+        {
+            DeselectChief();
+        }
+
         if (_squadSeen != (sim.Tick, sim.PendingCommands.Count))
         {
             Refresh();
@@ -1371,19 +1459,6 @@ public partial class CommandMode : Node
         }
 
         ReportOrderEvents();
-    }
-
-    /// <summary>
-    /// Takes the hero out of the player's hands or gives it back (<see cref="HandsOff"/>): <c>GameRoot</c> frees the camera
-    /// (WASD pans it) or follows the hero again. Called every frame from the shelter state and <see cref="RaidCommands"/>.
-    /// </summary>
-    public void SetHandsOff(bool off)
-    {
-        if (_state.HeroHandsOff != off)
-        {
-            _state.HeroHandsOff = off;
-            HandsOffChanged?.Invoke(off);
-        }
     }
 
     // Every mouse motion first lands here, so a mouse over a panel (whose motion never becomes unhandled) has no world hint.
@@ -1562,16 +1637,16 @@ public partial class CommandMode : Node
 
         if (_selected.Count == 0)
         {
-            // Nobody selected: the right click is the hero's (PlayerInput walks it there).
-            return false;
+            // No fighters selected (the chief selected, or nobody): the right click is the chief's (step 2 wave 2.7, P-257).
+            return ChiefAct?.Invoke(button.Position) == true;
         }
 
         // UI v2 wave 6: the order waits for the release; held still, the button opens the ring of orders instead.
         return OnRightPress(button);
     }
 
-    // A press on a fighter, or anywhere while the player has fighters, may become a box: it is held back until the release.
-    // Without fighters and a selection the press goes on to the resident picker and the hero at once, as before.
+    // A press on a fighter or the chief, or anywhere while the player has fighters or a selection, may become a box: it is held back
+    // until the release. Otherwise the press goes on to the resident picker at once.
     private bool OnLeftPress(InputEventMouseButton button)
     {
         bool onFighter = PickFighter(button.Position) != EntityId.None;
@@ -1581,7 +1656,7 @@ public partial class CommandMode : Node
             return true;
         }
 
-        if (!onFighter && _squad.Count == 0 && _selected.Count == 0)
+        if (!onFighter && _squad.Count == 0 && !HasSelection && !IsHeroAt(button.Position))
         {
             _dragging = false;
             return false;
@@ -1621,15 +1696,14 @@ public partial class CommandMode : Node
             return true;
         }
 
-        // The ground (or a resident, a resource). With a selection the click only drops it (Shift, Ctrl, Cmd keep it); without
-        // one it is the hero's click as before.
-        bool hadSelection = _selected.Count > 0;
-        if (hadSelection && modifier == ClickModifier.Replace)
+        // The ground (or a resident, a resource): the left button only selects — it drops the selection (Shift, Ctrl, Cmd keep it) and
+        // the resident picker gets the click; nobody walks (step 2 wave 2.7, P-257).
+        if (modifier == ClickModifier.Replace)
         {
             ClearSelection();
         }
 
-        GroundClick?.Invoke(button.Position, !hadSelection);
+        GroundClick?.Invoke(button.Position);
         return true;
     }
 

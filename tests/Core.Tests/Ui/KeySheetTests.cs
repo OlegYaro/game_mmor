@@ -16,9 +16,15 @@ public sealed class KeySheetTests
 
         Assert.DoesNotContain(rows, r => r.Action is "hold" or "attack" or "deselect" or "rotate");
         Assert.Contains(rows, r => r.Action == "pause_menu" && r.Keys.SequenceEqual(["Esc"]));
-        Assert.Contains(rows, r => r.Action == "chronicle" && r.Keys.SequenceEqual(["H"]));
         Assert.Contains(rows, r => r.Action == "squad" && r.Keys.SequenceEqual(["1–9"]));
         Assert.Contains(rows, r => r.Action == "slower" && r.Keys.SequenceEqual(["["]));
+
+        // Step 2 wave 2.7: one key per window, and W, A, S and D on the camera's row with the arrows.
+        Assert.Contains(rows, r => r.Action == "city" && r.Keys.SequenceEqual(["K"]));
+        Assert.Contains(rows, r => r.Action == "world_map" && r.Keys.SequenceEqual(["M"]));
+        Assert.Contains(rows, r => r.Action == "chronicle" && r.Keys.SequenceEqual(["C"]));
+        Assert.Contains(rows, r => r.Action == "camera_up" && r.Keys.SequenceEqual(["W", "↑"]));
+        Assert.DoesNotContain(rows, r => r.Action.StartsWith("hero_", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -28,7 +34,8 @@ public sealed class KeySheetTests
 
         Assert.Equal("deselect", rows[0].Action);
         Assert.Contains(rows, r => r.Action == "hold" && r.Keys.SequenceEqual(["H"]));
-        Assert.DoesNotContain(rows, r => r.Action is "chronicle" or "pause_menu");
+        Assert.DoesNotContain(rows, r => r.Action is "pause_menu" or "release" or "follow" or "tower");
+        Assert.Contains(rows, r => r.Action == "chronicle" && r.Keys.SequenceEqual(["C"]));
     }
 
     [Fact]
@@ -68,6 +75,10 @@ public sealed class KeySheetTests
             Assert.True(row!.Length == 3 && row[1].Length > 0 && row[2].Length > 0, action);
         }
 
+        // And no words wait for an action the table no longer has (step 2 wave 2.7 took ten away).
+        HashSet<string> actions = [.. Keys.Keys.Select(k => KeySheet.ActionPrefix + k.Action)];
+        Assert.All(strings.Keys.Where(k => k.StartsWith(KeySheet.ActionPrefix, StringComparison.Ordinal)), k => Assert.Contains(k, actions));
+
         foreach (KeyContext context in Enum.GetValues<KeyContext>())
         {
             Assert.True(strings.ContainsKey("ui.fx.keys.title." + context.ToString().ToLowerInvariant()), context.ToString());
@@ -88,5 +99,12 @@ public sealed class KeySheetTests
         Assert.Equal(CursorVerb.Forbidden, CursorVerbs.Of("ui.command.hint.tower_full", selection: true));
         Assert.Equal(CursorVerb.Forbidden, CursorVerbs.Of("ui.command.hint.raze_refused", selection: true));
         Assert.Equal(CursorVerb.Plain, CursorVerbs.Of("ui.command.hint.unknown", selection: true));
+
+        // Step 2 wave 2.7 (P-257): the chief is selected like a fighter; selected, his right click walks, gathers or opens, or is refused.
+        Assert.Equal(CursorVerb.Select, CursorVerbs.Of("ui.command.hint.chief", selection: false));
+        Assert.Equal(CursorVerb.Move, CursorVerbs.Of("ui.command.hint.chief_move", selection: true));
+        Assert.Equal(CursorVerb.Join, CursorVerbs.Of("ui.command.hint.chief_gather", selection: true));
+        Assert.Equal(CursorVerb.Join, CursorVerbs.Of("ui.command.hint.chief_open", selection: true));
+        Assert.Equal(CursorVerb.Forbidden, CursorVerbs.Of("ui.command.hint.chief_sheltered", selection: true));
     }
 }

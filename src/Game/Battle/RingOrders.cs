@@ -9,9 +9,9 @@ namespace Game.Battle;
 
 /// <summary>
 /// The ring of orders at the cursor (UI v2 wave 6, FINAL-SPEC §5.7, scheme B B03, mockup 09), Godot-free so the tests check it: which
-/// orders the ring offers in an input context — exactly those the key table binds there for a selection (<c>data/ui/keys.json</c>), in the
-/// ring's order clockwise from the top: hold, attack, onto the wall, to the tower, fall back, go round, release, follow the hero — their
-/// keys and pictures, and why one cannot be given now (no hero, no squad, no enemy squad, no wall or tower of the player). Every order of
+/// orders the ring offers in an input context, in the ring's order clockwise from the top: hold, attack, onto the wall, to the tower, fall
+/// back, go round, release, follow the hero — their keys where the key table (<c>data/ui/keys.json</c>) gives them one for a selection,
+/// their pictures, and why one cannot be given now (no hero, no squad, no enemy squad, no wall or tower of the player). Every order of
 /// the ring is an order the simulation already has; <see cref="CommandMode"/> gives it with the same command as its key.
 /// </summary>
 public static class RingOrders
@@ -58,12 +58,23 @@ public static class RingOrders
     /// <summary>Every order a ring may hold, in the ring's order clockwise from the top (mockup 09).</summary>
     public static IReadOnlyList<string> All { get; } = [Hold, Attack, Wall, Tower, Retreat, Flank, Release, Follow];
 
-    /// <summary>The orders the ring offers in <paramref name="context"/>: those the key table binds there for a selection, in ring order.</summary>
-    public static IReadOnlyList<string> For(KeysFile keys, KeyContext context)
+    // The city's orders: all but going round (no enemy squads to go round in peace).
+    private static readonly IReadOnlyList<string> _city = [Hold, Attack, Wall, Tower, Retreat, Release, Follow];
+
+    // The battle's orders: all but release and follow (the battle has no work to go back to and no hero to follow).
+    private static readonly IReadOnlyList<string> _battle = [Hold, Attack, Wall, Tower, Retreat, Flank];
+
+    /// <summary>
+    /// The orders the ring offers in <paramref name="context"/>, in ring order. Step 2 wave 2.7 (UX-03, CUT-34): the ring no longer follows
+    /// the key table — an order without a key (to the tower, release, follow in the city; to the tower, go round in the battle) stays on
+    /// the ring, it is the mouse's way to it. The world map has no orders.
+    /// </summary>
+    public static IReadOnlyList<string> For(KeyContext context) => context switch
     {
-        ArgumentNullException.ThrowIfNull(keys);
-        return [.. All.Where(action => KeyOf(keys, context, action) is not null)];
-    }
+        KeyContext.City => _city,
+        KeyContext.Battle => _battle,
+        _ => [],
+    };
 
     /// <summary>The key of <paramref name="action"/> in <paramref name="context"/> for a selection («H»), or null when it has none there.</summary>
     public static string? KeyOf(KeysFile keys, KeyContext context, string action)

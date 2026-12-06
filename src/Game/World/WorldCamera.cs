@@ -7,10 +7,9 @@ using Godot;
 namespace Game.World;
 
 /// <summary>
-/// World camera (FR-UI-05, ADR 0031): the arrows (and WASD where no hero takes them, <see cref="WasdPanEnabled"/>), the screen
-/// edge, middle-drag and a two-finger trackpad scroll pan; the wheel, a pinch and +/- zoom through the steps of
-/// <c>data/ui/camera.json</c> towards the point under the cursor (also while following: the zoom then lets the target go, a hero
-/// order or <c>F</c> follows it again). A change of step glides in the logarithm of the zoom; at rest the zoom is exactly a step
+/// World camera (FR-UI-05, ADR 0031): W, A, S, D and the arrows (<see cref="WasdPanEnabled"/>), the screen edge, middle-drag and a
+/// two-finger trackpad scroll pan; the wheel, a pinch and +/- zoom through the steps of <c>data/ui/camera.json</c> towards the point
+/// under the cursor (also while following: the zoom then lets the target go, <c>F</c> follows it again). A change of step glides in the logarithm of the zoom; at rest the zoom is exactly a step
 /// and the centre lies on the grid of <c>1/zoom</c> world pixels, so the pixel art stays sharp. Wheel and gesture events over a
 /// control that takes the mouse never reach the map. <c>F</c> returns to the follow target or the home tile; the centre stays
 /// inside the map diamond, below zoom 1 so far inside that the void beyond the edge stays small. Keys are read as physical keys,
@@ -109,8 +108,8 @@ public partial class WorldCamera : Camera2D
     public bool KeyPanEnabled { get; set; } = true;
 
     /// <summary>
-    /// When false W, A, S and D do not pan (wave 1a, CTRL-011: in a game with a hero they belong to the hero alone, the arrows,
-    /// the edge, the middle button and the wheel move the camera); the menu backdrop and the benchmarks keep them.
+    /// When false W, A, S and D do not pan. Since step 2 wave 2.7 (P-257, ADR 0041: the chief is a banner, not steered by keys) they pan
+    /// everywhere — the city, the battle, the menu backdrop; the switch stays for a view that wants the keys for itself.
     /// </summary>
     public bool WasdPanEnabled { get; set; } = true;
 
@@ -291,8 +290,8 @@ public partial class WorldCamera : Camera2D
     }
 
     /// <summary>
-    /// Follows the target again, gliding back to it (wave 1a: the hero is steered while the camera looks elsewhere, so the hero
-    /// never walks off the screen). Does nothing without a follow target or while following already.
+    /// Follows the target again, gliding back to it (the photo mode gives the camera back so). Does nothing without a follow target or
+    /// while following already.
     /// </summary>
     public void ResumeFollow()
     {

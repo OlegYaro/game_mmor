@@ -284,8 +284,6 @@ ui.poi.toast.gold,Найдено: {0} золота,Found: {0} gold
 ui.poi.toast.item,Найдено: {0} ×{1},Found: {0} ×{1}
 ui.poi.toast.lost,Не поместилось и пропало: {0} ×{1},No room: {0} ×{1} lost
 ui.window.close,Закрыть,Close
-ui.window.residents_button,Жители (J),Residents (J)
-ui.window.storage_button,Склад (K),Storage (K)
 ui.residents.empty,В поселении пока нет жителей,There are no residents in the settlement yet
 ui.residents.col.name,Имя,Name
 ui.residents.col.profession,Профессия,Profession
@@ -299,7 +297,7 @@ ui.residents.job.farm,Поле,Farm
 ui.residents.job.craft,Ремесло,Craft
 ui.residents.job.mine,Рудник,Mine
 ui.residents.job.train,Учения,Training
-ui.residents.profession.tooltip,"Ремесло жителя. Ремёсла набирают людей сами; закрепить жителя за зданием — «+» в его карточке или «Назначения» (J)","The resident's trade. The trades take people by themselves; to pin a resident to a building use «+» in its card or «Assignments» (J)"
+ui.residents.profession.tooltip,"Ремесло жителя. Ремёсла набирают людей сами; закрепить жителя за зданием — «+» в его карточке или «Назначения» в окне «Город» (K)","The resident's trade. The trades take people by themselves; to pin a resident to a building use «+» in its card or «Assignments» in the window «Town» (K)"
 ui.residents.state.arriving,Идёт в поселение,Arriving
 ui.residents.state.idle,Ждёт работы: своё дело пока занято или не найдено рядом,Waiting for work: its own work is taken or not found nearby
 ui.residents.state.walking,Идёт,Walking
@@ -491,7 +489,7 @@ ui.player_raid.refused.no_hero,Герой не может вести отряд,
 ui.player_raid.refused.busy,Отряд уже идёт на другое поселение,The party already goes for another settlement
 ui.player_raid.refused.no_raid,Похода на это поселение нет,No raid goes for this settlement
 ui.player_raid.refused.already_plundered,Лагерь ещё не оправился после грабежа,The camp has not recovered from the plunder
-ui.player_raid.refused.no_fighters,"Нет бойцов: прикажите хотя бы одному «за мной» (G), один герой в поход не идёт","No fighters: order at least one to follow you (G); the hero does not march alone"
+ui.player_raid.refused.no_fighters,"Нет бойцов: прикажите хотя бы одному «За героем» (кольцо приказов или ПКМ по вождю), один герой в поход не идёт","No fighters: order at least one to «Follow» (the ring of orders or a right click on the chief); the hero does not march alone"
 ui.player_raid.confirm.friendly_plunder,"Вы нападаете на дружественное поселение ({0}, отношение {1}): грабёж даст {2} к отношению. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a plunder costs {2} relation. Go on?"
 ui.player_raid.confirm.friendly_destroy,"Вы нападаете на дружественное поселение ({0}, отношение {1}): уничтожение даст {2} к отношению и вызовет ответный поход. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a destruction costs {2} relation and brings a retaliation. Go on?"
 ui.player_raid.confirm.destroy,"Уничтожить поселение ({0})? Это {1} к отношению и ответный поход через несколько дней. Продолжить?","Destroy the settlement ({0})? It costs {1} relation and brings a retaliation within days. Go on?"
@@ -585,7 +583,7 @@ ui.res.none,! Нет: запас кончился,! None left
 ui.res.tax,Налог: +{0} в день,Tax: +{0} per day
 ui.res.people,"Жителей {0}, мест в домах {1} (свободно {2}); без дела {3}","{0} residents, {1} places in houses ({2} free); {3} idle"
 ui.res.click_storage,Щелчок — окно «Склад» (K),Click: the Storage window (K)
-ui.res.click_residents,Щелчок — окно «Жители» (J),Click: the Residents window (J)
+ui.res.click_residents,Щелчок — «Город»: люди,Click: Town: people
 ui.storage.col.trend,За день,Per day
 ui.window.build_button,Стройка (B),Build (B)
 ui.window.map_button,Карта (M),Map (M)
@@ -717,7 +715,6 @@ ui.command.reason.not_a_station,это не ваша башня или стен�
 ui.command.reason.station_full,наверху нет места,no room up there
 ui.command.reason.bad_squad,номер отряда — от 1 до 9,the squad number is 1 to 9
 ui.command.queued,в очереди,queued
-ui.command.tip.hold,"Держать позицию (H): выбранные останавливаются и бьют тех, кто подойдёт.",Hold (H): the selected fighters stop and fight whoever comes close.
 ui.command.tip.follow,"За героем (G или ПКМ по герою): выбранные входят в отряд героя и идут за ним. Если герой в укрытии — собираются у него, у ратуши.",Follow the hero (G or right click the hero): the selected fighters join the hero's squad and walk after it. With the hero in the shelter they gather by it at the town hall.
 ui.command.tip.shelter,Герой уходит в укрытие (в ратушу). Без тревоги герой сам не прячется.,The hero goes into the shelter (the town hall). Without an alarm the hero does not hide by itself.
 ui.command.tip.alarm,"Тревога: мирные жители прячутся, бойцы встают на посты. Повторное нажатие — отбой.","Alarm: villagers hide, fighters take their posts. Press again to stand down."
@@ -739,11 +736,17 @@ ui.command.station_full,"Наверху нет места для всех: {0} �
 ui.command.selection_capped,"Выбрано не больше {0} бойцов: столько берёт один приказ, остальные не вошли","At most {0} fighters are selected: that is what one order takes, the rest were left out"
 ui.command.hint.follow,ПКМ: за героем,RMB: follow the hero
 ui.command.bar_selected,Выбрано {0}:,Selected {0}:
-ui.command.bar_none,Никто не выбран: щёлкните по бойцу или обведите рамкой,Nobody selected: click a fighter or drag a box
+ui.command.bar_none,"Никто не выбран: щёлкните по бойцу или по вождю, бойцов можно обвести рамкой","Nobody selected: click a fighter or the chief, or drag a box around fighters"
+ui.command.bar_chief,Вождь,The chief
+ui.command.bar_chief_hint,"ПКМ: идти, собрать, открыть · Esc: снять выбор","RMB: walk, gather, open · Esc: deselect"
+ui.command.hint.chief,ЛКМ: выбрать вождя,LMB: select the chief
+ui.command.hint.chief_move,ПКМ: вождь идёт сюда,RMB: the chief walks here
+ui.command.hint.chief_gather,ПКМ: вождь соберёт,RMB: the chief gathers it
+ui.command.hint.chief_open,ПКМ: вождь откроет,RMB: the chief opens it
+ui.command.hint.chief_sheltered,Вождь в укрытии до конца тревоги,The chief stays in the shelter until the alarm ends
 ui.command.bar_squad,отряд {0},squad {0}
 ui.command.bar_squads,отряды {0},squads {0}
 ui.command.bar_paused,пауза,paused
-ui.command.tip.release,Отпустить (R): бойцы снимают приказ и возвращаются на пост или к работе.,Release (R): the fighters drop the order and go back to their post or work.
 ui.command.tip.shelter_out,Герой выходит из укрытия.,The hero leaves the shelter.
 ui.command.tip.alarm_off,Отбой тревоги: жители возвращаются к делам.,Stand down: the residents go back to their work.
 ui.command.disband_question,Распустить отряд {0} (бойцов: {1})? Бойцы останутся на местах и с прежними приказами.,"Disband squad {0} ({1} fighters)? The fighters stay where they are, with their orders."
@@ -984,7 +987,7 @@ chronicle.found,"Найден клад: {0}, {1}.","A hoard was found: {0}, {1}.
 letter.era.body_upgrades_only,"{0}, люди готовы к новому делу. Отныне можно улучшить: {1}.","{0}, the people are ready for new work. You may now improve: {1}."
 letter.era.body_none,"{0}, люди готовы к новому делу. Слава о нас идёт по округе.","{0}, the people are ready for new work. Word of us travels far."
 ui.command.group_select_first,"Отряд {0}: сначала выберите бойцов (щелчок или рамка), потом Ctrl+{0}","Squad {0}: select fighters first (a click or a box), then Ctrl+{0}"
-ui.hint.hero_hands_off,"Герой в укрытии и ждёт: WASD снова поведут его, когда он выйдет. Камера — стрелки, край экрана, средняя кнопка мыши","The hero is in the shelter and waits: WASD will steer him again once he is out. Camera: the arrows, the screen edge, the middle mouse button"
+ui.hint.chief_sheltered,"Вождь в укрытии: он выйдет, когда кончится тревога, или по кнопке укрытия на панели внизу","The chief is in the shelter: he comes out when the alarm ends, or by the shelter button on the panel below"
 ui.factions.action.trade,Торговать,Trade
 ui.factions.action.hint,С людьми торгуют через их караван у вашего склада. Набегов от друзей нет; поход — только на врагов.,People trade through their caravan at your storage. Friends never raid; marches go against enemies only.
 ui.advisor.title,Что мешает?,What's in the way?
@@ -1040,7 +1043,7 @@ ui.res.storage.rule,"Склад считает всё в единицах: бр�
 ui.res.storage.toast_almost,Склады почти полны: {0} из {1} — пора строить склад,The storages are almost full: {0} of {1} — time to build a storage
 ui.res.storage.toast_full,Склады полны ({0} из {1}): добыча встанет — постройте склад или продайте лишнее,The storages are full ({0} of {1}): the work will stop — build a storage or sell the surplus
 goal.gather_wood.title,Нарубите дерева для костра,Chop wood for a campfire
-goal.gather_wood.why,Щёлкните по дереву — герой подойдёт и срубит его.,Click a tree: the hero walks up and chops it.
+goal.gather_wood.why,Щёлкните правой кнопкой по дереву — вождь подойдёт и срубит его.,Right-click a tree: the chief walks up and chops it.
 goal.gather_wood.opens,Откроет: костёр,Opens: the campfire
 goal.light_fire.title,Разожгите костёр (B → Центр → Костёр),Light a campfire (B → Center → Campfire)
 goal.light_fire.why,"Костёр — центр поселения: вокруг него ваша земля, к нему идут странники.","The campfire is the heart of the settlement: your land lies around it, wanderers walk to it."
@@ -1138,7 +1141,7 @@ profession.miner.plural,Шахтёры,Miners
 ui.residents.work.build,Помогает строить,Helping to build
 ui.residents.work.tidy,Разгружает склад,Unloading a storage
 build.reason.no_free_laborer,Нет свободного разнорабочего,No free laborer
-ui.build.result.no_free_laborer,Нет свободного разнорабочего: «+» не забирает людей у других ремёсел. Выберите жителя из списка в «Назначениях» (J),No free laborer: «+» never takes people from another trade. Pick a resident from the list in «Assignments» (J)
+ui.build.result.no_free_laborer,Нет свободного разнорабочего: «+» не забирает людей у других ремёсел. Выберите жителя из списка в «Назначениях» окна «Город» (K),No free laborer: «+» never takes people from another trade. Pick a resident from the list in «Assignments» of the window «Town» (K)
 build.reason.seals_center,Замурует поселение или героя,Would wall the settlement or the hero in
 ui.build.result.seals_center,Нельзя: стена замкнёт центр или героя — никто не выйдет к лесу и полям. Оставьте проход или поставьте ворота,Not here: the wall would close the center or the hero in — nobody could walk out to the forests and fields. Leave a gap or put a gate in
 build.reason.recruit_in_alarm,Тревога: найм после отбоя,Alarm: recruit after the all-clear
@@ -1343,9 +1346,6 @@ ui.advisor.count.herolevel,слава вождя (уровень),chief's fame (
 ui.advisor.count.scouted,лагеря разведаны,camps scouted
 ui.advisor.count.camptaken,лагеря взяты,camps taken
 ui.advisor.count.blueprint,чертёж,blueprint
-ui.window.hero_button,Вождь (C),Chief (C)
-ui.window.hero_level,Вождь · ур. {0} (C),Chief · lv {0} (C)
-ui.window.hero_talent,Вождь: талант! (C),Chief: talent! (C)
 ui.hero.header,{0} · уровень {1} из {2},{0} · level {1} of {2}
 ui.hero.fame,Слава: {0} — до следующего уровня {1},Fame: {0} — next level at {1}
 ui.hero.fame_top,Слава: {0} — высший уровень,Fame: {0} — the highest level
@@ -2131,11 +2131,9 @@ ui.map.place.known.ruins,Разведано: руины ещё не вскрыт
 ui.map.place.known.lairs,Разведано: место силы.,Explored: a place of power.
 ui.map.place.distance,От героя: {0} кл.,From the hero: {0} tiles
 ui.map.place.distance_eta,"От героя: {0} кл., в пути около {1} ч {2} мин","From the hero: {0} tiles, about {1} h {2} min on the road"
-ui.window.production_button,Производство (P),Production (P)
-ui.window.chronicle_button,Летопись (H),Chronicle (H)
 ui.hud.date_line,"День {0} · {1}, {2}-й","Day {0} · {1}, day {2}"
 ui.hud.news,Вести,News
-ui.hud.news_tip,"Вести и письма: что случилось, пока вы смотрели в другую сторону. Открывает летопись (H) — на письмах, если есть непрочитанное; число — новые вести и письма.","News and letters: what happened while you looked elsewhere. Opens the chronicle (H), on the letters while one is unread; the number counts the new news and letters."
+ui.hud.news_tip,"Вести и письма: что случилось, пока вы смотрели в другую сторону. Открывает летопись — на письмах, если есть непрочитанное; число — новые вести и письма.","News and letters: what happened while you looked elsewhere. Opens the chronicle, on the letters while one is unread; the number counts the new news and letters."
 ui.hud.menu_tip,Меню (Esc),Menu (Esc)
 ui.hub.build,Стройка,Build
 ui.hub.city,Город,Town
@@ -2195,7 +2193,7 @@ ui.card.hold.none.detail,"делает, пока склад принимает",
 ui.card.face.tip,Щелчок — «Назначения» на этом месте,Click — «Assignments» on this place
 ui.card.change,Сменить,Change
 ui.card.find,Найти,Find
-ui.card.change.tip,Открыть «Назначения» на этом месте: кто свободен и кого лучше поставить (J),Open «Assignments» on this place: who is free and whom to place (J)
+ui.card.change.tip,Открыть «Назначения» на этом месте: кто свободен и кого лучше поставить,Open «Assignments» on this place: who is free and whom to place
 ui.card.hire,Нанять {0},Hire {0}
 ui.card.hire_none,Нанять,Hire
 ui.card.hire_full,"Казарма полна: мест нет","The barracks is full: no free place"
@@ -2331,8 +2329,6 @@ ui.build.group.hall,Откроется: Ратуша ур. {0},Opens with: Town 
 ui.build.group.other,Пока закрыто: {0},Locked: {0}
 ui.build.group.unfold,зданий: {0} · развернуть ›,buildings: {0} · unfold ›
 ui.build.group.fold,зданий: {0} · свернуть ‹,buildings: {0} · fold ‹
-ui.build.ring.title,Стройка,Build
-ui.build.ring.hint,1–7 · Esc,1–7 · Esc
 build.hint.place_short,Клик: построить,Click: build
 build.hint.line_short,"Клик: поставить, тяните — линия","Click: place, drag: a line"
 build.hint.move_short,Клик: перенести сюда,Click: move here
@@ -2356,11 +2352,11 @@ ui.ring.order.follow,За героем,Follow
 ui.ring.tip.hold,"Держать (H): встают, где стоят, и бьют тех, кто подойдёт.","Hold (H): they stand where they are and fight whoever comes."
 ui.ring.tip.attack,Атака (Q): отряд идёт на ближайший вражеский отряд.,Attack (Q): the squad goes at the nearest enemy squad.
 ui.ring.tip.take_wall,"На стену (T): займут ближайший участок стены. Лучники бьют со стены, мечники держат лестницы.","Onto the wall (T): they man the nearest stretch of wall. Archers shoot from it, swordsmen hold the ladders."
-ui.ring.tip.tower,"К башне (Y): поднимутся на ближайшую башню; кому не хватит места, встанут у подножия.","To the tower (Y): they go up the nearest tower; those without a place stand at its foot."
+ui.ring.tip.tower,"К башне: поднимутся на ближайшую башню; кому не хватит места, встанут у подножия.","To the tower: they go up the nearest tower; those without a place stand at its foot."
 ui.ring.tip.retreat,Отступить (X): отряд отходит к месту сбора; мораль немного падает.,Fall back (X): the squad falls back to the rally point; morale drops a little.
-ui.ring.tip.flank,Обойти (E): отряд обходит ближайший вражеский отряд и бьёт сбоку.,Flank (E): the squad goes round the nearest enemy squad and strikes from the side.
-ui.ring.tip.release,Отпустить (R): снимают приказ и возвращаются на пост или к работе.,Release (R): they drop the order and go back to their post or work.
-ui.ring.tip.follow,За героем (G): входят в отряд героя и идут за ним.,Follow (G): they join the hero's squad and walk behind the hero.
+ui.ring.tip.flank,Обойти: отряд обходит ближайший вражеский отряд и бьёт сбоку.,Flank: the squad goes round the nearest enemy squad and strikes from the side.
+ui.ring.tip.release,Отпустить: снимают приказ и возвращаются на пост или к работе.,Release: they drop the order and go back to their post or work.
+ui.ring.tip.follow,"За героем: входят в отряд героя и идут за ним (то же — ПКМ по вождю).",Follow: they join the hero's squad and walk behind the hero (a right click on the chief does the same).
 ui.ring.refused.no_hero,Героя нет: идти не за кем,There is no hero to follow
 ui.ring.refused.no_tower,У поселения нет башни,The settlement has no tower
 ui.ring.target.wall,Стена · мест {0} из {1},Wall · {0} of {1} places
@@ -2380,11 +2376,8 @@ ui.resident_card.fight.villager,{0} · мирный житель,{0} · civilian
 ui.resident_card.home_line,{0} · жильцов {1},{0} · {1} living there
 ui.resident_card.to_work,К месту работы,To the workplace
 ui.resident_card.to_work_named,К месту работы: {0},To the workplace: {0}
-ui.resident_card.change_tip,"Открыть «Назначения» на его месте работы: кто свободен и кого лучше поставить (J)","Open «Assignments» on its workplace: who is free and who fits best (J)"
+ui.resident_card.change_tip,"Открыть «Назначения» на его месте работы: кто свободен и кого лучше поставить","Open «Assignments» on its workplace: who is free and who fits best"
 ui.resident_card.no_workplace,Без места работы,No workplace
-ui.settings.build_menu,Меню стройки,Build menu
-ui.settings.build_menu.shelf,Полка внизу,Shelf at the bottom
-ui.settings.build_menu.ring,Кольцо у курсора,Ring at the cursor
 ui.settings.plates_all,Плашки жителей у всех,Plates for every resident
 ui.settings.plates_all_tip,"Выключено: плашка только у солдат, раненых, простаивающих и выбранного. Включено: у каждого жителя.","Off: only soldiers, the hurt, the idle and the selected carry a plate. On: every resident does."
 ui.menu.game_title,Летопись рода,Chronicle of the Kin
@@ -2425,9 +2418,6 @@ ui.settings.stored,"Применяется сразу, хранится в на�
 ui.settings.done,Готово,Done
 ui.settings.section.world,Вид мира,Look of the world
 ui.settings.effects_hint,"Цвет, облака, тени, свечение, частицы, ветер, вода, туман. Ниже — быстрее.","Colour, clouds, shadows, glow, particles, wind, water, mist. Lower is faster."
-ui.settings.build_menu.shelf.desc,Категории и плитки зданий по центру внизу,Categories and building tiles at the bottom centre
-ui.settings.build_menu.ring.desc,"B открывает кольцо категорий там, где мышь",B opens a ring of categories where the mouse is
-ui.settings.build_menu.tip,Клавиша B и цифры 1–7 работают в обоих видах.,The B key and the digits 1–7 work in both.
 ui.settings.section.screen,Экран,Screen
 ui.settings.ui_scale_hint,"Размер текста, кнопок и окон. Мир не меняется.","Size of the text, buttons and windows. The world stays as it is."
 ui.settings.raid_pause_hint,"Игра встанет, пока письмо открыто",The game stops while the letter is open
@@ -2461,7 +2451,7 @@ ui.loading.tip,Совет,Tip
 ui.loading.tip_of,{0} из {1},{0} of {1}
 ui.tip.1,"Лимит «держать N»: пока на складах столько или больше, добытчики не добывают, а помогают по хозяйству: стройка, ягоды при нехватке еды.","The «keep N» limit: while the stores hold that much or more, the gatherers stop gathering and help about the place: building, berries while food is short."
 ui.tip.2,"B открывает стройку, цифры 1–7 — её разделы. С Shift щелчок ставит ещё одно здание того же вида.","B opens building, the digits 1–7 its sections. With Shift a click places one more building of the kind."
-ui.tip.3,"J открывает «Назначения»: перетащите лицо жителя на место работы или щёлкните место, затем лицо.","J opens «Assignments»: drag a resident's face onto a workplace, or click the place and then the face."
+ui.tip.3,"«Назначения» — в окне «Город» (K): перетащите лицо жителя на место работы или щёлкните место, затем лицо.","«Assignments» are in the window «Town» (K): drag a resident's face onto a workplace, or click the place and then the face."
 ui.tip.4,"Пробел ставит игру на паузу, клавиши [ и ] меняют скорость.","Space pauses the game, the [ and ] keys change the speed."
 ui.tip.5,"Выделите бойцов и нажмите Z или удержите правую кнопку мыши: откроется кольцо приказов.","Select fighters and press Z or hold the right mouse button: the ring of orders opens."
 ui.tip.6,"Наведите на «Улучшить» — в верхней панели подсветится, каких ресурсов хватает, а каких нет.","Hover «Upgrade»: the top bar lights up what is enough and what is missing."
@@ -2597,23 +2587,16 @@ ui.fx.keys.title.battle,Клавиши боя (отпустите F1),Battle key
 ui.fx.keys.title.map,Клавиши карты мира (отпустите F1),World map keys (let go of F1)
 ui.fx.keys.action.deselect,снять выбор,deselect
 ui.fx.keys.action.hold,стоять на месте,hold the ground
-ui.fx.keys.action.release,вернуть к делам,back to duty
-ui.fx.keys.action.follow,за героем,follow the hero
 ui.fx.keys.action.attack,в атаку,attack
 ui.fx.keys.action.retreat,отступить,retreat
 ui.fx.keys.action.take_wall,на стену,onto the wall
-ui.fx.keys.action.tower,на башню,onto the tower
 ui.fx.keys.action.order_ring,круг приказов,ring of orders
 ui.fx.keys.action.squad,выбрать отряд,select a squad
-ui.fx.keys.action.hero_up,герой вверх,hero up
-ui.fx.keys.action.hero_left,герой влево,hero left
-ui.fx.keys.action.hero_down,герой вниз,hero down
-ui.fx.keys.action.hero_right,герой вправо,hero right
 ui.fx.keys.action.camera_up,камера вверх,camera up
 ui.fx.keys.action.camera_left,камера влево,camera left
 ui.fx.keys.action.camera_down,камера вниз,camera down
 ui.fx.keys.action.camera_right,камера вправо,camera right
-ui.fx.keys.action.camera_hero,камера к герою,camera to the hero
+ui.fx.keys.action.camera_hero,камера к вождю,camera to the chief
 ui.fx.keys.action.zoom_in,приблизить,zoom in
 ui.fx.keys.action.zoom_out,отдалить,zoom out
 ui.fx.keys.action.zoom_reset,обычный масштаб,reset the zoom
@@ -2623,18 +2606,14 @@ ui.fx.keys.action.faster,быстрее,faster
 ui.fx.keys.action.build_menu,строительство,build
 ui.fx.keys.action.rotate,повернуть,rotate
 ui.fx.keys.action.build_cancel,отменить стройку,cancel building
-ui.fx.keys.action.assignments,«Город»: назначения,Town: assignments
-ui.fx.keys.action.storage,«Город»: склад,Town: storage
-ui.fx.keys.action.hero,«Летопись»: вождь,Chronicle: the chief
-ui.fx.keys.action.residents,«Город»: люди,Town: people
-ui.fx.keys.action.chronicle,«Летопись»: хроника,Chronicle: records
+ui.fx.keys.action.city,«Город»,Town
+ui.fx.keys.action.chronicle,«Летопись»,Chronicle
 ui.fx.keys.action.world_map,«Мир»,World
 ui.fx.keys.action.pause_menu,меню,menu
 ui.fx.keys.action.save_menu,сохранить,save
 ui.fx.keys.action.load_menu,загрузить,load
 ui.fx.keys.action.language,язык,language
 ui.fx.keys.action.console,консоль,console
-ui.fx.keys.action.flank,обойти с фланга,flank
 ui.fx.keys.action.delegate,доверить командиру,leave it to the commander
 ui.fx.keys.action.field_view,обзор поля,field view
 ui.fx.keys.action.photo_mode,фоторежим,photo mode

@@ -23,30 +23,6 @@ public enum UiStyleId
     Parchment = 1,
 }
 
-/// <summary>«Меню стройки» (FINAL-SPEC §1, §5.9): the shelf at the bottom or the ring at the cursor.</summary>
-public enum BuildMenuMode
-{
-    /// <summary>The shelf of categories and building tiles at the bottom (the default).</summary>
-    Shelf = 0,
-
-    /// <summary>The ring of categories where the mouse is.</summary>
-    Ring = 1,
-}
-
-/// <summary>The ids of the build menu modes as the settings file writes them.</summary>
-public static class UiPrefs
-{
-    /// <summary>Every build menu mode, in the order of the settings.</summary>
-    public static IReadOnlyList<BuildMenuMode> BuildMenuModes { get; } = [BuildMenuMode.Shelf, BuildMenuMode.Ring];
-
-    /// <summary>The id of a build menu mode: <c>shelf</c> or <c>ring</c>.</summary>
-    public static string Id(BuildMenuMode mode) => mode == BuildMenuMode.Ring ? "ring" : "shelf";
-
-    /// <summary>The build menu mode of <paramref name="id"/>, or <see cref="BuildMenuMode.Shelf"/> for an empty or unknown id.</summary>
-    public static BuildMenuMode BuildMenuOr(string? id) =>
-        string.Equals(id?.Trim(), Id(BuildMenuMode.Ring), StringComparison.OrdinalIgnoreCase) ? BuildMenuMode.Ring : BuildMenuMode.Shelf;
-}
-
 /// <summary>The font a type token is set in; each style maps every face to a file of its own (FINAL-SPEC §3).</summary>
 public enum FontFace
 {
@@ -214,7 +190,6 @@ public sealed record ThemeFile(
         yield return ("menu.loadingTop", Menu.LoadingTop);
         yield return ("menu.lastSave", Menu.LastSave);
         yield return ("menu.previewWidth", Menu.PreviewWidth);
-        yield return ("menu.previewShort", Menu.PreviewShort);
     }
 }
 
@@ -240,8 +215,7 @@ public sealed record ThemeFile(
 /// <param name="Loading">Width of the loading panel and of its tip.</param>
 /// <param name="LoadingTop">The emblem's distance from the top on the loading screen.</param>
 /// <param name="LastSave">Width of the main menu's card of the newest save.</param>
-/// <param name="PreviewWidth">Width of a picture of a choice in the settings (the build menu).</param>
-/// <param name="PreviewShort">Height of the picture of a build menu.</param>
+/// <param name="PreviewWidth">Width of a slider of the settings (the volumes).</param>
 public sealed record ThemeMenu(
     [property: Range(240, 960)] int Column,
     [property: Range(0, 480)] int ColumnLeft,
@@ -261,8 +235,7 @@ public sealed record ThemeMenu(
     [property: Range(240, 1600)] int Loading,
     [property: Range(0, 720)] int LoadingTop,
     [property: Range(240, 960)] int LastSave,
-    [property: Range(160, 640)] int PreviewWidth,
-    [property: Range(64, 480)] int PreviewShort);
+    [property: Range(160, 640)] int PreviewWidth);
 
 /// <summary>The two styles (ADR 0041).</summary>
 /// <param name="Crystal">«Хрусталь и золото»: every panel, window and button.</param>

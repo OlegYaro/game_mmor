@@ -10,13 +10,13 @@ using Godot;
 namespace Game.Smoke;
 
 /// <summary>
-/// UI v2 wave 6 (CONTROLS §4.5, FINAL-SPEC §5.7, mockups 03_build, 05_info, 09_orders), on the town of the readability smoke: «Меню стройки:
-/// кольцо» opens the build ring instead of the shelf (and the dock's «Город» too), the arc of a category lists its buildings, pointing at one
-/// shows the hover card, a click starts the build mode; switching the setting while a menu is open swaps it live. With fighters selected the
-/// ring of orders opens with Z, offers the city's seven orders with their keys, the centre counts them, pointing at an order lights its goal,
-/// a refused order says why and stays, and «Держать» on the ring sends the hold; the group panel shows the same orders and lights the one
-/// carried out. A click on a resident opens its mini-card (name, trade, «Сейчас»), «Сменить» opens «Назначения», the cross drops the
-/// selection; «Плашки жителей у всех» gives every resident a plate. Leaves the settings as they were. Returns null when everything passed.
+/// UI v2 wave 6 (CONTROLS §4.5, FINAL-SPEC §5.7, mockups 05_info, 09_orders), on the town of the readability smoke. Step 2 wave 2.7 (P-256):
+/// the shelf is the one build menu — B and «Стройка» open it, no ring of buildings is made. With fighters selected the ring of orders opens
+/// with Z, offers the city's seven orders (those with a key of the city show it: H, Q, T, X; tower, release and follow live on the ring only),
+/// the centre counts them, pointing at an order lights its goal, a refused order says why and stays, and «Держать» on the ring sends the
+/// hold; the group panel shows the same orders and lights the one carried out. A click on a resident opens its mini-card (name, trade,
+/// «Сейчас»), «Сменить» opens «Назначения», the cross drops the selection; «Плашки жителей у всех» gives every resident a plate. Leaves the
+/// settings as they were. Returns null when everything passed.
 /// </summary>
 public static class RingsSmoke
 {
@@ -25,17 +25,14 @@ public static class RingsSmoke
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(root);
-        BuildMenuMode mode = UserSettings.BuildMenu;
         bool plates = UserSettings.PlatesForAll;
         try
         {
-            return BuildRing(root) ?? OrderRing(host, root) ?? ResidentCard(host, root);
+            return BuildShelf(root) ?? OrderRing(host, root) ?? ResidentCard(host, root);
         }
         finally
         {
-            UserSettings.SetBuildMenu(mode);
             UserSettings.SetPlatesForAll(plates);
-            root.BuildRing?.Close();
             root.OrderRing?.Close();
             if (root.GetNode<BuildMenu>("Ui/Root/BuildMenu").IsOpen)
             {
@@ -48,64 +45,31 @@ public static class RingsSmoke
         }
     }
 
-    private static string? BuildRing(GameRoot root)
+    // Step 2 wave 2.7 (P-256): B opens the shelf and closes it again, «Стройка» of the dock does the same; no ring of buildings exists.
+    private static string? BuildShelf(GameRoot root)
     {
         var menu = root.GetNode<BuildMenu>("Ui/Root/BuildMenu");
-        if (root.BuildRing is not { } ring)
+        if (menu.IsOpen)
         {
-            return "rings: no build ring";
+            menu.ToggleVisible();
         }
 
-        UserSettings.SetBuildMenu(BuildMenuMode.Ring);
-        root.ToggleBuildMenu(root.GetViewport().GetVisibleRect().Size / 2);
-        if (!ring.IsOpen || menu.IsOpen || root.Hubs.Page("build")?.IsOpen() != true)
-        {
-            return $"rings: «Меню стройки: кольцо» must open the ring (ring {ring.IsOpen}, shelf {menu.IsOpen})";
-        }
-
-        int category = -1;
-        string? open = null;
-        for (int i = 0; i < menu.Categories.Count && open is null; i++)
-        {
-            ring.ShowCategory(i);
-            if (ring.ArcIds.Count != menu.IdsOf(menu.Categories[i]).Count)
-            {
-                return $"rings: the arc of '{menu.Categories[i]}' shows {ring.ArcIds.Count} buildings, the shelf {menu.IdsOf(menu.Categories[i]).Count}";
-            }
-
-            open = ring.ArcIds.FirstOrDefault(id => !menu.IsLocked(id));
-            category = i;
-        }
-
-        if (open is null)
-        {
-            return "rings: no building of the town can be placed from the ring";
-        }
-
-        ring.ShowCategory(category);
-        ring.PointBuilding(ring.ArcIds.ToList().IndexOf(open));
-        if (ring.PointedBuilding != open || !ring.Card.Visible || ring.Card.BuildingId != open)
-        {
-            return $"rings: pointing at '{open}' on the ring must show its hover card";
-        }
-
-        if (!ring.ChoosePointed() || ring.IsOpen || !root.BuildMode.IsActive || root.BuildMode.BuildingId != open)
-        {
-            return $"rings: a click on '{open}' must close the ring and start the build mode";
-        }
-
-        root.BuildMode.Cancel();
-
-        // The setting switched while a menu is open swaps it at once.
         root.ToggleBuildMenu();
-        UserSettings.SetBuildMenu(BuildMenuMode.Shelf);
-        if (ring.IsOpen || !menu.IsOpen)
+        if (!menu.IsOpen || !root.BuildMenuOpen || root.Hubs.Page("build")?.IsOpen() != true)
         {
-            return $"rings: switching to the shelf with the ring open must swap them (ring {ring.IsOpen}, shelf {menu.IsOpen})";
+            return $"rings: B must open the build shelf (shelf {menu.IsOpen})";
         }
 
-        menu.ToggleVisible();
-        GD.Print($"Smoke rings: build ring — {menu.Categories.Count} categories, '{open}' chosen, the setting applied live");
+        root.ToggleBuildMenu();
+        root.Hud.Dock.Press(Hub.Build);
+        bool docked = menu.IsOpen;
+        root.Hud.Dock.Press(Hub.Build);
+        if (menu.IsOpen || !docked || root.UiRoot.FindChild("BuildRing", recursive: true, owned: false) is not null)
+        {
+            return $"rings: «Стройка» must open and close the shelf (opened {docked}, open {menu.IsOpen}) and no build ring may exist";
+        }
+
+        GD.Print("Smoke rings: the build shelf is the one build menu (B and «Стройка»)");
         return null;
     }
 
@@ -130,10 +94,11 @@ public static class RingsSmoke
         }
 
         string[] expected = [RingOrders.Hold, RingOrders.Attack, RingOrders.Wall, RingOrders.Tower, RingOrders.Retreat, RingOrders.Release, RingOrders.Follow];
-        if (!ring.Actions.SequenceEqual(expected) || ring.Actions.Any(a => mode.KeyOf(a).Length == 0)
+        string[] keys = ["H", "Q", "T", string.Empty, "X", string.Empty, string.Empty];
+        if (!ring.Actions.SequenceEqual(expected) || !ring.Actions.Select(mode.KeyOf).SequenceEqual(keys)
             || !ring.CentreText.Contains(fighters.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal))
         {
-            return $"rings: the ring offers {string.Join(", ", ring.Actions)} («{ring.CentreText}»), not the city's seven orders with their keys";
+            return $"rings: the ring offers {string.Join(", ", ring.Actions)} with keys {string.Join(" ", ring.Actions.Select(mode.KeyOf))} («{ring.CentreText}»), not the city's seven orders";
         }
 
         // A refused order (no tower in the town) says why on its card and does not close the ring.
@@ -166,7 +131,7 @@ public static class RingsSmoke
         }
 
         mode.ClearSelection();
-        GD.Print($"Smoke rings: ring of orders — {ring.Actions.Count} orders with keys, the refusal stays, the hold sent; the group panel lights it");
+        GD.Print($"Smoke rings: ring of orders — {ring.Actions.Count} orders (keys H Q T X, the rest on the ring only), the refusal stays, the hold sent; the group panel lights it");
         return null;
     }
 

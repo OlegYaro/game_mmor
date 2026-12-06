@@ -12,7 +12,7 @@ namespace Game.Gameplay;
 /// UI v2 wave 6 screenshots (<c>UI_SHOTS_SCENE=orders</c>; mockups 09_orders and 05_info): the town of the atmosphere shots (a wall line
 /// with a gate and a tower) with four guards and two archers selected — the ring of orders with «На стену» pointed at (its sector, the
 /// wall's places on the map, the card beside the ring, the hint line over the group panel), «К башне» and «Атака» (refused: no enemy), the
-/// group panel alone; then a farmer's mini-card, and the town with «Плашки жителей у всех» (put back afterwards). Not a test: the pictures
+/// group panel alone, the key sheet of F1 with and without a selection (step 2 wave 2.7); then a farmer's mini-card, and the town with «Плашки жителей у всех» (put back afterwards). Not a test: the pictures
 /// are looked at by a person.
 /// </summary>
 public partial class UiShots
@@ -74,6 +74,19 @@ public partial class UiShots
             ring.Close();
             await Frames(4);
             await Shot("o04_group_panel");
+
+            // Step 2 wave 2.7 (UX-03): the key sheet of F1 with fighters selected, then without a selection (the city's keys).
+            if (_root.CommandOverlay is { } overlay)
+            {
+                overlay.ForceKeySheet = true;
+                await Frames(4);
+                await Shot("o04b_keys_selection");
+                mode.ClearSelection();
+                await Frames(4);
+                await Shot("o04c_keys_city");
+                overlay.ForceKeySheet = false;
+            }
+
             mode.ClearSelection();
 
             // A farmer's mini-card (mockup 05_info).

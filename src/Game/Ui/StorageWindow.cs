@@ -144,9 +144,6 @@ public partial class StorageWindow : KitWindow
     /// <inheritdoc/>
     protected override string? HeadKey => "K";
 
-    /// <inheritdoc/>
-    protected override Key ToggleKey => Key.K;
-
     /// <summary>Chooses the storage whose fill is shown.</summary>
     public void Select(EntityId storage)
     {

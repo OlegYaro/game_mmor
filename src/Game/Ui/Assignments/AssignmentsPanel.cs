@@ -93,9 +93,6 @@ public partial class AssignmentsPanel : ToggleWindow
     public event Action<EntityId>? BuildingRequested;
 
     /// <inheritdoc/>
-    protected override Key ToggleKey => Key.J;
-
-    /// <inheritdoc/>
     protected override Vector2 WindowSize => new(Tok.WindowWidth(WindowClass.L) + Tok.CardWidth * 2, PanelHeight);
 
     /// <inheritdoc/>

@@ -18,19 +18,19 @@ public partial class GameRoot
     public HubRouter Hubs => Hud.Router;
 
     // Every page under its window, the main one first (step 2 wave 2.6b, UX-35: three windows instead of five hubs). «Город» (K): «Склад»
-    // with the trade, «Назначения» (J; the panel stays at the bottom so the place stays in sight), «Люди» (P) — each surface carries
-    // the window's page bar in its head. «Мир» (M): the map with the army and the embassies in its columns.
-    // «Летопись» (C): «Вождь» and «Хроника» (H). A page opening by any path closes the other big ones.
+    // with the trade, «Назначения» (the panel stays at the bottom so the place stays in sight), «Люди» — each surface carries the window's
+    // page bar in its head. «Мир» (M): the map with the army and the embassies in its columns. «Летопись» (C): «Вождь» and «Хроника». The
+    // key is the window's and opens its main page (step 2 wave 2.7, UX-03); a page opening by any path closes the other big ones.
     private void RouteHubs(SimulationHost host, ResidentsWindow residents, Ui.Assignments.AssignmentsPanel assignments, StorageWindow storage, HeroWindow hero)
     {
         HubRouter router = Hud.Router;
         var menu = GetNode<BuildMenu>("Ui/Root/BuildMenu");
-        // UI v2 wave 6: «Стройка» opens the build menu of the settings (the shelf, or the ring in the canvas's middle).
-        router.Add(new HubPage("build", Hub.Build, "ui.hub.build", "B", () => BuildMenuOpen, () =>
+        // «Стройка» opens the build shelf (step 2 wave 2.7, P-256: the build ring is gone).
+        router.Add(new HubPage("build", Hub.Build, "ui.hub.build", "B", () => menu.IsOpen, () =>
         {
-            if (!BuildMenuOpen)
+            if (!menu.IsOpen)
             {
-                ToggleBuildMenu();
+                menu.ToggleVisible();
             }
         }, () =>
         {
@@ -38,8 +38,6 @@ public partial class GameRoot
             {
                 menu.ToggleVisible();
             }
-
-            _buildRing?.Close();
         }, Big: false));
         menu.VisibilityChanged += () =>
         {
@@ -51,8 +49,8 @@ public partial class GameRoot
 
         // «Город»: «Склад» (with the trade) first, then «Назначения» and «Люди»; the three surfaces show the window's page bar.
         Window(StoragePage, Hub.City, "ui.hub.page.storage", "K", storage);
-        Window(AssignPage, Hub.City, "ui.hub.page.assign", "J", assignments);
-        Window(ResidentsPage, Hub.City, "ui.hub.page.residents", "P", residents);
+        Window(AssignPage, Hub.City, "ui.hub.page.assign", string.Empty, assignments);
+        Window(ResidentsPage, Hub.City, "ui.hub.page.residents", string.Empty, residents);
         foreach (ToggleWindow page in new ToggleWindow[] { storage, assignments, residents })
         {
             page.AdoptPageBar(new WindowPageBar(router, Hub.City));
@@ -90,19 +88,19 @@ public partial class GameRoot
             hero.Open();
             hero.ShowTab(HeroWindow.ChiefTab);
         }, hero.Close));
-        router.Add(new HubPage(ChroniclePage, Hub.Chronicle, "ui.hero.tab.chronicle", "H", () => hero.IsOpen && hero.CurrentTab == HeroWindow.ChronicleTab,
+        router.Add(new HubPage(ChroniclePage, Hub.Chronicle, "ui.hero.tab.chronicle", string.Empty, () => hero.IsOpen && hero.CurrentTab == HeroWindow.ChronicleTab,
             () => hero.OpenChronicle(hero.Chronicle.Tab), hero.Close));
         hero.Opened += () => router.Opened(hero.CurrentTab == HeroWindow.ChronicleTab ? ChroniclePage : HeroPage);
         hero.TabShown += tab => router.Opened(tab == HeroWindow.ChronicleTab ? ChroniclePage : HeroPage);
 
-        // H, the key of a place without a window of its own, leads to the page that holds it now: the chronicle in «Летопись». Step 2
-        // wave 2.6c (CUT-33): T (the trade, in «Склад» like K), O and V (the embassies and the army, in «Мир» like M) are gone — no key
-        // says what another says already.
+        // Step 2 wave 2.7 (UX-03): one key per window, the one its dock button shows — K «Город», C «Летопись» (M «Мир» is the minimap's).
+        // The pages have no keys of their own (J, P and H went): the window's page bar switches them.
         if (_hubKeys is { } keys)
         {
             keys.Router = router;
             keys.Host = host;
-            keys.Bind(Key.H, ChroniclePage);
+            keys.Bind(Key.K, Hub.City);
+            keys.Bind(Key.C, Hub.Chronicle);
         }
 
         // Step 2 wave 2.6c (CUT-33): one «Вести» for the news and the letters — it opens the chronicle on the letters while one is unread.

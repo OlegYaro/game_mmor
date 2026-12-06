@@ -124,9 +124,6 @@ public partial class HeroWindow : KitWindow
     protected override string? HeadKey => "C";
 
     /// <inheritdoc/>
-    protected override Key ToggleKey => Key.C;
-
-    /// <inheritdoc/>
     protected override Texture2D? HeadIcon => WorkshopUi.WindowIcon("chronicle");
 
     /// <inheritdoc/>

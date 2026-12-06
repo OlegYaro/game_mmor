@@ -117,17 +117,12 @@ public sealed class UiThemeDataTests
     }
 
     [Fact]
-    public void EveryStyleHasAnAtlasAndTheBuildMenuIdsRoundTripAsTheSettingsStoreThem()
+    public void EveryStyleHasAnAtlasNamedByItsId()
     {
-        // ADR 0041: «Хрусталь» for the panels, «Пергамент» for the paper; each has its atlas, named by the style's id.
+        // ADR 0041: «Хрусталь» for the panels, «Пергамент» for the paper; each has its atlas, named by the style's id. The build menu is
+        // the shelf alone since step 2 wave 2.7 (P-256), so the settings keep no choice of it.
         Assert.Equal(ThemeFile.AllStyles.Select(ThemeFile.StyleId), UiAtlasLayout.Styles);
         Assert.Equal(("crystal", "parchment"), (ThemeFile.StyleId(UiStyleId.Crystal), ThemeFile.StyleId(UiStyleId.Parchment)));
-
-        // UserSettings writes UiPrefs.Id into user://settings.cfg and reads it back with UiPrefs.BuildMenuOr.
-        Assert.All(UiPrefs.BuildMenuModes, m => Assert.Equal(m, UiPrefs.BuildMenuOr(UiPrefs.Id(m))));
-        Assert.Equal(BuildMenuMode.Shelf, UiPrefs.BuildMenuOr("wheel"));
-        Assert.Equal(BuildMenuMode.Ring, UiPrefs.BuildMenuOr("RING"));
-        Assert.Equal(("shelf", "ring"), (UiPrefs.Id(BuildMenuMode.Shelf), UiPrefs.Id(BuildMenuMode.Ring)));
     }
 
     [Fact]

@@ -157,7 +157,7 @@ public static class WindowsUiSmoke
             return "windows ui: the trade quantity must start at x1";
         }
 
-        // Step 2 wave 2.6c (CUT-33): T is no key of the trade any more — «Склад» (K) holds it.
+        // Step 2 wave 2.6c (CUT-33): T is no key of the trade any more — «Склад» of «Город» (K) holds it.
         trade.Close();
         if (root.HubKeys!.Press(Key.T) || trade.IsOpen)
         {
@@ -404,7 +404,7 @@ public static class WindowsUiSmoke
     {
         CoreSimulation sim = host.Simulation;
 
-        // Step 2 wave 2.6b: «Город» opens on «Склад»; its page bar leads to «Назначения» (J, the panel at the bottom) and to «Люди» (P).
+        // Step 2 wave 2.6b: «Город» opens on «Склад»; its page bar leads to «Назначения» (the panel at the bottom) and to «Люди».
         var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
         buttons.Press(Hub.City);
         if (!storage.IsOpen || storage.PageBar?.Press(GameRoot.AssignPage) != true || root.Assignments is not { IsOpen: true } assign || storage.IsOpen
@@ -451,16 +451,37 @@ public static class WindowsUiSmoke
             return "windows ui: Esc did not close the residents window";
         }
 
-        var key = new InputEventKey { Pressed = true, PhysicalKeycode = Key.P };
-        residents._UnhandledInput(key);
-        if (!residents.IsOpen)
+        // Step 2 wave 2.7 (UX-03): one key per window — P (and J, H) mean nothing; K opens «Город» on its main page, also from «Люди», and
+        // closes the window wherever it stands; C opens and closes «Летопись».
+        residents._UnhandledInput(new InputEventKey { Pressed = true, PhysicalKeycode = Key.P });
+        if (residents.IsOpen || root.HubKeys!.Press(Key.P) || root.HubKeys.Press(Key.J) || root.HubKeys.Press(Key.H))
         {
-            return "windows ui: P did not open the residents window";
+            return "windows ui: P, J or H still open a page (the pages have no keys of their own since step 2 wave 2.7)";
         }
 
-        residents._UnhandledInput(key);
-        GD.Print($"Smoke residents window: {Residents} rows with faces, names, trades, states and homes OK");
-        return residents.IsOpen ? "windows ui: P did not close the residents window" : null;
+        residents.Open();
+        if (!root.HubKeys.Press(Key.K) || residents.IsOpen || storage.IsOpen || root.Hubs.Active is not null)
+        {
+            return $"windows ui: K on «Люди» did not close «Город» (people {residents.IsOpen}, storage {storage.IsOpen})";
+        }
+
+        root.HubKeys.Press(Key.K);
+        if (!storage.IsOpen || buttons.Active != Hub.City)
+        {
+            return "windows ui: K did not open «Город» on «Склад»";
+        }
+
+        var hero = root.GetNode<HeroWindow>("Ui/Root/HeroWindow");
+        root.HubKeys.Press(Key.C);
+        bool chronicle = hero.IsOpen && !storage.IsOpen && root.Hubs.Active == Hub.Chronicle;
+        root.HubKeys.Press(Key.C);
+        if (!chronicle || hero.IsOpen)
+        {
+            return $"windows ui: C did not open «Летопись» in place of «Город» and close it again (opened {chronicle}, open {hero.IsOpen})";
+        }
+
+        GD.Print($"Smoke residents window: {Residents} rows with faces, names, trades, states and homes; K and C open and close their windows OK");
+        return null;
     }
 
     // The embassies (step 2 wave 2.6b: no tab of their own, they stand under the dossier of «Мир» beside the army): the window's button

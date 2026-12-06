@@ -9,7 +9,7 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The hover card of a building on the build shelf and the build ring (UI v2 wave 6, CONTROLS §2 and §4.5, mockup 03_build): the one
+/// The hover card of a building on the build shelf (UI v2 wave 6, CONTROLS §2 and §4.5, mockup 03_build): the one
 /// skeleton of the cards — the name centred, a line under it («Еда · 2×2 клетки · стройка 10 с»), the looped scene of a building site
 /// rising from the ground (the construct scene of <see cref="SceneView"/>, its progress running from 0 to 100 % and holding), what it
 /// gives, what it needs (each price with what the stores hold, each requirement of its first level, met ones with a tick, missing ones

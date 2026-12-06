@@ -86,8 +86,8 @@ public partial class CommandMode
         return true;
     }
 
-    /// <summary>The orders the ring offers now, in ring order (those the key table binds for a selection in the context).</summary>
-    public IReadOnlyList<string> RingActions => RingOrders.For(KeyTable.Shared, KeyContextNow);
+    /// <summary>The orders the ring offers now, in ring order (<see cref="RingOrders.For"/>; a key shows where the key table gives one).</summary>
+    public IReadOnlyList<string> RingActions => RingOrders.For(KeyContextNow);
 
     /// <summary>The key of <paramref name="action"/> now («H»), or empty.</summary>
     public string KeyOf(string action) => RingOrders.KeyOf(KeyTable.Shared, KeyContextNow, action) ?? string.Empty;

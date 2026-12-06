@@ -9,11 +9,11 @@ using Game.Ui;
 namespace Core.Tests.Ui;
 
 /// <summary>
-/// The rings at the cursor (UI v2 wave 6, FINAL-SPEC §5.7, CONTROLS §4.5 B): the slots stand evenly from the top clockwise and a pointer
-/// falls into the slot of its angle only between the dead centre and the reach; the second level's arc spreads around its parent and its
-/// medallions never overlap; the ring is moved in to fit the canvas. The ring of orders offers exactly the orders the key table binds for
-/// a selection, in ring order — seven in the city, six in the battle (no release or follow there, go round instead) — each with its own
-/// key, opened by Z in both contexts; and it says why an order cannot be given in a quiet town without walls, towers or enemies.
+/// The ring of orders at the cursor (UI v2 wave 6, FINAL-SPEC §5.7): the slots stand evenly from the top clockwise and a pointer falls into
+/// the slot of its angle only between the dead centre and the reach; the ring is moved in to fit the canvas. It offers its orders in ring
+/// order — seven in the city, six in the battle (no release or follow there, go round instead) — with the key the table gives an order, if
+/// any (step 2 wave 2.7), opened by Z in both contexts; and it says why an order cannot be given in a quiet town without walls, towers or
+/// enemies.
 /// </summary>
 public sealed class RingTests
 {
@@ -48,48 +48,36 @@ public sealed class RingTests
 
     [Fact]
     [Trait("Req", "FR-UI")]
-    public void TheArcSpreadsAroundItsParentWithoutOverlapAndTheRingFitsTheCanvas()
+    public void TheRingIsMovedInToFitTheCanvas()
     {
-        float[] angles = RingMath.ArcAngles(0, 5, 240, 76);
-        Assert.Equal(5, angles.Length);
-        Assert.Equal(0, angles[2], 4);
-        for (int i = 1; i < angles.Length; i++)
-        {
-            (float ax, float ay) = RingMath.At(angles[i - 1], 240);
-            (float bx, float by) = RingMath.At(angles[i], 240);
-            Assert.True(MathF.Sqrt(((ax - bx) * (ax - bx)) + ((ay - by) * (ay - by))) >= 75f);
-        }
-
-        Assert.Empty(RingMath.ArcAngles(0, 0, 240, 76));
-        List<(float X, float Y)> points = [.. angles.Select(a => RingMath.At(a, 240))];
-        Assert.Equal(3, RingMath.DiscAt(points[3].X + 5, points[3].Y - 5, points, 38));
-        Assert.Equal(-1, RingMath.DiscAt(0, 0, points, 38));
-
         Assert.Equal((300f, 780f), RingMath.FitCentre(10, 1000, 1920, 1080, 300));
         Assert.Equal((960f, 540f), RingMath.FitCentre(960, 540, 1920, 1080, 300));
         Assert.Equal((200f, 300f), RingMath.FitCentre(50, 50, 400, 1080, 300));
     }
 
+    // Step 2 wave 2.7 (UX-03, CUT-34): the ring keeps its orders though the key table lost Y, R and G in the city and E and Y in the battle;
+    // an order shows its key only where the table gives one, and no two orders share a key.
     [Fact]
     [Trait("Req", "FR-UI")]
-    public void TheRingOffersTheOrdersTheKeyTableBindsForASelectionEachWithItsOwnKey()
+    public void TheRingOffersItsOrdersWithTheKeysTheTableStillGivesThem()
     {
         KeysFile keys = Keys;
         Assert.Equal([RingOrders.Hold, RingOrders.Attack, RingOrders.Wall, RingOrders.Tower, RingOrders.Retreat, RingOrders.Release, RingOrders.Follow],
-            RingOrders.For(keys, KeyContext.City));
+            RingOrders.For(KeyContext.City));
         Assert.Equal([RingOrders.Hold, RingOrders.Attack, RingOrders.Wall, RingOrders.Tower, RingOrders.Retreat, RingOrders.Flank],
-            RingOrders.For(keys, KeyContext.Battle));
+            RingOrders.For(KeyContext.Battle));
+        Assert.Empty(RingOrders.For(KeyContext.Map));
         foreach (KeyContext context in new[] { KeyContext.City, KeyContext.Battle })
         {
-            string?[] shown = [.. RingOrders.For(keys, context).Select(a => RingOrders.KeyOf(keys, context, a))];
-            Assert.All(shown, Assert.NotNull);
+            string[] shown = [.. RingOrders.For(context).Select(a => RingOrders.KeyOf(keys, context, a)).OfType<string>()];
             Assert.Equal(shown.Length, shown.Distinct().Count());
             Assert.Equal("order_ring", keys.ActionOf(context, "Z", selection: true));
             Assert.Null(keys.ActionOf(context, "Z", selection: false));
         }
 
-        // FINAL-SPEC §5.7: H, Q, T, Y, X, R, G in the city.
-        Assert.Equal(["H", "Q", "T", "Y", "X", "R", "G"], RingOrders.For(keys, KeyContext.City).Select(a => RingOrders.KeyOf(keys, KeyContext.City, a)));
+        // H, Q, T and X in the city and the battle; the tower, release, follow and go round live on the ring only.
+        Assert.Equal(["H", "Q", "T", null, "X", null, null], RingOrders.For(KeyContext.City).Select(a => RingOrders.KeyOf(keys, KeyContext.City, a)));
+        Assert.Equal(["H", "Q", "T", null, "X", null], RingOrders.For(KeyContext.Battle).Select(a => RingOrders.KeyOf(keys, KeyContext.Battle, a)));
         Assert.Equal("wall", RingOrders.IconOf(RingOrders.Wall));
         Assert.Equal("march", RingOrders.IconOf(RingOrders.Flank));
         Assert.Equal("hold", RingOrders.IconOf(RingOrders.Hold));

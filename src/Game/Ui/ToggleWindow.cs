@@ -7,8 +7,8 @@ namespace Game.Ui;
 /// <summary>
 /// Base of the big information windows (residents, storages; FR-UI-04): a centred panel with a title bar and a close cross
 /// that takes its size from its interface root (<see cref="Kit.UiRoot"/>: the canvas at the interface scale; at most
-/// <see cref="WindowSize"/>, at least window.edge away from the edges, and the HUD rows kept clear), stops the mouse, opens and
-/// closes with one key (read by physical key code, so it works on every keyboard layout), closes with Esc, closes when the
+/// <see cref="WindowSize"/>, at least window.edge away from the edges, and the HUD rows kept clear), stops the mouse, may open and
+/// close with a key of its own (read by physical key code, so it works on every keyboard layout), closes with Esc, closes when the
 /// simulation is replaced, and refreshes itself a few times per second while open. Content comes from the derived class; new
 /// windows derive from <see cref="Kit.KitWindow"/>, which takes its width from the S/M/L tokens.
 /// </summary>
@@ -32,8 +32,11 @@ public abstract partial class ToggleWindow : PanelContainer
     /// <summary>The host the window shows; null before <see cref="Bind"/>.</summary>
     protected SimulationHost? Host { get; private set; }
 
-    /// <summary>The key that opens and closes the window.</summary>
-    protected abstract Key ToggleKey { get; }
+    /// <summary>
+    /// The key that opens and closes the window itself, or <see cref="Key.None"/> (the default) for a page of a window of the dock, whose
+    /// key belongs to the window (<see cref="HubKeys"/>, step 2 wave 2.7).
+    /// </summary>
+    protected virtual Key ToggleKey => Key.None;
 
     /// <summary>Largest size of the window in pixels (smaller screens get less).</summary>
     protected abstract Vector2 WindowSize { get; }
@@ -262,7 +265,7 @@ public abstract partial class ToggleWindow : PanelContainer
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (Host is not { IsRunning: true, InputBlocked: false }
+        if (ToggleKey == Key.None || Host is not { IsRunning: true, InputBlocked: false }
             || @event is not InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: var code, CtrlPressed: false, AltPressed: false, MetaPressed: false }
             || code != ToggleKey)
         {

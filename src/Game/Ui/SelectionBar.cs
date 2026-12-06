@@ -17,10 +17,11 @@ namespace Game.Ui;
 /// 09_orders): on the left «Бойцов: 6», what they are («Стражник ×4, Лучник ×2 · отряд 1») and their faces; in the middle their health
 /// (a bar and the percent), the morale of the squads they are in (a bar and the word, when they are in squads of the player: Core keeps
 /// morale per squad) and their fighting strength; on the right the orders of the ring of orders as buttons of 44 with their pictures and
-/// keys (<see cref="CommandMode.RingActions"/>: hold H, attack Q, onto the wall T, to the tower Y, fall back X, release R, follow G — in
-/// a battle go round E instead of the last two), the one the fighters carry out now lit; an order that cannot be given now is grey with
-/// the reason in its tooltip; then the hero's shelter and the alarm. It shows while fighters are selected, the alarm is on or the hero sits
-/// in the shelter, and is as wide as its content (at most <see cref="MaxWidth"/>). Only shows what <see cref="CommandMode"/> holds and
+/// keys where they have one (<see cref="CommandMode.RingActions"/>: hold H, attack Q, onto the wall T, to the tower, fall back X, release,
+/// follow the chief — in a battle go round instead of the last two), the one the fighters carry out now lit; an order that cannot be given
+/// now is grey with the reason in its tooltip; then the hero's shelter and the alarm. It shows while fighters or the chief are selected
+/// (step 2 wave 2.7: «Вождь» and what his right click does, without the fighters' orders), the alarm is on or the hero sits in the
+/// shelter, and is as wide as its content (at most <see cref="MaxWidth"/>). Only shows what <see cref="CommandMode"/> holds and
 /// calls its methods; no rules live here.
 /// </summary>
 public partial class SelectionBar : PanelContainer
@@ -54,10 +55,10 @@ public partial class SelectionBar : PanelContainer
     /// <summary>The "hold" button (H), or a hidden stand-in when the context has none.</summary>
     public Button HoldButton => OrderButton(RingOrders.Hold);
 
-    /// <summary>The "release" button (R).</summary>
+    /// <summary>The "release" button.</summary>
     public Button ReleaseButton => OrderButton(RingOrders.Release);
 
-    /// <summary>The "follow the hero" button (G).</summary>
+    /// <summary>The "follow the chief" button.</summary>
     public Button FollowButton => OrderButton(RingOrders.Follow);
 
     /// <summary>The hero's shelter button.</summary>
@@ -175,22 +176,25 @@ public partial class SelectionBar : PanelContainer
         }
 
         int selected = _mode.Selected.Count;
-        bool show = selected > 0 || _mode.AlarmOn || _mode.HeroSheltered;
+        bool chief = _mode.ChiefSelected;
+        bool show = selected > 0 || chief || _mode.AlarmOn || _mode.HeroSheltered;
         Visible = show;
         if (!show)
         {
             return;
         }
 
-        string title = selected > 0 ? string.Format(CultureInfo.InvariantCulture, Tr("ui.group.title"), selected) : Tr("ui.command.bar_none");
-        string text = selected > 0 ? Units(_mode) : string.Empty;
+        // Step 2 wave 2.7 (P-257): the chief selected like a squad — the panel names him and what his right click does.
+        string title = selected > 0 ? string.Format(CultureInfo.InvariantCulture, Tr("ui.group.title"), selected)
+            : chief ? Tr("ui.command.bar_chief") : Tr("ui.command.bar_none");
+        string text = selected > 0 ? Units(_mode) : chief ? Tr("ui.command.bar_chief_hint") : string.Empty;
         if (_title.Text != title || _text.Text != text)
         {
             _title.Text = title;
             _text.Text = text;
 
-            // UI v2 wave 8: «Бойцов: 6» is the heading; the empty bar's hint is a plain line, not a shouting caps heading.
-            _title.ThemeTypeVariation = selected > 0 ? UiTheme.Heading : UiTheme.Strong;
+            // UI v2 wave 8: «Бойцов: 6» (and «Вождь») is the heading; the empty bar's hint is a plain line, not a shouting caps heading.
+            _title.ThemeTypeVariation = selected > 0 || chief ? UiTheme.Heading : UiTheme.Strong;
 
             // Collapse to the content again (the panel grows both ways from the centre).
             float centre = (OffsetLeft + OffsetRight) / 2f;
@@ -198,8 +202,9 @@ public partial class SelectionBar : PanelContainer
             OffsetRight = centre;
         }
 
+        // The fighters' units are cut at half a tooltip; the chief's one line of verbs is short and shown whole.
         _text.CustomMinimumSize = new Vector2(Math.Min(_text.GetThemeFont("font").GetStringSize(text, HorizontalAlignment.Left, -1, _text.GetThemeFontSize("font_size")).X + 2,
-            Tok.TooltipWidth / 2f), 0);
+            selected == 0 && chief ? Tok.TooltipWidth : Tok.TooltipWidth / 2f), 0);
         _text.Visible = text.Length > 0;
         _stats.Visible = selected > 0;
         ShowFaces(selected);
@@ -207,6 +212,9 @@ public partial class SelectionBar : PanelContainer
         ShowMorale();
         _paused.Visible = _mode.Paused && selected > 0;
         ShowOrders(selected);
+
+        // The chief has no fighters' orders: the row of the ring's orders shows with fighters (or in the alarm, greyed, as a reminder).
+        _orderRow.Visible = selected > 0 || !chief;
         bool hero = _mode.Hero != EntityId.None;
         _shelter.Visible = hero && (_mode.AlarmOn || _mode.HeroSheltered);
         SetTip(_shelter, _mode.HeroSheltered ? "ui.command.tip.shelter_out" : "ui.command.tip.shelter");

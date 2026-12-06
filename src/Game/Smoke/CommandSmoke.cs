@@ -19,19 +19,21 @@ namespace Game.Smoke;
 /// mode, variant B of <c>docs/research/command-ux.md</c>): three guards stand in a new game. There is no command panel, tip or
 /// mode; a box selects the guards at once and the small selection bar says how many (it is far narrower than the old
 /// 1240-pixel panel); a click on a guard (feet or head) selects it, Shift adds and takes out, a double click takes all; a left
-/// click on the ground with a selection only drops it, without one the hero walks; Ctrl+digit and Cmd+digit store squads (a
+/// click on the ground only drops the selection and walks nobody, a left click on the chief selects him alone, his right click
+/// walks him, Esc lets him go (step 2 wave 2.7, P-257; W, A, S and D pan the camera); Ctrl+digit and Cmd+digit store squads (a
 /// guard saved into squad 2 leaves squad 1), the digit recalls one, Shift+digit adds a squad to the selection without forming
 /// one, a digit without a squad leaves the selection alone; a click on a squad member selects its squad, Alt+click only it,
 /// Ctrl+click toggles its squad; the squad badges by the minimap show without any mode, a click selects, Ctrl/Shift+click
 /// adds or takes out a squad (the right click with Ctrl that macOS makes of Ctrl+click too), the plain right click asks and
 /// disbands only when confirmed, Ctrl+digit with nobody selected disbands; a right click on the ground, given while the game
 /// is paused, waits in the queue as a marker (the hint at the cursor said "go here") and sends the guards walking when the
-/// game runs; H holds and the bar's release icon releases; the right click without a selection is the hero's, on the hero
-/// with a selection it sends the guards after it; G puts the guards into the hero's squad and they keep up with the walking
-/// hero; on a tower joined by a wall with stairs the raised deck and wall top are picked where they are drawn, a right click
-/// on the tower sends each guard to its own deck tile and they get there, a right click on a barracks sends them back to
-/// duty; Esc drops the selection; ringing the alarm puts the hero in the shelter out of the player's hands (the free camera),
-/// G still works then and says the guards gather at the shelter, ending it gives the hero back; a right click on an orc
+/// game runs; H holds and the bar's release icon releases; the right click without a selection is the chief's, on the chief
+/// with a selection it sends the guards after him; G and R give no order in the city any more, «За вождём» of the ring puts the
+/// guards into the chief's squad and they keep up with him; on a tower joined by a wall with stairs the raised deck and wall top
+/// are picked where they are drawn, a right click on the tower sends each guard to its own deck tile and they get there, a right
+/// click on a barracks sends them back to duty; Esc drops the selection; ringing the alarm puts the chief in the shelter (the
+/// camera stays the player's), his right click then says so and sends nothing, «За вождём» still works and says the guards
+/// gather at the shelter, ending the alarm brings him out; a right click on an orc
 /// attacks it. The input goes through the mode's own <c>_UnhandledInput</c> with synthesized events. Returns null when
 /// everything passed, otherwise the reason.
 /// </summary>
@@ -139,9 +141,15 @@ public static class CommandSmoke
 
         // No command mode any more (30.10.2026): no panel, no tip, no Tab button; the game starts with nobody selected.
         Node ui = root.GetNode("Ui");
-        if (ui.GetNodeOrNull("CommandPanel") is not null || ui.GetNodeOrNull("CommandTip") is not null || bar.Shown || mode.Selected.Count != 0 || mode.HandsOff)
+        if (ui.GetNodeOrNull("CommandPanel") is not null || ui.GetNodeOrNull("CommandTip") is not null || bar.Shown || mode.HasSelection)
         {
-            return $"command: the game must start without a command panel and selection (bar {bar.Shown}, selected {mode.Selected.Count}, hands off {mode.HandsOff})";
+            return $"command: the game must start without a command panel and selection (bar {bar.Shown}, selected {mode.Selected.Count}, chief {mode.ChiefSelected})";
+        }
+
+        // Step 2 wave 2.7 (P-257): W, A, S and D are the camera's in a game with a chief too.
+        if (!view.Camera.WasdPanEnabled || !view.Camera.KeyPanEnabled)
+        {
+            return "command: W, A, S and D must pan the camera in the city";
         }
 
         mode.Refresh();
@@ -315,7 +323,9 @@ public static class CommandSmoke
         return null;
     }
 
-    // A left click on the ground: with a selection it only drops the selection (the hero stays); without one the hero walks.
+    // Step 2 wave 2.7 (P-257): the left button only selects. A left click on the ground drops the selection and sends nothing, with a
+    // selection or without one; a left click on the chief selects him (the fighters are let go), the hint over him says so, his right
+    // click on the ground walks him there, Esc lets him go.
     private static string? CheckGroundClicks(CommandMode mode, CoreSimulation sim, WorldView view, Core.WorldGen.StartPoint start)
     {
         if (!FindGroundTarget(sim, view, start, out _, out _, out Vector2 ground) || mode.PickFighter(ground) != EntityId.None)
@@ -331,9 +341,53 @@ public static class CommandSmoke
         }
 
         Click(mode, ground, MouseButton.Left);
-        if (!sim.PendingCommands.Skip(pending).Any(p => IsHeroClick(p.Command)))
+        if (sim.PendingCommands.Count != pending)
         {
-            return "command: a left click on the ground without a selection did not walk the hero";
+            return "command: a left click on the ground without a selection sent " + string.Join(", ", sim.PendingCommands.Skip(pending).Select(p => p.Command.Kind));
+        }
+
+        if (mode.DrawnFeet?.Invoke(sim.World!.HeroEntity) is not { } feet)
+        {
+            return "command: the chief is not drawn";
+        }
+
+        Vector2 chief = mode.WorldToScreen(feet + new Vector2(0, -12));
+        if (mode.PickFighter(chief) != EntityId.None)
+        {
+            GD.Print("Smoke command: a guard stands in front of the chief; selecting him by a click is not checked");
+            mode.SelectChief();
+        }
+        else
+        {
+            if (mode.HintAt(chief) != "ui.command.hint.chief")
+            {
+                return $"command: the hint over the chief is {mode.HintAt(chief)}";
+            }
+
+            mode.SetSelection(mode.Squad.Select(m => m.Entity), add: false);
+            Click(mode, chief, MouseButton.Left);
+        }
+
+        if (!mode.ChiefSelected || mode.Selected.Count != 0 || sim.PendingCommands.Count != pending)
+        {
+            return $"command: a left click on the chief must select him alone (chief {mode.ChiefSelected}, fighters {mode.Selected.Count})";
+        }
+
+        if (mode.HintAt(ground) is not ("ui.command.hint.chief_move" or "ui.command.hint.chief_gather" or "ui.command.hint.chief_open"))
+        {
+            return $"command: the hint over the ground with the chief selected is {mode.HintAt(ground)}";
+        }
+
+        Click(mode, ground, MouseButton.Right);
+        if (!sim.PendingCommands.Skip(pending).Any(p => IsHeroClick(p.Command)) || !mode.ChiefSelected)
+        {
+            return "command: a right click on the ground with the chief selected did not send him";
+        }
+
+        Press(mode, Key.Escape);
+        if (mode.ChiefSelected)
+        {
+            return "command: Esc did not let the chief go";
         }
 
         sim.Step();
@@ -536,11 +590,11 @@ public static class CommandSmoke
         return null;
     }
 
-    // Without a selection the right click is the hero's (the army control leaves it to the hero input); with fighters selected
-    // a right click on the hero sends them after it.
+    // Without any selection the right click is the chief's too (one click to send him, as before step 2); with fighters selected a
+    // right click on the chief sends them after him.
     private static string? CheckHeroRightClick(GameRoot root, CommandMode mode, CoreSimulation sim, GameWorld world, WorldView view, Core.WorldGen.StartPoint start)
     {
-        if (root.PlayerInput is not { } hero || !FindGroundTarget(sim, view, start, out _, out _, out Vector2 ground))
+        if (root.PlayerInput is null || !FindGroundTarget(sim, view, start, out _, out _, out Vector2 ground))
         {
             return "command: no hero input or no ground to click on";
         }
@@ -548,15 +602,9 @@ public static class CommandSmoke
         mode.ClearSelection();
         int pending = sim.PendingCommands.Count;
         Click(mode, ground, MouseButton.Right);
-        if (sim.PendingCommands.Count != pending)
+        if (!sim.PendingCommands.Skip(pending).Any(p => IsHeroClick(p.Command)) || mode.HasSelection)
         {
-            return "command: a right click without a selection was taken by the army control";
-        }
-
-        hero._UnhandledInput(new InputEventMouseButton { Position = ground, ButtonIndex = MouseButton.Right, Pressed = true });
-        if (!sim.PendingCommands.Skip(pending).Any(p => IsHeroClick(p.Command)))
-        {
-            return "command: a right click without a selection did not walk the hero";
+            return "command: a right click without a selection did not send the chief";
         }
 
         sim.Enqueue(new StopHeroCommand());
@@ -591,23 +639,33 @@ public static class CommandSmoke
         }
 
         sim.Step();
-        Press(mode, Key.R);
+        mode.Release();
         sim.Step();
         return null;
     }
 
+    // Step 2 wave 2.7 (UX-03): G and R mean nothing in the city any more; «За вождём» of the ring puts the guards into the chief's squad and
+    // they keep up with him; «Вернуть к делам» lets them go.
     private static string? CheckFollow(SimulationHost host, CommandMode mode, CoreSimulation sim, GameWorld world, Core.WorldGen.StartPoint start)
     {
         mode.Refresh();
         mode.SetSelection(mode.Squad.Select(m => m.Entity), add: false);
+        int pending = sim.PendingCommands.Count;
         Press(mode, Key.G);
+        Press(mode, Key.R);
+        if (sim.PendingCommands.Count != pending)
+        {
+            return "command: G or R still give an order in the city: " + string.Join(", ", sim.PendingCommands.Skip(pending).Select(p => p.Command.Kind));
+        }
+
+        mode.RunOrder(Game.Battle.RingOrders.Follow);
         sim.Step();
         mode.Refresh();
         int followers = mode.HeroSquadCount;
         var guards = mode.Squad.Select(m => m.Entity).ToList();
         if (followers != guards.Count || world.CombatOrders.Has(world.HeroEntity))
         {
-            return $"command: G gave {followers} of {guards.Count} guards the follow order";
+            return $"command: «За вождём» gave {followers} of {guards.Count} guards the follow order";
         }
 
         // The hero walks away, the squad keeps up.
@@ -628,11 +686,13 @@ public static class CommandSmoke
             }
         }
 
-        Press(mode, Key.R);
+        mode.Release();
         sim.Step();
         return null;
     }
 
+    // The alarm puts the chief in the shelter; the camera stays the player's (W, A, S and D pan), his right click there says he shelters
+    // and sends nothing; «За вождём» still works and says the guards gather at the shelter; the end of the alarm lets his click walk again.
     private static string? CheckAlarm(SimulationHost host, GameRoot root, CommandMode mode, SelectionBar bar, CoreSimulation sim, GameWorld world, int guards, List<string> toasts)
     {
         host.Send(new SetAlarmCommand(true));
@@ -640,37 +700,51 @@ public static class CommandSmoke
         StepUntil(sim, () => world.Heroes.Get(world.HeroEntity).Activity == HeroActivity.Sheltered, 400);
         mode._Process(0);
         bar.Refresh();
-        if (!AlarmRules.IsHeroSheltered(world, world.HeroEntity) || !mode.HandsOff || !root.InputState.HeroHandsOff || !bar.Shown || !bar.ShelterButton.Visible)
+        if (!AlarmRules.IsHeroSheltered(world, world.HeroEntity) || !bar.Shown || !bar.ShelterButton.Visible || root.View is not { } view || !view.Camera.WasdPanEnabled)
         {
-            return $"command: with the alarm the hero must sit in the shelter out of the player's hands (hands off {mode.HandsOff}, bar {bar.Shown})";
+            return $"command: with the alarm the chief must sit in the shelter with the shelter button shown and the camera the player's (bar {bar.Shown})";
+        }
+
+        mode.ClearSelection();
+        toasts.Clear();
+        int pending = sim.PendingCommands.Count;
+        if (!FindGroundTarget(sim, view, world.Map.Start, out _, out _, out Vector2 ground))
+        {
+            return "command: no ground to click on in the alarm";
+        }
+
+        Click(mode, ground, MouseButton.Right);
+        if (sim.PendingCommands.Count != pending || !toasts.Contains("ui.hint.chief_sheltered"))
+        {
+            return "command: the chief's right click in the shelter must say so and send nothing (" + string.Join(", ", toasts) + ")";
         }
 
         mode.Refresh();
         mode.SetSelection(mode.Squad.Select(m => m.Entity), add: false);
         toasts.Clear();
-        Press(mode, Key.G);
+        mode.RunOrder(Game.Battle.RingOrders.Follow);
         sim.Step();
         mode._Process(0);
         mode.Refresh();
         if (mode.HeroSquadCount != guards)
         {
-            return $"command: G with the hero in the shelter gave {mode.HeroSquadCount} of {guards} guards the follow order";
+            return $"command: «За вождём» with the chief in the shelter gave {mode.HeroSquadCount} of {guards} guards the follow order";
         }
 
         if (!toasts.Contains("ui.command.note.hero_sheltered"))
         {
-            return "command: G with the hero in the shelter did not say where the guards go (" + string.Join(", ", toasts) + ")";
+            return "command: «За вождём» with the chief in the shelter did not say where the guards go (" + string.Join(", ", toasts) + ")";
         }
 
         host.Send(new SetAlarmCommand(false));
         sim.Step(3);
         mode._Process(0);
-        if (mode.HandsOff || root.InputState.HeroHandsOff)
+        if (AlarmRules.IsHeroSheltered(world, world.HeroEntity))
         {
-            return "command: the end of the alarm did not give the hero back to the player";
+            return "command: the end of the alarm did not bring the chief out of the shelter";
         }
 
-        Press(mode, Key.R);
+        mode.Release();
         sim.Step();
         return null;
     }
@@ -732,7 +806,7 @@ public static class CommandSmoke
 
     private static string? Done()
     {
-        GD.Print("Smoke command: no mode, box, click, Shift/Ctrl/Alt, ground click, squads (Ctrl/Cmd+digit, digit, Shift+digit), badges (Ctrl/Shift+click adds, Ctrl+right click on macOS, disband asks), order on pause, hold, release, right click hero, follow, tower post, back to duty, Esc, alarm hands off, attack OK");
+        GD.Print("Smoke command: no mode, box, click, Shift/Ctrl/Alt, ground click selects only, chief selected and sent by the right click, WASD camera, squads (Ctrl/Cmd+digit, digit, Shift+digit), badges (Ctrl/Shift+click adds, Ctrl+right click on macOS, disband asks), order on pause, hold, release, right click chief, follow from the ring, tower post, back to duty, Esc, alarm shelter, attack OK");
         return null;
     }
 

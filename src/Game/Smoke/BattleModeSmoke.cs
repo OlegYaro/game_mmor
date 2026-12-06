@@ -185,7 +185,7 @@ public static class BattleModeSmoke
             return $"battle mode: the camera's bounds are {camera.TheatreBounds}, WASD pans {camera.WasdPanEnabled}";
         }
 
-        // The keys of the city through the viewport: «Город» with the trade (K), the build menu (B), the hero (C) stay closed.
+        // The keys of the city through the viewport: «Город» with the trade (K), the build menu (B), «Летопись» (C) stay closed.
         Viewport viewport = root.GetViewport();
         var buildMenu = root.GetNode<Control>("Ui/Root/BuildMenu");
         foreach (Key key in new[] { Key.K, Key.B, Key.C })
@@ -199,7 +199,8 @@ public static class BattleModeSmoke
             return "battle mode: a key of the city opened its window in the battle";
         }
 
-        // The army control: H holds (the battle's key), R and G (the city's) do nothing, Esc drops the selection, Tab the field view.
+        // The army control: H holds (the battle's key), R (the battle's «Доверить командиру») and G (no key anywhere since step 2 wave 2.7)
+        // leave the hold alone, Esc drops the selection, Tab the field view.
         mode._Process(0);
         List<EntityId> guards = [.. mode.Squad.Where(m => m.Role == Core.Combat.SquadRole.Melee).Select(m => m.Entity)];
         if (guards.Count == 0)
@@ -216,7 +217,7 @@ public static class BattleModeSmoke
         mode.Refresh();
         if (mode.Squad.Any(m => mode.Selected.Contains(m.Entity) && (!m.HasOrder || m.Order.Kind != Core.Combat.CombatOrderKind.Hold)))
         {
-            return "battle mode: H did not hold, or R or G of the city worked in the battle";
+            return "battle mode: H did not hold, or R or G undid the hold in the battle";
         }
 
         Press(mode, Key.Escape);

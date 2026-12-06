@@ -113,20 +113,27 @@ public static class ProductionSmoke
         return CheckAssignments(host, root, sawmill, stonecutter) ?? CheckCard(host, root, sawmill);
     }
 
-    // «Найти стоящую мастерскую» (the old window «Производство» is the filter «Мастерские» of «Назначения», UI v2 wave 4): J opens the
-    // panel; «Стоят» leaves out both workshops (the sawmill works, the stonecutter is switched off on purpose), «Мастерские» shows both,
-    // the stonecutter with «держать 0»; J closes it again.
+    // «Найти стоящую мастерскую» (the old window «Производство» is the filter «Мастерские» of «Назначения», UI v2 wave 4): J means nothing
+    // since step 2 wave 2.7 (one key per window); K opens «Город» and its tab «Назначения» the panel; «Стоят» leaves out both workshops (the
+    // sawmill works, the stonecutter is switched off on purpose), «Мастерские» shows both, the stonecutter with «держать 0»; K closes the
+    // window with the panel.
     private static string? CheckAssignments(SimulationHost host, GameRoot root, EntityId sawmill, EntityId stonecutter)
     {
-        if (root.Assignments is not { } panel)
+        if (root.Assignments is not { } panel || root.HubKeys is not { } keys)
         {
-            return "production: no «Назначения»";
+            return "production: no «Назначения» or no window keys";
         }
 
         panel._UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.J, PhysicalKeycode = Key.J });
-        if (!panel.IsOpen)
+        if (panel.IsOpen)
         {
-            return "production: J did not open «Назначения»";
+            return "production: J still opens «Назначения» (the pages have no keys of their own since step 2 wave 2.7)";
+        }
+
+        var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
+        if (!keys.Press(Key.K) || !storage.IsOpen || storage.PageBar is not { } pages || !pages.Press(GameRoot.AssignPage) || !panel.IsOpen)
+        {
+            return $"production: K and the tab «Назначения» did not open the panel (window {storage.IsOpen}, panel {panel.IsOpen})";
         }
 
         panel.ShowFilter(AssignmentsPanel.FilterIdle);
@@ -142,8 +149,8 @@ public static class ProductionSmoke
             return $"production: «Мастерские» must show both workshops, the stonecutter switched off ({panel.Columns.Count}, '{off?.StateText}')";
         }
 
-        panel._UnhandledInput(new InputEventKey { Pressed = true, Keycode = Key.J, PhysicalKeycode = Key.J });
-        return panel.IsOpen ? "production: J did not close «Назначения»" : null;
+        keys.Press(Key.K);
+        return panel.IsOpen ? "production: K did not close «Город» with «Назначения»" : null;
     }
 
     // The card's hold: the time in game hours, the «держать N» of the product (the storage window's number), «−» in two clicks — the
@@ -194,7 +201,7 @@ public static class ProductionSmoke
         host.Send(new SetStockLimitCommand("lumber", hold));
         sim.Step(2);
         root.Selection.Clear();
-        GD.Print("Smoke production: a new workshop works by its hold; J: «Стоят» and «Мастерские»; the card's «держать N» in 2 clicks, «держать 0» switches off, time in hours OK");
+        GD.Print("Smoke production: a new workshop works by its hold; K and the tab «Назначения» (J means nothing): «Стоят» and «Мастерские»; the card's «держать N» in 2 clicks, «держать 0» switches off, time in hours OK");
         return null;
     }
 

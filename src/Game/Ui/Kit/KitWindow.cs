@@ -115,8 +115,9 @@ public abstract partial class KitWindow : ToggleWindow
     protected sealed override void BuildContent(VBoxContainer column)
     {
         ArgumentNullException.ThrowIfNull(column);
-        // The cross names the window's key (the title does not).
-        CloseButton.TooltipText = Tr("ui.window.close") + " (" + OS.GetKeycodeString(ToggleKey) + ")";
+        // The cross names the window's key (the title does not): its own, else the dock window's it is a page of.
+        string? key = ToggleKey != Key.None ? OS.GetKeycodeString(ToggleKey) : HeadKey;
+        CloseButton.TooltipText = Tr("ui.window.close") + (key is null ? string.Empty : " (" + key + ")");
         CloseButton.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         var scroll = new ScrollContainer
         {

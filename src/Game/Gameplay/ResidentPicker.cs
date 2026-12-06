@@ -7,10 +7,10 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Gameplay;
 
 /// <summary>
-/// Selecting a resident with the left mouse button (FR-NPC-01). It is added to <c>GameRoot</c> after the hero input, so its
-/// <c>_UnhandledInput</c> runs first: build mode (which sees clicks in <c>_Input</c> and takes the buildings) has already had its
-/// turn, a click on a resident selects it and is consumed (the hero does not walk there), a click anywhere else clears the
-/// selection and goes on to the hero. The ring under the selected resident is drawn by <see cref="ResidentLayer"/>.
+/// Selecting a resident with the left mouse button (FR-NPC-01). Build mode (which sees clicks in <c>_Input</c> and takes the
+/// buildings) has already had its turn; a click on a resident selects it and is consumed, a click anywhere else clears the selection
+/// (since step 2 wave 2.7 the left button never walks the chief). The ring under the selected resident is drawn by
+/// <see cref="ResidentLayer"/>.
 /// <para>30.10.2026 (no command mode): <see cref="CommandMode"/> sees the clicks before this picker. A click on a fighter (a guard,
 /// an archer) selects the fighter there and never reaches the picker; while the player has fighters a click on the ground
 /// comes here only after the mouse is released without a box (<see cref="CommandMode.GroundClick"/> calls <see cref="ClickAt"/>).</para>
@@ -67,7 +67,7 @@ public partial class ResidentPicker : Node
 
     /// <summary>
     /// Handles a left click at a viewport position: selects the resident drawn there (true, the click is consumed) or clears
-    /// the selection (false, the click is the hero's). Does nothing while build mode or a menu owns the mouse.
+    /// the selection (false). Does nothing while build mode or a menu owns the mouse.
     /// </summary>
     public bool ClickAt(Vector2 screen)
     {
