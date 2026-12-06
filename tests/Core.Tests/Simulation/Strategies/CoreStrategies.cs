@@ -32,14 +32,8 @@ internal sealed record SettlerOptions
     /// </summary>
     public bool Naive { get; init; }
 
-    /// <summary>The hero gathers after the founding (false: only the campfire, storage and first house by hand).</summary>
-    public bool HeroWorks { get; init; } = true;
-
     /// <summary>Wave 2b: calls the militia (<see cref="Core.Sim.CallMilitiaCommand"/>) once raiders are on the map.</summary>
     public bool Militia { get; init; }
-
-    /// <summary>Wave 2b: calls the militia as soon as a raid is announced (the alarm of the warning), not only once it is on the map.</summary>
-    public bool MilitiaAtWarning { get; init; }
 
     /// <summary>Iteration 2 (Б23): gives the city's defence to its commander («Доверить командиру») as soon as its battle opens.</summary>
     public bool DelegateDefence { get; init; }
@@ -88,9 +82,6 @@ internal sealed record SettlerOptions
     public int Guards { get; init; } = 10;
 
     public int Archers { get; init; } = 4;
-
-    /// <summary>Wave 5a: the talent branch the chief prefers (null: the first talent offered).</summary>
-    public string? TalentBranch { get; init; }
 
     /// <summary>
     /// Wave 5b (the goal «conquer the orcs»): after a raid is done, another sets out once the soldiers are home a day and the
@@ -189,8 +180,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
 
     public override string Description => _o.Description;
 
-    protected override string? TalentBranch => _o.TalentBranch;
-
     // Concept rework step 1 (Р5): the settlers press «Пойти по следу» in the letter of a raid's end.
     protected override bool FollowsTracks => true;
 
@@ -228,15 +217,15 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         HandInFood(bot);
         if (_o.Fields)
         {
-            KeepFood(bot, heroForages: _o.HeroWorks);
+            KeepFood(bot);
         }
 
         KeepHousing(bot, spare: 2);
         KeepTownHall(bot);
         KeepStorage(bot);
-        if (_o.Militia || _o.MilitiaAtWarning)
+        if (_o.Militia)
         {
-            CallMilitiaOnRaid(bot, atWarning: _o.MilitiaAtWarning);
+            CallMilitiaOnRaid(bot);
         }
 
         if (_o.DelegateDefence)
@@ -325,12 +314,12 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             KeepHolds(bot);
         }
 
-        if (!raiding && _o.HeroWorks && RingGap is { } gap && !bot.AlarmOn && bot.Task is HeroTaskKind.None or HeroTaskKind.Gather
+        if (!raiding && RingGap is { } gap && !bot.AlarmOn && bot.Task is HeroTaskKind.None or HeroTaskKind.Gather
             && bot.Food >= bot.FoodNeed * 2 && !bot.ShortItems.Contains("wood"))
         {
             bot.Clear(gap.X, gap.Y); // wave 2: the gaps of the wall ring are where the raiders walk in
         }
-        else if (!raiding && _o.HeroWorks)
+        else if (!raiding)
         {
             GrindNeed(bot);
         }

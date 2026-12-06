@@ -84,7 +84,7 @@ internal sealed partial class SettlerStrategy
             // The scouts walk to known camps only: the chief goes himself to see the nearest one (between the chores, with food in the
             // stores and no raid on the way), as the novice's hint says.
             bool calm = Core.Raids.RaidForecast.Of(bot.Sim).Outlook is not (Core.Raids.RaidOutlook.Coming or Core.Raids.RaidOutlook.OnMap);
-            if (_o.HeroWorks && calm && !bot.AlarmOn && bot.Task == HeroTaskKind.None && bot.HeroFree && bot.Food >= bot.FoodNeed * 3
+            if (calm && !bot.AlarmOn && bot.Task == HeroTaskKind.None && bot.HeroFree && bot.Food >= bot.FoodNeed * 3
                 && RaidState is RaidStage.None or RaidStage.Done)
             {
                 bot.ExploreTo(camp.X, camp.Y, 24);
@@ -120,7 +120,7 @@ internal sealed partial class SettlerStrategy
         }
 
         bool raiding = RaidState is not RaidStage.None and not RaidStage.Done;
-        if (!raiding && _o.HeroWorks && bot.Era.Order >= 3 && !bot.AlarmOn)
+        if (!raiding && bot.Era.Order >= 3 && !bot.AlarmOn)
         {
             SeekFame(bot, maxTiles: 400);
         }

@@ -24,4 +24,8 @@ internal interface IStrategy
 /// <param name="Name">Strategy id.</param>
 /// <param name="Create">Makes a fresh instance for one run.</param>
 /// <param name="Difficulties">Difficulties it is run on.</param>
-internal sealed record StrategyEntry(string Name, Func<IStrategy> Create, IReadOnlyList<Difficulty> Difficulties);
+/// <param name="Journal">
+/// True for a bot of the night journal (step 2 wave 2.8, STEP2-PLAN.md row 27): an exploit or a with/without comparison that plays in the
+/// night audit and writes its rows, with no threshold of its own; only the bugs of its runs (a crash, a broken ledger) fail the audit.
+/// </param>
+internal sealed record StrategyEntry(string Name, Func<IStrategy> Create, IReadOnlyList<Difficulty> Difficulties, bool Journal = false);

@@ -5,15 +5,20 @@ namespace Core.Tests.Sim.Strategies;
 
 /// <summary>
 /// Wave 4b (Г10, 05_progression §6.3 п. 8, critic К1): the quick regression of the ladder's pace on the map the menu offers — one seed, 30 days,
-/// <c>design_ladder</c> on a 1024 map (about 15 s). The panel's middle line never stands empty in a decision (P5), the bot plays no bugs, it
-/// follows its chain of goals (a village, the first raid beaten, a town) and plays the same game twice. The full set P1–P14
-/// stays in <see cref="DesignAuditTests"/>. Category <c>Simulation</c>: <c>tools/test.sh --filter Category=Simulation</c>.
+/// <c>design_ladder</c> on a 1024 map (about 15 s). The advisor's line «Дальше» never stands empty in a decision while the party goes on
+/// (step 2 wave 2.5: a step of the way or the chronicle's next milestone), the bot plays no bugs, it follows its chain of goals (a village,
+/// the first raid beaten, a town) and plays the same game twice. The ladder's metrics P1–P14 of the night audit went in step 2 wave 2.8
+/// (the five metrics of <see cref="StepTwoGaugeTests"/> replace them); this test keeps the advisor's line, which was P5.
+/// Category <c>Simulation</c>: <c>tools/test.sh --filter Category=Simulation</c>.
 /// </summary>
 public sealed class LadderPacingTests(ITestOutputHelper output)
 {
     private const int Size = 1024;
     private const ulong Seed = 1001;
     private const int Days = 30;
+
+    /// <summary>The decisions in which the advisor shows neither a next step nor a milestone of the chronicle (the party not decided).</summary>
+    private const int MaxEmptyNextDecisions = 0;
 
     /// <summary>The goals of the first month the bot must have done (measured on 24.11.2026: 20 of the 22 goals of the two lines by day 30; the floor is 14).</summary>
     private const int MinGoalsDone = 14;
@@ -37,8 +42,8 @@ public sealed class LadderPacingTests(ITestOutputHelper output)
         }
 
         Assert.Empty(run.Bugs);
-        Assert.True(run.Last.Long("medium_empty") <= DesignAuditThresholds.LadderMaxEmptyMiddleDecisions,
-            $"the middle goal of the panel was empty in {run.Last.Get("medium_empty")} decisions (P5)");
+        Assert.True(run.Last.Long("medium_empty") <= MaxEmptyNextDecisions,
+            $"the advisor's line «Дальше» was empty in {run.Last.Get("medium_empty")} decisions");
         Assert.True(run.Last.Long("goals_done") >= MinGoalsDone, $"only {run.Last.Get("goals_done")} goals of the panel done in {Days} days");
         Assert.True(run.DayOf("goal:become_village") is { } village && village <= DesignAuditThresholds.DesignVillageByDay, "a village by day 9");
         Assert.True(run.Milestones.ContainsKey("goal:beat_raid"), "the first raid beaten in a month");

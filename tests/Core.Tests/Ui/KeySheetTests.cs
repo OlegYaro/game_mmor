@@ -97,7 +97,7 @@ public sealed class KeySheetTests
         Assert.Equal(CursorVerb.Join, CursorVerbs.Of("ui.command.hint.wall", selection: true));
         Assert.Equal(CursorVerb.Climb, CursorVerbs.Of("ui.command.hint.ladder", selection: true));
         Assert.Equal(CursorVerb.Forbidden, CursorVerbs.Of("ui.command.hint.tower_full", selection: true));
-        Assert.Equal(CursorVerb.Forbidden, CursorVerbs.Of("ui.command.hint.raze_refused", selection: true));
+        Assert.Equal(CursorVerb.Forbidden, CursorVerbs.Of("ui.command.hint.ladder_refused", selection: true));
         Assert.Equal(CursorVerb.Plain, CursorVerbs.Of("ui.command.hint.unknown", selection: true));
 
         // Step 2 wave 2.7 (P-257): the chief is selected like a fighter; selected, his right click walks, gathers or opens, or is refused.

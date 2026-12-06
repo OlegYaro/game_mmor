@@ -8,9 +8,10 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Gameplay;
 
 /// <summary>
-/// Wave 5b screenshots (<c>UI_SHOTS_SCENE=party</c>, ADR 0027): the hero window with the party's goal and the decrees; two decrees in
-/// force; the goal panel's long line; the letters of a milestone and of the setback; the outcome card of a victory and of a defeat;
-/// the new game form with the goal and the mode. Not a test: the pictures are looked at by a person.
+/// Wave 5b screenshots (<c>UI_SHOTS_SCENE=party</c>, ADR 0027): the hero window with the arc of the chronicle and the decrees; two
+/// decrees in force; the advisor «Что мешает?» over the town (the goals panel and the choice of the party's goal went with the one arc,
+/// step 2 wave 2.5); the letters of a milestone and of the setback; the outcome card of a victory and of a defeat; the new game form
+/// with the mode. Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
 {
@@ -55,7 +56,7 @@ public partial class UiShots
             await Shot("w5b_02_edicts_in_force");
             hero.Close();
             await Frames(3);
-            await Shot("w5b_03_goal_panel");
+            await Shot("w5b_03_advisor");
 
             // A milestone's letter, then the setback's.
             director.Enabled = true;
@@ -104,7 +105,7 @@ public partial class UiShots
                 outcome.Close();
             }
 
-            // The new game form with the goal and the mode.
+            // The new game form with the mode.
             var form = new NewGamePanel { Name = "NewGameShot" };
             _root.UiRoot.AddChild(form);
             form.SetParty(_host.Content.Chief);

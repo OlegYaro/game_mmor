@@ -52,10 +52,10 @@ public static class CursorVerbs
         {
             "fighter" or "fighter_selected" or "fighter_squad" or "chief" => CursorVerb.Select,
             "move" or "move_building" or "chief_move" => CursorVerb.Move,
-            "attack" or "sortie" or "breach" or "raze" => CursorVerb.Attack,
+            "attack" or "sortie" or "breach" => CursorVerb.Attack,
             "follow" or "tower" or "wall" or "barracks" or "chief_gather" or "chief_open" => CursorVerb.Join,
             "ladder" => CursorVerb.Climb,
-            "raze_refused" or "ladder_refused" or "tower_full" or "wall_full" or "chief_sheltered" => CursorVerb.Forbidden,
+            "ladder_refused" or "tower_full" or "wall_full" or "chief_sheltered" => CursorVerb.Forbidden,
             _ => CursorVerb.Plain,
         };
     }

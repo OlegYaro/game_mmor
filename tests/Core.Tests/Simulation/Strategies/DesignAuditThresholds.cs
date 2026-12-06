@@ -10,6 +10,11 @@ namespace Core.Tests.Sim.Strategies;
 /// printed and fails the test only with <c>DESIGN_AUDIT_STRICT=1</c>. Once the design is fixed, make them strict.</item>
 /// </list>
 /// When the design changes on purpose, change the number here and say why in docs/audit/sim_report.md.
+/// <para>
+/// Step 2 wave 2.8 (STEP2-PLAN.md row 27): the ladder's metrics P1–P14 and the thresholds that read only an exploit's or a with/without
+/// bot (now the night journal's, <see cref="StrategyEntry.Journal"/>) or that the gauge holds already (the design's idle time and raids
+/// repelled) went; the rest guards systems still in the game. The five metrics of step 2 are <see cref="StepTwoGaugeThresholds"/>.
+/// </para>
 /// </summary>
 internal static class DesignAuditThresholds
 {
@@ -56,16 +61,10 @@ internal static class DesignAuditThresholds
     public const int NaiveMaxStarvingDaysWithoutTheft = 0;
 
     /// <summary>
-    /// Wave 1b (ECO-001, 03_plan §B "доля простоя жителей < 30%"): playing by design on normal, the mean share (permille) of
-    /// resident time with nothing to do — the idle time without the rest at a stock limit, which the player chose with "hold N"
-    /// (that rest is reported apart, `idle_limit_permille`).
-    /// </summary>
-    public const int DesignMaxRealIdlePermille = 300;
-
-    /// <summary>
     /// Wave 2 (SIM-001, 03_plan §4 "дизайн отбивает ≥ 70% набегов"): playing by design on normal, the raids repelled (beaten,
     /// broken at the retreat line or gone without a stack) make at least this share (permille) of the raids that ended, over all
-    /// seeds of the audit (before the wave: 0 of 79; wave 2, 60 days: 21 of 24).
+    /// seeds (before the wave: 0 of 79; wave 2, 60 days: 21 of 24). Read by <see cref="DesignInvariantsTests"/> and, as the gauge's
+    /// metric 3, by <see cref="StepTwoGaugeThresholds"/> (step 2 wave 2.8: no longer a third time by the night audit).
     /// </summary>
     public const int DesignMinRepelledPermille = 700;
 
@@ -93,10 +92,10 @@ internal static class DesignAuditThresholds
     /// <summary>
     /// Wave 2b (SIM-011, 03_plan §D п. 3 «ополчение помогает, а не убивает»): design_call (the militia once raiders are on the
     /// map) loses at most this many residents other than soldiers per ended raid, in permille, over all seeds on normal — an
-    /// invariant; for defend_militia (half the army, the militia at every warning) the same number is a goal. Measured after the
-    /// calibration (withdraw at 600 ‰, Defense +3), 60 days: design_call 1 in 24 raids, defend_militia 5 in 24; 100 days:
-    /// 7 in 56 and 15 in 57 (docs/audit/sim_report.md «Волна 2b»); «Все к оружию» (the bot <c>design_arms</c>; the command
-    /// and the bot were cut on 03.12.2026, step 2 wave 2.1) 67 in 24 — before the wave about 23 a run.
+    /// invariant (defend_militia, half the army and the militia at every warning, had the same number as a goal until the bot went in
+    /// step 2 wave 2.8). Measured after the calibration (withdraw at 600 ‰, Defense +3), 60 days: design_call 1 in 24 raids,
+    /// defend_militia 5 in 24; 100 days: 7 in 56 and 15 in 57 (docs/audit/sim_report.md «Волна 2b»); «Все к оружию» (the bot
+    /// <c>design_arms</c>; the command and the bot were cut on 03.12.2026, step 2 wave 2.1) 67 in 24 — before the wave about 23 a run.
     /// </summary>
     public const int MilitiaMaxCiviliansKilledPerRaidPermille = 250;
 
@@ -108,13 +107,6 @@ internal static class DesignAuditThresholds
     public const int MilitiaVsDesignPermille = 950;
 
     /// <summary>
-    /// Wave 3 (ECO-008, К11, the brief «ore_trade не быстрее design до первого мечника»): over the seeds on normal, the strategy
-    /// that buys ore and sells swords gets its first guard on average no sooner than this share (permille) of the design's day.
-    /// Before the wave: 7.6 against 7.7 (ore was cheaper to buy than to dig); wave 3: 11.8 against 10.5.
-    /// </summary>
-    public const int OreTradeFirstGuardVsDesignPermille = 1000;
-
-    /// <summary>
     /// Wave 3 (ECO-013, SIM-006, К8, К13, the brief «золото к 60-му дню &lt; ~5000 при покупках &gt; 0»): playing by design on
     /// normal, every seed ends 60 days with less gold than this in the treasury and has spent gold at the caravan (step 2 wave 2.4б,
     /// CUT-12: the only trade partner). Before the wave: 16 371 on average and nothing bought; wave 3: 750 on average, 5 440 bought
@@ -123,16 +115,10 @@ internal static class DesignAuditThresholds
     public const int DesignMaxGoldDay60 = 5000;
 
     /// <summary>
-    /// Wave 4 (SIM-009, 03_plan §F «первый меч через собственное производство не позже дня 22»): design, design_nopost (the mine behind
-    /// a far outpost without a garrison; step 2 wave 2.4б: its cart takes the ore home) and ore_trade forge their first sword by this day on every seed, and make ingots at all.
+    /// Wave 4 (SIM-009, 03_plan §F «первый меч через собственное производство не позже дня 22»): design and design_nopost (the mine behind
+    /// a far outpost without a garrison; step 2 wave 2.4б: its cart takes the ore home) forge their first sword by this day on every seed, and make ingots at all.
     /// </summary>
     public const int FirstOwnSwordByDay = 22;
-
-    /// <summary>
-    /// Wave 4 (SIM-021, 03_plan §G «poi_hunter золото + предметы с карты > лесной доход за 20 дней»): the days over which the map's
-    /// gold and items (found_value of poi_hunter) beat the hero's forest work (net_worth of hero_solo), on the mean of the seeds.
-    /// </summary>
-    public const int MapVsForestDays = 20;
 
     /// <summary>Wave 4 (MOT-016, «доля точек интереса с пустым содержимым = 0»): points opened without a single find, in any run.</summary>
     public const int MaxEmptyPointsOfInterest = 0;
@@ -207,12 +193,6 @@ internal static class DesignAuditThresholds
     public const double GoalDesignFortressMeanByDay = 60;
 
     /// <summary>
-    /// Wave 5a (SIM-015, 03_plan §H «greedy в лагере растёт не быстрее, чем по таблице эпох»): a strategy that never builds a town hall
-    /// stays at most at the camp's population cap (data/eras camp populationCap) — strict.
-    /// </summary>
-    public const int GreedyCampMaxPopulation = 4;
-
-    /// <summary>
     /// Wave 5b (03_plan §2.K «поражение воспроизводимо ботом do_nothing», Q2): the hero who never founds a settlement loses the party to
     /// the ruin on every seed by this day (chief.json defeat: 4 days of founding + 4 empty days) — strict.
     /// </summary>
@@ -246,12 +226,6 @@ internal static class DesignAuditThresholds
 
     /// <summary>Wave 5a: the talents design leaves unchosen at the end of a run (one may wait for its next decision).</summary>
     public const int DesignMaxPendingTalents = 1;
-
-    /// <summary>
-    /// Wave 5a («нет доминирующего таланта»): the design variants that prefer one branch stay within this share (permille) of design
-    /// by residents, worth and repelled raids over the seeds on normal.
-    /// </summary>
-    public const int GoalBranchSpreadPermille = 100;
 
     // ------------------------------------------------------------ wave 5b-1: the assault both ways (ADR 0028, 06_siege_research §7.3)
 
@@ -298,15 +272,6 @@ internal static class DesignAuditThresholds
     /// </summary>
     public const int CampaignFullCampWithRamPermille = 500;
 
-    /// <summary>
-    /// М1 in the bot (06_siege_research §7.3, Q7-3): the own storm with a ram (assault_ram) and with ladders (assault_ladders) plunders an orc
-    /// camp by this day…
-    /// </summary>
-    public const int SiegeOwnStormCampByDay = 40;
-
-    /// <summary>…on at least this share (permille) of the seeds on normal — strict.</summary>
-    public const int SiegeOwnStormSeedsPermille = 500;
-
     // ------------------------------------------------------------ wave 5b-2: the thin campaign (ADR 0029, 06_siege_research §7.3, 07_critic_siege)
 
     /// <summary>
@@ -335,8 +300,9 @@ internal static class DesignAuditThresholds
     public const int CampaignKiteMaxLeadRuns = 0;
 
     /// <summary>
-    /// С27 as the plan words it (06_siege_research §7.3): campaign_kite takes no more camps than campaign_ladders — at the stand and in the bot
-    /// (printed as a goal: under the ladder rules of wave 5b-1 the ladders alone trail at a palisade, AS6).
+    /// С27 as the plan words it (06_siege_research §7.3): campaign_kite takes no more camps than campaign_ladders at the stand (printed as a
+    /// goal: under the ladder rules of wave 5b-1 the ladders alone trail at a palisade, AS6). The bot's copy went with campaign_kite to the
+    /// night journal (step 2 wave 2.8).
     /// </summary>
     public const bool GoalCampaignKiteNoBetterThanLadders = true;
 
@@ -348,70 +314,6 @@ internal static class DesignAuditThresholds
 
     /// <summary>М13 (NFR-02): a campaign of the most fighters storming a camp keeps the tick's 99th percentile at or under this many milliseconds (Release).</summary>
     public const double CampaignTickP99Milliseconds = 8.0;
-
-    // ------------------------------------------------------------ wave 4b: the ladder (05_progression §6.4 P1–P14, 06_plan Г10)
-    // Printed as GOAL MISSED while the number is out of reach (the measured values are in docs/iteration2/PROGRESS-4b-notes.md, «Поток 4b-5»);
-    // P5, P8, P9, P12 and P14 are strict (a violation fails the audit). The numbers are the plan's, not fitted to the runs.
-
-    /// <summary>P1 (goal): the longest wait between two goals of the schedule on days 0–12, in days.</summary>
-    public const double LadderMaxGoalGapEarlyDays = 1.0;
-
-    /// <summary>P2 (goal): the same on days 12–60.</summary>
-    public const double LadderMaxGoalGapLateDays = 2.0;
-
-    /// <summary>P3 (goal): days without an action of the bot on days 0–12 …</summary>
-    public const int LadderMaxEmptyDaysEarly = 1;
-
-    /// <summary>… and on days 12–60.</summary>
-    public const int LadderMaxEmptyDaysLate = 4;
-
-    /// <summary>P4 (goal): the share (permille) of the hero's decisions spent resting with the stocks full («hero_rests_stock_full»).</summary>
-    public const int LadderMaxHeroIdlePermille = 250;
-
-    /// <summary>P5 (strict): the goals panel's middle line is empty in this many decisions of a run (the party not won).</summary>
-    public const int LadderMaxEmptyMiddleDecisions = 0;
-
-    /// <summary>P6 (goal): the treasury on day 60 and on day 90.</summary>
-    public const int LadderMaxGoldDay60 = 1500;
-
-    /// <summary>P6 (goal): the treasury on day 90.</summary>
-    public const int LadderMaxGoldDay90 = 2500;
-
-    /// <summary>P7 (goal): the share (permille) of the gold income that flows into the new sinks (lodge, workshop).</summary>
-    public const int LadderMinNewSinksPermille = 400;
-
-    /// <summary>P8 (strict): in the campaigns of the town era a new kind of unit (mantlet, ballista, catapult) is used on this share (permille) of the seeds.</summary>
-    public const int LadderNewKindSeedsPermille = 750;
-
-    /// <summary>P9 (strict): design_ladder ends 90 days with at least this share (permille) of the residents and the worth of each «ladder_no_X» over the seeds.</summary>
-    public const int LadderNoTaxPermille = 850;
-
-    /// <summary>
-    /// P9 is read on this day: the one before the earliest day of the Great Horde (<c>chief.json horde.minDay</c> 45). The «not a tax» test asks what an
-    /// element costs the economy; after the Horde's day the outcome is the Horde's (a sack halves the town), not the element's.
-    /// </summary>
-    public const int LadderNoTaxDay = 44;
-
-    /// <summary>P12 (strict): the nearest camp is a war camp (level 2) from this day …</summary>
-    public const int LadderWarcampFromDay = 18;
-
-    /// <summary>… and no later than this day, on every seed.</summary>
-    public const int LadderWarcampByDay = 32;
-
-    /// <summary>P12 (strict): the nearest camp is a stronghold no sooner than this day …</summary>
-    public const int LadderStrongholdFromDay = 36;
-
-    /// <summary>… and no later than this day, on every seed.</summary>
-    public const int LadderStrongholdByDay = 55;
-
-    /// <summary>P12 (strict): the AI's raid has a siege engine by this day on at least this share (permille) of the seeds (03 scenario 10).</summary>
-    public const int LadderRamInRaidByDay = 40;
-
-    /// <summary>P12/P13: the share (permille) of the seeds on which design_ladder gets to the Great Horde (declared by day 90) — the exit of wave 4b.</summary>
-    public const int LadderReachesHordeSeedsPermille = 750;
-
-    /// <summary>P13 (goal): the share (permille) of the seeds on which design_ladder beats the Horde off.</summary>
-    public const int LadderBeatsHordeSeedsPermille = 750;
 
     // ------------------------------------------------------------ wave 6: the living world (ADR 0030; the goal «Замирить край» and its
     // thresholds went with the one arc, step 2 wave 2.5)

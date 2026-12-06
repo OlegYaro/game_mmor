@@ -194,7 +194,7 @@ internal sealed class GuidedStrategy : StrategyBase
                     return true;
                 case AdviceConditionKind.Militia:
                     // Concept rework 1b: "the orcs are at the walls — the raid panel's «Militia»", once per alarm.
-                    CallMilitiaOnRaid(bot, atWarning: false);
+                    CallMilitiaOnRaid(bot);
                     return true;
                 case AdviceConditionKind.Guarded:
                     // Wave 3 (AO14): "one guard or archer is enough" after a raid that met no soldier.

@@ -1,0 +1,71 @@
+using System.Reflection;
+using Core.Sim;
+using Core.Tests.Content;
+using Game.Gameplay;
+using Game.Ui;
+
+namespace Core.Tests.Architecture;
+
+/// <summary>
+/// Metric 4 of the table of concept rework step 2, «мало знания» (STEP2-PLAN.md §6 «Как меряем»; wave 2.8; STEP2-GAUGE.md numbers the
+/// clicks 4 and lists this one apart): what a player has to learn — the city's core keys, the game commands of Core and the windows of the dock. The bounds are the counts at the end of
+/// step 2, so a key, a command or a window more shows at once; the plan's goals stand beside them.
+/// <list type="bullet">
+/// <item>Keys: the city's core of <c>data/ui/keys.json</c> (the camera's pan and zoom and the service keys left aside, as
+/// <see cref="Battle.KeysDataTests"/> counts them). Before step 2: 44; goal 18.</item>
+/// <item>Commands: every <see cref="ISimCommand"/> of Core but the developer's (the console's <c>Dev*</c> and the test helpers that no
+/// button sends: a marker, a removed entity, the fog lifted, an item given, a resident spawned). Before step 2 (commit 2b49080a, the same
+/// count): 73; the plan's goal «about 50» (STEP2-PLAN.md §4: step 1 added two, the captives, the subjugation and the party's mode go in
+/// steps 3б, 4 and 5).</item>
+/// <item>Windows: the dock's windows besides the build shelf (<see cref="HubRouter.Hubs"/>). Before step 2: 5 hubs; goal 3.</item>
+/// </list>
+/// </summary>
+public sealed class KnowledgeGaugeTests(ITestOutputHelper output)
+{
+    /// <summary>The city's core keys at most (the plan's goal, reached in wave 2.7).</summary>
+    public const int MaxCityKeys = 18;
+
+    /// <summary>The game commands at most: the count at the end of step 2 (the plan: about 50).</summary>
+    public const int MaxGameCommands = 54;
+
+    /// <summary>The windows of the dock (the plan's goal, reached in wave 2.6b).</summary>
+    public const int Windows = 3;
+
+    /// <summary>The commands only the developer sends: the test and console helpers no button of the game sends.</summary>
+    public static readonly IReadOnlySet<string> HelperKinds = new HashSet<string>(StringComparer.Ordinal)
+    {
+        SpawnMarkerCommand.KindName, DestroyEntityCommand.KindName, RevealAllCommand.KindName, GiveItemCommand.KindName, SpawnResidentCommand.KindName,
+    };
+
+    /// <summary>The kinds of the game commands of Core, sorted.</summary>
+    public static IReadOnlyList<string> GameCommandKinds() =>
+        [.. typeof(Simulation).Assembly.GetTypes()
+            .Where(t => typeof(ISimCommand).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false } && !t.Name.StartsWith("Dev", StringComparison.Ordinal))
+            .Select(t => (string)t.GetField("KindName", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!)
+            .Where(k => !HelperKinds.Contains(k))
+            .Order(StringComparer.Ordinal)];
+
+    [Fact]
+    [Trait("Req", "FR-UI")]
+    [Trait("Req", "NFR-04")]
+    public void APlayerLearnsEighteenKeysAboutFiftyCommandsAndThreeWindows()
+    {
+        KeysFile keys = KeysFile.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, KeysFile.Folder, KeysFile.FileName)));
+        string[] camera = ["camera_up", "camera_left", "camera_down", "camera_right", "zoom_in", "zoom_out"];
+        string[] service = ["language", "photo_mode", "console"];
+        string[] cityKeys = [.. keys.Keys.Where(k => k.Context == KeyContext.City && !camera.Contains(k.Action) && !service.Contains(k.Action)).Select(k => k.Key).Distinct()];
+        IReadOnlyList<string> commands = GameCommandKinds();
+        Hub[] windows = [.. HubRouter.Hubs.Where(h => h != Hub.Build)];
+        output.WriteLine($"city keys {cityKeys.Length}: {string.Join(' ', cityKeys)}");
+        output.WriteLine($"game commands {commands.Count}: {string.Join(' ', commands)}");
+        output.WriteLine($"windows {windows.Length}: {string.Join(' ', windows)}");
+
+        Assert.True(cityKeys.Length <= MaxCityKeys, $"{cityKeys.Length} core keys in the city, at most {MaxCityKeys}");
+        Assert.True(commands.Count <= MaxGameCommands, $"{commands.Count} game commands, at most {MaxGameCommands} (the end of step 2)");
+        Assert.Equal(Windows, windows.Length);
+
+        // The helpers are real commands of Core (a renamed kind would hide a game command in the list above).
+        Type[] all = [.. typeof(Simulation).Assembly.GetTypes().Where(t => typeof(ISimCommand).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface)];
+        Assert.All(HelperKinds, kind => Assert.Contains(all, t => (string?)t.GetField("KindName", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) == kind));
+    }
+}

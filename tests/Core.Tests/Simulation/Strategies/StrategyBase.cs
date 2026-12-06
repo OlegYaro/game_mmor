@@ -24,12 +24,6 @@ internal abstract class StrategyBase : IStrategy
     public abstract string Description { get; }
 
     /// <summary>
-    /// Wave 5a: the talent branch this strategy prefers (null: the first talent offered); the bot takes a talent as soon as a level
-    /// offers one, the preferred branch when it is in the offer.
-    /// </summary>
-    protected virtual string? TalentBranch => null;
-
-    /// <summary>
     /// Concept rework step 1 (Р5): true for a strategy that presses «Пойти по следу» when the letter of a raid's end offers it (every
     /// decision while the last raid's camp is still to be found and somebody can go).
     /// </summary>
@@ -37,7 +31,7 @@ internal abstract class StrategyBase : IStrategy
 
     public void Act(BotContext bot)
     {
-        ChooseTalent(bot, TalentBranch);
+        ChooseTalent(bot);
         if (FollowsTracks)
         {
             FollowTheTrack(bot, 0);
@@ -149,8 +143,8 @@ internal abstract class StrategyBase : IStrategy
             && Core.Buildings.Construction.FirstUnmetRequirement(bot.Sim, target with { Requirements = [.. target.Requirements.Where(r => r != level)] }) is null;
     }
 
-    /// <summary>Takes the offered talent of <paramref name="branch"/>, else the first offered (none without an offer).</summary>
-    protected static void ChooseTalent(BotContext bot, string? branch)
+    /// <summary>Takes the first talent offered (none without an offer).</summary>
+    protected static void ChooseTalent(BotContext bot)
     {
         IReadOnlyList<Core.Content.TalentDef> offer = Core.Heroes.ChiefRules.Offer(bot.Sim);
         if (offer.Count == 0)
@@ -158,8 +152,7 @@ internal abstract class StrategyBase : IStrategy
             return;
         }
 
-        Core.Content.TalentDef pick = offer.FirstOrDefault(t => t.Branch == branch) ?? offer[0];
-        bot.Enqueue(new Core.Sim.ChooseTalentCommand(pick.Id));
+        bot.Enqueue(new Core.Sim.ChooseTalentCommand(offer[0].Id));
     }
 
     protected abstract void Decide(BotContext bot);
@@ -408,10 +401,10 @@ internal abstract class StrategyBase : IStrategy
     }
 
     /// <summary>
-    /// Wave 2b: calls the militia once raiders are on the map (with <paramref name="atWarning"/> already at the raid's warning),
-    /// unless one stands or the price says it cannot be called. It goes home by itself with the alarm.
+    /// Wave 2b: calls the militia once raiders are on the map, unless one stands or the price says it cannot be called. It goes home
+    /// by itself with the alarm. (The call at the raid's warning went with the bot defend_militia, step 2 wave 2.8.)
     /// </summary>
-    protected void CallMilitiaOnRaid(BotContext bot, bool atWarning)
+    protected void CallMilitiaOnRaid(BotContext bot)
     {
         GameWorld world = bot.World;
         if (world.Combat.Militia is not null || !world.Combat.Alarm.On)
@@ -419,8 +412,7 @@ internal abstract class StrategyBase : IStrategy
             return;
         }
 
-        bool due = world.Factions.Parties.Any(p => p.Target == Building.PlayerSettlement
-            && (p.State == PartyState.Engaged || (atWarning && p.State is PartyState.Gathering or PartyState.Marching && bot.Sim.Tick >= p.WarnTick)));
+        bool due = world.Factions.Parties.Any(p => p.Target == Building.PlayerSettlement && p.State == PartyState.Engaged);
         if (due && Core.Raids.AlarmRules.QuoteMilitia(bot.Sim).Refusal is null && _militiaAlarm != world.Combat.Alarm.SinceTick)
         {
             // One call per alarm: a militia that went home (all wounded) is not called again into the same fight.

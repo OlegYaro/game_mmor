@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Design audit, stage 1A: bot playtests of the strategies (tests/Core.Tests/Simulation/Strategies, docs/audit/sim_report.md).
+# The night run since step 2 wave 2.8: the checked bots keep the invariants of the earlier waves, the journal's bots (exploits,
+# with/without comparisons) only write their rows (a bug still fails); the quick check of the plain run is tools/analysis/gauge.sh.
 # Builds the tests in Release and runs the DesignAudit category with DESIGN_AUDIT=1; the CSVs go to docs/audit/sim/.
 # Usage: tools/analysis/design-audit.sh [strategies] [days] [seeds]
 #   strategies  comma separated names (default: all), e.g. design,idle

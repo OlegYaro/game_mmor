@@ -12,7 +12,9 @@ namespace Core.Tests.Sim.Strategies;
 /// (the clicks, metric 4, are the Godot smoke's). <see cref="StepTwoGauge.Strategies"/> play the map 512 for 30 days on four seeds, normal,
 /// four runs at once; the full profile (<c>GAUGE_FULL=1</c>: the map 2048, 90 days) is for the night. The runs take a minute or more, so
 /// they run only with <c>GAUGE=1</c> (tools/analysis/gauge.sh); without it the test is skipped. Category <c>Gauge</c>.
-/// The old metrics P1–P14 (<see cref="DesignAuditTests"/>) stay until the cuts of their systems.
+/// Step 2 wave 2.8 (STEP2-PLAN.md row 27): these metrics replace the ladder's P1–P14 of the night audit (<see cref="DesignAuditTests"/>, now
+/// the invariants of the checked bots and a journal of the exploits); what a player has to learn — keys, commands, windows — is
+/// <see cref="Architecture.KnowledgeGaugeTests"/>, the clicks are the smoke's <c>ClickGauge</c>.
 /// </summary>
 /// <remarks>
 /// Environment: <c>GAUGE_SEEDS</c> (default 1001,2002,3003,4004), <c>GAUGE_PARALLEL</c> (runs at once, default 4), <c>GAUGE_OUT</c>
