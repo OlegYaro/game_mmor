@@ -321,6 +321,12 @@ public static class BuildingRenderSmoke
             return active ?? "chimney smoke: a level 1 house smokes";
         }
 
+        string? yards = CheckYard(sim, layer, hx, hy);
+        if (yards is not null)
+        {
+            return yards;
+        }
+
         sim.Enqueue(new UpgradeBuildingCommand(house));
         sim.Step();
         layer.Refresh();
@@ -375,6 +381,53 @@ public static class BuildingRenderSmoke
 
         GD.Print($"Smoke buildings: house {hx},{hy} smokes at level 2 from the '{frame.Id}' chimney anchor {anchor}, not while built, at level 1 or upgrading; demolition removes it");
         return null;
+    }
+
+    // Q17 (VIS-12): a finished house of the player gets yard items on free tiles along its sides (a look only: they sit on no building
+    // tile, no more than YardRules.MaxPerHouse, as sprites under the objects root); the same tiles again after a new plan.
+    private static string? CheckYard(Simulation sim, BuildingLayer buildings, int hx, int hy)
+    {
+        if (buildings.GetParent() is not WorldView view)
+        {
+            return "yards: the building layer is not under the world view";
+        }
+
+        var yards = new YardLayer();
+        view.AddChild(yards);
+        try
+        {
+            yards.Attach(view);
+            yards.Refresh();
+            var first = yards.Items.ToList();
+            if (first.Count == 0 || first.Count > YardRules.MaxPerHouse * sim.World!.Buildings.Count || yards.ItemCount != first.Count)
+            {
+                return $"yards: {first.Count} items and {yards.ItemCount} sprites beside the house at {hx},{hy} (want 1..{YardRules.MaxPerHouse} per house, one sprite each)";
+            }
+
+            if (first.Any(i => i.X >= hx && i.X < hx + 2 && i.Y >= hy && i.Y < hy + 2))
+            {
+                return "yards: an item stands on the house";
+            }
+
+            for (int i = 0; i < YardLayer.PlanTicks; i++)
+            {
+                sim.Step();
+            }
+
+            yards.Refresh();
+            if (!yards.Items.SequenceEqual(first))
+            {
+                return "yards: the same house drew other items after a new plan";
+            }
+
+            GD.Print($"Smoke yards: {first.Count} items beside the house at {hx},{hy}, the same after a new plan");
+            return null;
+        }
+        finally
+        {
+            view.RemoveChild(yards);
+            yards.Free();
+        }
     }
 
     // ADR 0010 «Стены: автосоединение и непрерывная стройка»: a placement keeps the mode (only the center and a move end it; Esc,

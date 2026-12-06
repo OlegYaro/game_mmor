@@ -273,6 +273,9 @@ public partial class GameRoot : Node
             _playerInput.Pulse = pulse;
             _playerInput.Trees = trees;
             buildings.Attach(_worldView);
+            var yards = new YardLayer { Name = "YardLayer" };
+            AddChild(yards);
+            yards.Attach(_worldView);
             trees.Attach(_worldView);
             overlay.Attach(_worldView, Selection);
             _worldView.AddChild(new TerritoryOverlay().Attach(_worldView, BuildMode, Selection, overlay));

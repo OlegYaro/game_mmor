@@ -448,6 +448,80 @@ public static class DecorArt
         return c;
     }
 
+    // Q17 (VIS-12): the soft shadow under a yard item.
+    private static readonly Rgba YardShade = new(20, 22, 26, 60);
+
+    /// <summary>
+    /// Q17 (VIS-12): a wattle fence across the tile's middle — posts and woven bands. <paramref name="alongX"/> runs it along the map's x
+    /// axis (down to the right on the screen), else along y (down to the left).
+    /// </summary>
+    public static Canvas YardFence(bool alongX)
+    {
+        Canvas c = new(32, 32);
+        Rgba wattle = Rgba.Hex(0x8B6A3E);
+        Rgba post = Rgba.Hex(0x5E4426);
+        int X(int x) => alongX ? x : 31 - x;
+
+        // The base line through the tile centre (16, 24), half a pixel down per pixel across.
+        c.Line(X(5), 19, X(27), 30, YardShade);
+        for (int band = 2; band <= 6; band += 2)
+        {
+            c.Line(X(5), 19 - band, X(27), 30 - band, band == 4 ? wattle.Shift(18) : wattle);
+        }
+
+        for (int x = 5; x <= 27; x += 5)
+        {
+            int y = 19 + ((x - 5) / 2);
+            c.Line(X(x), y, X(x), y - 8, post);
+            c.Set(X(x), y - 8, post.Shift(30));
+        }
+
+        return c;
+    }
+
+    /// <summary>Q17 (VIS-12): a garden bed — dark soil in plank edging with three rows of sprouts.</summary>
+    public static Canvas YardBed()
+    {
+        Canvas c = new(32, 32);
+        Rgba soil = Rgba.Hex(0x5A3F2A);
+        Rgba plank = Rgba.Hex(0x8B6A3E);
+        Rgba leaf = Rgba.Hex(0x5FA84F);
+        c.FillAndOutline([new Pt(5, 24), new Pt(16, 18), new Pt(27, 24), new Pt(16, 30)], soil, plank);
+        for (int row = 0; row < 3; row++)
+        {
+            int x0 = 9 + (row * 4);
+            int y0 = 23 - (row * 2);
+            for (int k = 0; k < 4; k++)
+            {
+                int x = x0 + (k * 3);
+                int y = y0 + ((k * 3) / 2);
+                c.Set(x, y, leaf);
+                c.Set(x, y - 1, leaf.Shift(24));
+                c.Set(x + 1, y - 1, leaf.Scale(80));
+            }
+        }
+
+        return c;
+    }
+
+    /// <summary>Q17 (VIS-12): a woodpile — split logs stacked three, two and one, their pale ends to the viewer.</summary>
+    public static Canvas YardWoodpile()
+    {
+        Canvas c = new(32, 32);
+        Rgba bark = Rgba.Hex(0x6B4A2B);
+        Rgba end = Rgba.Hex(0xC8A06A);
+        c.FillEllipse(6, 24, 20, 6, YardShade);
+        foreach ((int x, int y) in new[] { (8, 23), (14, 23), (20, 23), (11, 19), (17, 19), (14, 15) })
+        {
+            // The log runs back up to the right; its cut end faces down to the left.
+            c.FillAndOutline([new Pt(x, y), new Pt(x + 5, y - 3), new Pt(x + 8, y - 1), new Pt(x + 3, y + 2)], bark, bark.Scale(55));
+            c.FillEllipse(x - 1, y - 1, 5, 4, end);
+            c.Set(x + 1, y, end.Scale(70));
+        }
+
+        return c;
+    }
+
     /// <summary>Small bush without berries.</summary>
     public static Canvas Bush()
     {

@@ -54,6 +54,7 @@
     <Compile Include="../../src/Game/Ui/HubRouter.cs" Link="Ui/HubRouter.cs" />
     <Compile Include="../../src/Game/World/BuildJuice.cs" Link="World/BuildJuice.cs" />
     <Compile Include="../../src/Game/World/CollapseFx.cs" Link="World/CollapseFx.cs" />
+    <Compile Include="../../src/Game/World/YardRules.cs" Link="World/YardRules.cs" />
     <Compile Include="../../src/Game/World/SquadColors.cs" Link="World/SquadColors.cs" />
     <Compile Include="../../src/Game/World/MinimapMarks.cs" Link="World/MinimapMarks.cs" />
     <Compile Include="../../src/Game/World/StreetRules.cs" Link="World/StreetRules.cs" />

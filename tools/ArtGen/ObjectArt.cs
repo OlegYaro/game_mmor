@@ -211,6 +211,12 @@ public static class ObjectArt
 
         // Wave 6 (CampaignArt), appended after it: the banner of a subjugated camp.
         specs.Add(new Spec(TributeBannerId, CellSize, CampaignArt.BannerFrames, CampaignArt.BannerMs, CampaignArt.TributeBanner));
+
+        // Q17 (VIS-12), appended last: the yards of the houses (YardRules in the game) — wattle fences both ways, a bed, a woodpile.
+        specs.Add(new Spec("yard_fence_x", CellSize, 1, 0, _ => DecorArt.YardFence(alongX: true)));
+        specs.Add(new Spec("yard_fence_y", CellSize, 1, 0, _ => DecorArt.YardFence(alongX: false)));
+        specs.Add(new Spec("yard_bed", CellSize, 1, 0, _ => DecorArt.YardBed()));
+        specs.Add(new Spec("yard_woodpile", CellSize, 1, 0, _ => DecorArt.YardWoodpile()));
         return specs;
     }
 
