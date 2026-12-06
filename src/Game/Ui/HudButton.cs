@@ -36,7 +36,6 @@ public partial class HudButton : BaseButton
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
         MouseEntered += () => SetHover(true);
         MouseExited += () => SetHover(false);
-        UiTheme.StyleChanged += OnStyleChanged;
     }
 
     /// <summary>Godot needs a parameterless constructor.</summary>
@@ -96,8 +95,6 @@ public partial class HudButton : BaseButton
     }
 
     private bool _selected;
-
-    public override void _ExitTree() => UiTheme.StyleChanged -= OnStyleChanged;
 
     public override void _Notification(int what)
     {
@@ -192,12 +189,6 @@ public partial class HudButton : BaseButton
     private void SetHover(bool hover)
     {
         _hover = hover;
-        QueueRedraw();
-    }
-
-    private void OnStyleChanged()
-    {
-        UpdateMinimumSize();
         QueueRedraw();
     }
 }

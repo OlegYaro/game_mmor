@@ -53,7 +53,6 @@ public partial class Main : Node2D
         }
 
         UserSettings.LoadAndApply();
-        UiTheme.FollowSettings();
         UiTheme.ApplyCursors();
         _host = GetNode<SimulationHost>("SimulationHost");
         _screens = GetNode<Ui.Kit.UiRoot>("Screens/Root");

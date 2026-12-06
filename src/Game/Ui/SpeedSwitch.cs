@@ -43,7 +43,6 @@ public partial class SpeedSwitch : Control
         MouseDefaultCursorShape = CursorShape.PointingHand;
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
         MouseExited += () => SetHover(-1);
-        UiTheme.StyleChanged += QueueRedraw;
     }
 
     /// <summary>Godot needs a parameterless constructor.</summary>
@@ -73,8 +72,6 @@ public partial class SpeedSwitch : Control
     public static int Segments => _labels.Length;
 
     private static Vector2 Segment => new(Tok.HudButton, Tok.SpaceXl);
-
-    public override void _ExitTree() => UiTheme.StyleChanged -= QueueRedraw;
 
     public override Vector2 _GetMinimumSize() => new((Segment.X * Segments) + 4, Segment.Y + 4);
 

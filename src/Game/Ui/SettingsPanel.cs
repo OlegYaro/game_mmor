@@ -11,8 +11,7 @@ namespace Game.Ui;
 
 /// <summary>
 /// The window «Настройки» (UI v2 wave 7, FINAL-SPEC §5.9 screen 13; iteration 2 В13) with tabs down its left side: «Игра» (the
-/// effects quality, the colour preset of the world), «Интерфейс» (the interface style and the build menu as cards with their
-/// pictures; the scale, the residents' plates for all, the cinema, the pause at a raid letter, instant text), «Звук» (the master volume
+/// effects quality, the colour preset of the world), «Интерфейс» (the build menu as cards with their pictures; the scale, the residents' plates for all, the cinema, the pause at a raid letter, instant text), «Звук» (the master volume
 /// and the buses; ADR 0017), «Язык», «Управление» (the trackpad, ADR 0031). Every choice applies at once and is stored in
 /// <c>user://settings.cfg</c>, none of it in a save; «Сбросить вкладку» gives the tab its defaults back. Raises
 /// <see cref="BackPressed"/>.
@@ -36,7 +35,6 @@ public partial class SettingsPanel : MenuWindow
     private readonly MenuItemButton[] _tabs = new MenuItemButton[_tabKeys.Length];
     private readonly HSlider[] _busVolumes = new HSlider[BusVolumeKeys.Length];
     private readonly Label[] _busValues = new Label[BusVolumeKeys.Length];
-    private readonly List<ChoiceCard> _styleCards = [];
     private readonly List<ChoiceCard> _buildCards = [];
     private readonly int[] _scaleSteps;
     private readonly ScrollContainer _pageScroll;
@@ -49,7 +47,6 @@ public partial class SettingsPanel : MenuWindow
     private CheckButton _raidPause = null!;
     private CheckButton _instantText = null!;
     private CheckButton _trackpadZoom = null!;
-    private Segmented _uiStyle = null!;
     private Segmented _buildMenu = null!;
     private CheckButton _platesForAll = null!;
     private CheckButton _weather = null!;
@@ -115,7 +112,6 @@ public partial class SettingsPanel : MenuWindow
         Foot.AddChild(done);
         ShowTab(0);
         Refresh();
-        UserSettings.UiThemeChanged += OnExternalChange;
     }
 
     /// <summary>The effects quality choice, in the order of <see cref="EffectsKeys"/> (smoke tests).</summary>
@@ -129,12 +125,6 @@ public partial class SettingsPanel : MenuWindow
 
     /// <summary>The scale steps of <see cref="UiScaleSelector"/>: 0 «Авто», then the percent steps.</summary>
     public IReadOnlyList<int> ScaleSteps => _scaleSteps;
-
-    /// <summary>The «Стиль интерфейса» choice, in the order of <see cref="UiPrefs.Styles"/> (smoke tests and review shots).</summary>
-    public Segmented UiStyleChoice => _uiStyle;
-
-    /// <summary>The cards of the interface styles, in the order of <see cref="UiPrefs.Styles"/>.</summary>
-    public IReadOnlyList<ChoiceCard> StyleCards => _styleCards;
 
     /// <summary>The «Меню стройки» choice, in the order of <see cref="UiPrefs.BuildMenuModes"/> (smoke tests and review shots).</summary>
     public Segmented BuildMenuChoice => _buildMenu;
@@ -186,27 +176,10 @@ public partial class SettingsPanel : MenuWindow
         _pageScroll.ScrollVertical = 0;
     }
 
-    public override void _ExitTree() => UserSettings.UiThemeChanged -= OnExternalChange;
-
-    public override void _EnterTree()
-    {
-        base._EnterTree();
-        UserSettings.UiThemeChanged -= OnExternalChange;
-        UserSettings.UiThemeChanged += OnExternalChange;
-    }
-
     /// <summary>Shows the stored values (call when the window is opened; F2 can change the language meanwhile).</summary>
     public void Refresh()
     {
         _refreshing = true;
-        // The style in use (a --ui-theme= run shows the one it asked for).
-        int style = Math.Max(0, UiPrefs.Styles.ToList().IndexOf(UiTheme.Style));
-        _uiStyle.Select(style);
-        for (int i = 0; i < _styleCards.Count; i++)
-        {
-            _styleCards[i].Chosen = i == style;
-        }
-
         int build = Math.Max(0, UiPrefs.BuildMenuModes.ToList().IndexOf(UserSettings.BuildMenu));
         _buildMenu.Select(build);
         for (int i = 0; i < _buildCards.Count; i++)
@@ -281,30 +254,11 @@ public partial class SettingsPanel : MenuWindow
         }
     }
 
-    // The interface style (UI v2 wave 1) and the build menu (wave 6) as cards with their pictures; the scale (ADR 0032), the plates,
-    // the cinema (ADR 0019): level, the pause at a raid letter, the instant text.
+    // The build menu (UI v2 wave 6) as cards with their pictures; the scale (ADR 0032), the plates, the cinema (ADR 0019): level,
+    // the pause at a raid letter, the instant text. The interface has one style (ADR 0041), so there is no choice of it.
     private void BuildInterface(VBoxContainer page)
     {
-        page.AddChild(MenuKit.Section("ui.settings.ui_style"));
-        _uiStyle = new Segmented("UiStyle", [.. UiPrefs.Styles.Select(s => "ui.settings.ui_style." + UiPrefs.Id(s))]) { Visible = false };
-        _uiStyle.Chosen += index => Apply(() => UserSettings.SetUiTheme(UiPrefs.Styles[index]));
-        page.AddChild(_uiStyle);
-        var styles = new HBoxContainer { Name = "Styles", MouseFilter = MouseFilterEnum.Ignore };
-        for (int i = 0; i < UiPrefs.Styles.Count; i++)
-        {
-            int index = i;
-            string id = UiPrefs.Id(UiPrefs.Styles[i]);
-            ChoiceCard card = PictureCard("StyleCard" + id, new StylePreview(UiPrefs.Styles[i]), "ui.settings.ui_style." + id, "ui.settings.ui_style." + id + ".desc");
-            card.Pressed += () => _uiStyle.Press(index);
-            _styleCards.Add(card);
-            styles.AddChild(card);
-        }
-
-        styles.AddChild(Aside("ui.settings.ui_style.tip"));
-        page.AddChild(styles);
-
         // UI v2 wave 6 (FINAL-SPEC §5.9): «Меню стройки» — the shelf at the bottom or the ring at the cursor, switched at once.
-        page.AddChild(MenuKit.Gap(0, Tok.SpaceS));
         page.AddChild(MenuKit.Section("ui.settings.build_menu"));
         _buildMenu = new Segmented("BuildMenuMode", [.. UiPrefs.BuildMenuModes.Select(m => "ui.settings.build_menu." + UiPrefs.Id(m))]) { Visible = false };
         _buildMenu.Chosen += index => Apply(() => UserSettings.SetBuildMenu(UiPrefs.BuildMenuModes[index]));
@@ -570,7 +524,6 @@ public partial class SettingsPanel : MenuWindow
                 UserSettings.SetShake(ShakeLevel.Full);
                 break;
             case 1:
-                UserSettings.SetUiTheme(ThemeConfig.Shared.DefaultStyle);
                 UserSettings.SetBuildMenu(BuildMenuMode.Shelf);
                 UserSettings.SetUiScale(UiScaleMath.Auto);
                 UserSettings.SetPlatesForAll(false);
@@ -598,14 +551,6 @@ public partial class SettingsPanel : MenuWindow
         }
 
         Refresh();
-    }
-
-    private void OnExternalChange()
-    {
-        if (!_refreshing && IsInsideTree())
-        {
-            Refresh();
-        }
     }
 
     // One line beside the choice: what the chosen preset looks like.

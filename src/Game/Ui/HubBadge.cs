@@ -18,7 +18,6 @@ public partial class HubBadge : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         Visible = false;
-        UiTheme.StyleChanged += QueueRedraw;
     }
 
     /// <summary>The text shown, or empty while hidden.</summary>
@@ -39,8 +38,6 @@ public partial class HubBadge : Control
         UpdateMinimumSize();
         QueueRedraw();
     }
-
-    public override void _ExitTree() => UiTheme.StyleChanged -= QueueRedraw;
 
     public override Vector2 _GetMinimumSize()
     {

@@ -107,10 +107,7 @@ public partial class HubDock : Control
         _pages = new VBoxContainer { Name = "Pages", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         AddChild(_pages);
         Place();
-        UiTheme.StyleChanged += QueueRedraw;
     }
-
-    public override void _ExitTree() => UiTheme.StyleChanged -= QueueRedraw;
 
     /// <summary>Connects the dock to the router whose active hub and pages it shows.</summary>
     public void Bind(HubRouter router)

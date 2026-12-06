@@ -18,7 +18,6 @@ public partial class HubTip : Control
         MouseFilter = MouseFilterEnum.Ignore;
         _cap = new KeyCap("TipKey", string.Empty);
         AddChild(_cap);
-        UiTheme.StyleChanged += QueueRedraw;
     }
 
     /// <summary>The name shown.</summary>
@@ -36,8 +35,6 @@ public partial class HubTip : Control
         _cap.Position = new Vector2(Size.X - cap.X - Tok.SpaceXs - 2, (Size.Y - cap.Y) / 2);
         QueueRedraw();
     }
-
-    public override void _ExitTree() => UiTheme.StyleChanged -= QueueRedraw;
 
     public override void _Draw()
     {

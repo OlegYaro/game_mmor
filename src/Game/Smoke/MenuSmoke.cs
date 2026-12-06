@@ -17,7 +17,7 @@ namespace Game.Smoke;
 /// save, its keys open the windows (N new game, L saves, O settings; Esc back; Enter loads the chosen save), the new game cards choose; the
 /// pause menu's F5 and F9 open its saves window on saving and loading; the credits list every credited work (the fonts of the styles
 /// included); the loading screen walks its steps and has the locale's tips. Then readability, as for the Kit windows: every menu window on
-/// every tab, in both styles, in Russian and English, on the canvases of 1280×720 and 2560×1440 — no cut text, nothing out of its window
+/// every tab, in Russian and English, on the canvases of 1280×720 and 2560×1440 — no cut text, nothing out of its window
 /// sideways, the window inside its canvas. Returns null when everything passed, otherwise the reason.
 /// </summary>
 public static class MenuSmoke
@@ -370,7 +370,7 @@ public static class MenuSmoke
         }
     }
 
-    // Every menu window, every tab, both styles, both languages, both canvases.
+    // Every menu window, every tab, both languages, both canvases.
     private static string? Readability(UiRoot ui, SimulationHost host, GameRoot root)
     {
         var newGame = new NewGamePanel();
@@ -388,73 +388,67 @@ public static class MenuSmoke
         saves.Bind(host);
         var pause = root.GetNode<PauseMenu>("Ui/Root/PauseMenu");
         int views = 0;
-        UiStyleId before = UiTheme.Style;
         try
         {
-            foreach (UiStyleId style in UiPrefs.Styles)
+            foreach (string locale in new[] { "ru", "en" })
             {
-                UiTheme.Use(style);
-                foreach (string locale in new[] { "ru", "en" })
+                TranslationServer.SetLocale(locale);
+                ui.GetTree().Root.PropagateNotification((int)Node.NotificationTranslationChanged);
+                foreach ((string name, int width, int height, int percent) in _screens)
                 {
-                    TranslationServer.SetLocale(locale);
-                    ui.GetTree().Root.PropagateNotification((int)Node.NotificationTranslationChanged);
-                    foreach ((string name, int width, int height, int percent) in _screens)
+                    (float rootWidth, float rootHeight) = UiScaleMath.RootSize(width, height, percent);
+                    ui.Size = new Vector2(rootWidth, rootHeight);
+                    string where = $"{locale}, {name}";
+                    foreach (Control window in windows)
                     {
-                        (float rootWidth, float rootHeight) = UiScaleMath.RootSize(width, height, percent);
-                        ui.Size = new Vector2(rootWidth, rootHeight);
-                        string where = $"{UiPrefs.Id(style)}, {locale}, {name}";
-                        foreach (Control window in windows)
+                        int pages = window == settings ? settings.Tabs.Count : window == saves ? 2 : 1;
+                        window.Visible = true;
+                        for (int page = 0; page < pages; page++)
                         {
-                            int pages = window == settings ? settings.Tabs.Count : window == saves ? 2 : 1;
-                            window.Visible = true;
-                            for (int page = 0; page < pages; page++)
+                            if (window == settings)
                             {
-                                if (window == settings)
-                                {
-                                    settings.ShowTab(page);
-                                }
-                                else if (window == saves)
-                                {
-                                    saves.Bind(host.Slots, new Core.Sim.Calendar(host.Content.Time), canSave: true);
-                                    saves.SetMode(page == 0 ? SlotListMode.Load : SlotListMode.Save);
-                                }
-
-                                ((MenuWindow)window).Fit(ui.Size);
-                                if (Inspect(ui, window) is { } problem)
-                                {
-                                    return $"menu readability: {window.Name} page {page} [{where}]: {problem}";
-                                }
-
-                                views++;
+                                settings.ShowTab(page);
+                            }
+                            else if (window == saves)
+                            {
+                                saves.Bind(host.Slots, new Core.Sim.Calendar(host.Content.Time), canSave: true);
+                                saves.SetMode(page == 0 ? SlotListMode.Load : SlotListMode.Save);
                             }
 
-                            window.Visible = false;
+                            ((MenuWindow)window).Fit(ui.Size);
+                            if (Inspect(ui, window) is { } problem)
+                            {
+                                return $"menu readability: {window.Name} page {page} [{where}]: {problem}";
+                            }
+
+                            views++;
                         }
 
-                        root.UiRoot.Size = ui.Size;
-                        pause.Open();
-                        string? paused = Inspect(root.UiRoot, pause.GetNode<Control>("PauseWindow"));
-                        pause.Close();
-                        if (paused is not null)
-                        {
-                            return $"menu readability: pause [{where}]: {paused}";
-                        }
-
-                        views++;
+                        window.Visible = false;
                     }
+
+                    root.UiRoot.Size = ui.Size;
+                    pause.Open();
+                    string? paused = Inspect(root.UiRoot, pause.GetNode<Control>("PauseWindow"));
+                    pause.Close();
+                    if (paused is not null)
+                    {
+                        return $"menu readability: pause [{where}]: {paused}";
+                    }
+
+                    views++;
                 }
             }
         }
         finally
         {
-            UiTheme.Use(before);
             foreach (Control window in windows)
             {
                 window.QueueFree();
             }
         }
 
-        GD.Print($"Smoke menu readability: {views} views of the menu windows (crystal and parchment, ru and en, 1280x720 and 2560x1440): no cut text, nothing out of its window");
+        GD.Print($"Smoke menu readability: {views} views of the menu windows (ru and en, 1280x720 and 2560x1440): no cut text, nothing out of its window");
         return null;
     }
 

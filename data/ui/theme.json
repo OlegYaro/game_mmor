@@ -1,6 +1,5 @@
 {
   "$schema": "../schema/ui_theme.schema.json",
-  "defaultStyle": "crystal",
   "styles": {
     "crystal": {
       "colors": {
@@ -319,7 +318,6 @@
     "loadingTop": 248,
     "lastSave": 400,
     "previewWidth": 320,
-    "previewHeight": 180,
     "previewShort": 120
   }
 }

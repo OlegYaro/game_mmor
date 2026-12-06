@@ -53,7 +53,6 @@ public partial class CostChip : Control
     public override void _Draw()
     {
         var box = new Rect2(Vector2.Zero, Size);
-        bool parchment = UiTheme.Style == UiStyleId.Parchment;
         if (Enough)
         {
             HudDraw.Round(this, box, Tok.AccentGold with { A = 0.14f }, 3);
@@ -61,7 +60,7 @@ public partial class CostChip : Control
         }
         else
         {
-            HudDraw.Hatch(this, box, Tok.StateBad with { A = 0.26f }, Tok.StateBad with { A = 0.06f }, 3, 3f, parchment);
+            HudDraw.Hatch(this, box, Tok.StateBad with { A = 0.26f }, Tok.StateBad with { A = 0.06f }, 3, 3f, false);
             HudDraw.Ring(this, box, Tok.StateBad, 3);
         }
 
@@ -80,8 +79,7 @@ public partial class CostChip : Control
             // The tick.
             float s = Tok.IconS / 2f;
             var c = new Vector2(x + s, middle);
-            Color tick = parchment ? Tok.StateGood : Tok.AccentGoldLight;
-            DrawPolyline([c + new Vector2(-s * .6f, 0), c + new Vector2(-s * .15f, s * .45f), c + new Vector2(s * .6f, -s * .5f)], tick, 2f, true);
+            DrawPolyline([c + new Vector2(-s * .6f, 0), c + new Vector2(-s * .15f, s * .45f), c + new Vector2(s * .6f, -s * .5f)], Tok.AccentGoldLight, 2f, true);
         }
         else
         {

@@ -9,7 +9,7 @@ using Godot;
 namespace Game.Smoke;
 
 /// <summary>
-/// Readability of the Kit windows (iteration 2, В15, 04_ui_design §C2): every window of the Kit, on every tab, in both interface styles, in Russian and in English, on the
+/// Readability of the Kit windows (iteration 2, В15, 04_ui_design §C2): every window of the Kit, on every tab, in Russian and in English, on the
 /// canvases of a 1280×720 window (125 %: 1536×864) and a 2560×1440 one (100 %: 1920×1080). The layout is run by hand (the smoke has no frames).
 /// Checks: the window lies inside its root; no text is cut (a label narrower than its text, an autowrapped label that lost lines); no child sticks
 /// out of its box container or of the window, and siblings of a box do not overlap; the body of the window does not need a horizontal scroll, and
@@ -94,25 +94,13 @@ public static class UiReadabilitySmoke
 
         int checks = 0;
         int min = Math.Min(Tok.ButtonCompactHeight, Tok.TabHeight);
-        UiStyleId before = UiTheme.Style;
-        try
+        // ADR 0041: the windows have one style, «Хрусталь».
+        if (RunStyle(ui, windows, min, ThemeFile.StyleId(UiStyleId.Crystal), ref checks) is { } problem)
         {
-            foreach (UiStyleId style in UiPrefs.Styles)
-            {
-                // UI v2 wave 1: both interface styles (their type sizes differ: window titles 28 / 34, card titles 32 / 36).
-                UiTheme.Use(style);
-                if (RunStyle(ui, windows, min, UiPrefs.Id(style), ref checks) is { } problem)
-                {
-                    return problem;
-                }
-            }
-        }
-        finally
-        {
-            UiTheme.Use(before);
+            return problem;
         }
 
-        GD.Print($"Smoke readability: {windows.Count} windows, {checks} views (crystal and parchment, ru and en, 1280x720 and 2560x1440): no cut text, no overlap, no stray scroll, buttons ≥ {min} px");
+        GD.Print($"Smoke readability: {windows.Count} windows, {checks} views (ru and en, 1280x720 and 2560x1440): no cut text, no overlap, no stray scroll, buttons ≥ {min} px");
         return null;
     }
 

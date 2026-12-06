@@ -5,89 +5,8 @@ using Godot;
 namespace Game.Menu;
 
 /// <summary>
-/// The picture on a card of «Стиль интерфейса» (UI v2 wave 7, FINAL-SPEC §5.9 screen 13): a small town screen drawn from the tokens of
-/// <see cref="Style"/> itself — the top bar and the dock on their HUD surface with the accent, a window on the panel surface with its
-/// title, text and main button — over the green of the map. Not a screenshot: the colours are those the style really uses.
-/// </summary>
-public partial class StylePreview : Control
-{
-    private readonly UiStyleId _style;
-
-    /// <summary>A picture of <paramref name="style"/>, <c>menu.previewWidth</c> × <c>menu.previewHeight</c>.</summary>
-    public StylePreview(UiStyleId style)
-    {
-        _style = style;
-        MouseFilter = MouseFilterEnum.Ignore;
-        CustomMinimumSize = new Vector2(Tok.Menu.PreviewWidth, Tok.Menu.PreviewHeight);
-    }
-
-    /// <summary>Godot needs a parameterless constructor.</summary>
-    public StylePreview()
-        : this(UiStyleId.Crystal)
-    {
-    }
-
-    /// <summary>The style drawn.</summary>
-    public UiStyleId Style => _style;
-
-    public override void _Draw()
-    {
-        ThemeColors c = ThemeConfig.Shared.Style(_style).Colors;
-        var all = new Rect2(Vector2.Zero, Size);
-        float u = Size.Y / Tok.Menu.PreviewHeight * Tok.SpaceXs; // one step of the picture: 4 layout pixels at full size
-        MenuArt.Map(this, all, u);
-
-        // The top bar with the clock and six resource slots, its bottom edge in the accent.
-        var bar = new Rect2(0, 0, Size.X, u * 4);
-        HudDraw.Gradient(this, bar, Tok.Of(c.Hud.Bg), Tok.Of(c.Hud.BgEnd), 0);
-        DrawLine(new Vector2(0, bar.End.Y), new Vector2(Size.X, bar.End.Y), Tok.Of(c.Hud.Edge), 1f);
-        HudDraw.Round(this, new Rect2(u * 2, u, u * 4, u * 2), Tok.Of(c.Hud.Text), u / 2);
-        for (int i = 0; i < 6; i++)
-        {
-            var slot = new Rect2(u * (9 + (i * 6)), u, u * 2, u * 2);
-            HudDraw.Round(this, slot, Tok.Of(c.Group.Food).Lerp(Tok.Of(c.Group.Money), i / 5f), u / 2);
-            HudDraw.Round(this, new Rect2(slot.End.X + (u / 2), u * 1.5f, u * 2.5f, u), Tok.Of(c.Hud.Muted), u / 2);
-        }
-
-        // The dock of five hubs, the second one active.
-        var dock = new Rect2(u * 2, u * 6, u * 5, u * 21);
-        HudDraw.Gradient(this, dock, Tok.Of(c.Hud.Bg), Tok.Of(c.Hud.BgEnd), u / 2);
-        HudDraw.Ring(this, dock, Tok.Of(c.Hud.Edge), u / 2);
-        for (int i = 0; i < 5; i++)
-        {
-            var hub = new Rect2(dock.Position.X + (u / 2), dock.Position.Y + (u / 2) + (i * u * 4), u * 4, u * 3.5f);
-            if (i == 1)
-            {
-                HudDraw.Round(this, hub, Tok.Of(c.Hud.AccentTint), u / 2);
-                HudDraw.Ring(this, hub, Tok.Of(c.Hud.Accent), u / 2);
-            }
-
-            HudDraw.Round(this, hub.Grow(-u), Tok.Of(c.Hud.Muted), u / 3);
-        }
-
-        // A window: the panel's gradient, its frame, the title, three lines of text, a muted line and the main button.
-        var window = new Rect2(Size.X - (u * 30), u * 6, u * 28, u * 36);
-        HudDraw.Gradient(this, window, Tok.Of(c.Surface.Panel), Tok.Of(c.Surface.PanelEnd), u / 2);
-        HudDraw.Ring(this, window, Tok.Of(c.Line.Hair), u / 2);
-        HudDraw.Ring(this, window, Tok.Of(c.Accent.Gold) with { A = 0.6f }, u / 2, 1f);
-        HudDraw.Round(this, new Rect2(window.Position.X + (u * 2), window.Position.Y + (u * 2), u * 14, u * 2), Tok.Of(c.Text.Title), u / 2);
-        HudDraw.Round(this, new Rect2(window.Position.X + (u * 2), window.Position.Y + (u * 6), u * 24, u * 9), Tok.Of(c.Scene.BgBottom), u / 2);
-        for (int i = 0; i < 3; i++)
-        {
-            HudDraw.Round(this, new Rect2(window.Position.X + (u * 2), window.Position.Y + (u * (17 + (i * 3))), u * (20 - (i * 4)), u), Tok.Of(c.Text.Main), u / 2);
-        }
-
-        HudDraw.Round(this, new Rect2(window.Position.X + (u * 2), window.Position.Y + (u * 26), u * 16, u), Tok.Of(c.Text.Muted), u / 2);
-        var button = new Rect2(window.Position.X + (u * 2), window.End.Y - (u * 6), u * 24, u * 4);
-        HudDraw.Round(this, button, Tok.Of(c.Accent.Primary), u / 2);
-        HudDraw.Round(this, new Rect2(button.Position.X + (u * 8), button.Position.Y + (u * 1.5f), u * 8, u), Tok.Of(c.Accent.OnPrimary), u / 2);
-        HudDraw.Ring(this, all, Tok.LineDark with { A = 0.6f }, Tok.SpaceXs - 1);
-    }
-}
-
-/// <summary>
 /// The picture on a card of «Меню стройки» (UI v2 wave 7): the shelf at the bottom (seven category icons over a row of tiles) or the
-/// ring at the cursor (the seven categories as medallions round the pointer), drawn with the style in use and the atlas's icons.
+/// ring at the cursor (the seven categories as medallions round the pointer), drawn with the HUD's tokens and the atlas's icons.
 /// </summary>
 public partial class BuildMenuPreview : Control
 {
@@ -101,7 +20,6 @@ public partial class BuildMenuPreview : Control
         _mode = mode;
         MouseFilter = MouseFilterEnum.Ignore;
         CustomMinimumSize = new Vector2(Tok.Menu.PreviewWidth, Tok.Menu.PreviewShort);
-        UiTheme.StyleChanged += QueueRedraw;
     }
 
     /// <summary>Godot needs a parameterless constructor.</summary>
@@ -109,8 +27,6 @@ public partial class BuildMenuPreview : Control
         : this(BuildMenuMode.Shelf)
     {
     }
-
-    public override void _ExitTree() => UiTheme.StyleChanged -= QueueRedraw;
 
     public override void _Draw()
     {
@@ -176,7 +92,7 @@ internal static class MenuArt
 {
     public static void Map(CanvasItem item, Rect2 box, float u)
     {
-        Color grass = Tok.Of(ThemeConfig.Shared.Style(UiStyleId.Crystal).Colors.Scene.Leaf);
+        Color grass = Tok.Of(Tok.Scene.Leaf);
         HudDraw.Gradient(item, box, grass.Darkened(0.2f), grass.Darkened(0.45f), Tok.SpaceXs - 1);
         for (int i = 0; i < 24; i++)
         {

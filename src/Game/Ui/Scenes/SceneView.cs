@@ -8,7 +8,7 @@ namespace Game.Ui.Scenes;
 /// whole multiple of its 110 × 55 art pixels (4 in the 440 × 220 card), centred and cut to the control. Every layer of pixels and
 /// every gradient is baked once into a texture (pixel layers at one texel per art pixel, drawn with nearest filtering; gradients at
 /// the screen's resolution); a frame only moves and fades those textures, so a scene costs a few dozen draw calls. The palette is the
-/// active style's (<see cref="ScenePalette"/>): a style switch rebuilds the textures. The scene stays still while the control is
+/// interface's (<see cref="ScenePalette"/>). The scene stays still while the control is
 /// hidden; <see cref="Freeze"/> holds one moment (screenshots).
 /// </summary>
 public partial class SceneView : Control
@@ -17,7 +17,6 @@ public partial class SceneView : Control
     private const int GradientScale = 4;
 
     private static readonly Dictionary<string, GroupNode> _cache = new(StringComparer.Ordinal);
-    private static UiStyleId? _cacheStyle;
 
     private GroupNode? _root;
     private ScenePalette? _palette;
@@ -41,10 +40,6 @@ public partial class SceneView : Control
         ClipContents = true;
         TextureFilter = TextureFilterEnum.Nearest;
     }
-
-    public override void _EnterTree() => UiTheme.StyleChanged += OnStyleChanged;
-
-    public override void _ExitTree() => UiTheme.StyleChanged -= OnStyleChanged;
 
     /// <summary>Shows scene <paramref name="id"/> in <paramref name="state"/> (a site at <paramref name="progress"/> percent, in steps of 5).</summary>
     public void Show(string id, string state, int progress = 0)
@@ -103,22 +98,9 @@ public partial class SceneView : Control
         DrawSetTransformMatrix(Transform2D.Identity);
     }
 
-    private void OnStyleChanged()
-    {
-        _root = null;
-        _palette = null;
-        QueueRedraw();
-    }
-
     private void Load()
     {
         _palette = ScenePalette.Active();
-        if (_cacheStyle != UiTheme.Style)
-        {
-            _cache.Clear();
-            _cacheStyle = UiTheme.Style;
-        }
-
         if (!_cache.TryGetValue(_key, out GroupNode? root))
         {
             root = SceneArt.Build(SceneId, State, Progress);

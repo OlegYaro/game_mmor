@@ -299,9 +299,8 @@ public partial class ResourceCard : PanelContainer
                 return;
             }
 
-            bool parchment = UiTheme.Style == UiStyleId.Parchment;
-            Color ink = parchment ? Tok.TextMain : Tok.AccentGold;
-            Color end = parchment ? Tok.StateGood : Tok.AccentGoldLight;
+            Color ink = Tok.AccentGold;
+            Color end = Tok.AccentGoldLight;
             Font? big = UiTheme.FontOf(Tok.Accent);
             Font? small = UiTheme.FontOf(Tok.Caption);
             int caption = Tok.Caption.Size;

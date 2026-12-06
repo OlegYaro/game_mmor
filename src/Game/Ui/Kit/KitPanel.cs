@@ -14,7 +14,7 @@ public enum PanelKind
     /// <summary>An inset block inside a panel.</summary>
     Inset = 2,
 
-    /// <summary>Parchment: letters, the chronicle, cards of a place.</summary>
+    /// <summary>Parchment, the paper (ADR 0041): the chronicle's pages, cards of a place, the outcome of the party; wears <see cref="UiTheme.Paper"/>.</summary>
     Parchment = 3,
 
     /// <summary>A block of the alert column (a raid announced).</summary>
@@ -26,7 +26,7 @@ public enum PanelKind
 
 /// <summary>
 /// A panel of the Kit (iteration 2, В2, 04_ui_design.md §A6): a frame of the theme in one of the kinds, with the theme's own
-/// padding and none of its own.
+/// padding and none of its own. A sheet of parchment takes the paper's theme, so everything on it is in «Пергамент».
 /// </summary>
 public partial class KitPanel : PanelContainer
 {
@@ -50,6 +50,14 @@ public partial class KitPanel : PanelContainer
         {
             _kind = value;
             ThemeTypeVariation = VariationOf(value);
+            if (value == PanelKind.Parchment)
+            {
+                Theme = UiTheme.Paper;
+            }
+            else if (Theme == UiTheme.Paper)
+            {
+                Theme = null;
+            }
         }
     }
 

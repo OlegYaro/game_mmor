@@ -8,7 +8,7 @@ namespace Game.Sim;
 /// <summary>
 /// Player settings in <c>user://settings.cfg</c> (ConfigFile): language, the volumes (master and the music, ambience, effects
 /// and interface buses, ADR 0017), the effects quality (ADR 0016), the cinema (level, pause at a raid letter, instant text;
-/// ADR 0019, defaults from <c>data/ui/cinema.json</c>), the interface style and the build menu (UI v2 wave 1) and the shown layers
+/// ADR 0019, defaults from <c>data/ui/cinema.json</c>), the build menu (UI v2 wave 1) and the shown layers
 /// of the big map. Loaded and applied at start.
 /// Failures never throw: defaults are used and the problem is logged as a warning.
 /// </summary>
@@ -35,7 +35,6 @@ public static class UserSettings
     private const string ScrollZoomsKey = "trackpad_scroll_zooms";
     private const string UiScaleKey = "ui_scale";
     private const string ColorPresetKey = "color_preset";
-    private const string UiThemeKey = "ui_theme";
     private const string BuildMenuKey = "build_menu";
     private const string PlatesKey = "plates_for_all";
     private const string WarpBrakeKey = "warp_brake_construction";
@@ -220,30 +219,6 @@ public static class UserSettings
         }
     }
 
-    private static UiStyleId? _uiTheme;
-
-    /// <summary>
-    /// «Стиль интерфейса» (UI v2 wave 1, FINAL-SPEC §1): «Хрусталь и золото» or «Пергамент и чернила»; the default of
-    /// <c>data/ui/theme.json</c> (crystal) until the player picks one. Stored as its id (<see cref="UiPrefs.Id(UiStyleId)"/>).
-    /// </summary>
-    public static UiStyleId UiTheme => _uiTheme ?? ThemeConfig.Shared.DefaultStyle;
-
-    /// <summary>Raised after <see cref="UiTheme"/> changed (the interface switches at once, without a restart).</summary>
-    public static event Action? UiThemeChanged;
-
-    /// <summary>Chooses the interface style, tells the interface and saves.</summary>
-    public static void SetUiTheme(UiStyleId style)
-    {
-        if (!Enum.IsDefined(style) || (_uiTheme is not null && style == UiTheme))
-        {
-            return;
-        }
-
-        _uiTheme = style;
-        UiThemeChanged?.Invoke();
-        Save();
-    }
-
     /// <summary>«Меню стройки» (FINAL-SPEC §1, §5.9): the shelf at the bottom (the default) or the ring at the cursor.</summary>
     public static BuildMenuMode BuildMenu { get; private set; } = BuildMenuMode.Shelf;
 
@@ -355,10 +330,6 @@ public static class UserSettings
             TrackpadScrollZooms = config.GetValue(Section, ScrollZoomsKey, false).AsBool();
             UiScale = Math.Max(0, config.GetValue(Section, UiScaleKey, 0).AsInt32());
             ColorPreset = config.GetValue(Section, ColorPresetKey, string.Empty).AsString();
-            // A style the player never chose is absent: the data's default stays in charge of it.
-            _uiTheme = config.HasSectionKey(Section, UiThemeKey)
-                ? UiPrefs.StyleOr(config.GetValue(Section, UiThemeKey, string.Empty).AsString(), ThemeConfig.Shared.DefaultStyle)
-                : null;
             BuildMenu = UiPrefs.BuildMenuOr(config.GetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenuMode.Shelf)).AsString());
             PlatesForAll = config.GetValue(Section, PlatesKey, false).AsBool();
             WarpBrakeOnConstruction = config.GetValue(Section, WarpBrakeKey, false).AsBool();
@@ -465,11 +436,6 @@ public static class UserSettings
         config.SetValue(Section, WarpBrakeKey, WarpBrakeOnConstruction);
         config.SetValue(Section, WeatherKey, Weather);
         config.SetValue(Section, ShakeKey, (int)Shake);
-        if (_uiTheme is { } style)
-        {
-            config.SetValue(Section, UiThemeKey, UiPrefs.Id(style));
-        }
-
         foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
         {
             config.SetValue(Section, BusKey(bus), _busVolumes[(int)bus]);

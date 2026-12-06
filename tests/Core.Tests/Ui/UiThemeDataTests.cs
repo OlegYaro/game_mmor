@@ -12,12 +12,12 @@ namespace Core.Tests.Ui;
 
 /// <summary>
 /// The design tokens (iteration 2, В1, ADR 0032; UI v2 wave 1, FINAL-SPEC §2–§4): data/ui/theme.json against its schema and the
-/// parser's own checks, out of the content; two styles (crystal by default, parchment) with the same layout; the type scale of
+/// parser's own checks, out of the content; two styles (crystal of every panel, parchment of the paper; ADR 0041) with the same layout; the type scale of
 /// FINAL-SPEC §3 (key caps 12, labels 13, secondary 14–15, HUD numbers 16–17, buttons 18, window titles 28 / 34, card titles 32 /
 /// 36, logo 56), the 4-pixel grid and the fixed HUD sizes (top bar 40, dock 56, buttons 28 and 48×40, slots 32, key caps 16), the
 /// icon steps 16/32/48/64, windows S 480 / M 760 / L 1100, scale 100/125/150/200 % and «Auto» 125 % up to 800 pixels; the squad
 /// colours of the atlas; the font files of every style on disk with the whole Russian alphabet, credited with their OFL text, and
-/// the table figures of the number font; the ids of the style and of the build menu as the settings store them; the scale
+/// the table figures of the number font; the ids of the styles' atlases and of the build menu as the settings store it; the scale
 /// arithmetic and the windowing of long lists.
 /// </summary>
 public sealed class UiThemeDataTests
@@ -26,7 +26,7 @@ public sealed class UiThemeDataTests
 
     private static ThemeFile Data { get; } = ThemeFile.Parse(File.ReadAllText(DataPath));
 
-    public static TheoryData<UiStyleId> Styles() => [.. UiPrefs.Styles];
+    public static TheoryData<UiStyleId> Styles() => [.. ThemeFile.AllStyles];
 
     private static string Changed(Action<JsonObject> change)
     {
@@ -62,7 +62,8 @@ public sealed class UiThemeDataTests
         Assert.Throws<InvalidDataException>(() => ThemeFile.Parse(Changed(r => Style(r, "crystal")["type"]!["label"]!["size"] = 18)));
         Assert.ThrowsAny<JsonException>(() => ThemeFile.Parse(Changed(r => Style(r, "crystal")["colors"]!["classic"] = "#2f6aa8")));
         Assert.ThrowsAny<JsonException>(() => ThemeFile.Parse(Changed(r => r["styles"]!.AsObject().Remove("parchment"))));
-        Assert.ThrowsAny<JsonException>(() => ThemeFile.Parse(Changed(r => r["defaultStyle"] = "forge")));
+        // ADR 0041: there is no choice of style left, so a default one is a stray field.
+        Assert.ThrowsAny<JsonException>(() => ThemeFile.Parse(Changed(r => r["defaultStyle"] = "crystal")));
     }
 
     [Fact]
@@ -70,7 +71,6 @@ public sealed class UiThemeDataTests
     public void TheLayoutIsThatOfTheFinalSpecAndSharedByBothStyles()
     {
         // FINAL-SPEC §2, §5.1–§5.5, §5.8: one layout for both styles; only colours, fonts and type sizes differ.
-        Assert.Equal(UiStyleId.Crystal, Data.DefaultStyle);
         Assert.Equal(4, Data.Space.Grid);
         Assert.Equal([4, 8, 12, 16, 24, 32], new[] { Data.Space.Xs, Data.Space.S, Data.Space.M, Data.Space.L, Data.Space.Xl, Data.Space.Xxl });
         Assert.All(Data.GridValues(), v => Assert.True(v.Value % Data.Space.Grid == 0, v.Name));
@@ -117,19 +117,17 @@ public sealed class UiThemeDataTests
     }
 
     [Fact]
-    public void EveryStyleHasAnAtlasAndTheIdsRoundTripAsTheSettingsStoreThem()
+    public void EveryStyleHasAnAtlasAndTheBuildMenuIdsRoundTripAsTheSettingsStoreThem()
     {
-        // UserSettings writes UiPrefs.Id into user://settings.cfg and reads it back with UiPrefs.StyleOr / BuildMenuOr.
-        Assert.Equal(UiPrefs.Styles.Select(UiPrefs.Id), UiAtlasLayout.Styles);
-        Assert.All(UiPrefs.Styles, s => Assert.Equal(s, UiPrefs.StyleOr(UiPrefs.Id(s), UiStyleId.Crystal)));
+        // ADR 0041: «Хрусталь» for the panels, «Пергамент» for the paper; each has its atlas, named by the style's id.
+        Assert.Equal(ThemeFile.AllStyles.Select(ThemeFile.StyleId), UiAtlasLayout.Styles);
+        Assert.Equal(("crystal", "parchment"), (ThemeFile.StyleId(UiStyleId.Crystal), ThemeFile.StyleId(UiStyleId.Parchment)));
+
+        // UserSettings writes UiPrefs.Id into user://settings.cfg and reads it back with UiPrefs.BuildMenuOr.
         Assert.All(UiPrefs.BuildMenuModes, m => Assert.Equal(m, UiPrefs.BuildMenuOr(UiPrefs.Id(m))));
-        Assert.Equal(UiStyleId.Parchment, UiPrefs.StyleOr(" Parchment ", UiStyleId.Crystal));
-        Assert.Equal(UiStyleId.Crystal, UiPrefs.StyleOr("forge", UiStyleId.Crystal));
-        Assert.Equal(UiStyleId.Parchment, UiPrefs.StyleOr(null, UiStyleId.Parchment));
-        Assert.Equal(UiStyleId.Crystal, UiPrefs.StyleOr(string.Empty, Data.DefaultStyle));
         Assert.Equal(BuildMenuMode.Shelf, UiPrefs.BuildMenuOr("wheel"));
         Assert.Equal(BuildMenuMode.Ring, UiPrefs.BuildMenuOr("RING"));
-        Assert.Equal(("crystal", "parchment", "shelf", "ring"), (UiPrefs.Id(UiStyleId.Crystal), UiPrefs.Id(UiStyleId.Parchment), UiPrefs.Id(BuildMenuMode.Shelf), UiPrefs.Id(BuildMenuMode.Ring)));
+        Assert.Equal(("shelf", "ring"), (UiPrefs.Id(BuildMenuMode.Shelf), UiPrefs.Id(BuildMenuMode.Ring)));
     }
 
     [Fact]

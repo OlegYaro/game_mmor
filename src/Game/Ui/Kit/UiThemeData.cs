@@ -6,19 +6,20 @@ namespace Game.Ui.Kit;
 
 // The design tokens of the interface (iteration 2, В1, ADR 0032; UI v2 wave 1, docs/ui-redesign/v2/FINAL-SPEC.md):
 // data/ui/theme.json, schema data/schema/ui_theme.schema.json (tools/schemagen.sh). Plain C# without Godot: SchemaGen compiles
-// this file to write the schema and the tests read the data through it (contrast, scale, grid). Two interface styles share the
-// layout (grid, sizes, windows, scale) and differ only in their colours, fonts and type sizes: «Хрусталь и золото» (crystal, the
-// default) and «Пергамент и чернила» (parchment). Presentation, not content: the interface never changes the simulation, so the
-// file is not in the content hash (like data/ui/cinema.json, ADR 0019). The code reads the tokens by name (Tok.TextMain,
-// Tok.SpaceM); no colour, font size or spacing of the interface is written in the code.
+// this file to write the schema and the tests read the data through it (contrast, scale, grid). Two styles share the layout
+// (grid, sizes, windows, scale) and differ only in their colours, fonts and type sizes: «Хрусталь и золото» (crystal), the one
+// style of every panel, and «Пергамент и чернила» (parchment), only the paper — letters, the chronicle, the world map (ADR 0041).
+// Presentation, not content: the interface never changes the simulation, so the file is not in the content hash (like
+// data/ui/cinema.json, ADR 0019). The code reads the tokens by name (Tok.TextMain, Tok.SpaceM); no colour, font size or spacing of
+// the interface is written in the code.
 
-/// <summary>An interface style (FINAL-SPEC §1): only colours, fonts and surfaces change between them.</summary>
+/// <summary>A style (FINAL-SPEC §1, ADR 0041): only colours, fonts and surfaces change between them.</summary>
 public enum UiStyleId
 {
-    /// <summary>«Хрусталь и золото»: dark glass, gold hairlines (the default).</summary>
+    /// <summary>«Хрусталь и золото»: dark glass, gold hairlines; every panel, window and button.</summary>
     Crystal = 0,
 
-    /// <summary>«Пергамент и чернила»: paper cards, leather bars, wax seals.</summary>
+    /// <summary>«Пергамент и чернила»: paper, wax seals, dark ink; only the paper (letters, the chronicle, the world map).</summary>
     Parchment = 1,
 }
 
@@ -32,34 +33,14 @@ public enum BuildMenuMode
     Ring = 1,
 }
 
-/// <summary>The ids of the styles and of the build menu modes as the settings file and the command line write them.</summary>
+/// <summary>The ids of the build menu modes as the settings file writes them.</summary>
 public static class UiPrefs
 {
-    /// <summary>Every style, in the order of the settings.</summary>
-    public static IReadOnlyList<UiStyleId> Styles { get; } = [UiStyleId.Crystal, UiStyleId.Parchment];
-
     /// <summary>Every build menu mode, in the order of the settings.</summary>
     public static IReadOnlyList<BuildMenuMode> BuildMenuModes { get; } = [BuildMenuMode.Shelf, BuildMenuMode.Ring];
 
-    /// <summary>The id of a style: <c>crystal</c> or <c>parchment</c>.</summary>
-    public static string Id(UiStyleId style) => style == UiStyleId.Parchment ? "parchment" : "crystal";
-
     /// <summary>The id of a build menu mode: <c>shelf</c> or <c>ring</c>.</summary>
     public static string Id(BuildMenuMode mode) => mode == BuildMenuMode.Ring ? "ring" : "shelf";
-
-    /// <summary>The style of <paramref name="id"/>, or <paramref name="fallback"/> for an empty or unknown id.</summary>
-    public static UiStyleId StyleOr(string? id, UiStyleId fallback)
-    {
-        foreach (UiStyleId style in Styles)
-        {
-            if (string.Equals(Id(style), id?.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                return style;
-            }
-        }
-
-        return fallback;
-    }
 
     /// <summary>The build menu mode of <paramref name="id"/>, or <see cref="BuildMenuMode.Shelf"/> for an empty or unknown id.</summary>
     public static BuildMenuMode BuildMenuOr(string? id) =>
@@ -92,7 +73,6 @@ public enum FontFace
 }
 
 /// <summary>The file <c>data/ui/theme.json</c>.</summary>
-/// <param name="DefaultStyle">The style of a player who never chose one.</param>
 /// <param name="Styles">The colours, fonts and type sizes of each style.</param>
 /// <param name="Space">The 4-pixel grid and the spacing scale (FINAL-SPEC §2).</param>
 /// <param name="Size">Heights of controls, the HUD's fixed sizes and the icon steps (FINAL-SPEC §2, §5).</param>
@@ -102,7 +82,6 @@ public enum FontFace
 /// <param name="Menu">The geometry of the menu screens (FINAL-SPEC §5.9, UI v2 wave 7).</param>
 /// <param name="Schema">Optional <c>$schema</c> reference.</param>
 public sealed record ThemeFile(
-    UiStyleId DefaultStyle,
     ThemeStyles Styles,
     ThemeSpacing Space,
     ThemeSizes Size,
@@ -130,6 +109,12 @@ public sealed record ThemeFile(
     /// <summary>The number of squad colours (squads 1 to 9).</summary>
     public const int SquadCount = 9;
 
+    /// <summary>Both styles: «Хрусталь» of the panels, then «Пергамент» of the paper.</summary>
+    public static IReadOnlyList<UiStyleId> AllStyles { get; } = [UiStyleId.Crystal, UiStyleId.Parchment];
+
+    /// <summary>The id of a style as the file and its atlas name it: <c>crystal</c> or <c>parchment</c>.</summary>
+    public static string StyleId(UiStyleId style) => style == UiStyleId.Parchment ? "parchment" : "crystal";
+
     /// <summary>The tokens of <paramref name="style"/>.</summary>
     public StyleTokens Style(UiStyleId style) => style == UiStyleId.Parchment ? Styles.Parchment : Styles.Crystal;
 
@@ -150,10 +135,10 @@ public sealed record ThemeFile(
         ThemeSizes z = file.Size;
         AudioJson.Require(z.IconS < z.IconM && z.IconM < z.IconL && z.IconL < z.IconXl, "theme: the icon steps must rise from S to XL.");
         AudioJson.Require(new[] { z.IconS, z.IconM, z.IconL, z.IconXl }.All(i => i % z.IconS == 0), "theme: every icon step is a whole multiple of the 16-pixel art.");
-        foreach (UiStyleId style in UiPrefs.Styles)
+        foreach (UiStyleId style in AllStyles)
         {
             ThemeTypes t = file.Style(style).Type;
-            string id = UiPrefs.Id(style);
+            string id = StyleId(style);
             AudioJson.Require(t.Caption.Size <= t.Body.Size && t.Body.Size < t.Subtitle.Size && t.Subtitle.Size < t.Title.Size
                 && t.Title.Size < t.Display.Size && t.Display.Size < t.Logo.Size && t.Logo.Size <= t.Cinema.Size,
                 $"theme: the type scale of {id} must rise from caption to cinema.");
@@ -229,7 +214,6 @@ public sealed record ThemeFile(
         yield return ("menu.loadingTop", Menu.LoadingTop);
         yield return ("menu.lastSave", Menu.LastSave);
         yield return ("menu.previewWidth", Menu.PreviewWidth);
-        yield return ("menu.previewHeight", Menu.PreviewHeight);
         yield return ("menu.previewShort", Menu.PreviewShort);
     }
 }
@@ -256,8 +240,7 @@ public sealed record ThemeFile(
 /// <param name="Loading">Width of the loading panel and of its tip.</param>
 /// <param name="LoadingTop">The emblem's distance from the top on the loading screen.</param>
 /// <param name="LastSave">Width of the main menu's card of the newest save.</param>
-/// <param name="PreviewWidth">Width of a picture of a choice in the settings (style, build menu).</param>
-/// <param name="PreviewHeight">Height of the picture of an interface style.</param>
+/// <param name="PreviewWidth">Width of a picture of a choice in the settings (the build menu).</param>
 /// <param name="PreviewShort">Height of the picture of a build menu.</param>
 public sealed record ThemeMenu(
     [property: Range(240, 960)] int Column,
@@ -279,12 +262,11 @@ public sealed record ThemeMenu(
     [property: Range(0, 720)] int LoadingTop,
     [property: Range(240, 960)] int LastSave,
     [property: Range(160, 640)] int PreviewWidth,
-    [property: Range(64, 480)] int PreviewHeight,
     [property: Range(64, 480)] int PreviewShort);
 
-/// <summary>The two styles.</summary>
-/// <param name="Crystal">«Хрусталь и золото».</param>
-/// <param name="Parchment">«Пергамент и чернила».</param>
+/// <summary>The two styles (ADR 0041).</summary>
+/// <param name="Crystal">«Хрусталь и золото»: every panel, window and button.</param>
+/// <param name="Parchment">«Пергамент и чернила»: only the paper — letters, the chronicle, the world map.</param>
 public sealed record ThemeStyles(StyleTokens Crystal, StyleTokens Parchment);
 
 /// <summary>What one style sets: colours, fonts and the type scale (the layout is shared).</summary>

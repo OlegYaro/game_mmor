@@ -23,26 +23,29 @@ public enum WindowClass
 }
 
 /// <summary>
-/// The design tokens of <c>data/ui/theme.json</c> (ADR 0032), read once, and the interface style in use (UI v2 wave 1): the
-/// layout tokens are shared, the colours, fonts and type sizes come from <see cref="Active"/>. The file ships with the game and
-/// the tests check it, so a missing or broken file is a bug: it throws with the reason instead of falling back to a look nobody
-/// designed. Only <see cref="UiTheme.Use"/> changes the style (it rebuilds the Godot theme in the same step).
+/// The design tokens of <c>data/ui/theme.json</c> (ADR 0032), read once. The layout tokens are shared; the colours, fonts and type
+/// sizes of every panel are those of «Хрусталь» (ADR 0041: one interface style), and «Пергамент» is only the paper — letters, the
+/// chronicle, the world map (<see cref="Paper"/>, <see cref="UiTheme.Paper"/>). The file ships with the game and the tests check it,
+/// so a missing or broken file is a bug: it throws with the reason instead of falling back to a look nobody designed.
 /// </summary>
 public static class ThemeConfig
 {
     private static ThemeFile? _shared;
-    private static UiStyleId? _style;
+    private static UiStyleId _style = UiStyleId.Crystal;
 
     /// <summary>The tokens.</summary>
     public static ThemeFile Shared => _shared ??= Load();
 
-    /// <summary>The style in use (the data's default until <see cref="UiTheme.Use"/> chose one).</summary>
-    public static UiStyleId Style => _style ?? Shared.DefaultStyle;
+    /// <summary>
+    /// The colours, fonts and type scale <see cref="Tok"/> reads: «Хрусталь», the tokens of every panel; the paper's only while
+    /// <see cref="UiTheme"/> builds the paper's theme.
+    /// </summary>
+    public static StyleTokens Active => Shared.Style(_style);
 
-    /// <summary>The colours, fonts and type scale of <see cref="Style"/>.</summary>
-    public static StyleTokens Active => Shared.Style(Style);
+    /// <summary>The colours, fonts and type scale of the paper (letters, the chronicle, the world map): «Пергамент».</summary>
+    public static StyleTokens Paper => Shared.Style(UiStyleId.Parchment);
 
-    /// <summary>Switches the tokens to <paramref name="style"/> (only <see cref="UiTheme.Use"/> calls it).</summary>
+    /// <summary>Points <see cref="Active"/> at <paramref name="style"/> (only <see cref="UiTheme"/> calls it, while it builds a theme).</summary>
     internal static void Select(UiStyleId style) => _style = style;
 
     // The file from the data folder (the root data/ in a dev run, res://data in an export).
@@ -60,10 +63,10 @@ public static class ThemeConfig
 }
 
 /// <summary>
-/// The tokens by name, as Godot values (iteration 2, В1; UI v2 wave 1): colours and type of the active style, the grid, control
-/// and icon sizes, the windows. This and <see cref="UiTheme"/> are the only places that turn a token into a colour; every panel
-/// asks for a token or a theme variation (the style ban, <c>Architecture/UiStyleBanTests</c>). A colour read here is the active
-/// style's: a panel that keeps one beyond a frame (a modulate, an override) takes the next style when it is rebuilt.
+/// The tokens by name, as Godot values (iteration 2, В1; UI v2 wave 1): colours and type of «Хрусталь», the grid, control and icon
+/// sizes, the windows, and the few colours of the paper drawn outside a theme (<see cref="PaperSheet"/>). This and
+/// <see cref="UiTheme"/> are the only places that turn a token into a colour; every panel asks for a token or a theme variation (the
+/// style ban, <c>Architecture/UiStyleBanTests</c>).
 /// </summary>
 public static class Tok
 {
@@ -134,6 +137,15 @@ public static class Tok
 
     /// <summary>Titles and signatures on a sheet.</summary>
     public static Color TextPaperTitle => Of(C.Text.PaperTitle);
+
+    /// <summary>The paper of «Пергамент» (ADR 0041) where the map draws it without a theme: the plates of its names.</summary>
+    public static Color PaperSheet => Of(ThemeConfig.Paper.Colors.Surface.Paper);
+
+    /// <summary>Ink on <see cref="PaperSheet"/>.</summary>
+    public static Color PaperInk => Of(ThemeConfig.Paper.Colors.Text.Paper);
+
+    /// <summary>The hairline round <see cref="PaperSheet"/>.</summary>
+    public static Color PaperLine => Of(ThemeConfig.Paper.Colors.Line.Hair);
 
     /// <summary>Gold of rules, corners and badges.</summary>
     public static Color AccentGold => Of(C.Accent.Gold);

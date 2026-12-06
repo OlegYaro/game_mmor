@@ -190,7 +190,7 @@ public partial class StatusRibbon : Control
 
         if (_right.Length > 0)
         {
-            Color right = _kind == StatusKind.Good ? Tok.StateGood : UiTheme.Style == UiStyleId.Parchment ? Tok.TextTitle : Tok.AccentGoldLight;
+            Color right = _kind == StatusKind.Good ? Tok.StateGood : Tok.AccentGoldLight;
             HudDraw.Text(this, strong, Tok.Strong.Size, _right, Size.X - Tok.SpaceL - rightWidth, middle, right);
         }
 

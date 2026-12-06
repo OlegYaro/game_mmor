@@ -11,7 +11,7 @@ namespace Game.Smoke;
 /// <summary>
 /// The interface roots (iteration 2, В1, ADR 0032): in the game scene with every information window, the build menu, the pause
 /// menu and the settings page open, and in the main menu on its layer, every visible control takes its theme from a
-/// <see cref="UiRoot"/> of its own canvas layer (no control sets another theme on the way but the HUD's, <see cref="UiTheme.Hud"/>), every layer that shows interface holds
+/// <see cref="UiRoot"/> of its own canvas layer (no control sets another theme on the way but the HUD's, <see cref="UiTheme.Hud"/>, and the paper's, <see cref="UiTheme.Paper"/>), every layer that shows interface holds
 /// only roots, each root covers its whole layer at its scale (size × scale = the canvas), and the windows lie inside their root.
 /// Layers without interface are named here with the reason. Returns null when everything passed, otherwise the reason.
 /// </summary>
@@ -203,7 +203,7 @@ public static class UiRootSmoke
                     return $"ui root: {control.GetPath()} is shown without a UiRoot above it";
                 }
 
-                if (control is not UiRoot && control.Theme is { } own && own != UiTheme.Shared && own != UiTheme.Hud)
+                if (control is not UiRoot && control.Theme is { } own && own != UiTheme.Shared && own != UiTheme.Hud && own != UiTheme.Paper)
                 {
                     return $"ui root: {control.GetPath()} sets a theme of its own";
                 }

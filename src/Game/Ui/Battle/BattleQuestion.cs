@@ -7,7 +7,7 @@ namespace Game.Ui.Battle;
 /// Q15 (UX-23, R4 П6): the question of the battle HUD (the price of the militia, of the retreat) as a card of the Kit over the field,
 /// not the system dialog: a heading, the question in the body text, and the answers of unequal weight — the action named on a
 /// filled button («Отступить», red; «Созвать», gold) and «Отмена» as a quiet link. It stands at the top of the field under the
-/// battle's strip, in the style in use (Хрусталь or Пергамент), and takes the mouse only on itself; the battle goes on behind it.
+/// battle's strip, in the interface's style, and takes the mouse only on itself; the battle goes on behind it.
 /// </summary>
 public partial class BattleQuestion : KitPanel
 {

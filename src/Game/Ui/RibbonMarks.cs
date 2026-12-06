@@ -17,7 +17,6 @@ public partial class RibbonMarks : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        UiTheme.StyleChanged += QueueRedraw;
     }
 
     /// <summary>Steps done and steps in all.</summary>
@@ -30,8 +29,6 @@ public partial class RibbonMarks : Control
             QueueRedraw();
         }
     }
-
-    public override void _ExitTree() => UiTheme.StyleChanged -= QueueRedraw;
 
     public override Vector2 _GetMinimumSize() => new(0, Tok.SpaceS + Tok.SpaceXs);
 

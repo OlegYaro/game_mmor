@@ -26,7 +26,6 @@ public partial class LockedGroup : Button
         MouseDefaultCursorShape = CursorShape.PointingHand;
         MouseEntered += QueueRedraw;
         MouseExited += QueueRedraw;
-        UiTheme.StyleChanged += QueueRedraw;
     }
 
     /// <summary>The title as shown («Откроется: Ратуша ур. 2»).</summary>
@@ -51,14 +50,10 @@ public partial class LockedGroup : Button
         QueueRedraw();
     }
 
-    public override void _ExitTree() => UiTheme.StyleChanged -= QueueRedraw;
-
     public override void _Draw()
     {
-        bool parchment = UiTheme.Style == UiStyleId.Parchment;
         var box = new Rect2(Vector2.Zero, Size);
-        float radius = parchment ? 6 : 3;
-        HudDraw.Round(this, box, Tok.SurfaceInset, radius);
+        HudDraw.Round(this, box, Tok.SurfaceInset, Tok.Grid - 1);
         DrawDashedBox(box.Grow(-1), IsHovered() ? Tok.AccentGold : Tok.LineStrong);
 
         // The silhouettes: the buildings' art as dark shapes along the bottom.
@@ -74,7 +69,7 @@ public partial class LockedGroup : Button
             Vector2 size = shape.GetSize();
             float scale = Math.Min(Tok.IconXl / size.X, shapeHeight / size.Y);
             Vector2 shown = (size * scale).Round();
-            DrawTextureRect(shape, new Rect2(new Vector2(x, box.End.Y - shown.Y - Tok.SpaceXs), shown), false, Tok.TextMain with { A = parchment ? 0.22f : 0.35f });
+            DrawTextureRect(shape, new Rect2(new Vector2(x, box.End.Y - shown.Y - Tok.SpaceXs), shown), false, Tok.TextMain with { A = 0.35f });
             x += shown.X * 0.7f;
         }
 

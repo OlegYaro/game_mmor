@@ -362,6 +362,12 @@ public static class CinemaSmoke
             return $"cinema: the raid letter shows no shield of camp {party.Source} (shown {director.Letter.Crest.Visible}, arms {director.Letter.Crest.Arms})";
         }
 
+        // ADR 0041: a letter is paper, «Пергамент», in the «Хрусталь» interface.
+        if (director.Letter.Theme != UiTheme.Paper)
+        {
+            return "cinema: the raid letter does not wear the paper's theme";
+        }
+
         director.Letter.Close();
         if (host.Scheduler.IsPaused)
         {

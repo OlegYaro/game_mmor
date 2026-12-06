@@ -53,7 +53,6 @@ public partial class BuildingCard : Button
         CustomMinimumSize = new Vector2(TileWidth, TileHeight);
         MouseEntered += QueueRedraw;
         MouseExited += QueueRedraw;
-        UiTheme.StyleChanged += QueueRedraw;
     }
 
     /// <summary>Godot needs a parameterless constructor for scene instancing.</summary>
@@ -137,8 +136,6 @@ public partial class BuildingCard : Button
         QueueRedraw();
     }
 
-    public override void _ExitTree() => UiTheme.StyleChanged -= QueueRedraw;
-
     public override void _Process(double delta)
     {
         float target = (IsHovered() || ButtonPressed) && !Disabled ? 1f : 0f;
@@ -152,19 +149,18 @@ public partial class BuildingCard : Button
 
     public override void _Draw()
     {
-        bool parchment = UiTheme.Style == UiStyleId.Parchment;
         bool lit = (IsHovered() || ButtonPressed) && !Disabled;
         float up = MathF.Round(_lift * LiftPixels);
         var box = new Rect2(new Vector2(0, -up), Size);
-        float radius = parchment ? 6 : 3;
+        float radius = Tok.Grid - 1;
         Color tint = State == CardState.Locked ? UiTheme.LockedTint : Colors.White;
 
         // The tile: a raised well, the accent ring and glow when lit.
         if (lit)
         {
             HudDraw.Round(this, box.Grow(2), Tok.AccentGold with { A = 0.16f }, radius + 2);
-            HudDraw.Gradient(this, box, Tok.AccentGold with { A = parchment ? 0.22f : 0.16f }, Tok.AccentGold with { A = 0.04f }, radius);
-            HudDraw.Ring(this, box, Tok.AccentGold, radius, parchment ? 2f : 1f);
+            HudDraw.Gradient(this, box, Tok.AccentGold with { A = 0.16f }, Tok.AccentGold with { A = 0.04f }, radius);
+            HudDraw.Ring(this, box, Tok.AccentGold, radius, 1f);
         }
         else
         {
@@ -192,7 +188,7 @@ public partial class BuildingCard : Button
             string shown = Fit(font, Tok.Strong.Size, _name, box.Size.X - Tok.SpaceS);
             float w = HudDraw.Width(font, Tok.Strong.Size, shown);
             HudDraw.Text(this, font, Tok.Strong.Size, shown, box.Position.X + ((box.Size.X - w) / 2), nameMiddle,
-                State == CardState.Locked ? Tok.TextDisabled : lit ? (parchment ? Tok.TextMain : Tok.AccentGoldLight) : Tok.TextMain);
+                State == CardState.Locked ? Tok.TextDisabled : lit ? Tok.AccentGoldLight : Tok.TextMain);
         }
 
         DrawCosts(box, small, nameMiddle + (Tok.Strong.Size / 2f) + Tok.SpaceXs + (Tok.IconS / 2f));

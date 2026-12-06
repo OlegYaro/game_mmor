@@ -6,12 +6,6 @@
     "null"
   ],
   "properties": {
-    "defaultStyle": {
-      "enum": [
-        "crystal",
-        "parchment"
-      ]
-    },
     "styles": {
       "type": "object",
       "properties": {
@@ -1643,11 +1637,6 @@
           "minimum": 160,
           "maximum": 640
         },
-        "previewHeight": {
-          "type": "integer",
-          "minimum": 64,
-          "maximum": 480
-        },
         "previewShort": {
           "type": "integer",
           "minimum": 64,
@@ -1674,7 +1663,6 @@
         "loadingTop",
         "lastSave",
         "previewWidth",
-        "previewHeight",
         "previewShort"
       ],
       "additionalProperties": false
@@ -1688,7 +1676,6 @@
     }
   },
   "required": [
-    "defaultStyle",
     "styles",
     "space",
     "size",

@@ -15,7 +15,6 @@ public partial class HudSeparator : Control
         Vertical = vertical;
         MouseFilter = MouseFilterEnum.Ignore;
         SizeFlagsVertical = vertical ? SizeFlags.ShrinkCenter : SizeFlags.Fill;
-        UiTheme.StyleChanged += QueueRedraw;
     }
 
     /// <summary>Godot needs a parameterless constructor.</summary>
@@ -26,8 +25,6 @@ public partial class HudSeparator : Control
 
     /// <summary>True: a vertical line in a row.</summary>
     public bool Vertical { get; }
-
-    public override void _ExitTree() => UiTheme.StyleChanged -= QueueRedraw;
 
     public override Vector2 _GetMinimumSize() => Vertical
         ? new Vector2((2 * Tok.SpaceS) + 1, Tok.SpaceXl - Tok.SpaceXs)

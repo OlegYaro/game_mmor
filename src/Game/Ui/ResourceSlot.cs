@@ -296,8 +296,7 @@ public partial class ResourceSlot : Control
                 HudDraw.Ring(this, box, HudDraw.Hud.Accent, radius);
                 return;
             case SlotNeed.Lack:
-                bool parchment = UiTheme.Style == UiStyleId.Parchment;
-                HudDraw.Hatch(this, box, HudDraw.Hud.Bad with { A = 0.28f }, HudDraw.Hud.Bad with { A = 0.06f }, radius, Tok.Grid - 1, rising: parchment);
+                HudDraw.Hatch(this, box, HudDraw.Hud.Bad with { A = 0.28f }, HudDraw.Hud.Bad with { A = 0.06f }, radius, Tok.Grid - 1, rising: false);
                 HudDraw.Ring(this, box, HudDraw.Hud.Bad, radius);
                 return;
         }
@@ -323,48 +322,17 @@ public partial class ResourceSlot : Control
 
         int size = Tok.Caption.Size;
         bool lack = _need == SlotNeed.Lack;
-        bool parchment = UiTheme.Style == UiStyleId.Parchment;
         float mark = Tok.SpaceS + 1;
         float width = Tok.SpaceS + mark + Gap + HudDraw.Width(caption, size, _tag) + Tok.SpaceS;
         float top = Tok.TopBarHeight - 2 - ((Tok.TopBarHeight - Size.Y) / 2);
         var box = new Rect2(MathF.Round((Size.X - width) / 2), top, MathF.Ceiling(width), Tok.SpaceXl);
         Color line = lack ? HudDraw.Hud.Bad : HudDraw.Hud.Accent;
-        Color ink;
         Vector2 tip = new(box.Position.X + (box.Size.X / 2), box.Position.Y);
-        Color arrow;
-        if (lack)
-        {
-            Color back = parchment ? HudDraw.Hud.Badge.Darkened(0.2f) : HudDraw.Hud.Bg.Lerp(HudDraw.Hud.Bad, 0.22f) with { A = 1f };
-            arrow = back;
-            HudDraw.Diamond(this, tip, 4.5f, line);
-            if (parchment)
-            {
-                HudDraw.Hatch(this, box, HudDraw.Hud.Badge.Darkened(0.32f), back, 3, Tok.Grid - 1, rising: true);
-            }
-            else
-            {
-                HudDraw.Round(this, box, back, 3);
-            }
-
-            ink = parchment ? HudDraw.Hud.BadgeText : Colors.White;
-        }
-        else
-        {
-            HudDraw.Diamond(this, tip, 4.5f, line);
-            if (parchment)
-            {
-                HudDraw.Gradient(this, box, HudDraw.Hud.AccentLight, HudDraw.Hud.Accent, 3);
-                arrow = HudDraw.Hud.AccentLight;
-                ink = HudDraw.Hud.AccentInk;
-            }
-            else
-            {
-                Color back = HudDraw.Hud.Bg.Lerp(HudDraw.Hud.Accent, 0.12f) with { A = 1f };
-                HudDraw.Round(this, box, back, 3);
-                arrow = back;
-                ink = HudDraw.Hud.AccentLight;
-            }
-        }
+        Color back = HudDraw.Hud.Bg.Lerp(lack ? HudDraw.Hud.Bad : HudDraw.Hud.Accent, lack ? 0.22f : 0.12f) with { A = 1f };
+        Color arrow = back;
+        Color ink = lack ? Colors.White : HudDraw.Hud.AccentLight;
+        HudDraw.Diamond(this, tip, 4.5f, line);
+        HudDraw.Round(this, box, back, 3);
 
         HudDraw.Diamond(this, tip + new Vector2(0, 1.5f), 3.5f, arrow);
         HudDraw.Ring(this, box, line, 3);

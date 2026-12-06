@@ -6,17 +6,15 @@ namespace Game.Ui;
 
 /// <summary>
 /// The look of every menu and panel, built in code from the design tokens of <c>data/ui/theme.json</c> (<see cref="Tok"/>,
-/// ADR 0032) in the interface style the player chose (UI v2 wave 1, docs/ui-redesign/v2/FINAL-SPEC.md): «Хрусталь и золото»
-/// (dark glass, gold hairlines, the default) or «Пергамент и чернила» (paper with leather corners, a leather bar, wax buttons).
-/// Frames are 9-slice pieces of the style's ArtGen atlas <c>art/atlas_ui_&lt;style&gt;.png</c>; fonts and type sizes come from the
-/// style's tokens. Two themes exist at a time and never change identity: <see cref="Shared"/> for windows, menus and sheets, and
-/// <see cref="Hud"/> for the bar over the world (light text on glass or leather in both styles; the windows of «Пергамент» carry
-/// dark ink). A style switch (<see cref="Use"/>) refills both in place, so every control under them follows at once and nothing
-/// has to be reassigned; <see cref="StyleChanged"/> tells the panels that keep a colour of their own to redraw or rebuild. The
-/// theme reaches a layer only through its <see cref="UiRoot"/> (themes do not cross a <see cref="CanvasLayer"/>). Variations are
-/// named by the constants below; a control picks one with <see cref="Control.ThemeTypeVariation"/>; the Kit components
-/// (<c>Ui/Kit</c>) pick theirs themselves. This file and <see cref="Tok"/> are the only places where styles are made (the style
-/// ban, <c>Architecture/UiStyleBanTests</c>).
+/// ADR 0032; docs/ui-redesign/v2/FINAL-SPEC.md). The interface has one style (ADR 0041): «Хрусталь и золото» (dark glass, gold
+/// hairlines) for every panel, window and button; «Пергамент и чернила» (paper with leather corners, wax buttons, dark ink) only
+/// for the paper — letters, the chronicle, the world map. Frames are 9-slice pieces of the style's ArtGen atlas
+/// <c>art/atlas_ui_&lt;style&gt;.png</c>; fonts and type sizes come from the style's tokens. Three themes are built once:
+/// <see cref="Shared"/> for windows, menus and sheets, <see cref="Hud"/> for the bar over the world (both «Хрусталь») and
+/// <see cref="Paper"/> for the roots of the paper. The theme reaches a layer only through its <see cref="UiRoot"/> (themes do not
+/// cross a <see cref="CanvasLayer"/>). Variations are named by the constants below; a control picks one with
+/// <see cref="Control.ThemeTypeVariation"/>; the Kit components (<c>Ui/Kit</c>) pick theirs themselves. This file and
+/// <see cref="Tok"/> are the only places where styles are made (the style ban, <c>Architecture/UiStyleBanTests</c>).
 /// </summary>
 public static class UiTheme
 {
@@ -233,18 +231,11 @@ public static class UiTheme
     /// <summary>PanelContainer variation: the herald's strip.</summary>
     public const string HeraldPanel = "HeraldPanel";
 
-    private static readonly Dictionary<UiStyleId, (Theme Main, Theme Hud)> _built = [];
     private static readonly Dictionary<UiStyleId, (Texture2D Texture, Image Image)?> _atlases = [];
     private static readonly Dictionary<(UiStyleId Style, FontFace Face, bool Tabular, int Spacing), Font?> _fonts = [];
     private static Theme? _shared;
     private static Theme? _hud;
-    private static bool _following;
-
-    /// <summary>Raised after <see cref="Use"/> switched the style: the themes are refilled, the cursors changed.</summary>
-    public static event Action? StyleChanged;
-
-    /// <summary>The style in use.</summary>
-    public static UiStyleId Style => ThemeConfig.Style;
+    private static Theme? _paper;
 
     /// <summary>Small text: secondary lines, hints, table headers (type.caption).</summary>
     public static int FontSmall => Tok.Caption.Size;
@@ -260,9 +251,6 @@ public static class UiTheme
 
     /// <summary>Font size of a scene title (type.cinema).</summary>
     public static int FontCinema => Tok.Cinema.Size;
-
-    /// <summary>Font size of the text of letters and the chronicle (type.letter).</summary>
-    public static int FontLetter => Tok.Letter.Size;
 
     // The three spacing constants stay compile-time numbers for the older panels that build constants of their layout from them
     // (BuildMenu.EdgeLeft, InspectorPanel.BottomClear). They mirror space.s/m/l of the tokens: UiThemeDataTests fails when the
@@ -322,16 +310,13 @@ public static class UiTheme
     /// <summary>Bad / missing / not possible.</summary>
     public static Color Bad => Tok.StateBad;
 
-    /// <summary>Selection (chosen card, focused row): gold in «Хрусталь», blue in «Пергамент».</summary>
+    /// <summary>Selection (chosen card, focused row): the gold of «Хрусталь».</summary>
     public static Color Selection => Tok.AccentChosen;
 
-    /// <summary>The sheet of letters, tooltips and the chronicle.</summary>
-    public static Color Paper => Tok.SurfacePaper;
-
-    /// <summary>Ink on <see cref="Paper"/>.</summary>
+    /// <summary>Ink on a sheet (tooltips; on the paper of <see cref="Paper"/>, its own ink).</summary>
     public static Color PaperInk => Tok.TextPaper;
 
-    /// <summary>Titles and signatures on <see cref="Paper"/>.</summary>
+    /// <summary>Titles and signatures on a sheet.</summary>
     public static Color PaperTitle => Tok.TextPaperTitle;
 
     /// <summary>Text on an accent (gold) fill.</summary>
@@ -340,87 +325,43 @@ public static class UiTheme
     /// <summary>The tint of a locked card: half as bright (04_ui_design.md §A6, «затемнение 50 %»).</summary>
     public static Color LockedTint => Colors.White.Darkened(0.5f);
 
-    /// <summary>The theme of windows, menus and sheets, in the style in use (its identity never changes).</summary>
-    public static Theme Shared
-    {
-        get
-        {
-            Ensure();
-            return _shared!;
-        }
-    }
+    /// <summary>The theme of windows, menus and sheets, in «Хрусталь».</summary>
+    public static Theme Shared => _shared ??= Build(UiStyleId.Crystal, hud: false);
 
-    /// <summary>The theme of the bar and the plates over the world, in the style in use (its identity never changes).</summary>
-    public static Theme Hud
-    {
-        get
-        {
-            Ensure();
-            return _hud!;
-        }
-    }
+    /// <summary>The theme of the bar and the plates over the world, in «Хрусталь».</summary>
+    public static Theme Hud => _hud ??= Build(UiStyleId.Crystal, hud: true);
 
     /// <summary>
-    /// The interface atlas of the style in use (frames, cursors, seals, marks) at layout size: the ×4 drawing with its mipmaps,
-    /// reported at half its pixel size (<see cref="UiAtlasLayout.Density"/>), so a frame keeps its size on screen and stays sharp
-    /// at every scale. Null when the file is missing.
+    /// The theme of the paper (ADR 0041): letters, the chronicle's pages, the cards of the world map and the outcome of the party, in
+    /// «Пергамент». The root of a sheet takes it (<see cref="LetterCard"/>, a <see cref="KitPanel"/> of <see cref="PanelKind.Parchment"/>),
+    /// so everything on the sheet — its ink, its buttons — is the paper's.
     /// </summary>
-    public static Texture2D? Atlas => AtlasOf(Style)?.Texture;
+    public static Theme Paper => _paper ??= Build(UiStyleId.Parchment, hud: false);
 
     /// <summary>
-    /// Switches the interface to <paramref name="style"/>: the tokens, both themes (refilled in place), the fonts and the cursors;
-    /// then raises <see cref="StyleChanged"/>. Nothing happens when the style is already in use.
+    /// The interface atlas (frames, cursors, seals, marks) at layout size: the ×4 drawing with its mipmaps, reported at half its pixel
+    /// size (<see cref="UiAtlasLayout.Density"/>), so a frame keeps its size on screen and stays sharp at every scale. Null when the
+    /// file is missing.
     /// </summary>
-    public static void Use(UiStyleId style)
-    {
-        if (!Enum.IsDefined(style) || (style == Style && _shared is not null))
-        {
-            ThemeConfig.Select(Enum.IsDefined(style) ? style : Style);
-            return;
-        }
+    public static Texture2D? Atlas => AtlasOf(UiStyleId.Crystal)?.Texture;
 
-        ThemeConfig.Select(style);
-        if (_shared is not null)
-        {
-            Fill();
-        }
+    /// <summary>The font of a face (with table figures when <paramref name="tabular"/>), or null when its file is missing.</summary>
+    public static Font? FontOf(FontFace face, bool tabular = false) => FontFor(UiStyleId.Crystal, face, tabular, 0);
 
-        ApplyCursors();
-        StyleChanged?.Invoke();
-    }
-
-    /// <summary>
-    /// Takes the style of this run — <c>--ui-theme=</c> (<see cref="GameSettings.UiThemeOverride"/>), else the player's setting
-    /// (<see cref="UserSettings.UiTheme"/>) — and follows the setting from then on: a choice in the settings switches the open
-    /// interface at once.
-    /// </summary>
-    public static void FollowSettings()
-    {
-        Use(GameSettings.UiThemeOverride ?? UserSettings.UiTheme);
-        if (!_following)
-        {
-            _following = true;
-            UserSettings.UiThemeChanged += () => Use(UserSettings.UiTheme);
-        }
-    }
-
-    /// <summary>The font of a face of the style in use (with table figures when <paramref name="tabular"/>), or null when its file is missing.</summary>
-    public static Font? FontOf(FontFace face, bool tabular = false) => FontFor(Style, face, tabular, 0);
-
-    /// <summary>The font of a type token of the style in use.</summary>
+    /// <summary>The font of a type token.</summary>
     public static Font? FontOf(TypeToken token)
     {
         ArgumentNullException.ThrowIfNull(token);
-        return FontFor(Style, token.Face, token.Tabular, token.Spacing);
+        return FontFor(UiStyleId.Crystal, token.Face, token.Tabular, token.Spacing);
     }
 
-    /// <summary>A picture of the interface atlas of the style in use (a seal, a margin mark, the horn), or null without the atlas.</summary>
-    public static AtlasTexture? Piece(string id) => PieceOf(Style, id);
+    /// <summary>A picture of the interface atlas (a seal, a margin mark, the horn), or null without the atlas.</summary>
+    public static AtlasTexture? Piece(string id) => PieceOf(UiStyleId.Crystal, id);
 
-    /// <summary>The pointer and the hand over buttons of the style in use (no-op headless or without the atlas).</summary>
+    /// <summary>The pointer and the hand over buttons (no-op headless or without the atlas).</summary>
     public static void ApplyCursors()
     {
-        if (DisplayServer.GetName() == "headless" || AtlasOf(Style) is not { } atlas)
+        if (DisplayServer.GetName() == "headless" || AtlasOf(UiStyleId.Crystal) is not { } atlas)
         {
             return;
         }
@@ -449,7 +390,7 @@ public static class UiTheme
 
         _shared = null;
         _hud = null;
-        _built.Clear();
+        _paper = null;
         _atlases.Clear();
         _fonts.Clear();
     }
@@ -507,48 +448,6 @@ public static class UiTheme
     /// </summary>
     public static Color GroupColor(string? group) => Tok.Group(group);
 
-    // Both themes exist from the first ask and are filled with the style in use.
-    private static void Ensure()
-    {
-        if (_shared is not null && _hud is not null)
-        {
-            return;
-        }
-
-        _shared = new Theme();
-        _hud = new Theme();
-        Fill();
-    }
-
-    // Refills both themes with the built themes of the style in use (one change notice each: the controls under them follow).
-    private static void Fill()
-    {
-        (Theme main, Theme hud) = BuiltFor(Style);
-        Refill(_shared!, main);
-        Refill(_hud!, hud);
-    }
-
-    private static void Refill(Theme target, Theme source)
-    {
-        target.Clear();
-        target.MergeWith(source);
-        target.DefaultFont = source.DefaultFont;
-        target.DefaultFontSize = source.DefaultFontSize;
-    }
-
-    private static (Theme Main, Theme Hud) BuiltFor(UiStyleId style)
-    {
-        if (!_built.TryGetValue(style, out (Theme Main, Theme Hud) pair))
-        {
-            Texture2D atlas = AtlasOf(style)?.Texture
-                ?? throw new InvalidDataException($"The interface atlas {UiAtlasLayout.ResourcePath(UiPrefs.Id(style))} is missing (tools/artgen.sh ui).");
-            pair = (Build(style, atlas, hud: false), Build(style, atlas, hud: true));
-            _built[style] = pair;
-        }
-
-        return pair;
-    }
-
     private static AtlasTexture? PieceOf(UiStyleId style, string id) =>
         AtlasOf(style) is { } atlas ? new AtlasTexture { Atlas = atlas.Texture, Region = Region(UiAtlasLayout.Get(id)) } : null;
 
@@ -561,7 +460,7 @@ public static class UiTheme
             return cached;
         }
 
-        string path = "res://" + UiAtlasLayout.ResourcePath(UiPrefs.Id(style));
+        string path = "res://" + UiAtlasLayout.ResourcePath(ThemeFile.StyleId(style));
         (Texture2D, Image)? loaded = null;
         if (ResourceLoader.Exists(path))
         {
@@ -657,11 +556,12 @@ public static class UiTheme
             Tok.StateWarn, Tok.StateBad, Tok.StateInfo, shadow);
     }
 
-    // One theme of a style: the windows' (hud false) or the bar's over the world (hud true). The tokens are already switched to
-    // the style (ThemeConfig.Select) when this runs.
-    private static Theme Build(UiStyleId style, Texture2D atlas, bool hud)
+    // One theme of a style: the windows' (hud false) or the bar's over the world (hud true). The tokens point at the style while it
+    // is built (ThemeConfig.Select) and go back to «Хрусталь», the tokens of every panel, afterwards.
+    private static Theme Build(UiStyleId style, bool hud)
     {
-        UiStyleId previous = ThemeConfig.Style;
+        Texture2D atlas = AtlasOf(style)?.Texture
+            ?? throw new InvalidDataException($"The interface atlas {UiAtlasLayout.ResourcePath(ThemeFile.StyleId(style))} is missing (tools/artgen.sh ui).");
         ThemeConfig.Select(style);
         try
         {
@@ -669,7 +569,7 @@ public static class UiTheme
         }
         finally
         {
-            ThemeConfig.Select(previous);
+            ThemeConfig.Select(UiStyleId.Crystal);
         }
     }
 

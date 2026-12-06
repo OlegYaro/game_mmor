@@ -21,7 +21,6 @@ public partial class KeyCap : Control
         MouseFilter = MouseFilterEnum.Ignore;
         _compact = compact;
         Key = key;
-        UiTheme.StyleChanged += OnStyleChanged;
     }
 
     /// <summary>Godot needs a parameterless constructor.</summary>
@@ -68,8 +67,6 @@ public partial class KeyCap : Control
         }
     }
 
-    public override void _ExitTree() => UiTheme.StyleChanged -= OnStyleChanged;
-
     public override Vector2 _GetMinimumSize()
     {
         int side = Tok.KeyCapSize;
@@ -110,10 +107,4 @@ public partial class KeyCap : Control
     }
 
     private int FontSize => _compact ? Tok.KeyCap.Size - 1 : Tok.KeyCap.Size;
-
-    private void OnStyleChanged()
-    {
-        UpdateMinimumSize();
-        QueueRedraw();
-    }
 }

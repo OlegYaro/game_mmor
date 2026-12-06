@@ -100,7 +100,7 @@ public partial class BuildTipCard : PanelContainer
         BuildingLevelDef first = def.Levels[0];
         int owned = Construction.CountOwned(sim, def.Id);
         long[] have = [.. first.Cost.Select(c => sim.Content.TryGetId(c.Item, out DefId item) ? (long)Construction.CountAvailable(sim, item) : 0)];
-        string key = string.Join('|', def.Id, tabKey, reason, rotation, owned, string.Join(',', have), TranslationServer.GetLocale(), UiTheme.Style);
+        string key = string.Join('|', def.Id, tabKey, reason, rotation, owned, string.Join(',', have), TranslationServer.GetLocale());
         bool changed = key != _key || BuildingId != def.Id;
         if (BuildingId != def.Id)
         {

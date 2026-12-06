@@ -4,7 +4,8 @@ using Game.Ui.Kit;
 namespace Core.Tests.Ui;
 
 /// <summary>
-/// The contrast of the theme's text in both interface styles (iteration 2, В1; UI v2 wave 1, FINAL-SPEC §4), on the token values
+/// The contrast of the theme's text in both styles — «Хрусталь» of the panels and «Пергамент» of the paper, whose sheets carry text
+/// and buttons of their own (iteration 2, В1; UI v2 wave 1, FINAL-SPEC §4; ADR 0041) — on the token values
 /// and without Godot: every text colour of the windows at least 4.5:1 on the panel (both ends of its gradient) and on an inset laid
 /// over it, disabled text at least 3:1 and weaker than captions; the HUD's text on the bar; ink on the sheets, text on gold, on the
 /// main button, on the chosen fill, on key caps and badges. A see-through surface is laid over both a black and a white world
@@ -20,7 +21,7 @@ public sealed class UiThemeContrastTests
 
     private static ThemeFile Data { get; } = ThemeFile.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, ThemeFile.Folder, ThemeFile.FileName)));
 
-    public static TheoryData<UiStyleId> Styles() => [.. UiPrefs.Styles];
+    public static TheoryData<UiStyleId> Styles() => [.. ThemeFile.AllStyles];
 
     private static ThemeColors C(UiStyleId style) => Data.Style(style).Colors;
 

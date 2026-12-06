@@ -452,7 +452,7 @@ public partial class MenuWindow : PanelContainer
 
 /// <summary>
 /// A label set in a type token of its own, outside the theme's label steps: the logo (56 / 64) and the «voice» lines of the menus
-/// (Cormorant italic / EB Garamond). It follows a switch of the interface style.
+/// (Cormorant italic).
 /// </summary>
 public partial class TokenLabel : Label
 {
@@ -460,7 +460,7 @@ public partial class TokenLabel : Label
     private readonly Func<Color> _color;
     private readonly bool _outline;
 
-    /// <summary>A label of <paramref name="text"/> in the token and colour given (read again at each style switch).</summary>
+    /// <summary>A label of <paramref name="text"/> in the token and colour given.</summary>
     public TokenLabel(string text, Func<TypeToken> token, Func<Color> color, bool outline = false)
     {
         _token = token;
@@ -469,22 +469,12 @@ public partial class TokenLabel : Label
         Text = text;
         MouseFilter = MouseFilterEnum.Ignore;
         Restyle();
-        UiTheme.StyleChanged += Restyle;
     }
 
     /// <summary>Godot needs a parameterless constructor.</summary>
     public TokenLabel()
         : this(string.Empty, () => Tok.Body, () => Tok.TextMain)
     {
-    }
-
-    public override void _ExitTree() => UiTheme.StyleChanged -= Restyle;
-
-    public override void _EnterTree()
-    {
-        UiTheme.StyleChanged -= Restyle;
-        UiTheme.StyleChanged += Restyle;
-        Restyle();
     }
 
     private void Restyle()

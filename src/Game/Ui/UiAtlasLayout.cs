@@ -22,13 +22,14 @@ public readonly record struct UiPiece(string Id, int X, int Y, int Width, int He
 
 /// <summary>
 /// The layout of the interface atlases, shared by <c>tools/ArtGen</c> (which draws them) and the game (which cuts its style
-/// boxes, cursors and seals from them). There is one atlas per interface style (UI v2 wave 1: <c>crystal</c>, <c>parchment</c>),
-/// every one with the same pieces at the same places, so a style switch only swaps the texture. Plain C# without Godot: ArtGen
-/// and the tests compile this file. The pieces are packed in shelves in the order of <see cref="Pieces"/>.
+/// boxes, cursors and seals from them). There is one atlas per style (UI v2 wave 1, ADR 0041: <c>crystal</c> for every panel,
+/// <c>parchment</c> for the paper — letters, the chronicle, the world map), both with the same pieces at the same places, so a sheet
+/// of paper is cut from its atlas as a panel is from the other. Plain C# without Godot: ArtGen and the tests compile this file. The
+/// pieces are packed in shelves in the order of <see cref="Pieces"/>.
 /// </summary>
 public static class UiAtlasLayout
 {
-    /// <summary>The style ids that have an atlas, in the order of the settings (the ids of <c>data/ui/theme.json</c>).</summary>
+    /// <summary>The style ids that have an atlas: the panels', then the paper's (the ids of <c>data/ui/theme.json</c>).</summary>
     public static IReadOnlyList<string> Styles { get; } = ["crystal", "parchment"];
 
     /// <summary>Width of the atlas.</summary>

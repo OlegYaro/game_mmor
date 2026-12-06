@@ -21,7 +21,6 @@ public partial class SunArc : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        UiTheme.StyleChanged += QueueRedraw;
     }
 
     /// <summary>Sets the time of day (hours and minutes).</summary>
@@ -34,8 +33,6 @@ public partial class SunArc : Control
             QueueRedraw();
         }
     }
-
-    public override void _ExitTree() => UiTheme.StyleChanged -= QueueRedraw;
 
     public override Vector2 _GetMinimumSize() => new(Tok.SpaceXl - 2, Tok.SpaceL);
 

@@ -4,9 +4,8 @@ namespace Game.Ui.Kit;
 
 /// <summary>
 /// Drawing helpers of the HUD's small parts (UI v2 wave 3, FINAL-SPEC §5): rounded fills and rings, a vertical gradient, the «not
-/// enough» hatching, pills, diamonds and text placed by its box — all in code from the active style's tokens, so the bar, the dock and
-/// the tags stay pixel-sharp at every interface scale and follow a style switch on the next redraw. <see cref="Hud"/> names the
-/// <c>colors.hud.*</c> tokens of the style in use.
+/// enough» hatching, pills, diamonds and text placed by its box — all in code from the tokens, so the bar, the dock and the tags stay
+/// pixel-sharp at every interface scale. <see cref="Hud"/> names the <c>colors.hud.*</c> tokens.
 /// </summary>
 public static class HudDraw
 {

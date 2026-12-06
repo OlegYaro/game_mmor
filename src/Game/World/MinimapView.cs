@@ -949,11 +949,12 @@ public partial class MinimapView : Control
 
         placed.Add(box);
 
-        // Iteration 2 (В11): the name stands on a parchment plate with a brass edge, so it reads over any ground and the fog.
+        // Iteration 2 (В11): the name stands on a parchment plate with an edge, so it reads over any ground and the fog. The map is
+        // paper (ADR 0041): the plate is «Пергамент»'s paper and ink.
         Rect2 plate = box.Grow(2f);
-        canvas.DrawRect(plate, Ui.Kit.Tok.SurfacePaper with { A = 0.92f });
-        canvas.DrawRect(plate, Ui.Kit.Tok.LineHair, filled: false, width: 1f);
-        canvas.DrawString(font, pos, text, HorizontalAlignment.Left, -1, FontSize, Ui.Kit.Tok.TextPaper);
+        canvas.DrawRect(plate, Ui.Kit.Tok.PaperSheet with { A = 0.92f });
+        canvas.DrawRect(plate, Ui.Kit.Tok.PaperLine, filled: false, width: 1f);
+        canvas.DrawString(font, pos, text, HorizontalAlignment.Left, -1, FontSize, Ui.Kit.Tok.PaperInk);
         return true;
     }
 

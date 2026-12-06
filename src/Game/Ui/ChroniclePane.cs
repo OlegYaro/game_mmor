@@ -146,7 +146,7 @@ public partial class ChroniclePane : HubPane
         _tabs.Chosen += ShowTab;
         AddChild(_tabs);
 
-        _newsPage = Page("NewsPage", out VBoxContainer news);
+        _newsPage = Page("NewsPage", out VBoxContainer news, paper: true);
         _empty = UiTheme.Label("ui.chronicle.empty", UiTheme.Muted);
         _empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         news.AddChild(_empty);
@@ -158,7 +158,7 @@ public partial class ChroniclePane : HubPane
         _fallen.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         news.AddChild(_fallen);
 
-        _lettersPage = Page("LettersPage", out VBoxContainer letters);
+        _lettersPage = Page("LettersPage", out VBoxContainer letters, paper: true);
         _noLetters = UiTheme.Label("ui.chronicle.letters.none", UiTheme.Muted);
         _noLetters.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         letters.AddChild(_noLetters);
@@ -448,13 +448,23 @@ public partial class ChroniclePane : HubPane
         SizeFlagsVertical = SizeFlags.ShrinkBegin,
     };
 
-    // A scrolled page of the pane.
-    private VBoxContainer Page(string name, out VBoxContainer inner)
+    // A scrolled page of the pane; the chronicle's own pages (the news and the letters) are paper, a sheet of «Пергамент» (ADR 0041).
+    private VBoxContainer Page(string name, out VBoxContainer inner, bool paper = false)
     {
         var page = new VBoxContainer { Name = name, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill };
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill };
         inner = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn };
-        scroll.AddChild(inner);
+        if (paper)
+        {
+            var sheet = new KitPanel(name + "Sheet", PanelKind.Parchment) { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            sheet.AddChild(inner);
+            scroll.AddChild(sheet);
+        }
+        else
+        {
+            scroll.AddChild(inner);
+        }
+
         page.AddChild(scroll);
         AddChild(page);
         return page;

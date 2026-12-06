@@ -8,7 +8,7 @@ namespace Game.Menu;
 /// <summary>
 /// The loading screen (UI v2 wave 7, FINAL-SPEC §5.9 screen 16): over the world behind the menu, the emblem and the name, a panel of
 /// 800 with what is being made («Создание мира…», the seed, size, difficulty and goal), a bar and the steps of the load — done, the one
-/// running (pulsing), waiting — and under it a tip from the locale (<c>ui.tip.N</c>, «1 из 12», → for the next). The steps are the real
+/// running (pulsing), waiting — and under it a tip from the locale (<c>ui.tip.N</c>, «1 из 11», → for the next). The steps are the real
 /// stages <c>Main</c> runs one after another (the world on a worker thread, the scene, the view, the first frame); the bar fills by
 /// steps done, with a light running over the step in progress, so it never shows a progress that is not measured.
 /// </summary>

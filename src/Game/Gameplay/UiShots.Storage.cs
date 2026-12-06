@@ -57,7 +57,8 @@ public partial class UiShots
             // The tooltip of the boards beside the window: where they come from and where they go.
             if (window.PreviewTip("lumber") is { } tip)
             {
-                var card = new KitPanel("TipShot", PanelKind.Parchment) { Position = new Vector2(Tok.WindowEdge, Tok.WindowEdge * 3) };
+                // In the tooltip's own frame (the theme's TooltipPanel), as the game shows it.
+                var card = new PanelContainer { Name = "TipShot", ThemeTypeVariation = "TooltipPanel", Position = new Vector2(Tok.WindowEdge, Tok.WindowEdge * 3) };
                 card.AddChild(tip);
                 _root.UiRoot.AddChild(card);
                 await Frames(3);

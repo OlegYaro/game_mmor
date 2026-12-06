@@ -77,16 +77,6 @@ public partial class UiShots
                 await Shot("w5c_09_settings_preset_" + settings.PresetIds[^1]);
             }
 
-            // UI v2 wave 1: the other interface style switched live with the settings and the game open, then back.
-            Ui.Kit.UiStyleId style = UiTheme.Style;
-            Ui.Kit.UiStyleId other = style == Ui.Kit.UiStyleId.Crystal ? Ui.Kit.UiStyleId.Parchment : Ui.Kit.UiStyleId.Crystal;
-            settings.ShowTab(1);
-            UiTheme.Use(other);
-            settings.Refresh();
-            await Frames(4);
-            await Shot("w5c_09b_settings_live_" + Ui.Kit.UiPrefs.Id(other));
-            UiTheme.Use(style);
-            settings.Refresh();
             layer.QueueFree();
 
             // The new game form with its cards.

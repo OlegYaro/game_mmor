@@ -99,6 +99,8 @@ public partial class LetterCard : PanelContainer
     {
         Name = "LetterCard";
         Visible = false;
+        // A letter is paper (ADR 0041): the sheet, its ink and its buttons are «Пергамент» in the «Хрусталь» interface.
+        Theme = UiTheme.Paper;
         ThemeTypeVariation = UiTheme.LetterPanel;
         MouseFilter = MouseFilterEnum.Stop;
         CustomMinimumSize = new Vector2(CardWidth, 0);
@@ -282,8 +284,8 @@ public partial class LetterCard : PanelContainer
         }
     }
 
-    // The first letter bigger, in the title font and the seal's ink (the illuminated initial of a manuscript).
-    private static string DropCap(string text)
+    // The first letter bigger, in the title font and the ink of the letter's title (the illuminated initial of a manuscript).
+    private string DropCap(string text)
     {
         string safe = text.Replace("[", "[lb]", StringComparison.Ordinal);
         if (safe.Length == 0)
@@ -291,7 +293,8 @@ public partial class LetterCard : PanelContainer
             return safe;
         }
 
-        string color = UiTheme.PaperTitle.ToHtml(false);
-        return $"[font_size={UiTheme.FontLetter + 16}][color=#{color}]{safe[0]}[/color][/font_size]{safe[1..]}";
+        string color = GetThemeColor("font_color", UiTheme.LetterTitle).ToHtml(false);
+        int size = GetThemeFontSize("normal_font_size", UiTheme.LetterRich) + 16;
+        return $"[font_size={size}][color=#{color}]{safe[0]}[/color][/font_size]{safe[1..]}";
     }
 }

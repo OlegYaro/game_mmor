@@ -2136,10 +2136,6 @@ ui.map.place.distance,От героя: {0} кл.,From the hero: {0} tiles
 ui.map.place.distance_eta,"От героя: {0} кл., в пути около {1} ч {2} мин","From the hero: {0} tiles, about {1} h {2} min on the road"
 ui.window.production_button,Производство (P),Production (P)
 ui.window.chronicle_button,Летопись (H),Chronicle (H)
-ui.settings.ui_style,Стиль интерфейса,Interface style
-ui.settings.ui_style.crystal,Хрусталь и золото,Crystal and gold
-ui.settings.ui_style.parchment,Пергамент и чернила,Parchment and ink
-ui.settings.ui_style.tip,"Меняет только вид окон, полос и кнопок. Расположение, клавиши и числа одни и те же. Применяется сразу, без перезапуска.","Changes only the look of windows, bars and buttons. The layout, keys and numbers stay the same. Applies at once, no restart."
 ui.hud.date_line,"День {0} · {1}, {2}-й","Day {0} · {1}, day {2}"
 ui.hud.news,Вести,News
 ui.hud.news_tip,"Вести: что случилось, пока вы смотрели в другую сторону. Открывает летопись (H); число — новые вести.","News: what happened while you looked elsewhere. Opens the chronicle (H); the number counts the new ones."
@@ -2451,8 +2447,6 @@ ui.settings.stored,"Применяется сразу, хранится в на�
 ui.settings.done,Готово,Done
 ui.settings.section.world,Вид мира,Look of the world
 ui.settings.effects_hint,"Цвет, облака, тени, свечение, частицы, ветер, вода, туман. Ниже — быстрее.","Colour, clouds, shadows, glow, particles, wind, water, mist. Lower is faster."
-ui.settings.ui_style.crystal.desc,Тёмное стекло и золото · по умолчанию,Dark glass and gold · the default
-ui.settings.ui_style.parchment.desc,"Бумажные карточки, кожа и печати","Paper cards, leather and seals"
 ui.settings.build_menu.shelf.desc,Категории и плитки зданий по центру внизу,Categories and building tiles at the bottom centre
 ui.settings.build_menu.ring.desc,"B открывает кольцо категорий там, где мышь",B opens a ring of categories where the mouse is
 ui.settings.build_menu.tip,Клавиша B и цифры 1–7 работают в обоих видах.,The B key and the digits 1–7 work in both.
@@ -2496,9 +2490,8 @@ ui.tip.6,"Наведите на «Улучшить» — в верхней па�
 ui.tip.7,"Красная точка под жителем — он простаивает. Щелчок по ней ведёт к месту работы.","A red dot under a resident means they stand idle. A click on it leads to their workplace."
 ui.tip.8,"Автосохранение пишется на рассвете каждого игрового дня. Esc открывает меню, F5 — сохранение, F9 — загрузку.","The autosave is written at the dawn of every game day. Esc opens the menu, F5 saving, F9 loading."
 ui.tip.9,"K — склад, M — карта мира, C — вождь, H — летопись.","K is the storage, M the world map, C the chief, H the chronicle."
-ui.tip.10,"Стиль интерфейса — хрусталь или пергамент — меняется в «Настройки → Интерфейс» сразу, без перезапуска.","The interface style — crystal or parchment — changes in «Settings → Interface» at once, without a restart."
-ui.tip.11,"Одно зерно — один и тот же мир: поделитесь зерном, чтобы другой сыграл на той же земле.","One seed, one and the same world: share the seed and another player gets the same land."
-ui.tip.12,"F2 переключает язык игры между русским и английским.","F2 switches the language of the game between Russian and English."
+ui.tip.10,"Одно зерно — один и тот же мир: поделитесь зерном, чтобы другой сыграл на той же земле.","One seed, one and the same world: share the seed and another player gets the same land."
+ui.tip.11,"F2 переключает язык игры между русским и английским.","F2 switches the language of the game between Russian and English."
 ui.raid.incoming_head,"Набег, направление: {0}","Raid from the {0}"
 ui.raid.countdown,через {0},in {0}
 ui.map.minimap_title,Окрестности,Surroundings
