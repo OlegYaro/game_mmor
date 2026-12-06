@@ -15,9 +15,10 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Ui;
 
 /// <summary>
-/// The hub «Люди» (P; UI v2 wave 5, CONTROLS §3, mockups 05_info; FR-UI-04, FR-NPC-05): the residents — a portrait and the name, the
-/// trade, what the resident does now (a <see cref="StatusLine"/>), the home, the health and the fighting skill; filters «Все / Без дома
-/// / Стоят». The head says how many live here and where, the food and the tax, and leads to «Назначения» (J). Step 2 wave 2.3в
+/// The page «Люди» of the window «Город» (P; UI v2 wave 5, CONTROLS §3, mockups 05_info; step 2 wave 2.6b, UX-35: the hub «Люди» became
+/// this page, its head carries the window's page bar; FR-UI-04, FR-NPC-05): the residents — a portrait and the name, the trade, what the
+/// resident does now (a <see cref="StatusLine"/>), the home, the health and the fighting skill; filters «Все / Без дома / Стоят». The
+/// head says how many live here and where, the food and the tax. Step 2 wave 2.3в
 /// (CUT-01): the trades' «хочу N» strip, the presets «Сначала еда / Строить / Оборона» and the drop-down of the trade are gone — the
 /// trades take laborers by themselves, the one production knob is «держать N» of a good, and a resident is pinned to a building in its
 /// card or in «Назначения». The window only shows <see cref="GameWorld.Residents"/>; it sends nothing. Rows are pooled and a row's text
@@ -63,11 +64,8 @@ public partial class ResidentsWindow : KitWindow
     /// <summary>The filter of the list.</summary>
     public int Filter => _filter;
 
-    /// <summary>The player asked for «Назначения» from the head.</summary>
-    public event Action? AssignmentsRequested;
-
     /// <inheritdoc/>
-    protected override string TitleKey => "ui.residents.title";
+    protected override string TitleKey => "ui.hub.city";
 
     /// <inheritdoc/>
     protected override Key ToggleKey => Key.P;
@@ -76,10 +74,10 @@ public partial class ResidentsWindow : KitWindow
     protected override WindowClass Class => WindowClass.Hub;
 
     /// <inheritdoc/>
-    protected override string? HeadKey => "P";
+    protected override string? HeadKey => "K";
 
     /// <inheritdoc/>
-    protected override Texture2D? HeadIcon => WorkshopUi.WindowIcon("residents");
+    protected override Texture2D? HeadIcon => WorkshopUi.WindowIcon("stocks");
 
     /// <inheritdoc/>
     protected override string? HelpKey => "ui.residents.help";
@@ -160,10 +158,6 @@ public partial class ResidentsWindow : KitWindow
         _summary.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _summary.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         head.AddChild(_summary);
-        var assign = new KitButton("ResidentsAssign", ButtonKind.Secondary, "ui.residents.assign") { TooltipText = "ui.residents.assign.tip" };
-        assign.SetKey("J");
-        assign.Pressed += () => AssignmentsRequested?.Invoke();
-        head.AddChild(assign);
     }
 
     /// <inheritdoc/>

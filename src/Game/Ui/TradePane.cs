@@ -12,8 +12,8 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Ui;
 
 /// <summary>
-/// The caravan and the exchange of the hub «Склад и торговля» (T; UI v2 wave 5, mockup 08_stock; M5 slice C2, FR-ECO-07, FR-UI-04):
-/// the right half of the hub. On top the caravan's banner — who it is and the time it stays as a big clock, then our gold; the goods in
+/// The caravan and the exchange of the page «Склад» in the window «Город» (T; UI v2 wave 5, mockup 08_stock; M5 slice C2, FR-ECO-07,
+/// FR-UI-04): the right half of the page. On top the caravan's banner — who it is and the time it stays as a big clock, then our gold; the goods in
 /// one <see cref="KitList"/> (item, what we have, the constant prices per ten to buy and to sell; step 2 wave 2.4б, CUT-12) and the deal
 /// block on the chosen row: a quantity (a stepper and ×1, ×10, ×50), «Купить» and «Продать» with the total in gold on each, and «До
 /// нормы» that buys what the stock limit «держать» still lacks (buying 30 wood is three clicks: the hub, the stepper, the button). Every

@@ -137,13 +137,13 @@ public partial class GameRoot : Node
     /// <summary>The screen "В пути" (M5 slice C5); null before <see cref="_Ready"/>.</summary>
     public TravelScreen? TravelScreen => _travelScreen;
 
-    /// <summary>The army of the hub «Мир и войско» (iteration 2, Б9, key V; UI v2 wave 5); null before <see cref="_Ready"/>.</summary>
+    /// <summary>The army in the window «Мир» (iteration 2, Б9; key V opens the window); null before <see cref="_Ready"/>.</summary>
     public ArmyPane? Army => _army;
 
-    /// <summary>The embassies of the hub «Мир и войско» (key O; UI v2 wave 5); null before <see cref="_Ready"/>.</summary>
+    /// <summary>The embassies in the window «Мир» (key O opens the window); null before <see cref="_Ready"/>.</summary>
     public FactionsPane? Factions => _factions;
 
-    /// <summary>The keys of the hub pages that are no windows of their own (H, T, O, V; UI v2 wave 5); null before <see cref="_Ready"/>.</summary>
+    /// <summary>The keys of the places that are no windows of their own (H, T, O, V); null before <see cref="_Ready"/>.</summary>
     public HubKeys? HubKeys => _hubKeys;
 
     /// <summary>«Назначения» (UI v2 wave 4, key J); null before <see cref="_Ready"/>.</summary>
@@ -166,8 +166,8 @@ public partial class GameRoot : Node
             return null;
         }
 
-        // UI v2 wave 5: the hub «Мир и войско» on its map, the camp's dossier at the right.
-        _minimapView.OpenHub(World.MapWindow.MapTab);
+        // The window «Мир», the camp's dossier at the right.
+        _minimapView.OpenWorld();
         if (_minimapView.Window is not { } map)
         {
             return null;
@@ -326,8 +326,8 @@ public partial class GameRoot : Node
         _travelScreen = new TravelScreen { Name = "TravelScreen" };
         ui.AddChild(_travelScreen);
         _travelScreen.ShownChanged += OnTravelShown;
-        // UI v2 wave 5: the army (V) and the embassies (O) are panes of the hub «Мир и войско»; they wait in a hidden parking while the hub
-        // is closed and the hub's window adopts them while it is open. The keys of the pages without a window of their own (H, T, O, V).
+        // UI v2 wave 5: the army and the embassies are panes of the window «Мир»; they wait in a hidden parking while it is closed and the
+        // window adopts them while it is open. The keys of the places without a window of their own (H, T, O, V).
         var parking = new Control { Name = "WorldHubParking", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
         ui.AddChild(parking);
         _army = new ArmyPane { Name = ArmyPane.NodeName };
@@ -441,7 +441,8 @@ public partial class GameRoot : Node
 
         hud.Bar.Letters.Count = Director is { } director ? Math.Max(0, director.LettersShown - _lettersSeen) : 0;
 
-        // UI v2 wave 5: a hub window stands over the task ribbon's corner; the ribbon steps away while one is open («Назначения» is no hub).
+        // UI v2 wave 5: a window stands over the task ribbon's corner; the ribbon steps away while one is open («Назначения» stays at the
+        // bottom).
         bool hub = hud.Router.OpenPage is { } page && page.Id != AssignPage;
         hud.TaskColumn.Visible = !hud.InBattle && !hub;
         if (hud.Router.Page(ChroniclePage)?.IsOpen() == true)
@@ -449,8 +450,6 @@ public partial class GameRoot : Node
             MarkChronicleRead();
         }
     }
-
-    private const string ChroniclePage = "chronicle";
 
     // Letters counted as read when the chronicle was last opened (Director.LettersShown then).
     private int _lettersSeen;
@@ -714,7 +713,7 @@ public partial class GameRoot : Node
         };
     }
 
-    // The dock's hubs, the resource slots and the hubs' windows: the router knows which window belongs to which hub and keeps one
+    // The dock, the resource slots and the windows' pages: the router knows which page belongs to which window and keeps one
     // big window open at a time (UI v2 wave 3: it replaces the six hand-written exclusion lists).
     private void WireWindows(SimulationHost host)
     {
@@ -739,12 +738,9 @@ public partial class GameRoot : Node
             _plates.BuildingRequested += Selection.Select;
             _plates.AssignmentsRequested += () => assignments.Focus(Core.Entities.EntityId.None);
         }
-        // UI v2 wave 5: the hubs lead into «Назначения» — the head of «Люди», «Набрать отряд».
-        residents.AssignmentsRequested += () => assignments.Focus(Core.Entities.EntityId.None);
-        assignments.PeopleRequested += residents.Open;
         if (_factions is { } factions)
         {
-            // Wave 1a (ONB-007): the embassies' action for a friendly faction opens «Склад и торговля» on its exchange.
+            // Wave 1a (ONB-007): the embassies' action for a friendly faction opens «Город» on «Склад» with its exchange.
             factions.Bind(host);
             factions.TradeRequested += () =>
             {
@@ -760,7 +756,8 @@ public partial class GameRoot : Node
         RouteHubs(host, residents, assignments, storage, hero);
         if (_army is { } army)
         {
-            // Iteration 2 (Б9): «Войско» (V) — «Собрать войско» opens the map on the card of the camp, «К войску» the battle mode again.
+            // Iteration 2 (Б9): the army in «Мир» (V) — «Собрать войско» opens the dossier on the card of the camp, «К войску» the battle
+            // mode again.
             army.Bind(host);
             army.MusterRequested += settlement => OpenTarget(settlement);
             army.ResumeRequested += ResumeBattle;

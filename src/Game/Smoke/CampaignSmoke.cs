@@ -12,9 +12,10 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Smoke;
 
 /// <summary>
-/// The campaign in the game scene (wave 5b-2, ADR 0029; iteration 2 wave 3b, Б9: the window «Войско» and the target card in place of the HUD
+/// The campaign in the game scene (wave 5b-2, ADR 0029; iteration 2 wave 3b, Б9: the army of «Мир» and the target card in place of the HUD
 /// panel «Свой набег»): with soldiers and an explored orc camp the HUD holds no old panel, «Войско» tells the army in words (no raw key);
-/// «Собрать войско» opens the world map on the card of the camp, which tells the intel and the strength in words; its «Выступить» calls the
+/// «Собрать войско» opens the dossier of «Мир» on the card of the camp, the army staying in sight beside it; the card tells the intel and
+/// the strength in words; its «Выступить» calls the
 /// campaign through Core (the muster begins, «Войско» counts it and offers «Выступить без них», the war banner is drawn); «Распустить сбор»
 /// calls the muster off. The letter's «Ответный поход» opens the card of the raid's camp; without soldiers both say why the march is refused.
 /// The phases themselves are covered by the Core tests and the screenshots (<c>UI_SHOTS_SCENE=campaign</c>). Returns null when everything
@@ -267,10 +268,11 @@ public static class CampaignSmoke
             return $"campaign: «Собрать войско» has no target camp with soldiers at home and the camps explored (orc camps {orcs}, shut '{army.MusterButton.Reason}')";
         }
 
+        // Step 2 wave 2.6b: the army has no tab of its own; it stays in sight in the left column of «Мир» beside the camp's card.
         army.PressMuster();
-        if (root.Minimap?.Window?.Card is not { Visible: true } card || card.Settlement != target || army.IsOpen)
+        if (root.Minimap?.Window?.Card is not { Visible: true } card || card.Settlement != target || !army.IsOpen)
         {
-            return $"campaign: «Собрать войско» did not open the map on the card of camp {target}";
+            return $"campaign: «Собрать войско» did not open the card of camp {target} beside the army in «Мир» (army in sight {army.IsOpen})";
         }
 
         string before = card.StatusText;

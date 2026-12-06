@@ -27,9 +27,9 @@ public static class UiReadabilitySmoke
 
     private static readonly string[] _locales = ["ru", "en"];
 
-    // Windows whose body may scroll on a low window (UI v2 wave 5): the hubs lay several zones side by side and under each other for 1920×1080
-    // («Вождь»: the goal's road, three zones and the talents; «Склад и торговля»: the baskets, the table, the thin items and the cells beside
-    // the exchange; «Люди»: the trades' gauges and the presets beside the residents); on 1280×720 their body scrolls. Listed with the reason.
+    // Windows whose body may scroll on a low window (UI v2 wave 5): the windows lay several zones side by side and under each other for
+    // 1920×1080 («Летопись» on «Вождь»: the arc's road, three zones and the talents; «Город» on «Склад»: the baskets, the table, the thin
+    // items and the cells beside the exchange; on «Люди»: the residents' table); on 1280×720 their body scrolls. Listed with the reason.
     private static readonly string[] _mayScroll = ["HeroWindow", "StorageWindow", "ResidentsWindow"];
 
     /// <summary>Runs the checks with nodes parented under <paramref name="owner"/> (freed before returning).</summary>
@@ -85,8 +85,9 @@ public static class UiReadabilitySmoke
     {
         var windows = new List<KitWindow>();
         Collect(ui, windows);
-        // UI v2 wave 4: «Производство» is gone (its orders live in the building card, its summary in «Назначения»). Wave 5: the hubs merged
-        // the trade into «Склад и торговля», the chronicle into «Вождь», the army and the factions into «Мир и войско» (no Kit window: the map).
+        // UI v2 wave 4: «Производство» is gone (its orders live in the building card, its summary in «Назначения»). Step 2 wave 2.6b: three
+        // windows — «Город» (its Kit pages «Склад» with the trade and «Люди»), «Летопись» (the chief and the chronicle), «Мир» (the army
+        // and the embassies; no Kit window: the map).
         if (windows.Count < 3)
         {
             return $"readability: found {windows.Count} Kit windows, expected at least 3";
@@ -118,10 +119,12 @@ public static class UiReadabilitySmoke
                 {
                     window.FitToScreen();
                     window.Open();
-                    int tabs = Math.Max(1, window.Tabs?.Tabs.Count ?? 1);
+                    // The tabs of the head, or the sections of a page whose head holds its window's page bar («Склад»: «Запасы», «Склады»).
+                    KitTabBar? sections = window.Tabs ?? (window as StorageWindow)?.Sections;
+                    int tabs = Math.Max(1, sections?.Tabs.Count ?? 1);
                     for (int tab = 0; tab < tabs; tab++)
                     {
-                        if (window.Tabs is { } bar && tab < bar.Tabs.Count)
+                        if (sections is { } bar && tab < bar.Tabs.Count)
                         {
                             bar.Tabs[tab].EmitSignal(BaseButton.SignalName.Pressed);
                         }

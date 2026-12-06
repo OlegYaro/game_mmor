@@ -10,11 +10,12 @@ namespace Game.Ui;
 
 /// <summary>
 /// HUD (FR-UI-01; UI v2 wave 3, FINAL-SPEC §5, mockups 01 and 05): the <see cref="TopBar"/> across the top edge (the clock, the speed,
-/// the resources, «Вести», «Письма», «?» and the menu), the <see cref="HubDock"/> of the five hubs on the left under it, and the
+/// the resources, «Вести», «Письма», «?» and the menu), the <see cref="HubDock"/> of the build shelf and the three windows on the left
+/// under it, and the
 /// satellites over the world — on the left beside the dock the urgent column (<see cref="AlertColumn"/>: the raid block, the bell),
 /// on the right the task ribbon (<see cref="TaskColumn"/>: the goals panel), which steps left of the building card while it is open
 /// (<see cref="TaskShift"/>). The pointer on a resource opens its <see cref="ResourceCard"/> under the bar (over the windows). The
-/// hubs' windows are routed by <see cref="Router"/>; the owner registers them. All text comes from translation keys
+/// windows' pages are routed by <see cref="Router"/>; the owner registers them. All text comes from translation keys
 /// (<c>locale/strings.csv</c>); F2 switches between Russian and English. The clock is rebuilt only when a shown value changed. In
 /// the battle mode (iteration 2, Б22) the HUD hides the city's bar, dock and windows and brings them back after the result
 /// (<see cref="EnterBattle"/>, <see cref="LeaveBattle"/>).
@@ -80,10 +81,10 @@ public partial class Hud : Control
     /// <summary>The resource strip of the top bar.</summary>
     public ResourceBar Resources => Bar.Resources;
 
-    /// <summary>The dock of the five hubs.</summary>
+    /// <summary>The dock of the build shelf and the three windows.</summary>
     public HubDock Dock { get; private set; } = null!;
 
-    /// <summary>Which window belongs to which hub, one big window at a time (the owner registers the pages).</summary>
+    /// <summary>Which page belongs to which window, one big page at a time (the owner registers the pages).</summary>
     public HubRouter Router { get; } = new();
 
     /// <summary>The card of the resource under the pointer (null before the HUD is ready).</summary>
@@ -150,11 +151,6 @@ public partial class Hud : Control
         Dock.HubPressed += hub =>
         {
             Router.Press(hub);
-            Dock.Refresh();
-        };
-        Dock.PageChosen += id =>
-        {
-            Router.Open(id);
             Dock.Refresh();
         };
         Router.Changed += Dock.Refresh;

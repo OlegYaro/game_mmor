@@ -1,56 +1,51 @@
 namespace Game.Ui;
 
-/// <summary>The five hubs of the left dock (UI v2, DECISIONS, CONTROLS §3), top to bottom.</summary>
+/// <summary>
+/// The left dock, top to bottom (step 2 wave 2.6b, UX-35: three windows instead of five hubs): the build shelf and the three windows.
+/// </summary>
 public enum Hub
 {
-    /// <summary>«Город»: building (B).</summary>
-    Town = 0,
+    /// <summary>«Стройка»: the build shelf (B); no window.</summary>
+    Build = 0,
 
-    /// <summary>«Люди»: residents and their work (J).</summary>
-    People = 1,
+    /// <summary>«Город»: the stock and the trade, the workplaces, the residents (K; J and P open its other pages).</summary>
+    City = 1,
 
-    /// <summary>«Склад и торговля»: the stock and the caravan (K).</summary>
-    Stock = 2,
+    /// <summary>«Мир»: the world map with the army and the embassies (M; O and V open it too).</summary>
+    World = 2,
 
-    /// <summary>«Мир и войско»: the world map, the army, the factions (M).</summary>
-    World = 3,
-
-    /// <summary>«Вождь»: the chief, the decrees, the chronicle (C).</summary>
-    Chief = 4,
+    /// <summary>«Летопись»: the chief, his talents and decrees, the news and the letters (C; H opens its chronicle).</summary>
+    Chronicle = 3,
 }
 
 /// <summary>
-/// One page of a hub: a window (or the build shelf, or the world map) with how to tell it is open, open it and close it.
+/// One page of a window: a surface (or the build shelf, or the world map) with how to tell it is open, open it and close it.
 /// </summary>
-/// <param name="Id">Stable id (<c>storage</c>, <c>trade</c>, <c>map</c>…).</param>
-/// <param name="Hub">The hub it belongs to.</param>
-/// <param name="TitleKey">Translation key of its short name.</param>
-/// <param name="Key">The key that opens it («K», «T»).</param>
+/// <param name="Id">Stable id (<c>storage</c>, <c>residents</c>, <c>map</c>…).</param>
+/// <param name="Hub">The window it belongs to.</param>
+/// <param name="TitleKey">Translation key of its short name (the tab of the window's page bar).</param>
+/// <param name="Key">The key that opens it («K», «P»).</param>
 /// <param name="IsOpen">True while it is shown.</param>
 /// <param name="Open">Shows it.</param>
 /// <param name="Close">Hides it.</param>
 /// <param name="Big">True for a big window: only one is open at a time; false for the build shelf, which windows leave alone.</param>
-/// <param name="Tab">
-/// True for a tab of a hub window that holds several pages (UI v2 wave 5: «Летопись» in «Вождь», «Посольства» and «Войско» in «Мир и
-/// войско»): its key opens the window on that tab; the dock does not list it beside the hub, the window's head does.
-/// </param>
-public sealed record HubPage(string Id, Hub Hub, string TitleKey, string Key, Func<bool> IsOpen, Action Open, Action Close, bool Big = true, bool Tab = false);
+public sealed record HubPage(string Id, Hub Hub, string TitleKey, string Key, Func<bool> IsOpen, Action Open, Action Close, bool Big = true);
 
 /// <summary>
-/// The one place that knows which window belongs to which hub (UI v2 wave 3, CONTROLS §2 «не больше одного большого окна»): the
-/// pages register here with their hub; a page that opens — by the dock, by its own key (J, K, T, V, P, O, H, C, M) or by any other
-/// path — closes every other big page; the active hub is the hub of the big page open (else of the build shelf), the dock lights
-/// it. A press on a hub's button opens its preferred page (<see cref="Prefer"/>: the caravan's trade while one stands at the
-/// storage), a press on the active hub closes it. Esc stays with the windows. The later waves merge the pages of a hub into one
-/// window: they register it once under the hub and nothing else changes. Godot-free: it only calls the pages' delegates.
+/// The one place that knows which page belongs to which window (UI v2 wave 3, CONTROLS §2 «не больше одного большого окна»; step 2
+/// wave 2.6b: three windows «Город», «Мир», «Летопись»): the pages register here with their window; a page that opens — by the dock, by
+/// its own key (J, K, T, P, M, O, V, C, H) or by any other path — closes every other big page; the active window is the window of the
+/// big page open (else of the build shelf), the dock lights it and the window's page bar (<see cref="WindowPageBar"/>) marks the page.
+/// A press on a window's button opens its preferred page (<see cref="Prefer"/>), else its first one; a press on the active window closes
+/// it. Esc stays with the windows. Godot-free: it only calls the pages' delegates.
 /// </summary>
 public sealed class HubRouter
 {
     private readonly List<HubPage> _pages = [];
     private bool _closing;
 
-    /// <summary>The hubs in dock order.</summary>
-    public static IReadOnlyList<Hub> Hubs { get; } = [Hub.Town, Hub.People, Hub.Stock, Hub.World, Hub.Chief];
+    /// <summary>The shelf and the windows in dock order.</summary>
+    public static IReadOnlyList<Hub> Hubs { get; } = [Hub.Build, Hub.City, Hub.World, Hub.Chronicle];
 
     /// <summary>Raised after a page opened through the router or told it it opened, and after <see cref="Press"/>.</summary>
     public event Action? Changed;

@@ -93,7 +93,7 @@ public partial class MomentDirector : Node
     /// <summary>The herald's strip.</summary>
     public HeraldBar Herald { get; private set; } = null!;
 
-    /// <summary>The chronicle (H): the pane of the hub «Вождь» (UI v2 wave 5).</summary>
+    /// <summary>The chronicle (H): the page «Хроника» of the window «Летопись».</summary>
     public ChroniclePane Book { get; private set; } = null!;
 
     /// <summary>The family album (VIS-34): a picture at a new era and at a beaten raid, and the photo mode's pictures.</summary>
@@ -154,7 +154,7 @@ public partial class MomentDirector : Node
         Node parent = _root?.GetNodeOrNull<UiRoot>("Ui/" + UiRoot.NodeName) ?? letterRoot;
         parent.AddChild(Herald);
 
-        // UI v2 wave 5: the chronicle lives in the hub «Вождь»; a game without the hub keeps a pane of its own, out of sight.
+        // The chronicle lives in the window «Летопись»; a game without it keeps a pane of its own, out of sight.
         if (_root?.GetNodeOrNull<HeroWindow>("Ui/Root/HeroWindow") is { } hub)
         {
             Book = hub.Chronicle;
@@ -492,7 +492,7 @@ public partial class MomentDirector : Node
                 _host?.Send(new SetAlarmCommand(true));
                 break;
             case MomentKind.CaravanArrived:
-                _root?.Hubs.Open(GameRoot.StoragePage); // UI v2 wave 5: the caravan's exchange is in «Склад и торговля»
+                _root?.Hubs.Open(GameRoot.StoragePage); // the caravan's exchange is on «Склад» of «Город»
                 break;
         }
 

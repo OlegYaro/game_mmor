@@ -650,7 +650,7 @@ public sealed record ThemeSizes(
 /// <param name="L">Large (storage, residents, production, hero).</param>
 /// <param name="MaxHeight">Highest window.</param>
 /// <param name="Edge">Space kept free between a window and the screen edge.</param>
-/// <param name="Hub">Widest hub window (UI v2 wave 5: «Люди», «Склад и торговля», «Мир и войско», «Вождь»), from the dock to the right edge.</param>
+/// <param name="Hub">Widest big window (the pages of «Город», «Мир», «Летопись»), from the dock to the right edge.</param>
 /// <param name="HubMaxHeight">Highest hub window, from under the top bar.</param>
 public sealed record ThemeWindows(
     [property: Range(240, 1600)] int S,

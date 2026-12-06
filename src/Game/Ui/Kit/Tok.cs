@@ -16,7 +16,7 @@ public enum WindowClass
     L = 2,
 
     /// <summary>
-    /// A hub (UI v2 wave 5: «Люди», «Склад и торговля», «Мир и войско», «Вождь»): from the dock's right to the screen's edge, from under
+    /// A big window (UI v2 wave 5; step 2 wave 2.6b: the pages of «Город», «Мир», «Летопись»): from the dock's right to the screen's edge, from under
     /// the top bar down; the map stays visible round it.
     /// </summary>
     Hub = 3,

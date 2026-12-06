@@ -63,7 +63,7 @@ public static class NewbieClicksSmoke
         return GaugeAssign(host, root) ?? GaugeBuild(host, root, cx, cy) ?? GaugeAlarm(host, root);
     }
 
-    // «Поставить здание»: «Город» on the dock opens the shelf, the house's tab when it is not the one shown, the house's card, the place.
+    // «Поставить здание»: «Стройка» on the dock opens the shelf, the house's tab when it is not the one shown, the house's card, the place.
     private static string? GaugeBuild(SimulationHost host, GameRoot root, int cx, int cy)
     {
         CoreSimulation sim = host.Simulation;
@@ -76,10 +76,10 @@ public static class NewbieClicksSmoke
         }
 
         int clicks = 0;
-        Press(root.Hud.Dock.TownButton, ref clicks);
+        Press(root.Hud.Dock.BuildButton, ref clicks);
         if (!menu.IsOpen || menu.TabOf("house") is not { } tab)
         {
-            return $"click gauge: «Город» did not open the build shelf (open {menu.IsOpen}) or the house has no tab";
+            return $"click gauge: «Стройка» did not open the build shelf (open {menu.IsOpen}) or the house has no tab";
         }
 
         if (menu.Category != tab)
@@ -206,7 +206,7 @@ public static class NewbieClicksSmoke
             return "clicks: no wood item";
         }
 
-        // The caravan stands at the storage (its badge on «Склад и торговля»), then one press on the hub opens its trade (UI v2 wave 3).
+        // The caravan stands at the storage (its badge on «Город»), then one press on the window opens «Склад» with its trade.
         trade._Process(0); // the window starts reading the trade events here
         BuildingUiSmoke.Give(host, "gold", 500);
         host.Send(new DevCaravanCommand());
@@ -215,14 +215,14 @@ public static class NewbieClicksSmoke
         root.CaravanLayer?.Sync();
         root._Process(0);
         int clicks = 0;
-        Press(root.Hud.Dock.StockButton, ref clicks);
+        Press(root.Hud.Dock.CityButton, ref clicks);
         trade.Refresh();
         int gold =Core.Trade.TradeRules.GoldOf(sim);
         int before = Core.Buildings.Construction.CountAvailable(sim, wood);
         trade.Refresh();
         if (!trade.IsOpen || trade.ShowsNoCaravan)
         {
-            return $"clicks: «Склад и торговля» opened no trade with the caravan (open {trade.IsOpen})";
+            return $"clicks: «Город» opened no trade with the caravan (open {trade.IsOpen})";
         }
 
         // The window selects its first row by itself: a click on the wood's row only when wood is not the one shown selected.
@@ -369,10 +369,10 @@ public static class NewbieClicksSmoke
 
         if (root.Army is not { } army)
         {
-            return "clicks: no window «Войско»";
+            return "clicks: no army pane in «Мир»";
         }
 
-        army.Open(); // the key V: no click
+        army.Open(); // the key V opens «Мир» with the army: no click
         int clicks = 0;
         if (KitIds.Find<KitButton>(root, "ArmyMuster") is not { Disabled: false } muster)
         {

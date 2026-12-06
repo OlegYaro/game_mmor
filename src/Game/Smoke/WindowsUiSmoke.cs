@@ -126,8 +126,8 @@ public static class WindowsUiSmoke
             ?? CheckForeign(host, root, house) ?? CheckMine(host, root);
     }
 
-    // The trade (M5 slice C2; UI v2 wave 5: the right half of the hub «Склад и торговля»): the hub's button and T open it, without a
-    // caravan it says so; a developer's caravan stands at the storage (toast, wagon on the map, mark on the minimap, lit button), a buy
+    // The trade (M5 slice C2; step 2 wave 2.6b: the right half of the page «Склад» of «Город»): the window's button and T open it,
+    // without a caravan it says so; a developer's caravan stands at the storage (toast, wagon on the map, mark on the minimap, lit button), a buy
     // button takes the gold and brings the goods, and a deal Core refuses comes back as a toast.
     private static string? CheckTrade(SimulationHost host, GameRoot root, HubDock buttons)
     {
@@ -138,10 +138,10 @@ public static class WindowsUiSmoke
             return "windows ui: the trade must start closed";
         }
 
-        buttons.Press(Hub.Stock);
-        if (!storage.IsOpen || buttons.Active != Hub.Stock || !trade.IsOpen || !trade.ShowsNoCaravan || trade.ShownBuyRows != 0)
+        buttons.Press(Hub.City);
+        if (!storage.IsOpen || buttons.Active != Hub.City || !trade.IsOpen || !trade.ShowsNoCaravan || trade.ShownBuyRows != 0)
         {
-            return $"windows ui: «Склад и торговля» opened no exchange beside the stock (open {storage.IsOpen}, hub {buttons.Active}) or it shows goods without a caravan";
+            return $"windows ui: «Город» opened no exchange beside the stock (open {storage.IsOpen}, window {buttons.Active}) or it shows goods without a caravan";
         }
 
         // Without a caravan the window says when the next one comes (or what stops it) instead of staying empty.
@@ -186,7 +186,7 @@ public static class WindowsUiSmoke
             if (root.CaravanLayer is not { Shown: true } layer || Game.World.MinimapView.CaravanTile(sim.World) != layer.Tile
                 || !buttons.CaravanHere || buttons.CaravanBadgeText.Length == 0)
             {
-                return "windows ui: the caravan has no wagon on the map, no mark on the minimap or «Склад и торговля» has no badge";
+                return "windows ui: the caravan has no wagon on the map, no mark on the minimap or «Город» has no badge";
             }
 
             if (!sim.Content.TryGetId("wood", out DefId wood))
@@ -398,17 +398,18 @@ public static class WindowsUiSmoke
     {
         CoreSimulation sim = host.Simulation;
 
-        // UI v2 wave 4: «Люди» opens «Назначения» (J); the residents' table is the hub's second page (P).
-        buttons.Press(Hub.People);
-        if (root.Assignments is not { IsOpen: true } || residents.IsOpen)
+        // Step 2 wave 2.6b: «Город» opens on «Склад»; its page bar leads to «Назначения» (J, the panel at the bottom) and to «Люди» (P).
+        var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
+        buttons.Press(Hub.City);
+        if (!storage.IsOpen || storage.PageBar?.Press(GameRoot.AssignPage) != true || root.Assignments is not { IsOpen: true } assign || storage.IsOpen
+            || buttons.Active != Hub.City || assign.PageBar?.MarkedPage != GameRoot.AssignPage)
         {
-            return $"windows ui: «Люди» must open «Назначения» (open {root.Assignments?.IsOpen}), not the residents' table";
+            return $"windows ui: the tab «Назначения» of «Город» did not open the panel in place of «Склад» (open {root.Assignments?.IsOpen}, storage {storage.IsOpen})";
         }
 
-        root.Hubs.Open("residents");
-        if (!residents.IsOpen || residents.ShownRows != Residents || root.Assignments.IsOpen)
+        if (assign.PageBar.Press(GameRoot.ResidentsPage) != true || !residents.IsOpen || residents.ShownRows != Residents || assign.IsOpen)
         {
-            return $"windows ui: the residents window shows {residents.ShownRows} rows (open {residents.IsOpen})";
+            return $"windows ui: «Люди» of «Город» shows {residents.ShownRows} rows (open {residents.IsOpen}, «Назначения» {assign.IsOpen})";
         }
 
         // The first resident that may chop (25.10.2026: a craftsman crafts only, its other buttons are shut).
@@ -456,22 +457,36 @@ public static class WindowsUiSmoke
         return residents.IsOpen ? "windows ui: P did not close the residents window" : null;
     }
 
-    // The embassies (UI v2 wave 5: the tab «Посольства» of the hub «Мир и войско»): the O key and the hub's page open it, it lists both
-    // races with their stance, the chosen one shows reasons and settlements.
+    // The embassies (step 2 wave 2.6b: no tab of their own, they stand under the dossier of «Мир» beside the army): the window's button,
+    // O and V open the map with them and the army in sight, they list both races with their stance, the chosen one shows reasons and
+    // settlements.
     private static string? CheckFactions(SimulationHost host, GameRoot root, HubDock buttons)
     {
         FactionsPane factions = root.Factions!;
-        if (factions.IsOpen)
+        ArmyPane army = root.Army!;
+        if (factions.IsOpen || army.IsOpen)
         {
-            return "windows ui: the embassies must start closed";
+            return "windows ui: the embassies and the army must start closed";
         }
 
-        root.Hubs.Open(GameRoot.FactionsPage);
+        buttons.Press(Hub.World);
         buttons.Refresh();
         factions.Refresh();
-        if (!factions.IsOpen || buttons.Active != Hub.World || factions.ShownRows != FactionIds.Count(host.Content) - 1)
+        if (!factions.IsOpen || !army.IsOpen || buttons.Active != Hub.World || factions.ShownRows != FactionIds.Count(host.Content) - 1)
         {
-            return $"windows ui: the page «Посольства» did not open the hub with {FactionIds.Count(host.Content) - 1} rows under «Мир и войско» (rows {factions.ShownRows}, hub {buttons.Active})";
+            return $"windows ui: «Мир» did not show the army and the embassies with {FactionIds.Count(host.Content) - 1} rows (rows {factions.ShownRows}, army {army.IsOpen}, window {buttons.Active})";
+        }
+
+        root.HubKeys!.Press(Key.V);
+        if (factions.IsOpen || army.IsOpen)
+        {
+            return "windows ui: V on the open «Мир» did not close it";
+        }
+
+        root.HubKeys!.Press(Key.V);
+        if (!army.IsOpen || !factions.IsOpen)
+        {
+            return "windows ui: V did not open «Мир» with the army";
         }
 
         factions.Close();
@@ -547,10 +562,10 @@ public static class WindowsUiSmoke
     {
         CoreSimulation sim = host.Simulation;
         residents.Open();
-        buttons.Press(Hub.Stock);
-        if (!storage.IsOpen || residents.IsOpen)
+        root.HubKeys!.Press(Key.T);
+        if (!storage.IsOpen || residents.IsOpen || buttons.Active != Hub.City)
         {
-            return "windows ui: opening the storage window must close the residents window";
+            return "windows ui: T on «Люди» must turn «Город» to «Склад»";
         }
 
         if (storage.ButtonOf(store) is null || storage.ShownStorages < 1 || storage.Selected == EntityId.None || storage.FoodText.Length == 0)

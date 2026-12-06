@@ -4,10 +4,10 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// A part of a hub window that was a window of its own before UI v2 wave 5 (the trade in «Склад и торговля», the army and the factions
-/// in «Мир и войско», the chronicle in «Вождь»): it binds to the host like a window, refreshes itself a few times a second while it is
-/// visible on the screen, and opens or closes through the hub that holds it (<see cref="OpenHub"/>, <see cref="CloseHub"/>), so smoke
-/// tests and other windows still say «open the trade» and get the hub on the right place. Content comes from the derived class.
+/// A part of a window that was a window of its own before UI v2 wave 5 (the trade in «Город», the army and the factions in «Мир», the
+/// chronicle in «Летопись»): it binds to the host like a window, refreshes itself a few times a second while it is visible on the
+/// screen, and opens or closes through the window that holds it (<see cref="OpenHub"/>, <see cref="CloseHub"/>), so smoke tests and other
+/// windows still say «open the trade» and get the window on the right place. Content comes from the derived class.
 /// </summary>
 public abstract partial class HubPane : VBoxContainer
 {

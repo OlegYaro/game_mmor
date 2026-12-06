@@ -6,26 +6,27 @@ using Godot;
 namespace Game.Gameplay;
 
 /// <summary>
-/// UI v2 wave 3: the hubs of the left dock and their pages (<see cref="HubRouter"/>), the top bar's «Вести», «Письма» and menu, and the
-/// prices of the build shelf and the build ghost lit in the top bar (<see cref="CostHighlight"/>).
+/// UI v2 wave 3: the windows of the left dock and their pages (<see cref="HubRouter"/>), the top bar's «Вести», «Письма» and menu, and
+/// the prices of the build shelf and the build ghost lit in the top bar (<see cref="CostHighlight"/>).
 /// </summary>
 public partial class GameRoot
 {
-    /// <summary>The page id of «Назначения».</summary>
+    /// <summary>The page id of «Назначения» in «Город» (the panel at the bottom).</summary>
     public const string AssignPage = "assign";
 
-    /// <summary>The hubs' router of the HUD (smoke tests open pages through it).</summary>
+    /// <summary>The windows' router of the HUD (smoke tests open pages through it).</summary>
     public HubRouter Hubs => Hud.Router;
 
-    // Every page under its hub, the main one first (FINAL-SPEC §5.2; CONTROLS §3 «было и стало»). UI v2 wave 5 merged the windows of a
-    // hub into one hub window: «Люди» (P, «Назначения» J beside it), «Склад и торговля» (K, T), «Мир и войско» (M; tabs O, V), «Вождь» (C;
-    // tab H). A page opening by any path closes the other big ones; a tab's key opens its hub on that tab.
+    // Every page under its window, the main one first (step 2 wave 2.6b, UX-35: three windows instead of five hubs). «Город» (K): «Склад»
+    // with the trade (K, T), «Назначения» (J; the panel stays at the bottom so the place stays in sight), «Люди» (P) — each surface carries
+    // the window's page bar in its head. «Мир» (M; O and V lead here too): the map with the army and the embassies in its columns.
+    // «Летопись» (C): «Вождь» and «Хроника» (H). A page opening by any path closes the other big ones.
     private void RouteHubs(SimulationHost host, ResidentsWindow residents, Ui.Assignments.AssignmentsPanel assignments, StorageWindow storage, HeroWindow hero)
     {
         HubRouter router = Hud.Router;
         var menu = GetNode<BuildMenu>("Ui/Root/BuildMenu");
-        // UI v2 wave 6: «Город» opens the build menu of the settings (the shelf, or the ring in the canvas's middle).
-        router.Add(new HubPage("build", Hub.Town, "ui.hub.page.build", "B", () => BuildMenuOpen, () =>
+        // UI v2 wave 6: «Стройка» opens the build menu of the settings (the shelf, or the ring in the canvas's middle).
+        router.Add(new HubPage("build", Hub.Build, "ui.hub.build", "B", () => BuildMenuOpen, () =>
         {
             if (!BuildMenuOpen)
             {
@@ -48,63 +49,62 @@ public partial class GameRoot
             }
         };
 
-        // «Люди»: «Назначения» (J) first, the hub window of the trades and the residents (P) — its head leads back to «Назначения».
-        Window(AssignPage, Hub.People, "ui.hub.page.assign", "J", assignments);
-        Window(ResidentsPage, Hub.People, "ui.hub.page.residents", "P", residents, tab: true);
-        Window(StoragePage, Hub.Stock, "ui.hub.page.storage", "K", storage);
+        // «Город»: «Склад» (with the trade) first, then «Назначения» and «Люди»; the three surfaces show the window's page bar.
+        Window(StoragePage, Hub.City, "ui.hub.page.storage", "K", storage);
+        Window(AssignPage, Hub.City, "ui.hub.page.assign", "J", assignments);
+        Window(ResidentsPage, Hub.City, "ui.hub.page.residents", "P", residents);
+        foreach (ToggleWindow page in new ToggleWindow[] { storage, assignments, residents })
+        {
+            page.AdoptPageBar(new WindowPageBar(router, Hub.City));
+        }
+
+        // «Мир»: one page, the map; the army and the embassies live in its columns (no tabs of their own any more).
         if (_minimapView is { } map)
         {
-            WorldPage(map, MapPage, "ui.hub.page.map", "M", World.MapWindow.MapTab, isTab: false);
-            WorldPage(map, FactionsPage, "ui.hub.page.factions", "O", World.MapWindow.FactionsTab, isTab: true);
-            WorldPage(map, ArmyPage, "ui.hub.page.army", "V", World.MapWindow.ArmyTab, isTab: true);
+            router.Add(new HubPage(MapPage, Hub.World, "ui.hub.world", "M", () => map.IsExpanded, map.OpenWorld, () =>
+            {
+                if (map.IsExpanded)
+                {
+                    map.ToggleExpanded();
+                }
+            }));
             map.ExpandedChanged += open =>
             {
                 if (open)
                 {
-                    router.Opened(WorldPageOf(map.HubTab));
-                }
-            };
-            map.HubTabChanged += tab =>
-            {
-                if (map.IsExpanded)
-                {
-                    router.Opened(WorldPageOf(tab));
+                    router.Opened(MapPage);
                 }
             };
         }
 
-        // The panes of «Мир и войско» open and close through their pages (smoke tests and «Собрать войско» say «open the army»).
-        if (_army is { } army)
+        // The panes of «Мир» open and close the map that holds them (smoke tests and «Торговать» of an embassy say «open the pane»).
+        foreach (HubPane pane in new HubPane?[] { _army, _factions }.OfType<HubPane>())
         {
-            army.OpenHub = () => router.Open(ArmyPage);
-            army.CloseHub = () => router.Page(ArmyPage)?.Close();
+            pane.OpenHub = () => router.Open(MapPage);
+            pane.CloseHub = () => router.Page(MapPage)?.Close();
         }
 
-        if (_factions is { } factions)
-        {
-            factions.OpenHub = () => router.Open(FactionsPage);
-            factions.CloseHub = () => router.Page(FactionsPage)?.Close();
-        }
-
-        router.Add(new HubPage(HeroPage, Hub.Chief, "ui.hub.page.hero", "C", () => hero.IsOpen && hero.CurrentTab == HeroWindow.ChiefTab, () =>
+        // «Летопись»: one surface, its tabs are its pages «Вождь» (C) and «Хроника» (H).
+        router.Add(new HubPage(HeroPage, Hub.Chronicle, "ui.hero.tab.chief", "C", () => hero.IsOpen && hero.CurrentTab == HeroWindow.ChiefTab, () =>
         {
             hero.Open();
             hero.ShowTab(HeroWindow.ChiefTab);
         }, hero.Close));
-        router.Add(new HubPage(ChroniclePage, Hub.Chief, "ui.hub.page.chronicle", "H", () => hero.IsOpen && hero.CurrentTab == HeroWindow.ChronicleTab,
-            () => hero.OpenChronicle(hero.Chronicle.Tab), hero.Close, Tab: true));
+        router.Add(new HubPage(ChroniclePage, Hub.Chronicle, "ui.hero.tab.chronicle", "H", () => hero.IsOpen && hero.CurrentTab == HeroWindow.ChronicleTab,
+            () => hero.OpenChronicle(hero.Chronicle.Tab), hero.Close));
         hero.Opened += () => router.Opened(hero.CurrentTab == HeroWindow.ChronicleTab ? ChroniclePage : HeroPage);
         hero.TabShown += tab => router.Opened(tab == HeroWindow.ChronicleTab ? ChroniclePage : HeroPage);
 
-        // The keys of the pages without a window of their own: T is the stock hub (its exchange is always in sight), H, O and V tabs.
+        // The keys that opened places without a window of their own lead to the page that holds them now: T the trade (in «Склад»), H
+        // the chronicle (in «Летопись»), O the embassies and V the army (both in «Мир»).
         if (_hubKeys is { } keys)
         {
             keys.Router = router;
             keys.Host = host;
             keys.Bind(Key.T, StoragePage);
             keys.Bind(Key.H, ChroniclePage);
-            keys.Bind(Key.O, FactionsPage);
-            keys.Bind(Key.V, ArmyPage);
+            keys.Bind(Key.O, MapPage);
+            keys.Bind(Key.V, MapPage);
         }
 
         Hud.NewsRequested += () => hero.OpenChronicle(ChroniclePane.NewsTab);
@@ -113,48 +113,27 @@ public partial class GameRoot
         Hud.Dock.Refresh();
         WirePrices(menu);
 
-        void Window(string id, Hub hub, string titleKey, string key, ToggleWindow window, bool tab = false)
+        void Window(string id, Hub hub, string titleKey, string key, ToggleWindow window)
         {
-            router.Add(new HubPage(id, hub, titleKey, key, () => window.IsOpen, window.Open, window.Close, Tab: tab));
+            router.Add(new HubPage(id, hub, titleKey, key, () => window.IsOpen, window.Open, window.Close));
             window.Opened += () => router.Opened(id);
-        }
-
-        void WorldPage(World.MinimapView map, string id, string titleKey, string key, int tab, bool isTab)
-        {
-            router.Add(new HubPage(id, Hub.World, titleKey, key, () => map.IsExpanded && map.HubTab == tab, () => map.OpenHub(tab), () =>
-            {
-                if (map.IsExpanded)
-                {
-                    map.ToggleExpanded();
-                }
-            }, Tab: isTab));
         }
     }
 
-    /// <summary>The page id of the residents' hub window.</summary>
+    /// <summary>The page id of «Люди» in «Город».</summary>
     public const string ResidentsPage = "residents";
 
-    /// <summary>The page id of «Склад и торговля».</summary>
+    /// <summary>The page id of «Склад» (with the trade) in «Город».</summary>
     public const string StoragePage = "storage";
 
-    /// <summary>The page id of the map (the hub «Мир и войско» on «Карта»).</summary>
+    /// <summary>The page id of «Мир» (the world map with the army and the embassies).</summary>
     public const string MapPage = "map";
 
-    /// <summary>The page id of the embassies (the hub «Мир и войско» on «Посольства»).</summary>
-    public const string FactionsPage = "factions";
-
-    /// <summary>The page id of the army (the hub «Мир и войско» on «Войско»).</summary>
-    public const string ArmyPage = "army";
-
-    /// <summary>The page id of the chief (the hub «Вождь»).</summary>
+    /// <summary>The page id of «Вождь» in «Летопись».</summary>
     public const string HeroPage = "hero";
 
-    private static string WorldPageOf(int tab) => tab switch
-    {
-        World.MapWindow.FactionsTab => FactionsPage,
-        World.MapWindow.ArmyTab => ArmyPage,
-        _ => MapPage,
-    };
+    /// <summary>The page id of «Хроника» in «Летопись».</summary>
+    public const string ChroniclePage = "chronicle";
 
     // «Чего не хватает»: the price of the building under the pointer on the shelf, then of the building in the hands (the ghost).
     private void WirePrices(BuildMenu menu)

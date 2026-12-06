@@ -13,8 +13,9 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Ui;
 
 /// <summary>
-/// The hub «Склад и торговля» (K, T; UI v2 wave 5, CONTROLS §3, mockup 08_stock; FR-UI-04, FR-ECO-01, FR-ECO-07): one hub window, two
-/// halves. Left, two tabs. «Запасы»: the baskets of the top bar's groups (what is stored, the change per day, food in days; a click
+/// The page «Склад» of the window «Город» (K, T; UI v2 wave 5, CONTROLS §3, mockup 08_stock; step 2 wave 2.6b, UX-35: the hub «Склад и
+/// торговля» became this page, its head carries the window's page bar; FR-UI-04, FR-ECO-01, FR-ECO-07): two halves. Left, two sections
+/// switched at its top. «Запасы»: the baskets of the top bar's groups (what is stored, the change per day, food in days; a click
 /// chooses the basket), the items of the chosen basket — in the storages, change per day (green +N, red −N, «нет данных» before the
 /// first full day), «держать N» (the stock limit's stepper, <see cref="StockLimitList"/>) and «!» when the item is short; pointing at a
 /// row shows where the item comes from and where it goes (<see cref="EconomyTrend"/>, <see cref="ItemRoutes"/>); «Где тонко» lists the
@@ -70,6 +71,7 @@ public partial class StorageWindow : KitWindow
     private StatusLine _detailState = null!;
     private KitButton _deposit = null!;
     private CheckButton _shortOnly = null!;
+    private KitTabBar _sections = null!;
     private TradePane _trade = null!;
     private BoxContainer _halves = null!;
     private VSeparator _split = null!;
@@ -121,8 +123,11 @@ public partial class StorageWindow : KitWindow
     /// <summary>The basket chosen (an <see cref="ItemUiGroups"/> id; its items fill the table).</summary>
     public string Basket { get; private set; } = ItemUiGroups.Food;
 
-    /// <summary>The tab shown now.</summary>
+    /// <summary>The section shown now (<see cref="StockTab"/> or <see cref="StoragesTab"/>).</summary>
     public int Tab => _tab;
+
+    /// <summary>The switch of the left half: «Запасы», «Склады» (with the count of the storages).</summary>
+    public KitTabBar Sections => _sections;
 
     /// <inheritdoc/>
     protected override WindowClass Class => WindowClass.Hub;
@@ -131,13 +136,10 @@ public partial class StorageWindow : KitWindow
     protected override Texture2D? HeadIcon => IconAtlas.Icons is { } icons ? IconOf(IconsFile.Lookup(icons.Windows, "stocks")) : null;
 
     /// <inheritdoc/>
-    protected override IReadOnlyList<string> TabKeys => _tabKeys;
-
-    /// <inheritdoc/>
     protected override string? HelpKey => "ui.storage.help";
 
     /// <inheritdoc/>
-    protected override string TitleKey => "ui.storage.hub.title";
+    protected override string TitleKey => "ui.hub.city";
 
     /// <inheritdoc/>
     protected override string? HeadKey => "K";
@@ -159,7 +161,7 @@ public partial class StorageWindow : KitWindow
     public void ShowTab(int index)
     {
         _tab = Math.Clamp(index, StockTab, StoragesTab);
-        Tabs?.Select(_tab);
+        _sections.Select(_tab);
         _stockPage.Visible = _tab == StockTab;
         _storagesPage.Visible = _tab == StoragesTab;
     }
@@ -188,7 +190,7 @@ public partial class StorageWindow : KitWindow
     }
 
     /// <summary>
-    /// Opens the hub on «Запасы» with the basket of <paramref name="group"/> (an <see cref="ItemUiGroups"/> id, as the top bar's slot names
+    /// Opens the page on «Запасы» with the basket of <paramref name="group"/> (an <see cref="ItemUiGroups"/> id, as the top bar's slot names
     /// it): a click on a resource slot lands on its items. An unknown group just opens the tab.
     /// </summary>
     public void OpenOn(string group)
@@ -252,6 +254,15 @@ public partial class StorageWindow : KitWindow
         _halves = halves;
         var left = new VBoxContainer { Name = "Left", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         halves.AddChild(left);
+        // The window's head holds the page bar of «Город»; «Запасы» and «Склады» switch the left half only.
+        _sections = new KitTabBar("StorageSections");
+        for (int i = 0; i < _tabKeys.Length; i++)
+        {
+            _sections.Add("Tab" + i.ToString(CultureInfo.InvariantCulture), _tabKeys[i]);
+        }
+
+        _sections.TabChosen += ShowTab;
+        left.AddChild(_sections);
         BuildStockPage(left);
         BuildStoragesPage(left);
         _split = new VSeparator { MouseFilter = MouseFilterEnum.Ignore };
@@ -265,7 +276,6 @@ public partial class StorageWindow : KitWindow
         _trade.OpenHub = Open;
         _trade.CloseHub = Close;
         halves.AddChild(_trade);
-        TabChosen += ShowTab;
         ShowTab(StockTab);
         Resized += Fold;
     }
@@ -320,7 +330,7 @@ public partial class StorageWindow : KitWindow
         UpdateStorages(sim, world);
         UpdateDetail();
         UpdateDeposit();
-        Tabs?.Tabs[StoragesTab].SetCount(ShownStorages);
+        _sections.Tabs[StoragesTab].SetCount(ShownStorages);
         _languageDirty = false;
     }
 

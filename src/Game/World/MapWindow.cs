@@ -26,43 +26,33 @@ public readonly record struct MapLayout(float Scale, Vector2 Origin, Vector2 Wor
 }
 
 /// <summary>
-/// The panes of the hub «Мир и войско» that outlive its window (UI v2 wave 5): they wait under <paramref name="Parking"/> while the hub is
-/// closed, so the game root can wire them once.
+/// The panes of the window «Мир» that outlive it (UI v2 wave 5): they wait under <paramref name="Parking"/> while the window is closed, so
+/// the game root can wire them once.
 /// </summary>
-/// <param name="Parking">A hidden control that holds them while the hub is closed.</param>
-/// <param name="Army">The army (its squads' column and the tab «Войско»).</param>
-/// <param name="Factions">The embassies (the tab «Посольства»).</param>
+/// <param name="Parking">A hidden control that holds them while the window is closed.</param>
+/// <param name="Army">The army (its squads' column and its campaign, in the window's left column).</param>
+/// <param name="Factions">The embassies (in the window's right column, under the dossier).</param>
 public sealed record WorldHubParts(Control Parking, ArmyPane Army, FactionsPane Factions);
 
 /// <summary>
-/// The hub «Мир и войско» (M; UI v2 wave 5, CONTROLS §3, mockup 06_world; FR-UI-01, FR-UI-11, the world map mode
-/// <see cref="Gameplay.InputMode.WorldMap"/>): one hub window right of the dock, the town visible round it. Its head: the title, the key,
-/// the tabs «Карта» (M), «Посольства» (O) and «Войско» (V) and the army in one line (soldiers, wages, strength of a campaign). Left, the
-/// squads as banners (<see cref="ArmyPane.Squads"/>), «Набрать отряд», the Great Horde's strip and the chief who leads. Centre, the map
-/// with the names of the explored settlements, chests, ruins and lairs; the wheel (high-resolution wheels by their part steps), a pinch
-/// and a Ctrl or Cmd two-finger scroll zoom around the pointer, a drag or a two-finger scroll pans (ADR 0031); under it the layer filter
-/// and the zoom buttons, and on «Посольства» or «Войско» their pane. Right, the target's dossier: a camp picked on its marker
-/// (<see cref="TargetCard"/>: its strength, what to do with it, «Выступить» — the player's own raid), another place
-/// (<see cref="PlaceCard"/>) or the trip of the hero (<see cref="TravelPanel"/>, a click on the map picks it). Esc, M, the cross or a click
-/// beside the window close it. It draws through <see cref="MinimapView.DrawMapOn"/>, so it shows exactly what the minimap knows.
+/// The window «Мир» (M; UI v2 wave 5, CONTROLS §3, mockup 06_world; step 2 wave 2.6b, UX-35: one page, the tabs «Посольства» and «Войско»
+/// are gone as places of their own; FR-UI-01, FR-UI-11, the world map mode <see cref="Gameplay.InputMode.WorldMap"/>): one window right of
+/// the dock, the town visible round it. Its head: the title, the key and the army in one line (soldiers, wages, strength of a campaign).
+/// Left, the army: the squads as banners (<see cref="ArmyPane.Squads"/>), the campaign (<see cref="ArmyPane"/>: «Собрать войско», the
+/// militia to take, the siege engines), the Great Horde's strip and the chief who leads. Centre, the map with the names of the explored
+/// settlements, chests, ruins and lairs; the wheel (high-resolution wheels by their part steps), a pinch and a Ctrl or Cmd two-finger
+/// scroll zoom around the pointer, a drag or a two-finger scroll pans (ADR 0031); under it the layer filter and the zoom buttons. Right,
+/// the target's dossier: a camp picked on its marker (<see cref="TargetCard"/>: its strength, what to do with it, «Выступить» — the
+/// player's own raid), another place (<see cref="PlaceCard"/>) or the trip of the hero (<see cref="TravelPanel"/>, a click on the map
+/// picks it); under it the embassies (<see cref="FactionsPane"/>). Esc, M, the cross or a click beside the window close it. It draws
+/// through <see cref="MinimapView.DrawMapOn"/>, so it shows exactly what the minimap knows.
 /// </summary>
 public partial class MapWindow : Control
 {
-    /// <summary>Tab «Карта».</summary>
-    public const int MapTab = 0;
-
-    /// <summary>Tab «Посольства».</summary>
-    public const int FactionsTab = 1;
-
-    /// <summary>Tab «Войско».</summary>
-    public const int ArmyTab = 2;
-
     /// <summary>How near (local pixels) a click must fall to a settlement's marker to pick it as a target (iteration 2, Б9).</summary>
     public const float MarkerPickPixels = 14f;
 
     private const int FramesPerRefresh = 6;
-
-    private static readonly string[] _tabKeys = ["ui.world.tab.map", "ui.world.tab.factions", "ui.world.tab.army"];
 
     private MinimapView _minimap = null!;
     private MapViewState _view = null!;
@@ -73,10 +63,9 @@ public partial class MapWindow : Control
     private TargetCard _card = null!;
     private PlaceCard _place = null!;
     private HordeStrip _horde = null!;
-    private KitTabBar _tabs = null!;
-    private ScrollContainer _strip = null!;
-    private VBoxContainer _stripColumn = null!;
     private VBoxContainer _squadsSlot = null!;
+    private VBoxContainer _armySlot = null!;
+    private VBoxContainer _factionsSlot = null!;
     private Label _summary = null!;
     private Label _leader = null!;
     private int _frame;
@@ -117,9 +106,6 @@ public partial class MapWindow : Control
     /// <summary>The card of the target (iteration 2, Б9): shown for a camp picked on its marker.</summary>
     public TargetCard Card => _card;
 
-    /// <summary>The tab shown now.</summary>
-    public int Tab { get; private set; }
-
     /// <summary>The army line of the head (soldiers, wages, strength).</summary>
     public string SummaryText => _summary.Text;
 
@@ -149,22 +135,6 @@ public partial class MapWindow : Control
         {
             _minimap.ToggleExpanded();
         }
-    }
-
-    /// <summary>Shows tab <paramref name="tab"/>: the map alone, or the map over the embassies or the army.</summary>
-    public void ShowTab(int tab)
-    {
-        Tab = Math.Clamp(tab, MapTab, ArmyTab);
-        _tabs.Select(Tab);
-        if (_minimap.Parts is { } parts)
-        {
-            parts.Factions.Visible = Tab == FactionsTab;
-            parts.Army.Visible = Tab == ArmyTab;
-        }
-
-        _strip.Visible = Tab != MapTab && _minimap.Parts is not null;
-        _minimap.TellTab(Tab);
-        Redraw();
     }
 
     /// <summary>The panes go back to their parking (before the window is freed).</summary>
@@ -209,11 +179,10 @@ public partial class MapWindow : Control
         AdoptParts();
         Fit();
         Sync();
-        ShowTab(_minimap.HubTab);
         RefreshLines();
     }
 
-    // The head: icon, title, key, tabs; the army in one line; «?» with the map's keys; the cross.
+    // The head: icon, title, key; the army in one line; «?» with the map's keys; the cross.
     private HBoxContainer BuildHead()
     {
         var head = new HBoxContainer { Name = "Head", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
@@ -226,18 +195,10 @@ public partial class MapWindow : Control
             TextureFilter = TextureFilterEnum.Nearest,
             CustomMinimumSize = new Vector2(Tok.IconL, Tok.IconL),
         });
-        Label title = UiTheme.Label("ui.world.title", UiTheme.WindowTitle);
+        Label title = UiTheme.Label("ui.hub.world", UiTheme.WindowTitle);
         title.VerticalAlignment = VerticalAlignment.Center;
         head.AddChild(title);
         head.AddChild(new KeyCap("HeadKey", "M") { SizeFlagsVertical = SizeFlags.ShrinkCenter });
-        _tabs = new KitTabBar("WorldTabs");
-        for (int i = 0; i < _tabKeys.Length; i++)
-        {
-            _tabs.Add("Tab" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), _tabKeys[i]);
-        }
-
-        _tabs.TabChosen += ShowTab;
-        head.AddChild(_tabs);
         head.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill });
         _summary = UiTheme.Label(string.Empty, UiTheme.Muted);
         _summary.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -250,7 +211,7 @@ public partial class MapWindow : Control
         return head;
     }
 
-    // Left: the squads (adopted from the army pane), the Great Horde, the chief who leads.
+    // Left: the squads and the campaign (adopted from the army pane), the Great Horde, the chief who leads.
     private ScrollContainer BuildLeft()
     {
         var scroll = new ScrollContainer
@@ -264,6 +225,8 @@ public partial class MapWindow : Control
         scroll.AddChild(left);
         _squadsSlot = new VBoxContainer { Name = "SquadsSlot", MouseFilter = MouseFilterEnum.Ignore };
         left.AddChild(_squadsSlot);
+        _armySlot = new VBoxContainer { Name = "ArmySlot", MouseFilter = MouseFilterEnum.Ignore };
+        left.AddChild(_armySlot);
 
         // Wave 4b-4 (Г7): the declared Great Horde's strip, while the Horde gathers or marches.
         _horde = new HordeStrip { Source = () => Simulation };
@@ -291,7 +254,7 @@ public partial class MapWindow : Control
         return scroll;
     }
 
-    // Centre: the map, the filter and the zoom under it, the tab's pane under them.
+    // Centre: the map, the filter and the zoom under it.
     private VBoxContainer BuildCentre()
     {
         var centre = new VBoxContainer { Name = "Centre", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -307,20 +270,10 @@ public partial class MapWindow : Control
         under.AddChild(ZoomButton("MapZoomIn", "+", "ui.map.zoom_in", () => ZoomCentered(1)));
         under.AddChild(ZoomButton("MapZoomReset", "⌂", "ui.map.zoom_reset", ResetView));
         centre.AddChild(under);
-        _strip = new ScrollContainer
-        {
-            Name = "Strip",
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            CustomMinimumSize = new Vector2(0, Tok.CardWidth * 2),
-            Visible = false,
-        };
-        _stripColumn = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _strip.AddChild(_stripColumn);
-        centre.AddChild(_strip);
         return centre;
     }
 
-    // Right: the dossier — the camp's card, a place's card or the hero's trip.
+    // Right: the dossier — the camp's card, a place's card or the hero's trip — and the embassies under it.
     private ScrollContainer BuildRight()
     {
         var scroll = new ScrollContainer
@@ -338,12 +291,14 @@ public partial class MapWindow : Control
         side.AddChild(_card);
         _place = new PlaceCard { Window = this, SizeFlagsVertical = SizeFlags.ShrinkBegin };
         side.AddChild(_place);
-        _travel = new TravelPanel { Window = this, Name = "TravelPanel", SizeFlagsVertical = SizeFlags.ExpandFill };
+        _travel = new TravelPanel { Window = this, Name = "TravelPanel", SizeFlagsVertical = SizeFlags.ShrinkBegin };
         side.AddChild(_travel);
+        _factionsSlot = new VBoxContainer { Name = "FactionsSlot", MouseFilter = MouseFilterEnum.Ignore };
+        side.AddChild(_factionsSlot);
         return scroll;
     }
 
-    // The army's squads into the left column, the panes of the tabs under the map.
+    // The army's squads and campaign into the left column, the embassies under the dossier.
     private void AdoptParts()
     {
         if (_minimap.Parts is not { } parts)
@@ -351,9 +306,10 @@ public partial class MapWindow : Control
             return;
         }
 
+        _factionsSlot.AddChild(UiTheme.Label("ui.hub.page.factions", UiTheme.CapsLabel));
         Move(parts.Army.Squads, _squadsSlot);
-        Move(parts.Factions, _stripColumn);
-        Move(parts.Army, _stripColumn);
+        Move(parts.Army, _armySlot);
+        Move(parts.Factions, _factionsSlot);
 
         static void Move(Control part, Node to)
         {
@@ -387,7 +343,7 @@ public partial class MapWindow : Control
         }
     }
 
-    // The head's army line, the chief who leads, the squads while the army's tab is not shown.
+    // The head's army line, the chief who leads (the army pane refreshes its squads itself).
     private void RefreshLines()
     {
         if (Simulation is not { World: { } world } sim)
@@ -403,11 +359,6 @@ public partial class MapWindow : Control
             HeroBonus bonus = ChiefRules.Bonus(sim);
             _leader.Text = BuildingText.Format(this, "ui.world.leader.line", ChiefRules.Level(sim), hero.Attack + bonus.Attack, hero.Defense + bonus.Defense,
                 ChiefRules.HeroMaxHealth(sim, hero));
-        }
-
-        if (_minimap.Parts is { } parts && Tab != ArmyTab)
-        {
-            parts.Army.RefreshSquads();
         }
     }
 

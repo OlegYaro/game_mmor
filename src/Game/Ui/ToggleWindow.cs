@@ -21,6 +21,7 @@ public abstract partial class ToggleWindow : PanelContainer
 
     private int _frame;
     private bool _built;
+    private HBoxContainer _head = null!;
 
     /// <summary>True while the window is shown.</summary>
     public bool IsOpen => Visible;
@@ -55,6 +56,7 @@ public abstract partial class ToggleWindow : PanelContainer
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Name = "Column" };
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Name = "Head" };
+        _head = top;
         BuildHead(top);
         CloseButton = new Button
         {
@@ -100,6 +102,31 @@ public abstract partial class ToggleWindow : PanelContainer
 
     /// <summary>The close cross in the title bar.</summary>
     public Button CloseButton { get; private set; } = null!;
+
+    /// <summary>The bar of the window's pages put into the head by <see cref="AdoptPageBar"/>, or null.</summary>
+    public WindowPageBar? PageBar { get; private set; }
+
+    /// <summary>
+    /// Puts <paramref name="bar"/> into the head right after the title and its key cap (step 2 wave 2.6b: a surface that is one page of a
+    /// window of several shows the window's page tabs there).
+    /// </summary>
+    public void AdoptPageBar(WindowPageBar bar)
+    {
+        ArgumentNullException.ThrowIfNull(bar);
+        int at = _head.GetChildCount();
+        if (_head.GetNodeOrNull<Control>("Title") is { } title)
+        {
+            at = title.GetIndex() + 1;
+            if (at < _head.GetChildCount() && _head.GetChild(at) is KeyCap)
+            {
+                at++;
+            }
+        }
+
+        PageBar = bar;
+        _head.AddChild(bar);
+        _head.MoveChild(bar, at);
+    }
 
     /// <summary>Sizes the window for its interface root: at most <see cref="WindowSize"/>, centred below the HUD rows.</summary>
     public void FitToScreen()

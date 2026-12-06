@@ -287,7 +287,7 @@ public static class ResidentSmoke
         return null;
     }
 
-    // Iteration 2, В9 (04_ui_design §C4); step 2 wave 2.3в: the hub «Люди» opens on the residents with their faces, states and
+    // Iteration 2, В9 (04_ui_design §C4); step 2 wave 2.3в: the page «Люди» of «Город» opens on the residents with their faces, states and
     // trades (shown, not chosen: no «хочу» strip, no presets, no drop-down — a resident is pinned in a building's card); the
     // filters thin the rows.
     private static string? CheckWindow(SimulationHost host, GameRoot root)
@@ -301,12 +301,12 @@ public static class ResidentSmoke
         if (window.RowOf(first) is not { } row || row.StateText.Length == 0 || !row.HasFace
             || row.ProfessionText != window.Tr("profession." + sim.Content.Get(world.Residents.Get(first).Profession).Id + ".name"))
         {
-            return "residents: the hub «Люди» must open with the residents, their faces, states and trades";
+            return "residents: the page «Люди» must open with the residents, their faces, states and trades";
         }
 
         if (window.FindChild("Trades", true, false) is not null || window.FindChild("Presets", true, false) is not null)
         {
-            return "residents: the hub «Люди» still has the «хочу» strip or the presets";
+            return "residents: the page «Люди» still has the «хочу» strip or the presets";
         }
 
         window.ShowFilter(Game.Ui.ResidentsWindow.FilterHomeless);

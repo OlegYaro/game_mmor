@@ -13,8 +13,7 @@ namespace Game.Ui;
 public sealed record LetterRecord(long Year, int Season, int DayOfSeason, MomentCard Card);
 
 /// <summary>
-/// The chronicle inside the hub «Вождь» (key H; ADR 0019, UI v2 wave 5, CONTROLS §3 «Летопись (H) = история вестей внутри Вождь»): two
-/// tabs. «Вести» — the reign newest first, the margin mark, the date in the manner of the age («Лето 1-го года, день 12»), the line in
+/// The page «Хроника» of the window «Летопись» (key H; ADR 0019, UI v2 wave 5, CONTROLS §3; step 2 wave 2.6b, UX-35): four sections. «Вести» — the reign newest first, the margin mark, the date in the manner of the age («Лето 1-го года, день 12»), the line in
 /// the past tense and «Показать» for an entry with a place; under it the names of the fallen. «Письма» — every letter the chief received
 /// since the game started (newest first): its date, title, text and signature, «Показать» for a letter with a place. «Альбом» (VIS-34) —
 /// the pictures of the family album, newest first, each under its caption («Лето 1-го года, день 12. Набег отбит…»). The «Вести» and

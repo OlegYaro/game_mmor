@@ -32,7 +32,7 @@ public partial class UiShots
                 _root.Hud.Resources.RefreshNow();
             }
 
-            // A caravan at the storage: its hours on «Склад и торговля».
+            // A caravan at the storage: its hours on «Город».
             _host.Send(new DevCaravanCommand());
             sim.Step(2);
             _root.Hud.Resources.RefreshNow();
@@ -53,10 +53,10 @@ public partial class UiShots
             CostHighlight.Clear(this);
             _root.Hud.Resources.RefreshNow();
 
-            // A hub open: «Склад и торговля» lit, its pages beside the dock.
-            _root.Hubs.Open("storage");
+            // A window open: «Город» lit with its page bar in the head, the pointer on «Летопись».
+            _root.Hubs.Open(GameRoot.StoragePage);
             _root.Hud.Dock.Refresh();
-            _root.Hud.Dock.Hover(Hub.People);
+            _root.Hud.Dock.Hover(Hub.Chronicle);
             await Frames(6);
             await Shot("top_04_hub_open");
             _root.Hud.Dock.Hover(null);

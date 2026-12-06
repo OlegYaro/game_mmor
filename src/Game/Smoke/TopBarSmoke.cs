@@ -172,14 +172,15 @@ public static class TopBarSmoke
     private static Rect2 Local(Control control) =>
         new(UiRoot.Of(control) is { } root ? root.GetGlobalTransform().AffineInverse() * control.GlobalPosition : control.GlobalPosition, control.Size);
 
-    // The dock: five hub buttons in one column under the bar, each with its key cap; the badges change no size; a press opens the
-    // hub's main window and lights it, another hub's press closes it (one big window at a time), a second press closes it.
+    // The dock (step 2 wave 2.6b): the build shelf and the three windows in one column under the bar, each with its key cap; the
+    // badges change no size; a press opens the window's first page and lights it, another window's press closes it (one big window at a
+    // time), a second press closes it; the window's pages switch by its page bar and the bar marks the page open.
     private static string? CheckDock(GameRoot root, HubDock dock)
     {
         IReadOnlyList<Button> all = dock.All;
-        if (all.Count != 5)
+        if (all.Count != 4)
         {
-            return $"dock: {all.Count} hub buttons, expected 5";
+            return $"dock: {all.Count} buttons, expected 4 (the shelf and three windows)";
         }
 
         foreach (Button button in all)
@@ -222,22 +223,37 @@ public static class TopBarSmoke
 
         var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
         var residents = root.GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
-        dock.Press(Hub.People);
-        dock.Press(Hub.Stock);
+        var hero = root.GetNode<HeroWindow>("Ui/Root/HeroWindow");
+        dock.Press(Hub.Chronicle);
+        dock.Press(Hub.City);
         dock.Refresh();
-        if (!storage.IsOpen || residents.IsOpen || dock.Active != Hub.Stock || !storage.Trade.IsOpen)
+        if (!storage.IsOpen || hero.IsOpen || dock.Active != Hub.City || !storage.Trade.IsOpen)
         {
-            return $"dock: «Склад и торговля» after «Люди»: storage {storage.IsOpen}, residents {residents.IsOpen}, hub {dock.Active}";
+            return $"dock: «Город» after «Летопись»: storage {storage.IsOpen}, chronicle {hero.IsOpen}, window {dock.Active}";
         }
 
-        dock.Press(Hub.Stock);
-        dock.Refresh();
-        if (storage.IsOpen || dock.Active is not null)
+        // «Город» is one window of three pages: its page bar stands in the head of every page and swaps them in place.
+        if (storage.PageBar is not { } bar || residents.PageBar is null || root.Assignments?.PageBar is null
+            || !bar.PageIds.SequenceEqual([GameRoot.StoragePage, GameRoot.AssignPage, GameRoot.ResidentsPage]) || bar.MarkedPage != GameRoot.StoragePage)
         {
-            return "dock: a second press on «Склад и торговля» did not close it";
+            return $"dock: «Город» has no page bar of «Склад», «Назначения», «Люди» (pages '{string.Join(',', storage.PageBar?.PageIds ?? [])}', marked {storage.PageBar?.MarkedPage})";
         }
 
-        GD.Print("Smoke dock: five hubs, keys, badges, one window at a time OK");
+        bar.Press(GameRoot.ResidentsPage);
+        dock.Refresh();
+        if (!residents.IsOpen || storage.IsOpen || dock.Active != Hub.City || residents.PageBar!.MarkedPage != GameRoot.ResidentsPage)
+        {
+            return $"dock: the tab «Люди» of «Город»: residents {residents.IsOpen}, storage {storage.IsOpen}, window {dock.Active}";
+        }
+
+        dock.Press(Hub.City);
+        dock.Refresh();
+        if (residents.IsOpen || storage.IsOpen || dock.Active is not null)
+        {
+            return "dock: a second press on «Город» did not close it";
+        }
+
+        GD.Print("Smoke dock: the shelf and three windows, keys, badges, page bar, one window at a time OK");
         return null;
     }
 

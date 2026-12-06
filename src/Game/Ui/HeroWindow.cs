@@ -14,16 +14,17 @@ using CultureInfo = System.Globalization.CultureInfo;
 namespace Game.Ui;
 
 /// <summary>
-/// The hub «Вождь» (C; UI v2 wave 5, CONTROLS §3, mockup 07_hero; iteration 2 В12, wave 5a MOT-008…010, CON-014, CON-015, ADR 0026, wave
-/// 5b ADR 0027): one page and the chronicle. The page has three zones under the road of the arc «Летопись в трёх актах» (step 2 wave 2.5:
+/// The window «Летопись» (C; UI v2 wave 5, CONTROLS §3, mockup 07_hero; iteration 2 В12, wave 5a MOT-008…010, CON-014, CON-015, ADR 0026,
+/// wave 5b ADR 0027; step 2 wave 2.6b, UX-35: the hub «Вождь» became this window): two pages, «Вождь» and «Хроника». «Вождь» has three zones under the road of the arc «Летопись в трёх актах» (step 2 wave 2.5:
 /// its milestones as stations: passed, the next with its progress, the later ones; the outcome and the ruin clock; no goal to choose).
 /// Left, the hero: the title and the level with the fame towards the next one (the tooltip names every deed and how much), the portrait
 /// between the equipment slots (a click takes a piece off) and the armory under it (a click puts a piece on). Middle, the chief's strength as tiles (attack, defence, health, sight, step — the tooltip
 /// says where each comes from) and the chronicle's last lines. Right, the decrees as scrolls (step 2 wave 2.4b: toggles with their gold a
 /// day and what they do, lit while on, or why one cannot be proclaimed), the era's feast (its price and hours, the hours left while in
 /// force, or why not) and the militia last.
-/// Below, the talents as cards: those taken, the two offered at a new level (a click takes one), those still to come. The tab «Летопись»
-/// (H) holds the <see cref="ChroniclePane"/> with its «Вести» and «Письма». The window only reads Core and sends the chief's commands.
+/// Below, the talents as cards: those taken, the two offered at a new level (a click takes one), those still to come. The page «Хроника»
+/// (H) holds the <see cref="ChroniclePane"/> with its «Вести», «Письма», «Альбом» and «Справка». The window only reads Core and sends the
+/// chief's commands.
 /// </summary>
 public partial class HeroWindow : KitWindow
 {
@@ -110,14 +111,14 @@ public partial class HeroWindow : KitWindow
     /// <summary>The tab shown now (0 the chief, 1 the chronicle).</summary>
     public int CurrentTab { get; private set; }
 
-    /// <summary>Raised when the player chose a tab in the head (the hub's router follows it).</summary>
+    /// <summary>Raised when the player chose a tab in the head (the windows' router follows it).</summary>
     public event Action<int>? TabShown;
 
     /// <inheritdoc/>
     protected override WindowClass Class => WindowClass.Hub;
 
     /// <inheritdoc/>
-    protected override string TitleKey => "ui.hero.title";
+    protected override string TitleKey => "ui.hub.chronicle";
 
     /// <inheritdoc/>
     protected override string? HeadKey => "C";
@@ -126,7 +127,7 @@ public partial class HeroWindow : KitWindow
     protected override Key ToggleKey => Key.C;
 
     /// <inheritdoc/>
-    protected override Texture2D? HeadIcon => WorkshopUi.WindowIcon("hero");
+    protected override Texture2D? HeadIcon => WorkshopUi.WindowIcon("chronicle");
 
     /// <inheritdoc/>
     protected override IReadOnlyList<string> TabKeys => _tabKeys;
@@ -161,7 +162,7 @@ public partial class HeroWindow : KitWindow
     /// <summary>Shows the decrees (the screenshots): they are on the chief's page.</summary>
     public void ShowEdicts() => ShowTab(ChiefTab);
 
-    /// <summary>Opens the hub on the chronicle's tab <paramref name="tab"/> («Вести» or «Письма»).</summary>
+    /// <summary>Opens the window on «Хроника» at its section <paramref name="tab"/> («Вести», «Письма», «Альбом» or «Справка»).</summary>
     public void OpenChronicle(int tab)
     {
         Open();

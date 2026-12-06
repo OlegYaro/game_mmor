@@ -383,36 +383,18 @@ public partial class MinimapView : Control
     }
 
     /// <summary>
-    /// The panes of the hub «Мир и войско» that live outside the window (UI v2 wave 5): the window adopts them while open and gives them
-    /// back to <see cref="WorldHubParts.Parking"/> when it closes. Null: the window shows the map and the dossier only.
+    /// The panes of the window «Мир» that live outside the window (UI v2 wave 5): the window adopts them while open and gives them back
+    /// to <see cref="WorldHubParts.Parking"/> when it closes. Null: the window shows the map and the dossier only.
     /// </summary>
     public WorldHubParts? Parts { get; set; }
 
-    /// <summary>The tab the hub opens on (<see cref="MapWindow.MapTab"/>, <see cref="MapWindow.FactionsTab"/>, <see cref="MapWindow.ArmyTab"/>).</summary>
-    public int HubTab { get; set; }
-
-    /// <summary>Raised when the hub's tab changed (the router follows it).</summary>
-    public event Action<int>? HubTabChanged;
-
-    /// <summary>Opens the hub (when closed) on <paramref name="tab"/>.</summary>
-    public void OpenHub(int tab)
+    /// <summary>Opens the window «Мир» when it is closed (an open one stays).</summary>
+    public void OpenWorld()
     {
-        HubTab = tab;
         if (_window is null)
         {
             ToggleExpanded();
         }
-        else
-        {
-            _window.ShowTab(tab);
-        }
-    }
-
-    /// <summary>The window tells its tab changed.</summary>
-    internal void TellTab(int tab)
-    {
-        HubTab = tab;
-        HubTabChanged?.Invoke(tab);
     }
 
     /// <summary>Centres the camera on a world point (the big map's click).</summary>

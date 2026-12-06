@@ -286,7 +286,6 @@ ui.poi.toast.lost,Не поместилось и пропало: {0} ×{1},No ro
 ui.window.close,Закрыть,Close
 ui.window.residents_button,Жители (J),Residents (J)
 ui.window.storage_button,Склад (K),Storage (K)
-ui.residents.title,Люди,People
 ui.residents.empty,В поселении пока нет жителей,There are no residents in the settlement yet
 ui.residents.col.name,Имя,Name
 ui.residents.col.profession,Профессия,Profession
@@ -1354,7 +1353,6 @@ ui.advisor.count.blueprint,чертёж,blueprint
 ui.window.hero_button,Вождь (C),Chief (C)
 ui.window.hero_level,Вождь · ур. {0} (C),Chief · lv {0} (C)
 ui.window.hero_talent,Вождь: талант! (C),Chief: talent! (C)
-ui.hero.title,Вождь,Chief
 ui.hero.header,{0} · уровень {1} из {2},{0} · level {1} of {2}
 ui.hero.fame,Слава: {0} — до следующего уровня {1},Fame: {0} — next level at {1}
 ui.hero.fame_top,Слава: {0} — высший уровень,Fame: {0} — the highest level
@@ -2142,22 +2140,16 @@ ui.hud.news_tip,"Вести: что случилось, пока вы смотр
 ui.hud.letters,Письма,Letters
 ui.hud.letters_tip,"Письма гонцов и советников. Каждое письмо записано в летопись (H); число — новые письма.","Letters of messengers and advisers. Each letter is written into the chronicle (H); the number counts the new ones."
 ui.hud.menu_tip,Меню (Esc),Menu (Esc)
-ui.hub.town,Город,Town
-ui.hub.people,Люди,People
-ui.hub.stock,Склад и торговля,Stock and trade
-ui.hub.world,Мир и войско,World and army
-ui.hub.chief,Вождь,Chief
+ui.hub.build,Стройка,Build
+ui.hub.city,Город,Town
+ui.hub.world,Мир,World
+ui.hub.chronicle,Летопись,Chronicle
 ui.hub.chief_level,ур. {0},lv {0}
 ui.hub.chief_talent,ждёт талант,a talent waits
 ui.hub.caravan_here,караван: {0} ч,caravan: {0} h
-ui.hub.page.build,Стройка,Build
-ui.hub.page.residents,Жители,Residents
+ui.hub.page.residents,Люди,People
 ui.hub.page.storage,Склад,Storage
-ui.hub.page.map,Карта,Map
-ui.hub.page.army,Войско,Army
 ui.hub.page.factions,Посольства,Embassies
-ui.hub.page.hero,Вождь,Chief
-ui.hub.page.chronicle,Летопись,Chronicle
 ui.res.percent,{0} %,{0} %
 ui.res.homeless_short,{0} без дома,{0} homeless
 ui.res.idle_short,{0} без дела,{0} idle
@@ -2232,7 +2224,6 @@ ui.card.state.dwellers,Жильцы {0} из {1},Dwellers {0} of {1}
 ui.card.state.day,днём на работе,at work by day
 ui.card.state.night,ночь: все дома,night: everyone home
 ui.card.state.making,Делает: {0},Making: {0}
-ui.assign.title,Назначения,Assignments
 ui.assign.filter.all,Все,All
 ui.assign.filter.idle,Стоят,Standing
 ui.assign.filter.workshops,Мастерские,Workshops
@@ -2283,21 +2274,17 @@ ui.group.follow,За героем,Follow
 ui.group.release,Отпустить,Release
 ui.group.shelter,Укрыть,Shelter
 ui.group.alarm,Тревога,Alarm
-ui.residents.assign,Назначения,Assignments
-ui.residents.assign.tip,Кого на какое место: все места работы и свободные руки,Who works where: every workplace and the free hands
 ui.residents.people,Жители,Residents
 ui.residents.count,{0} из {1},{0} of {1}
-ui.assign.people,Жители,Residents
-ui.assign.people.tip,"Хаб «Люди»: ремёсла, порядок работ и все жители","The hub «People»: the trades, the order of work and every resident"
-ui.hero.tab.chronicle,Летопись,Chronicle
+ui.hero.tab.chronicle,Хроника,Records
 ui.hero.strength,Сила вождя,The chief's strength
 ui.hero.stat.attack,Атака,Attack
 ui.hero.stat.defense,Защита,Defence
 ui.hero.stat.health,Здоровье,Health
 ui.hero.stat.sight,Обзор,Sight
 ui.hero.stat.step,Шаг,Step
-ui.hero.recent,Летопись · последнее,Chronicle · latest
-ui.hero.recent.all,Вся летопись,The whole chronicle
+ui.hero.recent,Хроника · последнее,Records · latest
+ui.hero.recent.all,Вся хроника,All the records
 ui.hero.station.done,пройдено,passed
 ui.hero.station.progress,{0} из {1},{0} of {1}
 ui.hero.station.later,впереди,ahead
@@ -2308,7 +2295,6 @@ ui.hero.talents_later,Новый талант — на ур. {0} (слава {1}
 ui.chronicle.tab.news,Вести,News
 ui.chronicle.tab.letters,Письма,Letters
 ui.chronicle.letters.none,Писем пока не было.,No letters yet.
-ui.storage.hub.title,Склад и торговля,Stock and trade
 ui.storage.short_only,Только дефицит,Short only
 ui.storage.short_only.tip,"Показать только то, чего не хватает мастерским или еде",Show only what the workshops or the food lack
 ui.storage.thin,Где тонко,Running thin
@@ -2325,10 +2311,6 @@ ui.building.school.apprentice,"{0} учится ремеслу «{1}»: день
 ui.building.school.none,Нет ученика: нужен свободный работник,No apprentice: a free laborer is needed
 ui.army.squad.line,{0} · {1} · мораль: {2} · {3},{0} · {1} · morale: {2} · {3}
 ui.army.squads.title,Отряды · {0},Squads · {0}
-ui.world.title,Мир и войско,World and army
-ui.world.tab.map,Карта,Map
-ui.world.tab.factions,Посольства,Embassies
-ui.world.tab.army,Войско,Army
 ui.world.summary,Солдат {0} · жалованье {1} зол./день · сила похода {2},Soldiers {0} · wages {1} gold/day · campaign strength {2}
 ui.world.leader,Ведёт,Leads
 ui.world.leader.line,"Вождь · ур. {0} — атака {1}, защита {2}, здоровье {3}","Chief · level {0} — attack {1}, defence {2}, health {3}"
@@ -2645,15 +2627,15 @@ ui.fx.keys.action.faster,быстрее,faster
 ui.fx.keys.action.build_menu,строительство,build
 ui.fx.keys.action.rotate,повернуть,rotate
 ui.fx.keys.action.build_cancel,отменить стройку,cancel building
-ui.fx.keys.action.assignments,назначения,assignments
-ui.fx.keys.action.storage,склад,storage
-ui.fx.keys.action.factions,народы,factions
-ui.fx.keys.action.trade,торговля,trade
-ui.fx.keys.action.hero,герой,hero
-ui.fx.keys.action.residents,жители,residents
-ui.fx.keys.action.army,войско,army
-ui.fx.keys.action.chronicle,летопись,chronicle
-ui.fx.keys.action.world_map,карта мира,world map
+ui.fx.keys.action.assignments,«Город»: назначения,Town: assignments
+ui.fx.keys.action.storage,«Город»: склад,Town: storage
+ui.fx.keys.action.factions,«Мир»: посольства,World: embassies
+ui.fx.keys.action.trade,«Город»: торговля,Town: trade
+ui.fx.keys.action.hero,«Летопись»: вождь,Chronicle: the chief
+ui.fx.keys.action.residents,«Город»: люди,Town: people
+ui.fx.keys.action.army,«Мир»: войско,World: the army
+ui.fx.keys.action.chronicle,«Летопись»: хроника,Chronicle: records
+ui.fx.keys.action.world_map,«Мир»,World
 ui.fx.keys.action.pause_menu,меню,menu
 ui.fx.keys.action.save_menu,сохранить,save
 ui.fx.keys.action.load_menu,загрузить,load

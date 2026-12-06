@@ -5,85 +5,66 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The left dock of the five hubs (UI v2 wave 3, FINAL-SPEC §5.2, mockup 01; replaces the nine window buttons): a column 56 wide at
-/// x 8, y 48 on the HUD's surface with its frame, five buttons 48 × 40 — «Город» B, «Люди» J, «Склад и торговля» K, «Мир и
-/// войско» M, «Вождь» C — and a hairline after «Склад и торговля» and after «Мир и войско». A button: the hub's icon 32 three pixels
-/// from its left edge (a little dimmed at rest, full and lifted by a pixel under the pointer), its key in a small cap in the bottom
-/// right corner; the active hub gets the accent's tint and ring, its cap filled and a stripe 2 × 24 with a glow on the dock's left
-/// edge. Badges: «17 ч» while a caravan stands at the storage (on «Склад и торговля»), «!» while a talent of the chief waits. The
-/// pointer on a button shows its name and key in a tip beside the dock; the active hub with more than one page shows its pages
-/// there as a row of small buttons (the jumps T, V, O, P, H). The dock only raises <see cref="HubPressed"/> and
-/// <see cref="PageChosen"/>; <see cref="HubRouter"/> opens and closes.
+/// The left dock (UI v2 wave 3, FINAL-SPEC §5.2, mockup 01; step 2 wave 2.6b, UX-35: three windows instead of five hubs): a column 56
+/// wide at x 8, y 48 on the HUD's surface with its frame, four buttons 48 × 40 — the build shelf «Стройка» B, then the windows «Город»
+/// K, «Мир» M and «Летопись» C — with a hairline between the shelf and the windows. A button: the icon 32 three pixels from its left
+/// edge (a little dimmed at rest, full and lifted by a pixel under the pointer), its key in a small cap in the bottom right corner; the
+/// active one gets the accent's tint and ring, its cap filled and a stripe 2 × 24 with a glow on the dock's left edge. Badges: «17 ч»
+/// while a caravan stands at the storage (on «Город»), «!» while a talent of the chief waits (on «Летопись»). The pointer on a button
+/// shows its name and key in a tip beside the dock. A window's pages are its own tabs (<see cref="WindowPageBar"/>), not the dock's.
+/// The dock only raises <see cref="HubPressed"/>; <see cref="HubRouter"/> opens and closes.
 /// </summary>
 public partial class HubDock : Control
 {
     private static readonly Dictionary<Hub, (string Icon, string Name, string Key)> _hubs = new()
     {
-        [Hub.Town] = ("win_build", "ui.hub.town", "B"),
-        [Hub.People] = ("win_residents", "ui.hub.people", "J"),
-        [Hub.Stock] = ("win_stocks", "ui.hub.stock", "K"),
+        [Hub.Build] = ("win_build", "ui.hub.build", "B"),
+        [Hub.City] = ("win_stocks", "ui.hub.city", "K"),
         [Hub.World] = ("win_map", "ui.hub.world", "M"),
-        [Hub.Chief] = ("win_hero", "ui.hub.chief", "C"),
+        [Hub.Chronicle] = ("win_chronicle", "ui.hub.chronicle", "C"),
     };
 
     private readonly Dictionary<Hub, HubSlot> _slots = [];
     private Panel _frame = null!;
     private HubTip _tip = null!;
-    private VBoxContainer _pages = null!;
     private HubRouter? _router;
     private Hub? _active;
     private Hub? _hover;
-    private string _pagesKey = string.Empty;
     private string _chiefNote = string.Empty;
-    private string _stockNote = string.Empty;
+    private string _cityNote = string.Empty;
 
-    /// <summary>A hub's button was pressed (the owner's router opens or closes it).</summary>
+    /// <summary>A button was pressed (the owner's router opens or closes its window).</summary>
     public event Action<Hub>? HubPressed;
-
-    /// <summary>A page of the active hub was chosen in its row (its id).</summary>
-    public event Action<string>? PageChosen;
 
     /// <summary>The button of <paramref name="hub"/>.</summary>
     public Button ButtonOf(Hub hub) => _slots[hub].Button;
 
-    /// <summary>Every hub button, top to bottom (the smoke test measures them).</summary>
+    /// <summary>Every button, top to bottom (the smoke test measures them).</summary>
     public IReadOnlyList<Button> All => [.. HubRouter.Hubs.Select(h => _slots[h].Button)];
 
+    /// <summary>«Стройка».</summary>
+    public Button BuildButton => ButtonOf(Hub.Build);
+
     /// <summary>«Город».</summary>
-    public Button TownButton => ButtonOf(Hub.Town);
+    public Button CityButton => ButtonOf(Hub.City);
 
-    /// <summary>«Люди».</summary>
-    public Button PeopleButton => ButtonOf(Hub.People);
-
-    /// <summary>«Склад и торговля».</summary>
-    public Button StockButton => ButtonOf(Hub.Stock);
-
-    /// <summary>«Мир и войско».</summary>
-    public Button WorldButton => ButtonOf(Hub.World);
-
-    /// <summary>«Вождь».</summary>
-    public Button ChiefButton => ButtonOf(Hub.Chief);
-
-    /// <summary>The hub lit now, or null.</summary>
+    /// <summary>The button lit now, or null.</summary>
     public Hub? Active => _active;
 
-    /// <summary>True while a talent of the chief waits (the «!» on «Вождь»).</summary>
+    /// <summary>True while a talent of the chief waits (the «!» on «Летопись»).</summary>
     public bool TalentPending { get; private set; }
 
     /// <summary>True while a caravan stands at the storage or the hero at a market.</summary>
     public bool CaravanHere { get; private set; }
 
-    /// <summary>The caravan's badge on «Склад и торговля» («17 ч»), or empty.</summary>
-    public string CaravanBadgeText => _slots[Hub.Stock].Badge.Shown;
+    /// <summary>The caravan's badge on «Город» («17 ч»), or empty.</summary>
+    public string CaravanBadgeText => _slots[Hub.City].Badge.Shown;
 
-    /// <summary>True while «Вождь» shows its «!».</summary>
-    public bool ChiefBadgeShown => _slots[Hub.Chief].Badge.Shown.Length > 0;
+    /// <summary>True while «Летопись» shows its «!».</summary>
+    public bool ChiefBadgeShown => _slots[Hub.Chronicle].Badge.Shown.Length > 0;
 
-    /// <summary>The tip beside the dock as shown («Люди J»), or empty when hidden.</summary>
+    /// <summary>The tip beside the dock as shown («Город K»), or empty when hidden.</summary>
     public string TipText => _tip.Visible ? _tip.Text : string.Empty;
-
-    /// <summary>The page buttons of the active hub as shown (their ids), empty when the row is hidden.</summary>
-    public IReadOnlyList<string> PageIds => _pages.Visible ? [.. _pages.GetChildren().Select(c => c.Name.ToString())] : [];
 
     public override void _Ready()
     {
@@ -103,13 +84,10 @@ public partial class HubDock : Control
 
         _tip = new HubTip { Name = "Tip", Visible = false };
         AddChild(_tip);
-        // A column beside the dock: it stays clear of a centred window even on the 1536 canvas of a small screen.
-        _pages = new VBoxContainer { Name = "Pages", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        AddChild(_pages);
         Place();
     }
 
-    /// <summary>Connects the dock to the router whose active hub and pages it shows.</summary>
+    /// <summary>Connects the dock to the router whose active window it shows.</summary>
     public void Bind(HubRouter router)
     {
         _router = router;
@@ -122,7 +100,7 @@ public partial class HubDock : Control
     /// <summary>Presses <paramref name="hub"/>'s button (smoke tests).</summary>
     public void Press(Hub hub) => _slots[hub].Button.EmitSignal(BaseButton.SignalName.Pressed);
 
-    /// <summary>Follows the router: the lit hub and its row of pages (called a few times per second and after a press).</summary>
+    /// <summary>Follows the router: the lit button (called a few times per second and after a press).</summary>
     public void Refresh()
     {
         Hub? active = _router?.Active;
@@ -137,31 +115,30 @@ public partial class HubDock : Control
             QueueRedraw();
         }
 
-        ShowPages();
         ShowTip();
     }
 
     /// <summary>
-    /// Wave 5a: the chief's tip names his level, and while a talent waits his button carries a «!» badge.
+    /// Wave 5a: the tip of «Летопись» names the chief's level, and while a talent waits its button carries a «!» badge.
     /// </summary>
     public void SetChief(int level, bool talentPending)
     {
         TalentPending = talentPending;
-        _slots[Hub.Chief].Badge.Set(talentPending ? "!" : string.Empty, info: false);
+        _slots[Hub.Chronicle].Badge.Set(talentPending ? "!" : string.Empty, info: false);
         _chiefNote = talentPending ? Tr("ui.hub.chief_talent") : string.Format(CultureInfo.InvariantCulture, Tr("ui.hub.chief_level"), level);
         ShowTip();
     }
 
     /// <summary>
-    /// While a caravan stands at the storage «Склад и торговля» carries a badge with how long it stays («17 ч», with
-    /// <paramref name="hoursLeft"/> of at least 0) and its tip says so.
+    /// While a caravan stands at the storage «Город» carries a badge with how long it stays («17 ч», with <paramref name="hoursLeft"/> of
+    /// at least 0) and its tip says so.
     /// </summary>
     public void SetCaravanHere(bool here, int hoursLeft = -1)
     {
         CaravanHere = here;
         bool timer = here && hoursLeft >= 0;
-        _slots[Hub.Stock].Badge.Set(timer ? string.Format(CultureInfo.InvariantCulture, Tr("ui.window.trade_here_badge"), hoursLeft) : string.Empty, info: true);
-        _stockNote = timer ? string.Format(CultureInfo.InvariantCulture, Tr("ui.hub.caravan_here"), hoursLeft) : string.Empty;
+        _slots[Hub.City].Badge.Set(timer ? string.Format(CultureInfo.InvariantCulture, Tr("ui.window.trade_here_badge"), hoursLeft) : string.Empty, info: true);
+        _cityNote = timer ? string.Format(CultureInfo.InvariantCulture, Tr("ui.hub.caravan_here"), hoursLeft) : string.Empty;
         ShowTip();
     }
 
@@ -172,7 +149,7 @@ public partial class HubDock : Control
             return;
         }
 
-        // The active hub's stripe on the dock's left edge, with a soft glow.
+        // The active button's stripe on the dock's left edge, with a soft glow.
         Button button = _slots[hub].Button;
         var stripe = new Rect2(0, button.Position.Y + Tok.SpaceS, 2, button.Size.Y - (2 * Tok.SpaceS));
         Color accent = HudDraw.Hud.Accent;
@@ -184,7 +161,7 @@ public partial class HubDock : Control
         HudDraw.Round(this, stripe, accent, 1);
     }
 
-    // The column: a margin of 4, the buttons 4 apart, a hairline (2 above, 2 under) after «Склад и торговля» and «Мир и войско».
+    // The column: a margin of 4, the buttons 4 apart, a hairline (2 above, 2 under) between the build shelf and the windows.
     private void Place()
     {
         float y = Tok.SpaceXs;
@@ -195,7 +172,7 @@ public partial class HubDock : Control
             button.Position = new Vector2(Tok.SpaceXs, y);
             button.Size = new Vector2(Tok.DockButtonWidth, height);
             y += height + Tok.SpaceXs;
-            if (hub is Hub.Stock or Hub.World)
+            if (hub is Hub.Build)
             {
                 var line = new HudSeparator(vertical: false) { Name = "After" + hub };
                 AddChild(line);
@@ -205,7 +182,6 @@ public partial class HubDock : Control
             }
         }
 
-        y += 0;
         CustomMinimumSize = new Vector2(Tok.DockWidth, y);
         Size = CustomMinimumSize;
         _frame.Position = Vector2.Zero;
@@ -218,8 +194,7 @@ public partial class HubDock : Control
         ShowTip();
     }
 
-    // The tip beside the hovered button: the hub's name, its note (the chief's level, the caravan), its key. Not over the active
-    // hub's row of pages.
+    // The tip beside the hovered button: the name, its note (the chief's level, the caravan), its key.
     private void ShowTip()
     {
         if (_tip is null)
@@ -227,13 +202,13 @@ public partial class HubDock : Control
             return;
         }
 
-        if (_hover is not { } hub || (hub == _active && _pages.Visible))
+        if (_hover is not { } hub)
         {
             _tip.Visible = false;
             return;
         }
 
-        string note = hub == Hub.Chief ? _chiefNote : hub == Hub.Stock ? _stockNote : string.Empty;
+        string note = hub == Hub.Chronicle ? _chiefNote : hub == Hub.City ? _cityNote : string.Empty;
         string text = Tr(_hubs[hub].Name) + (note.Length > 0 ? " · " + note : string.Empty);
         _tip.Present(text, _hubs[hub].Key);
         Button button = _slots[hub].Button;
@@ -241,52 +216,7 @@ public partial class HubDock : Control
         _tip.Visible = true;
     }
 
-    // The active hub's pages beside its button when it has more than one: the page open now is chosen.
-    private void ShowPages()
-    {
-        // A hub window's own tabs are in its head (wave 5): only separate surfaces («Назначения», «Жители») stand beside the dock.
-        IReadOnlyList<HubPage> pages = _active is { } hub && _router is not null ? [.. _router.PagesOf(hub).Where(p => !p.Tab)] : [];
-        string open = _router?.OpenPage?.Id ?? string.Empty;
-        string key = string.Join(',', pages.Select(p => p.Id)) + "|" + open + "|" + TranslationServer.GetLocale();
-        if (key == _pagesKey)
-        {
-            return;
-        }
-
-        _pagesKey = key;
-        foreach (Node child in _pages.GetChildren())
-        {
-            _pages.RemoveChild(child);
-            child.QueueFree();
-        }
-
-        _pages.Visible = pages.Count > 1;
-        if (!_pages.Visible)
-        {
-            return;
-        }
-
-        foreach (HubPage page in pages)
-        {
-            var button = new HudButton(page.Id, Tr(page.TitleKey) + " " + page.Key)
-            {
-                Selected = page.Id == open,
-                Opaque = true,
-                TooltipText = page.TitleKey,
-                SizeFlagsHorizontal = SizeFlags.Fill,
-            };
-            string id = page.Id;
-            button.Pressed += () => PageChosen?.Invoke(id);
-            _pages.AddChild(button);
-        }
-
-        Button anchor = _slots[_active!.Value].Button;
-        _pages.Size = _pages.GetCombinedMinimumSize();
-        _pages.Position = new Vector2(Size.X + Tok.SpaceS, anchor.Position.Y + ((anchor.Size.Y - Tok.HudButton) / 2));
-        ShowTip();
-    }
-
-    // One hub's button with its icon, key cap and badge.
+    // One button with its icon, key cap and badge.
     private sealed class HubSlot
     {
         private readonly TextureRect _icon;

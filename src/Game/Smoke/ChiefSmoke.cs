@@ -58,10 +58,10 @@ public static class ChiefSmoke
         GameWorld world = sim.World!;
         var window = root.GetNode<HeroWindow>("Ui/Root/HeroWindow");
         HubDock buttons = root.Hud.Dock;
-        buttons.Press(Hub.Chief);
-        if (!window.IsOpen)
+        buttons.Press(Hub.Chronicle);
+        if (!window.IsOpen || window.CurrentTab != HeroWindow.ChiefTab)
         {
-            return "chief: the chief's button did not open the hero window";
+            return $"chief: the button «Летопись» did not open the window on «Вождь» (open {window.IsOpen}, tab {window.CurrentTab})";
         }
 
         window.Refresh();

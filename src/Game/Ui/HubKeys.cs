@@ -4,8 +4,8 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The keys of the hub pages that are no windows of their own since UI v2 wave 5 (H the chronicle in «Вождь», T the trade in «Склад и
-/// торговля», O the factions and V the army in «Мир и войско»): a key opens its page, pressed on the page open now it closes the hub.
+/// The keys of the places that are no windows of their own (UI v2 wave 5; step 2 wave 2.6b: H the chronicle in «Летопись», T the trade
+/// in «Город», O the embassies and V the army in «Мир»): a key opens the page that holds its place, pressed on that page it closes it.
 /// Read by physical key code, so it works on every keyboard layout; nothing happens while the host blocks input (a menu, the console)
 /// or without a game. It reads unhandled input, so the city's orders with a selection (H holds) take the key first.
 /// </summary>
@@ -13,7 +13,7 @@ public partial class HubKeys : Node
 {
     private readonly Dictionary<Key, string> _pages = [];
 
-    /// <summary>The hubs' router.</summary>
+    /// <summary>The windows' router.</summary>
     public HubRouter? Router { get; set; }
 
     /// <summary>The host whose input state decides.</summary>

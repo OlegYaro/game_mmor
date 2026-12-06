@@ -16,9 +16,10 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Ui;
 
 /// <summary>
-/// The army of the hub «Мир и войско» (key V; UI v2 wave 5, mockup 06_world; iteration 2 Б9, Б11, Б12; 03_combat_design §4.1, §4.2, §5):
-/// two parts. <see cref="Squads"/>, the hub's left column: the squads as banners — number, role, «6/8», the squad's health, morale in
-/// words and where it stands. The pane itself, the hub's tab «Войско»: the strength by the one formula, the soldiers, their wages a day
+/// The army of the window «Мир» (key V opens the window; UI v2 wave 5, mockup 06_world; iteration 2 Б9, Б11, Б12; 03_combat_design §4.1,
+/// §4.2, §5; step 2 wave 2.6b: no tab of its own): two parts in the window's left column. <see cref="Squads"/>: the squads as banners —
+/// number, role, «6/8», the squad's health, morale in words and where it stands. The pane itself under them: the strength by the one
+/// formula, the soldiers, their wages a day
 /// and who stays home; the campaign — before it «Собрать войско» (the map's dossier opens on the camp to go for) with the militia to take
 /// along and its price, at the banner the live count with «Выступить без них», out its phase and «К войску»; the siege engines. Soldiers
 /// are hired only on the barracks' card (step 2 wave 2.4a, CUT-17, CUT-33); the pane says so in one line. Everything is read from Core;
@@ -41,7 +42,7 @@ public partial class ArmyPane : HubPane
     private KitButton _march = null!;
     private KitButton _resume = null!;
     private KitButton _callOff = null!;
-    private HBoxContainer _militiaRow = null!;
+    private VBoxContainer _militiaRow = null!;
     private Stepper _militia = null!;
     private Label _militiaPrice = null!;
 
@@ -54,7 +55,7 @@ public partial class ArmyPane : HubPane
     /// <summary>True while the battle mode of the assault was sent back to the city (the game root sets it): «К войску» shows.</summary>
     public Func<bool>? BattleDismissed { get; set; }
 
-    /// <summary>The squads' column of the hub (placed by the hub, kept up to date by the pane).</summary>
+    /// <summary>The squads' column of the window «Мир» (placed by the window, kept up to date by the pane).</summary>
     public VBoxContainer Squads { get; private set; } = null!;
 
     /// <summary>The villagers to take along as militia (the stepper; 0 without).</summary>
@@ -97,11 +98,14 @@ public partial class ArmyPane : HubPane
         _campaign.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _campaign.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         left.AddChild(_campaign);
-        _militiaRow = new HBoxContainer { Name = "MilitiaRow", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+        // The militia: the name and the stepper on one line, its price under them (the pane stands in the narrow left column of «Мир»).
+        _militiaRow = new VBoxContainer { Name = "MilitiaRow", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         left.AddChild(_militiaRow);
-        _militiaRow.AddChild(UiTheme.Label("ui.army.militia", UiTheme.Strong));
+        var pick = new HBoxContainer { Name = "MilitiaPick", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+        _militiaRow.AddChild(pick);
+        pick.AddChild(UiTheme.Label("ui.army.militia", UiTheme.Strong));
         _militia = new Stepper("ArmyMilitia", 0, 64, 1) { TooltipText = "ui.army.militia_tip" };
-        _militiaRow.AddChild(_militia);
+        pick.AddChild(_militia);
         _militiaPrice = UiTheme.Label(string.Empty, UiTheme.Muted);
         _militiaPrice.Name = "MilitiaPrice";
         _militiaPrice.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -137,7 +141,7 @@ public partial class ArmyPane : HubPane
         left.AddChild(_engines);
     }
 
-    // The hub's left column: «Отряды · N», a banner per squad, where soldiers are hired.
+    // The window's left column: «Отряды · N», a banner per squad, where soldiers are hired.
     private void BuildSquads()
     {
         Squads = new VBoxContainer { Name = "Squads", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
@@ -178,15 +182,6 @@ public partial class ArmyPane : HubPane
 
         UpdateEngines(sim);
         UpdateCampaign(sim, world, going);
-    }
-
-    /// <summary>Refreshes the squads' column alone (the hub calls it while another tab is shown).</summary>
-    public void RefreshSquads()
-    {
-        if (Host is { IsRunning: true } host && host.Simulation.World is { } world)
-        {
-            UpdateSquads(host.Simulation, world);
-        }
     }
 
     // One banner per squad of the player: number and role, «6/8», its health, morale in words, where it stands.

@@ -39,12 +39,12 @@ public partial class UiShots
             _host.Send(new DevFameCommand(sim.Content.Chief.LevelFame[3]));
             sim.Step(3);
 
-            // The hero window, one shot a tab.
+            // The window «Летопись», one shot a page.
             var hero = _root.GetNode<HeroWindow>("Ui/Root/HeroWindow");
             hero.Open();
             await Frames(5);
             hero.Refresh();
-            string[] tabs = ["chief", "chronicle"]; // UI v2 wave 5: one page and the chronicle
+            string[] tabs = ["chief", "chronicle"]; // «Вождь» and «Хроника»
             for (int i = 0; i < tabs.Length; i++)
             {
                 hero.ShowTab(i);

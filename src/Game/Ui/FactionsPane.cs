@@ -11,8 +11,8 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Ui;
 
 /// <summary>
-/// The embassies of the hub «Мир и войско» (O; UI v2 wave 5, mockup 06_world; FR-FAC-05, FR-UI-04; iteration 2, B12), the hub's tab
-/// «Посольства»: one card per AI faction with the
+/// The embassies of the window «Мир» (O opens the window; UI v2 wave 5, mockup 06_world; FR-FAC-05, FR-UI-04; iteration 2, B12; step 2
+/// wave 2.6b: no tab of their own, they stand under the map's dossier): one card per AI faction with the
 /// relation as a signed number, a word and a bar, what the player knows of it (settlements seen, the strength as counted by his eyes
 /// and scouts, <see cref="FactionsText.Knowledge"/>) and a mark when its chief's Great Horde is on (<see cref="FactionsText.HordeOf"/>).
 /// A click on a card chooses the faction; under the cards the window says what it gives in its stance, shows its Horde with the

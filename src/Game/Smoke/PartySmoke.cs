@@ -71,7 +71,7 @@ public static class PartySmoke
 
         // The window words the arc and the decrees; without a center every decree says why not.
         var window = root.GetNode<HeroWindow>("Ui/Root/HeroWindow");
-        root.Hud.Dock.Press(Hub.Chief);
+        root.Hud.Dock.Press(Hub.Chronicle);
         window.Refresh();
         string party = window.PartyText;
         if (party.Length < 20 || party.Contains("goal.", StringComparison.Ordinal) || party.Contains("party.", StringComparison.Ordinal) || party.Contains("ui.hero", StringComparison.Ordinal))

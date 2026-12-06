@@ -14,8 +14,9 @@ using Godot;
 namespace Game.Ui.Assignments;
 
 /// <summary>
-/// «Назначения» (UI v2 wave 4, CONTROLS §4.2, FINAL-SPEC §5.6, mockup 04_assign; FR-NPC-06): the one place where residents are put to
-/// work, a panel sliding up from the bottom so the town stays in sight above it (key J, «Сменить» of the building card). Left, the
+/// «Назначения», a page of the window «Город» (UI v2 wave 4, CONTROLS §4.2, FINAL-SPEC §5.6, mockup 04_assign; step 2 wave
+/// 2.6b, UX-35: its head carries the window's page bar; FR-NPC-06): the one place where residents are put to work, a panel sliding up
+/// from the bottom so the town stays in sight above it (key J, «Сменить» of the building card). Left, the
 /// board: a column per workplace (its medal, name, state — green when it works, red with the reason when it stands — the portrait slots
 /// of its crew and its free places, the recipe and progress at the foot), filtered «Все / Стоят / Мастерские / Армия» (the old window
 /// «Производство» is the filter «Мастерские»). Right, «Свободные и кому лучше»: for the chosen place the best resident with the reasons
@@ -91,9 +92,6 @@ public partial class AssignmentsPanel : ToggleWindow
     /// <summary>A second click on the chosen column asks to show its building card.</summary>
     public event Action<EntityId>? BuildingRequested;
 
-    /// <summary>The player asked for the hub «Люди» from the head.</summary>
-    public event Action? PeopleRequested;
-
     /// <inheritdoc/>
     protected override Key ToggleKey => Key.J;
 
@@ -101,7 +99,7 @@ public partial class AssignmentsPanel : ToggleWindow
     protected override Vector2 WindowSize => new(Tok.WindowWidth(WindowClass.L) + Tok.CardWidth * 2, PanelHeight);
 
     /// <inheritdoc/>
-    protected override string TitleKey => "ui.assign.title";
+    protected override string TitleKey => "ui.hub.city";
 
     /// <inheritdoc/>
     protected override bool ScrollsContent => false;
@@ -222,7 +220,7 @@ public partial class AssignmentsPanel : ToggleWindow
         ArgumentNullException.ThrowIfNull(head);
         head.AddChild(new TextureRect
         {
-            Texture = WorkshopUi.WindowIcon("residents"),
+            Texture = WorkshopUi.WindowIcon("stocks"),
             MouseFilter = MouseFilterEnum.Ignore,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -234,7 +232,7 @@ public partial class AssignmentsPanel : ToggleWindow
         title.Name = "Title";
         title.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(title);
-        head.AddChild(new KeyCap("AssignKey", "J") { SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        head.AddChild(new KeyCap("AssignKey", "K") { SizeFlagsVertical = SizeFlags.ShrinkCenter });
         head.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(Tok.SpaceXl, 0) });
         for (int i = 0; i < _filters.Length; i++)
         {
@@ -255,12 +253,6 @@ public partial class AssignmentsPanel : ToggleWindow
         _freeHands.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         _freeHands.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(_freeHands);
-
-        // UI v2 wave 5: the hub «Люди» (the trades and the residents) one press away.
-        var people = new KitButton("AssignPeople", ButtonKind.Secondary, "ui.assign.people") { TooltipText = "ui.assign.people.tip", SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        people.SetKey("P");
-        people.Pressed += () => PeopleRequested?.Invoke();
-        head.AddChild(people);
     }
 
     /// <inheritdoc/>
