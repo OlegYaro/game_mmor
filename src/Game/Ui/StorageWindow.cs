@@ -364,7 +364,10 @@ public partial class StorageWindow : KitWindow
 
         // «Где тонко»: the short items with why.
         _thinBox = new VBoxContainer { Name = "Thin", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
-        _thinBox.AddChild(UiTheme.Label("ui.storage.thin", UiTheme.CapsLabel));
+        var thinHead = new HBoxContainer { Name = "ThinHead", MouseFilter = MouseFilterEnum.Ignore };
+        thinHead.AddChild(UiTheme.Label("ui.storage.thin", UiTheme.CapsLabel));
+        thinHead.AddChild(HelpButton.For(HelpTopic.Storage)); // UX-15: how the storages fill (not in the food row: it has no width to spare)
+        _thinBox.AddChild(thinHead);
         _stockPage.AddChild(_thinBox);
 
         // The fill in units and the food: the two things that stop the settlement before an item does; the backpack at the right.

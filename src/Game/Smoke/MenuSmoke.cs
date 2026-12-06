@@ -7,6 +7,7 @@ using Game.Sim;
 using Game.Sound;
 using Game.Ui;
 using Game.Ui.Kit;
+using Game.World;
 using Godot;
 
 namespace Game.Smoke;
@@ -67,7 +68,7 @@ public static class MenuSmoke
             root = GD.Load<PackedScene>("res://Gameplay/GameRoot.tscn").Instantiate<GameRoot>();
             owner.AddChild(root);
             root.Bind(host);
-            return CheckMainMenu(ui, host) ?? CheckPause(root, host) ?? CheckCredits(ui) ?? CheckLoading(ui) ?? Readability(ui, host, root);
+            return CheckMainMenu(ui, host) ?? CheckPause(root, host) ?? CheckWeather(root) ?? CheckShake(root) ?? CheckCredits(ui) ?? CheckLoading(ui) ?? Readability(ui, host, root);
         }
         finally
         {
@@ -154,13 +155,18 @@ public static class MenuSmoke
                 return "menu: «Сбросить вкладку» did not give the trackpad its default";
             }
 
+            if (CheckRebind(menu.Settings) is { } rebind)
+            {
+                return "menu: " + rebind;
+            }
+
             Press(menu, Key.Escape);
             if (menu.OpenWindow is not null)
             {
                 return "menu: Esc did not close the window";
             }
 
-            GD.Print("Smoke menu: «Продолжить» and the newest save's card, N / L / O / Esc / Enter, the new game cards, the saves, the settings' reset");
+            GD.Print("Smoke menu: «Продолжить» and the newest save's card, N / L / O / Esc / Enter, the new game cards, the saves, the settings' reset, a rebound key");
             return null;
         }
         finally
@@ -202,6 +208,120 @@ public static class MenuSmoke
         }
 
         GD.Print("Smoke menu: F5 and F9 open the pause menu's saves on saving and loading, Esc goes back, a closed menu ignores Enter and Space");
+        return null;
+    }
+
+    // Q22 (VIS-19): a storm fades in, rains with as many streaks as its strength asks and strikes lightning; «Погода» off clears the
+    // sky (the forced weather aside, the day's is clear then); a blizzard follows the storm only after the storm has faded.
+    private static string? CheckWeather(GameRoot root)
+    {
+        if (root.Weather is not { } weather)
+        {
+            return "menu: no weather layer";
+        }
+
+        bool kept = UserSettings.Weather;
+        try
+        {
+            weather.Forced = new WeatherNow(WeatherKind.Storm, 1f);
+            weather.Advance(0.5);
+            if (weather.Current.Kind != WeatherKind.Storm || weather.Current.Strength is <= 0f or >= 1f)
+            {
+                return $"menu: the storm did not fade in ({weather.Current})";
+            }
+
+            for (int i = 0; i < 1200 && weather.Strikes == 0; i++)
+            {
+                weather.Advance(0.05);
+            }
+
+            if (weather.Strikes == 0 || weather.Drops == 0 || !weather.Visible)
+            {
+                return $"menu: the storm drew {weather.Drops} streaks and struck {weather.Strikes} times";
+            }
+
+            weather.Forced = new WeatherNow(WeatherKind.Blizzard, 1f);
+            weather.Advance(0.5);
+            if (weather.Current.Kind != WeatherKind.Storm)
+            {
+                return "menu: the blizzard came in before the storm faded";
+            }
+
+            for (int i = 0; i < 200; i++)
+            {
+                weather.Advance(0.05);
+            }
+
+            if (weather.Current != new WeatherNow(WeatherKind.Blizzard, 1f))
+            {
+                return $"menu: the blizzard did not settle ({weather.Current})";
+            }
+
+            weather.Forced = null;
+            UserSettings.SetWeather(false);
+            for (int i = 0; i < 200; i++)
+            {
+                weather.Advance(0.05);
+            }
+
+            if (weather.Target != WeatherNow.Clear || weather.Current.Strength > 0f || weather.Drops != 0 || weather.Visible)
+            {
+                return $"menu: «Погода» off left {weather.Current} with {weather.Drops} streaks";
+            }
+        }
+        finally
+        {
+            weather.Forced = null;
+            UserSettings.SetWeather(kept);
+        }
+
+        GD.Print("Smoke menu: a storm fades in and strikes lightning, a blizzard waits for it to fade, «Погода» off clears the sky");
+        return null;
+    }
+
+    // Q25 (UX-30): «Тряска и вспышки: нет» leaves the camera still and the storm without lightning; «мягко» shakes less than «полностью».
+    private static string? CheckShake(GameRoot root)
+    {
+        if (root.Weather is not { } weather || root.View?.Camera is not { } camera)
+        {
+            return "menu: no weather layer or camera for the shake check";
+        }
+
+        ShakeLevel kept = UserSettings.Shake;
+        float before = camera.Trauma;
+        try
+        {
+            UserSettings.SetShake(ShakeLevel.Off);
+            camera.AddTrauma(0.5f);
+            float off = camera.Trauma - before;
+            weather.Forced = new WeatherNow(WeatherKind.Storm, 1f);
+            int strikes = weather.Strikes;
+            for (int i = 0; i < 600; i++)
+            {
+                weather.Advance(0.05);
+            }
+
+            int struck = weather.Strikes - strikes;
+            UserSettings.SetShake(ShakeLevel.Soft);
+            float soft0 = camera.Trauma;
+            camera.AddTrauma(0.1f);
+            float soft = camera.Trauma - soft0;
+            UserSettings.SetShake(ShakeLevel.Full);
+            float full0 = camera.Trauma;
+            camera.AddTrauma(0.1f);
+            float full = camera.Trauma - full0;
+            if (off != 0f || struck != 0 || soft <= 0f || soft >= full)
+            {
+                return $"menu: shake «нет» added trauma {off} and struck {struck} times; «мягко» {soft}, «полностью» {full}";
+            }
+        }
+        finally
+        {
+            weather.Forced = null;
+            UserSettings.SetShake(kept);
+        }
+
+        GD.Print("Smoke menu: «Тряска и вспышки: нет» keeps the camera still and the storm dark without lightning, «мягко» shakes less");
         return null;
     }
 
@@ -336,6 +456,56 @@ public static class MenuSmoke
 
         GD.Print($"Smoke menu readability: {views} views of the menu windows (crystal and parchment, ru and en, 1280x720 and 2560x1440): no cut text, nothing out of its window");
         return null;
+    }
+
+    // Q20 (UX-04): on «Управление» the city's «hold» takes another key from a press of its button and the next key; a key another
+    // order has is refused; the game plays with the new key at once; «Сбросить вкладку» brings the file's keys back. The player's
+    // own keys are put back as they were.
+    private static string? CheckRebind(Game.Ui.SettingsPanel settings)
+    {
+        const string Hold = "city.selection.H";
+        var kept = new Dictionary<string, string>(UserSettings.KeyOverrides, StringComparer.Ordinal);
+        try
+        {
+            UserSettings.SetKeyOverrides(new Dictionary<string, string>());
+            settings.ShowTab(4);
+            if (!settings.KeyButtons.TryGetValue(Hold, out Game.Menu.MenuItemButton? button) || settings.KeyButtons.Count < 10)
+            {
+                return $"«Управление» lists {settings.KeyButtons.Count} keys that can move, without the city's «hold»";
+            }
+
+            button.EmitSignal(BaseButton.SignalName.Pressed);
+            if (settings.Capturing != Hold)
+            {
+                return "pressing the button of «hold» did not wait for a key";
+            }
+
+            settings._Input(new InputEventKey { Pressed = true, Keycode = Key.Q, PhysicalKeycode = Key.Q });
+            if (Game.Gameplay.KeyTable.Shared.ActionOf(Game.Gameplay.KeyContext.City, "Q", selection: true) != "attack" || settings.KeyStatus.Text.Length == 0)
+            {
+                return "Q, the key of «attack», was given to «hold» or nothing said why not";
+            }
+
+            button.EmitSignal(BaseButton.SignalName.Pressed);
+            settings._Input(new InputEventKey { Pressed = true, Keycode = Key.U, PhysicalKeycode = Key.U });
+            if (Game.Gameplay.KeyTable.Shared.ActionOf(Game.Gameplay.KeyContext.City, "U", selection: true) != "hold"
+                || UserSettings.KeyOverrides.GetValueOrDefault(Hold) != "U" || button.Title != "U")
+            {
+                return $"U did not become the key of «hold» (button {button.Title}, stored {UserSettings.KeyOverrides.GetValueOrDefault(Hold)})";
+            }
+
+            KitIds.Find<Button>(settings, "SettingsReset")!.EmitSignal(BaseButton.SignalName.Pressed);
+            if (UserSettings.KeyOverrides.Count != 0 || Game.Gameplay.KeyTable.Shared.ActionOf(Game.Gameplay.KeyContext.City, "H", selection: true) != "hold" || button.Title != "H")
+            {
+                return "«Сбросить вкладку» did not bring the keys of the file back";
+            }
+
+            return null;
+        }
+        finally
+        {
+            UserSettings.SetKeyOverrides(kept);
+        }
     }
 
     private static void Press(Node target, Key key)

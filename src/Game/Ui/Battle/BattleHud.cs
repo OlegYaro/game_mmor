@@ -50,7 +50,7 @@ public partial class BattleHud : Control
     private VBoxContainer _other = null!;
     private StatusLine _otherLine = null!;
     private KitButton _toDefence = null!;
-    private ConfirmationDialog? _question;
+    private BattleQuestion _question = null!;
     private StatusLine _assembly = null!;
     private Bar _assemblyBar = null!;
 
@@ -129,8 +129,8 @@ public partial class BattleHud : Control
     /// <summary>The bar of the engines' set-up at an assault's approaches, shown while any engine must be set up (wave 4a).</summary>
     public Bar AssemblyBar => _assemblyBar;
 
-    /// <summary>The last question the HUD asked (the price of the militia or of the retreat); smoke tests answer it.</summary>
-    public ConfirmationDialog? LastQuestion => _question is not null && IsInstanceValid(_question) ? _question : null;
+    /// <summary>The question the HUD asks now (the price of the militia or of the retreat; Q15: a card over the field), or null; smoke tests answer it.</summary>
+    public BattleQuestion? LastQuestion => _question is { Asking: true } ? _question : null;
 
     public override void _Ready()
     {
@@ -150,7 +150,10 @@ public partial class BattleHud : Control
         var middle = new HBoxContainer { Name = "Middle", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill };
         root.AddChild(middle);
         middle.AddChild(LeftColumn());
-        middle.AddChild(new Control { Name = "Field", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        var field = new Control { Name = "Field", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        middle.AddChild(field);
+        _question = new BattleQuestion();
+        field.AddChild(_question);
         var right = new VBoxContainer { Name = "Right", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkBegin, ThemeTypeVariation = UiTheme.TightColumn };
         middle.AddChild(right);
         Engine = new EnginePanel { SizeFlagsVertical = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(Tok.CardWidth, 0) };
@@ -222,7 +225,8 @@ public partial class BattleHud : Control
         _deploy = new VBoxContainer { Name = "Deploy", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, Visible = false };
         left.AddChild(_deploy);
         _deploy.AddChild(new Notice("DeployNotice", NoticeLevel.Important, Tr("ui.battle.deploy_notice")));
-        StartButton = new KitButton("BattleStart", ButtonKind.Primary, "ui.battle.start") { SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        // Q15 (audit BAT-02): «В бой» is the main button of the deployment, as wide as the card above it.
+        StartButton = new KitButton("BattleStart", ButtonKind.Primary, "ui.battle.start") { SizeFlagsHorizontal = SizeFlags.Fill, CustomMinimumSize = new Vector2(Tok.CardWidth, Tok.ButtonHeight) };
         StartButton.Pressed += () =>
         {
             if (_host is { IsRunning: true } host)
@@ -292,12 +296,7 @@ public partial class BattleHud : Control
             _host.Toast -= OnToast;
         }
 
-        if (_question is not null && IsInstanceValid(_question))
-        {
-            _question.QueueFree();
-        }
-
-        _question = null;
+        _question?.Drop();
         _host = null;
         _mode = null;
         _theatre = null;
@@ -517,7 +516,7 @@ public partial class BattleHud : Control
             return;
         }
 
-        Ask(RaidPanel.PriceText(host.Simulation, quote, k => Tr(k)), () => _host?.Send(new CallMilitiaCommand(true)));
+        Ask(RaidPanel.PriceText(host.Simulation, quote, k => Tr(k)), Tr("ui.battle2.confirm.militia"), ButtonKind.Primary, () => _host?.Send(new CallMilitiaCommand(true)));
     }
 
     /// <summary>«Штурм!» of the approaches: the campaign's storm (<see cref="CampaignRules.AssaultOrder"/>); the pause of the approaches lifts.</summary>
@@ -546,7 +545,7 @@ public partial class BattleHud : Control
 
         string price = string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.retreat_question"), BattleOrders.RearGuard(host.Simulation, theatre),
             host.Simulation.Content.Combat.SquadRules.RetreatMoralePenalty);
-        Ask(price, () =>
+        Ask(price, Tr("ui.battle.retreat"), ButtonKind.Danger, () =>
         {
             _host?.Send(new CampaignOrderCommand(CampaignRules.WithdrawOrder));
             Ordered?.Invoke();
@@ -579,15 +578,8 @@ public partial class BattleHud : Control
         }
     }
 
-    private void Ask(string question, Action yes)
-    {
-        if (_question is not null && IsInstanceValid(_question))
-        {
-            _question.QueueFree();
-        }
-
-        _question = UiKit.AskText(this, question, yes);
-    }
+    // Q15 (R4 П6): the question is a card of the Kit over the field, not the system dialog; the action is named on its button.
+    private void Ask(string question, string yesText, ButtonKind yesKind, Action yes) => _question.Ask(question, yesText, yesKind, yes);
 
     private void OnSpeed(int index)
     {

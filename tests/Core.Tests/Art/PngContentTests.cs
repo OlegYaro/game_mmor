@@ -24,7 +24,7 @@ public sealed class PngContentTests
     private static List<string> AtlasPaths() =>
     [
         ArtGenerator.TilesPath, ArtGenerator.ObjectsPath, ArtGenerator.BuildingsPath, ArtGenerator.BuildingsEmitPath,
-        ArtGenerator.CreaturesPath, IconArt.AtlasPath, PortraitArt.AtlasPath, .. UiAtlasLayout.Styles.Select(UiArt.AtlasPath),
+        ArtGenerator.CreaturesPath, IconArt.AtlasPath, PortraitArt.AtlasPath, StreetArt.AtlasPath, .. UiAtlasLayout.Styles.Select(UiArt.AtlasPath),
     ];
 
     // A PNG of the given content written by hand: the IDAT stream compressed at the given level and cut into chunks of the given size.

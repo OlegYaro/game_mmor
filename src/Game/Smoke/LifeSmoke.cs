@@ -116,7 +116,79 @@ public static class LifeSmoke
         layer.Sync();
         return CheckStanding(sim, layer) ?? CheckStillness(sim, layer) ?? CheckShadows(sim, shadows) ?? CheckMoments(host, layer)
             ?? CheckAnimals(host, root, view, animals, ids) ?? CheckBuildings(sim, view, buildings, fx, ids)
-            ?? CheckFall(host, root, combat, bodies, area) ?? CheckCaravan(host, root);
+            ?? CheckFall(host, root, combat, bodies, area) ?? CheckCaravan(host, root) ?? CheckStreet(host, root, view, ids);
+    }
+
+    // Q21 (VIS-16): children play in front of the houses the rules pick, the storage's dog trots up to a passer-by and barks, sheep or
+    // pigs graze in a pen beside the field when it has one; in the alarm the children and the dog go and the pen stays.
+    private static string? CheckStreet(SimulationHost host, GameRoot root, WorldView view, Dictionary<UiShots.Piece, EntityId> ids)
+    {
+        if (root.Street is not { } street)
+        {
+            return "life: no street layer";
+        }
+
+        // Q23 (VIS-36): the cart's creak and its horse's snort load (the oggs are imported) and the street has a way to play them.
+        if (Sound.AudioRoot.Instance is { Bank.Config: not null } audio
+            && (!audio.Bank.TryGet(StreetRules.CartCreakSound, out _, out _) || !audio.Bank.TryGet(StreetRules.HorseSnortSound, out _, out _) || street.PlaySound is null))
+        {
+            return "life: the cart sounds are not loaded or not wired";
+        }
+
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        int games = 0, pens = 0;
+        foreach ((UiShots.Piece piece, EntityId id) in ids)
+        {
+            Building b = world.Buildings.Get(id);
+            (int w, int h) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+            games += piece.Id == "house" && StreetRules.PlaySpot(b.X, b.Y, w, h, (x, y) => StreetLife.Ground(world, x, y, pen: false)) is not null ? 1 : 0;
+            pens += piece.Id == "field" && StreetRules.PenSite(b.X, b.Y, w, h, (x, y) => StreetLife.Ground(world, x, y, pen: true)) is not null ? 1 : 0;
+        }
+
+        Building storage = world.Buildings.Get(ids.First(p => p.Key.Id == "storage").Value);
+        view.Camera.CenterOnTile(storage.X, storage.Y + 2);
+        street.Repopulate();
+        street.Refresh(0.05);
+        var census = street.Census();
+        if (census.Dogs != 1 || census.Children != Math.Min(games, StreetRules.MaxPlaySpots) * StreetRules.ChildrenPerSpot
+            || census.Pens != Math.Min(pens, StreetRules.MaxPens) || census.PenAnimals < 2 * census.Pens)
+        {
+            return $"life: the street shows {census}, the rules want {games} games of children, a dog and {pens} pens";
+        }
+
+        bool greeted = false;
+        host.Send(new MoveHeroCommand(storage.X + 1, storage.Y + 4));
+        for (int i = 0; i < 1600 && !greeted; i++)
+        {
+            sim.Step();
+            root.HeroLayer?.Sync();
+            street.Refresh(0.05);
+            greeted = street.DogsGreeting > 0;
+        }
+
+        if (!greeted)
+        {
+            return "life: the dog never trotted up to anyone";
+        }
+
+        host.Send(new SetAlarmCommand(true));
+        sim.Step();
+        for (int i = 0; i < 60; i++)
+        {
+            street.Refresh(0.05);
+        }
+
+        var alarmed = street.Census();
+        host.Send(new SetAlarmCommand(false));
+        sim.Step(300);
+        if (alarmed.Children != 0 || alarmed.Dogs != 0 || alarmed.Pens != census.Pens)
+        {
+            return $"life: in the alarm the street shows {alarmed}";
+        }
+
+        GD.Print($"Smoke life: street {census}, the dog greeted a passer-by, the street emptied in the alarm");
+        return null;
     }
 
     // The idle residents breathe or sit, each at its own spot of the tile and with its look.

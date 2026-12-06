@@ -56,6 +56,36 @@ public partial class CommandMode
     /// <summary>The input context of the keys now: the battle's in the battle mode, else the city's.</summary>
     public KeyContext KeyContextNow => _state.BattleActive ? KeyContext.Battle : KeyContext.City;
 
+    /// <summary>Q13 (UX-05): the context of the key sheet (F1): the map's while the world map is open, else <see cref="KeyContextNow"/>.</summary>
+    public KeyContext SheetContext => _state.KeyContext;
+
+    /// <summary>Q13 (UX-05): true while the build mode owns the mouse (the sheet shows its keys then).</summary>
+    public bool BuildModeOn => _state.BuildModeActive;
+
+    /// <summary>
+    /// Q19 (UX-27): a right click on the minimap sends the selected fighters to tile (<paramref name="x"/>, <paramref name="y"/>),
+    /// like a right click on the ground (Core checks the tile). Without fighters selected, or while the build mode owns the mouse,
+    /// it says what to do and sends nothing.
+    /// </summary>
+    public bool OrderToTile(int x, int y)
+    {
+        if (!Running || _state.BuildModeActive)
+        {
+            return false;
+        }
+
+        if (_selected.Count == 0)
+        {
+            _host!.ShowToast("ui.command.select_first");
+            return false;
+        }
+
+        _host!.Send(new CommandMoveCommand(new UnitSelection(_selected), x, y));
+        (int px, int py) = Core.Geometry.IsoProjection.TileCenter(x, y);
+        Flash(new Vector2(px, py), CombatOrderKind.Move);
+        return true;
+    }
+
     /// <summary>The orders the ring offers now, in ring order (those the key table binds for a selection in the context).</summary>
     public IReadOnlyList<string> RingActions => RingOrders.For(KeyTable.Shared, KeyContextNow);
 

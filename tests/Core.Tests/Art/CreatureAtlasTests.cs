@@ -125,12 +125,20 @@ public sealed class CreatureAtlasTests
         Assert.Contains(DollArt.PantsAlpha, TagsOf("resident_farmer_walk_se"));
         Assert.DoesNotContain(DollArt.PantsAlpha, TagsOf("resident_specialist_walk_se"));
 
+        // Q18: every doll wears a tagged tunic the squad's colour goes on, the guard's tabard included.
+        foreach ((string set, _, _) in Sets())
+        {
+            Assert.True(CountAlpha($"{set}_walk_se", DollArt.TunicAlpha) > 20, set + " has no tagged tunic");
+        }
+
+        Assert.True(CountAlpha("resident_guard_walk_se", DollArt.TunicAlpha) > CountAlpha("resident_farmer_walk_se", DollArt.TunicAlpha) / 2);
+
         // No other atlas uses the tag alphas.
         foreach (Canvas atlas in new[] { _art.Tiles, _art.Objects, _art.Buildings })
         {
             for (int i = 3; i < atlas.Pixels.Length; i += 4)
             {
-                Assert.False(atlas.Pixels[i] is DollArt.HairAlpha or DollArt.SkinAlpha or DollArt.PantsAlpha, $"a tag alpha at byte {i}");
+                Assert.False(atlas.Pixels[i] is DollArt.HairAlpha or DollArt.SkinAlpha or DollArt.PantsAlpha or DollArt.TunicAlpha, $"a tag alpha at byte {i}");
             }
         }
     }
@@ -201,6 +209,22 @@ public sealed class CreatureAtlasTests
         Assert.Equal(CreatureArt.AtlasWidth, _art.Creatures.Width);
         Assert.InRange(_art.Creatures.Height, 32, CreatureArt.MaxHeight);
         Assert.Equal(CreatureArt.Specs.Count, _art.Cells.Count(c => c.Atlas == CreatureArt.AtlasId));
+    }
+
+    // Pixels of the first frame of a cell with the alpha `tag`.
+    private static int CountAlpha(string id, byte tag)
+    {
+        AtlasCell cell = Cell(id);
+        int count = 0;
+        for (int y = cell.Y; y < cell.Y + cell.H; y++)
+        {
+            for (int x = cell.X; x < cell.X + cell.W; x++)
+            {
+                count += _art.Creatures.Get(x, y).A == tag ? 1 : 0;
+            }
+        }
+
+        return count;
     }
 
     private static HashSet<byte> TagsOf(string id)

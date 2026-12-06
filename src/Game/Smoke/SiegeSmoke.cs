@@ -133,6 +133,34 @@ public static class SiegeSmoke
             return "siege: the cauldron was not fitted or is not drawn over the gate";
         }
 
-        return siege.IsBound && siege.EffectCount == 0 ? null : "siege: the siege layer is not bound or draws effects without a pour";
+        if (!siege.IsBound || siege.EffectCount != 0)
+        {
+            return "siege: the siege layer is not bound or draws effects without a pour";
+        }
+
+        return CheckCollapse(sim, root, siege, gate, ram);
+    }
+
+    // Q16 (VIS-24): the gate broken by the ram falls as a picture — its copy leans and fades, its own sprite hides, a heap of stones stays.
+    private static string? CheckCollapse(CoreSimulation sim, GameRoot root, SiegeLayer siege, EntityId gate, EntityId ram)
+    {
+        if (root.GetNodeOrNull<BuildingLayer>("BuildingLayer") is not { } buildings)
+        {
+            return "siege: no building layer";
+        }
+
+        buildings.Refresh();
+        int before = siege.CollapsesStarted;
+        Fortifications.Damage(sim, gate, int.MaxValue / 2, ram);
+        siege._Process(0.1);
+        if (siege.CollapsesStarted != before + 1 || siege.FallingCount == 0 || buildings.SpriteOf(gate) is { Visible: true })
+        {
+            return $"siege: the broken gate did not fall (falls {siege.CollapsesStarted - before}, falling {siege.FallingCount}, own sprite shown {buildings.SpriteOf(gate)?.Visible}, "
+                + $"miss '{siege.LastCollapseMiss}', gate hp {(sim.World!.Durabilities.TryGet(gate, out Durability d) ? d.Hp : -1)})";
+        }
+
+        siege._Process(CollapseFx.Seconds + 0.1);
+        return siege.FallingCount == 0 && siege.GatePileCount == 1 ? null
+            : $"siege: after the fall {siege.FallingCount} copies still fall and {siege.GatePileCount} gates lie in heaps (want 0 and 1)";
     }
 }

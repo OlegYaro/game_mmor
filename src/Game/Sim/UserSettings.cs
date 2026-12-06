@@ -39,10 +39,32 @@ public static class UserSettings
     private const string BuildMenuKey = "build_menu";
     private const string PlatesKey = "plates_for_all";
     private const string WarpBrakeKey = "warp_brake_construction";
+    private const string WeatherKey = "weather";
+    private const string ShakeKey = "shake";
     private const string MapSection = "map";
     private const string MapLayerPrefix = "layer_";
+    private const string KeysSection = "keys";
 
     private static readonly bool[] _mapLayers = Enumerable.Repeat(true, MapLayers.All.Length).ToArray();
+    private static Dictionary<string, string> _keys = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Q20 (UX-04): the player's own keys, binding id («city.selection.H») to key name, over <c>data/ui/keys.json</c> (the file
+    /// itself never changes; <c>Game.Gameplay.KeyRebind</c> applies them). Empty: the keys of the file.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> KeyOverrides => _keys;
+
+    /// <summary>Raised after <see cref="KeyOverrides"/> changed (the key table is built again).</summary>
+    public static event Action? KeysChanged;
+
+    /// <summary>Replaces the player's own keys, tells the game and saves.</summary>
+    public static void SetKeyOverrides(IReadOnlyDictionary<string, string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        _keys = new Dictionary<string, string>(keys, StringComparer.Ordinal);
+        KeysChanged?.Invoke();
+        Save();
+    }
 
     // Volume of each bus (0 to 1), in the order of AudioBusKind; the music a little lower so the signals stand out.
     private static readonly float[] _busDefaults = [0.7f, 0.8f, 0.8f, 0.8f];
@@ -259,6 +281,40 @@ public static class UserSettings
         }
     }
 
+    /// <summary>«Погода» (Q22, VIS-19): rain, thunderstorms and blizzards over the world, only the look; on by default.</summary>
+    public static bool Weather { get; private set; } = true;
+
+    /// <summary>Raised after <see cref="Weather"/> changed.</summary>
+    public static event Action? WeatherChanged;
+
+    /// <summary>Turns «Погода» on or off and saves.</summary>
+    public static void SetWeather(bool on)
+    {
+        if (Weather != on)
+        {
+            Weather = on;
+            WeatherChanged?.Invoke();
+            Save();
+        }
+    }
+
+    /// <summary>«Тряска и вспышки» (Q25, UX-30): the camera's shake, the hold and flash of a blow, the lightning; all of it by default.</summary>
+    public static Game.World.ShakeLevel Shake { get; private set; } = Game.World.ShakeLevel.Full;
+
+    /// <summary>Raised after <see cref="Shake"/> changed.</summary>
+    public static event Action? ShakeChanged;
+
+    /// <summary>Sets «Тряска и вспышки» and saves.</summary>
+    public static void SetShake(Game.World.ShakeLevel level)
+    {
+        if (Shake != level)
+        {
+            Shake = level;
+            ShakeChanged?.Invoke();
+            Save();
+        }
+    }
+
     /// <summary>The volume (0 to 1) of a bus: music, ambience, effects or interface.</summary>
     public static float BusVolume(AudioBusKind bus) => _busVolumes[(int)bus];
 
@@ -306,6 +362,8 @@ public static class UserSettings
             BuildMenu = UiPrefs.BuildMenuOr(config.GetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenuMode.Shelf)).AsString());
             PlatesForAll = config.GetValue(Section, PlatesKey, false).AsBool();
             WarpBrakeOnConstruction = config.GetValue(Section, WarpBrakeKey, false).AsBool();
+            Weather = config.GetValue(Section, WeatherKey, true).AsBool();
+            Shake = Game.World.ShakeRules.FromInt(config.GetValue(Section, ShakeKey, 0).AsInt32());
             foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
             {
                 float value = config.GetValue(Section, BusKey(bus), _busDefaults[(int)bus]).AsSingle();
@@ -314,6 +372,15 @@ public static class UserSettings
             foreach (MapLayer layer in MapLayers.All)
             {
                 _mapLayers[(int)layer] = config.GetValue(MapSection, MapLayerPrefix + MapLayers.Name(layer), true).AsBool();
+            }
+
+            _keys = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (config.HasSection(KeysSection))
+            {
+                foreach (string id in config.GetSectionKeys(KeysSection))
+                {
+                    _keys[id] = config.GetValue(KeysSection, id, string.Empty).AsString();
+                }
             }
 
             // A cinema value the player never chose is absent: the data's default stays in charge of it.
@@ -396,6 +463,8 @@ public static class UserSettings
         config.SetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenu));
         config.SetValue(Section, PlatesKey, PlatesForAll);
         config.SetValue(Section, WarpBrakeKey, WarpBrakeOnConstruction);
+        config.SetValue(Section, WeatherKey, Weather);
+        config.SetValue(Section, ShakeKey, (int)Shake);
         if (_uiTheme is { } style)
         {
             config.SetValue(Section, UiThemeKey, UiPrefs.Id(style));
@@ -408,6 +477,11 @@ public static class UserSettings
         foreach (MapLayer layer in MapLayers.All)
         {
             config.SetValue(MapSection, MapLayerPrefix + MapLayers.Name(layer), _mapLayers[(int)layer]);
+        }
+
+        foreach ((string id, string key) in _keys)
+        {
+            config.SetValue(KeysSection, id, key);
         }
 
         if (_cinema is { } cinema)

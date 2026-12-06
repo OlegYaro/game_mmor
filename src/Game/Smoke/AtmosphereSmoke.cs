@@ -117,6 +117,11 @@ public static class AtmosphereSmoke
             return $"atmosphere: high quality has grade {view.PostFx.Visible}, clouds {clouds}, wind {wind}, water {RiverLayer.Styled}, particles {view.Ambient.Capacity}";
         }
 
+        if (CheckOmen(view) is { } omen)
+        {
+            return omen;
+        }
+
         // The wind is the material of the object and decor layers; its mask bends crowns and grass, never rocks.
         WorldChunk chunk = view.Chunks.Active.Values.First();
         TileSetAtlasSource objects = (TileSetAtlasSource)view.Chunks.Art!.TileSet.GetSource(WorldArt.ObjectSource);
@@ -129,6 +134,44 @@ public static class AtmosphereSmoke
             return "atmosphere: the wind is not on the object layers, or its mask does not bend the trees only";
         }
 
+        return null;
+    }
+
+    // Q24 (VIS-37): a new game shows no omen; a raid coming from the east raises smoke at the right edge of the view and sends crows
+    // circling; the omen goes when the news does.
+    private static string? CheckOmen(WorldView view)
+    {
+        AmbientFx ambient = view.Ambient;
+        ambient._Process(0.05);
+        if (ambient.Omen != OmenStage.None)
+        {
+            return $"atmosphere: a new game already shows the omen {ambient.Omen}";
+        }
+
+        ambient.ForcedOmen = (OmenStage.Coming, Vector2.Right);
+        for (int i = 0; i < 60; i++)
+        {
+            ambient._Process(0.05);
+        }
+
+        (int smoke, int crows) = ambient.OmenCensus();
+        Rect2 seen = view.Camera.VisibleWorldRect;
+        bool right = ambient.OmenSide.X > 0.9f;
+        ambient.ForcedOmen = (OmenStage.None, Vector2.Up);
+        // The last puffs may start up to a look (1 s) later and live 5 s at most.
+        for (int i = 0; i < 130; i++)
+        {
+            ambient._Process(0.05);
+        }
+
+        (int smokeAfter, _) = ambient.OmenCensus();
+        ambient.ForcedOmen = null;
+        if (smoke < 10 || crows < 3 || !right || ambient.Omen != OmenStage.None || smokeAfter > 0)
+        {
+            return $"atmosphere: a coming raid shows {smoke} puffs of smoke and {crows} crows on side {ambient.OmenSide} of view {seen}; {smokeAfter} puffs after the news is gone";
+        }
+
+        GD.Print($"Smoke atmosphere: a coming raid from the east smokes at the right edge ({smoke} puffs) and sends {crows} crows; the omen goes with the news");
         return null;
     }
 

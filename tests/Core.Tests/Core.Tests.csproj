@@ -47,7 +47,19 @@
     <!-- The Godot-free logic of the battle's show and the enemy's intent (iteration 2, Б3, Б17). -->
     <Compile Include="../../src/Game/World/CrowdSolver.cs" Link="World/CrowdSolver.cs" />
     <Compile Include="../../src/Game/Ui/EnemyIntent.cs" Link="Ui/EnemyIntent.cs" />
+    <Compile Include="../../src/Game/Ui/PlateCrowd.cs" Link="Ui/PlateCrowd.cs" />
+    <Compile Include="../../src/Game/Ui/KeySheet.cs" Link="Ui/KeySheet.cs" />
+    <Compile Include="../../src/Game/Ui/HelpTopics.cs" Link="Ui/HelpTopics.cs" />
+    <Compile Include="../../src/Game/Ui/CursorVerb.cs" Link="Ui/CursorVerb.cs" />
     <Compile Include="../../src/Game/World/BuildJuice.cs" Link="World/BuildJuice.cs" />
+    <Compile Include="../../src/Game/World/CollapseFx.cs" Link="World/CollapseFx.cs" />
+    <Compile Include="../../src/Game/World/SquadColors.cs" Link="World/SquadColors.cs" />
+    <Compile Include="../../src/Game/World/MinimapMarks.cs" Link="World/MinimapMarks.cs" />
+    <Compile Include="../../src/Game/World/StreetRules.cs" Link="World/StreetRules.cs" />
+    <Compile Include="../../src/Game/World/WeatherRules.cs" Link="World/WeatherRules.cs" />
+    <Compile Include="../../src/Game/World/RaidOmenRules.cs" Link="World/RaidOmenRules.cs" />
+    <Compile Include="../../src/Game/World/ShakeRules.cs" Link="World/ShakeRules.cs" />
+    <Compile Include="../../src/Game/World/ClanHeraldry.cs" Link="World/ClanHeraldry.cs" />
     <!-- The Godot-free logic of the cinema (ADR 0019); its data types come with SchemaGen, the UI atlas layout with ArtGen. -->
     <Compile Include="../../src/Game/Cinema/MomentWatcher.cs" Link="Cinema/MomentWatcher.cs" />
     <Compile Include="../../src/Game/Cinema/MomentText.cs" Link="Cinema/MomentText.cs" />
@@ -58,12 +70,15 @@
     <Compile Include="../../src/Game/Cinema/MomentPlanner.cs" Link="Cinema/MomentPlanner.cs" />
     <Compile Include="../../src/Game/Cinema/Chronicle.cs" Link="Cinema/Chronicle.cs" />
     <Compile Include="../../src/Game/Cinema/SceneAim.cs" Link="Cinema/SceneAim.cs" />
+    <Compile Include="../../src/Game/Cinema/AlbumRules.cs" Link="Cinema/AlbumRules.cs" />
+    <Compile Include="../../src/Game/Cinema/RaidClueRules.cs" Link="Cinema/RaidClueRules.cs" />
     <!-- The Godot-free logic of the advisor (step 2 wave 2.5), the storage alerts and the key rules; the advisor's data type comes with SchemaGen. -->
     <Compile Include="../../src/Game/Advice/Advisor.cs" Link="Advice/Advisor.cs" />
     <Compile Include="../../src/Game/Advice/AdvisorFixes.cs" Link="Advice/AdvisorFixes.cs" />
     <Compile Include="../../src/Game/Advice/StorageAlerts.cs" Link="Advice/StorageAlerts.cs" />
     <Compile Include="../../src/Game/Advice/GrowthSheet.cs" Link="Advice/GrowthSheet.cs" />
     <Compile Include="../../src/Game/Gameplay/InputRules.cs" Link="Gameplay/InputRules.cs" />
+    <Compile Include="../../src/Game/Gameplay/KeyRebind.cs" Link="Gameplay/KeyRebind.cs" />
     <!-- The Godot-free logic of the battle mode's squads (iteration 2, Б22 part 2). -->
     <Compile Include="../../src/Game/Battle/BattleOrders.cs" Link="Battle/BattleOrders.cs" />
     <Compile Include="../../src/Game/Battle/BattleDelegate.cs" Link="Battle/BattleDelegate.cs" />

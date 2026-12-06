@@ -30,6 +30,13 @@ public partial class MomentDirector : Node
     private const double SaveEverySeconds = 5;
     private const int LetterLayer = 101;
     private const float SceneGrace = 0.5f;
+    private const float PicturePeakLead = 0.05f;
+
+    // Q29 (VIS-27) [на глаз]: the shot at the clues of a beaten raid — how close, the glide there and the hold before the camera
+    // goes home (with the victory's two seconds and the way back it stays inside maxSceneSeconds 4).
+    private const float ClueZoom = 2f;
+    private const float ClueGlideSeconds = 0.7f;
+    private const float ClueHoldSeconds = 0.3f;
 
     private readonly MomentWatcher _watcher = new();
     private readonly List<Moment> _moments = [];
@@ -54,6 +61,7 @@ public partial class MomentDirector : Node
     private bool _sceneWasPaused;
     private bool _letterPaused;
     private bool _letterWasPaused;
+    private long _pictureDue = -1;
 
     /// <summary>When false the director does nothing (the smoke test and the review shots, unless a check turns it on).</summary>
     public bool Enabled { get; set; } = !GameSettings.IsAutomatedRun;
@@ -87,6 +95,12 @@ public partial class MomentDirector : Node
 
     /// <summary>The chronicle (H): the pane of the hub «Вождь» (UI v2 wave 5).</summary>
     public ChroniclePane Book { get; private set; } = null!;
+
+    /// <summary>The family album (VIS-34): a picture at a new era and at a beaten raid, and the photo mode's pictures.</summary>
+    public PhotoAlbum Album { get; private set; } = null!;
+
+    /// <summary>The photo mode (VIS-34, F12).</summary>
+    public PhotoMode Photo { get; private set; } = null!;
 
     /// <summary>Every letter shown since the game started, oldest first (the tab «Письма» of the chronicle).</summary>
     public IReadOnlyList<LetterRecord> Letters => _letters;
@@ -152,6 +166,11 @@ public partial class MomentDirector : Node
         }
 
         letterRoot.AddChild(Letter);
+        Album = new PhotoAlbum { Name = nameof(PhotoAlbum) };
+        AddChild(Album);
+        Photo = new PhotoMode().Attach(_host, this, () => Camera, Album);
+        AddChild(Photo);
+        Book.Album = Album;
         Book.Book = _chronicle;
         Book.Letters = () => _letters;
         Book.LetterShowRequested += (x, y) =>
@@ -234,7 +253,7 @@ public partial class MomentDirector : Node
         {
             StepScene((float)delta);
         }
-        else if (_pending.Count > 0 && (!Letter.Visible || _pending[0].How == Presentation.Scene))
+        else if (_pending.Count > 0 && !Photo.IsOn && !Album.IsCapturing && (!Letter.Visible || _pending[0].How == Presentation.Scene))
         {
             // A scene does not wait behind an open letter: the letter closes (its words are in the chronicle) and gives the
             // pause back before the scene takes it.
@@ -338,6 +357,8 @@ public partial class MomentDirector : Node
         _chroniclePath = _host is { SaveDirectory.Length: > 0 } host && sim.World is { } world
             ? System.IO.Path.Combine(host.SaveDirectory, Chronicle.FileName(sim.Seed, world.Size))
             : string.Empty;
+        _pictureDue = -1;
+        Album.Open(_chroniclePath.Length > 0 ? System.IO.Path.Combine(_host!.SaveDirectory, AlbumRules.FolderName(sim.Seed, sim.World!.Size)) : string.Empty, sim.Tick);
         if (sim.Tick > 0 && _chroniclePath.Length > 0 && System.IO.File.Exists(_chroniclePath))
         {
             try
@@ -373,6 +394,12 @@ public partial class MomentDirector : Node
         }
 
         Presentation how = _planner.Plan(card, _now);
+        if (Pictured(m.Kind) && (how != Presentation.Scene || Camera is null))
+        {
+            // VIS-34: without a scene the picture is the world as it is now; a scene takes it at its peak (StartScene).
+            Album.Request(m.Tick);
+        }
+
         if (m.Kind == MomentKind.RaidRumour && how >= Presentation.Herald)
         {
             Sound.UiSounds.Play(Sound.AudioEventKeys.RaidRumour); // far war drums under the rumour (wave 1a)
@@ -433,6 +460,11 @@ public partial class MomentDirector : Node
             _host.Scheduler.IsPaused = true;
         }
 
+        // Q28 (VIS-26): a letter about a raid on the player carries the shield of the camp it comes from.
+        Letter.Crest.Arms = card.Moment.Kind is MomentKind.RaidRumour or MomentKind.RaidWarning or MomentKind.RaidArrived or MomentKind.RaidDefeated
+            or MomentKind.RaidRetreated && _host?.Simulation is { } raidSim
+            ? ClanCrest.OfRaidOnPlayer(raidSim, card.Moment.Tick, card.Moment.AtTick)
+            : null;
         Letter.Present(card, extra, UserSettings.InstantText, _data!.Timing.TypeCharsPerSecond);
         LettersShown++;
         if (_host?.Simulation is { } sim)
@@ -489,6 +521,7 @@ public partial class MomentDirector : Node
         Moment m = card.Moment;
         Vector2 place = m.HasPlace ? TileWorld(m.X, m.Y) : camera.Position;
         Atmosphere? atmosphere = _root?.View?.Atmosphere;
+        float? pictureAt = null;
         switch (m.Kind)
         {
             case MomentKind.FirstDawn:
@@ -533,10 +566,30 @@ public partial class MomentDirector : Node
                 // The victory: a pull-back over the settlement in the gold of the day.
                 float glide = Math.Max(0.2f, t.VictorySeconds - t.ShotOutSeconds);
                 _steps.Add((0f, () => camera.PlayShot(place, 1f, glide)));
-                _steps.Add((glide, () => camera.EndShots(t.ShotOutSeconds)));
-                _sceneLength = glide + t.ShotOutSeconds;
+                _sceneLength = glide;
+                // Q29 (VIS-27): then down to the clues of the raid — the trail into the forest, the dropped shield, the crows going.
+                if (m.Kind == MomentKind.RaidDefeated && _root?.View?.Ambient.LookAtClues() is { } clues)
+                {
+                    pictureAt = glide - PicturePeakLead;
+                    _steps.Add((glide, () => camera.PlayShot(clues, ClueZoom, ClueGlideSeconds)));
+                    _sceneLength += ClueGlideSeconds + ClueHoldSeconds;
+                }
+
+                _steps.Add((_sceneLength, () => camera.EndShots(t.ShotOutSeconds)));
+                _sceneLength += t.ShotOutSeconds;
                 SetSceneTone(atmosphere, AtmosphereState.Victory);
                 break;
+        }
+
+        if (Pictured(m.Kind))
+        {
+            // VIS-34: the picture at the scene's peak — the last shot before the camera glides home (the ring round the town, the
+            // pull-back over the settlement; with the clues of a raid, before the camera leaves the settlement for them); a skipped
+            // scene takes it as it ends.
+            _pictureDue = m.Tick;
+            float peak = pictureAt ?? Math.Max(0f, (_steps.Count > 0 ? _steps[^1].At : _sceneLength) - PicturePeakLead);
+            int at = _steps.FindIndex(s => s.At > peak);
+            _steps.Insert(at < 0 ? _steps.Count : at, (peak, TakeScenePicture));
         }
 
         Screen.CharsPerSecond = t.TypeCharsPerSecond;
@@ -593,6 +646,7 @@ public partial class MomentDirector : Node
 
         SetHudHidden(false);
         SetSceneTone(_root?.View?.Atmosphere, null);
+        TakeScenePicture();
         if (_host is not null)
         {
             _host.InputBlocked = false;
@@ -602,6 +656,19 @@ public partial class MomentDirector : Node
         if (card.HasLetter && _data is not null)
         {
             _pending.Insert(0, (card, Presentation.Letter));
+        }
+    }
+
+    // VIS-34: the moments the family album keeps a picture of.
+    private static bool Pictured(MomentKind kind) => kind is MomentKind.EraReached or MomentKind.RaidDefeated;
+
+    // The scene's picture, once: at its peak, or as it ends when it was skipped before.
+    private void TakeScenePicture()
+    {
+        if (_pictureDue >= 0)
+        {
+            Album.Request(_pictureDue);
+            _pictureDue = -1;
         }
     }
 

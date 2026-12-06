@@ -185,7 +185,7 @@ public partial class UiShots
             hud.PressRetreat();
             await Frames(6);
             await Shot("w3b_06_retreat_question");
-            hud.LastQuestion?.Hide();
+            hud.LastQuestion?.Answer(false);
             mode.ClearSelection();
             await TwoTheatres(sim, view, hud);
         }

@@ -92,6 +92,9 @@ public partial class LetterCard : PanelContainer
     /// <summary>True when the letter is fully written.</summary>
     public bool IsWritten => _writer.IsDone;
 
+    /// <summary>Q28 (VIS-26): the shield of the camp a raid letter is about (the director sets its arms before presenting), hidden otherwise.</summary>
+    public CrestView Crest { get; private set; } = null!;
+
     public override void _Ready()
     {
         Name = "LetterCard";
@@ -118,6 +121,8 @@ public partial class LetterCard : PanelContainer
         _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _title.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         head.AddChild(_title);
+        Crest = new CrestView(Tok.IconL) { Name = "Crest" };
+        head.AddChild(Crest);
         column.AddChild(head);
 
         _body = new RichTextLabel

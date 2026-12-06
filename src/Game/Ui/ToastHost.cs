@@ -73,16 +73,24 @@ public partial class ToastHost : Control
             Vector2 canvas = UiRoot.Of(this) is { } root ? root.Size : GetViewportRect().Size;
             float height = Built.File.Timing.MaxShown * Tok.IconXl;
             return _battle
-                ? new Rect2(canvas.X - Tok.SpaceL - Hud.SatelliteWidth, BattleTop, Hud.SatelliteWidth, height)
+                ? new Rect2(canvas.X - Tok.SpaceL - Hud.SatelliteWidth, canvas.Y - _battleBottom - height, Hud.SatelliteWidth, height)
                 : new Rect2(Hud.SatelliteLeft, canvas.Y - Tok.SpaceM - height, Hud.SatelliteWidth, height);
         }
     }
 
-    // In the battle mode the battle's own bar holds the bottom left: the feed stands top right under the battle's strip.
-    private static int BattleTop => Tok.TopBarHeight * 2;
+    // Q15 (R4 П6): in the battle mode the battle's own bar holds the bottom left and the panels of the selected squad and engine the top
+    // right, so the feed stands bottom right just above the minimap, growing upwards. The distance from the bottom edge it keeps.
+    private float BattleBottom()
+    {
+        Vector2 canvas = UiRoot.Of(this) is { } root ? root.Size : GetViewportRect().Size;
+        return GetNodeOrNull<Control>(UiRootPath + "/MinimapSlot") is { Visible: true } slot && slot.Position.Y > 0
+            ? MathF.Round(canvas.Y - slot.Position.Y + Tok.SpaceM)
+            : Tok.SpaceM;
+    }
 
-    // True while the feed stands where the battle mode wants it.
+    // True while the feed stands where the battle mode wants it, and its distance from the bottom edge there.
     private bool _battle;
+    private float _battleBottom = Tok.SpaceM;
     private Hud? _hud;
 
     /// <summary>New messages since the player last opened the chronicle («Вести» on the top bar counts them).</summary>
@@ -244,11 +252,13 @@ public partial class ToastHost : Control
 
         _hud ??= GetNodeOrNull<Hud>(UiRootPath + "/Hud");
         bool battle = _hud?.InBattle == true;
-        if (battle != _battle)
+        float bottom = battle ? BattleBottom() : _battleBottom;
+        if (battle != _battle || !Mathf.IsEqualApprox(bottom, _battleBottom))
         {
             _battle = battle;
-            PlaceAtCorner(_stack, battle);
-            PlaceAtCorner(_counter, battle);
+            _battleBottom = bottom;
+            PlaceAtCorner(_stack, battle, bottom);
+            PlaceAtCorner(_counter, battle, bottom);
         }
 
         ShowCounter();
@@ -331,19 +341,19 @@ public partial class ToastHost : Control
         }
     }
 
-    // Bottom left beside the dock, growing upwards (FINAL-SPEC §5.3: x 72, 12 from the bottom, 400 wide); in the battle mode top
-    // right under the battle's strip, growing downwards.
-    private static void PlaceAtCorner(Control control, bool battle)
+    // Bottom left beside the dock, growing upwards (FINAL-SPEC §5.3: x 72, 12 from the bottom, 400 wide); in the battle mode bottom
+    // right above the minimap (Q15), growing upwards.
+    private static void PlaceAtCorner(Control control, bool battle, float battleBottom = 0)
     {
         if (battle)
         {
-            control.SetAnchorsPreset(LayoutPreset.TopRight);
+            control.SetAnchorsPreset(LayoutPreset.BottomRight);
             control.GrowHorizontal = GrowDirection.Begin;
-            control.GrowVertical = GrowDirection.End;
+            control.GrowVertical = GrowDirection.Begin;
             control.OffsetRight = -Tok.SpaceL;
             control.OffsetLeft = -Tok.SpaceL - Hud.SatelliteWidth;
-            control.OffsetTop = BattleTop;
-            control.OffsetBottom = BattleTop;
+            control.OffsetTop = -battleBottom;
+            control.OffsetBottom = -battleBottom;
             return;
         }
 

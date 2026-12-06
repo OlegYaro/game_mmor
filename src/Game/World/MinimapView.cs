@@ -59,6 +59,42 @@ public partial class MinimapView : Control
     private MapWindow? _window;
     private Vector2 _pressAt;
     private bool _dragging;
+    private readonly List<MinimapMark> _marks = [];
+    private long _marksStretch = -1;
+    private Simulation? _marksOf;
+
+    // Q19: the colours of the marks of the fighters and of the problems.
+    private static readonly Color _ownColor = new(0.4f, 0.68f, 1f);
+    private static readonly Color _heroColor = new(1f, 0.93f, 0.6f);
+    private static readonly Color _problemColor = new(0.98f, 0.72f, 0.18f);
+
+    /// <summary>
+    /// Q19 (UX-27): orders the selected fighters to a tile (the game root sets it to the army control's move); returns true
+    /// when an order went out. A right click on the minimap calls it; null or false: the right click does nothing.
+    /// </summary>
+    public Func<int, int, bool>? OrderAt { get; set; }
+
+    /// <summary>Q19: the marks of the fighters, the enemies and the problems drawn now (refreshed once a stretch of game time).</summary>
+    public IReadOnlyList<MinimapMark> Marks
+    {
+        get
+        {
+            RefreshMarks();
+            return _marks;
+        }
+    }
+
+    /// <summary>Q19: the order of a right click at minimap-local <paramref name="local"/>; true when one went out.</summary>
+    public bool OrderFrom(Vector2 local)
+    {
+        if (OrderAt is null || Simulation?.World is not { } world)
+        {
+            return false;
+        }
+
+        Vector2 at = MinimapToWorld(local);
+        return MinimapMarks.TileAt((int)MathF.Floor(at.X), (int)MathF.Floor(at.Y), world.Size) is { } tile && OrderAt(tile.X, tile.Y);
+    }
 
     /// <summary>The bound simulation, or null.</summary>
     public Simulation? Simulation { get; private set; }
@@ -419,6 +455,12 @@ public partial class MinimapView : Control
                 _dragging = false;
                 AcceptEvent();
                 break;
+
+            // Q19: a right click sends the selected fighters there (nothing else uses the right button over the minimap).
+            case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } order:
+                OrderFrom(order.Position);
+                AcceptEvent();
+                break;
         }
     }
 
@@ -557,6 +599,9 @@ public partial class MinimapView : Control
             }
         }
 
+        // Q19 (UX-27): the problems of the town, the player's fighters, the enemies it sees and the hero on top.
+        DrawFighterMarks(canvas, layout, size, k, detailed);
+
         // The caravan standing at the storage (M5 slice C2): a gold diamond, with the settlement's markers.
         if ((!detailed || UserSettings.IsMapLayerShown(MapLayer.Start)) && CaravanTile(world) is int caravan)
         {
@@ -582,6 +627,74 @@ public partial class MinimapView : Control
             Vector2 p0 = layout.ToLocal(view.Position);
             Vector2 p1 = layout.ToLocal(view.End);
             canvas.DrawRect(new Rect2(p0, p1 - p0), _cameraColor, filled: false, width: width);
+        }
+    }
+
+    // Q19: the marks follow the simulation in the same stretches as the other marks (one read of Core per stretch, however
+    // often the big map is redrawn).
+    private void RefreshMarks()
+    {
+        if (Simulation is not { World: not null } sim)
+        {
+            _marks.Clear();
+            return;
+        }
+
+        long stretch = sim.Tick / MarkStretchTicks;
+        if (stretch != _marksStretch || !ReferenceEquals(sim, _marksOf))
+        {
+            _marksStretch = stretch;
+            _marksOf = sim;
+            MinimapMarks.Collect(sim, _marks);
+        }
+    }
+
+    // Q19: an amber triangle at a building that stands still, a red cross at a breach, blue dots for the player's fighters,
+    // red dots for the enemies it sees, the hero a pale gold dot on top. On the big map the fighters and the problems follow
+    // the layers of the settlement (the player's own) and of the raids (the enemies).
+    private void DrawFighterMarks(CanvasItem canvas, MapLayout layout, int size, float k, bool detailed)
+    {
+        RefreshMarks();
+        bool own = !detailed || UserSettings.IsMapLayerShown(MapLayer.Start);
+        bool enemies = !detailed || UserSettings.IsMapLayerShown(MapLayer.Raids);
+        foreach (MinimapMarkKind pass in new[] { MinimapMarkKind.Problem, MinimapMarkKind.Breach, MinimapMarkKind.Own, MinimapMarkKind.Enemy, MinimapMarkKind.Hero })
+        {
+            if (pass == MinimapMarkKind.Enemy ? !enemies : !own)
+            {
+                continue;
+            }
+
+            foreach (MinimapMark mark in _marks)
+            {
+                if (mark.Kind != pass)
+                {
+                    continue;
+                }
+
+                Vector2 at = layout.ToLocal(TileCenter(mark.Tile % size, mark.Tile / size));
+                switch (pass)
+                {
+                    case MinimapMarkKind.Problem:
+                        float r = 2.5f * k;
+                        Vector2[] outer = [at + new Vector2(0, -r - 1.5f), at + new Vector2(r + 1.5f, r + 0.5f), at + new Vector2(-r - 1.5f, r + 0.5f)];
+                        canvas.DrawColoredPolygon(outer, Colors.Black);
+                        canvas.DrawColoredPolygon([at + new Vector2(0, -r), at + new Vector2(r, r - 0.5f), at + new Vector2(-r, r - 0.5f)], _problemColor);
+                        break;
+                    case MinimapMarkKind.Breach:
+                        float c = 2.5f * k;
+                        canvas.DrawLine(at - new Vector2(c, c), at + new Vector2(c, c), Colors.Black, 2.5f * k);
+                        canvas.DrawLine(at + new Vector2(-c, c), at + new Vector2(c, -c), Colors.Black, 2.5f * k);
+                        canvas.DrawLine(at - new Vector2(c, c), at + new Vector2(c, c), _raidColor, 1.2f * k);
+                        canvas.DrawLine(at + new Vector2(-c, c), at + new Vector2(c, -c), _raidColor, 1.2f * k);
+                        break;
+                    case MinimapMarkKind.Hero:
+                        DrawMarker(canvas, at, 2.2f * k, _heroColor);
+                        break;
+                    default:
+                        DrawMarker(canvas, at, 1.3f * k, pass == MinimapMarkKind.Own ? _ownColor : _raidColor);
+                        break;
+                }
+            }
         }
     }
 

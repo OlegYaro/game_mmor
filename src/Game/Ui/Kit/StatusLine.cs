@@ -80,12 +80,15 @@ public partial class StatusLine : HBoxContainer
     /// <summary>The phrase shown.</summary>
     public string Text => _text.Text;
 
-    /// <summary>The sign in front of the phrase of a state.</summary>
+    /// <summary>
+    /// The sign in front of the phrase of a state; every state has its own, so the shape tells the state without the colour
+    /// (Q25, UX-30: «форма важнее цвета»; a warning «!» and a stop «×» no longer look alike).
+    /// </summary>
     public static string SignOf(StatusKind kind) => kind switch
     {
         StatusKind.Good => "+",
         StatusKind.Warn => "!",
-        StatusKind.Bad => "!",
+        StatusKind.Bad => "×",
         StatusKind.Info => "i",
         _ => "·",
     };

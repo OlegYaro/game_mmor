@@ -107,6 +107,21 @@ public static partial class Recipes
         new("battle_cry", 2, false, 1.4, 2.2, BattleCry, -3),
         new("horn_rout", 1, false, 1.8, 2.8, HornRout, -2),
 
+        // The living town and the fight by ear (VIS-36, Q23): crowds, horses, carts, a blaze, the horns of our own kin.
+        new("amb_crowd_yard", 1, true, 15.9, 16.1, AmbCrowdYard, -3),
+        new("amb_crowd_market", 1, true, 15.9, 16.1, AmbCrowdMarket, -3),
+        new("amb_crowd_square", 1, true, 15.9, 16.1, AmbCrowdSquare, -3),
+        new("crowd_cheer", 2, false, 3.0, 3.8, CrowdCheer, -3),
+        new("crowd_wail", 1, false, 4.8, 5.6, CrowdWail, -4),
+        new("crowd_prayer", 1, false, 5.6, 6.5, CrowdPrayer, -4),
+        new("horse_snort", 3, false, 0.8, 1.1, HorseSnort, -4),
+        new("horse_neigh", 2, false, 1.8, 2.4, HorseNeigh, -4),
+        new("hooves_trot", 2, false, 2.2, 2.7, HoovesTrot, -4),
+        new("cart_creak", 3, false, 1.1, 1.5, CartCreak, -4),
+        new("fire_blaze_loop", 1, true, 11.9, 12.1, FireBlazeLoop, -3),
+        new("horn_kin", 1, false, 3.2, 3.8, HornKin, -2),
+        new("horn_muster", 1, false, 3.2, 3.8, HornMuster, -2),
+
         // Ambience.
         new("fire_loop", 1, true, 11.9, 12.1, FireLoop, -3),
         new("amb_wind", 1, true, 19.9, 20.1, AmbWind, -3),

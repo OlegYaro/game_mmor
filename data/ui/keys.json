@@ -41,6 +41,7 @@
     { "context": "city", "key": "F5", "when": "always", "action": "save_menu", "owner": "PauseMenu" },
     { "context": "city", "key": "F9", "when": "always", "action": "load_menu", "owner": "PauseMenu" },
     { "context": "city", "key": "F2", "when": "always", "action": "language", "owner": "Hud" },
+    { "context": "city", "key": "F12", "when": "always", "action": "photo_mode", "owner": "PhotoMode" },
     { "context": "city", "key": "Quoteleft", "when": "always", "action": "console", "owner": "DevConsolePanel" },
 
     { "context": "battle", "key": "Escape", "when": "selection", "action": "deselect", "owner": "BattleCommandContext" },
@@ -69,6 +70,7 @@
     { "context": "battle", "key": "Space", "when": "always", "action": "pause", "owner": "SimulationHost" },
     { "context": "battle", "key": "Escape", "when": "always", "action": "pause_menu", "owner": "PauseMenu" },
     { "context": "battle", "key": "F2", "when": "always", "action": "language", "owner": "Hud" },
+    { "context": "battle", "key": "F12", "when": "always", "action": "photo_mode", "owner": "PhotoMode" },
     { "context": "battle", "key": "Quoteleft", "when": "always", "action": "console", "owner": "DevConsolePanel" },
 
     { "context": "map", "key": "M", "when": "always", "action": "world_map", "owner": "MapWindow" },

@@ -36,6 +36,8 @@ public partial class GameRoot : Node
     private OutpostCartLayer? _outpostCarts;
     private Bodies? _bodies;
     private AmbientLife? _animals;
+    private StreetLife? _street;
+    private WeatherFx? _weather;
     private LifeFx? _lifeFx;
     private CreatureShadows? _creatureShadows;
     private ResidentPicker? _residentPicker;
@@ -110,6 +112,12 @@ public partial class GameRoot : Node
 
     /// <summary>The animals of the world (ADR 0018), or null.</summary>
     public AmbientLife? Animals => _animals;
+
+    /// <summary>The street life of the towns (Q21, VIS-16), or null.</summary>
+    public StreetLife? Street => _street;
+    /// <summary>The weather over the world (Q22, VIS-19), or null.</summary>
+    public WeatherFx? Weather => _weather;
+
 
     /// <summary>The building-site dust, the pop of a finished building and the confetti (ADR 0018), or null.</summary>
     public LifeFx? LifeFx => _lifeFx;
@@ -240,6 +248,12 @@ public partial class GameRoot : Node
             _commandMode = new CommandMode { Name = "CommandMode", GroundClick = OnGroundClick };
             _commandMode.HandsOffChanged += ApplyHandsOff;
             AddChild(_commandMode);
+            if (_minimapView is not null)
+            {
+                // Q19 (UX-27): a right click on the minimap orders the selected fighters there.
+                _minimapView.OrderAt = _commandMode.OrderToTile;
+            }
+
             var buildings = new BuildingLayer { Name = "BuildingLayer" };
             var overlay = new FootprintOverlay();
             _overlay = overlay;
@@ -277,6 +291,17 @@ public partial class GameRoot : Node
             _animals = new AmbientLife { Name = "AmbientLife", CollectFeet = CollectWalkerFeet };
             AddChild(_animals);
             _animals.Attach(_worldView);
+            _street = new StreetLife
+            {
+                Name = "StreetLife",
+                CollectFeet = CollectWalkerFeet,
+                PlaySound = (id, at) => Sound.AudioRoot.Instance is { IsPaused: false } audio && audio.Pool.Play(id, at), // Q23
+            };
+            AddChild(_street);
+            _street.Attach(_worldView);
+            _weather = new WeatherFx { Name = "Weather" };
+            _worldView.AddChild(_weather);
+            _weather.Attach(_worldView);
             _lifeFx = new LifeFx { Name = "LifeFx" };
             _worldView.AddChild(_lifeFx);
             _lifeFx.Attach(_worldView, buildings);

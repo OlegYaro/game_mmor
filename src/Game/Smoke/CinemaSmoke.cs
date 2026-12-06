@@ -155,6 +155,16 @@ public static class CinemaSmoke
             return raid;
         }
 
+        // Q28 (VIS-26): every orc camp standing on the map that the player has seen (the map is revealed) has its shield over it, with its
+        // own arms (a camp still far off, not on the map yet, has none: the smoke world's camp may be one).
+        root.SiegeLayer?._Process(Frame);
+        int camps = sim.World!.Factions.Settlements.Count(s => s.State == SettlementState.Active && !s.IsSubjugated && ClanCrest.IsRaidingCamp(sim, s.Faction));
+        if (root.SiegeLayer?.Crests is not { } crests || crests.Crests.Count != camps
+            || crests.Crests.Any(c => c.Arms != ClanCrest.Of(sim.Seed, c.Settlement)))
+        {
+            return $"cinema: the camps' shields are {root.SiegeLayer?.Crests?.Crests.Count} for {camps} orc camps";
+        }
+
         director.Book.Open();
         director.Book.Refresh();
         int shown = director.Book.ShownEntries;
@@ -164,7 +174,132 @@ public static class CinemaSmoke
             return $"cinema: the chronicle has {director.Chronicle.Entries.Count} entries, its window shows {shown}";
         }
 
-        GD.Print($"Smoke cinema: dawn skipped, raid letter with the pause and the arrow, horde scene {director.ScenesPlayed} played, camera back, chronicle {shown} entries");
+        string? album = CheckAlbum(host, sim, director, camera, ui) ?? CheckHelp(root, director) ?? CheckClues(sim, view);
+        if (album is not null)
+        {
+            return album;
+        }
+
+        GD.Print($"Smoke cinema: dawn skipped, raid letter with the pause and the arrow, horde scene {director.ScenesPlayed} played, camera back, chronicle {shown} entries, album and photo mode");
+        return null;
+    }
+
+    // Q29 (VIS-27): a broken raid leaves its trail at the territory's edge on its side, its camp's shield in the grass and crows going
+    // off the way it went (with the small things drawn at all: at the lowest quality there is nothing to look at).
+    private static string? CheckClues(CoreSimulation sim, WorldView view)
+    {
+        AmbientFx ambient = view.Ambient;
+        if (sim.World!.Factions.Parties.FirstOrDefault(p => p.EntryTile >= 0) is not { } party)
+        {
+            return "cinema: no raid on the map to leave its clues";
+        }
+
+        ambient.ForcedRaid = new LastRaidRecord(party.Source, party.Faction, party.EntryTile, sim.Tick, RaidOutcome.Repelled, 2);
+        try
+        {
+            int crowsBefore = ambient.OmenCensus().Crows;
+            int free = ambient.Capacity - ambient.Count;
+            Vector2? spot = ambient.LookAtClues();
+            if (ambient.Capacity == 0)
+            {
+                return spot is null ? null : "cinema: the clues have a place to look at while no small things are drawn";
+            }
+
+            int crows = ambient.OmenCensus().Crows - crowsBefore;
+            if (spot is null || ambient.Clues is not { Shield: true } clues || ambient.ClueSteps != RaidClueRules.RoutSteps
+                || ambient.ClueShieldArms != ClanCrest.OfSettlement(sim, party.Source) || ambient.ClueShieldArms is null
+                || crows != Math.Min(clues.Crows, free))
+            {
+                return $"cinema: the raid left no clues (spot {spot}, steps {ambient.ClueSteps}, shield {ambient.ClueShieldArms}, crows {crows})";
+            }
+        }
+        finally
+        {
+            ambient.ForcedRaid = null;
+            ambient.LookAtClues();
+        }
+
+        return null;
+    }
+
+    // UX-15: the storage window's «?» opens the chronicle on the guide's page, and the raids page opens by topic, its words
+    // translated, its live numbers under them. The goals panel (with its «?» of the raids) went with the advisor, step 2 wave 2.5.
+    private static string? CheckHelp(GameRoot root, MomentDirector director)
+    {
+        if (root.FindChild("HelpStorage", true, false) is not BaseButton storage)
+        {
+            return "cinema: the «?» of the storage window is missing";
+        }
+
+        storage.EmitSignal(BaseButton.SignalName.Pressed);
+        ChroniclePane book = director.Book;
+        string title = book.Tr(HelpTopics.TitleKey(HelpTopic.Storage));
+        bool storagePage = book.Tab == ChroniclePane.HelpTab && book.Topic == HelpTopic.Storage && book.HelpText.Contains(title, StringComparison.Ordinal);
+        HelpTopics.Open(HelpTopic.Raids);
+        string text = book.HelpText;
+        book.ShowTab(ChroniclePane.NewsTab);
+        book.Close();
+        if (!storagePage || book.Topic != HelpTopic.Raids || text.Contains("ui.fx.help.", StringComparison.Ordinal) || text.Split('\n').Length < 6)
+        {
+            return $"cinema: the guide did not show its pages (storage page {storagePage}, topic {book.Topic}): '{text}'";
+        }
+
+        return null;
+    }
+
+    // VIS-34: a picture goes into the game's album folder at 960×540, reads back from the folder (not past the loaded tick), shows on
+    // the chronicle's tab «Альбом»; the photo mode pauses, hides the interface, frees the camera and gives everything back.
+    private static string? CheckAlbum(SimulationHost host, CoreSimulation sim, MomentDirector director, WorldCamera camera, CanvasLayer ui)
+    {
+        PhotoAlbum album = director.Album;
+        string folderName = AlbumRules.FolderName(sim.Seed, sim.World!.Size);
+        if (!album.Folder.EndsWith(folderName, StringComparison.Ordinal))
+        {
+            return $"cinema: the album folder is '{album.Folder}', not the game's {folderName}";
+        }
+
+        Image frame = Image.CreateEmpty(1280, 800, false, Image.Format.Rgba8);
+        frame.Fill(new Color(0.4f, 0.6f, 0.3f));
+        string? path = album.Save(frame, sim.Tick);
+        Image? back = path is not null && System.IO.File.Exists(path) ? Image.LoadFromFile(path) : null;
+        if (back is null || back.GetWidth() != AlbumRules.Width || back.GetHeight() != AlbumRules.Height)
+        {
+            return $"cinema: the album picture was not written at {AlbumRules.Width}x{AlbumRules.Height} ('{path}', {back?.GetWidth()}x{back?.GetHeight()})";
+        }
+
+        album.Open(album.Folder, sim.Tick - 1);
+        int past = album.Shots.Count;
+        album.Open(album.Folder, sim.Tick);
+        if (past != 0 || album.Shots.Count != 1)
+        {
+            return $"cinema: the album read back {album.Shots.Count} pictures ({past} before the picture's tick)";
+        }
+
+        director.Book.Open();
+        director.Book.ShowTab(ChroniclePane.AlbumTab);
+        int shots = director.Book.ShownShots;
+        director.Book.ShowTab(ChroniclePane.NewsTab);
+        director.Book.Close();
+        if (shots != 1)
+        {
+            return $"cinema: the chronicle's album tab shows {shots} pictures, not 1";
+        }
+
+        bool paused = host.Scheduler.IsPaused;
+        PhotoMode photo = director.Photo;
+        if (!photo.Enter() || !host.Scheduler.IsPaused || !host.InputBlocked || ui.Visible || !photo.Bar.Visible || camera.IsFollowing || !camera.InputEnabled)
+        {
+            return $"cinema: the photo mode did not take the screen (on {photo.IsOn}, paused {host.Scheduler.IsPaused}, blocked {host.InputBlocked}, hud {ui.Visible}, bar {photo.Bar.Visible}, following {camera.IsFollowing})";
+        }
+
+        int failed = album.Failed;
+        photo.Shoot();
+        bool counted = PhotoAlbum.CanCapture || album.Failed == failed + 1;
+        if (!photo.Leave() || photo.IsOn || !ui.Visible || photo.Bar.Visible || host.InputBlocked || host.Scheduler.IsPaused != paused || !camera.IsFollowing || !counted)
+        {
+            return $"cinema: leaving the photo mode did not give everything back (hud {ui.Visible}, bar {photo.Bar.Visible}, blocked {host.InputBlocked}, paused {host.Scheduler.IsPaused}, following {camera.IsFollowing}, shot counted {counted})";
+        }
+
         return null;
     }
 
@@ -219,6 +354,12 @@ public static class CinemaSmoke
             || director.Letter.Card.Moment.Habit.Length == 0)
         {
             return $"cinema: the raid letter names no force or habit ('{director.Letter.BodyText}')";
+        }
+
+        // Q28 (VIS-26): the messenger's letter carries the shield of the camp the raid comes from.
+        if (!director.Letter.Crest.Visible || director.Letter.Crest.Arms != ClanCrest.OfSettlement(sim, party.Source) || director.Letter.Crest.Arms is null)
+        {
+            return $"cinema: the raid letter shows no shield of camp {party.Source} (shown {director.Letter.Crest.Visible}, arms {director.Letter.Crest.Arms})";
         }
 
         director.Letter.Close();

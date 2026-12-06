@@ -9,10 +9,36 @@ namespace Game.Gameplay;
 /// </summary>
 public static class KeyTable
 {
+    private static KeysFile? _defaults;
     private static KeysFile? _shared;
+    private static bool _listening;
 
-    /// <summary>The table.</summary>
-    public static KeysFile Shared => _shared ??= Load();
+    /// <summary>The table the game plays with: the file's keys with the player's own (Q20, <see cref="UserSettings.KeyOverrides"/>).</summary>
+    public static KeysFile Shared
+    {
+        get
+        {
+            if (!_listening)
+            {
+                _listening = true;
+                UserSettings.KeysChanged += () => _shared = null;
+            }
+
+            if (_shared is null)
+            {
+                _shared = KeyRebind.Apply(Defaults, UserSettings.KeyOverrides, out bool dropped);
+                if (dropped)
+                {
+                    GD.PushWarning("Keys: the player's own keys bind a key twice; the keys of the file are used.");
+                }
+            }
+
+            return _shared;
+        }
+    }
+
+    /// <summary>Q20: the keys of <c>data/ui/keys.json</c> as the file has them (the tab «Управление» shows them as the defaults).</summary>
+    public static KeysFile Defaults => _defaults ??= Load();
 
     /// <summary>The table's name of a key: <see cref="KeysFile.DigitKey"/> for 1–9, else the Godot name (<c>H</c>, <c>Escape</c>, <c>Tab</c>).</summary>
     public static string NameOf(Key key) => key is >= Key.Key1 and <= Key.Key9 ? KeysFile.DigitKey : key.ToString();

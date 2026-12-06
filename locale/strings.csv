@@ -2611,6 +2611,9 @@ ui.battle2.stop.routed,Быстрый бой остановлен: наш отр
 ui.battle2.stop.chief_down,Быстрый бой остановлен: вождь пал,Fast battle stopped: the chief is down
 ui.battle2.stop.city_threat,Быстрый бой остановлен: враг идёт на город,Fast battle stopped: an enemy marches on the town
 ui.battle2.stop.taken_back,Быстрый бой остановлен: вы снова командуете,Fast battle stopped: you command again
+ui.battle2.confirm.title,Подтвердите приказ,Confirm the order
+ui.battle2.confirm.no,Отмена,Cancel
+ui.battle2.confirm.militia,Созвать ополчение,Call the militia
 ui.fx.callout.gate,ВОРОТА ПАЛИ!,THE GATE IS DOWN!
 ui.fx.callout.enemy_gate,ВОРОТА ВЫБИТЫ!,THE GATE IS BROKEN!
 ui.fx.callout.breach,ПРОЛОМ!,BREACH!
@@ -2618,6 +2621,96 @@ ui.fx.callout.engine.ram,ТАРАН РАЗБИТ!,THE RAM IS SMASHED!
 ui.fx.callout.engine.catapult,КАТАПУЛЬТА РАЗБИТА!,THE CATAPULT IS SMASHED!
 ui.fx.callout.engine.ballista,БАЛЛИСТА РАЗБИТА!,THE BALLISTA IS SMASHED!
 ui.fx.callout.engine.mantlet,МАНТЕЛЕТ РАЗБИТ!,THE MANTLET IS SMASHED!
+ui.fx.keys.title.city,Клавиши города (отпустите F1),Town keys (let go of F1)
+ui.fx.keys.title.battle,Клавиши боя (отпустите F1),Battle keys (let go of F1)
+ui.fx.keys.title.map,Клавиши карты мира (отпустите F1),World map keys (let go of F1)
+ui.fx.keys.action.deselect,снять выбор,deselect
+ui.fx.keys.action.hold,стоять на месте,hold the ground
+ui.fx.keys.action.release,вернуть к делам,back to duty
+ui.fx.keys.action.follow,за героем,follow the hero
+ui.fx.keys.action.attack,в атаку,attack
+ui.fx.keys.action.retreat,отступить,retreat
+ui.fx.keys.action.take_wall,на стену,onto the wall
+ui.fx.keys.action.tower,на башню,onto the tower
+ui.fx.keys.action.order_ring,круг приказов,ring of orders
+ui.fx.keys.action.squad,выбрать отряд,select a squad
+ui.fx.keys.action.hero_up,герой вверх,hero up
+ui.fx.keys.action.hero_left,герой влево,hero left
+ui.fx.keys.action.hero_down,герой вниз,hero down
+ui.fx.keys.action.hero_right,герой вправо,hero right
+ui.fx.keys.action.camera_up,камера вверх,camera up
+ui.fx.keys.action.camera_left,камера влево,camera left
+ui.fx.keys.action.camera_down,камера вниз,camera down
+ui.fx.keys.action.camera_right,камера вправо,camera right
+ui.fx.keys.action.camera_hero,камера к герою,camera to the hero
+ui.fx.keys.action.zoom_in,приблизить,zoom in
+ui.fx.keys.action.zoom_out,отдалить,zoom out
+ui.fx.keys.action.zoom_reset,обычный масштаб,reset the zoom
+ui.fx.keys.action.pause,пауза,pause
+ui.fx.keys.action.slower,медленнее,slower
+ui.fx.keys.action.faster,быстрее,faster
+ui.fx.keys.action.build_menu,строительство,build
+ui.fx.keys.action.rotate,повернуть,rotate
+ui.fx.keys.action.build_cancel,отменить стройку,cancel building
+ui.fx.keys.action.assignments,назначения,assignments
+ui.fx.keys.action.storage,склад,storage
+ui.fx.keys.action.factions,народы,factions
+ui.fx.keys.action.trade,торговля,trade
+ui.fx.keys.action.hero,герой,hero
+ui.fx.keys.action.residents,жители,residents
+ui.fx.keys.action.army,войско,army
+ui.fx.keys.action.chronicle,летопись,chronicle
+ui.fx.keys.action.world_map,карта мира,world map
+ui.fx.keys.action.pause_menu,меню,menu
+ui.fx.keys.action.save_menu,сохранить,save
+ui.fx.keys.action.load_menu,загрузить,load
+ui.fx.keys.action.language,язык,language
+ui.fx.keys.action.console,консоль,console
+ui.fx.keys.action.flank,обойти с фланга,flank
+ui.fx.keys.action.delegate,доверить командиру,leave it to the commander
+ui.fx.keys.action.field_view,обзор поля,field view
+ui.fx.keys.action.photo_mode,фоторежим,photo mode
+ui.fx.keys.settings.hint,"Приказы войску можно переназначить: нажмите кнопку с клавишей, затем новую клавишу (Esc — отмена). Остальные клавиши заданы игрой. F1 в игре показывает клавиши, что работают сейчас.","Army orders can be rebound: press the key's button, then the new key (Esc cancels). The other keys are the game's own. F1 in the game shows the keys that work right now."
+ui.fx.keys.settings.city,Город,Town
+ui.fx.keys.settings.battle,Бой,Battle
+ui.fx.keys.settings.map,Карта мира,World map
+ui.fx.keys.settings.fixed,задана игрой,set by the game
+ui.fx.keys.settings.when_selection,при выбранных бойцах,with fighters selected
+ui.fx.keys.settings.press,Нажмите клавишу…,Press a key…
+ui.fx.keys.settings.done,Назначено: {0},Bound: {0}
+ui.fx.keys.settings.taken,"Клавиша {0} уже занята: «{1}». Сначала переназначьте её.","{0} is already taken: “{1}”. Rebind that one first."
+ui.fx.keys.settings.reserved,Клавишу {0} назначить нельзя: она нужна игре.,{0} cannot be bound: the game needs it.
+ui.fx.weather.setting,Погода,Weather
+ui.fx.weather.setting_hint,"Дождь, гроза и метель над миром. Только вид: на работу и бой не влияют.","Rain, thunderstorms and blizzards over the world. Only the look: work and battle are not affected."
+ui.fx.shake.setting,Тряска и вспышки,Shake and flashes
+ui.fx.shake.setting_hint,"Дрожь экрана от ударов и обвалов, вспышка удара и молния. «Мягко» ослабляет их, «нет» убирает совсем.","The screen shaking from blows and collapses, the flash of a blow and lightning. «Soft» weakens them, «None» removes them."
+ui.fx.shake.full,Полностью,Full
+ui.fx.shake.soft,Мягко,Soft
+ui.fx.shake.off,Нет,None
+ui.fx.photo.hint,"Фоторежим: игра на паузе, камера свободна (стрелки, колесо, край экрана). F12 или Esc — выйти.","Photo mode: the game is paused, the camera is free (arrows, wheel, screen edge). F12 or Esc leaves."
+ui.fx.photo.shot,Снимок,Take a picture
+ui.fx.photo.exit,Выйти,Leave
+ui.fx.photo.saved,Снимок лёг в альбом рода (Летопись → Альбом).,The picture went into the family album (Chronicle → Album).
+ui.fx.album.tab,Альбом,Album
+ui.fx.album.empty,"Альбом рода пока пуст. Снимки ложатся сюда сами, когда приходит новая эпоха и когда набег отбит, а ещё из фоторежима (F12).","The family album is empty so far. Pictures come here by themselves when a new era begins and when a raid is beaten, and from the photo mode (F12)."
+ui.fx.album.photo,Вид с холма,A view from the hill
+ui.fx.help.tab,Справка,Guide
+ui.fx.help.open,Как это устроено,How it works
+ui.fx.help.now,Сейчас в вашем поселении,In your settlement now
+ui.fx.help.arrivals.title,Как приходят жители,How newcomers come
+ui.fx.help.arrivals.p1,"Странник приходит сам, раз в день, утром — если выпал шанс. Нанять или позвать его нельзя: можно только сделать поселение таким, куда хочется прийти.","A wanderer comes by himself, once a day, in the morning — if the chance falls. He cannot be hired or called: you can only make the settlement a place worth coming to."
+ui.fx.help.arrivals.p2,"Шанс — это сумма очков: свободные места в домах, запас еды на несколько дней вперёд для всех, дни без набегов, эпоха, слава вождя, таверна, часовня и пиры, места силы и указы. Сумма ограничена сверху, поэтому одна сильная сторона не заменит остальные.","The chance is a sum of points: free places in houses, food stocked for several days ahead for everyone, days without raids, the era, the chief's fame, the tavern, the chapel and feasts, places of power and decrees. The sum has a ceiling, so one strong side does not replace the rest."
+ui.fx.help.arrivals.p3,"Никто не придёт, пока не горит костёр, пока нет ни одного свободного места в доме, когда поселение полно и когда эпоха держит рост: тогда новых жителей примет только центр следующей эпохи.","Nobody comes while no campfire burns, while there is no free place in a house, when the settlement is full and when the era holds the growth: then only the next era's centre takes newcomers."
+ui.fx.help.arrivals.p4,"Пришедшего надо кормить: голодные жители уходят. Строку «Следующий странник» с каждым слагаемым шанса видно в целях (кнопка «Подробнее») и ниже на этой странице.","A newcomer must be fed: hungry residents leave. The line «Next wanderer» with every term of the chance is in the goals (button «Details») and below on this page."
+ui.fx.help.storage.title,Как устроены склады,How storages work
+ui.fx.help.storage.p1,"Всё добытое несут на готовый склад. У склада есть ячейки, их число зависит от его уровня; в одной ячейке лежит один вид вещей, и не больше, чем вмещает одна стопка этой вещи.","Everything gathered is carried to a finished storage. A storage has stacks, as many as its level gives; one stack holds one kind of thing, and no more than one stack of that thing holds."
+ui.fx.help.storage.p2,"Когда свободных ячеек не остаётся, носильщики встают с грузом в руках и работа замирает. Полоса ячеек краснеет заранее: постройте ещё склад или поднимите уровень, или продайте лишнее каравану.","When no free stack is left, the carriers stand with their loads and the work stops. The stacks bar turns red before that: build another storage or upgrade one, or sell the surplus to a caravan."
+ui.fx.help.storage.p3,"«Еды на N дн.» — это запас еды на складах, делённый на то, что жители съедают за день. Запас застав считается отдельно и в общие ячейки не входит.","«Food for N days» is the food in the storages divided by what the residents eat in a day. An outpost's stock is counted apart and is not in the common stacks."
+ui.fx.help.raids.title,Как приходят набеги,How raids come
+ui.fx.help.raids.p1,"Орки решают набег сами. Пока поселение мало и в первые дни игры они вас не замечают; потом их злость растёт каждый час — быстрее, когда вы богаты и когда отношения с ними плохи. В мирной игре набегов нет.","The orcs decide a raid themselves. While the settlement is small and in the first days of the game they do not notice you; then their anger grows every hour — faster when you are rich and when relations with them are bad. A peaceful game has no raids."
+ui.fx.help.raids.p2,"Набег не бывает внезапным: за несколько дней приходят слухи (на краю карты со стороны лагеря поднимается дым и кружат вороны), за несколько часов — гонец, который называет силу врага.","A raid is never sudden: rumours come days ahead (smoke rises at the map's edge on the camp's side and crows circle), a messenger comes hours ahead and names the enemy's force."
+ui.fx.help.raids.p3,"Колокол поднимает тревогу: жители бросают работу и укрываются дома, у центра или на заставе, воины встают на посты у стен. Тревога затихает сама, когда опасности больше нет; колокол снимает её сразу. Если защитников мало, созовите ополчение: жители возьмут вилы и на несколько часов встанут к постам, но работать в это время не будут.","The bell raises the alarm: the residents drop their work and take shelter at home, at the centre or at an outpost, the soldiers take their posts by the walls. The alarm ends by itself once there is no danger; the bell ends it at once. If the defenders are few, call the militia: the villagers take up pitchforks and stand at the posts for a few hours, but do not work meanwhile."
+ui.fx.help.raids.p4,"Отбитый набег приносит славу; ушедший с добычей уносит часть запасов. После набега можно пойти по его следу и найти лагерь.","A beaten raid brings fame; one that leaves with loot takes part of the stores. After a raid you can follow its trail and find the camp."
 ui.fx.build.places,Места: +{0},Places: +{0}
 ui.fx.build.storage,Склад: +{0},Storage: +{0}
 ui.fx.build.done,Готово!,Done!
