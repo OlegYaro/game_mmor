@@ -12,8 +12,9 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Ui;
 
 /// <summary>
-/// The caravan and the exchange of the page «Склад» in the window «Город» (T; UI v2 wave 5, mockup 08_stock; M5 slice C2, FR-ECO-07,
-/// FR-UI-04): the right half of the page. On top the caravan's banner — who it is and the time it stays as a big clock, then our gold; the goods in
+/// The caravan and the exchange of the page «Склад» in the window «Город» (K; UI v2 wave 5, mockup 08_stock; M5 slice C2, FR-ECO-07,
+/// FR-UI-04): the right half of the page. On top the caravan's banner — who it is and the time it stays as a big clock, then our gold (step 2
+/// wave 2.6c, CUT-33: the one caravan line; a friend's discount stands under it); the goods in
 /// one <see cref="KitList"/> (item, what we have, the constant prices per ten to buy and to sell; step 2 wave 2.4б, CUT-12) and the deal
 /// block on the chosen row: a quantity (a stepper and ×1, ×10, ×50), «Купить» and «Продать» with the total in gold on each, and «До
 /// нормы» that buys what the stock limit «держать» still lacks (buying 30 wood is three clicks: the hub, the stepper, the button). Every
@@ -30,7 +31,7 @@ public partial class TradePane : HubPane
 
     private readonly List<GoodRow> _rows = [];
     private StatusLine _refusal = null!;
-    private StatusLine _header = null!;
+    private StatusLine _discount = null!;
     private Label _bannerTitle = null!;
     private Label _bannerWhen = null!;
     private Label _clock = null!;
@@ -60,8 +61,8 @@ public partial class TradePane : HubPane
     /// <summary>Number of goods shown with a price in the "sell" column.</summary>
     public int ShownSellRows { get; private set; }
 
-    /// <summary>The caravan line (empty without a caravan).</summary>
-    public string HeaderText => _header.Visible ? _header.Text : string.Empty;
+    /// <summary>The caravan line, the banner's title (empty without a caravan).</summary>
+    public string HeaderText => _none.Visible ? string.Empty : _bannerTitle.Text;
 
     /// <summary>The last refusal as shown on top (empty when none; it fades after 10 s or at the next deal).</summary>
     public string RefusalText => _refusal.Visible ? _refusal.Text : string.Empty;
@@ -136,8 +137,8 @@ public partial class TradePane : HubPane
         _refusal = new StatusLine("Refusal", wrap: true) { Visible = false };
         AddChild(_refusal);
         AddChild(BuildBanner());
-        _header = new StatusLine("Header", wrap: true);
-        AddChild(_header);
+        _discount = new StatusLine("Discount", wrap: true) { Visible = false };
+        AddChild(_discount);
         _none = UiTheme.Label(string.Empty, UiTheme.Muted);
         _none.Name = "None";
         _none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -163,7 +164,6 @@ public partial class TradePane : HubPane
         CoreSimulation sim = host.Simulation;
         CaravanView? view = TradeView.Build(sim);
         _none.Visible = view is null;
-        _header.Visible = view is not null;
         _goodsPage.Visible = view is not null;
         if (view is null)
         {
@@ -172,6 +172,7 @@ public partial class TradePane : HubPane
             SetLabel(_bannerWhen, string.Empty);
             SetLabel(_clock, string.Empty);
             SetLabel(_ourGold, Treasury.GoldOf(sim).ToString(CultureInfo.InvariantCulture));
+            _discount.Visible = false;
             _rows.Clear();
             ShownBuyRows = 0;
             ShownSellRows = 0;
@@ -306,17 +307,13 @@ public partial class TradePane : HubPane
         long minutes = view.TicksLeft * 60 / ticksPerHour;
         string left = string.Create(CultureInfo.InvariantCulture, $"{minutes / 60}:{minutes % 60:D2}");
         string race = Tr("faction." + view.RaceId + ".name");
-        string header = BuildingText.Format(this, "ui.trade.caravan", race, left, view.Gold);
 
-        // Wave 6: a friend's caravan sells cheaper — say so, so the lower prices are no riddle.
-        if (view.FriendDiscountPermille > 0)
+        // Wave 6: a friend's caravan sells cheaper — say so, so the lower prices are no riddle (the banner says the rest).
+        _discount.Visible = view.FriendDiscountPermille > 0;
+        string discount = _discount.Visible ? BuildingText.Format(this, "ui.trade.friend_discount", FactionsText.PercentOf(view.FriendDiscountPermille)) : string.Empty;
+        if (_discount.Visible && !string.Equals(discount, _discount.Text, StringComparison.Ordinal))
         {
-            header += "\n" + BuildingText.Format(this, "ui.trade.friend_discount", FactionsText.PercentOf(view.FriendDiscountPermille));
-        }
-
-        if (!string.Equals(header, _header.Text, StringComparison.Ordinal))
-        {
-            _header.Set(StatusKind.Info, header);
+            _discount.Set(StatusKind.Info, discount);
         }
 
         SetLabel(_bannerTitle, BuildingText.Format(this, "ui.trade.banner.caravan", race));

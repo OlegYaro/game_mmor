@@ -10,10 +10,10 @@ namespace Game.Ui;
 
 /// <summary>
 /// HUD (FR-UI-01; UI v2 wave 3, FINAL-SPEC §5, mockups 01 and 05): the <see cref="TopBar"/> across the top edge (the clock, the speed,
-/// the resources, «Вести», «Письма», «?» and the menu), the <see cref="HubDock"/> of the build shelf and the three windows on the left
+/// the resources, «Вести», «?» and the menu), the <see cref="HubDock"/> of the build shelf and the three windows on the left
 /// under it, and the
-/// satellites over the world — on the left beside the dock the urgent column (<see cref="AlertColumn"/>: the raid block, the bell),
-/// on the right the task ribbon (<see cref="TaskColumn"/>: the goals panel), which steps left of the building card while it is open
+/// satellites over the world — on the left beside the dock the urgent column (<see cref="AlertColumn"/>: the raid block while a raid
+/// threatens), on the right the task column (<see cref="TaskColumn"/>: the advisor), which steps left of the building card while it is open
 /// (<see cref="TaskShift"/>). The pointer on a resource opens its <see cref="ResourceCard"/> under the bar (over the windows). The
 /// windows' pages are routed by <see cref="Router"/>; the owner registers them. All text comes from translation keys
 /// (<c>locale/strings.csv</c>); F2 switches between Russian and English. The clock is rebuilt only when a shown value changed. In
@@ -60,7 +60,7 @@ public partial class Hud : Control
     /// <summary>Top edge of the dock and the satellites under the bar (40 + 8).</summary>
     public static int SatelliteTop => Tok.TopBarHeight + Tok.SpaceS;
 
-    /// <summary>The urgent column under the bar beside the dock: the raid block and the bell (filled by the owner).</summary>
+    /// <summary>The urgent column under the bar beside the dock: the raid block (filled by the owner).</summary>
     public VBoxContainer AlertColumn { get; private set; } = null!;
 
     /// <summary>The task column at the top right: the advisor «Что мешает?» heads it.</summary>
@@ -118,9 +118,6 @@ public partial class Hud : Control
     /// <summary>«Вести» was pressed.</summary>
     public event Action? NewsRequested;
 
-    /// <summary>«Письма» was pressed.</summary>
-    public event Action? LettersRequested;
-
     /// <summary>The menu's lines were pressed.</summary>
     public event Action? MenuRequested;
 
@@ -163,7 +160,6 @@ public partial class Hud : Control
         _waitMenu.IdPressed += id => ChooseWait((int)id);
         AddChild(_waitMenu);
         Bar.News.Pressed += () => NewsRequested?.Invoke();
-        Bar.Letters.Pressed += () => LettersRequested?.Invoke();
         Bar.Menu.Pressed += () => MenuRequested?.Invoke();
         Resources.HoverChanged += OnResourceHover;
 

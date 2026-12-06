@@ -84,12 +84,16 @@ public sealed record NewsFile(
 /// <param name="CriticalSeconds">How long critical news stays.</param>
 /// <param name="FadeSeconds">The fade at the end of a message.</param>
 /// <param name="MaxShown">Most messages in the feed at once (the oldest plain news goes first).</param>
+/// <param name="NewsShown">
+/// Plain news the column shows unfolded (step 2 wave 2.6c, UX-17): the newest of them; the older fold into one line «Ещё сведений: N».
+/// </param>
 public sealed record NewsTiming(
     [property: Range(1, 60)] int NewsSeconds,
     [property: Range(1, 60)] int ImportantSeconds,
     [property: Range(1, 120)] int CriticalSeconds,
     [property: Range(0.1, 3.0)] double FadeSeconds,
-    [property: Range(1, 8)] int MaxShown);
+    [property: Range(1, 8)] int MaxShown,
+    [property: Range(1, 8)] int NewsShown);
 
 /// <summary>One rule of <see cref="NewsFile.Rules"/>.</summary>
 /// <param name="Prefix">The start of a translation key (<c>event.combat.alarm_on</c>, <c>ui.toast.</c>).</param>

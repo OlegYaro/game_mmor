@@ -47,7 +47,7 @@ public static class NewbieClicksSmoke
     }
 
     // Concept rework step 2, wave 2.0 (STEP2-GAUGE.md, metric 4): the newcomer's typical actions of the town on a camp with its campfire —
-    // a worker put into a sawmill, a house placed from the shelf, the alarm raised with the bell — each click counted (ClickGauge).
+    // a worker put into a sawmill, a house placed from the shelf, the alarm of an announced raid — each click counted (ClickGauge).
     private static string? Gauge(SimulationHost host, GameRoot root)
     {
         CoreSimulation sim = host.Simulation;
@@ -154,7 +154,8 @@ public static class NewbieClicksSmoke
         return ClickGauge.Record("assign", clicks);
     }
 
-    // «Поднять тревогу»: the bell of the raid block.
+    // «Поднять тревогу» (step 2 wave 2.6c, CUT-33: no permanent bell any more): a raid announced raises the alarm by itself, no click; the
+    // raid block shows it and the selection bar offers the one hand bell to call it off.
     private static string? GaugeAlarm(SimulationHost host, GameRoot root)
     {
         CoreSimulation sim = host.Simulation;
@@ -164,11 +165,13 @@ public static class NewbieClicksSmoke
         }
 
         int clicks = 0;
-        Press(panel.BellButton, ref clicks);
+        host.Send(new DevTestRaidCommand(2, "auto", Ram: false));
         sim.Step();
-        if (!sim.World.Combat.Alarm.On)
+        panel.Refresh(0.1);
+        root.SelectionBar?.Refresh();
+        if (!sim.World.Combat.Alarm.On || !panel.AlarmShown || root.SelectionBar is not { Visible: true } bar || !bar.AlarmButton.Visible)
         {
-            return "click gauge: the bell did not raise the alarm";
+            return $"click gauge: the announced raid raised no alarm by itself (on {sim.World.Combat.Alarm.On}, shown {panel.AlarmShown}) or no bell to call it off";
         }
 
         return ClickGauge.Record("alarm", clicks);
@@ -372,7 +375,7 @@ public static class NewbieClicksSmoke
             return "clicks: no army pane in «Мир»";
         }
 
-        army.Open(); // the key V opens «Мир» with the army: no click
+        army.Open(); // the key M opens «Мир» with the army: no click
         int clicks = 0;
         if (KitIds.Find<KitButton>(root, "ArmyMuster") is not { Disabled: false } muster)
         {

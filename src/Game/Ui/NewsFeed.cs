@@ -143,4 +143,30 @@ public sealed class NewsFeed(NewsFile file)
         _items.Clear();
         Missed = 0;
     }
+
+    /// <summary>
+    /// The order of the column (step 2 wave 2.6c, UX-17): the critical messages pinned on top, then the important, then the plain news,
+    /// each oldest first. Of the plain news the newest <see cref="NewsTiming.NewsShown"/> stand, the older fold into one line
+    /// (<see cref="NewsColumn.Folded"/>) unless <paramref name="expanded"/> opens them.
+    /// </summary>
+    public NewsColumn Arrange(bool expanded)
+    {
+        NewsItem[] plain = [.. _items.Where(i => i.Level == NewsLevel.News).OrderBy(i => i.Order)];
+        int folded = expanded ? 0 : Math.Max(0, plain.Length - File.Timing.NewsShown);
+        return new NewsColumn(
+            [.. _items.Where(i => i.Level == NewsLevel.Critical).OrderBy(i => i.Order)],
+            [.. _items.Where(i => i.Level == NewsLevel.Important).OrderBy(i => i.Order)],
+            plain[folded..],
+            plain[..folded]);
+    }
+
+    /// <summary>True when the plain news is more than the column shows unfolded (its line «Ещё сведений» is there).</summary>
+    public bool CanFold => _items.Count(i => i.Level == NewsLevel.News) > File.Timing.NewsShown;
 }
+
+/// <summary>The messages of the news column in their places (<see cref="NewsFeed.Arrange"/>).</summary>
+/// <param name="Pinned">The critical messages, pinned on top.</param>
+/// <param name="Important">The important messages under them.</param>
+/// <param name="Plain">The plain news that stands.</param>
+/// <param name="Folded">The older plain news folded into the line «Ещё сведений: N».</param>
+public sealed record NewsColumn(IReadOnlyList<NewsItem> Pinned, IReadOnlyList<NewsItem> Important, IReadOnlyList<NewsItem> Plain, IReadOnlyList<NewsItem> Folded);

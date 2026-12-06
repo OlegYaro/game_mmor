@@ -16,7 +16,8 @@ namespace Game.Cinema;
 /// <summary>
 /// The director of the moments (ADR 0019, <c>docs/audit/_atm_4_cinema.md</c> §2.1, §5): reads what happened through the
 /// <see cref="MomentWatcher"/>, writes it into the <see cref="Chronicle"/>, and shows it as the <see cref="MomentPlanner"/>
-/// decides: a line of the <see cref="HeraldBar"/>, a <see cref="LetterCard"/>, or a scene — the game pauses, the HUD hides,
+/// decides: a line of the <see cref="HeraldBar"/> or a <see cref="LetterCard"/> in the news column on the right (<see cref="Column"/>,
+/// step 2 wave 2.6c), or a scene — the game pauses, the HUD hides,
 /// the black bars slide in, the camera glides through its shots (<see cref="WorldCamera.PlayShot"/>) under a title, then gives
 /// everything back and the scene's letter follows. Scenes: the first dawn (a pull-back from the hero), the horn and the horde
 /// out of the mist (a glide to where the raid comes out), the new era (the territory ring spreading, a flight round it, the
@@ -28,7 +29,9 @@ namespace Game.Cinema;
 public partial class MomentDirector : Node
 {
     private const double SaveEverySeconds = 5;
-    private const int LetterLayer = 101;
+
+    // The layer of the director's own news column (a game scene outside the main scene): the main scene's overlay layer.
+    private const int ColumnLayer = 100;
     private const float SceneGrace = 0.5f;
     private const float PicturePeakLead = 0.05f;
 
@@ -90,8 +93,14 @@ public partial class MomentDirector : Node
     /// <summary>The letter card.</summary>
     public LetterCard Letter { get; private set; } = null!;
 
-    /// <summary>The herald's strip.</summary>
+    /// <summary>The herald's line in the news column.</summary>
     public HeraldBar Herald { get; private set; } = null!;
+
+    /// <summary>
+    /// The news column the letter and the herald stand in (step 2 wave 2.6c, UX-17): the game's (Main/Overlay/Root/Toasts), or one the
+    /// director makes for a game scene outside the main scene (the smoke tests).
+    /// </summary>
+    public ToastHost Column { get; private set; } = null!;
 
     /// <summary>The chronicle (H): the page «Хроника» of the window «Летопись».</summary>
     public ChroniclePane Book { get; private set; } = null!;
@@ -144,15 +153,13 @@ public partial class MomentDirector : Node
         Active = this;
         Screen = new CinemaScreen();
         AddChild(Screen);
-        // The herald and the chronicle live under the game's interface root, the letter under its own layer's root (ADR 0032).
+        // Step 2 wave 2.6c (UX-17): the letter and the herald are rows of the one news column on the right — the letter pinned under the
+        // critical messages, the herald under it — no strip and no card in the middle of the screen.
         Herald = new HeraldBar();
         Letter = new LetterCard();
-        // Letters stand over the toasts (layer 100, UI-002): a letter is read, a toast only glanced at.
-        var letters = new CanvasLayer { Name = "Letters", Layer = LetterLayer };
-        AddChild(letters);
-        UiRoot letterRoot = UiRoot.Attach(letters);
-        Node parent = _root?.GetNodeOrNull<UiRoot>("Ui/" + UiRoot.NodeName) ?? letterRoot;
-        parent.AddChild(Herald);
+        Column = _root?.GetParent()?.GetNodeOrNull<ToastHost>(ToastHost.MainPath) ?? OwnColumn();
+        Column.Adopt(Letter, pinned: true);
+        Column.Adopt(Herald, pinned: false);
 
         // The chronicle lives in the window «Летопись»; a game without it keeps a pane of its own, out of sight.
         if (_root?.GetNodeOrNull<HeroWindow>("Ui/Root/HeroWindow") is { } hub)
@@ -162,10 +169,9 @@ public partial class MomentDirector : Node
         else
         {
             Book = new ChroniclePane { Name = "Chronicle", Visible = false };
-            parent.AddChild(Book);
+            (_root?.GetNodeOrNull<UiRoot>("Ui/" + UiRoot.NodeName) ?? (Node)Column).AddChild(Book);
         }
 
-        letterRoot.AddChild(Letter);
         Album = new PhotoAlbum { Name = nameof(PhotoAlbum) };
         AddChild(Album);
         Photo = new PhotoMode().Attach(_host, this, () => Camera, Album);
@@ -206,6 +212,22 @@ public partial class MomentDirector : Node
         }
     }
 
+    // A game scene outside the main scene (the smoke tests) has no news column: the director makes one on a layer over the game, watching
+    // the game's windows and minimap.
+    private ToastHost OwnColumn()
+    {
+        var layer = new CanvasLayer { Name = "News", Layer = ColumnLayer };
+        AddChild(layer);
+        var column = new ToastHost { Name = "Toasts" };
+        UiRoot.Attach(layer).AddChild(column);
+        if (_root?.GetNodeOrNull("Ui/" + UiRoot.NodeName) is { } ui)
+        {
+            column.Bind(ui);
+        }
+
+        return column;
+    }
+
     public override void _ExitTree()
     {
         UserSettings.CinemaChanged -= OnSettingsChanged;
@@ -226,7 +248,7 @@ public partial class MomentDirector : Node
 
     /// <summary>
     /// One frame (smoke tests call it directly): reads the new moments, runs the scene or starts the next one, shows the next
-    /// letter, points the raid arrow, keeps the herald under the top bar and writes the chronicle now and then.
+    /// letter, points the raid arrow and writes the chronicle now and then.
     /// </summary>
     public void Advance(double delta)
     {
@@ -263,7 +285,6 @@ public partial class MomentDirector : Node
 
         ShakeOnBreach(sim);
         PointRaidArrow(sim);
-        PlaceHerald();
         _sinceSave += delta;
         if (_dirty && _sinceSave >= SaveEverySeconds)
         {
@@ -447,12 +468,8 @@ public partial class MomentDirector : Node
 
     private void ShowLetter(MomentCard card, bool pause)
     {
-        string extra = card.Moment.Kind switch
-        {
-            MomentKind.RaidWarning when _host!.Simulation.World is { } w && !w.Combat.Alarm.On => "letter.button.bell",
-            MomentKind.CaravanArrived => "letter.button.trade",
-            _ => string.Empty,
-        };
+        // Step 2 wave 2.6c (CUT-33): no bell in the raid's letter — the warning raises the alarm by itself.
+        string extra = card.Moment.Kind == MomentKind.CaravanArrived ? "letter.button.trade" : string.Empty;
         _letterPaused = pause;
         if (pause)
         {
@@ -486,14 +503,9 @@ public partial class MomentDirector : Node
 
     private void OnLetterExtra()
     {
-        switch (Letter.Card?.Moment.Kind)
+        if (Letter.Card?.Moment.Kind == MomentKind.CaravanArrived)
         {
-            case MomentKind.RaidWarning:
-                _host?.Send(new SetAlarmCommand(true));
-                break;
-            case MomentKind.CaravanArrived:
-                _root?.Hubs.Open(GameRoot.StoragePage); // the caravan's exchange is on «Склад» of «Город»
-                break;
+            _root?.Hubs.Open(GameRoot.StoragePage); // the caravan's exchange is on «Склад» of «Город»
         }
 
         Letter.Close();
@@ -687,10 +699,7 @@ public partial class MomentDirector : Node
             ui.Visible = !hidden;
         }
 
-        if (_root?.GetParent()?.GetNodeOrNull<CanvasItem>("Overlay/Root/Toasts") is { } toasts)
-        {
-            toasts.Visible = !hidden;
-        }
+        Column.Visible = !hidden;
     }
 
     private void PlayWave(int x, int y, int from, int to, float seconds)
@@ -733,18 +742,6 @@ public partial class MomentDirector : Node
         Vector2 screen = camera.WorldToScreen(TileWorld(next.EntryTile % size, next.EntryTile / size));
         long minutes = Math.Max(0, next.ArriveTick - sim.Tick) * 60 / Math.Max(1, TicksPerHour(sim));
         Screen.PointAt(screen, minutes, _data!.Timing.EdgeArrowMargin);
-    }
-
-    // The herald stands in the middle under the top bar.
-    private void PlaceHerald()
-    {
-        if (!Herald.Visible || _root?.GetNodeOrNull<Hud>("Ui/Root/Hud") is not { } hud)
-        {
-            return;
-        }
-
-        Vector2 size = Herald.GetParentAreaSize();
-        Herald.Position = new Vector2(MathF.Round((size.X - Herald.Size.X) / 2), MathF.Round(hud.Bar.Bottom + UiTheme.SpaceS));
     }
 
     private void Look(int x, int y)

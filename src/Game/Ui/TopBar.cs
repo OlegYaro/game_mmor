@@ -8,8 +8,9 @@ namespace Game.Ui;
 /// HUD's surface (glass or leather) with its bottom hairline, and in one row with margins of 8: the clock (the day's arc, the time in
 /// the number type, «День 23 · Лето, 5-й» muted), a divider, the speed switch with «Ждать до…» beside it (concept rework step 1,
 /// wave 3), a divider, the <see cref="ResourceBar"/> (six groups,
-/// a divider, residents and storages), then the free space and the tools on the right — «Вести» and «Письма» with their counts,
-/// «?» (the keys) and the menu's lines. Overlap is impossible by construction: the row hands its width to its parts, the clock,
+/// a divider, residents and storages), then the free space and the tools on the right — «Вести» with the count of the news and letters
+/// not yet read (step 2 wave 2.6c: one entry, «Письма» merged into it), «?» (the key sheet while the pointer is on it) and the menu's
+/// lines. Overlap is impossible by construction: the row hands its width to its parts, the clock,
 /// the speed and the tools take their minimum, and the resources take the rest (on a narrow bar their changes hide first, see
 /// <see cref="ResourceBar.TrendsCompact"/>). The bar never grows: what sits under it (the dock, the alerts, the task, the windows)
 /// keeps clear of <see cref="Bottom"/>. <see cref="Hud"/> fills the texts and answers the buttons.
@@ -18,8 +19,7 @@ public partial class TopBar : Control
 {
     /// <summary>
     /// Space the windows keep free at the top (<see cref="ToggleWindow"/>): the bar (40), a gap and the satellites under it — the
-    /// urgent banner, the task ribbon and the herald's strip (FINAL-SPEC §5.3: y 48, up to 80 high). The smoke test checks the bar,
-    /// the herald and the news counter stay above it.
+    /// urgent banner and the advisor (FINAL-SPEC §5.3: y 48, up to 80 high). The smoke test checks the bar stays above it.
     /// </summary>
     public const int ClearBelow = 136;
 
@@ -44,16 +44,13 @@ public partial class TopBar : Control
     /// <summary>The resource strip in the middle.</summary>
     public ResourceBar Resources { get; private set; } = null!;
 
-    /// <summary>The tools on the right: «Вести», «Письма», «?» and the menu.</summary>
+    /// <summary>The tools on the right: «Вести», «?» and the menu.</summary>
     public HBoxContainer Tools { get; private set; } = null!;
 
-    /// <summary>«Вести» (the chronicle of the news) with the count of the unread.</summary>
+    /// <summary>«Вести» (the chronicle's news and letters) with the count of the news and letters not yet read.</summary>
     public HudButton News { get; private set; } = null!;
 
-    /// <summary>«Письма» (the last letter again) with the count of the letters not yet read again.</summary>
-    public HudButton Letters { get; private set; } = null!;
-
-    /// <summary>«?»: the keys in its tooltip.</summary>
+    /// <summary>«?»: the key sheet (the one F1 shows) while the pointer is on it.</summary>
     public HudButton Help { get; private set; } = null!;
 
     /// <summary>The menu's lines (the pause menu, like Esc).</summary>
@@ -110,11 +107,9 @@ public partial class TopBar : Control
 
         Tools = new HBoxContainer { Name = "Tools", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         News = new HudButton("HudNews", "ui.hud.news") { TooltipText = "ui.hud.news_tip" };
-        Letters = new HudButton("HudLetters", "ui.hud.letters") { TooltipText = "ui.hud.letters_tip" };
         Help = new HudButton("HudHelp", "?") { TooltipText = "ui.hud.hints" };
         Menu = new HudButton("HudMenu", string.Empty, HudGlyph.Menu) { TooltipText = "ui.hud.menu_tip" };
         Tools.AddChild(News);
-        Tools.AddChild(Letters);
         Tools.AddChild(Help);
         Tools.AddChild(Menu);
         row.AddChild(Tools);

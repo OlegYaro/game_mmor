@@ -304,8 +304,9 @@ public static class TopBarSmoke
         return null;
     }
 
-    // The news feed: levels, the repeat counter, the cap, the order, no overlap with the bar and the herald's strip, and the fold
-    // into the counter under a window that reaches into its place.
+    // The news column (step 2 wave 2.6c, UX-17): levels, the repeat counter, the order (the critical pinned on top), the older plain news
+    // folded into «Ещё сведений» and opened by it, the place on the right above the minimap clear of the bar, the herald and the letter as
+    // rows of the director's column, and the fold into the counter under a window that reaches into its place.
     private static string? CheckNews(GameRoot root, Vector2I size)
     {
         // The smoke scene has no overlay of the game's own: a host of its own sits on the interface root, like the game's.
@@ -313,7 +314,7 @@ public static class TopBarSmoke
         Node ui = root.GetNode("Ui/Root");
         var toasts = new ToastHost { Name = "SmokeToasts" };
         ui.AddChild(toasts);
-        toasts.Bind(ui, hud);
+        toasts.Bind(ui);
         try
         {
             return CheckFeed(root, toasts, hud, size);
@@ -331,40 +332,62 @@ public static class TopBarSmoke
         toasts.Show("ui.residents.toast.arrived");
         toasts.Show("ui.residents.toast.arrived");
         toasts.Show("ui.residents.toast.arrived");
-        if (toasts.Notices is not [{ Times: 3, Level: NoticeLevel.News }])
+        if (toasts.Notices is not [{ Times: 3, Level: NoticeLevel.News }] || toasts.MoreLine.Visible)
         {
-            return $"news at {size}: three equal messages gave {toasts.Notices.Count} notices (want one with ×3)";
+            return $"news at {size}: three equal messages gave {toasts.Notices.Count} notices (want one with ×3 and no «Ещё сведений»)";
         }
 
         toasts.Show("ui.residents.toast.food_shortage");
         toasts.Show("event.combat.hero_downed");
         toasts.Show("ui.toast.saved");
-        IReadOnlyList<Notice> shown = toasts.Notices;
-        if (shown.Count != 3 || shown[0].Level != NoticeLevel.Critical || shown[1].Level != NoticeLevel.Important || shown[2].Level != NoticeLevel.News)
+        IReadOnlyList<Notice> shown = toasts.ShownNotices;
+        if (shown.Count != 3 || shown[0].Level != NoticeLevel.Critical || shown[1].Level != NoticeLevel.Important || shown[2].Level != NoticeLevel.News
+            || shown[2].Times != 1)
         {
-            return $"news at {size}: expected critical, important, news in the feed, got {string.Join(", ", shown.Select(n => n.Level))}";
+            return $"news at {size}: expected the critical, the important and the newest plain news in the column, got {string.Join(", ", shown.Select(n => n.Level))}";
+        }
+
+        // The older plain news (the newcomer ×3) folds into one line; a click opens it under the line and folds it again.
+        if (!toasts.MoreLine.Visible || toasts.FoldedNews != 1 || !toasts.MoreLine.Fact.Contains('1', StringComparison.Ordinal))
+        {
+            return $"news at {size}: the older plain news is not folded into «Ещё сведений» ('{toasts.MoreLine.Fact}', folded {toasts.FoldedNews})";
+        }
+
+        toasts.ToggleMore();
+        int opened = toasts.ShownNotices.Count;
+        toasts.ToggleMore();
+        if (opened != 4 || toasts.ShownNotices.Count != 3 || toasts.Expanded)
+        {
+            return $"news at {size}: «Ещё сведений» opened {opened} messages (want 4) and folded back to {toasts.ShownNotices.Count}";
         }
 
         hud.Bar.LayoutNow();
         Rect2 bar = Local(hud.Bar);
         Rect2 region = toasts.FeedRegion;
-        if (bar.Intersects(region))
+        Rect2 minimap = Local(root.GetNode<Control>("Ui/Root/MinimapSlot"));
+        float canvas = UiRoot.Of(toasts)?.Size.X ?? 0;
+        if (bar.Intersects(region) || region.Intersects(minimap) || Math.Abs(region.End.X - (canvas - Tok.SpaceL)) > 0.5f || region.End.Y > minimap.Position.Y)
         {
-            return $"news at {size}: the feed's place {region} lies on the top bar {bar}";
+            return $"news at {size}: the column {region} is not on the right above the minimap {minimap}, or lies on the top bar {bar}";
         }
 
-        // The herald's strip, centred under the bar (where the director puts it), beside the feed and above the windows.
-        if (root.Director is { } director)
+        // The herald and the letter are rows of the director's column, no strip or card in the middle of the screen.
+        if (root.Director is { } director && (!director.Column.IsAncestorOf(director.Herald) || !director.Column.IsAncestorOf(director.Letter)))
         {
-            float width = UiRoot.Of(toasts)?.Size.X ?? 0;
-            var herald = new Rect2((width - HeraldBar.StripWidth) / 2, bar.End.Y + UiTheme.SpaceS, HeraldBar.StripWidth, director.Herald.GetCombinedMinimumSize().Y);
-            if (herald.Intersects(region) || herald.Intersects(bar) || herald.End.Y > TopBar.ClearBelow)
-            {
-                return $"news at {size}: the herald's strip {herald} meets the feed {region}, the bar {bar} or the windows' zone (below {TopBar.ClearBelow})";
-            }
+            return $"news at {size}: the herald or the letter is not in the news column";
         }
 
-        // A window over the feed's place folds it; the counter stays above the windows' zone; closing the window opens the feed.
+        // A window over the column's place folds its messages and the herald's row into the counter; a letter being read stays; closing the
+        // window opens the column.
+        var letter = new Label { Name = "SmokeLetter", Text = "letter" };
+        var herald = new Label { Name = "SmokeHerald", Text = "herald" };
+        toasts.Adopt(letter, pinned: true);
+        toasts.Adopt(herald, pinned: false);
+        if (!letter.IsVisibleInTree() || !herald.IsVisibleInTree())
+        {
+            return $"news at {size}: the adopted letter ({letter.IsVisibleInTree()}) or herald ({herald.IsVisibleInTree()}) is not shown in the open column";
+        }
+
         var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
         storage.Open();
         toasts.RefreshFold();
@@ -373,6 +396,11 @@ public static class TopBarSmoke
         if (toasts.Folded != covered)
         {
             problem = $"news at {size}: the window {Local(storage)} and the feed {region}: folded {toasts.Folded}, overlap {covered}";
+        }
+        else if (covered && (toasts.ShownNotices.Count > 0 || !letter.IsVisibleInTree() || herald.IsVisibleInTree()))
+        {
+            problem = $"news at {size}: the window {Local(storage)} covers the column, {toasts.ShownNotices.Count} messages still lie on it,"
+                + $" the pinned letter shown {letter.IsVisibleInTree()}, the herald shown {herald.IsVisibleInTree()}";
         }
         else if (covered)
         {

@@ -6,7 +6,7 @@ using Godot;
 namespace Game.Gameplay;
 
 /// <summary>
-/// UI v2 wave 3: the windows of the left dock and their pages (<see cref="HubRouter"/>), the top bar's «Вести», «Письма» and menu, and
+/// UI v2 wave 3: the windows of the left dock and their pages (<see cref="HubRouter"/>), the top bar's «Вести» and menu, and
 /// the prices of the build shelf and the build ghost lit in the top bar (<see cref="CostHighlight"/>).
 /// </summary>
 public partial class GameRoot
@@ -18,8 +18,8 @@ public partial class GameRoot
     public HubRouter Hubs => Hud.Router;
 
     // Every page under its window, the main one first (step 2 wave 2.6b, UX-35: three windows instead of five hubs). «Город» (K): «Склад»
-    // with the trade (K, T), «Назначения» (J; the panel stays at the bottom so the place stays in sight), «Люди» (P) — each surface carries
-    // the window's page bar in its head. «Мир» (M; O and V lead here too): the map with the army and the embassies in its columns.
+    // with the trade, «Назначения» (J; the panel stays at the bottom so the place stays in sight), «Люди» (P) — each surface carries
+    // the window's page bar in its head. «Мир» (M): the map with the army and the embassies in its columns.
     // «Летопись» (C): «Вождь» and «Хроника» (H). A page opening by any path closes the other big ones.
     private void RouteHubs(SimulationHost host, ResidentsWindow residents, Ui.Assignments.AssignmentsPanel assignments, StorageWindow storage, HeroWindow hero)
     {
@@ -95,20 +95,18 @@ public partial class GameRoot
         hero.Opened += () => router.Opened(hero.CurrentTab == HeroWindow.ChronicleTab ? ChroniclePage : HeroPage);
         hero.TabShown += tab => router.Opened(tab == HeroWindow.ChronicleTab ? ChroniclePage : HeroPage);
 
-        // The keys that opened places without a window of their own lead to the page that holds them now: T the trade (in «Склад»), H
-        // the chronicle (in «Летопись»), O the embassies and V the army (both in «Мир»).
+        // H, the key of a place without a window of its own, leads to the page that holds it now: the chronicle in «Летопись». Step 2
+        // wave 2.6c (CUT-33): T (the trade, in «Склад» like K), O and V (the embassies and the army, in «Мир» like M) are gone — no key
+        // says what another says already.
         if (_hubKeys is { } keys)
         {
             keys.Router = router;
             keys.Host = host;
-            keys.Bind(Key.T, StoragePage);
             keys.Bind(Key.H, ChroniclePage);
-            keys.Bind(Key.O, MapPage);
-            keys.Bind(Key.V, MapPage);
         }
 
-        Hud.NewsRequested += () => hero.OpenChronicle(ChroniclePane.NewsTab);
-        Hud.LettersRequested += () => hero.OpenChronicle(ChroniclePane.LettersTab);
+        // Step 2 wave 2.6c (CUT-33): one «Вести» for the news and the letters — it opens the chronicle on the letters while one is unread.
+        Hud.NewsRequested += () => hero.OpenChronicle(UnreadLetters > 0 ? ChroniclePane.LettersTab : ChroniclePane.NewsTab);
         Hud.MenuRequested += () => GetNode<PauseMenu>("Ui/Root/PauseMenu").Open();
         Hud.Dock.Refresh();
         WirePrices(menu);

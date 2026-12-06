@@ -11,16 +11,17 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The raid part of the HUD (M4 slice C3, FR-WAR-16, FR-NPC-10): under the date an alarm indicator and the bell button
-/// (<see cref="SetAlarmCommand"/>), and while a raid is announced the arrow of its direction with the time left; the
-/// raid's warning, arrival and end and the alarm's changes become toasts. It is a HUD block in the HUD's alert column
-/// (no fixed coordinates); while the alarm is on the block turns red. Faction and combat events are read by
-/// <c>Sequence</c> like <see cref="ResidentMessages"/>, so a loaded game does not repeat old ones.
+/// The raid part of the HUD (M4 slice C3, FR-WAR-16, FR-NPC-10): an alarm indicator, and while a raid is announced the arrow of its
+/// direction with the time left; the raid's warning, arrival and end and the alarm's changes become toasts. It is a HUD block in the
+/// HUD's alert column (no fixed coordinates); while the alarm is on the block turns red. Step 2 wave 2.6c (CUT-33): no bell of its own
+/// any more — the warning raises the alarm and the quiet ends it by itself (<c>AlarmRules</c>); the one hand bell is the selection bar's
+/// (shown with fighters chosen and while the alarm is on), and in peace with nothing to say the block is not on the screen. Faction and
+/// combat events are read by <c>Sequence</c> like <see cref="ResidentMessages"/>, so a loaded game does not repeat old ones.
 /// </summary>
 /// <remarks>
 /// Wave 2b (03_plan §2.C, §2.D п. 3; CTRL-019, ONB-014): the announced raid's line is followed by its composition and habit as the
 /// messenger counted them; with the habit «weak wall» the sentinel names the stretch it looks at in the last
-/// <see cref="CinemaFile.SentinelHours"/> (a hint, the marker on the wall is the army overlay's); next to the bell the militia
+/// <see cref="CinemaFile.SentinelHours"/> (a hint, the marker on the wall is the army overlay's); the militia
 /// button — shown only while a raid is announced, the alarm is on or a militia stands — asks with the price of
 /// <see cref="AlarmRules.QuoteMilitia"/> before the call, dismisses at once, and a line tells who stands at the posts until when.
 /// Iteration 2 (Б17, 03_combat_design §8.3): «Замысел врага» — while a raid is announced and while it is on the map, a line tells what
@@ -31,9 +32,6 @@ public partial class RaidPanel : PanelContainer
 {
     /// <summary>Key of the militia button.</summary>
     public const string MilitiaKey = "ui.raid.militia";
-
-    /// <summary>Key of the bell button.</summary>
-    public const string BellKey = "ui.raid.bell";
 
     /// <summary>Key of the alarm indicator.</summary>
     public const string AlarmKey = "ui.raid.alarm";
@@ -63,8 +61,8 @@ public partial class RaidPanel : PanelContainer
     private Label _intent = null!;
     private Label _sentinel = null!;
     private Label _militiaLine = null!;
-    private Button _bell = null!;
     private Button _militia = null!;
+    private Battle.RaidBattleButton _battle = null!;
     private Control _banner = null!;
     private Button _look = null!;
     private int _lookTile = -1;
@@ -116,13 +114,11 @@ public partial class RaidPanel : PanelContainer
         box.AddChild(banner);
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         box.AddChild(row);
-        _bell = new Button { Text = Tr(BellKey), FocusMode = FocusModeEnum.None, TooltipText = "ui.raid.bell_tooltip" };
-        _bell.Pressed += OnBell;
-        row.AddChild(_bell);
         _militia = new Button { Text = Tr(MilitiaKey), FocusMode = FocusModeEnum.None, TooltipText = "ui.raid.militia_tooltip", Visible = false };
         _militia.Pressed += PressMilitia;
         row.AddChild(_militia);
-        row.AddChild(new Battle.RaidBattleButton { HostSource = () => _host }); // iteration 2 (Б22): «К обороне» in the threat
+        _battle = new Battle.RaidBattleButton { HostSource = () => _host }; // iteration 2 (Б22): «К обороне» in the threat
+        row.AddChild(_battle);
         _alarm = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center, ThemeTypeVariation = UiTheme.AlarmText };
         row.AddChild(_alarm);
         _incoming = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.Strong };
@@ -168,9 +164,6 @@ public partial class RaidPanel : PanelContainer
     /// <summary>The militia button (smoke tests press it).</summary>
     public Button MilitiaButton => _militia;
 
-    /// <summary>The bell button (the click gauge of step 2 presses it as the player does).</summary>
-    public Button BellButton => _bell;
-
     /// <summary>The announced raid's composition and habit as shown, or empty (smoke tests read it).</summary>
     public string ForceText => _force.Visible ? _force.Text : string.Empty;
 
@@ -188,9 +181,6 @@ public partial class RaidPanel : PanelContainer
 
     public override void _Process(double delta) => Refresh(delta);
 
-    /// <summary>Presses the bell (smoke tests): the alarm goes on, or off when it is on.</summary>
-    public void RingBell() => OnBell();
-
     /// <summary>Updates the indicator, the announced raid and the toasts (every frame; smoke tests call it directly).</summary>
     public void Refresh(double delta)
     {
@@ -200,9 +190,7 @@ public partial class RaidPanel : PanelContainer
             return;
         }
 
-        Visible = true;
         Simulation sim = _host.Simulation;
-        _bell.Text = Tr(BellKey);
         bool on = world.Combat.Alarm.On;
         _blink += delta;
         _alarm.Visible = on;
@@ -223,7 +211,7 @@ public partial class RaidPanel : PanelContainer
         _banner.Visible = next is not null;
         _lookTile = next?.EntryTile ?? -1;
 
-        // The banner stands 400 wide; the bell alone keeps to its size.
+        // The banner stands 400 wide; the alarm or the militia alone keeps to its size.
         CustomMinimumSize = new Vector2(next is null ? 0 : Hud.SatelliteWidth, 0);
         if (next is not null)
         {
@@ -248,6 +236,9 @@ public partial class RaidPanel : PanelContainer
         SetLine(_sentinel, SentinelOf(sim));
         RefreshMilitia(sim, world, next is not null);
         Collect(sim, world);
+
+        // In peace with nothing to say the block leaves the screen (no permanent bell).
+        Visible = _banner.Visible || _alarm.Visible || _militia.Visible || _battle.Visible || _intent.Visible || _sentinel.Visible || _militiaLine.Visible;
     }
 
     /// <summary>
@@ -445,14 +436,6 @@ public partial class RaidPanel : PanelContainer
         FactionEventKind.RaidDefeated => Cinema.MomentDirector.Covers(Cinema.MomentKind.RaidDefeated),
         _ => false,
     };
-
-    private void OnBell()
-    {
-        if (_host is { IsRunning: true } && _host.Simulation.World is { } world)
-        {
-            _host.Send(new SetAlarmCommand(!world.Combat.Alarm.On));
-        }
-    }
 
     // Toasts for the new faction and combat events of the raid.
     private void Collect(Simulation sim, GameWorld world)

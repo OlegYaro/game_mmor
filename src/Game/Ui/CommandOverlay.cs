@@ -79,10 +79,13 @@ public partial class CommandOverlay : Control
     /// <summary>Q13 (smoke tests): shows the key sheet as if F1 were held, until set back to false.</summary>
     public bool ForceKeySheet { get; set; }
 
-    // Q13 (UX-05): the sheet shows while F1 is held and the game is not behind a modal window.
+    /// <summary>Step 2 wave 2.6c (CUT-33): the pointer is on «?» of the top bar, which shows the same sheet as F1 (no list of its own).</summary>
+    public bool HelpHovered { get; set; }
+
+    // Q13 (UX-05): the sheet shows while F1 is held (or the pointer is on «?») and the game is not behind a modal window.
     private void UpdateSheet(bool on)
     {
-        bool held = ForceKeySheet || (on && Input.IsKeyPressed(KeySheetPanel.HoldKey));
+        bool held = ForceKeySheet || (on && (HelpHovered || Input.IsKeyPressed(KeySheetPanel.HoldKey)));
         if (held && _mode is { } mode)
         {
             _sheet.Present(true, mode.SheetContext, mode.Selected.Count > 0, mode.BuildModeOn, Size);

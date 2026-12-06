@@ -168,7 +168,14 @@ public static class RaidSmoke
             return "raid: the farmer is not sheltered";
         }
 
-        panel.RingBell();
+        // Step 2 wave 2.6c (CUT-33): the raid block has no bell of its own; the bell is the selection bar's, shown while the alarm is on.
+        root.SelectionBar?.Refresh();
+        if (root.SelectionBar is not { Visible: true } selection || !selection.AlarmButton.Visible)
+        {
+            return "raid: no bell on the selection bar while the alarm is on";
+        }
+
+        selection.AlarmButton.EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step();
         panel.Refresh(0.1);
         if (world.Combat.Alarm.On || panel.AlarmShown)

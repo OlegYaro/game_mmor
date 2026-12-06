@@ -22,7 +22,8 @@ public sealed class NewsFeedTests
         }
 
         Assert.True(File.Timing.NewsSeconds < File.Timing.ImportantSeconds && File.Timing.ImportantSeconds < File.Timing.CriticalSeconds);
-        Assert.Equal(3, File.Timing.MaxShown);
+        Assert.Equal(6, File.Timing.MaxShown);
+        Assert.InRange(File.Timing.NewsShown, 1, File.Timing.MaxShown - 1);
         Assert.True(File.Rules.Select(r => r.Prefix).Distinct().Count() == File.Rules.Count, "a prefix is listed twice");
     }
 
@@ -75,7 +76,7 @@ public sealed class NewsFeedTests
     [Fact]
     public void ASchemaViolationIsRefused()
     {
-        string json = System.IO.File.ReadAllText(Path.Combine(TestPaths.Data, NewsFile.Folder, NewsFile.FileName)).Replace("\"maxShown\": 3", "\"maxShown\": 99", StringComparison.Ordinal);
+        string json = System.IO.File.ReadAllText(Path.Combine(TestPaths.Data, NewsFile.Folder, NewsFile.FileName)).Replace("\"maxShown\": 6", "\"maxShown\": 99", StringComparison.Ordinal);
         Assert.Throws<InvalidDataException>(() => NewsFile.Parse(json));
         Assert.ThrowsAny<JsonException>(() => NewsFile.Parse("""{"timing": {}}"""));
     }
@@ -116,7 +117,7 @@ public sealed class NewsFeedTests
     [Fact]
     public void TooManyMessagesPushOutTheQuietestOldestAndNeverTheNewOne()
     {
-        var feed = new NewsFeed(File);
+        var feed = new NewsFeed(File with { Timing = File.Timing with { MaxShown = 3 } });
         feed.Add("event.combat.alarm_on");
         feed.Add("ui.toast.saved");
         feed.Add("ui.residents.toast.arrived");
@@ -127,6 +128,54 @@ public sealed class NewsFeedTests
         feed.Add("ui.hint.something");
         Assert.Contains(feed.Items, i => i.Key == "ui.hint.something");
         Assert.Contains(feed.Items, i => i.Key == "event.combat.alarm_on");
+    }
+
+    // Step 2 wave 2.6c (UX-17): the column pins the critical on top, then the important, then the plain news; of the plain the newest
+    // stand and the older fold into «Ещё сведений: N», which opens them all.
+    [Fact]
+    [Trait("Req", "FR-UI-06")]
+    public void TheColumnPinsTheDangerOnTopAndFoldsTheOlderSmallNews()
+    {
+        var feed = new NewsFeed(File with { Timing = File.Timing with { MaxShown = 6, NewsShown = 1 } });
+        feed.Add("ui.toast.saved");
+        feed.Add("ui.residents.toast.arrived");
+        Assert.True(feed.CanFold);
+        feed.Add("ui.residents.toast.food_shortage");
+        feed.Add("event.trade.bought.x");
+        feed.Add("event.combat.alarm_on");
+
+        NewsColumn column = feed.Arrange(expanded: false);
+        Assert.Equal(["event.combat.alarm_on"], column.Pinned.Select(i => i.Key));
+        Assert.Equal(["ui.residents.toast.food_shortage"], column.Important.Select(i => i.Key));
+        Assert.Equal(["event.trade.bought.x"], column.Plain.Select(i => i.Key));
+        Assert.Equal(["ui.toast.saved", "ui.residents.toast.arrived"], column.Folded.Select(i => i.Key));
+
+        NewsColumn open = feed.Arrange(expanded: true);
+        Assert.Empty(open.Folded);
+        Assert.Equal(["ui.toast.saved", "ui.residents.toast.arrived", "event.trade.bought.x"], open.Plain.Select(i => i.Key));
+
+        // A repeat is news again: it moves to the newest place and stands, the one shown before folds.
+        feed.Add("ui.toast.saved");
+        Assert.Equal(["ui.toast.saved"], feed.Arrange(expanded: false).Plain.Select(i => i.Key));
+
+        // Without more small news than stands there is nothing to fold.
+        feed.Advance(File.Timing.NewsSeconds + 0.1);
+        Assert.False(feed.CanFold);
+        Assert.Empty(feed.Arrange(expanded: false).Folded);
+        Assert.Equal(["event.combat.alarm_on"], feed.Arrange(expanded: false).Pinned.Select(i => i.Key));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-UI-06")]
+    public void TheMorningSummaryIsImportantAndItsWordsAreThere()
+    {
+        // MorningNews.Key (a Godot node, not compiled here).
+        string morning = "ui.news.morning";
+        Assert.Equal(NewsLevel.Important, File.LevelOf(morning));
+        Assert.NotEqual("check", File.IconOf(morning, NewsLevel.Important));
+        string[] keys = System.IO.File.ReadLines(Path.Combine(TestPaths.Root, "locale", "strings.csv")).Select(l => l.Split(',')[0]).ToArray();
+        Assert.Contains(morning, keys);
+        Assert.Contains(morning + ".short", keys);
     }
 
     [Fact]

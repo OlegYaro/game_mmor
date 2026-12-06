@@ -33,6 +33,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 8
+        },
+        "newsShown": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
         }
       },
       "required": [
@@ -40,7 +45,8 @@
         "importantSeconds",
         "criticalSeconds",
         "fadeSeconds",
-        "maxShown"
+        "maxShown",
+        "newsShown"
       ],
       "additionalProperties": false
     },

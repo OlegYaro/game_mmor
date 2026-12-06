@@ -185,10 +185,10 @@ public static class BattleModeSmoke
             return $"battle mode: the camera's bounds are {camera.TheatreBounds}, WASD pans {camera.WasdPanEnabled}";
         }
 
-        // The keys of the city through the viewport: the trade (T), the build menu (B), the hero (C) stay closed.
+        // The keys of the city through the viewport: «Город» with the trade (K), the build menu (B), the hero (C) stay closed.
         Viewport viewport = root.GetViewport();
         var buildMenu = root.GetNode<Control>("Ui/Root/BuildMenu");
-        foreach (Key key in new[] { Key.T, Key.B, Key.C })
+        foreach (Key key in new[] { Key.K, Key.B, Key.C })
         {
             viewport.PushInput(new InputEventKey { Pressed = true, PhysicalKeycode = key, Keycode = key });
             viewport.PushInput(new InputEventKey { Pressed = false, PhysicalKeycode = key, Keycode = key });
@@ -293,13 +293,13 @@ public static class BattleModeSmoke
 
         storage.Close();
         Viewport viewport = root.GetViewport();
-        viewport.PushInput(new InputEventKey { Pressed = true, PhysicalKeycode = Key.T, Keycode = Key.T });
-        viewport.PushInput(new InputEventKey { Pressed = false, PhysicalKeycode = Key.T, Keycode = Key.T });
+        viewport.PushInput(new InputEventKey { Pressed = true, PhysicalKeycode = Key.K, Keycode = Key.K });
+        viewport.PushInput(new InputEventKey { Pressed = false, PhysicalKeycode = Key.K, Keycode = Key.K });
         bool opened = trade.IsOpen;
         trade.Close();
         if (!opened)
         {
-            return "battle mode: T does not open the trade in the city after the battle";
+            return "battle mode: K does not open «Город» with the trade in the city after the battle";
         }
 
         GD.Print($"Smoke battle mode: threat in the city, «К обороне» deployed, the mode hid the city and its keys, H held, the card read '{outcome}', back in {back} ms");

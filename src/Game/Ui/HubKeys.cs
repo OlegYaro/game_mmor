@@ -4,8 +4,8 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The keys of the places that are no windows of their own (UI v2 wave 5; step 2 wave 2.6b: H the chronicle in «Летопись», T the trade
-/// in «Город», O the embassies and V the army in «Мир»): a key opens the page that holds its place, pressed on that page it closes it.
+/// The keys of the places that are no windows of their own (UI v2 wave 5; step 2 wave 2.6b: H the chronicle in «Летопись»; wave 2.6c
+/// dropped T, O and V, which said what K and M say): a key opens the page that holds its place, pressed on that page it closes it.
 /// Read by physical key code, so it works on every keyboard layout; nothing happens while the host blocks input (a menu, the console)
 /// or without a game. It reads unhandled input, so the city's orders with a selection (H holds) take the key first.
 /// </summary>

@@ -10,8 +10,9 @@ namespace Game.Gameplay;
 /// <summary>
 /// The HUD's screenshots (<c>UI_SHOTS_SCENE=top</c>; iteration 2 wave 2, UI v2 wave 3, mockups 01 and 05): the top bar of 40 with its
 /// slots, changes and extras, the dock of the five hubs; the card of the food slot with the week's line; «чего не хватает» — a price
-/// lit in the bar; the dock with a hub open and its pages, the badges; the news feed bottom left with its three levels; the herald's
-/// strip; a window that covers the feed, which folds into its counter; the task ribbon left of the building card. Not a test: the
+/// lit in the bar; the dock with a hub open and its pages, the badges; the news column on the right with its three levels, the danger
+/// pinned and the small news folded and opened, the herald's line and a letter in it, the morning summary (step 2 wave 2.6c); a window
+/// that covers the column, which folds into its counter; the task ribbon left of the building card. Not a test: the
 /// pictures are looked at by a person (the checks are <c>TopBarSmoke</c>).
 /// </summary>
 public partial class UiShots
@@ -74,18 +75,25 @@ public partial class UiShots
                 await Frames(4);
             }
 
-            // The three levels, a plain one repeated three times, bottom left.
-            var toasts = _root.GetNode<ToastHost>("../Overlay/Root/Toasts");
+            // Step 2 wave 2.6c (UX-17): the one column on the right above the minimap — the danger pinned on top, the important under it,
+            // the newest small news and the older folded into «Ещё сведений: N», then opened.
+            var toasts = _root.GetNode<ToastHost>("../" + ToastHost.MainPath);
             _host.ShowToast("ui.toast.saved");
             _host.ShowToast("ui.residents.toast.arrived");
             _host.ShowToast("ui.residents.toast.arrived");
             _host.ShowToast("ui.residents.toast.arrived");
+            _host.ShowToast("event.combat.gate_restored");
             _host.ShowToast("ui.residents.toast.food_shortage");
+            _host.ShowToast("event.combat.ladder_pushed");
             _host.ShowToast("event.combat.hero_downed");
             await Frames(8);
             await Shot("top_05_feed_levels");
+            toasts.ToggleMore();
+            await Frames(6);
+            await Shot("top_05b_feed_opened");
+            toasts.ToggleMore();
 
-            // The herald's line (important) under the bar.
+            // The herald's line and a letter as rows of the column (no strip and no card in the middle of the screen).
             if (_root.Director is { } director)
             {
                 director.Enabled = true;
@@ -95,6 +103,25 @@ public partial class UiShots
                 await Seconds(2.6);
                 await Shot("top_06_herald_and_feed");
                 director.Herald.Clear();
+                director.Planner?.ResetCooldown();
+                (int x, int y) = sim.World!.Map.Start is { } start ? (start.X, start.Y) : (0, 0);
+                director.Show(new Moment(MomentKind.RaidRumour, sim.Tick, x, y) { Faction = "orc", AtTick = sim.Tick + (2 * sim.Calendar.TicksPerDay) });
+                await Seconds(4.5);
+                await Shot("top_06b_letter_in_column");
+                director.Letter.Close();
+                director.Enabled = false;
+                await Frames(4);
+            }
+
+            // The morning summary (UX-18): the next morning's hour comes, one card in the column.
+            if (_root.MorningNews is { } morning)
+            {
+                long next = Core.Residents.Arrivals.NextArrivalTick(sim);
+                sim.Step((int)Math.Max(1, next - sim.Tick + 1));
+                morning.Collect();
+                await Frames(8);
+                await Shot("top_06c_morning");
+                GD.Print($"UI_SHOTS top: morning '{morning.LastText}'");
             }
 
             // A window that reaches into the feed's place: the feed folds into a counter and counts what comes.

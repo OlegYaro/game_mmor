@@ -55,6 +55,7 @@ public partial class GameRoot : Node
     private Ui.Assignments.AssignmentsPanel? _assignments;
     private ResidentPlates? _plates;
     private CampaignNews? _campaignNews;
+    private MorningNews? _morningNews;
     private InputMode _modeBeforeMap = InputMode.Hero;
     private FootprintOverlay? _overlay;
     private string? _hoveredBuilding;
@@ -143,7 +144,7 @@ public partial class GameRoot : Node
     /// <summary>The embassies in the window «Мир» (key O opens the window); null before <see cref="_Ready"/>.</summary>
     public FactionsPane? Factions => _factions;
 
-    /// <summary>The keys of the places that are no windows of their own (H, T, O, V); null before <see cref="_Ready"/>.</summary>
+    /// <summary>The key of the place that is no window of its own (H, the chronicle); null before <see cref="_Ready"/>.</summary>
     public HubKeys? HubKeys => _hubKeys;
 
     /// <summary>«Назначения» (UI v2 wave 4, key J); null before <see cref="_Ready"/>.</summary>
@@ -154,6 +155,9 @@ public partial class GameRoot : Node
 
     /// <summary>The toasts of the player's campaign (iteration 2, wave 3b: once the panel «Свой набег»'s); null before <see cref="_Ready"/>.</summary>
     public CampaignNews? CampaignNews => _campaignNews;
+
+    /// <summary>The morning summary in the news column (step 2 wave 2.6c, UX-18); null before <see cref="_Ready"/>.</summary>
+    public MorningNews? MorningNews => _morningNews;
 
     /// <summary>
     /// Opens the world map on the card of settlement <paramref name="settlement"/> (iteration 2, Б9: «Собрать войско», «Ответный поход»); the
@@ -353,6 +357,8 @@ public partial class GameRoot : Node
         screen.AddChild(_plates);
         _campaignNews = new CampaignNews { Name = CampaignNews.NodeName };
         AddChild(_campaignNews);
+        _morningNews = new MorningNews { Name = MorningNews.NodeName };
+        AddChild(_morningNews);
         _errorPanel = GetNode<Control>("Ui/Root/ErrorPanel");
         _errorPanel.Visible = _worldView is null || _minimapView is null;
         GetNode<PauseMenu>("Ui/Root/PauseMenu").ExitToMenuRequested += () => ExitToMenuRequested?.Invoke();
@@ -407,7 +413,7 @@ public partial class GameRoot : Node
     }
 
     // UI v2 wave 3: the task ribbon steps left of the open building card, the squads' banners stand over the selection's line,
-    // «Вести» and «Письма» count what came since the chronicle was last opened.
+    // «Вести» counts what came since the chronicle was last opened.
     private void FollowHud(Hud hud)
     {
         var inspector = GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
@@ -434,17 +440,18 @@ public partial class GameRoot : Node
             _squadStrip.Lift = lift;
         }
 
-        if (GetNodeOrNull<ToastHost>("../Overlay/Root/Toasts") is { } toasts)
-        {
-            hud.Bar.News.Count = toasts.Unread;
-        }
-
-        hud.Bar.Letters.Count = Director is { } director ? Math.Max(0, director.LettersShown - _lettersSeen) : 0;
+        // Step 2 wave 2.6c (CUT-33): «Вести» counts the news and the letters not yet read (one entry, «Письма» merged into it).
+        hud.Bar.News.Count = (GetNodeOrNull<ToastHost>("../" + ToastHost.MainPath)?.Unread ?? 0) + UnreadLetters;
 
         // UI v2 wave 5: a window stands over the task ribbon's corner; the ribbon steps away while one is open («Назначения» stays at the
         // bottom).
         bool hub = hud.Router.OpenPage is { } page && page.Id != AssignPage;
-        hud.TaskColumn.Visible = !hud.InBattle && !hub;
+
+        // Step 2 wave 2.6c (UX-17): the news column grows up from the minimap; where it reaches the advisor (a letter on a small screen) the
+        // advisor steps away until the column is short again, so neither lies on the other.
+        bool news = Director?.Column is { } column && column.IsVisibleInTree()
+            && column.FeedRegion.Intersects(new Rect2(hud.TaskColumn.Position, hud.TaskColumn.Size));
+        hud.TaskColumn.Visible = !hud.InBattle && !hub && !news;
         if (hud.Router.Page(ChroniclePage)?.IsOpen() == true)
         {
             MarkChronicleRead();
@@ -454,10 +461,13 @@ public partial class GameRoot : Node
     // Letters counted as read when the chronicle was last opened (Director.LettersShown then).
     private int _lettersSeen;
 
+    // Letters shown since the chronicle was last opened.
+    private int UnreadLetters => Director is { } director ? Math.Max(0, director.LettersShown - _lettersSeen) : 0;
+
     private void MarkChronicleRead()
     {
         _lettersSeen = Director?.LettersShown ?? 0;
-        GetNodeOrNull<ToastHost>("../Overlay/Root/Toasts")?.MarkRead();
+        GetNodeOrNull<ToastHost>("../" + ToastHost.MainPath)?.MarkRead();
     }
 
     public override void _ExitTree()
@@ -601,7 +611,7 @@ public partial class GameRoot : Node
         // Concept rework step 1, wave 3 (UX-19): a letter brakes the fast time; «Ждать до следующей вести» watches the feed.
         Hud warpHud = GetNode<Hud>("Ui/Root/Hud");
         warpHud.Warp.Letters = () => Director?.LettersShown ?? 0;
-        warpHud.Warp.News = () => GetNodeOrNull<ToastHost>("../Overlay/Root/Toasts")?.ImportantShown ?? 0;
+        warpHud.Warp.News = () => GetNodeOrNull<ToastHost>("../" + ToastHost.MainPath)?.ImportantShown ?? 0;
         _raidPanel?.Bind(host);
         if (_raidPanel is not null)
         {
@@ -611,6 +621,19 @@ public partial class GameRoot : Node
 
         _outcome?.Bind(host);
         _campaignNews?.Bind(host);
+        if (_morningNews is not null)
+        {
+            // The morning card goes to the news column the director's letters stand in (the game's, or the director's own).
+            _morningNews.Bind(host);
+            _morningNews.Say = (key, text, tooltip) => Director?.Column.Show(key, text, tooltip);
+        }
+        if (_commandOverlay is { } overlay)
+        {
+            // Step 2 wave 2.6c (CUT-33): «?» of the top bar shows the key sheet of F1 while the pointer is on it, no key list of its own.
+            Hud.Bar.Help.MouseEntered += () => overlay.HelpHovered = true;
+            Hud.Bar.Help.MouseExited += () => overlay.HelpHovered = false;
+        }
+
         if (_commandMode is not null)
         {
             _selectionBar?.Bind(host, _commandMode);

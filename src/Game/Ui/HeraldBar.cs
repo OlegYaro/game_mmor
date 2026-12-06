@@ -5,23 +5,17 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The herald (ADR 0019, <c>docs/audit/_atm_4_cinema.md</c> §2.5): a strip in the middle under the top bar with the horn and one
-/// line of news in the present tense («Купцы у ворот!»), written letter by letter; it stays <see cref="HoldSeconds"/> after it
-/// is written, then the next line comes. A line already waiting is not queued twice; a click finishes the writing, «Взглянуть»
-/// shows the place. The director places it under the bar. It is the «important» level of the news (04_ui_design.md §B9, the
-/// feed's own levels are <see cref="ToastHost"/>'s): one line at a time, written, held <see cref="HoldSeconds"/> (8 in
-/// <c>data/ui/cinema.json</c>) and faded, never over a window: the windows keep below <see cref="TopBar.ClearBelow"/>.
+/// The herald (ADR 0019, <c>docs/audit/_atm_4_cinema.md</c> §2.5): a row with the horn and one line of news in the present tense
+/// («Купцы у ворот!»), written letter by letter; it stays <see cref="HoldSeconds"/> after it is written, then the next line comes. A
+/// line already waiting is not queued twice; a click finishes the writing, «Взглянуть» shows the place. Step 2 wave 2.6c (UX-17): it
+/// is a row of the news column (<see cref="ToastHost"/>) under the open letter, no strip in the middle of the screen any more; it
+/// folds with the column under a window. One line at a time, written, held <see cref="HoldSeconds"/> (8 in <c>data/ui/cinema.json</c>)
+/// and faded.
 /// </summary>
 public partial class HeraldBar : PanelContainer
 {
     /// <summary>Most lines that wait (the oldest goes first).</summary>
     public const int QueueLimit = 4;
-
-    /// <summary>
-    /// Width of the strip in design pixels: the strip is centred, so on the smallest canvas (1536 wide at 125 %) it still ends left
-    /// of the news feed at the right (<see cref="ToastHost.FeedRegion"/>).
-    /// </summary>
-    public const float StripWidth = 640;
 
     private const double FadeSeconds = 0.35;
 
@@ -56,7 +50,6 @@ public partial class HeraldBar : PanelContainer
         Visible = false;
         ThemeTypeVariation = UiTheme.HeraldPanel;
         MouseFilter = MouseFilterEnum.Stop;
-        CustomMinimumSize = new Vector2(StripWidth, 0);
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         AddChild(row);
         var horn = new TextureRect

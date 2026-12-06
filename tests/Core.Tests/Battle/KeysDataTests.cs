@@ -39,8 +39,31 @@ public sealed class KeysDataTests
         Assert.Contains("Battle H Selection", error.Message, StringComparison.Ordinal);
 
         // One key in two contexts is the point of the contexts.
-        Assert.Equal("trade", Keys.ActionOf(KeyContext.City, "T", selection: false));
-        Assert.Null(Keys.ActionOf(KeyContext.Battle, "T", selection: false));
+        Assert.Equal("chronicle", Keys.ActionOf(KeyContext.City, "H", selection: false));
+        Assert.Null(Keys.ActionOf(KeyContext.Battle, "H", selection: false));
+    }
+
+    // Step 2 wave 2.6c (CUT-33, UX-25): one key per window — T (the trade, on «Склад» like K), O and V (the embassies and the army, in «Мир»
+    // like M) are gone from the city without a selection; T stays the ring's «на стену» with one.
+    [Fact]
+    [Trait("Req", "FR-UI")]
+    public void TheCityHasNoKeyThatSaysWhatAnotherSays()
+    {
+        KeysFile keys = Keys;
+        foreach (string key in new[] { "T", "O", "V" })
+        {
+            Assert.Null(keys.ActionOf(KeyContext.City, key, selection: false));
+        }
+
+        IReadOnlySet<string> city = keys.ActionsOf(KeyContext.City);
+        foreach (string gone in new[] { "trade", "factions", "army" })
+        {
+            Assert.DoesNotContain(gone, city);
+        }
+
+        Assert.Equal("storage", keys.ActionOf(KeyContext.City, "K", selection: false));
+        Assert.Equal("world_map", keys.ActionOf(KeyContext.City, "M", selection: false));
+        Assert.Equal("take_wall", keys.ActionOf(KeyContext.City, "T", selection: true));
     }
 
     [Fact]
@@ -82,8 +105,8 @@ public sealed class KeysDataTests
     {
         KeysFile keys = Keys;
         IReadOnlySet<string> battle = keys.ActionsOf(KeyContext.Battle);
-        foreach (string city in new[] { "trade", "chronicle", "build_menu", "rotate", "release", "follow", "camera_hero", "hero_up", "hero_left", "hero_down", "hero_right",
-            "residents", "assignments", "storage", "factions", "hero", "world_map" })
+        foreach (string city in new[] { "chronicle", "build_menu", "rotate", "release", "follow", "camera_hero", "hero_up", "hero_left", "hero_down", "hero_right",
+            "residents", "assignments", "storage", "hero", "world_map" })
         {
             Assert.DoesNotContain(city, battle);
         }
@@ -101,11 +124,11 @@ public sealed class KeysDataTests
     }
 
     // Wave 3b (03_combat_design §17.6): with a selection Q attacks, X falls back, E goes round, T takes the wall; without one they mean nothing.
-    // The window «Войско» opens with V in the city only.
+    // The world map (with the army since step 2 wave 2.6b) opens with M in the city only.
     [Fact]
     [Trait("Req", "FR-UI")]
     [Trait("Req", "FR-COMBAT")]
-    public void TheBattleGivesTheSquadOrdersTheirKeysAndTheCityOpensTheArmyWithV()
+    public void TheBattleGivesTheSquadOrdersTheirKeysAndTheCityOpensTheWorldWithM()
     {
         KeysFile keys = Keys;
         foreach ((string key, string action) in new[] { ("Q", "attack"), ("X", "retreat"), ("E", "flank"), ("T", "take_wall") })
@@ -114,17 +137,17 @@ public sealed class KeysDataTests
             Assert.Null(keys.ActionOf(KeyContext.Battle, key, selection: false));
         }
 
-        Assert.Equal("army", keys.ActionOf(KeyContext.City, "V", selection: false));
-        Assert.DoesNotContain("army", keys.ActionsOf(KeyContext.Battle));
+        Assert.Equal("world_map", keys.ActionOf(KeyContext.City, "M", selection: false));
+        Assert.DoesNotContain("world_map", keys.ActionsOf(KeyContext.Battle));
 
         // UI v2 wave 6 (FINAL-SPEC §5.7, the ring of orders): with a selection the city takes Q, X, T and Y as the ring's orders too; without
-        // one T is still the trade's, Q, X and Y mean nothing.
+        // one they mean nothing (step 2 wave 2.6c: T no longer opens the trade).
         foreach ((string key, string action) in new[] { ("Q", "attack"), ("X", "retreat"), ("T", "take_wall"), ("Y", "tower"), ("Z", "order_ring") })
         {
             Assert.Equal(action, keys.ActionOf(KeyContext.City, key, selection: true));
         }
 
-        Assert.Equal("trade", keys.ActionOf(KeyContext.City, "T", selection: false));
+        Assert.Null(keys.ActionOf(KeyContext.City, "T", selection: false));
         Assert.Null(keys.ActionOf(KeyContext.City, "Q", selection: false));
         Assert.Null(keys.ActionOf(KeyContext.City, "Y", selection: false));
         Assert.Equal("tower", keys.ActionOf(KeyContext.Battle, "Y", selection: true));

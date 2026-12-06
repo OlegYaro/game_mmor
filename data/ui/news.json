@@ -5,7 +5,8 @@
     "importantSeconds": 8,
     "criticalSeconds": 12,
     "fadeSeconds": 0.6,
-    "maxShown": 3
+    "maxShown": 6,
+    "newsShown": 1
   },
   "icons": {
     "news": "clock",
@@ -44,6 +45,7 @@
     { "prefix": "ui.residents.toast.wages_short", "level": "important" },
     { "prefix": "ui.residents.toast.cold", "level": "important" },
     { "prefix": "ui.residents.toast.winter", "level": "important" },
+    { "prefix": "ui.news.morning", "level": "important", "icon": "home" },
     { "prefix": "event.combat.command_rejected", "level": "news", "icon": "lock" },
     { "prefix": "event.combat.order_skipped", "level": "news", "icon": "lock" },
     { "prefix": "event.trade.refused", "level": "news", "icon": "lock" },

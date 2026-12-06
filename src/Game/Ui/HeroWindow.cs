@@ -303,15 +303,9 @@ public partial class HeroWindow : KitWindow
         }
 
         middle.AddChild(_statRow);
-        var recentHead = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
-        Label recentTitle = Caps("ui.hero.recent");
-        recentTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        recentHead.AddChild(recentTitle);
-        var all = new KitButton("HeroChronicle", ButtonKind.Ghost, "ui.hero.recent.all");
-        all.SetKey("H");
-        all.Pressed += () => ShowTab(ChronicleTab);
-        recentHead.AddChild(all);
-        middle.AddChild(recentHead);
+
+        // Step 2 wave 2.6c (CUT-33): no «Вся хроника» here — the window's tab «Хроника» in its head is the way there.
+        middle.AddChild(Caps("ui.hero.recent"));
         _recent = UiTheme.Label(string.Empty);
         _recent.Name = "Recent";
         _recent.AutowrapMode = TextServer.AutowrapMode.WordSmart;

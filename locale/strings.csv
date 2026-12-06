@@ -457,7 +457,6 @@ direction.south,юг,south
 direction.south_west,юго-запад,south-west
 direction.west,запад,west
 direction.north_west,северо-запад,north-west
-ui.raid.bell,Колокол,Bell
 ui.raid.alarm,ТРЕВОГА,ALARM
 ui.raid.incoming,"Набег с направления: {0}, через {1}","Raid from the {0} in {1}"
 ui.inspector.garrison.soldiers,Гарнизон {0}/{1},Garrison {0}/{1}
@@ -506,7 +505,7 @@ event.faction.player_raid_ended.gone,Цели похода больше нет,T
 event.faction.player_raid_ended.timed_out,"Отряд отступил: штурм слишком затянулся","The party falls back: the assault has dragged on too long"
 event.faction.player_raid_ended.no_hall,"Поход окончен: в поселении нет главного здания, жечь нечего","The raid is over: the settlement has no hall to burn"
 event.faction.player_raid_ended.subjugated,"Лагерь покорён: он платит дань",The camp is subjugated: it pays tribute
-ui.hud.hints,"WASD — герой · стрелки, край экрана, средняя кнопка — камера · колесо — масштаб · F — к герою · B — стройка · M — карта · ЛКМ по бойцу — выбрать, ПКМ — приказ · Ctrl+1…9 — запомнить отряд, 1…9 — выбрать · Пробел — пауза · [ ] — медленнее и быстрее · H — летопись · F2 — язык · Esc — меню","WASD — hero · arrows, screen edge, middle button — camera · wheel — zoom · F — to the hero · B — build · M — map · LMB on a fighter — select, RMB — order · Ctrl+1…9 — remember a squad, 1…9 — select it · Space — pause · [ ] — slower and faster · H — chronicle · F2 — language · Esc — menu"
+ui.hud.hints,"Клавиши: пока указатель здесь (или зажата F1), видна шпаргалка того, что работает сейчас","Keys: while the pointer is here (or F1 is held) the sheet of what works now is shown"
 ui.hud.pause_tooltip,Пауза (Пробел),Pause (Space)
 ui.hud.speed_tooltip,"Скорость игры (клавиши [ и ] до ×4); ×8 — только в мирное время, сама тормозит до ×1 на важной вести","Game speed (keys [ and ] up to ×4); ×8 only in peace, it brakes to ×1 by itself on important news"
 ui.warp.button,Ждать до…,Wait until…
@@ -588,7 +587,6 @@ ui.res.people,"Жителей {0}, мест в домах {1} (свободно 
 ui.res.click_storage,Щелчок — окно «Склад» (K),Click: the Storage window (K)
 ui.res.click_residents,Щелчок — окно «Жители» (J),Click: the Residents window (J)
 ui.storage.col.trend,За день,Per day
-ui.raid.bell_tooltip,"Колокол: поднять или снять тревогу. По тревоге жители прячутся, стражники встают на посты","Bell: raise or call off the alarm. On alarm residents take shelter and guards go to their posts"
 ui.window.build_button,Стройка (B),Build (B)
 ui.window.map_button,Карта (M),Map (M)
 ui.residents.col.health,Здоровье,Health
@@ -678,7 +676,7 @@ building.outpost.desc,"Аванпост за пределами территор
 building.orc_hall.desc,Шатёр вождя в лагере орков.,The chieftain's hall of an orc camp.
 building.orc_hut.desc,Хижина в лагере орков.,A hut of an orc camp.
 building.human_hall.desc,"Ратуша деревни, города или замка людей: при уничтожении поселение исчезает.","The hall of a human village, town or castle: when it falls, the settlement is gone."
-building.market.desc,"Рынок в поселении людей: герой рядом с ним торгует с городом (клавиша T).","The market of a human settlement: the hero standing next to it trades with the town (key T)."
+building.market.desc,"Рынок в поселении людей: герой рядом с ним торгует с городом (окно «Город», страница «Склад»).","The market of a human settlement: the hero standing next to it trades with the town (the window «Town», the page «Storage»)."
 building.orc_bonfire.desc,Костёр в лагере орков: у него греются батраки.,The bonfire of an orc camp: the peons warm themselves there.
 ui.build.card.needs,Нужно: {0},Needs: {0}
 ui.map.expand_hint,Карта: клик или M,Map: click or M
@@ -763,7 +761,6 @@ ui.inspector.garrison.add_post,Поставить солдата из казар
 ui.inspector.garrison.remove_post,Вернуть последнего солдата в его казарму,Send the last soldier back to its barracks
 ui.recruit.empty_post,"Некого поставить: в казармах нет свободных солдат этой роли. Нанимают их в карточке казармы","Nobody to station: no free soldier of this role in the barracks. They are hired on the barracks' card"
 ui.recruit.confirm_post,Поставить {0} сюда как {1}?,Station {0} here as {1}?
-ui.window.factions_button,Фракции (O),Factions (O)
 ui.factions.empty,Фракции ещё не определены,No factions yet
 ui.factions.race.human,Люди,Humans
 ui.factions.race.orc,Орки,Orcs
@@ -788,11 +785,9 @@ ui.factions.level.human_castle,Замок,Castle
 ui.factions.level.orc_camp,Лагерь,Camp
 ui.factions.level.orc_warcamp,Военный лагерь,War camp
 ui.factions.level.orc_stronghold,Твердыня,Stronghold
-ui.window.trade_button,Торговля (T),Trade (T)
-ui.trade.caravan,"Караван ({0}) стоит у склада, уйдёт через {1}. Ваше золото: {2}. Цены постоянные, за 10 штук.","A caravan ({0}) stands at the storage and leaves in {1}. Your gold: {2}. The prices are constant, per 10 items."
 ui.trade.buy,Купить,Buy
 ui.trade.sell,Продать,Sell
-event.trade.arrived,"Пришёл караван ({0}): он стоит у склада, торговля — клавиша T",A caravan ({0}) has arrived and stands at the storage: press T to trade
+event.trade.arrived,"Пришёл караван ({0}): он стоит у склада, торговля — в окне «Город» (K)",A caravan ({0}) has arrived and stands at the storage: trade in the window «Town» (K)
 event.trade.left,Караван ушёл,The caravan has left
 event.trade.left_alarm,Караван ушёл из-за тревоги,The caravan left because of the alarm
 event.trade.turned_back,Караван повернул назад,The caravan turned back
@@ -853,7 +848,6 @@ ui.trade.why.busy,другой караван ещё в пути,another caravan
 ui.trade.why.no_source,"нет деревни людей, которая торгует с вами (отношения не хуже нейтральных, не разграблена)","no human village that trades with you (relation at least neutral, not plundered)"
 ui.trade.refused_head,Отказ: {0},Refused: {0}
 ui.trade.short_gold,не хватает {0} зол.,{0} gold short
-ui.window.trade_here,Караван: {0} ч (T),Caravan: {0} h (T)
 event.trade.coming,"Караван идёт к вам, придёт примерно через {0} мин (игровых)",A caravan is coming and arrives in about {0} game minutes
 cinema.from.north,с севера,from the north
 cinema.from.north_east,с северо-востока,from the north-east
@@ -898,7 +892,6 @@ ui.menu.tagline,Летопись ещё не начата. Род ищет но�
 chronicle.date,"{0} {1}-го года, день {2}","{0} of year {1}, day {2}"
 letter.button.ok,Понял,Understood
 letter.button.show,Показать,Show
-letter.button.bell,Бить в колокол,Ring the bell
 letter.button.trade,Открыть торг,Open the market
 letter.button.retaliate,Ответный поход,Strike back
 herald.look,Взглянуть,Look
@@ -1030,7 +1023,7 @@ ui.arrival.bonus,"Указы: +{0}, таланты вождя: +{1} челове
 ui.arrival.chance,Утром придут {0} с шансом {1}%,"In the morning {0} will come, chance {1}%"
 ui.arrival.nobody,Утром никто не придёт,Nobody will come in the morning
 ui.goals.threat.rule,"Орки решают набег сами: их злость растёт каждый час — быстрее от вашего богатства и плохих отношений. Перед набегом придут слухи, а потом гонец.","The orcs decide a raid themselves: their anger grows every hour — faster with your wealth and bad relations. Before a raid come rumours, then a messenger."
-ui.goals.threat.on_map,{0} у стен! Бейте в колокол,{0} at the walls! Ring the bell
+ui.goals.threat.on_map,{0} у стен! Тревога поднята,{0} at the walls! The alarm is up
 ui.goals.threat.coming,{0} идут в набег: {1},{0} are marching on you: {1}
 ui.goals.threat.brewing,{0} злятся: набег примерно {1} (злость {2}%),{0} grow angry: a raid about {1} (anger {2}%)
 ui.goals.threat.small,{0} пока не замечают вас: поселение мало (ещё {1} жит.),{0} do not notice you yet: the settlement is small ({1} more residents)
@@ -1845,7 +1838,13 @@ ui.storage.tip.short_food,Еды меньше чем на 2 дня,Food for less
 ui.res.people_short,{0} жит. · мест: {1},{0} res. · {1} places
 ui.res.homeless,"Бездомных: {0}. Постройте дома, пока они не ушли.","Homeless: {0}. Build houses before they leave."
 ui.news.folded,Вестей: {0},News: {0}
-ui.news.folded_tip,"Окно закрыло ленту вестей. Пока оно открыто, новых вестей: {0}. Закройте окно, чтобы их прочесть.","A window covers the news feed. News that came while it is open: {0}. Close the window to read them."
+ui.news.folded_tip,"Окно закрыло колонку вестей. Пока оно открыто, новых вестей: {0}. Закройте окно, чтобы их прочесть.","A window covers the news column. News that came while it is open: {0}. Close the window to read them."
+ui.news.more,Ещё сведений: {0} ▾,More news: {0} ▾
+ui.news.more_tip,"Мелкие вести свёрнуты, видна только последняя. Щелчок раскрывает остальные.","Small news is folded, only the last one stands. A click opens the rest."
+ui.news.fold,Свернуть сведения ▴,Fold the news ▴
+ui.news.fold_tip,"Щелчок снова сворачивает мелкие вести в одну строку.","A click folds the small news into one line again."
+ui.news.morning,"Утро, день {0}: жителей {1} ({2}), еда на {3} дн.","Morning, day {0}: {1} residents ({2}), food for {3} d."
+ui.news.morning.short,"Утро, день {0}: жителей {1} ({2})","Morning, day {0}: {1} residents ({2})"
 ui.hint.raid_threat,Набег! Следите за врагом на карте.,Raid! Keep an eye on the enemy.
 ui.hint.raid_deploy,Расставьте отряды на стенах и у ворот.,Place squads on the walls and at the gate.
 ui.hint.raid_battle,ПКМ - приказ отряду. Пробел - пауза.,Right click orders a squad. Space pauses.
@@ -1899,7 +1898,7 @@ ui.battle.retreat_question,"Отступить из штурма? Арьерга
 ui.battle.approach_notice,"Подступы: войско в лагере, штурм — по вашему слову","Approaches: the army camps, the storm is at your word"
 ui.battle.approach_tip,"Игра на паузе (настройка). Отряды без приказа поведёт командир штурма. Затянуть подступы — тратить припасы и ждать вылазки","The game is paused (a setting). Squads without orders follow the storm's commander. Waiting here costs food and invites a sortie"
 ui.battle.to_city,В город,To the city
-ui.battle.to_city_tip,"Вернуться к городу, пока войско ждёт в лагере: «Войско» (V) → «К войску»","Back to the city while the army waits in its camp: «Army» (V) → «To the army»"
+ui.battle.to_city_tip,"Вернуться к городу, пока войско ждёт в лагере: «Мир» (M) → «К войску»","Back to the city while the army waits in its camp: «World» (M) → «To the army»"
 ui.battle.other.defence,"{0} идут на город, будут через {1}","The {0} march on the city, here in {1}"
 ui.battle.other.assault,"Штурм ({0}): {1}, наших {2}","Storm ({0}): {1}, ours {2}"
 ui.hint.assault_approach,Подступы: «Штурм!» — и командир поведёт войско.,Approaches: «Storm!» and the commander leads.
@@ -2136,9 +2135,7 @@ ui.window.production_button,Производство (P),Production (P)
 ui.window.chronicle_button,Летопись (H),Chronicle (H)
 ui.hud.date_line,"День {0} · {1}, {2}-й","Day {0} · {1}, day {2}"
 ui.hud.news,Вести,News
-ui.hud.news_tip,"Вести: что случилось, пока вы смотрели в другую сторону. Открывает летопись (H); число — новые вести.","News: what happened while you looked elsewhere. Opens the chronicle (H); the number counts the new ones."
-ui.hud.letters,Письма,Letters
-ui.hud.letters_tip,"Письма гонцов и советников. Каждое письмо записано в летопись (H); число — новые письма.","Letters of messengers and advisers. Each letter is written into the chronicle (H); the number counts the new ones."
+ui.hud.news_tip,"Вести и письма: что случилось, пока вы смотрели в другую сторону. Открывает летопись (H) — на письмах, если есть непрочитанное; число — новые вести и письма.","News and letters: what happened while you looked elsewhere. Opens the chronicle (H), on the letters while one is unread; the number counts the new news and letters."
 ui.hud.menu_tip,Меню (Esc),Menu (Esc)
 ui.hub.build,Стройка,Build
 ui.hub.city,Город,Town
@@ -2284,7 +2281,6 @@ ui.hero.stat.health,Здоровье,Health
 ui.hero.stat.sight,Обзор,Sight
 ui.hero.stat.step,Шаг,Step
 ui.hero.recent,Хроника · последнее,Records · latest
-ui.hero.recent.all,Вся хроника,All the records
 ui.hero.station.done,пройдено,passed
 ui.hero.station.progress,{0} из {1},{0} of {1}
 ui.hero.station.later,впереди,ahead
@@ -2629,11 +2625,8 @@ ui.fx.keys.action.rotate,повернуть,rotate
 ui.fx.keys.action.build_cancel,отменить стройку,cancel building
 ui.fx.keys.action.assignments,«Город»: назначения,Town: assignments
 ui.fx.keys.action.storage,«Город»: склад,Town: storage
-ui.fx.keys.action.factions,«Мир»: посольства,World: embassies
-ui.fx.keys.action.trade,«Город»: торговля,Town: trade
 ui.fx.keys.action.hero,«Летопись»: вождь,Chronicle: the chief
 ui.fx.keys.action.residents,«Город»: люди,Town: people
-ui.fx.keys.action.army,«Мир»: войско,World: the army
 ui.fx.keys.action.chronicle,«Летопись»: хроника,Chronicle: records
 ui.fx.keys.action.world_map,«Мир»,World
 ui.fx.keys.action.pause_menu,меню,menu
@@ -2684,7 +2677,7 @@ ui.fx.help.storage.p3,"«Еды на N дн.» — это запас еды на
 ui.fx.help.raids.title,Как приходят набеги,How raids come
 ui.fx.help.raids.p1,"Орки решают набег сами. Пока поселение мало и в первые дни игры они вас не замечают; потом их злость растёт каждый час — быстрее, когда вы богаты и когда отношения с ними плохи. В мирной игре набегов нет.","The orcs decide a raid themselves. While the settlement is small and in the first days of the game they do not notice you; then their anger grows every hour — faster when you are rich and when relations with them are bad. A peaceful game has no raids."
 ui.fx.help.raids.p2,"Набег не бывает внезапным: за несколько дней приходят слухи (на краю карты со стороны лагеря поднимается дым и кружат вороны), за несколько часов — гонец, который называет силу врага.","A raid is never sudden: rumours come days ahead (smoke rises at the map's edge on the camp's side and crows circle), a messenger comes hours ahead and names the enemy's force."
-ui.fx.help.raids.p3,"Колокол поднимает тревогу: жители бросают работу и укрываются дома, у центра или на заставе, воины встают на посты у стен. Тревога затихает сама, когда опасности больше нет; колокол снимает её сразу. Если защитников мало, созовите ополчение: жители возьмут вилы и на несколько часов встанут к постам, но работать в это время не будут.","The bell raises the alarm: the residents drop their work and take shelter at home, at the centre or at an outpost, the soldiers take their posts by the walls. The alarm ends by itself once there is no danger; the bell ends it at once. If the defenders are few, call the militia: the villagers take up pitchforks and stand at the posts for a few hours, but do not work meanwhile."
+ui.fx.help.raids.p3,"Весть о набеге сама поднимает тревогу: жители бросают работу и укрываются дома, у центра или на заставе, воины встают на посты у стен. Тревога затихает сама, когда опасности больше нет; колокол на полосе выбранных бойцов поднимает её раньше или снимает сразу. Если защитников мало, созовите ополчение: жители возьмут вилы и на несколько часов встанут к постам, но работать в это время не будут.","Word of a raid raises the alarm by itself: the residents drop their work and take shelter at home, at the centre or at an outpost, the soldiers take their posts by the walls. The alarm ends by itself once there is no danger; the bell on the bar of the chosen fighters raises it sooner or ends it at once. If the defenders are few, call the militia: the villagers take up pitchforks and stand at the posts for a few hours, but do not work meanwhile."
 ui.fx.help.raids.p4,"Отбитый набег приносит славу; ушедший с добычей уносит часть запасов. После набега можно пойти по его следу и найти лагерь.","A beaten raid brings fame; one that leaves with loot takes part of the stores. After a raid you can follow its trail and find the camp."
 ui.fx.build.places,Места: +{0},Places: +{0}
 ui.fx.build.storage,Склад: +{0},Storage: +{0}

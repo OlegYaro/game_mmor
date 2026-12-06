@@ -5,19 +5,17 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// A letter (ADR 0019, <c>docs/audit/_atm_4_cinema.md</c> §2.4): a parchment card in the middle of the screen with a wax seal
-/// (its shape tells the kind of news without colour: a red triangle a threat, a green circle good news, a blue square trade and
-/// neighbours), a title, the text written letter by letter with a drop cap, the signature, and the buttons: «Показать» (when the
-/// news has a place), an extra action (the bell for a raid, the market for a caravan), «Пойти по следу» in the letter of a raid's end and of
+/// A letter (ADR 0019, <c>docs/audit/_atm_4_cinema.md</c> §2.4): a parchment card with a wax seal (its shape tells the kind of news
+/// without colour: a red triangle a threat, a green circle good news, a blue square trade and neighbours), a title, the text written
+/// letter by letter with a drop cap, the signature, and the buttons: «Показать» (when the news has a place), an extra action (the
+/// market for a caravan), «Пойти по следу» in the letter of a raid's end and of
 /// the track while the raid's camp is still to be found (concept rework step 1, Р5; disabled with Core's reason when nobody can go),
 /// «Ответный поход» in the letter of a raid's end once its camp is found (iteration 2 И4) and «Понял». A click on the text finishes the
-/// writing. The director decides when it shows and whether the game pauses meanwhile.
+/// writing. Step 2 wave 2.6c (UX-17): the letter opens in the news column (<see cref="ToastHost.Adopt"/>), as wide as the column, under
+/// the pinned messages, no longer in the middle of the screen. The director decides when it shows and whether the game pauses meanwhile.
 /// </summary>
 public partial class LetterCard : PanelContainer
 {
-    /// <summary>Width of the card in design pixels.</summary>
-    public const float CardWidth = 620;
-
     private const string OkKey = "letter.button.ok";
     private const string ShowKey = "letter.button.show";
     private const string RetaliateKey = "letter.button.retaliate";
@@ -68,6 +66,9 @@ public partial class LetterCard : PanelContainer
     /// <summary>The reason «Пойти по следу» is disabled (its tooltip), or empty (smoke tests).</summary>
     public string TrackReason => _track.Disabled ? _track.TooltipText : string.Empty;
 
+    /// <summary>The extra action offered (the market for a caravan), or empty (smoke tests).</summary>
+    public string ExtraText => _extra.Visible ? _extra.Text : string.Empty;
+
     /// <summary>«Пойти по следу» itself (the click gauge of step 2 presses it as the player does).</summary>
     public Button TrackButton => _track;
 
@@ -103,7 +104,6 @@ public partial class LetterCard : PanelContainer
         Theme = UiTheme.Paper;
         ThemeTypeVariation = UiTheme.LetterPanel;
         MouseFilter = MouseFilterEnum.Stop;
-        CustomMinimumSize = new Vector2(CardWidth, 0);
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn };
         AddChild(column);
@@ -137,8 +137,9 @@ public partial class LetterCard : PanelContainer
             MouseFilter = MouseFilterEnum.Stop,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             AutoTranslateMode = AutoTranslateModeEnum.Disabled,
-            // The wrap width is known before the first layout, so the card is not measured one letter wide (and screen tall).
-            CustomMinimumSize = new Vector2(CardWidth - 96, 0),
+            // The wrap width is known before the first layout, so the card is not measured one letter wide (and screen tall): the
+            // column's width less the sheet's margins.
+            CustomMinimumSize = new Vector2(Hud.SatelliteWidth - (2 * (Tok.SpaceXxl + Tok.SpaceS)), 0),
         };
         _body.GuiInput += OnBodyInput;
         column.AddChild(_body);
@@ -196,8 +197,6 @@ public partial class LetterCard : PanelContainer
         _track.TooltipText = refusal ?? (_track.Visible ? TrackNote?.Invoke() ?? string.Empty : string.Empty);
         _writer.CharsPerSecond = charsPerSecond;
         Visible = true;
-        // As small as its content (a shorter letter than the last one shrinks), then in the middle of the screen.
-        Centre();
         _writer.Start(instant);
     }
 
@@ -247,22 +246,7 @@ public partial class LetterCard : PanelContainer
         if (Visible)
         {
             _writer.Advance(delta);
-            Centre();
         }
-    }
-
-    // In the middle of the screen, a little above it (the letter reads like a page held up), on whole pixels.
-    private void Centre()
-    {
-        // Back to the content's size: a rich text measured before its width was known can leave the card too tall.
-        if (Size != GetCombinedMinimumSize())
-        {
-            ResetSize();
-        }
-
-        // The interface root's canvas (the viewport at the interface scale, ADR 0032).
-        Vector2 screen = GetParentAreaSize();
-        Position = new Vector2(MathF.Round((screen.X - Size.X) / 2), MathF.Round(Math.Max(UiTheme.SpaceL, (screen.Y - Size.Y) * 0.42f)));
     }
 
     // Esc closes the letter before the pause menu sees it.

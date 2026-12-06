@@ -368,6 +368,14 @@ public static class CinemaSmoke
             return "cinema: the raid letter does not wear the paper's theme";
         }
 
+        // Step 2 wave 2.6c (UX-17, CUT-33): the letter opens in the news column on the right, offers no bell (the warning raised the alarm
+        // by itself), and a window over the column folds the messages but not the letter being read.
+        if (!director.Column.IsAncestorOf(director.Letter) || !director.Letter.IsVisibleInTree() || !director.Column.IsAncestorOf(director.Herald)
+            || director.Letter.ExtraText.Length != 0 || !world.Combat.Alarm.On)
+        {
+            return $"cinema: the raid letter is no row of the news column, or offers '{director.Letter.ExtraText}' (alarm on {world.Combat.Alarm.On})";
+        }
+
         director.Letter.Close();
         if (host.Scheduler.IsPaused)
         {

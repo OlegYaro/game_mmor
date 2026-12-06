@@ -22,7 +22,7 @@ public static class ClickGauge
         ("build", 4),   // «Город» on the dock, the tab, the card, the place
         ("assign", 2),  // the building, «+»
         ("hire", 2),    // «Нанять 6», the confirmation
-        ("alarm", 1),   // the bell
+        ("alarm", 1),   // the bell; since step 2 wave 2.6c the announced raid raises it by itself (0)
         ("track", 1),   // «Пойти по следу» in the letter of the beaten raid
     ];
 

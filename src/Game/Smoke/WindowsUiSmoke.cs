@@ -157,11 +157,17 @@ public static class WindowsUiSmoke
             return "windows ui: the trade quantity must start at x1";
         }
 
+        // Step 2 wave 2.6c (CUT-33): T is no key of the trade any more — «Склад» (K) holds it.
         trade.Close();
-        root.HubKeys!.Press(Key.T);
+        if (root.HubKeys!.Press(Key.T) || trade.IsOpen)
+        {
+            return "windows ui: T still opens the trade (K and «Склад» hold it)";
+        }
+
+        root.Hubs.Open(GameRoot.StoragePage);
         if (!trade.IsOpen)
         {
-            return "windows ui: T did not open the trade";
+            return "windows ui: «Склад» did not open the trade";
         }
 
         CoreSimulation sim = host.Simulation;
@@ -236,9 +242,9 @@ public static class WindowsUiSmoke
             host.Toast -= toasts.Add;
         }
 
-        root.HubKeys!.Press(Key.T);
+        root.Hubs.Page(GameRoot.StoragePage)!.Close();
         GD.Print($"Smoke trade window: {trade.ShownBuyRows} goods for sale, {trade.ShownSellRows} bought, deal and refusals OK");
-        return trade.IsOpen ? "windows ui: T did not close the trade window" : null;
+        return trade.IsOpen ? "windows ui: closing «Склад» did not close the trade" : null;
     }
 
     // The "Work" block of the inspector: a sawmill gets a worker and orders through its buttons, a mine shows its vein, a house has no block.
@@ -457,9 +463,9 @@ public static class WindowsUiSmoke
         return residents.IsOpen ? "windows ui: P did not close the residents window" : null;
     }
 
-    // The embassies (step 2 wave 2.6b: no tab of their own, they stand under the dossier of «Мир» beside the army): the window's button,
-    // O and V open the map with them and the army in sight, they list both races with their stance, the chosen one shows reasons and
-    // settlements.
+    // The embassies (step 2 wave 2.6b: no tab of their own, they stand under the dossier of «Мир» beside the army): the window's button
+    // opens the map with them and the army in sight (wave 2.6c: O and V no more), they list both races with their stance, the chosen one
+    // shows reasons and settlements.
     private static string? CheckFactions(SimulationHost host, GameRoot root, HubDock buttons)
     {
         FactionsPane factions = root.Factions!;
@@ -477,23 +483,23 @@ public static class WindowsUiSmoke
             return $"windows ui: «Мир» did not show the army and the embassies with {FactionIds.Count(host.Content) - 1} rows (rows {factions.ShownRows}, army {army.IsOpen}, window {buttons.Active})";
         }
 
-        root.HubKeys!.Press(Key.V);
+        // Step 2 wave 2.6c (CUT-33): V and O said what M says and are gone; «Мир» on the dock closes the map and its page opens it again.
+        if (root.HubKeys!.Press(Key.V) || root.HubKeys.Press(Key.O) || !army.IsOpen || !factions.IsOpen)
+        {
+            return "windows ui: V or O still acts on «Мир» (M and the dock hold it)";
+        }
+
+        buttons.Press(Hub.World);
+        buttons.Refresh();
         if (factions.IsOpen || army.IsOpen)
         {
-            return "windows ui: V on the open «Мир» did not close it";
+            return "windows ui: «Мир» on the dock did not close it";
         }
 
-        root.HubKeys!.Press(Key.V);
+        root.Hubs.Open(GameRoot.MapPage);
         if (!army.IsOpen || !factions.IsOpen)
         {
-            return "windows ui: V did not open «Мир» with the army";
-        }
-
-        factions.Close();
-        root.HubKeys!.Press(Key.O);
-        if (!factions.IsOpen)
-        {
-            return "windows ui: O did not open the embassies";
+            return "windows ui: «Мир» did not open with the army and the embassies";
         }
 
         CoreSimulation sim = host.Simulation;
@@ -509,9 +515,9 @@ public static class WindowsUiSmoke
             return $"windows ui: the factions window does not show the shifted relation (row '{row}')";
         }
 
-        root.HubKeys!.Press(Key.O);
+        root.Hubs.Page(GameRoot.MapPage)!.Close();
         GD.Print($"Smoke factions window: {factions.ShownRows} rows, details OK");
-        return factions.IsOpen ? "windows ui: O did not close the embassies" : null;
+        return factions.IsOpen ? "windows ui: closing «Мир» did not close the embassies" : null;
     }
 
     // Step 2 wave 2.3г: a resident holding a load while the storages hold all they store (their capacity in units) shows why;
@@ -562,10 +568,11 @@ public static class WindowsUiSmoke
     {
         CoreSimulation sim = host.Simulation;
         residents.Open();
-        root.HubKeys!.Press(Key.T);
+        residents.PageBar!.Press(GameRoot.StoragePage);
+        buttons.Refresh();
         if (!storage.IsOpen || residents.IsOpen || buttons.Active != Hub.City)
         {
-            return "windows ui: T on «Люди» must turn «Город» to «Склад»";
+            return "windows ui: the page «Склад» on «Люди» must turn «Город» to «Склад»";
         }
 
         if (storage.ButtonOf(store) is null || storage.ShownStorages < 1 || storage.Selected == EntityId.None || storage.FoodText.Length == 0)
