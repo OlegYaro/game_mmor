@@ -843,7 +843,11 @@ internal sealed class RunMetrics
         {
             int stock = Construction.CountAvailable(sim, _bot.Id(item));
             Add(item, stock);
-            worth += (long)stock * _sellPrice.GetValueOrDefault(item) / 1000;
+
+            // Step 2 wave 2.9: the stock at the goods' own value in the data (raids.json goods[].value, the goods wealth of
+            // RaidDecision; an item not listed is worth 1), not at the caravan's sale price: a change of the market (P-270 halved
+            // the sale prices) must not move the worth the thresholds compare (the army pays, the hero alone).
+            worth += (long)stock * (sim.Content.Raids.GoodsOf(item)?.Value ?? 1);
         }
 
         Add("net_worth", worth);

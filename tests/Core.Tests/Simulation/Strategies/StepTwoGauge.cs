@@ -20,6 +20,28 @@ internal static class StepTwoGauge
     /// <summary>The bots of the gauge: the novice who follows the advisor «Что мешает?» only, and the bot that plays by design.</summary>
     public static readonly string[] Strategies = ["novice_hints", "design"];
 
+    /// <summary>
+    /// The bot played only to be compared with: <c>max_pop</c>, the settlement without any army, is the yardstick of
+    /// <see cref="WorthVsMaxPop"/> (AO14). It has no metrics of its own.
+    /// </summary>
+    public static readonly string[] Companions = ["max_pop"];
+
+    /// <summary>Every bot the gauge plays: the measured ones and the companions.</summary>
+    public static IEnumerable<string> Played => Strategies.Concat(Companions);
+
+    /// <summary>
+    /// Metric 6 (wave 2.9, AO14): the worth of design (gold and stock at the goods' base value) over the worth of max_pop on the same seed,
+    /// permille, summed over the seeds. Before step 2 the army paid (1.52 on the new yardstick of 274fac16), now it costs (0.89): the floor guards
+    /// against the price of the army growing unnoticed. The yardstick is the daily column <c>net_worth</c> of the last day.
+    /// </summary>
+    public const string WorthVsMaxPop = "worth_vs_max_pop_permille";
+
+    /// <summary>
+    /// Metric 7 (wave 2.9, AX28): the gold design holds on the last day, the mean over the seeds. The gold that is not spent at the caravan
+    /// (ECO-013, К8) piles up; the ceiling guards against the pile growing unnoticed.
+    /// </summary>
+    public const string DesignGold = "gold";
+
     /// <summary>Metric 1: the game day (index) the novice's settlement becomes a town, the mean over the seeds; a seed without a town counts the run's days.</summary>
     public const string TownDay = "town_day";
 
@@ -81,6 +103,20 @@ internal static class StepTwoGauge
                 $"{repelled} of {ended}; " + Seeds(r => r.Last.Long("raids_repelled"))));
             values.Add(new GaugeValue(DecisionsPerHour, strategy, of.Average(DecisionsPerHourOf), Seeds(DecisionsPerHourOf)));
             values.Add(new GaugeValue(GoalGap, strategy, of.Max(GoalGapOf), Seeds(GoalGapOf)));
+
+            if (strategy == "design" && of[0].Rows[0].Cells.Any(c => c.Column == "gold") && of[0].Rows[0].Cells.Any(c => c.Column == "net_worth"))
+            {
+                values.Add(new GaugeValue(DesignGold, strategy, of.Average(r => (double)r.Last.Long("gold")), Seeds(r => r.Last.Long("gold"))));
+                AuditRun[] noArmy = [.. of.Select(r => runs.FirstOrDefault(m => m.Strategy == "max_pop" && m.Seed == r.Seed && m.Rows.Count > 0)).OfType<AuditRun>()];
+                if (noArmy.Length == of.Length)
+                {
+                    long design = of.Sum(r => r.Last.Long("net_worth"));
+                    long yardstick = noArmy.Sum(r => r.Last.Long("net_worth"));
+                    values.Add(new GaugeValue(WorthVsMaxPop, strategy, yardstick == 0 ? 0 : design * 1000.0 / yardstick,
+                        $"{design} against {yardstick}; " + string.Join(' ', of.Select(r => string.Create(CultureInfo.InvariantCulture,
+                            $"{r.Seed}:{r.Last.Long("net_worth")}/{noArmy.First(m => m.Seed == r.Seed).Last.Long("net_worth")}")))));
+                }
+            }
         }
 
         return values;

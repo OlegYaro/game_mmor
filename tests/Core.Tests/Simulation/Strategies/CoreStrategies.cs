@@ -413,7 +413,9 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             // Wave 3: a town whose raids outgrow the six places of the barracks pays for the second level (12 places, 150 gold) —
             // the gold has somewhere to go and the garrison grows with the town (100 days: 7–11 raiders against 6 soldiers).
             // Wave 4b: the ladder's army (the machines' crews) outgrows the six places early; a second level at 28 residents.
-            if (bot.Population >= (_o.Ladder ? 28 : 50) && bot.Gold >= (_o.Ladder ? 250 : 400) && bot.Soldiers() >= 6)
+            // Step 2 wave 2.9: the design's second level by the town's readiness (residents, gold and a week of pay) instead of the
+            // fixed 50 residents and 400 gold (SecondBarracksLevelPays).
+            if (_o.Ladder ? bot.Population >= 28 && bot.Gold >= 250 && bot.Soldiers() >= 6 : SecondBarracksLevelPays(bot))
             {
                 foreach (EntityId barracks in bot.Own("barracks"))
                 {
@@ -434,8 +436,16 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
 
             if (_o.IronChain)
             {
+                // Step 2 wave 2.9: the ingots of the swords still to forge and a reserve for the upgrades and engines, not the whole ore.
                 Ensure(bot, "smelter");
-                RunWorkshops(bot, "smelter");
+                foreach (EntityId smelter in bot.Own("smelter"))
+                {
+                    if (BotQueries.IsActive(bot, smelter))
+                    {
+                        bot.Staff(smelter, 1);
+                        bot.KeepWorkshopUpTo(smelter, "recipe_ingot", (2 * SwordsToForge(bot)) + IngotReserve - bot.Stored("ingot"));
+                    }
+                }
             }
 
             if (_o.IronChain || _o.Bows)
@@ -450,18 +460,18 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
                         if (_o.IronChain && _o.Bows && i == 1)
                         {
                             // Wave 2: the second forge of the design makes the bows its archers lack, not the whole lumber.
-                            int archers = Math.Min(_o.Archers, Math.Max(2, bot.Population / 6));
-                            bot.KeepWorkshopUpTo(forges[i], "recipe_bow", archers - bot.CountProfession("archer") - bot.Stored("bow"));
+                            bot.KeepWorkshopUpTo(forges[i], "recipe_bow", WantedArchers(bot) - bot.CountProfession("archer") - bot.Stored("bow"));
                         }
                         else if (_o.Bows && !_o.IronChain)
                         {
                             // Wave 3: a bow-only army makes the bows its archers lack (boards are arrows too, К10), not the whole lumber.
-                            int archers = Math.Min(_o.Archers, Math.Max(2, bot.Population / 6));
-                            bot.KeepWorkshopUpTo(forges[i], "recipe_bow", archers - bot.CountProfession("archer") - bot.Stored("bow") + 1);
+                            bot.KeepWorkshopUpTo(forges[i], "recipe_bow", WantedArchers(bot) - bot.CountProfession("archer") - bot.Stored("bow") + 1);
                         }
                         else
                         {
-                            bot.KeepWorkshop(forges[i], _o.Bows && (!_o.IronChain || i == 1) ? "recipe_bow" : "recipe_sword");
+                            // Step 2 wave 2.9: the swords its swordsmen lack and a small reserve for the fallen, not the whole iron
+                            // (183 swords made for 12 soldiers in 60 days; a stock the raiders came for, its goods wealth).
+                            bot.KeepWorkshopUpTo(forges[i], "recipe_sword", SwordsToForge(bot));
                         }
                     }
                 }
@@ -501,8 +511,40 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
 
         // A garrison of at most a quarter of the residents (swordsmen) and a sixth (archers): soldiers do not work (a town that arms half of
         // its residents for the Horde starves its taxes and its fields: measured on 24.11.2026, 1 resident left of 28).
-        Recruit(bot, Math.Min(_o.Guards, Math.Max(2, bot.Population / 4)), Math.Min(_o.Archers, Math.Max(2, bot.Population / 6)));
+        Recruit(bot, WantedGuards(bot), WantedArchers(bot));
         ManTowers(bot);
+    }
+
+    private int WantedGuards(BotContext bot) => Math.Min(_o.Guards, Math.Max(2, bot.Population / 4));
+
+    private int WantedArchers(BotContext bot) => Math.Min(_o.Archers, Math.Max(2, bot.Population / 6));
+
+    // Swords kept for the swordsmen who fall (step 2 wave 2.9: a raid or a campaign costs one or two) and ingots for the forge's
+    // and the gate's upgrades and the siege engines (at most 15 at once).
+    private const int SwordReserve = 2;
+    private const int IngotReserve = 20;
+
+    // The swords a player still has forged: the swordsmen it wants and lacks, less the swords in store, plus the reserve.
+    private int SwordsToForge(BotContext bot) =>
+        Math.Max(0, WantedGuards(bot) - bot.CountProfession("guard") - bot.Stored("sword") + SwordReserve);
+
+    // Step 2 wave 2.9: the barracks' second level once the town can fill it and pay for it — the barracks' places are full, the
+    // garrison it wants fills the new ones and is at most a quarter of the residents (48 for 12 places), and the treasury holds the
+    // upgrade and a week of the new places' pay. Earlier, twelve soldiers set out on the own raid while the camps' garrisons are still
+    // within its «outnumber» rule and fall (measured: from 30 residents, days 29–39, 12–23 soldiers on 3 of 4 seeds on the map 512;
+    // from 40 residents, seed 1001 of the full gauge lost 19 residents on days 37–42) — the campaign waits for step 4.
+    private bool SecondBarracksLevelPays(BotContext bot)
+    {
+        BuildingDef barracks = bot.Def("barracks");
+        if (barracks.Levels.Count < 2 || barracks.Levels[0].Garrison is not { } first || barracks.Levels[1].Garrison is not { } second)
+        {
+            return false;
+        }
+
+        int gold = barracks.Levels[1].Cost.Where(c => c.Item == Core.Economy.FoodSupply.TaxItem).Sum(c => c.Count);
+        int pay = 7 * Core.Economy.FoodSupply.WagePerSoldier(bot.Sim) * (second.Slots - first.Slots);
+        return bot.Soldiers() >= first.Slots && WantedGuards(bot) + WantedArchers(bot) >= second.Slots
+            && bot.Population >= second.Slots * 4 && bot.Gold >= gold + pay;
     }
 
     // Wave 4 (ECO-039): the smith works at the first forge (its craftsman makes room), and that forge goes up to its second level.
@@ -562,13 +604,15 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             BuyMilitaryGoods(bot);
         }
 
-        // Wave 3 (К15): food for the winter when the fields fall short of it before the first frost (bread keeps, vegetables rot).
-        int untilWinter = Core.Economy.Seasons.DaysUntilWinter(bot.Sim);
-        if (untilWinter is >= 0 and <= 7 && bot.Food < bot.FoodNeed * 9 && bot.Gold >= 200)
+        // Wave 3 (К15): food for the winter when the fields fall short of it before the first frost. Step 2 wave 2.9: the fields and
+        // the stock first, the caravan last — on the eve of the winter or in it, and only what the stock and the harvest until the
+        // frost leave short of the days to spring (food no longer rots in winter since wave 2.2; the old «below 9 days → 30 bread»
+        // bought 3–6 thousand gold of bread a run at 18 apiece while the fields kept 8–12 days in store).
+        if (WinterShortfall(bot) is > 0 and var shortfall && bot.Gold >= 200)
         {
-            if (bot.Buy("bread", 30) == 0)
+            if (bot.Buy("bread", FoodItems(bot, "bread", shortfall)) == 0)
             {
-                bot.Buy("vegetable", 30);
+                bot.Buy("vegetable", FoodItems(bot, "vegetable", shortfall));
             }
         }
 
@@ -580,6 +624,27 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
                 bot.Buy(item, 20);
             }
         }
+    }
+
+    // Food units the stock and the harvest until the frost leave short of the days to spring, on the eve of the winter or in it
+    // (0 at any other time, or when nothing is short).
+    private static long WinterShortfall(BotContext bot)
+    {
+        int untilWinter = Core.Economy.Seasons.DaysUntilWinter(bot.Sim);
+        if (untilWinter is < 0 or > 1)
+        {
+            return 0;
+        }
+
+        int toSpring = untilWinter == 0 ? Core.Economy.Seasons.DaysLeft(bot.Sim) : untilWinter + bot.Content.Time.DaysPerSeason;
+        return Math.Max(0, (bot.FoodNeed * toSpring) - bot.Food - (Core.Economy.FoodSupply.HarvestPerDay(bot.Sim) * untilWinter));
+    }
+
+    // The items of `food` that cover `units` of food, at most 30 a deal (one decision's purchase, as before the wave).
+    private static int FoodItems(BotContext bot, string food, long units)
+    {
+        int value = Math.Max(1, bot.Content.Get<ItemDef>(bot.Id(food)).FoodValue);
+        return (int)Math.Min(30, (units + value - 1) / value);
     }
 
     // Wave 3 (V3 = A): a wheat field, a mill and a bakery, each staffed, once the village feeds itself.

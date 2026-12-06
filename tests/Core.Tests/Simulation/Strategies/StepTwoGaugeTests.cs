@@ -42,7 +42,7 @@ public sealed class StepTwoGaugeTests(ITestOutputHelper output)
         int parallel = int.Parse(Env("GAUGE_PARALLEL", "4"), CultureInfo.InvariantCulture);
         string outDir = Path.Combine(TestPaths.Root, Env("GAUGE_OUT", Path.Combine("docs", "audit", "gauge", profile)));
 
-        var jobs = StepTwoGauge.Strategies.SelectMany(name => seeds.Select(seed => (Entry: StrategyCatalog.All.Single(e => e.Name == name), Seed: seed))).ToList();
+        var jobs = StepTwoGauge.Played.SelectMany(name => seeds.Select(seed => (Entry: StrategyCatalog.All.Single(e => e.Name == name), Seed: seed))).ToList();
         var runs = new ConcurrentBag<AuditRun>();
         var clock = Stopwatch.StartNew();
         Parallel.ForEach(jobs, new ParallelOptions { MaxDegreeOfParallelism = parallel }, job =>
@@ -111,6 +111,28 @@ public sealed class StepTwoGaugeTests(ITestOutputHelper output)
         Assert.True(ceiling.Holds(10) && !ceiling.Holds(10.5) && floor.Holds(10) && !floor.Holds(9.5));
         Assert.Contains("| town_day | novice_hints | 2.5 |", StepTwoGauge.Markdown(values, StepTwoGaugeThresholds.Of, "t"), StringComparison.Ordinal);
         Assert.StartsWith("metric,strategy,value,bound,ok,seeds\n", StepTwoGauge.Csv(values, StepTwoGaugeThresholds.Of), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheWorthAgainstMaxPopAndTheGoldAreReadFromTheLastDay()
+    {
+        static AuditRun Run(string strategy, ulong seed, long worth, long gold)
+        {
+            var rows = new List<AuditDay> { new([("gold", "1"), ("net_worth", "1")]), new([("gold", gold.ToString(CultureInfo.InvariantCulture)), ("net_worth", worth.ToString(CultureInfo.InvariantCulture))]) };
+            return new AuditRun(strategy, seed, Difficulty.Normal, rows.Count, rows, new Dictionary<string, long>(), [], [], [], new Dictionary<string, long>(), [], 0);
+        }
+
+        // Pair 1001: 900 against 1000, pair 2002: 600 against 1000 — the sum, not the mean of the shares: 1500 against 2000.
+        List<GaugeValue> values = StepTwoGauge.Measure(
+            [Run("design", 1001, 900, 100), Run("design", 2002, 600, 300), Run("max_pop", 1001, 1000, 5000), Run("max_pop", 2002, 1000, 5000)]);
+        Assert.Equal(750, values.Single(v => v.Metric == StepTwoGauge.WorthVsMaxPop).Value, 3);
+        Assert.Equal(200, values.Single(v => v.Metric == StepTwoGauge.DesignGold).Value, 3);
+        Assert.DoesNotContain(values, v => v.Strategy == "max_pop");
+
+        // Without its yardstick design gets no worth share (the gold needs none).
+        List<GaugeValue> alone = StepTwoGauge.Measure([Run("design", 1001, 900, 100)]);
+        Assert.DoesNotContain(alone, v => v.Metric == StepTwoGauge.WorthVsMaxPop);
+        Assert.Contains(alone, v => v.Metric == StepTwoGauge.DesignGold);
     }
 
     [Fact]

@@ -66,6 +66,14 @@ internal static class StepTwoGaugeThresholds
         new(StepTwoGauge.DecisionsPerHour, "design", Ceiling: false, Quick: 20.5, Full: 21.3),
         new(StepTwoGauge.GoalGap, "novice_hints", Ceiling: true, Quick: 8.2, Full: 12),
         new(StepTwoGauge.GoalGap, "design", Ceiling: true, Quick: 9.4, Full: 8.2),
+
+        // Wave 2.9 (the night audit's red AO14 and AX28, STEP2-GAUGE.md «Волна 2.9»): the worth of design against max_pop (the settlement
+        // without any army) and the gold design holds on the last day. Measured on 06.12.2026 on HEAD cfeb50d4 (normal, seeds 1001, 2002,
+        // 3003, 4004), the bound is the measure with a margin: worth 802.6 ‰ (24052 against 29968) | 1050 ‰ (90925 against 86583); gold
+        // 1884 (1516–2391) | 15744 (14493–17937). The night audit sees the same two at 60 days: worth 839–871 ‰ against the goal 900 (AX26),
+        // gold 6.2–7.6 thousand against the ceiling 5000 (AX28); the gauge only keeps them from getting worse unnoticed.
+        new(StepTwoGauge.WorthVsMaxPop, "design", Ceiling: false, Quick: 750, Full: 950),
+        new(StepTwoGauge.DesignGold, "design", Ceiling: true, Quick: 2500, Full: 20000),
     ];
 
     /// <summary>The bound of a measured value, or null when it has none.</summary>
