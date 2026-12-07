@@ -31,9 +31,12 @@ public sealed class KnowledgeGaugeTests(ITestOutputHelper output)
     /// wave 3a.2: the road order <c>build_road</c> (A1-18, A1-19: roads, the square and taking roads away in one command; the owner's
     /// decision of 06.12.2026 «дороги да», Р7/AX3), and one more of wave 3a.5: the wall ring <c>place_ring</c> (A1-27 «Обвести кольцо», in the
     /// owner's list of step 3a ideas: walls, towers and gates in one gesture instead of a dozen line drags; it replaces actions, it adds no rule:
-    /// the pieces are the same walls, towers, gates and blueprints, and the cancel is the old <c>cancel_building</c>).
+    /// the pieces are the same walls, towers, gates and blueprints, and the cancel is the old <c>cancel_building</c>), and two more of wave 3a.6:
+    /// the steward's course <c>set_steward_course</c> and the pin <c>pin</c> (UX-09 «Староста», in the owner's list of step 3a ideas: one knob of
+    /// four positions takes the routine — who chops, the holds of the goods — off the player's hands, the pin keeps a knob he set by hand; a hold
+    /// set by hand pins itself, so the player who never touches the course meets neither: the default «ровно» does nothing).
     /// </summary>
-    public const int MaxGameCommands = 57;
+    public const int MaxGameCommands = 59;
 
     /// <summary>The windows of the dock (the plan's goal, reached in wave 2.6b).</summary>
     public const int Windows = 3;

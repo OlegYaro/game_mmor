@@ -328,6 +328,10 @@ public sealed class SaveGuardTests
         ["WorldState.Requests"] = ["SettlementDto.requests"], // step 3a, wave 3а.3 (A1-10)
         ["OpenRequest.Request"] = ["CityRequestDto.request"],
         ["OpenRequest.OpenedTick"] = ["CityRequestDto.openedTick"],
+        ["WorldState.Steward"] = ["SettlementDto.steward"], // step 3a, wave 3а.6 (UX-09)
+        ["StewardState.Course"] = ["StewardDto.course"],
+        ["StewardState.Limits"] = ["StewardDto.limits"],
+        ["StewardState.Buildings"] = ["StewardDto.buildingIndices", "StewardDto.buildingGenerations"],
         ["WorldState.Chief"] = ["SaveBodyDto.chief"],
         ["ChiefSnapshot.Fame"] = ["ChiefDto.fame"],
         ["ChiefSnapshot.Talents"] = ["ChiefDto.talents"],
@@ -450,6 +454,7 @@ public sealed class SaveGuardTests
             "CampaignSetCommandDto.unitIndices",
             "SquadOrderDto.buildingIndex", "SquadOrderCommandDto.buildingIndex", "FitBallistaCommandDto.index",
             "ScoutCommandDto.index", "OutpostCartDto.outpostIndex", "OutpostCartDto.storageIndex", "BlueprintDto.index",
+            "StewardDto.buildingIndices", "PinCommandDto.index",
         ],
         ["EntityId.Generation"] =
         [
@@ -476,6 +481,7 @@ public sealed class SaveGuardTests
             "SquadOrderDto.buildingGeneration", "SquadOrderCommandDto.buildingGeneration",
             "FitBallistaCommandDto.generation",
             "ScoutCommandDto.generation", "OutpostCartDto.outpostGeneration", "OutpostCartDto.storageGeneration", "BlueprintDto.generation",
+            "StewardDto.buildingGenerations", "PinCommandDto.generation",
         ],
         ["Position.X"] = ["PositionEntryDto.x", "SpawnMarkerCommandDto.x"],
         ["Position.Y"] = ["PositionEntryDto.y", "SpawnMarkerCommandDto.y"],
@@ -605,6 +611,12 @@ public sealed class SaveGuardTests
         ["SetStockLimitCommand.Kind"] = ["CommandDto.kind"],
         ["SetStockLimitCommand.Limit"] = ["SetStockLimitCommandDto.limit"],
         ["SetStockLimitCommand.Hold"] = ["SetStockLimitCommandDto.hold"],
+        ["SetStewardCourseCommand.Kind"] = ["CommandDto.kind"], // step 3a, wave 3а.6 (UX-09)
+        ["SetStewardCourseCommand.Course"] = ["SetStewardCourseCommandDto.course"],
+        ["PinCommand.Kind"] = ["CommandDto.kind"],
+        ["PinCommand.Limit"] = ["PinCommandDto.limit"],
+        ["PinCommand.Building"] = ["PinCommandDto.index", "PinCommandDto.generation"],
+        ["PinCommand.On"] = ["PinCommandDto.on"],
         ["ChooseTalentCommand.Kind"] = ["CommandDto.kind"],
         ["ChooseTalentCommand.Talent"] = ["ChooseTalentCommandDto.talent"],
         ["EquipGearCommand.Kind"] = ["CommandDto.kind"],
@@ -861,6 +873,9 @@ public sealed class SaveGuardTests
             new SetStockLimitCommand("wood", 0),
             new SetStockLimitCommand("ore", -1),
             new SetStockLimitCommand("sword", 3),
+            new SetStewardCourseCommand("build"),
+            new PinCommand("wood", Core.Entities.EntityId.None, true),
+            new PinCommand(string.Empty, new Core.Entities.EntityId(13, 2), false),
             new AssignResidentCommand(new Core.Entities.EntityId(13, 2), new Core.Entities.EntityId(7, 1)),
             new TradeCommand("wood", 10),
             new TradeCommand("sword", -2),

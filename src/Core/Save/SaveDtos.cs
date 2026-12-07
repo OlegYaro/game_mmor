@@ -485,9 +485,21 @@ public sealed record PoisDto(IReadOnlyList<int> Opened);
 /// The townsfolk's open requests in order of opening (step 3a, wave 3а.3, A1-10; the format changed in place, ADR 0040); null when none
 /// (a file without the property loads as none).
 /// </param>
+/// <param name="Steward">
+/// The steward's course and the player's pins (step 3a, wave 3а.6, UX-09; the format changed in place, ADR 0040); null for a new game's
+/// (a file without the property loads as the default course without pins).
+/// </param>
 public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay, int Treasury, IReadOnlyList<StockLimitDto> StockLimits,
     IReadOnlyList<OutpostCartDto> Carts, IReadOnlyList<BlueprintDto>? Blueprints = null, IReadOnlyList<int>? ClearOrders = null,
-    IReadOnlyList<CityRequestDto>? Requests = null);
+    IReadOnlyList<CityRequestDto>? Requests = null, StewardDto? Steward = null);
+
+/// <summary>The steward (step 3a, wave 3а.6, <see cref="Core.Economy.StewardState"/>).</summary>
+/// <param name="Course">The course's id in <c>data/balance/steward.json</c>.</param>
+/// <param name="Limits">The pinned stock limits by id, in the data's order; null for none.</param>
+/// <param name="BuildingIndices">Entity indices of the pinned workplaces, ascending; null for none.</param>
+/// <param name="BuildingGenerations">Entity generations of the pinned workplaces, in the same order; null for none.</param>
+public sealed record StewardDto(string Course, IReadOnlyList<string>? Limits = null, IReadOnlyList<int>? BuildingIndices = null,
+    IReadOnlyList<int>? BuildingGenerations = null);
 
 /// <summary>An open request of the townsfolk (step 3a, wave 3а.3, <see cref="Core.Economy.OpenRequest"/>).</summary>
 /// <param name="Request">The request's id in <c>data/balance/city_requests.json</c>.</param>

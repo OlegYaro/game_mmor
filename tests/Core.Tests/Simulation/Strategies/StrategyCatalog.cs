@@ -130,6 +130,10 @@ internal static class StrategyCatalog
         // ------------------------------------------------------------ journal: exploits and comparisons, no thresholds of their own
 
         new("greedy", () => new GreedyStrategy(), _normalPeaceful, Journal: true),
+
+        // Step 3a, wave 3а.6 (UX-09): the novice who turns the steward to «строить» and otherwise follows the hints; compared with design
+        // (STEP3A-GAUGE.md, «Волна 3а.6»).
+        new("novice_steward", () => new GuidedStrategy("build"), _normal, Journal: true),
         new("poi_hunter", () => new PoiHunterStrategy(), _normal, Journal: true),
         new("random", () => new RandomStrategy(), _normal, Journal: true),
         new("spam_house", () => new SpamStrategy("house", village: false), _normal, Journal: true),

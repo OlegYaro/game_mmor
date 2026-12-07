@@ -73,6 +73,71 @@ public partial class UiShots
         }
     }
 
+    // Step 3a, wave 3а.6 (UX-09): the steward's pictures alone (UI_SHOTS_SCENE=steward): the village of the residents' scene, then StewardShots.
+    private async Task RunStewardAsync()
+    {
+        try
+        {
+            await Frames(10);
+            _host.Scheduler.IsPaused = true;
+            Dictionary<string, EntityId> built = Setup();
+            CoreSimulation sim = _host.Simulation;
+            string[] trades = ["farmer", "lumberjack", "stonemason", "craftsman", "farmer", "lumberjack"];
+            for (int i = 0; sim.World!.Residents.Count < 12; i++)
+            {
+                _host.Send(new SpawnResidentCommand(trades[i % trades.Length]));
+                sim.Step();
+            }
+
+            sim.Step(60);
+            await StewardShots(built);
+            GD.Print($"UI_SHOTS done: {_count} files in {_dir}");
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"UI_SHOTS failed: {e}");
+        }
+    }
+
+    // Step 3a, wave 3а.6 (UX-09 «Староста»): the switch of the page «Люди» on «Строить» with what it holds, the page «Склад» with the wood
+    // pinned by hand (its lock lit) and the steward's stone, «Назначения» with the sawmill's crew pinned.
+    private async Task StewardShots(Dictionary<string, EntityId> built)
+    {
+        CoreSimulation sim = _host.Simulation;
+        _host.Send(new SetStockLimitCommand("wood", 250));
+        sim.Step();
+        var window = _root.GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
+        window.Open();
+        window.ChooseCourse(1);
+        sim.Step(2);
+        window.Refresh();
+        await Frames(2);
+        await Shot("w3a6_01_people_course_build");
+        window.Close();
+
+        var storage = _root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
+        storage.OpenOn(Core.Content.ItemUiGroups.Wood);
+        await Frames(2);
+        await Shot("w3a6_02_storage_wood_pinned");
+        storage.ChooseBasket(Core.Content.ItemUiGroups.Stone);
+        await Frames(2);
+        await Shot("w3a6_03_storage_stone_steward");
+        storage.Close();
+
+        if (built.TryGetValue("sawmill", out EntityId sawmill) && _root.Assignments is { } panel)
+        {
+            panel.Focus(sawmill);
+            panel.PressPin(sawmill);
+            sim.Step(2);
+            panel.ShowFilter(Game.Ui.Assignments.AssignmentsPanel.FilterWorkshops);
+            await Seconds(0.3);
+            await Shot("w3a6_04_assign_sawmill_pinned");
+            panel.Close();
+        }
+
+        GD.Print($"UI_SHOTS steward: course {sim.Content.Steward.Courses[sim.World!.StewardCourse].Id}, pinned limits {sim.World.PinnedLimits.Count}, buildings {sim.World.PinnedBuildings.Count}");
+    }
+
     // Whether the body of the window overflows its box, i.e. whether the player would have to scroll the tab.
     private static void ReportScroll(ResidentsWindow window, string tab)
     {

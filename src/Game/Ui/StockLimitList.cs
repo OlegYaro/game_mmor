@@ -23,6 +23,7 @@ public partial class StockLimitList : VBoxContainer
 
     private readonly List<Row> _rows = [];
     private readonly Dictionary<string, (int Hold, ulong Until)> _pending = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (bool On, ulong Until)> _pinPending = new(StringComparer.Ordinal);
     private Func<SimulationHost?> _host = () => null;
     private ContentCatalog? _content;
     private GridContainer? _grid;
@@ -38,6 +39,9 @@ public partial class StockLimitList : VBoxContainer
 
     /// <summary>The control of limit <paramref name="index"/>; the table form lets a row of the stock table adopt it.</summary>
     public StockHoldCell CellOf(int index) => _rows[index].Cell;
+
+    /// <summary>Presses the pin of row <paramref name="index"/> (for the smoke test).</summary>
+    public void PressPin(int index) => SendPin(index);
 
     /// <summary>Creates the list form; <paramref name="host"/> gives the host the holds are sent through.</summary>
     public static StockLimitList Create(Func<SimulationHost?> host)
@@ -77,12 +81,14 @@ public partial class StockLimitList : VBoxContainer
         }
 
         IReadOnlyList<StockLimitView> views = StockLimits.Capture(sim);
+        bool steward = StewardRules.IsActive(sim);
         for (int i = 0; i < _rows.Count && i < views.Count; i++)
         {
             StockLimitView view = views[i];
             int hold = EffectiveHold(view);
             Row row = _rows[i];
             row.Cell.Show(view, hold);
+            row.Cell.ShowPin(EffectivePin(view.Def.Id, sim.World!.IsPinned(i)), steward);
             if (row.Stock is { } stock)
             {
                 stock.Text = view.Def.IsFoodDays
@@ -128,6 +134,7 @@ public partial class StockLimitList : VBoxContainer
             int index = i;
             var cell = new StockHoldCell(def);
             cell.HoldChosen += hold => Send(index, hold);
+            cell.PinPressed += () => SendPin(index);
             Label? name = null;
             Label? stock = null;
             if (_grid is not null)
@@ -174,7 +181,41 @@ public partial class StockLimitList : VBoxContainer
         string limit = _rows[index].Id;
         host.Send(new SetStockLimitCommand(limit, hold));
         _pending[limit] = (hold, Time.GetTicksMsec() + PendingMsec);
+        _pinPending[limit] = (true, Time.GetTicksMsec() + PendingMsec); // step 3a, wave 3а.6: a hold set by hand pins itself in Core
         Update(host.Simulation);
+    }
+
+    // Step 3a, wave 3а.6 (UX-09): the pin pressed — pins a free limit, gives a pinned one back to the steward.
+    private void SendPin(int index)
+    {
+        if (_host() is not { IsRunning: true } host || index >= _rows.Count)
+        {
+            return;
+        }
+
+        string limit = _rows[index].Id;
+        PinCommand command = StewardText.Toggle(host.Simulation, limit) with { On = !EffectivePin(limit, StewardText.IsPinned(host.Simulation, limit)) };
+        host.Send(command);
+        _pinPending[limit] = (command.On, Time.GetTicksMsec() + PendingMsec);
+        Update(host.Simulation);
+    }
+
+    // Core's pin, or the one just sent until Core shows it (or the time is up).
+    private bool EffectivePin(string limit, bool pinned)
+    {
+        if (_pinPending.TryGetValue(limit, out (bool On, ulong Until) pending))
+        {
+            if (pending.On == pinned || Time.GetTicksMsec() >= pending.Until)
+            {
+                _pinPending.Remove(limit);
+            }
+            else
+            {
+                return pending.On;
+            }
+        }
+
+        return pinned;
     }
 
     private sealed record Row(string Id, Label? Name, Label? Stock, StockHoldCell Cell);

@@ -25,7 +25,13 @@ public sealed partial class MomentTextTests
         [
             MomentKind.TalentChosen, MomentKind.GearFound, MomentKind.BlueprintFound, MomentKind.EdictIssued, MomentKind.EdictEnded,
             MomentKind.MilestoneReached, MomentKind.PartyWon, MomentKind.Setback, MomentKind.EngineBuilt, MomentKind.EngineDestroyed,
+            MomentKind.StewardReport, // step 3a, wave 3а.6: names a course of the steward (its own variants below)
         ];
+        foreach (Core.Content.StewardCourseDef course in Content.Steward.Courses)
+        {
+            yield return new Moment(MomentKind.StewardReport, 10) { Name = course.Id, Amount = 2, Numbers = [3] };
+        }
+
         foreach (MomentKind kind in Enum.GetValues<MomentKind>().Where(k => k != MomentKind.Found && !chief.Contains(k)))
         {
             yield return new Moment(kind, 10, 3, 4) { Faction = "orc", Name = "Bram", Profession = "lumberjack", EraId = "village", Watchman = "Ann", AtTick = 900, Amount = 3 };

@@ -63,6 +63,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(TravelCommandDto), TravelCommand.KindName)]
 [JsonDerivedType(typeof(TravelCancelCommandDto), TravelCancelCommand.KindName)]
 [JsonDerivedType(typeof(SetStockLimitCommandDto), SetStockLimitCommand.KindName)]
+[JsonDerivedType(typeof(SetStewardCourseCommandDto), SetStewardCourseCommand.KindName)]
+[JsonDerivedType(typeof(PinCommandDto), PinCommand.KindName)]
 [JsonDerivedType(typeof(AssignResidentCommandDto), AssignResidentCommand.KindName)]
 [JsonDerivedType(typeof(ChooseTalentCommandDto), ChooseTalentCommand.KindName)]
 [JsonDerivedType(typeof(EquipGearCommandDto), EquipGearCommand.KindName)]
@@ -157,6 +159,8 @@ public abstract record CommandDto
             TravelCommand c => new TravelCommandDto(c.X, c.Y, Indices(c.Companions), Generations(c.Companions)),
             TravelCancelCommand => new TravelCancelCommandDto(),
             SetStockLimitCommand c => new SetStockLimitCommandDto(c.Limit, c.Hold),
+            SetStewardCourseCommand c => new SetStewardCourseCommandDto(c.Course),
+            PinCommand c => new PinCommandDto(c.Limit ?? string.Empty, c.Building.Index, c.Building.Generation, c.On),
             AssignResidentCommand c => new AssignResidentCommandDto(c.Building.Index, c.Building.Generation, c.Resident.Index, c.Resident.Generation),
             ChooseTalentCommand c => new ChooseTalentCommandDto(c.Talent),
             EquipGearCommand c => new EquipGearCommandDto(c.Gear, c.Slot),
@@ -564,6 +568,25 @@ public sealed record SetStockLimitCommandDto(string Limit, int Hold) : CommandDt
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new SetStockLimitCommand(Limit, Hold);
+}
+
+/// <summary>DTO of <see cref="SetStewardCourseCommand"/> (step 3a, wave 3а.6, UX-09; the format changed in place, ADR 0040).</summary>
+/// <param name="Course">The course id.</param>
+public sealed record SetStewardCourseCommandDto(string Course) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new SetStewardCourseCommand(Course ?? string.Empty);
+}
+
+/// <summary>DTO of <see cref="PinCommand"/> (step 3a, wave 3а.6, UX-09).</summary>
+/// <param name="Limit">Stock limit id, or empty for a building.</param>
+/// <param name="Index">Building slot index (0 for a limit).</param>
+/// <param name="Generation">Building generation (0 for a limit).</param>
+/// <param name="On">True to pin, false to unpin.</param>
+public sealed record PinCommandDto(string Limit, int Index, int Generation, bool On) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new PinCommand(Limit ?? string.Empty, new EntityId(Index, Generation), On);
 }
 
 /// <summary>DTO of <see cref="AssignResidentCommand"/> (since format v22, wave 1b).</summary>

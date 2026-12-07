@@ -138,9 +138,10 @@ internal static partial class JobRules
                 return;
             }
 
+            // Step 3a, wave 3а.6 (UX-09): a workshop the player pinned keeps the crew he gave it, none included.
             if (world.Crews.Has(entity) || !world.Buildings.TryGet(entity, out Building building) || building.Settlement != Building.PlayerSettlement
                 || building.State != BuildingState.Active || !WorkCrews.TryGetWork(sim.Content, building, out JobKind kind, out int slots) || slots < 1
-                || kind != JobKind.Craft || BuildingStatuses.Of(sim, entity).Kind != BuildingStatusKind.NoWorkers)
+                || kind != JobKind.Craft || world.IsPinned(entity) || BuildingStatuses.Of(sim, entity).Kind != BuildingStatusKind.NoWorkers)
             {
                 continue;
             }
@@ -180,6 +181,49 @@ internal static partial class JobRules
             Redirect(sim, world, worker, entity);
             Log(sim, LogLevel.Info, $"{worker} works at {def.Id} ({entity}) by itself: the workshop had nobody");
         }
+    }
+
+    /// <summary>
+    /// Step 3a, wave 3а.6 (UX-09 «Староста»): the craftsman of workshop <paramref name="building"/> stands idle — no job, no load — so the
+    /// steward sends him back to the laborers (<see cref="ProfessionChange.Steward"/>): he does hands work until the workshop has work again
+    /// and takes a free laborer by itself (<see cref="StaffWorkshops"/>). Only an ordinary craftsman of the workshop's own trade goes (a
+    /// specialist, a soldier or a laborer stays); false when nobody went.
+    /// </summary>
+    internal static bool FreeIdleCraftsman(Simulation sim, GameWorld world, EntityId building)
+    {
+        foreach (EntityId member in WorkCrews.Of(world, building))
+        {
+            if (!world.Residents.TryGet(member, out Resident resident) || resident.State is ResidentState.Leaving or ResidentState.Travelling)
+            {
+                continue;
+            }
+
+            ResidentJob job = world.Jobs.Get(member);
+            ProfessionDef own = sim.Content.Get<ProfessionDef>(resident.Profession);
+            if (job.Kind != JobKind.None || job.IsCarrying || !string.Equals(own.Kind, "ordinary", StringComparison.Ordinal) || WorkPriorities.IsSoldier(own)
+                || !WorkPriorities.IsCraftsman(own) || Residents.Wants.IsLaborer(sim.Content, resident.Profession))
+            {
+                continue;
+            }
+
+            ChangeTrade(sim, world, member, sim.Content.Get<ProfessionDef>(Residents.Wants.LaborerId(sim.Content)), ProfessionChange.Steward);
+            Wake(sim, world, member);
+            Log(sim, LogLevel.Info, $"{member} left {building}: the steward sent the idle craftsman to the laborers");
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Step 3a, wave 3а.6 (UX-09): the steward sends <paramref name="member"/> of a trade back to the laborers (<see cref="ProfessionChange.Steward"/>);
+    /// its job ends, it looks for work in this tick.
+    /// </summary>
+    internal static void FreeTradesman(Simulation sim, GameWorld world, EntityId member)
+    {
+        ChangeTrade(sim, world, member, sim.Content.Get<ProfessionDef>(Residents.Wants.LaborerId(sim.Content)), ProfessionChange.Steward);
+        Wake(sim, world, member);
+        Log(sim, LogLevel.Info, $"{member} went back to the laborers: the steward found its trade's stock full");
     }
 
     // "−" took `worker` off a workplace's crew (wave 1b): a trade's resident goes back to the laborers (a trade short of its

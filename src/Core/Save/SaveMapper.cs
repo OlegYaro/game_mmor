@@ -444,7 +444,7 @@ internal static class SaveMapper
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Settlement.Treasury != 0 || body.Settlement.StockLimits.Count != 0
                 || (body.Settlement.Carts?.Count ?? 0) != 0 || (body.Settlement.Blueprints?.Count ?? 0) != 0 || (body.Settlement.ClearOrders?.Count ?? 0) != 0
-                || (body.Settlement.Requests?.Count ?? 0) != 0
+                || (body.Settlement.Requests?.Count ?? 0) != 0 || body.Settlement.Steward is not null
                 || body.Pois.Opened.Count != 0
                 || components.Combatant.Count != 0 || components.CombatOrder.Count != 0 || components.PartyMember.Count != 0
                 || components.Durability.Count != 0 || components.Ladder.Count != 0 || !IsEmpty(body.Factions)
@@ -504,7 +504,45 @@ internal static class SaveMapper
             ToCarts(body.Settlement, content),
             ToBlueprints(body.Settlement),
             body.Settlement.ClearOrders?.ToArray(),
-            ToRequests(body.Settlement, content));
+            ToRequests(body.Settlement, content),
+            ToSteward(body.Settlement, content));
+    }
+
+    // Step 3a, wave 3а.6 (UX-09): the steward's course and pins by id (their shape is checked on restore, StewardRules.Restore).
+    private static Economy.StewardState? ToSteward(SettlementDto settlement, ContentCatalog content)
+    {
+        if (settlement.Steward is not { } saved)
+        {
+            return null;
+        }
+
+        NotNull(saved.Course, "steward course");
+        int course = content.Steward.IndexOf(saved.Course);
+        if (course < 0)
+        {
+            throw new InvalidDataException($"Unknown steward course '{saved.Course}'.");
+        }
+
+        var limits = new int[saved.Limits?.Count ?? 0];
+        for (int i = 0; i < limits.Length; i++)
+        {
+            string? id = saved.Limits![i];
+            NotNull(id, "pinned limit");
+            limits[i] = content.Labor.LimitIndexOf(id);
+            if (limits[i] < 0)
+            {
+                throw new InvalidDataException($"Unknown pinned stock limit '{id}'.");
+            }
+        }
+
+        IReadOnlyList<int> indices = saved.BuildingIndices ?? [];
+        IReadOnlyList<int> generations = saved.BuildingGenerations ?? [];
+        if (indices.Count != generations.Count)
+        {
+            throw new InvalidDataException("The pinned buildings' indices and generations differ in length.");
+        }
+
+        return new Economy.StewardState(course, limits, [.. indices.Select((index, i) => new EntityId(index, generations[i]))]);
     }
 
     // Step 3a: the sites waiting to start (their shape is checked on restore, Blueprints.Restore).
@@ -555,6 +593,12 @@ internal static class SaveMapper
             world.ClearOrders is { Count: > 0 } orders ? orders.ToArray() : null,
             world.Requests is { Count: > 0 } requests
                 ? requests.Select(r => new CityRequestDto(content.CityRequests.Requests[r.Request].Id, r.OpenedTick)).ToArray()
+                : null,
+            world.Steward is { } steward
+                ? new StewardDto(content.Steward.Courses[steward.Course].Id,
+                    steward.Limits.Count > 0 ? steward.Limits.Select(l => labor.StockLimits[l].Id).ToArray() : null,
+                    steward.Buildings.Count > 0 ? steward.Buildings.Select(b => b.Index).ToArray() : null,
+                    steward.Buildings.Count > 0 ? steward.Buildings.Select(b => b.Generation).ToArray() : null)
                 : null);
     }
 

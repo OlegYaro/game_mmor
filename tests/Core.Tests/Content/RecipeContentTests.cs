@@ -512,7 +512,12 @@ public sealed class RecipeContentTests
             JsonArray limits = items[0]!["stockLimits"]!.AsArray();
             limits.Remove(limits.Single(l => (string?)l!["id"] == "sword"));
         });
-        AssertSingleError(result, ContentErrorKind.Validation, "$.items[0].stockLimits", "balance/labor.json");
-        Assert.Contains("'sword' of recipe 'recipe_sword'", result.Errors[0].Message, StringComparison.Ordinal);
+        // Step 3a, wave 3а.6: the steward's course «война» names the cut limit too, so its file reports it as well.
+        Assert.Null(result.Catalog);
+        Assert.Equal(2, result.Errors.Count);
+        ContentError error = Assert.Single(result.Errors, e => e.File == "balance/labor.json");
+        Assert.Equal((ContentErrorKind.Validation, "$.items[0].stockLimits"), (error.Kind, error.JsonPath));
+        Assert.Contains("'sword' of recipe 'recipe_sword'", error.Message, StringComparison.Ordinal);
+        Assert.Equal(ContentErrorKind.Reference, Assert.Single(result.Errors, e => e.File == "balance/steward.json").Kind);
     }
 }

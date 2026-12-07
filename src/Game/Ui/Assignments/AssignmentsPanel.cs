@@ -46,6 +46,9 @@ public partial class AssignmentsPanel : ToggleWindow
 
     private const int PanelHeight = 600;
 
+    // A pin just pressed is shown until Core has it, at most this long (the game may be paused).
+    private const ulong PinPendingMsec = 3000;
+
     // The slide of the panel from below on opening, in seconds.
     private const float SlideSeconds = 0.18f;
 
@@ -54,6 +57,7 @@ public partial class AssignmentsPanel : ToggleWindow
     private readonly List<WorkColumn> _columns = [];
     private readonly KitButton[] _filters = new KitButton[4];
     private readonly List<Workplace> _places = [];
+    private readonly Dictionary<EntityId, (bool On, ulong Until)> _pinPending = [];
     private HBoxContainer _board = null!;
     private ScrollContainer _boardScroll = null!;
     private Label _freeHands = null!;
@@ -154,6 +158,7 @@ public partial class AssignmentsPanel : ToggleWindow
         Chosen = EntityId.None;
         _held = null;
         _scrollTarget = EntityId.None;
+        _pinPending.Clear();
     }
 
     /// <summary>Opens the panel on <paramref name="building"/> (a workplace) chosen; the board shows it whatever the filter.</summary>
@@ -397,6 +402,7 @@ public partial class AssignmentsPanel : ToggleWindow
             column.Chosen += OnColumn;
             column.FacePressed += OnFace;
             column.Dropped += (c, face) => Move(face.Resident, c.Building, c);
+            column.PinPressed += c => PressPin(c.Building);
             _columns.Add(column);
             _board.AddChild(column);
         }
@@ -435,6 +441,7 @@ public partial class AssignmentsPanel : ToggleWindow
         }
 
         column.Show(place.Building, WorkshopUi.BuildingIcon(place.Def.Id), name, state, kind, foot, permille, percent, place.Building == Chosen);
+        column.ShowPin(place.Kind == JobKind.Craft && !place.Garrison, PinShown(place.Building, sim.World!.IsPinned(place.Building)), StewardRules.IsActive(sim));
         int slot = 0;
         foreach (EntityId member in place.Crew)
         {
@@ -454,6 +461,41 @@ public partial class AssignmentsPanel : ToggleWindow
         }
 
         column.HideFrom(slot);
+    }
+
+    /// <summary>
+    /// Presses the pin of workplace <paramref name="building"/> (step 3a, wave 3а.6, UX-09): a free crew becomes the player's — the steward
+    /// and the workshop's own staffing leave it as it is — a pinned one goes back to them.
+    /// </summary>
+    public void PressPin(EntityId building)
+    {
+        if (Host is not { IsRunning: true } host || host.Simulation.World is not { } world || !world.Buildings.Has(building))
+        {
+            return;
+        }
+
+        bool on = !PinShown(building, world.IsPinned(building));
+        host.Send(new PinCommand(string.Empty, building, on));
+        _pinPending[building] = (on, Time.GetTicksMsec() + PinPendingMsec);
+        Refresh();
+    }
+
+    // Core's pin, or the one just sent until Core shows it (a few seconds at most: the game may be paused).
+    private bool PinShown(EntityId building, bool pinned)
+    {
+        if (_pinPending.TryGetValue(building, out (bool On, ulong Until) pending))
+        {
+            if (pending.On == pinned || Time.GetTicksMsec() >= pending.Until)
+            {
+                _pinPending.Remove(building);
+            }
+            else
+            {
+                return pending.On;
+            }
+        }
+
+        return pinned;
     }
 
     // The two short lines of a column's state and their colour.

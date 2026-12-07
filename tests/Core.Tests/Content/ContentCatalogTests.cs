@@ -77,15 +77,15 @@ public sealed class ContentCatalogTests
         Assert.True(catalog.TryGetId("time", out DefId time));
         Assert.True(catalog.TryGetId("wood", out DefId wood));
         Assert.True(catalog.TryGetId("world", out DefId world));
-        // Step 3a, wave 3а.3: "city_requests" (before "fog") and "prosperity" (before "stone") came in.
+        // Step 3a, wave 3а.3: "city_requests" (before "fog") and "prosperity" (before "stone") came in; wave 3а.6: "steward" (before "stone").
         Assert.Equal(new DefId(29), fog);
         Assert.Equal(catalog.Loot, catalog.Get(loot));
-        Assert.Equal(new DefId(104), stone);
-        Assert.Equal(new DefId(118), time);
-        Assert.Equal(new DefId(149), wood);
-        Assert.Equal(new DefId(150), world);
+        Assert.Equal(new DefId(105), stone);
+        Assert.Equal(new DefId(119), time);
+        Assert.Equal(new DefId(150), wood);
+        Assert.Equal(new DefId(151), world);
         Assert.Equal("wood", catalog.Get(wood).Id);
-        Assert.Equal(150, catalog.Count);
+        Assert.Equal(151, catalog.Count);
         Assert.False(catalog.TryGetId("nope", out _));
         Assert.Throws<KeyNotFoundException>(() => catalog.Get(new DefId(0)));
         Assert.Throws<InvalidCastException>(() => catalog.Get<ItemDef>(time));

@@ -50,6 +50,12 @@ public partial class ResidentsWindow : KitWindow
     private Label _count = null!;
     private Segmented _filters = null!;
     private string _summaryShown = string.Empty;
+    private HBoxContainer _stewardRow = null!;
+    private Segmented? _course;
+    private Label _courseTip = null!;
+    private ContentCatalog? _coursesFor;
+    private int _pendingCourse = Unset;
+    private ulong _pendingUntil;
     private EntityId _focus = EntityId.None;
     private bool _scrollToFocus;
     private bool _languageDirty = true;
@@ -63,6 +69,12 @@ public partial class ResidentsWindow : KitWindow
 
     /// <summary>The filter of the list.</summary>
     public int Filter => _filter;
+
+    /// <summary>The steward's course switch (step 3a, wave 3а.6, UX-09), made with the content; null before the first refresh.</summary>
+    public Segmented? CourseSwitch => _course;
+
+    /// <summary>The line under the switch: what the chosen course does and which goods it holds.</summary>
+    public string CourseTipText => _courseTip.Text;
 
     /// <inheritdoc/>
     protected override string TitleKey => "ui.hub.city";
@@ -176,6 +188,22 @@ public partial class ResidentsWindow : KitWindow
             SizeFlagsVertical = SizeFlags.ExpandFill,
             ThemeTypeVariation = UiTheme.TightColumn,
         };
+
+        // Step 3a, wave 3а.6 (UX-09): the steward's course — four positions, the switch is made with the content (UpdateSteward).
+        _stewardRow = new HBoxContainer { Name = "Steward", MouseFilter = MouseFilterEnum.Ignore };
+        Label steward = Caps("ui.steward.title");
+        steward.TooltipText = "ui.steward.tip";
+        steward.MouseFilter = MouseFilterEnum.Pass;
+        _stewardRow.AddChild(steward);
+        _courseTip = UiTheme.Label(string.Empty, UiTheme.Muted);
+        _courseTip.Name = "CourseTip";
+        _courseTip.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _courseTip.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _courseTip.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _courseTip.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _stewardRow.AddChild(_courseTip);
+        right.AddChild(_stewardRow);
+
         var tools = new HBoxContainer { Name = "Tools", MouseFilter = MouseFilterEnum.Ignore };
         tools.AddChild(Caps("ui.residents.people"));
         _count = UiTheme.Label(string.Empty, UiTheme.Muted);
@@ -295,6 +323,7 @@ public partial class ResidentsWindow : KitWindow
         ShownRows = shown;
         _empty.Visible = shown == 0;
         _count.Text = BuildingText.Format(this, "ui.residents.count", shown, world.Residents.Count);
+        UpdateSteward(sim);
         _languageDirty = false;
         UpdateSummary(sim, world, housed);
         if (_scrollToFocus)
@@ -311,6 +340,63 @@ public partial class ResidentsWindow : KitWindow
                     }
                 }).CallDeferred();
             }
+        }
+    }
+
+    /// <summary>Picks course <paramref name="index"/> as a press of the switch does (smoke tests).</summary>
+    public void ChooseCourse(int index)
+    {
+        if (Host is not { IsRunning: true } host || StewardText.Choose(host.Simulation, index) is not { } command)
+        {
+            return;
+        }
+
+        host.Send(command);
+        _pendingCourse = index;
+        _pendingUntil = Time.GetTicksMsec() + 3000;
+        _course?.Select(index);
+        UpdateSteward(host.Simulation);
+    }
+
+    // Step 3a, wave 3а.6 (UX-09): the switch shows Core's course (the one just chosen until Core has it), the line what it does and holds.
+    private void UpdateSteward(CoreSimulation sim)
+    {
+        if (!ReferenceEquals(_coursesFor, sim.Content))
+        {
+            _course?.QueueFree();
+            _course = new Segmented("StewardCourse", StewardText.CourseKeys(sim.Content)) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            _course.Chosen += ChooseCourse;
+            _stewardRow.AddChild(_course);
+            _stewardRow.MoveChild(_course, 1);
+            _coursesFor = sim.Content;
+            _languageDirty = true;
+        }
+
+        int course = StewardText.CourseIndex(sim);
+        if (_pendingCourse != Unset && (_pendingCourse == course || Time.GetTicksMsec() >= _pendingUntil))
+        {
+            _pendingCourse = Unset;
+        }
+
+        int shown = _pendingCourse != Unset ? _pendingCourse : course;
+        if (_course!.Selected != shown)
+        {
+            _course.Select(shown);
+        }
+
+        _text.Clear();
+        _text.Append(Tr(StewardText.TipKey(sim.Content.Steward.Courses[shown].Id)));
+        IReadOnlyList<StewardHold> holds = StewardText.Holds(sim);
+        if (holds.Count > 0)
+        {
+            _text.Append("  ").Append(BuildingText.Format(this, "ui.steward.holds", string.Join(", ", holds.Select(h =>
+                Tr("ui.storage.limit." + h.Limit) + " " + h.Hold.ToString(CultureInfo.InvariantCulture) + (h.Pinned ? " " + Tr("ui.steward.pinned_mark") : string.Empty)))));
+        }
+
+        string tip = _text.ToString();
+        if (!string.Equals(tip, _courseTip.Text, StringComparison.Ordinal))
+        {
+            _courseTip.Text = tip;
         }
     }
 

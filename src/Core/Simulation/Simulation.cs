@@ -365,6 +365,7 @@ public sealed class Simulation : IStateHashable
             Economy.StockLimits.Restore(sim, state.World);
             Economy.OutpostCarts.Restore(sim, state.World); // step 2 wave 2.4б (CUT-11)
             Economy.CityRequests.Restore(sim, state.World); // step 3a, wave 3а.3 (A1-10)
+            Economy.StewardRules.Restore(sim, state.World); // step 3a, wave 3а.6 (UX-09): after the buildings it pins
             Economy.WorkshopRules.Restore(sim, state.World);
             Jobs.JobRules.Restore(sim, state.World);
             Loot.LootRules.Restore(sim, state.World);
@@ -481,7 +482,8 @@ public sealed class Simulation : IStateHashable
                     World.Combatants.GetEntries(), World.CombatOrders.GetEntries(), World.PartyMembers.GetEntries(), World.Durabilities.GetEntries(),
                     World.Ladders.GetEntries(), World.Factions.CaptureState(), World.Combat.CaptureState(),
                     new LaborState(World.Treasury, World.StockHolds.ToArray()), World.Chief.Snapshot(), World.Carts.ToArray(),
-                    World.BlueprintQueue.Select(b => b with { Paid = b.Paid.ToArray() }).ToArray(), World.ClearOrders.ToArray(), World.OpenRequests.ToArray()));
+                    World.BlueprintQueue.Select(b => b with { Paid = b.Paid.ToArray() }).ToArray(), World.ClearOrders.ToArray(), World.OpenRequests.ToArray(),
+                    Economy.StewardRules.Capture(World)));
     }
 
     /// <summary>Queues a command for tick <c><see cref="Tick"/> + 1</c> (also when called from inside a step).</summary>

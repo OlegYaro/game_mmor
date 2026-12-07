@@ -268,13 +268,27 @@ public static class StockLimits
             return;
         }
 
-        StockLimitDef def = sim.Content.Labor.StockLimits[index];
-        if (hold < LaborBalanceDef.Unlimited || hold > def.Max)
+        if (hold < LaborBalanceDef.Unlimited || hold > sim.Content.Labor.StockLimits[index].Max)
         {
-            Log(sim, LogLevel.Warning, $"{SetStockLimitCommand.KindName} ignored: hold {hold} of '{limitId}' is not -1 or 0..{def.Max}");
+            Log(sim, LogLevel.Warning, $"{SetStockLimitCommand.KindName} ignored: hold {hold} of '{limitId}' is not -1 or 0..{sim.Content.Labor.StockLimits[index].Max}");
             return;
         }
 
+        Apply(sim, world, index, hold);
+
+        // Step 3a, wave 3а.6 (UX-09): a hold set by hand is the player's; the steward leaves it alone until he unpins it.
+        StewardRules.Pin(world, index, on: true);
+        Log(sim, LogLevel.Info, $"stock limit {limitId}: hold {(hold < 0 ? "no limit" : hold.ToString(System.Globalization.CultureInfo.InvariantCulture))}");
+    }
+
+    /// <summary>
+    /// Sets the hold of limit <paramref name="index"/> to <paramref name="hold"/> (checked by the caller) as <see cref="OrderSet"/> does, without a
+    /// pin: when the stock now reaches it, every job gathering its items ends at once; otherwise the idle crews of the workshops that make its
+    /// goods look for work at once. The steward sets its holds through here (step 3a, wave 3а.6).
+    /// </summary>
+    internal static void Apply(Simulation sim, GameWorld world, int index, int hold)
+    {
+        StockLimitDef def = sim.Content.Labor.StockLimits[index];
         world.SetHold(index, hold);
         if (Target(sim, index) >= 0 && Stored(sim, index) >= Target(sim, index))
         {
@@ -297,8 +311,6 @@ public static class StockLimits
                 }
             }
         }
-
-        Log(sim, LogLevel.Info, $"stock limit {limitId}: hold {(hold < 0 ? "no limit" : hold.ToString(System.Globalization.CultureInfo.InvariantCulture))}");
     }
 
     /// <summary>

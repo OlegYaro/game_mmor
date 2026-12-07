@@ -1,0 +1,55 @@
+{
+  "$schema": "../schema/steward.schema.json",
+  "items": [
+    {
+      "id": "steward",
+      "everyHours": 1,
+      "reportHour": 20,
+      "releasesPerLook": 2,
+      "courses": [
+        { "id": "steady", "holds": [], "trades": [] },
+        {
+          "id": "build",
+          "holds": [
+            { "limit": "wood", "permille": 1500 },
+            { "limit": "stone", "permille": 1500 },
+            { "limit": "lumber", "permille": 1500 },
+            { "limit": "stone_block", "permille": 1500 }
+          ],
+          "trades": [
+            { "profession": "lumberjack", "permille": 1500 },
+            { "profession": "stonemason", "permille": 1500 }
+          ],
+          "upgradeReserve": true
+        },
+        {
+          "id": "stock",
+          "holds": [
+            { "limit": "food", "permille": 1500 },
+            { "limit": "wood", "permille": 1250 },
+            { "limit": "wheat", "permille": 1500 },
+            { "limit": "flour", "permille": 1500 },
+            { "limit": "bread", "permille": 1500 }
+          ],
+          "trades": [
+            { "profession": "farmer", "permille": 1500 }
+          ]
+        },
+        {
+          "id": "war",
+          "holds": [
+            { "limit": "food", "permille": 1250 },
+            { "limit": "stone", "permille": 1250 },
+            { "limit": "ore", "permille": 1500 },
+            { "limit": "ingot", "permille": 2000 },
+            { "limit": "sword", "permille": 2000 },
+            { "limit": "bow", "permille": 2000 }
+          ],
+          "trades": [
+            { "profession": "stonemason", "permille": 1250 }
+          ]
+        }
+      ]
+    }
+  ]
+}

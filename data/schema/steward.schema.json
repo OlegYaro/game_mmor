@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StewardBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "everyHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24,
+            "description": "Game hours between two looks of the steward, from midnight on (provisional)."
+          },
+          "reportHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "description": "The game hour of the steward's daily line in the chronicle (provisional)."
+          },
+          "releasesPerLook": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Residents the steward sends back to the laborers in one look at most (provisional)."
+          },
+          "courses": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "holds": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "limit": {
+                        "type": "string",
+                        "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                      },
+                      "permille": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "description": "The hold in thousandths of the limit's default hold (provisional)."
+                      }
+                    },
+                    "required": [
+                      "limit",
+                      "permille"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The stock limits the course holds otherwise than the defaults."
+                },
+                "trades": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "profession": {
+                        "type": "string",
+                        "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                      },
+                      "permille": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000,
+                        "description": "The trade's want in thousandths of the automatic want, rounded up (provisional)."
+                      }
+                    },
+                    "required": [
+                      "profession",
+                      "permille"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The trades that want more residents while the course is on."
+                },
+                "upgradeReserve": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "True when the course keeps the town's next center (its next level, or the building that replaces it) in store on top of the holds (provisional)."
+                }
+              },
+              "required": [
+                "id",
+                "holds",
+                "trades"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The courses in the order the game shows them; the first is the default and does nothing."
+          }
+        },
+        "required": [
+          "id",
+          "everyHours",
+          "reportHour",
+          "releasesPerLook",
+          "courses"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

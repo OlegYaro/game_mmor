@@ -70,6 +70,71 @@ public sealed record SetStockLimitCommand(string Limit, int Hold) : ISimCommand
 }
 
 /// <summary>
+/// Step 3a, wave 3а.6 (UX-09 «Староста»): the steward's course, one knob of four positions (<c>data/balance/steward.json</c>): «ровно» (the
+/// default: the steward does nothing), «строить», «запас», «война». A course that does something sets the stock limits no pin holds at once
+/// and every hour after, and sends idle hands back to the laborers; «ровно» again gives the limits their defaults back
+/// (<see cref="Economy.StewardRules.OrderCourse"/>). An unknown course is ignored with a warning. Saved and hashed with the economy.
+/// </summary>
+/// <param name="Course">The course id, e.g. <c>build</c>.</param>
+public sealed record SetStewardCourseCommand(string Course) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "set_steward_course";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Economy.StewardRules.OrderCourse(sim, Course);
+    }
+
+    /// <summary>Writes the course id.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteString(Course);
+    }
+}
+
+/// <summary>
+/// Step 3a, wave 3а.6 (UX-09): pins a knob so the steward never touches it, or gives it back (<paramref name="On"/> false): a stock limit
+/// (<paramref name="Limit"/>) or, when the limit is empty, a workplace (<paramref name="Building"/>: its crew stays as the player set it, a
+/// workshop does not take a laborer by itself either). A hold the player sets by hand is pinned without this command
+/// (<see cref="SetStockLimitCommand"/>). Unknown limits and buildings that are no workplace of the settlement are ignored with a warning
+/// (<see cref="Economy.StewardRules.OrderPin"/>).
+/// </summary>
+/// <param name="Limit">Stock limit id, or empty for a building.</param>
+/// <param name="Building">The workplace (ignored for a limit).</param>
+/// <param name="On">True to pin, false to give it back to the steward.</param>
+public sealed record PinCommand(string Limit, EntityId Building, bool On) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "pin";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Economy.StewardRules.OrderPin(sim, Limit, Building, On);
+    }
+
+    /// <summary>Writes the limit id, the building and the flag.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteString(Limit ?? string.Empty);
+        Building.WriteState(writer);
+        writer.WriteInt32(On ? 1 : 0);
+    }
+}
+
+/// <summary>
 /// The hero hands its backpack in at a storage (FR-ECO-01): every backpack stack, in slot order, goes in as far as the
 /// storage has room in units (step 2 wave 2.3г); the rest stays in the backpack. The hero must stand within
 /// <see cref="Content.HeroBalanceDef.InteractionRange"/> of the storage's footprint, and the storage must be available.

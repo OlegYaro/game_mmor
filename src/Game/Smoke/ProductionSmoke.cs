@@ -149,6 +149,27 @@ public static class ProductionSmoke
             return $"production: «Мастерские» must show both workshops, the stonecutter switched off ({panel.Columns.Count}, '{off?.StateText}')";
         }
 
+        // Step 3a, wave 3а.6 (UX-09): the lock of a workshop's column pins its crew in Core, a second press gives it back to the steward.
+        WorkColumn? mill = panel.Columns.FirstOrDefault(c => c.Building == sawmill);
+        if (mill is null || !mill.Pin.Visible || mill.Pin.ButtonPressed)
+        {
+            return "production: the sawmill's column must show a free lock";
+        }
+
+        CoreSimulation sim = host.Simulation;
+        panel.PressPin(sawmill);
+        sim.Step(2);
+        panel.Refresh();
+        bool pinned = sim.World!.IsPinned(sawmill) && mill.Pin.ButtonPressed;
+        panel.PressPin(sawmill);
+        sim.Step(2);
+        panel.Refresh();
+        if (!pinned || sim.World.IsPinned(sawmill) || mill.Pin.ButtonPressed)
+        {
+            return $"production: the lock must pin the sawmill's crew and give it back (pinned {pinned}, now {sim.World.IsPinned(sawmill)})";
+        }
+
+        GD.Print("Smoke steward pin: the sawmill's lock pins its crew in Core and gives it back OK");
         keys.Press(Key.K);
         return panel.IsOpen ? "production: K did not close «Город» with «Назначения»" : null;
     }

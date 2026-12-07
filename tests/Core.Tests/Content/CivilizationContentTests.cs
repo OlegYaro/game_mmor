@@ -25,6 +25,7 @@ public sealed class CivilizationContentTests
         "balance/captives.json", // wave 6: required; it names relation reasons
         "balance/assault.json", "balance/battle.json", // iteration 2, step 3a-0: required
         "balance/prosperity.json", "balance/city_requests.json", // step 3a, wave 3а.3: required; they name buildings and eras
+        "balance/steward.json", // step 3a, wave 3а.6: required; it names stock limits and trades
     ];
 
     private static string Read(string path) => File.ReadAllText(Path.Combine(TestPaths.Data, path));

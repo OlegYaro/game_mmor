@@ -113,7 +113,8 @@
     { "kind": "horde_declared", "level": 2 },
     { "kind": "horde_marched", "level": 1 },
     { "kind": "horde_beaten", "level": 2 },
-    { "kind": "horde_not_beaten", "level": 1 }
+    { "kind": "horde_not_beaten", "level": 1 },
+    { "kind": "steward_report", "level": 0 }
   ],
   "chronicleLimit": 400,
   "raidRumourHours": 48,

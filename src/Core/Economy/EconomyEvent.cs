@@ -71,6 +71,13 @@ public enum EconomyEventKind : byte
     /// <see cref="EconomyEvent.Amount"/> the gold given and <see cref="EconomyEvent.Lost"/> the fame earned.
     /// </summary>
     RequestFulfilled = 16,
+
+    /// <summary>
+    /// Step 3a, wave 3а.6 (UX-09): the steward's day in one line (at most one a day, only when it did something; <see cref="StewardRules"/>).
+    /// <see cref="EconomyEvent.Item"/> is the course's id, <see cref="EconomyEvent.Amount"/> the residents it sent back to the laborers and
+    /// <see cref="EconomyEvent.Lost"/> the stock limits whose hold it changed since the last line.
+    /// </summary>
+    StewardReport = 17,
 }
 
 /// <summary>

@@ -161,6 +161,16 @@ internal static class TestPaths
         System.Text.Json.Nodes.JsonArray plain = [.. requests["items"]![0]!["requests"]!.AsArray().Where(r => r!["target"] is null).Select(r => r!.DeepClone())];
         requests["items"]![0]!["requests"] = plain;
         source.Add("balance/city_requests.json", requests.ToJsonString());
+
+        // Step 3a, wave 3а.6 (required): the steward's four courses without holds and trades — these sources hold no stock limits and no wants.
+        System.Text.Json.Nodes.JsonObject steward = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/steward.json")))!.AsObject();
+        foreach (System.Text.Json.Nodes.JsonNode? course in steward["items"]![0]!["courses"]!.AsArray())
+        {
+            course!["holds"] = new System.Text.Json.Nodes.JsonArray();
+            course["trades"] = new System.Text.Json.Nodes.JsonArray();
+        }
+
+        source.Add("balance/steward.json", steward.ToJsonString());
         return source;
     }
 

@@ -251,7 +251,8 @@
                   "horde_declared",
                   "horde_marched",
                   "horde_beaten",
-                  "horde_not_beaten"
+                  "horde_not_beaten",
+                  "steward_report"
                 ]
               },
               "value": {
@@ -371,7 +372,8 @@
               "horde_declared",
               "horde_marched",
               "horde_beaten",
-              "horde_not_beaten"
+              "horde_not_beaten",
+              "steward_report"
             ]
           },
           "level": {

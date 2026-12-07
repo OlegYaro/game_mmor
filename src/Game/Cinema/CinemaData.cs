@@ -241,6 +241,12 @@ public enum MomentKind
 
     /// <summary>Wave 4b-4 (Г7): the Great Horde was not beaten off: the soft defeat follows (<see cref="Setback"/>).</summary>
     HordeNotBeaten = 82,
+
+    /// <summary>
+    /// Step 3a, wave 3а.6 (UX-09): the steward's day — one chronicle line at most a day (<see cref="Moment.Name"/> the course,
+    /// <see cref="Moment.Amount"/> the hands sent back to the laborers, <see cref="Moment.Numbers"/>[0] the holds set).
+    /// </summary>
+    StewardReport = 83,
 }
 
 /// <summary>The file <c>data/ui/cinema.json</c>.</summary>

@@ -23,12 +23,20 @@ internal sealed class GuidedStrategy : StrategyBase
     /// <summary>The advisor's data (the metrics of a run read the same advisor).</summary>
     internal static AdvisorFile Data => _data.Value;
 
+    private readonly string? _course;
     private Advisor? _advisor;
 
-    public override string Name => "novice_hints";
+    /// <summary>
+    /// The novice; with <paramref name="stewardCourse"/> (step 3a, wave 3а.6, UX-09) it first turns the steward's switch to that course
+    /// (one decision, as a player who reads «Староста» on the page «Люди» once) and then plays exactly as without it.
+    /// </summary>
+    public GuidedStrategy(string? stewardCourse = null) => _course = stewardCourse;
 
-    public override string Description =>
-        "Новичок по подсказкам (волна 1a, шаг 2 волна 2.5): делает только то, что пишет советник «Что мешает?» — сначала главную помеху (её «Исправить»), потом шаг пути, потом веху летописи; герой добывает то, чего не хватает для названной постройки; остальное ждёт.";
+    public override string Name => _course is null ? "novice_hints" : "novice_steward";
+
+    public override string Description => _course is null
+        ? "Новичок по подсказкам (волна 1a, шаг 2 волна 2.5): делает только то, что пишет советник «Что мешает?» — сначала главную помеху (её «Исправить»), потом шаг пути, потом веху летописи; герой добывает то, чего не хватает для названной постройки; остальное ждёт."
+        : $"Новичок по подсказкам со старостой (шаг 3а, волна 3а.6, UX-09): в начале ставит курс старосты «{_course}», дальше играет как novice_hints.";
 
     /// <summary>The problem, step or milestone the bot followed in its last decision (traces and tests).</summary>
     public string? Following { get; private set; }
@@ -41,6 +49,12 @@ internal sealed class GuidedStrategy : StrategyBase
         _advisor ??= new Advisor(_data.Value);
         _advisor.Update(bot.Sim);
         Following = null;
+        if (_course is not null && bot.World.StewardCourse != bot.Sim.Content.Steward.IndexOf(_course))
+        {
+            // Step 3a, wave 3а.6: the steward's course once, before anything else (the command runs in the next tick).
+            bot.Enqueue(new Core.Sim.SetStewardCourseCommand(_course));
+        }
+
         if (_advisor.Problem is { } problem && Follow(bot, problem.Conditions, problem))
         {
             Following = problem.Def.Id;

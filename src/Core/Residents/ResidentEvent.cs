@@ -59,6 +59,12 @@ public enum ProfessionChange : byte
 
     /// <summary>An apprentice learned a specialist's trade in its school building (step 2 wave 2.4б, <see cref="Masters"/>).</summary>
     Learned = 6,
+
+    /// <summary>
+    /// Step 3a, wave 3а.6 (UX-09): the steward sent this resident back to the laborers — an idle craftsman of a workshop whose product is at its
+    /// hold, or one of a trade whose stock is full and that has more residents than it wants (<see cref="Economy.StewardRules"/>).
+    /// </summary>
+    Steward = 7,
 }
 
 /// <summary>

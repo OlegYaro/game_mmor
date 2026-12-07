@@ -88,7 +88,8 @@ public static class Wants
             want += (want + 1) / 2;
         }
 
-        return want;
+        // Step 3a, wave 3а.6 (UX-09): the steward's course may want more of a trade («строить»: lumberjacks and stonemasons); «ровно» changes nothing.
+        return StewardRules.ScaleWant(sim, def.Profession, want);
     }
 
     /// <summary>

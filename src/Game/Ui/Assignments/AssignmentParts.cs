@@ -71,6 +71,7 @@ public partial class WorkColumn : PanelContainer
     private readonly Bar _bar;
     private readonly Label _percent;
     private readonly List<DragFace> _slots = [];
+    private readonly KitButton _pin;
     private bool _chosen;
     private bool _alert;
     private bool _target;
@@ -93,7 +94,23 @@ public partial class WorkColumn : PanelContainer
             CustomMinimumSize = new Vector2(Tok.IconL, Tok.IconL),
             SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
         };
-        column.AddChild(_medal);
+
+        // Step 3a, wave 3а.6 (UX-09): the medal in the middle, the pin of the crew at the right (a workshop only).
+        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        top.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(Tok.ButtonCompactHeight, 0) });
+        _medal.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        top.AddChild(_medal);
+        _pin = new KitButton("ColumnPin", ButtonKind.Ghost, string.Empty, BuildIcons.State("lock"))
+        {
+            ToggleMode = true,
+            ExpandIcon = true,
+            CustomMinimumSize = new Vector2(Tok.ButtonCompactHeight, Tok.ButtonCompactHeight),
+            SizeFlagsVertical = SizeFlags.ShrinkBegin,
+            Visible = false,
+        };
+        _pin.Pressed += () => PinPressed?.Invoke(this);
+        top.AddChild(_pin);
+        column.AddChild(top);
         _name = Line(UiTheme.Strong);
         _name.ClipText = true;
         column.AddChild(_name);
@@ -136,6 +153,21 @@ public partial class WorkColumn : PanelContainer
 
     /// <summary>A face was dropped on the column.</summary>
     public event Action<WorkColumn, CarriedFace>? Dropped;
+
+    /// <summary>The pin of the crew was pressed (step 3a, wave 3а.6, UX-09).</summary>
+    public event Action<WorkColumn>? PinPressed;
+
+    /// <summary>The pin of the crew (shown for a workshop only).</summary>
+    public KitButton Pin => _pin;
+
+    /// <summary>Shows the pin: <paramref name="visible"/> for a workshop, <paramref name="pinned"/> by the player.</summary>
+    public void ShowPin(bool visible, bool pinned, bool stewardActive)
+    {
+        _pin.Visible = visible;
+        _pin.SetPressedNoSignal(pinned);
+        _pin.Modulate = pinned ? Colors.White : UiTheme.LockedTint;
+        _pin.TooltipText = StewardText.PinTipKey(pinned, stewardActive, building: true);
+    }
 
     /// <summary>Shows a workplace.</summary>
     public void Show(EntityId building, Texture2D? icon, string name, string state, StatusKind kind, string foot, int permille, string percent, bool chosen)

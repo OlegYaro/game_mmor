@@ -627,6 +627,11 @@ public static class WindowsUiSmoke
             return gatherError;
         }
 
+        if (CheckSteward(host, residents, storage) is { } stewardError)
+        {
+            return stewardError;
+        }
+
         int before = BackpackCount(sim, "wood");
         storage.DepositButton.EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step(2);
@@ -666,6 +671,67 @@ public static class WindowsUiSmoke
         }
 
         GD.Print($"Smoke stock limits: {list.Limits.Count} limits, wood {before} -> {lowered} -> {before} OK");
+        return null;
+    }
+
+    // Step 3a, wave 3а.6 (UX-09 «Староста»): the hold just set by hand is pinned (its lock shows it); the switch of «Люди» has four courses on
+    // «ровно», «Строить» turns Core's course and the line says what it holds; the lock of wood gives it back (the steward sets it at once) and
+    // pins it again; «Ровно» and the hold set back leave the game as it was.
+    private static string? CheckSteward(SimulationHost host, ResidentsWindow residents, StorageWindow storage)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        StockLimitList list = storage.LimitList;
+        int wood = list.Limits.ToList().IndexOf("wood");
+        int hold = StockLimits.HoldOf(sim, wood);
+        storage.Refresh();
+        if (!world.IsPinned(wood) || !list.CellOf(wood).Pinned)
+        {
+            return "windows ui: a hold set by hand must be pinned and its lock show it";
+        }
+
+        residents.Refresh();
+        if (residents.CourseSwitch is not { Count: 4, Selected: 0 } courses || residents.CourseTipText != residents.Tr("steward.course.steady.tip"))
+        {
+            return $"windows ui: «Люди» must show the steward's four courses on «ровно» ('{residents.CourseTipText}')";
+        }
+
+        courses.Press(1);
+        sim.Step(2);
+        residents.Refresh();
+        int stone = sim.Content.Labor.LimitIndexOf("stone");
+        if (world.StewardCourse != 1 || courses.Selected != 1 || StockLimits.HoldOf(sim, stone) != StewardRules.HoldFor(sim, stone)
+            || !residents.CourseTipText.StartsWith(residents.Tr("steward.course.build.tip"), StringComparison.Ordinal) || StockLimits.HoldOf(sim, wood) != hold)
+        {
+            return $"windows ui: «Строить» must turn the steward's course and set the stone, not the pinned wood (course {world.StewardCourse}, '{residents.CourseTipText}')";
+        }
+
+        int builtStone = StockLimits.HoldOf(sim, stone);
+
+        list.PressPin(wood);
+        sim.Step(2);
+        storage.Refresh();
+        bool backToSteward = !world.IsPinned(wood) && !list.CellOf(wood).Pinned && StockLimits.HoldOf(sim, wood) == StewardRules.HoldFor(sim, wood);
+        list.PressPin(wood);
+        sim.Step(2);
+        storage.Refresh();
+        if (!backToSteward || !world.IsPinned(wood) || !list.CellOf(wood).Pinned)
+        {
+            return $"windows ui: the lock of wood must give it back to the steward and pin it again (back {backToSteward}, pinned {world.IsPinned(wood)})";
+        }
+
+        // As it was: «ровно», the hold of wood set back, nothing pinned.
+        residents.ChooseCourse(0);
+        host.Send(new SetStockLimitCommand("wood", hold));
+        host.Send(new PinCommand("wood", EntityId.None, false));
+        sim.Step(2);
+        if (world.StewardCourse != 0 || world.IsPinned(wood) || StockLimits.HoldOf(sim, wood) != hold
+            || StockLimits.HoldOf(sim, stone) != (world.IsPinned(stone) ? StockLimits.HoldOf(sim, stone) : sim.Content.Labor.StockLimits[stone].Hold))
+        {
+            return "windows ui: «Ровно» must give the holds back and the pin go";
+        }
+
+        GD.Print($"Smoke steward: 4 courses, «Строить» sets the stone {builtStone}, the pinned wood stays, its lock gives it back and pins it again; «Ровно» gives the stone {StockLimits.HoldOf(sim, stone)} back OK");
         return null;
     }
 

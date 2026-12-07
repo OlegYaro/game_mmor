@@ -2757,3 +2757,22 @@ request.more_room.title,Мало места в домах,Too little room in the
 request.more_room.why,"Новосёлам негде жить. Постройте или улучшите дом.","The newcomers have nowhere to live. Build or upgrade a house."
 request.food_stock.title,Запас еды на пять дней,Food in store for five days
 request.food_stock.why,"Горожане боятся голода. Поля и «держать» еду наполнят склады.","The townsfolk fear hunger. Fields and «hold» food fill the storages."
+ui.steward.title,Староста,Steward
+ui.steward.tip,"Староста ведёт рутину города по курсу: раз в час ставит «держать» у товаров и возвращает простаивающих в разнорабочие. Что вы закрепили (замок у «держать» и у мастерской), он не трогает.","The steward runs the town's routine by the course: once an hour he sets «hold» of the goods and sends idle hands back to the laborers. What you pinned (the lock by «hold» and by a workshop) he leaves alone."
+steward.course.steady,Ровно,Steady
+steward.course.build,Строить,Build
+steward.course.stock,Запас,Stock up
+steward.course.war,Война,War
+steward.course.steady.tip,"Староста не вмешивается: «держать» и работники — как поставили вы.","The steward stays out of it: «hold» and the workers are as you set them."
+steward.course.build.tip,"Строить: дерево, камень, доски и блоки впрок (и на следующую ратушу), лесорубов и каменщиков больше.","Build: wood, stone, boards and blocks in store (and for the next town hall), more lumberjacks and stonemasons."
+steward.course.stock.tip,"Запас: еда на полтора срока, дрова, зерно, мука и хлеб впрок, фермеров больше.","Stock up: food for half as long again, firewood, wheat, flour and bread in store, more farmers."
+steward.course.war.tip,"Война: руда, слитки, мечи и луки впрок, еды и камня больше, каменщиков больше.","War: ore, ingots, swords and bows in store, more food and stone, more stonemasons."
+ui.steward.holds,Держит: {0}.,Holds: {0}.
+ui.steward.pinned_mark,(ваше),(yours)
+ui.steward.pin.limit_on,"Закреплено вами: староста не меняет это «держать». Нажмите — вернуть старосте.","Pinned by you: the steward does not change this «hold». Press to give it back to the steward."
+ui.steward.pin.limit_off,"Ведёт староста. Нажмите — закрепить (или просто поменяйте «держать»).","The steward leads it. Press to pin it (or just change the «hold»)."
+ui.steward.pin.limit_quiet,"Курс «Ровно»: «держать» ставите вы. Замок сохранит его и при другом курсе.","Course «Steady»: you set the «hold». The lock keeps it under another course too."
+ui.steward.pin.building_on,"Закреплено вами: ни староста, ни сама мастерская не меняют её работников. Нажмите — вернуть старосте.","Pinned by you: neither the steward nor the workshop itself changes its workers. Press to give it back to the steward."
+ui.steward.pin.building_off,"Ведёт староста: пустая мастерская сама берёт разнорабочего, простаивающего староста отпускает. Нажмите — закрепить.","The steward leads it: an empty workshop takes a laborer by itself, the steward lets an idle one go. Press to pin it."
+ui.steward.pin.building_quiet,"Пустая мастерская сама берёт разнорабочего. Нажмите — закрепить работников как есть.","An empty workshop takes a laborer by itself. Press to pin its workers as they are."
+chronicle.steward,"Староста (курс «{0}»): {1} простаивающих вернул в разнорабочие, «держать» поменял у {2} товаров.","The steward (course «{0}»): sent {1} idle hands back to the laborers, changed «hold» of {2} goods."

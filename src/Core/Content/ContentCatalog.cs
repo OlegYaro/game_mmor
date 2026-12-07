@@ -54,6 +54,7 @@ public sealed class ContentCatalog
         Battle = defs.OfType<BattleBalanceDef>().Single();
         Prosperity = defs.OfType<ProsperityBalanceDef>().Single();
         CityRequests = defs.OfType<CityRequestsBalanceDef>().Single();
+        Steward = defs.OfType<StewardBalanceDef>().Single();
         Talents = [.. defs.OfType<TalentDef>().OrderBy(t => t.Rank).ThenBy(t => t.Id, StringComparer.Ordinal)];
         Gear = defs.OfType<GearDef>().ToArray();
         Units = defs.OfType<UnitDef>().ToArray();
@@ -144,6 +145,9 @@ public sealed class ContentCatalog
 
     /// <summary>The townsfolk's requests (data/balance/city_requests.json, step 3a, A1-10).</summary>
     public CityRequestsBalanceDef CityRequests { get; }
+
+    /// <summary>The steward's courses (data/balance/steward.json, step 3a, wave 3а.6, UX-09).</summary>
+    public StewardBalanceDef Steward { get; }
 
     /// <summary>The chief's talents by rank, then id (data/heroes/talents.json, wave 5a).</summary>
     public IReadOnlyList<TalentDef> Talents { get; }
@@ -307,6 +311,7 @@ public sealed class ContentCatalog
         RequireExactlyOne<BattleBalanceDef>(loaded, errors, "data/balance/battle.json");
         RequireExactlyOne<ProsperityBalanceDef>(loaded, errors, "data/balance/prosperity.json");
         RequireExactlyOne<CityRequestsBalanceDef>(loaded, errors, "data/balance/city_requests.json");
+        RequireExactlyOne<StewardBalanceDef>(loaded, errors, "data/balance/steward.json");
         if (!loaded.Any(l => l.Def is NameListDef))
         {
             errors.Add(new ContentError(ContentErrorKind.Missing, string.Empty, string.Empty, "No NameListDef found (data/names/*.json)."));
@@ -410,6 +415,7 @@ public sealed class ContentCatalog
                 BattleBalanceFile f => f.Items,
                 ProsperityBalanceFile f => f.Items,
                 CityRequestsBalanceFile f => f.Items,
+                StewardBalanceFile f => f.Items,
                 _ => throw new JsonException("Unexpected file content."),
             };
         }
@@ -546,6 +552,12 @@ public sealed class ContentCatalog
                         CheckTarget<EraDef>(file, $"$.items[{index}].requests[{i}].era", request.Id, era, "era", byId, errors);
                     }
                 }
+            }
+            else if (def is StewardBalanceDef steward)
+            {
+                // Step 3a, wave 3а.6 (UX-09): a course names stock limits and the trades of the automatic want.
+                AddConsistency(file, index, steward.CheckConsistency(), errors);
+                CheckSteward(file, index, steward, loaded.Select(l => l.Def).OfType<LaborBalanceDef>().FirstOrDefault(), errors);
             }
             else if (def is LootBalanceDef loot)
             {
@@ -958,6 +970,32 @@ public sealed class ContentCatalog
 
     // Wave 1b: the laborers' profession is ordinary and has no job types of its own; a want names an ordinary profession with
     // job types (no soldier, no craftsman); a stock limit names items.
+    // Step 3a, wave 3а.6 (UX-09): every hold of a course names a stock limit, every trade a trade of the automatic want (labor.json).
+    private static void CheckSteward(string file, int index, StewardBalanceDef steward, LaborBalanceDef? labor, List<ContentError> errors)
+    {
+        for (int c = 0; c < steward.Courses.Count; c++)
+        {
+            StewardCourseDef course = steward.Courses[c];
+            for (int h = 0; h < course.Holds.Count; h++)
+            {
+                if (labor is null || labor.LimitIndexOf(course.Holds[h].Limit) < 0)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Reference, file, $"$.items[{index}].courses[{c}].holds[{h}].limit",
+                        $"'{course.Id}' holds '{course.Holds[h].Limit}', which is not a stock limit of labor.json."));
+                }
+            }
+
+            for (int t = 0; t < course.Trades.Count; t++)
+            {
+                if (labor is null || !labor.Wants.Any(w => string.Equals(w.Profession, course.Trades[t].Profession, StringComparison.Ordinal)))
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Reference, file, $"$.items[{index}].courses[{c}].trades[{t}].profession",
+                        $"'{course.Id}' names the trade '{course.Trades[t].Profession}', which has no automatic want in labor.json."));
+                }
+            }
+        }
+    }
+
     private static void CheckLabor(string file, int index, LaborBalanceDef labor, Dictionary<string, IContentDef> byId, List<ContentError> errors)
     {
         string root = $"$.items[{index}]";

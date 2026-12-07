@@ -553,6 +553,11 @@ public sealed class MomentWatcher
             {
                 moments.Add(new Moment(MomentKind.Found, e.Tick) { Name = e.Item, Amount = e.Amount });
             }
+            else if (e.Kind == EconomyEventKind.StewardReport)
+            {
+                // Step 3a, wave 3а.6 (UX-09): Name the course, Amount the hands sent to the laborers, Numbers[0] the holds set.
+                moments.Add(new Moment(MomentKind.StewardReport, e.Tick) { Name = e.Item, Amount = e.Amount, Numbers = [e.Lost] });
+            }
         }
 
         _lastEconomy = world.LastEconomyEventSequence;

@@ -17,7 +17,9 @@ public partial class StockHoldCell : HBoxContainer
     private readonly CheckBox _infinite;
     private readonly Label _unit;
     private readonly StatusLine _status;
+    private readonly KitButton _pin;
     private bool _noLimit;
+    private bool _pinned;
 
     /// <summary>The control of <paramref name="def"/>.</summary>
     public StockHoldCell(StockLimitDef def)
@@ -34,6 +36,17 @@ public partial class StockHoldCell : HBoxContainer
         _infinite = new CheckBox { Name = "Infinite", Text = "∞", FocusMode = FocusModeEnum.None, TooltipText = "ui.storage.limit.infinite" };
         _infinite.Pressed += () => HoldChosen?.Invoke(_noLimit ? DefaultHold : LaborBalanceDef.Unlimited);
         _status = new StatusLine("Stops_" + def.Id) { Visible = false, CustomMinimumSize = new Vector2((Tok.IconXl * 2) + Tok.IconM, 0) };
+
+        // Step 3a, wave 3а.6 (UX-09): the pin — a hold the player set is his, the steward leaves it alone; a press gives it back.
+        _pin = new KitButton("Pin_" + def.Id, ButtonKind.Ghost, string.Empty, BuildIcons.State("lock"))
+        {
+            ToggleMode = true,
+            ExpandIcon = true,
+            CustomMinimumSize = new Vector2(Tok.ButtonCompactHeight, Tok.ButtonCompactHeight),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        _pin.Pressed += () => PinPressed?.Invoke();
+        AddChild(_pin);
         AddChild(Stepper);
         AddChild(_unit);
         AddChild(_infinite);
@@ -48,6 +61,24 @@ public partial class StockHoldCell : HBoxContainer
 
     /// <summary>Raised with the hold the player chose (-1 no limit, else 0 up to the limit's maximum).</summary>
     public event Action<int>? HoldChosen;
+
+    /// <summary>Raised when the player pressed the pin (step 3a, wave 3а.6): the list pins or gives back the limit.</summary>
+    public event Action? PinPressed;
+
+    /// <summary>The pin of the limit (pressed while the player holds it).</summary>
+    public KitButton Pin => _pin;
+
+    /// <summary>True while the pin shows the limit as the player's.</summary>
+    public bool Pinned => _pinned;
+
+    /// <summary>Shows the pin: <paramref name="pinned"/> by the player, the tooltip by whether the steward leads anything now.</summary>
+    public void ShowPin(bool pinned, bool stewardActive)
+    {
+        _pinned = pinned;
+        _pin.SetPressedNoSignal(pinned);
+        _pin.Modulate = pinned ? Colors.White : UiTheme.LockedTint;
+        _pin.TooltipText = StewardText.PinTipKey(pinned, stewardActive, building: false);
+    }
 
     /// <summary>The stepper of the hold.</summary>
     public Stepper Stepper { get; }

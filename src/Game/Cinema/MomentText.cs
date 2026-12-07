@@ -465,6 +465,11 @@ public static class MomentText
             case MomentKind.HordeBeaten:
             case MomentKind.HordeNotBeaten:
                 return LadderCard(m, ruler, faction);
+            case MomentKind.StewardReport:
+                // Step 3a, wave 3а.6 (UX-09): the steward's day in one chronicle line — the course, the hands sent to the laborers, the holds set.
+                return Card(m, chronicle: TextLine.Of("chronicle.steward", TextArg.Key("steward.course." + m.Name),
+                    TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                    TextArg.Plain((m.Numbers.Count > 0 ? m.Numbers[0] : 0).ToString(System.Globalization.CultureInfo.InvariantCulture))), mark: "mark_hammer");
             default:
                 throw new ArgumentOutOfRangeException(nameof(m), m.Kind, "No words for this moment.");
         }

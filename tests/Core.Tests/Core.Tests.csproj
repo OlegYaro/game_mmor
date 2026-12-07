@@ -82,6 +82,7 @@
     <Compile Include="../../src/Game/Advice/GrowthSheet.cs" Link="Advice/GrowthSheet.cs" />
     <Compile Include="../../src/Game/Gameplay/InputRules.cs" Link="Gameplay/InputRules.cs" />
     <Compile Include="../../src/Game/Gameplay/SiteRules.cs" Link="Gameplay/SiteRules.cs" />
+    <Compile Include="../../src/Game/Ui/StewardText.cs" Link="Ui/StewardText.cs" />
     <Compile Include="../../src/Game/Gameplay/KeyRebind.cs" Link="Gameplay/KeyRebind.cs" />
     <!-- The Godot-free logic of the battle mode's squads (iteration 2, Б22 part 2). -->
     <Compile Include="../../src/Game/Battle/BattleOrders.cs" Link="Battle/BattleOrders.cs" />

@@ -214,6 +214,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "steward")
+        {
+            await RunStewardAsync(); // step 3a wave 3а.6 (UX-09): the steward's course and the pins
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "residents")
         {
             await RunResidentsAsync(); // iteration 2 wave 5-A, В9

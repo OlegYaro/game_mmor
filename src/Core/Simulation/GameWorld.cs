@@ -57,6 +57,7 @@ namespace Core.Sim;
 /// <param name="Blueprints">The sites waiting to start (step 3a, <see cref="Buildings.Blueprints"/>), in placement order; null: none.</param>
 /// <param name="ClearOrders">The tiles the clearing orders marked (step 3a, <see cref="Buildings.Clearing"/>), ascending; null: none.</param>
 /// <param name="Requests">The townsfolk's open requests (step 3a, wave 3а.3, <see cref="Economy.CityRequests"/>), in order of opening; null: none.</param>
+/// <param name="Steward">The steward's course and the player's pins (step 3a, wave 3а.6, <see cref="Economy.StewardRules"/>); null: a new game's.</param>
 public sealed record WorldState(
     int MapSize,
     int GeneratorVersion,
@@ -89,7 +90,8 @@ public sealed record WorldState(
     IReadOnlyList<OutpostCart>? Carts = null,
     IReadOnlyList<Blueprint>? Blueprints = null,
     IReadOnlyList<int>? ClearOrders = null,
-    IReadOnlyList<Economy.OpenRequest>? Requests = null);
+    IReadOnlyList<Economy.OpenRequest>? Requests = null,
+    Economy.StewardState? Steward = null);
 
 /// <summary>
 /// The settlement state of wave 1b (ADR 0021): gold outside the storages and the stock limits "hold N" (step 2 wave 2.3в: the
@@ -192,6 +194,12 @@ public sealed class GameWorld
 
     /// <summary>Step 3a, wave 3а.3 (A1-10): the townsfolk's open requests, in order of opening (<see cref="Economy.CityRequests"/>).</summary>
     internal List<Economy.OpenRequest> RequestList { get; } = [];
+
+    /// <summary>Step 3a, wave 3а.6 (UX-09): the stock limits the player pinned (indices ascending; <see cref="Economy.StewardRules"/>).</summary>
+    internal List<int> PinnedLimitList { get; } = [];
+
+    /// <summary>Step 3a, wave 3а.6 (UX-09): the workplaces the player pinned (entity index ascending; <see cref="Economy.StewardRules"/>).</summary>
+    internal List<EntityId> PinnedBuildingList { get; } = [];
 
     internal GameWorld(WorldMap map, ulong mapHash, EntityWorld entities, DefId firstEra, RoadsBalanceDef roads, int contentCount)
     {
@@ -684,6 +692,44 @@ public sealed class GameWorld
     public IReadOnlyList<Economy.OpenRequest> OpenRequests => RequestList;
 
     /// <summary>
+    /// Step 3a, wave 3а.6 (UX-09 «Староста»): the steward's course, an index into <see cref="StewardBalanceDef.Courses"/> (0, the default «ровно»,
+    /// does nothing). Saved and hashed (<see cref="Economy.StewardRules"/>).
+    /// </summary>
+    public int StewardCourse { get; internal set; }
+
+    /// <summary>Step 3a, wave 3а.6 (UX-09): the stock limits the player pinned, indices ascending — the steward never sets their hold.</summary>
+    public IReadOnlyList<int> PinnedLimits => PinnedLimitList;
+
+    /// <summary>Step 3a, wave 3а.6 (UX-09): the workplaces the player pinned, entity index ascending — nobody but the player changes their crew.</summary>
+    public IReadOnlyList<EntityId> PinnedBuildings => PinnedBuildingList;
+
+    /// <summary>True when the player pinned stock limit <paramref name="limit"/>.</summary>
+    public bool IsPinned(int limit) => PinnedLimitList.BinarySearch(limit) >= 0;
+
+    /// <summary>True when the player pinned workplace <paramref name="building"/>.</summary>
+    public bool IsPinned(EntityId building)
+    {
+        foreach (EntityId pinned in PinnedBuildingList)
+        {
+            if (pinned == building)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The steward's deeds since its last line in the chronicle (step 3a, wave 3а.6): residents sent back to the laborers. Presentation only,
+    /// like the events: not saved (0 after a load), not hashed.
+    /// </summary>
+    internal int StewardReleases { get; set; }
+
+    /// <summary>The stock limits whose hold the steward changed since its last line (presentation only, like <see cref="StewardReleases"/>).</summary>
+    internal int StewardHoldChanges { get; set; }
+
+    /// <summary>
     /// Writes the food state (days without food, the last leave day), then wave 1b's state: the treasury and the holds (count,
     /// then each), then the outposts' carts (count, then each; step 2 wave 2.4б); step 3a: the blueprints and the clearing orders,
     /// only when there is one (a tag, then each list as count and entries), so a game without them hashes as before; the townsfolk's
@@ -713,6 +759,24 @@ public sealed class GameWorld
             foreach (Economy.OpenRequest request in RequestList)
             {
                 request.WriteState(writer);
+            }
+        }
+
+        // Step 3a, wave 3а.6 (UX-09): the steward's course and the pins, only when one differs from a new game's.
+        if (StewardCourse != 0 || PinnedLimitList.Count > 0 || PinnedBuildingList.Count > 0)
+        {
+            writer.WriteString("steward");
+            writer.WriteInt32(StewardCourse);
+            writer.WriteInt32(PinnedLimitList.Count);
+            foreach (int limit in PinnedLimitList)
+            {
+                writer.WriteInt32(limit);
+            }
+
+            writer.WriteInt32(PinnedBuildingList.Count);
+            foreach (EntityId building in PinnedBuildingList)
+            {
+                building.WriteState(writer);
             }
         }
 
