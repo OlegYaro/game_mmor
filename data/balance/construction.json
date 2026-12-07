@@ -10,7 +10,9 @@
       "enclosureRadius": 96,
       "blueprintLimit": 8,
       "clearingYieldMax": 40,
-      "clearOrderLimit": 256
+      "clearOrderLimit": 256,
+      "ringMaxSide": 64,
+      "ringTowerEvery": 16
     }
   ]
 }

@@ -102,7 +102,7 @@ public sealed class SaveWorldTests
         Assert.Equal(64 * 64, runs.Sum(r => (int)r!));
         int rows = (2 * SimTestData.Real.Fog.HeroDay) + 1;
         Assert.InRange(runs.Count, 3, (2 * rows) + 1); // two runs per row of the hero's day disc (radius 24), at most
-        Assert.Contains("\"worldGenVersion\":8,", Encoding.UTF8.GetString(bytes, 0, Array.IndexOf(bytes, (byte)'\n')), StringComparison.Ordinal);
+        Assert.Contains("\"worldGenVersion\":9,", Encoding.UTF8.GetString(bytes, 0, Array.IndexOf(bytes, (byte)'\n')), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -168,15 +168,15 @@ public sealed class SaveWorldTests
     [Trait("Req", "FR-WORLD-01")]
     public void WorldSaveOfThePreviousGeneratorIsRejectedBeforeTheMapIsRebuilt()
     {
-        // v8 (wave 1b) prefers a start with ore near it and adds a vein there: many worlds changed, so a v7 world save fails
-        // at the header, not with a map mismatch (the one break of the old saves, frame K-1).
+        // v9 (step 3a, wave 3а.5) lays the good land: every world's map changed, so a v8 world save fails at the header, not with a map
+        // mismatch (before the first public build the format is reset, ADR 0040).
         byte[] bytes = Edit(SaveTestData.BuildWorld(), (header, _) => header["worldGenVersion"] = SaveFormat.WorldGenVersion - 1);
 
         SaveLoadResult result = Load(bytes);
 
-        Assert.Equal(8, SaveFormat.WorldGenVersion);
+        Assert.Equal(9, SaveFormat.WorldGenVersion);
         Assert.Equal(SaveErrorKind.UnsupportedWorldGenVersion, result.Error!.Kind);
-        Assert.Contains("world generator v7", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("world generator v8", result.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

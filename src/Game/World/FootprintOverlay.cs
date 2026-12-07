@@ -19,7 +19,8 @@ namespace Game.World;
 /// Vein highlight: while a mine is chosen (<see cref="SetVeinHighlight"/>), the vein tiles with stock that the player has
 /// explored are outlined, so the player sees where a mine can stand. Only the tiles in the camera's window are visited, and
 /// the layer is redrawn when that window changes or every <see cref="VeinRefreshTicks"/> ticks (a mine takes stock, the
-/// fog opens), never every frame.
+/// fog opens), never every frame. Step 3a, wave 3а.5 (A1-25 «Угодья»): while a field is chosen (<see cref="SetGoodLandHighlight"/>) the
+/// explored good land (<see cref="WorldMap.IsGoodLand"/>) in the same window gets a green hatching, redrawn the same way.
 /// </remarks>
 public partial class FootprintOverlay : Node2D
 {
@@ -41,6 +42,8 @@ public partial class FootprintOverlay : Node2D
     private static readonly Color _veinFill = new(1f, 0.85f, 0.2f, 0.3f);
     private static readonly Color _veinLine = new(1f, 0.9f, 0.35f, 0.9f);
     private static readonly Color _selectionLine = new(1f, 0.9f, 0.3f, 0.95f);
+    private static readonly Color _goodFill = new(0.35f, 0.95f, 0.25f, 0.22f);
+    private static readonly Color _goodHatch = new(0.55f, 1f, 0.4f, 0.55f);
 
     private WorldView? _view;
     private BuildingSelection? _selection;
@@ -64,6 +67,8 @@ public partial class FootprintOverlay : Node2D
     private Rect2I _veinWindow;
     private long _veinTick = -1;
     private int _veinTiles;
+    private bool _goodLand;
+    private int _goodTiles;
 
     /// <summary>True while a preview is shown.</summary>
     public bool HasPreview => _hasPreview;
@@ -225,6 +230,30 @@ public partial class FootprintOverlay : Node2D
         QueueRedraw();
     }
 
+    /// <summary>Step 3a, wave 3а.5 (A1-25): true while the good land is lit (a field is chosen or pointed at).</summary>
+    public bool GoodLandHighlight => _goodLand;
+
+    /// <summary>Number of good land tiles drawn by the last redraw (explored, inside the camera window).</summary>
+    public int GoodLandTilesDrawn => _goodTiles;
+
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-25 «Угодья»): turns the highlight of the good land on or off (on while a field is chosen): the explored good land
+    /// tiles in the camera's window get a green hatching, so the player sees where a field gives more.
+    /// </summary>
+    public void SetGoodLandHighlight(bool on)
+    {
+        if (_goodLand == on)
+        {
+            return;
+        }
+
+        _goodLand = on;
+        _veinWindow = default;
+        _veinTick = -1;
+        _goodTiles = 0;
+        QueueRedraw();
+    }
+
     /// <summary>Hides the preview.</summary>
     public void HidePreview()
     {
@@ -245,7 +274,7 @@ public partial class FootprintOverlay : Node2D
             QueueRedraw();
         }
 
-        if (_veins && _view?.Simulation is { } sim)
+        if ((_veins || _goodLand) && _view?.Simulation is { } sim)
         {
             Rect2I window = _view.Camera.VisibleTileRect;
             if (window != _veinWindow || sim.Tick / VeinRefreshTicks != _veinTick)
@@ -268,6 +297,11 @@ public partial class FootprintOverlay : Node2D
         if (_veins)
         {
             DrawVeins(art, world);
+        }
+
+        if (_goodLand)
+        {
+            DrawGoodLand(art, world);
         }
 
         if (_hasPreview)
@@ -346,6 +380,33 @@ public partial class FootprintOverlay : Node2D
                 ];
                 DrawColoredPolygon(diamond, _veinFill);
                 DrawPolyline([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]], _veinLine, 1f);
+            }
+        }
+    }
+
+    // Step 3a, wave 3а.5 (A1-25): the explored good land in the camera's window — a light green diamond with two hatch strokes.
+    private void DrawGoodLand(WorldArt art, GameWorld world)
+    {
+        _goodTiles = 0;
+        Rect2I window = _view!.Camera.VisibleTileRect;
+        for (int ty = Math.Max(0, window.Position.Y); ty < Math.Min(world.Size, window.End.Y); ty++)
+        {
+            for (int tx = Math.Max(0, window.Position.X); tx < Math.Min(world.Size, window.End.X); tx++)
+            {
+                if (!world.Map.IsGoodLand(tx, ty) || !world.Fog.IsExplored(tx, ty))
+                {
+                    continue;
+                }
+
+                _goodTiles++;
+                Vector2 c = BuildingGeometry.TileTop(art, world, tx, ty);
+                Vector2 top = c + new Vector2(0, -IsoProjection.HalfHeight);
+                Vector2 right = c + new Vector2(IsoProjection.HalfWidth, 0);
+                Vector2 bottom = c + new Vector2(0, IsoProjection.HalfHeight);
+                Vector2 left = c + new Vector2(-IsoProjection.HalfWidth, 0);
+                DrawColoredPolygon([top, right, bottom, left], _goodFill);
+                DrawLine((top + left) / 2, (right + bottom) / 2, _goodHatch, 1f);
+                DrawLine(top, bottom, _goodHatch, 1f);
             }
         }
     }

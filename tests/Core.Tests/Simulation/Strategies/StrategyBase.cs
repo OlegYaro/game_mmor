@@ -627,11 +627,23 @@ internal abstract class StrategyBase : IStrategy
     /// placed as any other, its site waits while the residents clear it (the hero no longer clears the gaps); tiles that cannot take
     /// a wall (water, slopes, veins) stay open. Returns the ring radius (0 before the village era).
     /// </summary>
-    protected int BuildWallRing(BotContext bot, int segmentsPerDecision = 6)
+    protected int BuildWallRing(BotContext bot, int segmentsPerDecision = 6, bool ring = false)
     {
         if (!bot.Meets("wall") || bot.ShortItems.Contains("wood"))
         {
             return 0; // a wall waits while a house or a field of this decision lacks wood
+        }
+
+        // Step 3a, wave 3а.5 (A1-27): the whole ring in one order (towers, gate and walls of the same square, as one blueprint); once its sites
+        // have left the queue the segments below only fill the gaps the ring left.
+        if (ring && !_ringOrdered && TryOrderRing(bot))
+        {
+            return _ringRadius;
+        }
+
+        if (ring && _ringOrdered && Blueprints.SitesOfRing(bot.World, 1).Count > 0)
+        {
+            return _ringRadius;
         }
 
         (int cx, int cy) = bot.CenterTile;
@@ -692,6 +704,42 @@ internal abstract class StrategyBase : IStrategy
         }
 
         return r;
+    }
+
+    private bool _ringOrdered;
+
+    // Step 3a, wave 3а.5 (A1-27): the ring of BuildWallRing's square as one order as soon as the walls are due (its blueprints take the wood as it
+    // comes); true when it was sent. A ring Core refuses (its size: a square wider than the data's longest side) leaves the segments to it.
+    private bool TryOrderRing(BotContext bot)
+    {
+        (int cx, int cy) = bot.CenterTile;
+        if (_ringRadius == 0)
+        {
+            int far = 6;
+            foreach (Building b in bot.World.Buildings.Values)
+            {
+                if (b.Settlement == Building.PlayerSettlement && Math.Max(Math.Abs(b.X - cx), Math.Abs(b.Y - cy)) <= 40)
+                {
+                    (int w, int h) = Construction.FootprintOf(Construction.DefOf(bot.Content, b), b.Rotation);
+                    far = Math.Max(far, Math.Max(Math.Max(Math.Abs(b.X - cx), Math.Abs(b.X + w - 1 - cx)), Math.Max(Math.Abs(b.Y - cy), Math.Abs(b.Y + h - 1 - cy))));
+                }
+            }
+
+            _ringRadius = Math.Min(far + 3, bot.Era.TerritoryRadius - 2);
+        }
+
+        int r = _ringRadius;
+        RingPlan plan = Rings.Plan(bot.Sim, cx - r, cy - r, cx + r, cy + r);
+        if (plan.Reason != BuildResult.Ok)
+        {
+            bot.Wait("ring:" + Construction.NameOf(plan.Reason));
+            return false;
+        }
+
+        bot.Enqueue(new PlaceRingCommand(cx - r, cy - r, cx + r, cy + r));
+        bot.Note($"ring: {plan.Walls} walls, {plan.Towers} towers, {plan.Gates} gates, {plan.Refused} gaps at radius {r}");
+        _ringOrdered = true;
+        return true;
     }
 
     // Step 3a (A1-16): Core takes the order and its materials are there — on clear ground the site starts at once, on trees and rocks

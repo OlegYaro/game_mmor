@@ -257,6 +257,20 @@
             "minimum": 0,
             "maximum": 1000,
             "description": "Step 3a (A1-09): the morning roll's chance rises by this much at full prosperity (1000), in proportion below it, never above 1000; the place, the food and the quiet still decide whether anybody comes (provisional)."
+          },
+          "goodLandYieldPermille": {
+            "type": "integer",
+            "default": 1000,
+            "minimum": 1000,
+            "maximum": 10000,
+            "description": "Step 3a (A1-25): a field whose land is mostly good land gives this many thousandths of its yield per cycle (provisional)."
+          },
+          "goodLandMinSharePermille": {
+            "type": "integer",
+            "default": 500,
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Step 3a (A1-25): a field counts as on good land when at least this share of its tiles is good land, in thousandths (provisional)."
           }
         },
         "required": [

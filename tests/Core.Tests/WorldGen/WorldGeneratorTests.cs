@@ -105,7 +105,8 @@ public sealed class WorldGeneratorTests
     [InlineData(5)] // v5 had coal veins (dropped 24.10.2026, P-74)
     [InlineData(6)] // v6 had no vein guarantee for large mountain regions (P-93)
     [InlineData(7)] // v7 had no vein near the start (wave 1b, SIM-009)
-    [InlineData(9)]
+    [InlineData(8)] // v8 had no good land (step 3a, wave 3а.5, A1-25)
+    [InlineData(10)]
     public void OtherGeneratorVersionsAreNotSupported(int version)
     {
         Assert.False(WorldGenerator.IsSupportedVersion(version));
@@ -146,9 +147,9 @@ public sealed class WorldGeneratorTests
     public void StepNumbersAreStable()
     {
         // Sub-seeds depend on these values; renumbering would silently change every world. 10 (the start veins of v4) is
-        // retired and must not come back as another step.
+        // retired and must not come back as another step; 11 is the good land of v9.
         Assert.Equal(
-            [1, 2, 3, 4, 5, 6, 7, 8, 9],
+            [1, 2, 3, 4, 5, 6, 7, 8, 9, 11],
             Enum.GetValues<WorldGenStep>().Select(s => (int)s));
     }
 

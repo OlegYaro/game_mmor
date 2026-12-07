@@ -125,6 +125,11 @@ public sealed record GatherDef(
 /// <param name="BlueprintLimit">Step 3a (A1-03): most blueprints waiting for their materials at once (<see cref="Buildings.Blueprints"/>).</param>
 /// <param name="ClearingYieldMax">Step 3a (A1-16): most a node under a site or a clearing order gives (<see cref="Buildings.Clearing"/>).</param>
 /// <param name="ClearOrderLimit">Step 3a (A1-16): most tiles the clearing orders mark at once (<see cref="Buildings.Clearing"/>).</param>
+/// <param name="RingMaxSide">Step 3a, wave 3а.5 (A1-27): the longest side of a wall ring one order sets out (<see cref="Buildings.Rings"/>).</param>
+/// <param name="RingTowerEvery">
+/// Step 3a, wave 3а.5 (A1-27): besides the corners, a ring puts a tower on a side about every this many tiles (<see cref="Buildings.Rings"/>);
+/// 0: towers at the corners only.
+/// </param>
 public sealed record ConstructionBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -134,7 +139,9 @@ public sealed record ConstructionBalanceDef(
     [property: Range(4, 1024)] int EnclosureRadius,
     [property: Range(1, 64)] [property: Description("Most blueprints that wait for their materials at once (step 3a, A1-03); a placement beyond them is refused (provisional).")] int BlueprintLimit = 8,
     [property: Range(1, 10000)] [property: Description("Most a tree, rock or bush under a site or a clearing order gives (step 3a, A1-16); the rest of its stock is gone, so a rock does not hold a site for days (provisional).")] int ClearingYieldMax = 40,
-    [property: Range(1, 100000)] [property: Description("Most tiles marked by the clearing orders at once (step 3a, A1-16) (provisional).")] int ClearOrderLimit = 256) : IContentDef;
+    [property: Range(1, 100000)] [property: Description("Most tiles marked by the clearing orders at once (step 3a, A1-16) (provisional).")] int ClearOrderLimit = 256,
+    [property: Range(Buildings.Rings.MinSide, 256)] [property: Description("The longest side of a wall ring one order sets out, in tiles (step 3a, A1-27) (provisional).")] int RingMaxSide = 64,
+    [property: Range(0, 256)] [property: Description("Besides the corners a wall ring puts a tower on a side about every this many tiles; 0: corners only (step 3a, A1-27) (provisional).")] int RingTowerEvery = 0) : IContentDef;
 
 /// <summary>File envelope for <c>data/balance/hero.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>

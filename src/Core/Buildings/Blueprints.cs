@@ -14,9 +14,13 @@ namespace Core.Buildings;
 /// </summary>
 /// <param name="Building">The site: a building of the player in <see cref="BuildingState.Constructing"/> (level 1).</param>
 /// <param name="Paid">What the site holds of its level-1 cost, per cost entry in the data's order (0 up to the entry's count).</param>
-public sealed record Blueprint(EntityId Building, IReadOnlyList<int> Paid)
+/// <param name="Ring">
+/// Step 3a, wave 3а.5 (A1-27): the wall ring the site belongs to (<see cref="Rings"/>, from 1; the sites of one ring share it), 0 for a
+/// site placed alone. A ring counts as one blueprint against <see cref="ConstructionBalanceDef.BlueprintLimit"/>.
+/// </param>
+public sealed record Blueprint(EntityId Building, IReadOnlyList<int> Paid, int Ring = 0)
 {
-    /// <summary>Writes the site and what it holds for the state hash.</summary>
+    /// <summary>Writes the site, what it holds and its ring for the state hash.</summary>
     internal void WriteState(StateWriter writer)
     {
         Building.WriteState(writer);
@@ -25,6 +29,8 @@ public sealed record Blueprint(EntityId Building, IReadOnlyList<int> Paid)
         {
             writer.WriteInt32(paid);
         }
+
+        writer.WriteInt32(Ring);
     }
 }
 
@@ -73,7 +79,10 @@ public static class Blueprints
         return world.BlueprintList.Count != 0 && IndexOf(world, building) >= 0;
     }
 
-    /// <summary>The waiting sites that still lack materials: what <see cref="ConstructionBalanceDef.BlueprintLimit"/> counts.</summary>
+    /// <summary>
+    /// The waiting sites that still lack materials: what <see cref="ConstructionBalanceDef.BlueprintLimit"/> counts. Step 3a, wave 3а.5
+    /// (A1-27): the sites of one wall ring count once together (a ring is one blueprint of many sites).
+    /// </summary>
     public static int WaitingForMaterials(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
@@ -83,12 +92,67 @@ public static class Blueprints
         }
 
         int count = 0;
+        List<int>? rings = null;
         foreach (Blueprint blueprint in world.BlueprintList)
         {
-            count += IsPaid(CostOf(sim.Content, world, blueprint), blueprint.Paid) ? 0 : 1;
+            if (IsPaid(CostOf(sim.Content, world, blueprint), blueprint.Paid))
+            {
+                continue;
+            }
+
+            if (blueprint.Ring == 0)
+            {
+                count++;
+            }
+            else if (!(rings ??= []).Contains(blueprint.Ring))
+            {
+                rings.Add(blueprint.Ring);
+                count++;
+            }
         }
 
         return count;
+    }
+
+    /// <summary>Step 3a, wave 3а.5 (A1-27): the ring of the waiting site <paramref name="building"/>, 0 when it is none or not in a ring.</summary>
+    public static int RingOf(GameWorld world, EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        int index = IndexOf(world, building);
+        return index < 0 ? 0 : world.BlueprintList[index].Ring;
+    }
+
+    /// <summary>Step 3a, wave 3а.5 (A1-27): the waiting sites of ring <paramref name="ring"/> in queue order (empty for 0).</summary>
+    public static IReadOnlyList<EntityId> SitesOfRing(GameWorld world, int ring)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (ring <= 0)
+        {
+            return [];
+        }
+
+        var sites = new List<EntityId>();
+        foreach (Blueprint blueprint in world.BlueprintList)
+        {
+            if (blueprint.Ring == ring)
+            {
+                sites.Add(blueprint.Building);
+            }
+        }
+
+        return sites;
+    }
+
+    /// <summary>Step 3a, wave 3а.5: the number a new ring takes — one above the highest ring in the queue (the rings that left it are done).</summary>
+    internal static int NextRing(GameWorld world)
+    {
+        int max = 0;
+        foreach (Blueprint blueprint in world.BlueprintList)
+        {
+            max = Math.Max(max, blueprint.Ring);
+        }
+
+        return max + 1;
     }
 
     /// <summary>The materials <paramref name="blueprint"/> still lacks, in cost order (items with nothing missing left out).</summary>
@@ -198,7 +262,7 @@ public static class Blueprints
     }
 
     /// <summary>Queues the new site <paramref name="building"/> holding <paramref name="paid"/> of its cost.</summary>
-    internal static void Add(GameWorld world, EntityId building, IReadOnlyList<int> paid) => world.BlueprintList.Add(new Blueprint(building, paid));
+    internal static void Add(GameWorld world, EntityId building, IReadOnlyList<int> paid, int ring = 0) => world.BlueprintList.Add(new Blueprint(building, paid, ring));
 
     /// <summary>Takes <paramref name="building"/> out of the queue (cancelled or removed); returns its entry, or null when it was none.</summary>
     internal static Blueprint? Remove(GameWorld world, EntityId building)
@@ -222,6 +286,9 @@ public static class Blueprints
     internal static void Update(Simulation sim, GameWorld world)
     {
         List<Blueprint> list = world.BlueprintList;
+
+        // Step 3a, wave 3а.5: an item that ran short for one site is short for the later ones of this tick too (a ring queues many sites).
+        List<DefId>? exhausted = null;
         for (int i = 0; i < list.Count; i++)
         {
             Blueprint blueprint = list[i];
@@ -237,7 +304,18 @@ public static class Blueprints
             for (int k = 0; k < cost.Count; k++)
             {
                 int missing = cost[k].Count - blueprint.Paid[k];
-                if (missing > 0 && sim.Content.TryGetId(cost[k].Item, out DefId item) && Take(sim, world, item, missing) is var taken and > 0)
+                if (missing <= 0 || !sim.Content.TryGetId(cost[k].Item, out DefId item) || (exhausted?.Contains(item) ?? false))
+                {
+                    continue;
+                }
+
+                int taken = Take(sim, world, item, missing);
+                if (taken < missing)
+                {
+                    (exhausted ??= []).Add(item);
+                }
+
+                if (taken > 0)
                 {
                     paid ??= [.. blueprint.Paid];
                     paid[k] += taken;
@@ -297,6 +375,11 @@ public static class Blueprints
         if (IndexOf(world, blueprint.Building) >= 0)
         {
             return "queued twice";
+        }
+
+        if (blueprint.Ring < 0)
+        {
+            return $"ring {blueprint.Ring}";
         }
 
         IReadOnlyList<ItemAmountDef> cost = Construction.DefOf(sim.Content, building).Levels[0].Cost;

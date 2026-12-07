@@ -814,6 +814,58 @@
               "factions"
             ],
             "additionalProperties": false
+          },
+          "fertility": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "wavelength": {
+                "type": "integer",
+                "minimum": 4,
+                "maximum": 1024
+              },
+              "octaves": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "goodPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "riverTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              },
+              "riverBonusPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "biomes": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "wavelength",
+              "octaves",
+              "goodPermille",
+              "riverTiles",
+              "riverBonusPermille",
+              "biomes"
+            ],
+            "additionalProperties": false,
+            "default": null
           }
         },
         "required": [

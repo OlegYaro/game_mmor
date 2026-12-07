@@ -66,6 +66,12 @@ namespace Core.Content;
 /// <see cref="ScoutingDef.TrackGuaranteeTicks"/>, and right when the raid ends in a game with easy scouting (the old instant reveal of И4);
 /// 0 reveals nothing.
 /// </param>
+/// <param name="Intel">Iteration 2 (Б10): what one side knows of the other's settlement.</param>
+/// <param name="PosadLootPermille">
+/// Step 3a, wave 3а.5 (A1-26 «Посад», no fire): the load of a storage in the posad (outside the walls that close the center in,
+/// <see cref="Buildings.Enclosure.Walled"/>) counts this many thousandths of its value when a retreating raider picks its loot, so the raiders
+/// rob the posad first; 1000 is no preference.
+/// </param>
 public sealed record RaidBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -109,7 +115,8 @@ public sealed record RaidBalanceDef(
     [property: Description("How the habit «weak_wall» rates a stretch of the player's wall.")] WeakWallDef WeakWall,
     [property: Description("The console's test raid, raidtest (24.10.2026).")] TestRaidDef? TestRaid = null,
     [property: Range(0, FogBalanceDef.MaxRadius)] [property: Description("Tiles explored around a raid's source camp once it is found: a scout on the raid's track comes home with it, the hunters bring word of it, or (easy scouting) the raid ends (step 1, Р5). 0: none.")] int TrackRevealTiles = 0,
-    [property: Description("Iteration 2 (Б10): what one side knows of the other's settlement — how the knowledge ages and when the camps strike while the army is away. Omitted: no intel weight.")] RaidIntelDef? Intel = null) : IContentDef
+    [property: Description("Iteration 2 (Б10): what one side knows of the other's settlement — how the knowledge ages and when the camps strike while the army is away. Omitted: no intel weight.")] RaidIntelDef? Intel = null,
+    [property: Range(0, 100000)] [property: Description("Step 3a (A1-26): a load of a storage in the posad (outside the walls that close the center in) counts this many thousandths of its value when a raider picks its loot, so the posad is robbed first; 1000: no preference (provisional).")] int PosadLootPermille = 1000) : IContentDef
 {
     /// <summary>The test raid's numbers (<see cref="TestRaid"/>); the content check makes sure the data gives them.</summary>
     /// <exception cref="InvalidOperationException">The definition has no test raid section (only one built in code can lack it).</exception>

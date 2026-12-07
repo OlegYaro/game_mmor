@@ -1,5 +1,5 @@
 # Terrain hashes (TerrainMap.ComputeHash): generator version, seed, size, hash.
 # Regenerate deliberately with UPDATE_GOLDEN=1 tools/test.sh.
-8 1 512 2f1e0dca0cb22e01
-8 2 512 85415bd7d9b56643
-8 3 512 052482eadf313d61
+9 1 512 c7d6c148c56fa5a6
+9 2 512 39d08af292d88f35
+9 3 512 e9e79841b4b9c6bc

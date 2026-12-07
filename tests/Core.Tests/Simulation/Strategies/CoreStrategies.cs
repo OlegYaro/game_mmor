@@ -73,6 +73,12 @@ internal sealed record SettlerOptions
 
     public bool Walls { get; init; } = true;
 
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-27): the wall ring goes up in one order (<see cref="Core.Sim.PlaceRingCommand"/>, one blueprint) instead of six
+    /// segments a decision; the segments then fill only its gaps.
+    /// </summary>
+    public bool Ring { get; init; }
+
     /// <summary>Buys ore, ingots, swords and bows at every partner with the gold there is.</summary>
     public bool BuyMilitary { get; init; }
 
@@ -509,7 +515,7 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
 
         if (_o.Walls && bot.Population >= 10)
         {
-            BuildWallRing(bot);
+            BuildWallRing(bot, ring: _o.Ring);
         }
 
         // Step 3a, wave 3а.3: the comforts once the town stands (in the village the gold and the builders go to the army and the walls; the

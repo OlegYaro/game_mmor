@@ -242,6 +242,8 @@ public sealed class WorldGenContentTests
             Edited(d => d["resources"]!["veins"]!.AsObject().Remove("minGuaranteedRegionTiles")), // region guarantee, P-93
             Edited(d => d["resources"]!["veins"]!["minGuaranteedRegionTiles"] = -1),
             Edited(d => d["resources"]!["veins"]!["guaranteedMinSpacing"] = 0),
+            Edited(d => d["fertility"]!["goodPermille"] = 1001), // v9: the good land
+            Edited(d => d["fertility"]!["extra"] = 1),
         ];
         foreach (string json in bad)
         {

@@ -2697,6 +2697,19 @@ ui.build.keys.road_kind,другая дорога,another road
 build.hint.road,Клеток: {0},Tiles: {0}
 build.hint.road_remove,"Убрать: {0} клеток, часть цены вернётся","Take away: {0} tiles, part of the price comes back"
 build.line.gates,"Ворота над дорогой: {0}","Gates over the road: {0}"
+build.reason.ring_size,"Кольцо такого размера не встанет","A ring of this size cannot stand"
+ui.build.result.ring_size,"Кольцо не встанет: внутри должна остаться земля, а сторона — не длиннее предела","The ring cannot stand: land must stay inside, and no side may be longer than the limit"
+ui.build.result.ring_gaps,"Кольцо поставлено с проёмами: часть клеток не приняла стену","The ring is set out with gaps: some tiles took no wall"
+ui.build.ring,Кольцо,Ring
+ui.build.ring.tip,"Обвести кольцо стен: выделите рамкой участок. Башни встанут по углам, ворота — над дорогами (или одни, на стороне к центру). Всё кольцо — один чертёж: материалы придут в очередь","Outline a ring of walls: drag a frame. The towers stand at the corners, the gates over the roads (or one, on the side facing the center). The whole ring is one blueprint: the materials come through the queue"
+ui.build.keys.drag_ring,тяните — обвести,drag to outline
+build.hint.ring,"Стен {0}, башен {1}, ворот {2} · {3}×{4}","Walls {0}, towers {1}, gates {2} · {3}×{4}"
+build.hint.ring_gaps,"Проёмов: {0} — там кольцо не встанет (вода, здание, предел эпохи)","Gaps: {0} — the ring cannot stand there (water, a building, the era's limit)"
+build.hint.ring_waits,"Чертёж {0} из {1}: кольцо ждёт материалов, стройка пойдёт по мере подвоза","Blueprint {0} of {1}: the ring waits for its materials and goes up as they come"
+build.hint.ring_paid,"Материалов хватает: кольцо сразу пойдёт в стройку","The materials are there: the ring goes up at once"
+build.hint.ring_start,"Зажмите мышь и выделите рамкой участок: по его краю встанет кольцо","Hold the mouse and drag a frame: the ring stands on its edge"
+build.hint.good_land,"Хорошая земля: урожай +{0} %","Good land: harvest +{0} %"
+build.hint.plain_land,"Обычная земля (хорошая — в зелёной штриховке)","Ordinary land (the good land is hatched green)"
 ui.res.group.prosperity,Достаток,Prosperity
 ui.res.card.prosperity_hint,"Что поднимет достаток — в советнике («Что мешает?»)","What lifts prosperity — in the advisor («What's in the way?»)"
 ui.prosperity.total,Достаток {0} из {1},Prosperity {0} of {1}

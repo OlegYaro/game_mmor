@@ -30,6 +30,10 @@ internal static class StrategyCatalog
             Bows = true, // wave 2: the towers of the design need archers, archers need bows (a second forge on bows)
             Blueprints = true, // step 3a (A1-03): a building short of materials goes up as a blueprint
             Amenities = true, // step 3a, wave 3а.3 (A1-09, AX28): the treasury goes to the well, roads, tavern, market, chapel and paving
+
+            // Step 3a, wave 3а.5 (A1-27): no ring order — with it the quick gauge repelled 714 ‰ of the raids (857 ‰ when the ring waited for its
+            // whole price, 571 ‰ with the towers first) against 1000 ‰ by segments: the ring's blueprints take the wood in order and the
+            // town stands open longer (STEP3A-GAUGE.md, «Волна 3а.5»). The bot design_ring plays it in the journal.
         }, _all),
         new("idle", () => new IdleStrategy(), _normal),
         new("hero_solo", () => new HeroSoloStrategy(), _normal),
@@ -142,6 +146,15 @@ internal static class StrategyCatalog
             Mine = false,
             BuyMilitary = true,
             SellAll = true,
+        }, _normal, journal: true),
+        Settler(new SettlerOptions
+        {
+            Name = "design_ring",
+            Description = "Как design, но кольцо стен ставится одной командой «Кольцо» (шаг 3а, волна 3а.5, A1-27): всё кольцо — один чертёж в очереди; отрезки стены потом только закрывают проёмы.",
+            Bows = true,
+            Blueprints = true,
+            Amenities = true,
+            Ring = true,
         }, _normal, journal: true),
         Settler(new SettlerOptions
         {

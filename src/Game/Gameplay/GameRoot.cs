@@ -650,12 +650,14 @@ public partial class GameRoot : Node
         OnSimulationChanged();
     }
 
-    // Vein tiles are outlined while a mine is chosen in the build mode or pointed at in the build menu.
+    // Vein tiles are outlined while a mine is chosen in the build mode or pointed at in the build menu; step 3a, wave 3а.5 (A1-25): the good
+    // land is lit while a field is.
     private void UpdateVeinHighlight()
     {
         string? id = BuildMode.BuildingId ?? _hoveredBuilding;
-        bool mine = id is not null && _host?.Simulation is { } sim && sim.Content.TryGet(id, out Core.Content.BuildingDef def) && Core.Buildings.Mines.IsMine(def);
-        _overlay?.SetVeinHighlight(mine);
+        Core.Content.BuildingDef? def = id is not null && _host?.Simulation is { } sim && sim.Content.TryGet(id, out Core.Content.BuildingDef found) ? found : null;
+        _overlay?.SetVeinHighlight(def is not null && Core.Buildings.Mines.IsMine(def));
+        _overlay?.SetGoodLandHighlight(def is not null && Core.Economy.GoodLand.IsField(def));
     }
 
     // Connects the build menu, the inspector and the build mode through their events (only the Game layer knows all three).
@@ -679,6 +681,7 @@ public partial class GameRoot : Node
         menu.CancelRequested += BuildMode.Cancel;
         menu.ClearChosen += () => BuildMode.BeginClear(); // step 3a (A1-16): «Расчистить участок»
         menu.RoadChosen += area => BuildMode.BeginRoad(area); // step 3a (A1-18, A1-19): «Дорога», «Площадь»
+        menu.RingChosen += () => BuildMode.BeginRing(); // step 3a, wave 3а.5 (A1-27): «Кольцо»
         inspector.MoveRequested += entity => BuildMode.BeginMove(entity);
 
         // UI v2 wave 4: the card's remedies — «Назначения» on the building, the maker of a missing input, the storage window.

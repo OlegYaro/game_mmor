@@ -22,6 +22,9 @@ public partial class BuildingMessages : Node
     /// <summary>Key shown when a road was laid only in part because the materials ran out (step 3a).</summary>
     public const string RoadShortKey = "ui.build.result.road_short";
 
+    /// <summary>Key shown when a ring was set out with gaps: some of its pieces could not stand (step 3a, wave 3а.5).</summary>
+    public const string RingGapsKey = "ui.build.result.ring_gaps";
+
     private SimulationHost? _host;
     private Simulation? _seen;
     private long _lastSequence;
@@ -74,7 +77,12 @@ public partial class BuildingMessages : Node
             }
             else if (entry.Missing > 0)
             {
-                key = entry.Command == BuildRoadCommand.KindName ? RoadShortKey : WallLineShortKey;
+                key = entry.Command switch
+                {
+                    BuildRoadCommand.KindName => RoadShortKey,
+                    PlaceRingCommand.KindName => RingGapsKey,
+                    _ => WallLineShortKey,
+                };
             }
         }
 

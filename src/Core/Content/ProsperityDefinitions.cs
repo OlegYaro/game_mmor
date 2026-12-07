@@ -18,13 +18,18 @@ namespace Core.Content;
 /// The buildings that lift the services and the decor, in the order the advisor suggests them (its «Исправить» of «мало достатка»
 /// places the first one the town lacks and may build).
 /// </param>
+/// <param name="PosadDecor">
+/// Step 3a, wave 3а.5 (A1-26 «Посад»): decor points a house outside the town's walls gets for its room («простор»), while the walls close the
+/// center in (<see cref="Buildings.Enclosure.Walled"/>): living in the posad is a little better, and the raiders take its storages first.
+/// </param>
 public sealed record ProsperityBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: MinLength(1)] [property: Description("The parts of prosperity in the order the game lists them; each kind once, the weights add up to at most 1000.")]
     IReadOnlyList<ProsperityPartDef> Parts,
     [property: Range(1, 100000)] [property: Description("A kind of food counts for the variety once the storages hold at least this many of it (provisional).")] int VarietyMinUnits,
     [property: Range(0, 1000)] [property: Description("A house by a trail (trodden or built) counts this share of a house by a road for the roads part, in thousandths (provisional).")] int TrailPermille,
-    [property: Description("The buildings that lift the services and the decor, in the order the advisor suggests them.")] IReadOnlyList<string> Lifts) : IContentDef
+    [property: Description("The buildings that lift the services and the decor, in the order the advisor suggests them.")] IReadOnlyList<string> Lifts,
+    [property: Range(0, 100)] [property: Description("Decor points of a house outside the walls that close the center in (the posad, step 3a A1-26: room around it) (provisional).")] int PosadDecor = 0) : IContentDef
 {
     /// <summary>The part names of the data, in the order of <see cref="Economy.ProsperityPart"/>.</summary>
     public static IReadOnlyList<string> PartNames { get; } = ["food", "housing", "variety", "services", "roads", "decor"];

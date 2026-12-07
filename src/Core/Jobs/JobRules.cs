@@ -384,10 +384,13 @@ internal static partial class JobRules
         WorkDef def = WorkOf(sim, world, job.Building);
         FieldCycle work = FieldCycleOf(sim, def);
         int capacity = sim.Content.Economy.CarryCapacity;
-        int harvested = Math.Min(work.Yield, Math.Max(0, capacity - job.CarryCount));
+
+        // Step 3a, wave 3а.5 (A1-25): a field on good land gives more.
+        int yield = Economy.GoodLand.FieldYield(sim, world, job.Building, work.Yield);
+        int harvested = Math.Min(yield, Math.Max(0, capacity - job.CarryCount));
         job = job with { CarryItem = work.Item, CarryCount = job.CarryCount + harvested, WorkLeft = 0 };
         world.Ledger.Add(Economy.LedgerFlow.Harvested, work.Item, harvested);
-        if (job.CarryCount + work.Yield <= capacity && StillWanted(sim, world, entity, JobKind.Farm, work.Item))
+        if (job.CarryCount + yield <= capacity && StillWanted(sim, world, entity, JobKind.Farm, work.Item))
         {
             job = job with { WorkLeft = work.CycleTicks * JobBoard.BaseSpeedPermille };
             return;

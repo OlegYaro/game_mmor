@@ -26,6 +26,7 @@ public interface IContentSection
 /// <param name="PointsOfInterest">Step 6: points of interest.</param>
 /// <param name="Start">Step 7: the start location (B1).</param>
 /// <param name="Settlements">Step 8: faction settlement sites.</param>
+/// <param name="Fertility">Step 3a, wave 3а.5 (A1-25 «Угодья», generator v9): the patches of good land; null: no good land.</param>
 public sealed record WorldGenParamsDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     HeightParams Height,
@@ -35,7 +36,8 @@ public sealed record WorldGenParamsDef(
     ResourceParams Resources,
     PoiParams PointsOfInterest,
     StartParams Start,
-    SettlementParams Settlements) : IContentDef
+    SettlementParams Settlements,
+    FertilityParams? Fertility = null) : IContentDef
 {
     /// <summary>
     /// Cross-field checks that DataAnnotations cannot express (run in the catalog's reference pass): increasing height
@@ -265,6 +267,26 @@ public sealed record RiverParams(
     [property: Range(1, 1024)] int MinSourceSpacing,
     [property: Range(1, 4096)] int MinLength,
     [property: Range(0, 1024)] int MeanderJitter) : IContentSection;
+
+/// <summary>
+/// Step 3a, wave 3а.5 (A1-25 «Угодья: хорошая земля», generator v9): the layer of good land (<see cref="WorldMap.IsGoodLand"/>), worked out
+/// from the seed with the world and never saved. Every eligible tile (dry, no river, a listed biome) gets an OpenSimplex2 FBm value, lowered
+/// within <paramref name="RiverTiles"/> of a river by <paramref name="RiverBonusPermille"/> of the value's range (black earth by the river);
+/// the tiles whose rank among the eligible ones is below <paramref name="GoodPermille"/> are good land: patches of about the wavelength.
+/// </summary>
+/// <param name="Wavelength">Feature size of the noise in tiles (the patches' size).</param>
+/// <param name="Octaves">FBm octaves of the noise.</param>
+/// <param name="GoodPermille">Share of the eligible tiles that are good land, in thousandths.</param>
+/// <param name="RiverTiles">Tiles near a river (4-connected steps) that get the river's bonus; 0: none.</param>
+/// <param name="RiverBonusPermille">How much the river lowers a tile's value, in thousandths of the value's range.</param>
+/// <param name="Biomes">Biomes whose tiles can be good land.</param>
+public sealed record FertilityParams(
+    [property: Range(4, 1024)] int Wavelength,
+    [property: Range(1, 8)] int Octaves,
+    [property: Range(0, 1000)] int GoodPermille,
+    [property: Range(0, 64)] int RiverTiles,
+    [property: Range(0, 1000)] int RiverBonusPermille,
+    [property: MinLength(1)] IReadOnlyList<string> Biomes) : IContentSection;
 
 /// <summary>
 /// Step 5: resource nodes, one per tile at most, each with a stock (B5). Applied in this order, a later kind never

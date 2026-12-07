@@ -521,7 +521,7 @@ internal static class SaveMapper
             BlueprintDto? b = saved[i];
             NotNull(b, "blueprint");
             NotNull(b.Paid, "blueprint paid");
-            blueprints[i] = new Buildings.Blueprint(new EntityId(b.Index, b.Generation), b.Paid.ToArray());
+            blueprints[i] = new Buildings.Blueprint(new EntityId(b.Index, b.Generation), b.Paid.ToArray(), b.Ring ?? 0);
         }
 
         return blueprints;
@@ -550,7 +550,7 @@ internal static class SaveMapper
             (world.Carts ?? []).Select(c => new OutpostCartDto(c.Outpost.Index, c.Outpost.Generation, c.Storage.Index, c.Storage.Generation, c.DepartTick,
                 c.ArriveTick, c.Path.ToArray(), c.Load.Select(l => new CartLoadDto(content.Get(l.Item).Id, l.Count)).ToArray())).ToArray(),
             world.Blueprints is { Count: > 0 } blueprints
-                ? blueprints.Select(b => new BlueprintDto(b.Building.Index, b.Building.Generation, b.Paid.ToArray())).ToArray()
+                ? blueprints.Select(b => new BlueprintDto(b.Building.Index, b.Building.Generation, b.Paid.ToArray(), b.Ring == 0 ? null : b.Ring)).ToArray()
                 : null,
             world.ClearOrders is { Count: > 0 } orders ? orders.ToArray() : null,
             world.Requests is { Count: > 0 } requests

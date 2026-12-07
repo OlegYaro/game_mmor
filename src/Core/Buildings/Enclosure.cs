@@ -55,6 +55,164 @@ public static class Enclosure
             && Seals(sim, world, new Rect(hero.TileX, hero.TileY, 1, 1), fromTile: true, footprint);
     }
 
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-26 «Посад»): the land the player's standing fortifications close in together with the settlement center, or null
+    /// when they close nothing in (no center, no wall, or a way out). A 4-connected walk from the center's footprint that never steps onto water,
+    /// a river or a tile of a wall, tower or gate of the player that is built (a site under construction does not close anything; a gate counts
+    /// as shut) and never leaves the box one tile around the standing fortifications (nothing outside it can be closed in): the tiles it reaches
+    /// are inside; reaching the box's edge (or the map's) means there is no ring. Land closed in by nature alone (an island, a valley) is no ring
+    /// either: the same walk across the fortifications must reach land the first one did not. Read-only, worked out from the state on every call
+    /// (never saved).
+    /// </summary>
+    public static WalledArea? Walled(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || FortificationBox(sim, world) is not { } box)
+        {
+            return null;
+        }
+
+        EntityId center = Construction.FindCenter(sim);
+        if (center == EntityId.None)
+        {
+            return null;
+        }
+
+        Building c = world.Buildings.Get(center);
+        (int cw, int ch) = Construction.FootprintOf(Construction.DefOf(sim.Content, c), c.Rotation);
+        if (c.X <= box.Left || c.Y <= box.Top || c.X + cw - 1 >= box.Right || c.Y + ch - 1 >= box.Bottom)
+        {
+            return null; // the center is not even within the fortifications' box
+        }
+
+        (int left, int top) = (box.Left, box.Top);
+        bool[]? inside = Flood(sim, world, box, c.X, c.Y, cw, ch, walls: true);
+        if (inside is null)
+        {
+            return null; // a way out of the box: the walls close nothing in
+        }
+
+        // Land closed by nature (an island, a valley) is no ring: the walls must keep some of it out.
+        bool[]? natural = Flood(sim, world, box, c.X, c.Y, cw, ch, walls: false);
+        if (natural is not null)
+        {
+            bool keptOut = false;
+            for (int i = 0; i < natural.Length && !keptOut; i++)
+            {
+                keptOut = natural[i] && !inside[i] && !IsStandingFortification(sim, world, left + (i % box.Width), top + (i / box.Width));
+            }
+
+            if (!keptOut)
+            {
+                return null;
+            }
+        }
+
+        return new WalledArea(left, top, box.Width, inside);
+    }
+
+    // The 4-connected walk of Walled from the center's footprint over dry land (and, with `walls`, not over the standing fortifications) within
+    // the box: the tiles reached, or null when it reaches the box's edge.
+    private static bool[]? Flood(Simulation sim, GameWorld world, Box box, int cx, int cy, int cw, int ch, bool walls)
+    {
+        var inside = new bool[box.Width * box.Height];
+        var stack = new Stack<(int X, int Y)>();
+        for (int y = cy; y < cy + ch; y++)
+        {
+            for (int x = cx; x < cx + cw; x++)
+            {
+                inside[((y - box.Top) * box.Width) + (x - box.Left)] = true;
+                stack.Push((x, y));
+            }
+        }
+
+        while (stack.Count > 0)
+        {
+            (int x, int y) = stack.Pop();
+            if (x == box.Left || y == box.Top || x == box.Right || y == box.Bottom)
+            {
+                return null;
+            }
+
+            for (int d = 0; d < 4; d++)
+            {
+                int nx = x + (d == 0 ? 1 : d == 2 ? -1 : 0);
+                int ny = y + (d == 1 ? 1 : d == 3 ? -1 : 0);
+                int index = ((ny - box.Top) * box.Width) + (nx - box.Left);
+                if (inside[index] || world.Map.Terrain.IsWater(nx, ny) || world.Map.Terrain.IsRiver(nx, ny)
+                    || (walls && IsStandingFortification(sim, world, nx, ny)))
+                {
+                    continue;
+                }
+
+                inside[index] = true;
+                stack.Push((nx, ny));
+            }
+        }
+
+        return inside;
+    }
+
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-26): true when <paramref name="building"/> stands in the «посад» — the player's settlement has a walled area
+    /// (<paramref name="area"/> of <see cref="Walled"/>) and the building's middle tile lies outside it. A fortification is never in the posad
+    /// (it is the ring), nor a building of another settlement.
+    /// </summary>
+    public static bool InPosad(Simulation sim, WalledArea? area, Building building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (area is null || building.Settlement != Building.PlayerSettlement)
+        {
+            return false;
+        }
+
+        BuildingDef def = Construction.DefOf(sim.Content, building);
+        if (def.Levels[0].Defense is not null)
+        {
+            return false;
+        }
+
+        (int width, int height) = Construction.FootprintOf(def, building.Rotation);
+        return !area.Contains(building.X + ((width - 1) / 2), building.Y + ((height - 1) / 2));
+    }
+
+    // A built (not under construction) wall, tower or gate of the player on the tile.
+    private static bool IsStandingFortification(Simulation sim, GameWorld world, int x, int y)
+    {
+        EntityId owner = world.Tiles.GetOccupant(x, y);
+        return owner != EntityId.None && world.Buildings.TryGet(owner, out Building b) && b.Settlement == Building.PlayerSettlement
+            && b.State != BuildingState.Constructing && Construction.DefOf(sim.Content, b).Levels[0].Defense?.Kind is "wall" or "tower" or "gate";
+    }
+
+    // The box one tile around the player's built walls, towers and gates (clipped to the map), or null when there is no wall or tower.
+    private static Box? FortificationBox(Simulation sim, GameWorld world)
+    {
+        (int left, int top, int right, int bottom) = (int.MaxValue, int.MaxValue, int.MinValue, int.MinValue);
+        bool walls = false;
+        foreach (Building b in world.Buildings.Values)
+        {
+            if (b.Settlement != Building.PlayerSettlement || b.State == BuildingState.Constructing)
+            {
+                continue;
+            }
+
+            BuildingDef def = Construction.DefOf(sim.Content, b);
+            if (def.Levels[0].Defense?.Kind is not ("wall" or "tower" or "gate"))
+            {
+                continue;
+            }
+
+            walls |= def.Levels[0].Defense?.Kind is "wall" or "tower";
+            (int width, int height) = Construction.FootprintOf(def, b.Rotation);
+            (left, top) = (Math.Min(left, b.X), Math.Min(top, b.Y));
+            (right, bottom) = (Math.Max(right, b.X + width - 1), Math.Max(bottom, b.Y + height - 1));
+        }
+
+        return walls
+            ? new Box(Math.Max(0, left - 1), Math.Max(0, top - 1), Math.Min(world.Size - 1, right + 1), Math.Min(world.Size - 1, bottom + 1))
+            : null;
+    }
+
     // True when walks from around `origin` reach the outside now and would not with the footprint (see the class remarks). The
     // outside: past the territory, past the data's cap, or the last tiles before the map's edge (a small map).
     private static bool Seals(Simulation sim, GameWorld world, Rect origin, bool fromTile, Rect footprint)
@@ -196,5 +354,42 @@ public static class Enclosure
     private readonly record struct Rect(int X, int Y, int Width, int Height)
     {
         public bool Contains(int x, int y) => x >= X && y >= Y && x < X + Width && y < Y + Height;
+    }
+
+    // The box of Walled: tiles from (Left, Top) to (Right, Bottom), both included.
+    private readonly record struct Box(int Left, int Top, int Right, int Bottom)
+    {
+        public int Width => Right - Left + 1;
+
+        public int Height => Bottom - Top + 1;
+    }
+}
+
+/// <summary>
+/// Step 3a, wave 3а.5 (A1-26): the land closed in by the player's walls together with the settlement center (<see cref="Enclosure.Walled"/>);
+/// everything of the settlement outside it is the «посад».
+/// </summary>
+public sealed class WalledArea
+{
+    private readonly int _left;
+    private readonly int _top;
+    private readonly int _width;
+    private readonly bool[] _inside;
+
+    internal WalledArea(int left, int top, int width, bool[] inside)
+    {
+        (_left, _top, _width, _inside) = (left, top, width, inside);
+        Tiles = inside.Count(t => t);
+    }
+
+    /// <summary>Tiles inside the walls.</summary>
+    public int Tiles { get; }
+
+    /// <summary>True when tile (<paramref name="x"/>, <paramref name="y"/>) lies inside the walls (a wall's own tile does not).</summary>
+    public bool Contains(int x, int y)
+    {
+        int dx = x - _left;
+        int dy = y - _top;
+        return dx >= 0 && dy >= 0 && dx < _width && ((long)dy * _width) + dx < _inside.Length && _inside[(dy * _width) + dx];
     }
 }

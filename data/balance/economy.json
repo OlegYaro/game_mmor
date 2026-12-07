@@ -27,6 +27,8 @@
       "jobSearchMarginTiles": 8,
       "jobDangerTiles": 12,
       "arrivalProsperityChancePermille": 100,
+      "goodLandYieldPermille": 1500,
+      "goodLandMinSharePermille": 500,
       "outpostCart": { "hour": 6, "capacity": 500, "ticksPerTile": 6 },
       "trendWindowDays": 3,
       "lowFoodDays": 3,

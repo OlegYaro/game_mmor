@@ -95,4 +95,26 @@ public sealed class SiteRulesTests
         IReadOnlyList<(string Key, object[] Args)> refused = SiteRules.RoadHints(plan with { Reason = BuildResult.Water });
         Assert.Equal(("build.hint.refused", "build.reason.water"), (refused.Single().Key, (string)refused.Single().Args[0]));
     }
+
+    [Fact]
+    [Trait("Req", "FR-BUILD-01")]
+    public void TheRingHintsTellThePiecesTheGapsTheClearingAndTheQueue()
+    {
+        RingPiece[] pieces =
+        [
+            new(RingPieceKind.Wall, 1, 0, 0, BuildResult.Ok, 2), new(RingPieceKind.Wall, 2, 0, 0, BuildResult.Water, 0),
+            new(RingPieceKind.Tower, -1, -1, 0, BuildResult.Ok, 0), new(RingPieceKind.Gate, 1, 4, 0, BuildResult.Ok, 0),
+        ];
+        var plan = new RingPlan(0, 0, 4, 4, pieces, BuildResult.Ok, [new("wood", 54)], Affordable: false);
+
+        IReadOnlyList<(string Key, object[] Args)> hints = SiteRules.RingHints(plan, 2, 8);
+
+        Assert.Equal(["build.hint.ring", "build.hint.ring_gaps", "build.hint.clearing", "build.hint.ring_waits"], hints.Select(h => h.Key));
+        Assert.Equal([1, 1, 1, 5, 5], hints[0].Args);
+        Assert.Equal([1], hints[1].Args);
+        Assert.Equal([3, 8], hints[3].Args);
+        Assert.Equal("build.hint.ring_paid", SiteRules.RingHints(plan with { Affordable = true, Pieces = pieces[2..] }, 0, 8)[^1].Key);
+        IReadOnlyList<(string Key, object[] Args)> refused = SiteRules.RingHints(plan with { Reason = BuildResult.RingSize, Pieces = [] }, 0, 8);
+        Assert.Equal(("build.hint.refused", "build.reason.ring_size"), (refused.Single().Key, (string)refused.Single().Args[0]));
+    }
 }

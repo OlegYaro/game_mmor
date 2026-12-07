@@ -33,6 +33,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(DemolishBuildingCommandDto), DemolishBuildingCommand.KindName)]
 [JsonDerivedType(typeof(ClearAreaCommandDto), ClearAreaCommand.KindName)]
 [JsonDerivedType(typeof(BuildRoadCommandDto), BuildRoadCommand.KindName)]
+[JsonDerivedType(typeof(PlaceRingCommandDto), PlaceRingCommand.KindName)]
 [JsonDerivedType(typeof(SpawnResidentCommandDto), SpawnResidentCommand.KindName)]
 [JsonDerivedType(typeof(DepositHeroItemsCommandDto), DepositHeroItemsCommand.KindName)]
 [JsonDerivedType(typeof(AssignWorkerCommandDto), AssignWorkerCommand.KindName)]
@@ -126,6 +127,7 @@ public abstract record CommandDto
             DemolishBuildingCommand c => new DemolishBuildingCommandDto(c.Building.Index, c.Building.Generation),
             ClearAreaCommand c => new ClearAreaCommandDto(c.X, c.Y, c.Width, c.Height, c.Cancel ? true : null),
             BuildRoadCommand c => new BuildRoadCommandDto(c.X0, c.Y0, c.X1, c.Y1, RoadClassName(c.Class), c.Area ? true : null, c.Remove ? true : null),
+            PlaceRingCommand c => new PlaceRingCommandDto(c.X0, c.Y0, c.X1, c.Y1),
             SpawnResidentCommand c => new SpawnResidentCommandDto(c.Profession),
             DepositHeroItemsCommand c => new DepositHeroItemsCommandDto(c.Storage.Index, c.Storage.Generation),
             AssignWorkerCommand c => new AssignWorkerCommandDto(c.Building.Index, c.Building.Generation, c.Delta),
@@ -472,6 +474,17 @@ public sealed record BuildRoadCommandDto(int X0, int Y0, int X1, int Y1, string 
 
         return new BuildRoadCommand(X0, Y0, X1, Y1, (Core.Tiles.RoadClass)kind, Area ?? false, Remove ?? false);
     }
+}
+
+/// <summary>DTO of <see cref="PlaceRingCommand"/> (step 3a, wave 3а.5, A1-27).</summary>
+/// <param name="X0">Column of the first corner.</param>
+/// <param name="Y0">Row of the first corner.</param>
+/// <param name="X1">Column of the opposite corner.</param>
+/// <param name="Y1">Row of the opposite corner.</param>
+public sealed record PlaceRingCommandDto(int X0, int Y0, int X1, int Y1) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new PlaceRingCommand(X0, Y0, X1, Y1);
 }
 
 /// <summary>DTO of <see cref="SpawnResidentCommand"/>.</summary>

@@ -14,8 +14,9 @@ namespace Game.Gameplay;
 /// UI v2 wave 6 screenshots of the build menu (<c>UI_SHOTS_SCENE=build</c>; mockup 03_build): a small settlement stands, then the shelf on
 /// «Еда» with the mill pointed at (its hover card over the tile, its price lit in the top bar), a category with its locked buildings folded
 /// into the group and unfolded, every category in turn, the ghost of a building on a taken spot (the plate at the cursor with the refusal)
-/// and on a free one. Step 2 wave 2.7 (P-256): the shelf is the one build menu, the build ring is gone. Not a test: the pictures are looked
-/// at by a person.
+/// and on a free one. Step 2 wave 2.7 (P-256): the shelf is the one build menu, the build ring is gone. Step 3a, wave 3а.5: the wall ring's
+/// ghost and its waiting sites in a village, the field over the good land (<c>b30</c>…<c>b32</c>). Not a test: the pictures are looked at by a
+/// person.
 /// </summary>
 public partial class UiShots
 {
@@ -230,6 +231,146 @@ public partial class UiShots
             GD.Print($"UI_SHOTS advisor «{advisor.ProblemText}» / «{advisor.RequestsText}» / «{advisor.ProsperityText}»");
             await Shot("b29_advisor_prosperity"); // a camp: no requests yet (they come with the village: w3_10_advisor_requests)
         }
+
+        await RingShots(sim);
+    }
+
+    // Step 3a, wave 3а.5 (A1-27, A1-25): a village (four residents and the town hall); the ring tool's ghost around it — walls as see-through
+    // sprites, the towers' and the gate's tiles, the plate with the pieces, the price and the queue —, the ring's sites waiting in the queue, and
+    // the field tool over the good land (the green hatching and the plate «Хорошая земля: урожай +N %»).
+    private async Task RingShots(CoreSimulation sim)
+    {
+        if (FindView(_root) is not { } view || !WorldArt.TryGetShared(out WorldArt art, out _) || sim.World is not { } world)
+        {
+            return;
+        }
+
+        for (int i = world.Residents.Count; i < 4; i++)
+        {
+            _host.Send(new Core.Sim.SpawnResidentCommand(string.Empty));
+        }
+
+        sim.Step(2);
+        Give("wood", 200);
+        Give("stone", 60);
+        if (Construction.CenterTile(sim) is not { } camp || !FindHallSpot(sim, camp, out int hx, out int hy))
+        {
+            GD.Print("UI_SHOTS ring: no place for the town hall");
+            return;
+        }
+
+        _host.Send(new Core.Sim.PlaceBuildingCommand("town_hall", hx, hy));
+        sim.Step(sim.Calendar.TicksPerDay / 4);
+
+        // The village comes with a resident who arrives at the finished town hall with four living there (the era then stays).
+        for (int i = 0; i < 2; i++)
+        {
+            _host.Send(new Core.Sim.SpawnResidentCommand(string.Empty));
+            sim.Step();
+        }
+
+        if (Construction.CenterTile(sim) is not { } center)
+        {
+            return;
+        }
+
+        RingPlan? ring = null;
+        string tried = string.Empty;
+        for (int r = 7; r <= 12 && ring is null; r++)
+        {
+            RingPlan plan = Rings.Plan(sim, center.X - r, center.Y - r, center.X + r, center.Y + r);
+            ring = plan.Reason == BuildResult.Ok && plan.Refused <= 6 ? plan : null;
+            tried += $" r{r}:{plan.Reason}/{plan.Refused}";
+        }
+
+        GD.Print($"UI_SHOTS ring: era {Construction.CurrentEra(sim).Id}, tried{tried}");
+
+        BuildMode mode = _root.BuildMode;
+        view.Camera.SetZoom(1.4f);
+        if (ring is { } shown)
+        {
+            mode.BeginRing();
+            view.Camera.CenterOnWorld(BuildingGeometry.TileTop(art, world, center.X, center.Y));
+            await Frames(2);
+            mode.BeginRingDrag(shown.Left, shown.Top);
+            GetViewport().WarpMouse(view.Camera.WorldToScreen(BuildingGeometry.TileTop(art, world, shown.Right, shown.Bottom)));
+            await Frames(8);
+            GD.Print($"UI_SHOTS ring ghost {shown.Left},{shown.Top}–{shown.Right},{shown.Bottom}: «{mode.Plate?.LineText}»");
+            await Shot("b30_ring_ghost");
+            mode.FinishRing(shown.Right, shown.Bottom);
+            sim.Step();
+            mode.Cancel();
+            await Frames(10);
+            GD.Print($"UI_SHOTS ring sites: {world.BlueprintQueue.Count(b => b.Ring > 0)} waiting");
+            await Shot("b31_ring_sites");
+        }
+        else
+        {
+            GD.Print("UI_SHOTS ring: no square around the center takes a ring");
+        }
+
+        // The field over the good land.
+        if (sim.Content.TryGet("field", out BuildingDef field) && FindGoodFieldSpot(sim, field, center, out int fx, out int fy))
+        {
+            mode.Begin("field");
+            view.Camera.CenterOnWorld(BuildingGeometry.TileTop(art, world, fx, fy));
+            await Frames(2);
+            GetViewport().WarpMouse(view.Camera.WorldToScreen(BuildingGeometry.TileTop(art, world, fx, fy)));
+            await Frames(8);
+            GD.Print($"UI_SHOTS good land: {_root.Overlay?.GoodLandTilesDrawn} tiles lit, field at {fx},{fy} «{mode.Plate?.LineText}»");
+            await Shot("b32_good_land");
+            mode.Cancel();
+        }
+        else
+        {
+            GD.Print("UI_SHOTS good land: no field spot on good land near the center");
+        }
+    }
+
+    // The town hall's spot nearest to the camp that the strict check takes now.
+    private static bool FindHallSpot(CoreSimulation sim, (int X, int Y) center, out int x, out int y)
+    {
+        for (int r = 1; r < 32; r++)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && Construction.CheckPlacement(sim, "town_hall", center.X + dx, center.Y + dy, 0).IsOk)
+                    {
+                        (x, y) = (center.X + dx, center.Y + dy);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        (x, y) = (0, 0);
+        return false;
+    }
+
+    // A field spot on good land nearest to the center that an order takes.
+    private static bool FindGoodFieldSpot(CoreSimulation sim, BuildingDef field, (int X, int Y) center, out int x, out int y)
+    {
+        for (int r = 2; r < 64; r++)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    (int sx, int sy) = (center.X + dx, center.Y + dy);
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && Core.Economy.GoodLand.BonusPercent(sim.Content, sim.World!, field, sx, sy, 0) > 0
+                        && Construction.CheckOrder(sim, "field", sx, sy, 0).IsOk)
+                    {
+                        (x, y) = (sx, sy);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        (x, y) = (0, 0);
+        return false;
     }
 
     // The top-left tile of a free 10×8 block of plain ground nearest to the center (a trail takes every tile, nothing to clear).

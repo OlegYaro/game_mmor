@@ -38,7 +38,7 @@ public static class BuildingRenderSmoke
             mode.Attach(view, input, selection, overlay, command => sim.Enqueue(command));
             return Run(view, sim, layer, overlay, mode, selection, input) ?? CheckContinuousBuilding(sim, layer, overlay, mode, input) ?? CheckFortificationFrames(sim)
                 ?? CheckTowerDrawing(sim, layer) ?? CheckTurnedBuilding(sim, layer) ?? CheckForestSite(sim, layer, overlay, mode)
-                ?? CheckRoadsAndSquare(sim, layer, overlay, mode);
+                ?? CheckRoadsAndSquare(sim, layer, overlay, mode) ?? CheckRingAndGoodLand(sim, overlay, mode);
         }
         finally
         {
@@ -1065,6 +1065,190 @@ public static class BuildingRenderSmoke
 
         GD.Print($"Smoke buildings: a trail of 6 tiles and a square of 6 laid at {x},{y}, a house on it refused, the well and the market drawn, the roads taken away");
         return null;
+    }
+
+    // Step 3a, wave 3а.5 (A1-27, A1-25): in a village (four residents and the town hall), the ring tool outlines a ring around the center — the
+    // preview shows its tiles and the plate the walls, towers and gates —, the release sends one order and every piece waits in the queue as one
+    // ring; cancelling them gives the queue back empty. A field's plate tells good land from ordinary land. Runs last: it leaves a village.
+    private static string? CheckRingAndGoodLand(Simulation sim, FootprintOverlay overlay, BuildMode mode)
+    {
+        GameWorld world = sim.World!;
+        int meeting = Core.Residents.Arrivals.MeetingTiles(sim).Count;
+        for (int i = world.Residents.Count; i < 4; i++)
+        {
+            sim.Enqueue(new SpawnResidentCommand(string.Empty));
+            sim.Step();
+        }
+
+        if (world.Residents.Count < 4)
+        {
+            return $"ring: {world.Residents.Count} residents of 4 spawned (center {Construction.FindCenter(sim)}, {meeting} meeting tiles)";
+        }
+
+        GiveWood(sim, 60);
+        GiveItem(sim, "stone", 30);
+        BuildResult placed = BuildResult.None;
+        for (int attempt = 0; attempt < 5 && placed != BuildResult.Ok; attempt++)
+        {
+            if (Construction.CenterTile(sim) is not { } camp || !FindSpotFor(sim, "town_hall", camp.X, camp.Y, out int hx, out int hy))
+            {
+                return $"ring: no place for the town hall ({world.Residents.Count} residents)";
+            }
+
+            sim.Enqueue(new PlaceBuildingCommand("town_hall", hx, hy));
+            sim.Step();
+            placed = world.BuildingEvents[^1].Result;
+        }
+
+        for (int i = 0; i < sim.Calendar.TicksPerDay && !(Construction.FindCenter(sim) is var hall && hall != EntityId.None
+            && world.Buildings.Get(hall) is { State: BuildingState.Active } b && Construction.DefOf(sim.Content, b).Id == "town_hall"); i++)
+        {
+            sim.Step();
+        }
+
+        // The settlement reaches the village when a resident comes to the finished town hall with four living there (the era then stays).
+        for (int i = world.Residents.Count; i < 5; i++)
+        {
+            sim.Enqueue(new SpawnResidentCommand(string.Empty));
+            sim.Step();
+        }
+
+        if (Construction.CurrentEra(sim).Order < 2 || Construction.CenterTile(sim) is not { } center)
+        {
+            return $"ring: the town hall did not make a village ({Construction.CurrentEra(sim).Id}, the order: {placed}, {world.Residents.Count} residents)";
+        }
+
+        // The ring: the smallest square around the center whose every piece goes up.
+        RingPlan? found = null;
+        for (int r = 3; r <= 9 && found is null; r++)
+        {
+            RingPlan plan = Rings.Plan(sim, center.X - r, center.Y - r, center.X + r, center.Y + r);
+            found = plan is { Reason: BuildResult.Ok, Refused: 0 } ? plan : null;
+        }
+
+        if (found is not { } ring)
+        {
+            return "ring: no square around the center takes a whole ring";
+        }
+
+        int queued = world.BlueprintQueue.Count;
+        if (!mode.BeginRing() || !mode.IsRing)
+        {
+            return "ring: the ring tool did not start";
+        }
+
+        mode.BeginRingDrag(ring.Left, ring.Top);
+        if (!mode.PreviewRing(ring.Left, ring.Top, ring.Right, ring.Bottom) || overlay.Line.Count < ring.Placed || overlay.Ghosts.Count != ring.Walls
+            || mode.Plate is not { Visible: true, Refused: false } plate || !plate.LineText.Contains(ring.Walls.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal))
+        {
+            return $"ring: the preview shows {overlay.Line.Count} tiles and {overlay.Ghosts.Count} walls for {ring.Walls} walls ('{mode.Plate?.LineText}')";
+        }
+
+        if (!mode.FinishRing(ring.Right, ring.Bottom) || mode.IsActive)
+        {
+            return "ring: the release sent nothing or kept the tool";
+        }
+
+        sim.Step();
+        BuildingEvent order = world.BuildingEvents.Last(e => e.Command == PlaceRingCommand.KindName);
+        List<EntityId> sites = [.. ring.Pieces.Where(p => p.Ok).Select(p => world.Tiles.GetOccupant(p.X, p.Y)).Where(e => e != EntityId.None).Distinct()];
+        int waiting = world.BlueprintQueue.Count(b => b.Ring > 0);
+        if (order.Result != BuildResult.Ok || order.Upgraded != ring.Placed || sites.Count != ring.Placed || waiting == 0
+            || world.BlueprintQueue.Count != queued + waiting || Blueprints.WaitingForMaterials(sim) > queued + 1)
+        {
+            return $"ring: the order set out {order.Upgraded} of {ring.Placed} pieces ({order.Result}), {sites.Count} sites stand, {waiting} wait in the queue";
+        }
+
+        foreach (EntityId site in sites)
+        {
+            sim.Enqueue(new CancelBuildingCommand(site));
+        }
+
+        sim.Step();
+        if (world.BlueprintQueue.Any(b => b.Ring > 0) || ring.Pieces.Where(p => p.Ok).Any(p => world.Tiles.IsOccupied(p.X, p.Y)))
+        {
+            return "ring: cancelling the ring's sites left some standing or in the queue";
+        }
+
+        // A field's plate: «Хорошая земля: урожай +N %» on good land, «Обычная земля» elsewhere.
+        string? land = CheckFieldPlate(sim, mode, center.X, center.Y);
+        if (land is not null)
+        {
+            return land;
+        }
+
+        GD.Print($"Smoke ring: {ring.Walls} walls, {ring.Towers} towers, {ring.Gates} gate around the town hall at {center.X},{center.Y} in one order, cancelled; the field's plate tells the good land");
+        return null;
+    }
+
+    // The field tool's plate names the good land and its bonus on a spot of good land, and ordinary land elsewhere.
+    private static string? CheckFieldPlate(Simulation sim, BuildMode mode, int x, int y)
+    {
+        GameWorld world = sim.World!;
+        if (!sim.Content.TryGet("field", out BuildingDef field))
+        {
+            return "ring: no field in the content";
+        }
+
+        GiveWood(sim, 40);
+        (int X, int Y)? good = null;
+        (int X, int Y)? plain = null;
+        for (int r = 2; r <= 3 * SearchRadius && (good is null || plain is null); r++)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r || !Construction.CheckOrder(sim, "field", x + dx, y + dy, 0).IsOk)
+                    {
+                        continue;
+                    }
+
+                    bool isGood = Core.Economy.GoodLand.BonusPercent(sim.Content, world, field, x + dx, y + dy, 0) > 0;
+                    good ??= isGood ? (x + dx, y + dy) : null;
+                    plain ??= isGood ? null : (x + dx, y + dy);
+                }
+            }
+        }
+
+        if (good is not { } g || plain is not { } p)
+        {
+            return $"ring: no field spot on good land ({good}) or on ordinary land ({plain}) near the center";
+        }
+
+        int bonus = Core.Economy.GoodLand.BonusPercent(sim.Content, world, field, g.X, g.Y, 0);
+        mode.Begin("field");
+        mode.Preview(g.X, g.Y);
+        string goodLine = mode.Plate?.LineText ?? string.Empty;
+        mode.Preview(p.X, p.Y);
+        string plainLine = mode.Plate?.LineText ?? string.Empty;
+        mode.Cancel();
+        string percent = "+" + bonus.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return goodLine.Contains(percent, StringComparison.Ordinal) && !plainLine.Contains(percent, StringComparison.Ordinal)
+            ? null
+            : $"ring: the field's plate reads '{goodLine}' on good land and '{plainLine}' on ordinary land";
+    }
+
+    // The placement of `id` nearest to (x, y) that the strict check takes now.
+    private static bool FindSpotFor(Simulation sim, string id, int x, int y, out int foundX, out int foundY)
+    {
+        for (int r = 1; r <= 3 * SearchRadius; r++)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && Construction.CheckPlacement(sim, id, x + dx, y + dy, 0).IsOk)
+                    {
+                        (foundX, foundY) = (x + dx, y + dy);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        (foundX, foundY) = (0, 0);
+        return false;
     }
 
     // A 6×3 block of free plain ground nearest to (x, y) inside the territory (a trail takes every tile).

@@ -32,7 +32,9 @@ namespace Core.Raids;
 /// most valuable load it may take (at most <see cref="RaidBalanceDef.LootPerFighter"/> items of one good, count ×
 /// <see cref="RaidGoodsDef.Value"/>), or the settlement center while the raid may still take gold of the treasury
 /// (<see cref="TreasuryLootDef"/>: a share of the treasury per raider, at most a share of the treasury it found); ties to the
-/// nearer one, then entity order. It takes one load (step 2 wave 2.3г: at most <see cref="RaidBalanceDef.LootPerFighter"/>
+/// nearer one, then entity order (step 3a, wave 3а.5, A1-26: the load of a storage in the posad — outside the walls that close the center
+/// in, <see cref="Enclosure.Walled"/> — counts <see cref="RaidBalanceDef.PosadLootPermille"/> of its value, so the posad is robbed first; no
+/// fire). It takes one load (step 2 wave 2.3г: at most <see cref="RaidBalanceDef.LootPerFighter"/>
 /// items of the good whose load is worth the most) or its gold, walks to the entry tile and leaves the map; a fighter that cannot get there
 /// leaves at once. A retreating fighter does not fight. The loot leaves the economy (<see cref="LedgerFlow.Lost"/>) when its
 /// carrier leaves the map; when the carrier dies, the loot goes back into the storages and the treasury (MOT-021: kill the
@@ -613,6 +615,13 @@ public static class RaidTactics
         }
     }
 
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-26): what a load worth <paramref name="load"/> of storage <paramref name="storage"/> weighs in a raider's choice: in
+    /// the posad (outside the walls of <paramref name="walled"/>) <see cref="RaidBalanceDef.PosadLootPermille"/> of it, else itself.
+    /// </summary>
+    internal static long LootValue(Simulation sim, WalledArea? walled, Building storage, long load) =>
+        Enclosure.InPosad(sim, walled, storage) ? load * sim.Content.Raids.PosadLootPermille / Permille : load;
+
     // Orders the fighter to the target of the most value within the loot radius (a storage by the most valuable load it may
     // take, the settlement center by the gold the raid may still take; ties to the nearer, then entity order); false when
     // there is none or it cannot get there.
@@ -627,6 +636,9 @@ public static class RaidTactics
         long radius = (long)raids.LootRadiusTiles * raids.LootRadiusTiles;
         EntityId center = Construction.FindCenter(sim);
         int goldLeft = GoldLeft(sim, world, world.Factions.PartiesList[index]);
+
+        // Step 3a, wave 3а.5 (A1-26): the storages of the posad (outside the walls) are robbed first.
+        WalledArea? walled = raids.PosadLootPermille != Permille ? Enclosure.Walled(sim) : null;
         EntityId best = EntityId.None;
         int tile = -1;
         (long Value, long Distance) bestKey = (0, long.MaxValue);
@@ -641,7 +653,7 @@ public static class RaidTactics
             }
             else if (Storages.IsAvailableStorage(sim, owners[i]) && MostValuable(sim, world, owners[i], raids.LootPerFighter, out long load))
             {
-                value = load;
+                value = LootValue(sim, walled, buildings[i], load);
             }
             else
             {

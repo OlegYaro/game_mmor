@@ -61,6 +61,20 @@
             "minimum": 1,
             "maximum": 100000,
             "description": "Most tiles marked by the clearing orders at once (step 3a, A1-16) (provisional)."
+          },
+          "ringMaxSide": {
+            "type": "integer",
+            "default": 64,
+            "minimum": 3,
+            "maximum": 256,
+            "description": "The longest side of a wall ring one order sets out, in tiles (step 3a, A1-27) (provisional)."
+          },
+          "ringTowerEvery": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 256,
+            "description": "Besides the corners a wall ring puts a tower on a side about every this many tiles; 0: corners only (step 3a, A1-27) (provisional)."
           }
         },
         "required": [

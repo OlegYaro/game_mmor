@@ -123,4 +123,34 @@ public static class SiteRules
 
         return hints;
     }
+
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-27): the hint lines over a ring (key and arguments, in order): «Стен W, башен T, ворот G» with the side lengths,
+    /// the gaps where a piece cannot stand, the trees and rocks to clear, and «Чертёж K из L: материалы придут в очередь» while the stores do
+    /// not hold the whole price (K: <paramref name="waitingForMaterials"/> + 1, the ring counts as one); the refusal when nothing goes up.
+    /// </summary>
+    public static IReadOnlyList<(string Key, object[] Args)> RingHints(RingPlan plan, int waitingForMaterials, int limit)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var hints = new List<(string Key, object[] Args)>(4);
+        if (plan.Reason != BuildResult.Ok)
+        {
+            hints.Add(("build.hint.refused", ["build.reason." + Construction.NameOf(plan.Reason)]));
+            return hints;
+        }
+
+        hints.Add(("build.hint.ring", [plan.Walls, plan.Towers, plan.Gates, plan.Right - plan.Left + 1, plan.Bottom - plan.Top + 1]));
+        if (plan.Refused > 0)
+        {
+            hints.Add(("build.hint.ring_gaps", [plan.Refused]));
+        }
+
+        if (plan.Clearing > 0)
+        {
+            hints.Add(("build.hint.clearing", [plan.Clearing]));
+        }
+
+        hints.Add(plan.Affordable ? ("build.hint.ring_paid", []) : ("build.hint.ring_waits", [waitingForMaterials + 1, limit]));
+        return hints;
+    }
 }

@@ -45,7 +45,7 @@ public static class Construction
         "not_in_wall_line", "foreign_territory", "too_far_from_center", "inside_outpost", "sapling_in_the_way", "no_weapon",
         "disband_forbidden", "not_skilled", "level_too_low", "no_archer", "no_bow", "not_recruitable", "no_disband",
         "not_a_wall", "no_soldier", "no_free_laborer", "seals_center", "recruit_in_alarm", "era_limit", "no_barracks_place", "blueprint_limit",
-        "nothing_to_clear", "on_road", "road_exists",
+        "nothing_to_clear", "on_road", "road_exists", "ring_size",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];

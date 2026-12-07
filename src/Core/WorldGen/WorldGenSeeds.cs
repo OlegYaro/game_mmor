@@ -36,6 +36,9 @@ public enum WorldGenStep
     Veins = 9,
 
     // 10 was the guaranteed veins near the start (generator v4, removed in v5); never reuse it.
+
+    /// <summary>The good land (step 3a, A1-25, generator v9); run last, it changes nothing else.</summary>
+    Fertility = 11,
 }
 
 /// <summary>

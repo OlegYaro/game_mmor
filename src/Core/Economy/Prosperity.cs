@@ -227,6 +227,9 @@ public static class Prosperity
         IReadOnlyList<AmenitySource> sources = Amenities.Sources(sim);
         var measures = new HouseMeasures();
         bool roads = world.Tiles.HasRoads;
+
+        // Step 3a, wave 3а.5 (A1-26): a house in the posad (outside the walls that close the center in) has room around it.
+        WalledArea? walled = def.PosadDecor > 0 ? Enclosure.Walled(sim) : null;
         foreach (Building building in world.Buildings.Values)
         {
             if (building.Settlement != Building.PlayerSettlement || building.State == BuildingState.Constructing
@@ -239,7 +242,7 @@ public static class Prosperity
             (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, building), building.Rotation);
             RoadClass road = roads ? Amenities.BestAround(world, building.X, building.Y, width, height, built: false) : RoadClass.None;
             measures.Service.Add(points.Service);
-            measures.Decor.Add(points.Decor);
+            measures.Decor.Add(points.Decor + (Enclosure.InPosad(sim, walled, building) ? def.PosadDecor : 0));
             measures.Roads.Add(road switch
             {
                 RoadClass.None => 0,

@@ -543,13 +543,21 @@ public static class BuildingUiSmoke
                 return $"building ui: build mode of '{def.Id}' must {(mine ? "show" : "not show")} the vein highlight";
             }
 
-            root.BuildMode.Cancel();
-            if (overlay.VeinHighlight)
+            // Step 3a, wave 3а.5 (A1-25): a field lights the good land, nothing else does.
+            bool field = Core.Economy.GoodLand.IsField(def);
+            if (overlay.GoodLandHighlight != field)
             {
-                return "building ui: leaving the build mode must hide the vein highlight";
+                return $"building ui: build mode of '{def.Id}' must {(field ? "show" : "not show")} the good land";
+            }
+
+            root.BuildMode.Cancel();
+            if (overlay.VeinHighlight || overlay.GoodLandHighlight)
+            {
+                return "building ui: leaving the build mode must hide the vein and the good land highlights";
             }
         }
 
+        GD.Print("Smoke good land: a field lights the good land, every other building and leaving the mode do not");
         return null;
     }
 

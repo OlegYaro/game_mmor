@@ -14,6 +14,7 @@ public sealed class WorldMap : IStateHashable
         Terrain = terrain;
         ResourceKindArray = new ResourceKind[terrain.TileCount];
         ResourceAmountArray = new ushort[terrain.TileCount];
+        GoodLandArray = new bool[terrain.TileCount];
     }
 
     /// <summary>Terrain stage output (heights, biomes, water, rivers, climate).</summary>
@@ -64,6 +65,19 @@ public sealed class WorldMap : IStateHashable
 
     internal List<string> WarningList { get; } = [];
 
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-25 «Угодья», generator v9): good land per tile (<see cref="Placement.FertilityStep"/>): a field on it gives more
+    /// (<see cref="Economy.GoodLand"/>). Part of the world, so it comes back from the seed and is never saved.
+    /// </summary>
+    internal bool[] GoodLandArray { get; }
+
+    /// <summary>True when tile (<paramref name="x"/>, <paramref name="y"/>) is good land.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map.</exception>
+    public bool IsGoodLand(int x, int y) => GoodLandArray[Terrain.Index(x, y)];
+
+    /// <summary>Number of good land tiles.</summary>
+    public int CountGoodLand() => GoodLandArray.Count(g => g);
+
     /// <summary>Resource kind of tile (<paramref name="x"/>, <paramref name="y"/>).</summary>
     /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map.</exception>
     public ResourceKind GetResource(int x, int y) => ResourceKindArray[Terrain.Index(x, y)];
@@ -88,7 +102,7 @@ public sealed class WorldMap : IStateHashable
     /// Writes the canonical world bytes: a tag, version, seed, size, the terrain hash
     /// (<see cref="TerrainMap.ComputeHash"/>), then in this fixed order: resource kinds, resource amounts (16-bit
     /// little-endian), points of interest (count, then kind, x, y each), start (x, y, relaxation), settlement sites
-    /// (count, then faction, x, y each), veins (count, then kind, x, y, radius, tiles, stock each).
+    /// (count, then faction, x, y each), veins (count, then kind, x, y, radius, tiles, stock each), the good land (v9: a byte per tile).
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -129,6 +143,9 @@ public sealed class WorldMap : IStateHashable
             writer.WriteInt32(vein.Tiles);
             writer.WriteInt32(vein.Stock);
         }
+
+        // Generator v9: the good land, one byte per tile.
+        writer.WriteBytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(GoodLandArray.AsSpan()));
     }
 
     /// <summary>XXH3-64 of <see cref="WriteState"/>: the map hash (golden tests, the <c>worldhash</c> console command).</summary>

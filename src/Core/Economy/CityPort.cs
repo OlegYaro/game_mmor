@@ -24,6 +24,8 @@ public sealed class CityPort : IBattleCity
 {
     private const string LogCategory = "battle";
     private readonly Simulation _sim;
+    private long _walledTick = -1;
+    private WalledArea? _walled;
 
     /// <summary>The port of <paramref name="sim"/>'s city.</summary>
     public CityPort(Simulation sim)
@@ -363,6 +365,17 @@ public sealed class CityPort : IBattleCity
         }
     }
 
+    // Step 3a, wave 3а.5 (A1-26): true when the building stands in the posad; the walled area is worked out once a tick.
+    private bool InPosad(Building building)
+    {
+        if (_walledTick != _sim.Tick)
+        {
+            (_walledTick, _walled) = (_sim.Tick, Enclosure.Walled(_sim));
+        }
+
+        return Enclosure.InPosad(_sim, _walled, building);
+    }
+
     // A villager walks to its shelter and is inside once it stands still.
     private void ShelterResident(GameWorld world, EntityId entity, Resident resident)
     {
@@ -405,11 +418,12 @@ public sealed class CityPort : IBattleCity
     }
 
     // The resident's home, the settlement center or a finished outpost of the player (P-58), whichever is nearest (squared distance to
-    // the footprint; ties: the home, then the center, then the lower outpost).
+    // the footprint; ties: the home, then the center, then the lower outpost). Step 3a, wave 3а.5 (A1-26): a home in the posad (outside the
+    // walls) is no shelter — the posad's folk hide behind the walls.
     private EntityId ShelterOf(GameWorld world, EntityId home, int x, int y)
     {
         EntityId center = Construction.FindCenter(_sim);
-        bool hasHome = home != EntityId.None && world.Buildings.TryGet(home, out _);
+        bool hasHome = home != EntityId.None && world.Buildings.TryGet(home, out Building homeBuilding) && !InPosad(homeBuilding);
         EntityId best = hasHome ? home : center;
         long bestDistance = best == EntityId.None ? long.MaxValue : Storages.DistanceSquared(_sim.Content, world.Buildings.Get(best), x, y);
         if (hasHome && center != EntityId.None)

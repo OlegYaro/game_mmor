@@ -222,6 +222,44 @@ public sealed record BuildRoadCommand(int X0, int Y0, int X1, int Y1, Tiles.Road
 }
 
 /// <summary>
+/// Step 3a, wave 3а.5 «Обвести кольцо» (A1-27): sets out a wall ring on the border of the rectangle with corners (<paramref name="X0"/>,
+/// <paramref name="Y0"/>) and (<paramref name="X1"/>, <paramref name="Y1"/>) in one order (<see cref="Rings"/>): towers at the corners (and along
+/// the sides by the data), gates where the ring crosses a road the player built (one gate on the side nearest the center when none does), walls
+/// on the rest. Every site waits in the queue of <see cref="Blueprints"/> as one ring (one blueprint against the limit) and is paid as the
+/// materials come; cancelling a site that waits gives back all it holds. The outcome is a <see cref="GameWorld.BuildingEvents"/> entry with the
+/// number of sites (<see cref="BuildingEvent.Upgraded"/>) and of the pieces refused (<see cref="BuildingEvent.Missing"/>).
+/// </summary>
+/// <param name="X0">Column of the first corner.</param>
+/// <param name="Y0">Row of the first corner.</param>
+/// <param name="X1">Column of the opposite corner.</param>
+/// <param name="Y1">Row of the opposite corner.</param>
+public sealed record PlaceRingCommand(int X0, int Y0, int X1, int Y1) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "place_ring";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Rings.Order(sim, X0, Y0, X1, Y1);
+    }
+
+    /// <summary>Writes both corners.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteInt32(X0);
+        writer.WriteInt32(Y0);
+        writer.WriteInt32(X1);
+        writer.WriteInt32(Y1);
+    }
+}
+
+/// <summary>
 /// Step 3a «Расчистить участок» (A1-16): marks the trees, rocks and berry bushes on the <paramref name="Width"/> × <paramref name="Height"/>
 /// area whose top-left tile is (<paramref name="X"/>, <paramref name="Y"/>) for the residents to clear (<see cref="Clearing"/>): inside the
 /// territory, explored, off any building, up to <see cref="Content.ConstructionBalanceDef.ClearOrderLimit"/> marks; an area larger than

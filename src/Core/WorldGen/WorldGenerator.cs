@@ -94,8 +94,12 @@ public static class WorldGenerator
     /// the start on some maps; when the start has no vein centre that close, one more vein goes on the vein land nearest to it
     /// (<see cref="Placement.VeinStep.PlaceNearStart"/>), as the last step. Smaller maps (the test maps and the save samples) keep their worlds; a save of a v7 world is rejected at the
     /// header the same way (the one break of old saves the plan allows).</para>
+    /// <para>v9 (step 3a, wave 3а.5, A1-25 «Угодья»): the layer of good land (<see cref="Placement.FertilityStep"/>, <see cref="WorldMap.IsGoodLand"/>)
+    /// as the last step, in the map hash. It reads only the terrain: heights, biomes, rivers, nodes, veins, points of interest, the start and the
+    /// settlement sites are those of v8, but a field on good land gives more, so every game plays differently. A save of a v8 world is rejected at
+    /// the header the same way (before the first public build the save format is reset, ADR 0040).</para>
     /// </remarks>
-    public const int Version = 8;
+    public const int Version = 9;
 
     /// <summary>True when this build can reproduce worlds of generator <paramref name="version"/>.</summary>
     public static bool IsSupportedVersion(int version) => version == Version;
@@ -120,7 +124,7 @@ public static class WorldGenerator
 
     /// <summary>
     /// The whole pipeline, ADR 0006 steps 1–9: the terrain (<see cref="GenerateTerrain"/>, unchanged), then resources,
-    /// veins, points of interest, the start, the settlement sites and the vein near the start (v8). Hash the result with
+    /// veins, points of interest, the start, the settlement sites, the vein near the start (v8) and the good land (v9). Hash the result with
     /// <see cref="WorldMap.ComputeHash"/>.
     /// </summary>
     /// <exception cref="ArgumentException">Invalid request or placement parameters (unknown names).</exception>
@@ -138,6 +142,7 @@ public static class WorldGenerator
         StartStep.Run(world, p.Start, p.Resources.Veins, buildable, settlements);
         settlements.Run(world.Start);
         VeinStep.PlaceNearStart(world, p.Resources, p.Settlements.SiteSize);
+        FertilityStep.Run(world, p.Fertility); // v9: the good land
         return world;
     }
 }

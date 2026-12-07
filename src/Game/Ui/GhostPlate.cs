@@ -143,6 +143,27 @@ public partial class GhostPlate : PanelContainer
         ResetSize();
     }
 
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-27): the plate of the ring tool («Кольцо»): the tool's name, the price of the pieces that go up as chips,
+    /// <paramref name="line"/> under it (the walls, towers and gates; the gaps; what the queue waits for), red when <paramref name="refused"/>,
+    /// with the clock when the ring waits in the queue of blueprints (<paramref name="waits"/>); the keys of the tool.
+    /// </summary>
+    public void ShowRing(Simulation sim, IReadOnlyList<ItemAmountDef> cost, string line, bool refused, bool waits, bool dragging)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        _icon.Texture = BuildIcons.Icon("order_tower");
+        _name.Text = Tr("ui.build.ring");
+        ShowCosts(sim, cost);
+        Refused = refused;
+        Waits = waits && !refused;
+        _line.Text = line;
+        _line.ThemeTypeVariation = refused ? UiTheme.BadText : UiTheme.Muted;
+        _mark.Texture = BuildIcons.State(refused ? "alert" : Waits ? "clock" : "check");
+        ShowKeys(false, moving: true, dragging, ring: true);
+        Visible = true;
+        ResetSize();
+    }
+
     /// <summary>Puts the plate right of and below the viewport point <paramref name="pointer"/>, turned back inside the canvas.</summary>
     public void Follow(Vector2 pointer)
     {
@@ -194,12 +215,16 @@ public partial class GhostPlate : PanelContainer
 
     // «R повернуть · Shift ещё одну · ПКМ отмена» (a drag: «Отпустить: построить»; the clearing tool: «ЛКМ тянуть: выделить», «Отпустить:
     // расчистить»; the road tool: «ЛКМ тянуть: проложить», «R другая дорога»).
-    private void ShowKeys(bool rotatable, bool moving, bool dragging, bool clearing = false, bool road = false)
+    private void ShowKeys(bool rotatable, bool moving, bool dragging, bool clearing = false, bool road = false, bool ring = false)
     {
         var keys = new List<(string Key, string Word)>();
         if (clearing)
         {
             keys.Add((Tr("ui.build.keys.lmb"), dragging ? "ui.build.keys.release_clear" : "ui.build.keys.drag_area"));
+        }
+        else if (ring)
+        {
+            keys.Add((Tr("ui.build.keys.lmb"), dragging ? "ui.build.keys.release" : "ui.build.keys.drag_ring"));
         }
         else if (road)
         {

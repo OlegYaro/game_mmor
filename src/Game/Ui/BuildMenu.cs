@@ -49,6 +49,7 @@ public partial class BuildMenu : Control
     private KitButton _clear = null!;
     private KitButton _road = null!;
     private KitButton _square = null!;
+    private KitButton _ring = null!;
     private Label _queue = null!;
     private string _category = string.Empty;
     private string? _previewId;
@@ -82,6 +83,12 @@ public partial class BuildMenu : Control
 
     /// <summary>Step 3a: the «Площадь» button of the header.</summary>
     public Button SquareButton => _square;
+
+    /// <summary>Step 3a, wave 3а.5 (A1-27): the player chose «Кольцо»; the owner turns the ring tool of the build mode on.</summary>
+    public event Action? RingChosen;
+
+    /// <summary>Step 3a, wave 3а.5: the «Кольцо» button of the header.</summary>
+    public Button RingButton => _ring;
 
     /// <summary>
     /// Step 3a (A1-03, A1-16): the queue line of the header («Чертежи: 2 из 8»; empty and hidden while no site waits); its tooltip lists
@@ -182,6 +189,15 @@ public partial class BuildMenu : Control
         };
         _square.Pressed += () => ChooseRoad(area: true);
         header.AddChild(_square);
+
+        // Step 3a, wave 3а.5 (A1-27): the wall ring — drag a rectangle, the walls, towers and gates go up together.
+        _ring = new KitButton("Ring", ButtonKind.Secondary, "ui.build.ring", BuildIcons.Icon("order_tower", Tok.IconS))
+        {
+            TooltipText = "ui.build.ring.tip",
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        _ring.Pressed += ChooseRing;
+        header.AddChild(_ring);
         _queue = UiTheme.Label(string.Empty, UiTheme.Muted);
         _queue.Name = "Queue";
         _queue.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
@@ -430,6 +446,14 @@ public partial class BuildMenu : Control
     public void ChooseRoad(bool area)
     {
         RoadChosen?.Invoke(area);
+        Visible = false;
+        HideCard();
+    }
+
+    /// <summary>Step 3a, wave 3а.5: chooses the ring tool as a click on «Кольцо» does: the shelf closes.</summary>
+    public void ChooseRing()
+    {
+        RingChosen?.Invoke();
         Visible = false;
         HideCard();
     }

@@ -18,7 +18,8 @@ namespace Game.Gameplay;
 /// и непрерывная стройка»); since UI v2 wave 6 (CONTROLS §4.5 A) a click places one building and leaves the mode unless Shift is held
 /// («Shift ещё одну»); the settlement center and a move always end it. Walls, gates and towers are dragged out along a line (the line is
 /// the repeat). Step 3a: the clearing tool and the road tool (<see cref="BeginRoad"/>: a road along a dragged line, a square as a dragged
-/// rectangle) are modes of the same node. The plate at the cursor (<see cref="GhostPlate"/>) names the building, its price and Core's refusal. Outside the mode a left click on a building selects it (<see cref="BuildingSelection"/>), a click on empty ground
+/// rectangle) are modes of the same node; wave 3а.5 adds the ring tool (<see cref="BeginRing"/>: a dragged rectangle becomes a wall ring with
+/// towers and gates, one <see cref="PlaceRingCommand"/>). The plate at the cursor (<see cref="GhostPlate"/>) names the building, its price and Core's refusal. Outside the mode a left click on a building selects it (<see cref="BuildingSelection"/>), a click on empty ground
 /// clears the selection and still reaches the hero.
 /// </summary>
 /// <remarks>
@@ -53,6 +54,8 @@ public partial class BuildMode : Node
     private bool _clearDragging;
     private bool _road;
     private bool _roadDragging;
+    private bool _ring;
+    private bool _ringDragging;
     private readonly List<(int X, int Y, int Rotation)> _gates = [];
 
     /// <summary>
@@ -67,8 +70,17 @@ public partial class BuildMode : Node
     /// <summary>Raised after the mode started or ended (<see cref="IsActive"/> tells which).</summary>
     public event Action? ActiveChanged;
 
-    /// <summary>True while a building is being placed or moved, an area is being marked for clearing, or a road is being laid.</summary>
-    public bool IsActive => _def is not null || _clearing || _road;
+    /// <summary>True while a building is being placed or moved, an area is being marked for clearing, a road is being laid or a ring set out.</summary>
+    public bool IsActive => _def is not null || _clearing || _road || _ring;
+
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-27): true while the ring tool is on («Кольцо»): a rectangle dragged with the left button becomes a wall ring —
+    /// towers at the corners, gates over the roads, walls on the rest — in one order (<see cref="PlaceRingCommand"/>).
+    /// </summary>
+    public bool IsRing => _ring;
+
+    /// <summary>Core's plan for the ring under the cursor or being dragged (<see cref="Rings.Plan"/>); null when none.</summary>
+    public RingPlan? RingPreview { get; private set; }
 
     /// <summary>
     /// Step 3a (A1-18, A1-19): true while the road tool is on («Дорога», «Площадь»): a drag with the left button lays a line (or, for a
@@ -410,6 +422,161 @@ public partial class BuildMode : Node
         return lays;
     }
 
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-27): turns the ring tool on (the build shelf's «Кольцо»): the cursor shows the corner, a drag with the left
+    /// button outlines the ring, the release sets it out; the right button, Esc and B leave. False when no game runs.
+    /// </summary>
+    public bool BeginRing()
+    {
+        if (_view?.Simulation is not { World: not null } sim)
+        {
+            return false;
+        }
+
+        Cancel();
+        _ring = true;
+        _sim = sim;
+        _hasAnchor = false;
+        _lastPreview = (-1, -1, -1, -1);
+        if (_input is not null)
+        {
+            _input.BuildModeActive = true;
+        }
+
+        ActiveChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// Shows the ring on the border of the rectangle from (<paramref name="x0"/>, <paramref name="y0"/>) to (<paramref name="x1"/>,
+    /// <paramref name="y1"/>) as Core would set it out (<see cref="Rings.Plan"/>): the tiles of the pieces that go up green (amber while the
+    /// stores do not hold the price: the ring waits in the queue), the refused red; the walls as see-through sprites. Before a drag (a single
+    /// tile) only the corner is marked. The ring tool must be on.
+    /// </summary>
+    /// <returns>True when a release would set a piece out.</returns>
+    public bool PreviewRing(int x0, int y0, int x1, int y1)
+    {
+        if (!_ring || _view?.Simulation is not { World: not null } sim)
+        {
+            return false;
+        }
+
+        RingPlan plan = Rings.Plan(sim, x0, y0, x1, y1);
+        RingPreview = plan;
+        Placement = plan.Reason == BuildResult.Ok ? PlacementResult.Valid with { Waits = !plan.Affordable } : PlacementResult.Refuse(plan.Reason);
+        _hasAnchor = true;
+        _anchorX = x1;
+        _anchorY = y1;
+        _lastPreview = (x1, y1, 0, sim.Tick);
+        _lineTiles.Clear();
+        var walls = new List<LineTile>();
+        HashSet<(int, int)> planned = [];
+        foreach (RingPiece piece in plan.Pieces.Where(p => p.Ok))
+        {
+            (int width, int height) = RingFootprint(sim, piece);
+            foreach ((int tx, int ty) in Tiles(piece.X, piece.Y, width, height))
+            {
+                planned.Add((tx, ty));
+            }
+        }
+
+        foreach (RingPiece piece in plan.Pieces)
+        {
+            (int width, int height) = RingFootprint(sim, piece);
+            LineState state = !piece.Ok ? LineState.Refused : plan.Affordable ? LineState.Ok : LineState.OverBudget;
+            foreach ((int tx, int ty) in Tiles(piece.X, piece.Y, width, height))
+            {
+                _lineTiles.Add(new LineTile(tx, ty, state, piece.Reason, -1));
+            }
+
+            if (piece.Ok && piece.Kind == RingPieceKind.Wall)
+            {
+                walls.Add(new LineTile(piece.X, piece.Y, LineState.Ok, BuildResult.Ok,
+                    FortificationConnections.MaskAt(sim, piece.X, piece.Y, (px, py) => planned.Contains((px, py)))));
+            }
+        }
+
+        if (plan.Pieces.Count == 0)
+        {
+            // A corner before the drag, or a refused size: the corner tile alone.
+            _lineTiles.Add(new LineTile(x1, y1, plan.Reason is BuildResult.RingSize ? LineState.Ok : LineState.Refused, plan.Reason, -1));
+        }
+
+        _overlay?.HidePreview();
+        _overlay?.ShowLine(_lineTiles, 1, 1);
+        if (Rings.Types(sim.Content).Wall is { } wall)
+        {
+            _overlay?.SetGhosts(walls, wall.Id, 0);
+        }
+
+        ShowTooltip(true);
+        return plan.Placed > 0;
+    }
+
+    /// <summary>Starts dragging the ring at (x, y).</summary>
+    public void BeginRingDrag(int x, int y)
+    {
+        if (!_ring)
+        {
+            return;
+        }
+
+        _ringDragging = true;
+        _dragX = x;
+        _dragY = y;
+        PreviewRing(x, y, x, y);
+    }
+
+    /// <summary>
+    /// Ends the ring drag at (x, y): sends <see cref="PlaceRingCommand"/> when Core would set a piece out. The tool ends unless
+    /// <paramref name="keep"/> (Shift) is held.
+    /// </summary>
+    /// <returns>True when the command was sent.</returns>
+    public bool FinishRing(int x, int y, bool keep = false)
+    {
+        if (!_ring || !_ringDragging || _send is null)
+        {
+            return false;
+        }
+
+        _ringDragging = false;
+        bool sets = PreviewRing(_dragX, _dragY, x, y);
+        if (sets)
+        {
+            _send(new PlaceRingCommand(_dragX, _dragY, x, y));
+        }
+
+        _lineTiles.Clear();
+        _overlay?.HideLine();
+        _overlay?.ClearGhosts();
+        _lastPreview = (-1, -1, -1, -1);
+        if (sets && !keep)
+        {
+            Cancel();
+        }
+
+        return sets;
+    }
+
+    // The footprint of a ring's piece (a gate across a side running along y is turned).
+    private static (int Width, int Height) RingFootprint(Simulation sim, RingPiece piece)
+    {
+        (BuildingDef? wall, BuildingDef? tower, BuildingDef? gate) = Rings.Types(sim.Content);
+        BuildingDef? def = piece.Kind switch { RingPieceKind.Wall => wall, RingPieceKind.Tower => tower, _ => gate };
+        return def is null ? (1, 1) : Construction.FootprintOf(def, piece.Rotation);
+    }
+
+    private static IEnumerable<(int X, int Y)> Tiles(int x, int y, int width, int height)
+    {
+        for (int ty = y; ty < y + height; ty++)
+        {
+            for (int tx = x; tx < x + width; tx++)
+            {
+                yield return (tx, ty);
+            }
+        }
+    }
+
     /// <summary>Leaves the mode without sending anything.</summary>
     public void Cancel()
     {
@@ -423,6 +590,9 @@ public partial class BuildMode : Node
         _clearDragging = false;
         _road = false;
         _roadDragging = false;
+        _ring = false;
+        _ringDragging = false;
+        RingPreview = null;
         RoadPreview = null;
         _gates.Clear();
         ClearArea = default;
@@ -860,6 +1030,17 @@ public partial class BuildMode : Node
             return;
         }
 
+        if (_ring)
+        {
+            // A ring checks every piece: once per tile moved, or once a second while the cursor stands (the stores change).
+            if (_lastPreview.X != x || _lastPreview.Y != y || sim.Tick - _lastPreview.Tick >= 10)
+            {
+                PreviewRing(_ringDragging ? _dragX : x, _ringDragging ? _dragY : y, x, y);
+            }
+
+            return;
+        }
+
         if (_lastPreview != (x, y, Rotation, sim.Tick))
         {
             if (_dragging)
@@ -982,6 +1163,19 @@ public partial class BuildMode : Node
                 }
             }
 
+            if (_ringDragging && button.ButtonIndex == MouseButton.Left)
+            {
+                // Step 3a, wave 3а.5: the release sets the ring out (or at the last previewed corner when the cursor left the map).
+                if (_view is not null && WorldPicker.TryPickTile(_view, button.Position, out int gx, out int gy))
+                {
+                    FinishRing(gx, gy, button.ShiftPressed);
+                }
+                else
+                {
+                    FinishRing(_anchorX, _anchorY, button.ShiftPressed);
+                }
+            }
+
             if (_dragging && button.ButtonIndex == MouseButton.Left)
             {
                 // The release ends the wall drag where the cursor is (or at the last previewed tile when it left the map).
@@ -1024,6 +1218,10 @@ public partial class BuildMode : Node
                 else if (_road)
                 {
                     BeginRoadDrag(x, y);
+                }
+                else if (_ring)
+                {
+                    BeginRingDrag(x, y);
                 }
                 else if (IsLineBuilding)
                 {
@@ -1124,6 +1322,18 @@ public partial class BuildMode : Node
             return;
         }
 
+        if (_ring && RingPreview is { } ring)
+        {
+            // Step 3a, wave 3а.5 (A1-27): the pieces, the gaps, the price of the whole ring and whether it waits in the queue; a hint before the drag.
+            string lines = !_ringDragging ? Tr("build.hint.ring_start")
+                : string.Join('\n', SiteRules.RingHints(ring, Blueprints.WaitingForMaterials(sim), sim.Content.Construction.BlueprintLimit).Select(h =>
+                    BuildingText.Format(this, h.Key, [.. h.Args.Select(a => a is string key ? (object)Tr(key) : a)])));
+            bool refused = _ringDragging && ring.Reason != BuildResult.Ok;
+            _tooltip.ShowRing(sim, _ringDragging ? ring.Cost : [], lines, refused, waits: _ringDragging && !ring.Affordable, _ringDragging);
+            _tooltip.Follow(GetViewport().GetMousePosition());
+            return;
+        }
+
         string text;
         bool good = Placement.IsOk;
         if (_dragging)
@@ -1146,6 +1356,14 @@ public partial class BuildMode : Node
     private string WaitText(Simulation sim)
     {
         string text = string.Empty;
+
+        // Step 3a, wave 3а.5 (A1-25): a field says whether its land is good.
+        if (_def is not null && MovingBuilding == EntityId.None && Core.Economy.GoodLand.IsField(_def) && sim.World is { } world)
+        {
+            int bonus = Core.Economy.GoodLand.BonusPercent(sim.Content, world, _def, _anchorX, _anchorY, Rotation);
+            text += (bonus > 0 ? BuildingText.Format(this, "build.hint.good_land", bonus) : Tr("build.hint.plain_land")) + "\n";
+        }
+
         foreach ((string key, object[] args) in SiteRules.WaitHints(Placement, Blueprints.WaitingForMaterials(sim), sim.Content.Construction.BlueprintLimit))
         {
             text += BuildingText.Format(this, key, args) + "\n";

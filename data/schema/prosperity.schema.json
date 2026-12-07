@@ -73,6 +73,13 @@
               ]
             },
             "description": "The buildings that lift the services and the decor, in the order the advisor suggests them."
+          },
+          "posadDecor": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Decor points of a house outside the walls that close the center in (the posad, step 3a A1-26: room around it) (provisional)."
           }
         },
         "required": [

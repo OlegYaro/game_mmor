@@ -498,7 +498,8 @@ public sealed record CityRequestDto(string Request, long OpenedTick);
 /// <param name="Index">Entity index of the site.</param>
 /// <param name="Generation">Entity generation of the site.</param>
 /// <param name="Paid">What it holds of its level-1 cost, per cost entry in the data's order.</param>
-public sealed record BlueprintDto(int Index, int Generation, IReadOnlyList<int> Paid);
+/// <param name="Ring">Step 3a, wave 3а.5 (A1-27): the wall ring the site belongs to; null for a site placed alone (and in older files).</param>
+public sealed record BlueprintDto(int Index, int Generation, IReadOnlyList<int> Paid, int? Ring = null);
 
 /// <summary>An outpost's cart on its way (v104, step 2 wave 2.4б, <see cref="Core.Economy.OutpostCart"/>).</summary>
 /// <param name="OutpostIndex">Entity index of the outpost that sent it.</param>

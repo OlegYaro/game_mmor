@@ -27,8 +27,10 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
     // guarantee off reproduced bbd00420a688c2c3 (checked again on 27.10.2026 together with every terrain, world and save
     // golden of v6), so the pin moved to the v7 value 9bd4b111c3529bd2. The bump to v8 (wave 1b, the start's vein and the start's
     // preference for ore, both off in the legacy parameters with startRadius 0) again changes it only through the version.
-    // Frozen: if another generator change breaks it on purpose, drop or refresh this pin.
-    private const string LegacyWorld1Hash = "91d3df2f56e16b73";
+    // Frozen: if another generator change breaks it on purpose, drop or refresh this pin. The bump to v9 (step 3a, wave 3а.5: the good land,
+    // switched off in the legacy parameters, so its layer is all zeros) changes it through the version and the empty layer in the hash
+    // (v8 value 91d3df2f56e16b73).
+    private const string LegacyWorld1Hash = "300190d571bd53ff";
 
     private static WorldGenParamsDef P => WorldGenTestData.Params;
 
@@ -143,6 +145,7 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
                 Trees = p.Resources.Trees with { ClearingPermille = 0 },
                 Veins = p.Resources.Veins with { MinGuaranteedRegionTiles = 0, StartRadius = 0 }, // no region guarantee (P-93, v7), no start vein (v8)
             },
+            Fertility = null, // no good land (v9)
         };
     }
 

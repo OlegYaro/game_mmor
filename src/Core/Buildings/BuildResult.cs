@@ -246,6 +246,12 @@ public enum BuildResult : byte
     /// take roads away, no built road on it).
     /// </summary>
     RoadExists = 56,
+
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-27): <see cref="Sim.PlaceRingCommand"/> outlines a ring with a side shorter than <see cref="Rings.MinSide"/>
+    /// (nothing inside it) or longer than <see cref="Content.ConstructionBalanceDef.RingMaxSide"/>.
+    /// </summary>
+    RingSize = 57,
 }
 
 /// <summary>

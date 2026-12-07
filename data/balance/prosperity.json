@@ -13,7 +13,8 @@
       ],
       "varietyMinUnits": 10,
       "trailPermille": 500,
-      "lifts": [ "well", "market", "tavern", "chapel" ]
+      "lifts": [ "well", "market", "tavern", "chapel" ],
+      "posadDecor": 2
     }
   ]
 }

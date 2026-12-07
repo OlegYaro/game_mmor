@@ -50,6 +50,11 @@ namespace Core.Content;
 /// prosperity and in proportion below it (<see cref="Economy.Prosperity"/>), at most to 1000. It never brings anybody without a place, food
 /// and quiet.
 /// </param>
+/// <param name="GoodLandYieldPermille">
+/// Step 3a, wave 3а.5 (A1-25 «Угодья»): a field on good land (<see cref="WorldGen.WorldMap.IsGoodLand"/>) gives this many thousandths of its
+/// yield per cycle, rounded down (<see cref="Economy.GoodLand"/>); 1000: no bonus.
+/// </param>
+/// <param name="GoodLandMinSharePermille">Step 3a, wave 3а.5: a field is on good land when at least this share of its tiles is good land.</param>
 public sealed record EconomyBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 100)] [property: Description("Food units one resident eats per game day (provisional).")] int FoodPerResidentPerDay,
@@ -85,7 +90,13 @@ public sealed record EconomyBalanceDef(
     int JobDangerTiles = 0,
     [property: Range(0, 1000)]
     [property: Description("Step 3a (A1-09): the morning roll's chance rises by this much at full prosperity (1000), in proportion below it, never above 1000; the place, the food and the quiet still decide whether anybody comes (provisional).")]
-    int ArrivalProsperityChancePermille = 0) : IContentDef
+    int ArrivalProsperityChancePermille = 0,
+    [property: Range(1000, 10000)]
+    [property: Description("Step 3a (A1-25): a field whose land is mostly good land gives this many thousandths of its yield per cycle (provisional).")]
+    int GoodLandYieldPermille = 1000,
+    [property: Range(1, 1000)]
+    [property: Description("Step 3a (A1-25): a field counts as on good land when at least this share of its tiles is good land, in thousandths (provisional).")]
+    int GoodLandMinSharePermille = 500) : IContentDef
 {
     /// <summary>Checks the cross-field rules that attributes cannot express.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>

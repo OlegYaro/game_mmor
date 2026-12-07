@@ -89,6 +89,24 @@ internal static class BuildingRules
         Report(sim, PlaceBuildingCommand.KindName, BuildResult.Ok, entity, buildingId, x, y, lost);
     }
 
+    /// <summary>
+    /// Step 3a, wave 3а.5 (A1-27): a site of a wall ring (<see cref="Rings"/>) whose place <see cref="Construction.CheckOrder"/> accepted:
+    /// it is created holding nothing and waits in the queue of <see cref="Blueprints"/> under <paramref name="ring"/> (the queue pays it
+    /// as the materials come, in order, and starts it once nothing is left to clear under it). Returns the new site.
+    /// </summary>
+    internal static EntityId PlaceRingSite(Simulation sim, GameWorld world, BuildingDef def, int x, int y, int rotation, bool keepTrees, int ring)
+    {
+        sim.Content.TryGetId(def.Id, out DefId defId);
+        BuildingLevelDef first = def.Levels[0];
+        EntityId entity = sim.Entities.Create();
+        (int width, int height) = Construction.FootprintOf(def, rotation);
+        Occupy(world, entity, x, y, width, height, keepTrees);
+        world.Buildings.Add(entity, new Building(defId, 1, BuildingState.Constructing, first.BuildTicks, x, y, rotation,
+            Building.NoTarget, Building.NoTarget, Building.NoTarget, Building.PlayerSettlement));
+        Blueprints.Add(world, entity, new int[first.Cost.Count], ring);
+        return entity;
+    }
+
     /// <summary>Executes <see cref="UpgradeBuildingCommand"/>.</summary>
     public static void OrderUpgrade(Simulation sim, EntityId entity)
     {

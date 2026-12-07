@@ -659,6 +659,13 @@
             "default": null,
             "description": "Iteration 2 (Б10): what one side knows of the other's settlement — how the knowledge ages and when the camps strike while the army is away. Omitted: no intel weight."
           },
+          "posadLootPermille": {
+            "type": "integer",
+            "default": 1000,
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Step 3a (A1-26): a load of a storage in the posad (outside the walls that close the center in) counts this many thousandths of its value when a raider picks its loot, so the posad is robbed first; 1000: no preference (provisional)."
+          },
           "testRaidRules": {
             "type": [
               "object",

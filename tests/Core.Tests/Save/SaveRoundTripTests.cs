@@ -24,9 +24,10 @@ public sealed class SaveRoundTripTests
     public static TheoryData<string> SliceNames => [.. SaveTestData.Slices.Keys];
 
     // Frozen together with save_v105.sav (read once from the file made on 03.12.2026, never from today's code). Made again only
-    // with the file, on purpose (UPDATE_GOLDEN=1), when the format or the chief's game changes.
+    // with the file, on purpose (UPDATE_GOLDEN=1), when the format or the chief's game changes. Step 3a, wave 3а.5: the map hash of
+    // generator v9 (the good land; v8: 19b0114fc36d854f).
     private const long FrozenTick = 397;
-    private const string FrozenMapHash = "19b0114fc36d854f";
+    private const string FrozenMapHash = "61e28cd4d9f8f5c3";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]

@@ -135,6 +135,14 @@
           { "faction": "orc", "perMillionTiles": 3, "minStartDistance": 240, "preferredBiome": "wasteland" },
           { "faction": "human", "perMillionTiles": 3, "minStartDistance": 128, "preferredBiome": "meadow" }
         ]
+      },
+      "fertility": {
+        "wavelength": 48,
+        "octaves": 2,
+        "goodPermille": 200,
+        "riverTiles": 6,
+        "riverBonusPermille": 250,
+        "biomes": [ "meadow", "forest" ]
       }
     }
   ]
