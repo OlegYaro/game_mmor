@@ -1,0 +1,303 @@
+== top 1920x1080 -> top (02:08)
+sync-data: 108 file(s) -> src/Game/data
+sync-data: 1 file(s) -> src/Game/locale
+ui-shots: dotnet build
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:07.65
+ui-shots: run (window 1920x1080, limit 300s)
+UI_SHOTS: no place for mine
+UI_SHOTS: no place for wheat_field
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/top/top_01_bar.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/top/top_02_card_food.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/top/top_03_need.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/top/top_04_hub_open.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/top/top_08_card_and_task.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/top/top_05_feed_levels.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/top/top_06_herald_and_feed.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/top/top_07_window_folds_feed.png 1920x1080 (Ok)
+UI_SHOTS top: bar (1920, 40), trends compact False, feed folded False, dock (56, 234)
+ui-shots: OK -> /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/top
+exit 0 files 8
+== menus 1920x1080 -> menus (02:09)
+sync-data: 108 file(s) -> src/Game/data
+sync-data: 1 file(s) -> src/Game/locale
+ui-shots: dotnet build
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.96
+ui-shots: run (window 1920x1080, limit 300s)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_01_hero_chief.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_02_hero_chronicle.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_05_settings_game.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_06_settings_interface.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_07_settings_sound.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_08_settings_language.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_09_settings_controls.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_09_settings_preset_heroic_bright.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_09b_settings_live_parchment.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_10_new_game.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_11_pause.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_12_outcome_victory.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_13_outcome_defeat.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/cinema_11_menu.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus/w5c_14_main_menu.png 1920x1080 (Ok)
+ui-shots: OK -> /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/menus
+exit 0 files 15
+== build 1920x1080 -> build (02:09)
+sync-data: 108 file(s) -> src/Game/data
+sync-data: 1 file(s) -> src/Game/locale
+ui-shots: dotnet build
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:03.58
+ui-shots: run (window 1920x1080, limit 300s)
+UI_SHOTS: no place for mine
+UI_SHOTS: no place for wheat_field
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b01_shelf_food_mill.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b02_shelf_food_folded.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b03_shelf_food_unfolded.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b04_shelf_housing.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b05_shelf_food.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b06_shelf_mining.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b07_shelf_crafts.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b08_shelf_military.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b09_shelf_defense.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b10_shelf_other.png 1920x1080 (Ok)
+UI_SHOTS ghost on the storage at 128,126 ((960, 540), mouse (960, 540), over ): PlacementResult { Reason = Occupied, TileX = 128, TileY = 126, IsOk = False } «Нельзя: Место занято» shown True
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b18_ghost_refused.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b19_ghost_free.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b20_ring_categories.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build/b21_ring_food_mill.png 1920x1080 (Ok)
+UI_SHOTS done: 14 files in /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build (shelf (828, 196))
+ui-shots: OK -> /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/build
+exit 0 files 14
+== orders 1920x1080 -> orders (02:10)
+sync-data: 108 file(s) -> src/Game/data
+sync-data: 1 file(s) -> src/Game/locale
+ui-shots: dotnet build
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.53
+ui-shots: run (window 1920x1080, limit 300s)
+UI_SHOTS orders take_wall: «Бойцов: 6 · держат», note «Стена · мест 6 из 6», target RingTarget { Kind = Move, To = (592, 2560), Places = System.Collections.Generic.List`1[Godot.Vector2], Label = Стена · мест 6 из 6 }
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/orders/o01_ring_wall.png 1920x1080 (Ok)
+UI_SHOTS orders tower: «Бойцов: 6 · держат», note «Башня · мест 6 из 6», target RingTarget { Kind = Move, To = (656, 2568), Places = System.Collections.Generic.List`1[Godot.Vector2], Label = Башня · мест 6 из 6 }
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/orders/o02_ring_tower.png 1920x1080 (Ok)
+UI_SHOTS orders attack: «Бойцов: 6 · держат», note «Рядом нет вражеского отряда», target 
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/orders/o03_ring_attack_refused.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/orders/o04_group_panel.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/orders/o05_resident_card.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/orders/o06_plates_for_all.png 1920x1080 (Ok)
+UI_SHOTS done: 6 files in /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/orders
+ui-shots: OK -> /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/orders
+exit 0 files 6
+== cards 1920x1080 -> cards (02:10)
+sync-data: 108 file(s) -> src/Game/data
+sync-data: 1 file(s) -> src/Game/locale
+ui-shots: dotnet build
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.58
+ui-shots: run (window 1920x1080, limit 300s)
+UI_SHOTS: no place for mine
+UI_SHOTS: no place for wheat_field
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c01_card_forge_sword.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c02_card_sawmill_keep.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c03_card_stonecutter_stands.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c04_card_mill_no_worker.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c05_card_field.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c06_card_house.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c07_card_storage.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c08_card_town_hall.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c09_card_barracks.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c10_card_forge_sleep.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c11_card_more_menu.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c12_card_demolish_question.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c13_card_upgrade_price.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/c14_card_construct.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/a01_assign_all.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/a02_assign_idle.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/a03_assign_workshops.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/a04_assign_army.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/a05_assign_recruit_question.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/a06_assign_caravan.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/a07_assign_face_in_hand.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/p01_plates.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards/p02_group_panel.png 1920x1080 (Ok)
+UI_SHOTS done: 23 files in /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards (card (448, 363), plates 1)
+ui-shots: OK -> /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards
+exit 0 files 23
+== cards 1280x720 -> cards_1280x720 (02:10)
+sync-data: 108 file(s) -> src/Game/data
+sync-data: 1 file(s) -> src/Game/locale
+ui-shots: dotnet build
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.40
+ui-shots: run (window 1280x720, limit 300s)
+UI_SHOTS: no place for mine
+UI_SHOTS: no place for wheat_field
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c01_card_forge_sword.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c02_card_sawmill_keep.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c03_card_stonecutter_stands.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c04_card_mill_no_worker.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c05_card_field.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c06_card_house.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c07_card_storage.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c08_card_town_hall.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c09_card_barracks.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c10_card_forge_sleep.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c11_card_more_menu.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c12_card_demolish_question.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c13_card_upgrade_price.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/c14_card_construct.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/a01_assign_all.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/a02_assign_idle.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/a03_assign_workshops.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/a04_assign_army.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/a05_assign_recruit_question.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/a06_assign_caravan.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/a07_assign_face_in_hand.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/p01_plates.png 1280x720 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720/p02_group_panel.png 1280x720 (Ok)
+UI_SHOTS done: 23 files in /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720 (card (448, 363), plates 1)
+ui-shots: OK -> /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cards_1280x720
+exit 0 files 23
+== hubs 1920x1080 -> hubs (02:11)
+sync-data: 108 file(s) -> src/Game/data
+sync-data: 1 file(s) -> src/Game/locale
+ui-shots: dotnet build
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.58
+ui-shots: run (window 1920x1080, limit 300s)
+UI_SHOTS: no place for mine
+UI_SHOTS: no place for wheat_field
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h01_people.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h02_people_preset_food.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h03_stock_food.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h04_stock_wood.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h05_stock_storages.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h06_stock_masters.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h07_world_map.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h08_world_factions.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h09_world_army.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h10_world_dossier.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h11_chief.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h12_chief_edict.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h13_chronicle_news.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs/h14_chronicle_letters.png 1920x1080 (Ok)
+ui-shots: OK -> /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/hubs
+exit 0 files 14
+== goals 1920x1080 -> goals (02:11)
+sync-data: 108 file(s) -> src/Game/data
+sync-data: 1 file(s) -> src/Game/locale
+ui-shots: dotnet build
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.56
+ui-shots: run (window 1920x1080, limit 300s)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/goals/w5d_01_goals_compact.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/goals/w5d_02_goals_details.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/goals/w5d_03_inspector_town_hall.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/goals/w5d_04_map_filters_plates.png 1920x1080 (Ok)
+UI_SHOTS goals: place Сундук Разведано: сундук ещё не открыт. От героя: 88 кл., в пути около 0 ч 30 мин
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/goals/w5d_05_map_place_chest.png 1920x1080 (Ok)
+UI_SHOTS goals: place Священная роща · Стая (2) Разведано: место силы. От героя: 80 кл., в пути около 0 ч 28 мин
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/goals/w5d_06_map_place_lair.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/goals/w5d_07_map_filters_off.png 1920x1080 (Ok)
+ui-shots: OK -> /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/goals
+exit 0 files 7
+== siege 1920x1080 -> siege (02:12)
+sync-data: 108 file(s) -> src/Game/data
+sync-data: 1 file(s) -> src/Game/locale
+ui-shots: dotnet build
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.52
+ui-shots: run (window 1920x1080, limit 300s)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/siege/w5b1_07_barracks_ram.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/siege/w5b1_08_barracks_building.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/siege/w5b1_09_gate_cauldron_fitting.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/siege/w5b1_10_gate_cauldron_ready.png 1920x1080 (Ok)
+UI_SHOTS siege t419: gate 174,143 hp 500, rams , parties 1
+UI_SHOTS siege t669: gate 174,143 hp 500, rams , parties 1
+UI_SHOTS siege t919: gate 174,143 hp 500, rams 154,113 order Objective 174,143, parties 1
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/siege/w5b1_11_town_oil.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/siege/w5b1_12_town_stones_or_ram.png 1920x1080 (Ok)
+UI_SHOTS siege town events CauldronFitted BattleOpened AlarmChanged BattlePhaseChanged EngineBuilt OilPoured LadderPlaced EnemyKilled GateBroken SquadWavering ResidentKilled SquadRouted SquadRallied
+/Users/krip/Gemini/Games/1/.claude/worktrees/parallel-fight-visuals/.tools/logs/ui-shots.log:7:ERROR: UI_SHOTS siege: no orc camp on the map
+/Users/krip/Gemini/Games/1/.claude/worktrees/parallel-fight-visuals/.tools/logs/ui-shots.out:8:ERROR: UI_SHOTS siege: no orc camp on the map
+ui-shots: error markers in log
+ui-shots: FAIL (exit code 1), log: /Users/krip/Gemini/Games/1/.claude/worktrees/parallel-fight-visuals/.tools/logs/ui-shots.log
+exit 1 files 6
+== cinema 1920x1080 -> cinema (02:12)
+sync-data: 108 file(s) -> src/Game/data
+sync-data: 1 file(s) -> src/Game/locale
+ui-shots: dotnet build
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.50
+ui-shots: run (window 1920x1080, limit 300s)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cinema/cinema_00_dawn.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cinema/cinema_01_hud_herald.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/cinema/cinema_01b_rumour_letter.png 1920x1080 (Ok)
+/Users/krip/Gemini/Games/1/.claude/worktrees/parallel-fight-visuals/.tools/logs/ui-shots.log:10:ERROR: UI_SHOTS: the raid was not decided (no orc camp on this map?)
+/Users/krip/Gemini/Games/1/.claude/worktrees/parallel-fight-visuals/.tools/logs/ui-shots.out:11:ERROR: UI_SHOTS: the raid was not decided (no orc camp on this map?)
+ui-shots: error markers in log
+ui-shots: FAIL (exit code 1), log: /Users/krip/Gemini/Games/1/.claude/worktrees/parallel-fight-visuals/.tools/logs/ui-shots.log
+exit 1 files 3
+== lairs 1920x1080 -> lairs (02:12)
+sync-data: 108 file(s) -> src/Game/data
+sync-data: 1 file(s) -> src/Game/locale
+ui-shots: dotnet build
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.55
+ui-shots: run (window 1920x1080, limit 300s)
+UI_SHOTS lairs: grove at 151,208, guard 2: Священная роща · Стая волков: Волк ×2 — равный бой. Возьмёте: +3 зол. в день, странники охотнее (+8).
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/lairs/w4_01_lair_guard.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/lairs/w4_02_letter_found.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/lairs/w4_03_lair_taken.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/lairs/w4_04_map_places.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/lairs/w4_05_forge_no_smith.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/lairs/w4_06_outpost_rule.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/lairs/w4_07_recruit_post.png 1920x1080 (Ok)
+UI_SHOTS /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/lairs/w4_08_residents_specialists.png 1920x1080 (Ok)
+ui-shots: OK -> /Users/krip/Gemini/Games/1/docs/concept-rework/_screens/lairs
+exit 0 files 8
+done 02:12

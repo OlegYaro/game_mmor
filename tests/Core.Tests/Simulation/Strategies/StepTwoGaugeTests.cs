@@ -78,14 +78,17 @@ public sealed class StepTwoGaugeTests(ITestOutputHelper output)
     public void TheMetricsReadTheRunsAsDocumented()
     {
         // Two short runs made by hand: the novice becomes a town on day 2.5 of 3, the design never; the decisions count from day 12 only.
-        static AuditDay Day(long idle, long laborers, long decisions, long ended, long repelled, long gap) => new(
+        static AuditDay Day(long idle, long laborers, long decisions, long ended, long repelled, long gap, long population) => new(
         [
             ("idle_real_permille", idle.ToString(CultureInfo.InvariantCulture)), ("idle_laborer_permille", laborers.ToString(CultureInfo.InvariantCulture)),
             ("decisions", decisions.ToString(CultureInfo.InvariantCulture)), ("raids_ended", ended.ToString(CultureInfo.InvariantCulture)),
             ("raids_repelled", repelled.ToString(CultureInfo.InvariantCulture)), ("goal_gap_max_12_60", gap.ToString(CultureInfo.InvariantCulture)),
+            ("population", population.ToString(CultureInfo.InvariantCulture)),
         ]);
 
-        List<AuditDay> rows = [.. Enumerable.Range(0, 14).Select(i => Day(200, 100, i < StepTwoGauge.LateFromDay ? 50 : 3, i / 6, i / 13, AuditRun.TicksPerDay * 2))];
+        // The residents grow to 40 on day 10 and fall to 23 by the last day: the metric reads the last day, not the peak.
+        List<AuditDay> rows = [.. Enumerable.Range(0, 14).Select(i => Day(200, 100, i < StepTwoGauge.LateFromDay ? 50 : 3, i / 6, i / 13, AuditRun.TicksPerDay * 2,
+            i <= 10 ? 4 * i : 40 - (6 * (i - 10)) + 1))];
         AuditRun Run(string strategy, Dictionary<string, long> milestones) =>
             new(strategy, 1001, Difficulty.Normal, rows.Count, rows, milestones, [], [], [], new Dictionary<string, long>(), [], 0);
 
@@ -96,7 +99,9 @@ public sealed class StepTwoGaugeTests(ITestOutputHelper output)
         double Of(string metric, string strategy) => values.Single(v => v.Metric == metric && v.Strategy == strategy).Value;
         Assert.Equal(2.5, Of(StepTwoGauge.TownDay, "novice_hints"), 3);
         Assert.Equal(1, Of(StepTwoGauge.TownSeeds, "novice_hints"));
+        Assert.Equal(23, Of(StepTwoGauge.NovicePopulation, "novice_hints"), 3);
         Assert.DoesNotContain(values, v => v.Metric == StepTwoGauge.TownDay && v.Strategy == "design");
+        Assert.DoesNotContain(values, v => v.Metric == StepTwoGauge.NovicePopulation && v.Strategy == "design");
         Assert.Equal(14, StepTwoGauge.TownDayOf(design));
         Assert.Equal(200, Of(StepTwoGauge.Idle, "design"), 3);
         Assert.Equal(100, Of(StepTwoGauge.LaborerIdle, "novice_hints"), 3);
@@ -118,7 +123,14 @@ public sealed class StepTwoGaugeTests(ITestOutputHelper output)
     {
         static AuditRun Run(string strategy, ulong seed, long worth, long gold)
         {
-            var rows = new List<AuditDay> { new([("gold", "1"), ("net_worth", "1")]), new([("gold", gold.ToString(CultureInfo.InvariantCulture)), ("net_worth", worth.ToString(CultureInfo.InvariantCulture))]) };
+            // The columns every gauge bot is measured by (step 3a wave 3а.3б: without them Measure threw before it reached the worth).
+            (string, string)[] rest = [("idle_real_permille", "0"), ("idle_laborer_permille", "0"), ("decisions", "0"), ("raids_ended", "0"), ("raids_repelled", "0"),
+                ("goal_gap_max_12_60", "0")];
+            var rows = new List<AuditDay>
+            {
+                new([("gold", "1"), ("net_worth", "1"), .. rest]),
+                new([("gold", gold.ToString(CultureInfo.InvariantCulture)), ("net_worth", worth.ToString(CultureInfo.InvariantCulture)), .. rest]),
+            };
             return new AuditRun(strategy, seed, Difficulty.Normal, rows.Count, rows, new Dictionary<string, long>(), [], [], [], new Dictionary<string, long>(), [], 0);
         }
 
@@ -151,5 +163,8 @@ public sealed class StepTwoGaugeTests(ITestOutputHelper output)
         }
 
         Assert.Contains(StepTwoGaugeThresholds.Limits, l => l.Metric == StepTwoGauge.TownDay && l.Strategy == "novice_hints");
+
+        // Step 3a wave 3а.3б (AX14): the novice's residents at the end are a floor, so a novice who loses his town later shows.
+        Assert.Contains(StepTwoGaugeThresholds.Limits, l => l.Metric == StepTwoGauge.NovicePopulation && l.Strategy == "novice_hints" && !l.Ceiling);
     }
 }

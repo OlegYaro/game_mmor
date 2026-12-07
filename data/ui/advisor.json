@@ -284,7 +284,8 @@
     {
       "id": "take_warcamp",
       "when": [
-        { "kind": "soldiers", "count": 6 }
+        { "kind": "soldiers", "count": 6 },
+        { "kind": "army_strength", "count": 2 }
       ],
       "conditions": [
         { "kind": "camp_taken", "count": 1, "level": 2 }

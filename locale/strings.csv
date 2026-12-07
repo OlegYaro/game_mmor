@@ -1085,7 +1085,7 @@ goal.build_siege_workshop.title,Постройте осадную мастерс
 goal.build_siege_workshop.why,"Против частокола и башен боевого лагеря нужны мантелеты и баллиста.","The palisade and towers of a war camp call for mantlets and a ballista."
 goal.build_siege_workshop.opens,"Откроет: мантелеты и баллисту для похода","Opens: mantlets and a ballista for the march"
 goal.take_warcamp.title,Возьмите боевой лагерь,Take a war camp
-goal.take_warcamp.why,"Замысел для войска из шести бойцов и больше: разграбьте, сожгите или подчините лагерь второго уровня. Возьмите машины из мастерской.","A plan for an army of six fighters or more: plunder, burn or subdue a camp of the second level. Take engines from the workshop."
+goal.take_warcamp.why,"Замысел для войска из шести бойцов и больше, когда карточка лагеря говорит «равные силы» или «перевес»: разграбьте, сожгите или подчините лагерь второго уровня. Возьмите машины из мастерской.","A plan for an army of six fighters or more once the camp's card says «even» or «advantage»: plunder, burn or subdue a camp of the second level. Take engines from the workshop."
 goal.take_warcamp.opens,Откроет: его добычу и чертежи его машин,Opens: its loot and the blueprints of its engines
 goal.find_catapult_blueprint.title,Найдите чертёж катапульты,Find the catapult blueprint
 goal.find_catapult_blueprint.why,"Чертёж лежит в руинах или у взятого лагеря. Руины ищите в тумане: их открывает герой в походе.","The blueprint lies in ruins or in a taken camp. Look for the ruins in the fog: the hero finds them on his travels."
@@ -1106,7 +1106,7 @@ goal.find_camp.title,Найдите лагерь налётчиков,Find the r
 goal.find_camp.why,"После набега нажмите «Пойти по следу»: следопыт найдёт лагерь за день-два. Лагерь виден и рядом с героем или бойцом.","After a raid press «Follow the track»: a scout finds the camp in a day or two. A camp is also seen when the hero or a fighter is near."
 goal.find_camp.opens,Откроет: поход на этот лагерь,Opens: a march on that camp
 goal.punish_camp.title,Накажите лагерь,Punish the camp
-goal.punish_camp.why,"Соберите поход и разграбьте или сожгите лагерь орков.","Gather a march and plunder or burn an orc camp."
+goal.punish_camp.why,"Соберите поход и разграбьте или сожгите лагерь орков. Выступайте, когда карточка лагеря говорит «равные силы» или «перевес»: при «опасно» и «безнадёжно» поход теряет бойцов, нужны ещё.","Gather a march and plunder or burn an orc camp. March once the camp's card says «even» or «advantage»: on «risky» or «hopeless» the march loses its fighters, more are needed."
 goal.punish_camp.opens,"Дальше: акт войны — Великая орда","Next: the act of war, the Great Horde"
 herald.raid_rumour,Слух с границы: {0} собираются в набег — дня через {1},Word from the border: {0} gather for a raid — in about {1} days
 chronicle.raid_rumour,С границы пришли слухи: {0} собираются в набег.,Rumours came from the border: {0} gather for a raid.

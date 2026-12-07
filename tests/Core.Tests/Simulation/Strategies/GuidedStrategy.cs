@@ -283,7 +283,7 @@ internal sealed class GuidedStrategy : StrategyBase
     }
 
     // Wave 4b (Г8, «take_warcamp»; the arc's «punish_camp» and «take_stronghold»): a few soldiers, then the campaign of the first camp the
-    // player sees, one after another.
+    // player sees, one after another. Step 3a wave 3а.3б (AX14): only while the camp's card tells the strength at least «равные силы».
     private bool GoalTargetsAnArmy(BotContext bot)
     {
         if (bot.Soldiers() < 6)
@@ -296,7 +296,55 @@ internal sealed class GuidedStrategy : StrategyBase
             ResetRaid();
         }
 
+        if (RaidState == RaidStage.None && TooWeakToMarch(bot))
+        {
+            return false;
+        }
+
         RunCampaign(bot, CampaignTactic.Auto);
+        return true;
+    }
+
+    /// <summary>Step 3a wave 3а.3б (AX14): the days the novice held a campaign back because the camp's card told less than <see cref="MarchBand"/>.</summary>
+    public int DaysHeldBack { get; private set; }
+
+    /// <summary>
+    /// Step 3a wave 3а.3б (AX14): the strength in words the novice marches on — the one the advisor's war plan asks for (the
+    /// <c>army_strength</c> condition of <c>take_warcamp</c>'s <c>when</c> in data/ui/advisor.json: «равные силы»).
+    /// </summary>
+    public static Core.Raids.StrengthBand MarchBand => (Core.Raids.StrengthBand)Data.Steps.SelectMany(s => s.When ?? [])
+        .First(c => c.Kind == AdviceConditionKind.ArmyStrength).Count;
+
+    private long _heldBackDay = -1;
+    private Core.Raids.StrengthBand? _heldBackBand;
+
+    // Step 3a wave 3а.3б (AX14): before «Выступить» the camp's card tells the strength in words (CampaignEstimate with the default
+    // fighters: the target card's «Силы: …» and «Что поможет: ещё бойцы»). A novice who reads it marches on «равные силы» or «перевес»
+    // only; on «опасно» or «безнадёжно» he waits for the army to grow (the advisor's «Дальше» no longer offers the war camp then either).
+    // Before, the bot marched with any six soldiers, lost them, recruited six more and marched again: 11–21 lost campaigns in 90 days.
+    private bool TooWeakToMarch(BotContext bot)
+    {
+        if (!TryNearestCamp(bot, out Core.Factions.SettlementRecord camp)
+            || Core.Raids.CampaignEstimate.Of(bot.Sim, camp.Id, Core.Raids.CampaignRules.DefaultFighters(bot.Sim)) is not { } estimate
+            || estimate.Band >= MarchBand)
+        {
+            _heldBackBand = null;
+            return false;
+        }
+
+        if (_heldBackDay != bot.Day)
+        {
+            _heldBackDay = bot.Day;
+            DaysHeldBack++;
+        }
+
+        if (_heldBackBand != estimate.Band)
+        {
+            _heldBackBand = estimate.Band;
+            bot.Note($"campaign: held back on day {bot.Day}, the card of camp {camp.Id} says {estimate.Band} with {estimate.Fighters} fighters");
+        }
+
+        bot.Wait("hint_army_weak:" + estimate.Band);
         return true;
     }
 

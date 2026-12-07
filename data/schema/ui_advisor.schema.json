@@ -82,7 +82,8 @@
                     "trade",
                     "enemy_near",
                     "stock_short",
-                    "prosperity"
+                    "prosperity",
+                    "army_strength"
                   ]
                 },
                 "count": {

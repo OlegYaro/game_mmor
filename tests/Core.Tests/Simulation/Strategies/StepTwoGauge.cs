@@ -49,6 +49,13 @@ internal static class StepTwoGauge
     public const string TownSeeds = "town_seeds";
 
     /// <summary>
+    /// Metric 8 (step 3a wave 3а.3б, AX14): the novice's residents on the last day of the run, the mean over the seeds (the daily column
+    /// <c>population</c>). The other metrics stop at the town, the idle time and the raids; this one catches a novice who loses his town
+    /// later — in wave 3а.3 the arc led him into lost campaigns one after another, 20 residents on day 90 instead of 60, and no bound saw it.
+    /// </summary>
+    public const string NovicePopulation = "population_end";
+
+    /// <summary>
     /// Metric 2: the residents' real idle time — nothing to do, the rest at a stock limit the player set left out, as step 1 measured it —
     /// permille of their time, the mean over the days and the seeds.
     /// </summary>
@@ -93,6 +100,7 @@ internal static class StepTwoGauge
             {
                 values.Add(new GaugeValue(TownDay, strategy, of.Average(TownDayOf), Seeds(TownDayOf)));
                 values.Add(new GaugeValue(TownSeeds, strategy, of.Count(r => r.DayOf("town") is not null), $"{of.Count(r => r.DayOf("town") is not null)} of {of.Length}"));
+                values.Add(new GaugeValue(NovicePopulation, strategy, of.Average(r => (double)r.Last.Long("population")), Seeds(r => r.Last.Long("population"))));
             }
 
             values.Add(new GaugeValue(Idle, strategy, of.Average(r => MeanOf(r, Idle)), Seeds(r => MeanOf(r, Idle))));

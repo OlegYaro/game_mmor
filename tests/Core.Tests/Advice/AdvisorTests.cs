@@ -78,8 +78,9 @@ public sealed class AdvisorTests
         string falling = Changed(root => root["alerts"]!["storageRearmPermille"] = 900);
         string level = Changed(root => root["steps"]!.AsArray().Add(JsonNode.Parse("""{ "id": "x", "conditions": [ { "kind": "scouted", "count": 1, "level": 2 } ] }""")));
         string milestone = Changed(root => root["steps"]!.AsArray().Add(JsonNode.Parse("""{ "id": "x", "conditions": [ { "kind": "milestone", "count": 1 } ] }""")));
+        string band = Changed(root => root["steps"]!.AsArray().Add(JsonNode.Parse("""{ "id": "x", "conditions": [ { "kind": "army_strength", "count": 4 } ] }""")));
 
-        foreach (string json in new[] { twice, noFix, fixId, alarmId, latePrologue, prologueWhen, noId, tradeNoId, falling, level })
+        foreach (string json in new[] { twice, noFix, fixId, alarmId, latePrologue, prologueWhen, noId, tradeNoId, falling, level, band })
         {
             Assert.ThrowsAny<Exception>(() => AdvisorFile.Parse(json));
         }
@@ -633,6 +634,52 @@ public sealed class AdvisorTests
         Assert.True(sim.Content.TryGetId("siege_catapult", out Core.Content.DefId catapult));
         world.Engines.Learn(catapult);
         Assert.True(Of("find_catapult_blueprint").Met);
+    }
+
+    /// <summary>
+    /// Step 3a wave 3а.3б (AX14): the war camp is offered as the next step only to an army the camp's card tells at least «равные силы»
+    /// (<see cref="AdviceConditionKind.ArmyStrength"/> in its «when»): the best band of a campaign of the default fighters against a camp of
+    /// the evil races the player knows, as <see cref="CampaignEstimate"/> tells it; no known camp fails, a destroyed one is left out.
+    /// </summary>
+    [Fact]
+    public void TheWarCampIsOfferedOnlyToAnArmyTheCampsCardCallsEvenOrBetter()
+    {
+        AdviceCondition strength = Data.Steps.Single(s => s.Id == "take_warcamp").When!.Single(c => c.Kind == AdviceConditionKind.ArmyStrength);
+        Assert.Equal((int)StrengthBand.Even, strength.Count);
+
+        Simulation sim = NewGame();
+        GameWorld world = sim.World!;
+        byte orc = FactionIds.TryOfRace(sim.Content, "orc", out byte o) ? o : throw new InvalidOperationException("no orcs");
+        foreach (SettlementRecord other in world.Factions.Settlements.ToArray())
+        {
+            world.Factions.SettlementsList.Remove(other);
+        }
+
+        int camp = FactionTable.FirstSettlementId;
+        world.Factions.SettlementsList.Add(new SettlementRecord(camp, orc, 3, 3, 1, 0, 0, SettlementState.Strategic, FactionTable.Never, AssaultMode.None, FactionTable.Never));
+        Assert.Equal((-1L, 2L, false), Measured()); // the camp is not known yet
+
+        // Forty fighters seen against the hero alone: «безнадёжно»; the plan stays hidden though the advisor names no problem for it.
+        world.Factions.Intel.Set(new IntelRecord(FactionIds.Player, camp, sim.Tick, 40, 40, 0, 0, 0, 0, false, [], 0, sim.Tick));
+        Assert.Equal((long)StrengthBand.Hopeless, Measured().Current);
+        Assert.Equal(CampaignEstimate.Of(sim, camp, CampaignRules.DefaultFighters(sim))!.Band, (StrengthBand)Measured().Current);
+        Assert.False(Measured().Met);
+
+        // A second known camp with nobody inside: the best band counts.
+        world.Factions.SettlementsList.Add(new SettlementRecord(camp + 1, orc, 5, 5, 1, 0, 0, SettlementState.Strategic, FactionTable.Never, AssaultMode.None, FactionTable.Never));
+        world.Factions.Intel.Set(new IntelRecord(FactionIds.Player, camp + 1, sim.Tick, 0, 0, 0, 0, 0, 0, false, [], 0, sim.Tick));
+        Assert.Equal(((long)StrengthBand.Advantage, 2L, true), Measured());
+
+        // Burnt, it is no target any more.
+        int at = world.Factions.SettlementsList.FindIndex(s => s.Id == camp + 1);
+        world.Factions.SettlementsList[at] = world.Factions.SettlementsList[at] with { State = SettlementState.Destroyed };
+        Assert.Equal((long)StrengthBand.Hopeless, Measured().Current);
+
+        (long Current, long Target, bool Met) Measured()
+        {
+            ConditionState state = Advisor.Measure(sim, strength);
+            return (state.Current, state.Target, state.Met);
+        }
     }
 
     /// <summary>

@@ -602,6 +602,11 @@ public sealed class Advisor
                 (current, target, bool alone) = ProsperityFor(sim);
                 met = world is null || target == 0 || current >= target || !alone;
                 break;
+            case AdviceConditionKind.ArmyStrength:
+                // Step 3a, wave 3а.3б (AX14): the best strength in words a campaign would be told against a camp the player knows.
+                current = world is null ? -1 : BestBand(sim, world);
+                met = current >= target;
+                break;
             default:
                 throw new InvalidDataException($"Unknown advice condition {c.Kind}.");
         }
@@ -648,6 +653,35 @@ public sealed class Advisor
         bool alone = need > 0 && Construction.FirstUnmetRequirement(sim,
             level with { Requirements = [.. level.Requirements.Where(r => r.Kind != Construction.ProsperityRequirement)] }) is null;
         return (current, need, alone);
+    }
+
+    /// <summary>
+    /// Step 3a, wave 3а.3б (AX14): the best strength in words (Core's <c>StrengthBand</c>, as a number) a campaign of the default fighters
+    /// would be told against a camp of the evil races the player knows — scouted, neither destroyed nor subjugated; -1 without one. The
+    /// estimate is the camp card's (<c>CampaignEstimate</c>): it reads the intel, never the hidden garrison.
+    /// </summary>
+    public static int BestBand(Simulation sim, GameWorld world)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        int best = -1;
+        List<EntityId>? fighters = null;
+        foreach (SettlementRecord camp in world.Factions.Settlements)
+        {
+            if (!FactionIds.IsEvil(sim.Content, camp.Faction) || camp.State == SettlementState.Destroyed || camp.IsSubjugated
+                || !world.Factions.Intel.TryGet(FactionIds.Player, camp.Id, out _))
+            {
+                continue;
+            }
+
+            fighters ??= Core.Raids.CampaignRules.DefaultFighters(sim);
+            if (Core.Raids.CampaignEstimate.Of(sim, camp.Id, fighters) is { } estimate)
+            {
+                best = Math.Max(best, (int)estimate.Band);
+            }
+        }
+
+        return best;
     }
 
     // Wave 3: the firewood in the storages against what the winter asks: in winter the rest of it, within a season of it the whole of

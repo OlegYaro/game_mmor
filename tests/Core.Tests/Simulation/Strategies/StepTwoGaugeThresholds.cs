@@ -74,6 +74,12 @@ internal static class StepTwoGaugeThresholds
         // gold 6.2–7.6 thousand against the ceiling 5000 (AX28); the gauge only keeps them from getting worse unnoticed.
         new(StepTwoGauge.WorthVsMaxPop, "design", Ceiling: false, Quick: 750, Full: 950),
         new(StepTwoGauge.DesignGold, "design", Ceiling: true, Quick: 2500, Full: 20000),
+
+        // Step 3a wave 3а.3б (AX14, STEP3A-GAUGE.md «Волна 3а.3б»): the novice's residents on the last day, the mean over the seeds. The
+        // measure before wave 3а.3 (commit 263b4b52, a copy by git archive, same bots and seeds): 31.3 (32 / 32 / 28 / 33) | 48.3
+        // (60 / 11 / 62 / 60: seed 2002 already lost its town in 23 campaigns); the bound is that measure less the noise between the
+        // seeds. Wave 3а.3 broke it unseen (32 | 20: 20 / 21 / 19 / 20, the arc led the novice into 11–21 lost campaigns).
+        new(StepTwoGauge.NovicePopulation, "novice_hints", Ceiling: false, Quick: 27, Full: 40),
     ];
 
     /// <summary>The bound of a measured value, or null when it has none.</summary>

@@ -119,6 +119,15 @@ public enum AdviceConditionKind
     /// stands only when prosperity alone keeps the town hall back. The count is unused.
     /// </summary>
     Prosperity = 33,
+
+    /// <summary>
+    /// Step 3a, wave 3а.3б (AX14): a campaign of the default fighters (Core's <c>CampaignRules.DefaultFighters</c>) against at least one
+    /// camp of the evil races the player knows (scouted, not destroyed nor subjugated) is told at least the strength
+    /// <see cref="AdviceCondition.Count"/> in words — Core's <c>StrengthBand</c>, the camp card's «Силы: …» (0 «безнадёжно», 1 «опасно»,
+    /// 2 «равные силы», 3 «перевес»). No known camp fails it. In a plan's <c>when</c>: the war camp is offered as the next step only
+    /// to an army that can take it.
+    /// </summary>
+    ArmyStrength = 34,
 }
 
 /// <summary>What the «Исправить» button of a problem does (<see cref="AdvisorFixes"/>).</summary>
@@ -297,6 +306,8 @@ public sealed record AdvisorFile(
             AudioJson.Require(named == !string.IsNullOrEmpty(c.Id), $"advisor: a '{c.Kind}' condition of '{owner}' {(named ? "needs" : "takes no")} id.");
             AudioJson.Require(c.Level == 1 || c.Kind is AdviceConditionKind.Building or AdviceConditionKind.CampTaken,
                 $"advisor: only a building or a camp condition of '{owner}' takes a level.");
+            AudioJson.Require(c.Kind != AdviceConditionKind.ArmyStrength || c.Count <= (int)Core.Raids.StrengthBand.Advantage,
+                $"advisor: the army_strength condition of '{owner}' counts a strength band 0..{(int)Core.Raids.StrengthBand.Advantage}.");
         }
     }
 }
