@@ -299,7 +299,7 @@ public static class Blueprints
                 continue;
             }
 
-            IReadOnlyList<ItemAmountDef> cost = Construction.DefOf(sim.Content, building).Levels[0].Cost;
+            IReadOnlyList<ItemAmountDef> cost = Construction.FirstCost(sim.Content, building);
             int[]? paid = null;
             for (int k = 0; k < cost.Count; k++)
             {
@@ -382,7 +382,7 @@ public static class Blueprints
             return $"ring {blueprint.Ring}";
         }
 
-        IReadOnlyList<ItemAmountDef> cost = Construction.DefOf(sim.Content, building).Levels[0].Cost;
+        IReadOnlyList<ItemAmountDef> cost = Construction.FirstCost(sim.Content, building);
         if (blueprint.Paid.Count != cost.Count)
         {
             return $"{blueprint.Paid.Count} paid entries for a cost of {cost.Count}";
@@ -444,8 +444,9 @@ public static class Blueprints
         return new BlueprintStatus(blueprint.Building, index + 1, ClearingLeft(content, world, building), MissingOf(content, world, blueprint));
     }
 
+    // What the site was placed for: the level-1 cost, less the posad's discount it was placed with (step 3a, A1-26).
     private static IReadOnlyList<ItemAmountDef> CostOf(ContentCatalog content, GameWorld world, Blueprint blueprint) =>
-        Construction.DefOf(content, world.Buildings.Get(blueprint.Building)).Levels[0].Cost;
+        Construction.FirstCost(content, world.Buildings.Get(blueprint.Building));
 
     private static bool IsPaid(IReadOnlyList<ItemAmountDef> cost, IReadOnlyList<int> paid)
     {

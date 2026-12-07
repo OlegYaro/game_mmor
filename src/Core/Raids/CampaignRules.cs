@@ -44,8 +44,9 @@ public sealed record CampaignMilitia(IReadOnlyList<EntityId> Villagers, int Room
 /// <para><b>Setting out</b> (<see cref="CampaignSetCommand"/>, <see cref="WhyNot"/>): on an explored camp that can be raided, with the
 /// fighters named (the selection) or, with none named, every soldier of the barracks and every engine of the player
 /// (<see cref="DefaultFighters"/>: the archers of the towers and the soldiers of the outposts stay home); at most
-/// <see cref="FactionBalanceDef.PlayerRaidFighters"/>. Step 3a (A1-19): with a finished <see cref="CampaignBalanceDef.MusterBuilding"/> (the
-/// well on the square) the banner stands next to it. Otherwise the banner stands <see cref="CampaignBalanceDef.BannerTiles"/> from the
+/// <see cref="FactionBalanceDef.PlayerRaidFighters"/>. Step 3a (A1-19, <see cref="MusterPlace"/>): with a square (a paved block,
+/// <see cref="BuiltRoads.Square"/>) the banner stands on it; else with a finished <see cref="CampaignBalanceDef.MusterBuilding"/> (the
+/// well) next to that. Otherwise the banner stands <see cref="CampaignBalanceDef.BannerTiles"/> from the
 /// settlement's center towards the target, the field camp <see cref="CampaignBalanceDef.CampDistanceTiles"/> from the target's
 /// center towards the banner (both on the nearest free tile the hero can reach).</para>
 /// <para><b>Muster</b> (<see cref="CampaignPhase.Muster"/>): the hero walks to the banner, the fighters follow it. Once every fighter
@@ -379,6 +380,23 @@ public static partial class CampaignRules
         return picked;
     }
 
+    /// <summary>
+    /// Step 3a (A1-19): where the army musters, or null when it musters at the banner out of the center: the middle tile of the
+    /// settlement's square (<see cref="BuiltRoads.Square"/>, <c>OnSquare</c>), else the middle tile of the finished
+    /// <see cref="CampaignBalanceDef.MusterBuilding"/> nearest the center (the well). Read only; the game names the place with it.
+    /// </summary>
+    public static (int X, int Y, bool OnSquare)? MusterPlace(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        string? muster = sim.Content.Campaign.MusterBuilding;
+        if (BuiltRoads.Square(sim, muster) is { } square)
+        {
+            return (square.X, square.Y, true);
+        }
+
+        return muster is not null && Construction.NearestFinished(sim, muster) is { } well ? (well.X, well.Y, false) : null;
+    }
+
     // The checks of a campaign's start, with the fighters, the banner and the field camp's tile it would have.
     private static string? Plan(Simulation sim, int settlement, string mode, UnitSelection units, out List<EntityId> fighters, out int banner, out int campTile)
     {
@@ -459,9 +477,10 @@ public static partial class CampaignRules
         CampaignBalanceDef rules = sim.Content.Campaign;
         (int homeX, int homeY) = Construction.GetTerritory(sim) is { } land ? (land.CenterX, land.CenterY) : (heroAt.TileX, heroAt.TileY);
 
-        // Step 3a (A1-19): with a well on the square the army musters by it (the free tile next to it towards the target).
-        banner = rules.MusterBuilding is { } muster && Construction.NearestFinished(sim, muster) is { } well
-            ? FreeTileToward(sim, world, well.X, well.Y, camp.X, camp.Y, 1, component)
+        // Step 3a (A1-19): the army musters on the square (the free tile nearest its middle); without a square by the well (the free
+        // tile next to it towards the target); without either at the banner, as before.
+        banner = MusterPlace(sim) is { } place
+            ? FreeTileToward(sim, world, place.X, place.Y, camp.X, camp.Y, place.OnSquare ? 0 : 1, component)
             : FreeTileToward(sim, world, homeX, homeY, camp.X, camp.Y, rules.BannerTiles, component);
         banner = banner >= 0 ? banner : heroTile;
         campTile = FreeTileToward(sim, world, camp.X, camp.Y, banner % world.Size, banner / world.Size, rules.CampDistanceTiles, component);

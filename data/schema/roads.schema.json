@@ -146,6 +146,26 @@
               "additionalProperties": false
             },
             "description": "Step 3a (A1-18): the roads the player builds, one entry per class (trail, road, paved): the price of a tile and the era it needs."
+          },
+          "entranceSnapTiles": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 8,
+            "description": "Step 3a (A1-18): a building placed with this many tiles or fewer between it and a road the player built is moved up to the road, its entrance facing it; 0: no snapping (provisional)."
+          },
+          "squareMinSide": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 16,
+            "description": "Step 3a (A1-19): a block of built road at least this many tiles on a side is a square, and the army musters on it; 0: no squares (provisional)."
+          },
+          "squareMinClass": {
+            "type": "string",
+            "default": "road",
+            "pattern": "^(trail|road|paved)$",
+            "description": "Step 3a (A1-19): the worst class of built road that counts as a square's paving (provisional)."
           }
         },
         "required": [

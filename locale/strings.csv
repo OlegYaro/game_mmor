@@ -2678,7 +2678,7 @@ ui.fx.build.places,Места: +{0},Places: +{0}
 ui.fx.build.storage,Склад: +{0},Storage: +{0}
 ui.fx.build.done,Готово!,Done!
 building.well.name,Колодец,Well
-building.well.desc,"Колодец на площади: вода для домов вокруг и место сбора — войско собирается в поход у колодца. Ставьте его в середине площади.","The well on the square: water for the houses around and a meeting place — the army musters by the well before a campaign. Put it in the middle of the square."
+building.well.desc,"Колодец на площади: вода для домов вокруг и место сбора — войско собирается в поход на площади, а без площади у колодца. Ставьте его в середине площади.","The well on the square: water for the houses around and a meeting place — the army musters on the square before a campaign, and by the well when there is no square. Put it in the middle of the square."
 build.reason.on_road,"Здесь дорога: на дороге стоят только ворота","A road runs here: only a gate stands on a road"
 build.reason.road_exists,"Такая дорога здесь уже есть","This road is already here"
 ui.build.result.on_road,"Здесь дорога: здание на ней не встанет — уберите дорогу или поставьте рядом","A road runs here: no building stands on it — take the road away or build beside it"
@@ -2710,6 +2710,9 @@ build.hint.ring_paid,"Материалов хватает: кольцо сраз
 build.hint.ring_start,"Зажмите мышь и выделите рамкой участок: по его краю встанет кольцо","Hold the mouse and drag a frame: the ring stands on its edge"
 build.hint.good_land,"Хорошая земля: урожай +{0} %","Good land: harvest +{0} %"
 build.hint.plain_land,"Обычная земля (хорошая — в зелёной штриховке)","Ordinary land (the good land is hatched green)"
+build.hint.posad,"Посад: дом за стеной дешевле на {0} %, но в набег его грабят первым","Outside the walls: the house is {0} % cheaper, but the raiders rob it first"
+build.hint.move_surcharge,"Перенос из посада: доплата — скидка посада возвращается","Moving out of the posad: the discount is paid back"
+build.hint.entrance,"Вход к дороге (Alt: поставить свободно)","The entrance faces the road (Alt: place freely)"
 ui.res.group.prosperity,Достаток,Prosperity
 ui.res.card.prosperity_hint,"Что поднимет достаток — в советнике («Что мешает?»)","What lifts prosperity — in the advisor («What's in the way?»)"
 ui.prosperity.total,Достаток {0} из {1},Prosperity {0} of {1}

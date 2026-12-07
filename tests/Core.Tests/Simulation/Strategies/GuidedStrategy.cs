@@ -30,13 +30,31 @@ internal sealed class GuidedStrategy : StrategyBase
     /// The novice; with <paramref name="stewardCourse"/> (step 3a, wave 3а.6, UX-09) it first turns the steward's switch to that course
     /// (one decision, as a player who reads «Староста» on the page «Люди» once) and then plays exactly as without it.
     /// </summary>
-    public GuidedStrategy(string? stewardCourse = null) => _course = stewardCourse;
+    /// <remarks>
+    /// With <paramref name="sellsSurplus"/> (step 3a, the probe of AX43, a journal bot only) it also does the one thing the advisor never
+    /// tells it and design does on every decision: it sells the caravan what lies above design's reserve
+    /// (<see cref="SettlerStrategy.KeepSurplus"/>). Nothing else changes, so the difference to <c>novice_steward</c> is the gold of that
+    /// trade — the measure of what holds the novice's town back.
+    /// </remarks>
+    public GuidedStrategy(string? stewardCourse = null, bool sellsSurplus = false) => (_course, _sells) = (stewardCourse, sellsSurplus);
 
-    public override string Name => _course is null ? "novice_hints" : "novice_steward";
+    private readonly bool _sells;
 
-    public override string Description => _course is null
-        ? "Новичок по подсказкам (волна 1a, шаг 2 волна 2.5): делает только то, что пишет советник «Что мешает?» — сначала главную помеху (её «Исправить»), потом шаг пути, потом веху летописи; герой добывает то, чего не хватает для названной постройки; остальное ждёт."
-        : $"Новичок по подсказкам со старостой (шаг 3а, волна 3а.6, UX-09): в начале ставит курс старосты «{_course}», дальше играет как novice_hints.";
+    public override string Name => (_course, _sells) switch
+    {
+        (null, false) => "novice_hints",
+        (null, true) => "novice_trade",
+        (_, false) => "novice_steward",
+        _ => "novice_steward_trade",
+    };
+
+    public override string Description => (_course, _sells) switch
+    {
+        (null, false) => "Новичок по подсказкам (волна 1a, шаг 2 волна 2.5): делает только то, что пишет советник «Что мешает?» — сначала главную помеху (её «Исправить»), потом шаг пути, потом веху летописи; герой добывает то, чего не хватает для названной постройки; остальное ждёт.",
+        (null, true) => "Проба AX43 (шаг 3а, доделки): как novice_hints, но ещё продаёт каравану излишки сверх запаса design — единственное решение, которого советник новичку не подсказывает. Не бот мерки: показывает, что город новичка задерживает золото ратуши II.",
+        (_, false) => $"Новичок по подсказкам со старостой (шаг 3а, волна 3а.6, UX-09): в начале ставит курс старосты «{_course}», дальше играет как novice_hints.",
+        _ => $"Проба AX43 (шаг 3а, доделки): как novice_steward (курс «{_course}»), но ещё продаёт каравану излишки сверх запаса design. Не бот мерки.",
+    };
 
     /// <summary>The problem, step or milestone the bot followed in its last decision (traces and tests).</summary>
     public string? Following { get; private set; }
@@ -53,6 +71,11 @@ internal sealed class GuidedStrategy : StrategyBase
         {
             // Step 3a, wave 3а.6: the steward's course once, before anything else (the command runs in the next tick).
             bot.Enqueue(new Core.Sim.SetStewardCourseCommand(_course));
+        }
+
+        if (_sells)
+        {
+            SellSurplus(bot, SettlerStrategy.KeepSurplus); // the probe of AX43: design's trade, and nothing else of design
         }
 
         if (_advisor.Problem is { } problem && Follow(bot, problem.Conditions, problem))

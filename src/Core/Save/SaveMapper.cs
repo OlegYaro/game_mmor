@@ -338,7 +338,7 @@ internal static class SaveMapper
         Building b = entry.Value;
         return new BuildingEntryDto(entry.Entity.Index, entry.Entity.Generation, content.Get(b.Def).Id, b.Level,
             NameOf(Construction.StateNames, (int)b.State, "building state"), b.TicksLeft, b.X, b.Y, b.Rotation, b.TargetX, b.TargetY,
-            b.TargetRotation, b.Settlement);
+            b.TargetRotation, b.Settlement, b.Discount);
     }
 
     private static TilesDto ToDto(TileChangesState tiles) => new(
@@ -1107,7 +1107,7 @@ internal static class SaveMapper
 
         return new ComponentEntry<Building>(new EntityId(dto.Index, dto.Generation), new Building(def, dto.Level,
             (BuildingState)ValueOf(Construction.StateNames, dto.State, "building state"), dto.TicksLeft, dto.X, dto.Y, dto.Rotation,
-            dto.TargetX, dto.TargetY, dto.TargetRotation, dto.Settlement));
+            dto.TargetX, dto.TargetY, dto.TargetRotation, dto.Settlement, dto.Discount));
     }
 
     private static ComponentEntry<Hero> ToHero(HeroEntryDto? h)

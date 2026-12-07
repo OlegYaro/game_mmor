@@ -746,12 +746,12 @@ public partial class InspectorPanel : Control
         // Step 3a: a site waiting to start gives back all it holds (the cancel of a blueprint is free).
         IReadOnlyList<ItemAmountDef> refund = building.State == BuildingState.Moving ? []
             : Blueprints.Of(world, Selected) is { } waiting ? Blueprints.PaidItems(def, waiting)
-            : Construction.Refund(def, building.Level, building.Level, content.Construction.CancelRefundPermille);
+            : Construction.Refund(def, building.Level, building.Level, content.Construction.CancelRefundPermille, building.Discount);
         SetText(_cancelInfo, BuildingText.Format(this, "ui.inspector.refund", BuildingText.FormatItems(this, content, refund)));
     }
 
     private static IReadOnlyList<ItemAmountDef> DemolishRefund(ContentCatalog content, BuildingDef def, Building building) =>
-        Construction.Refund(def, 1, building.Level, content.Construction.DemolishRefundPermille);
+        Construction.Refund(def, 1, building.Level, content.Construction.DemolishRefundPermille, building.Discount);
 
     // The localized reason for a refused check; for missing materials the missing amounts are listed.
     private string ReasonText(Simulation sim, BuildResult result, IReadOnlyList<ItemAmountDef> cost)

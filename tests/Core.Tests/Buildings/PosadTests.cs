@@ -97,7 +97,7 @@ public sealed class PosadTests
     }
 
     // A house placed (paid) outside the ring, near its east side, inside the territory.
-    private static EntityId PosadHouse(Simulation sim, RingPlan plan)
+    internal static EntityId PosadHouse(Simulation sim, RingPlan plan)
     {
         UnlockEraOf(sim, "house");
         GiveCost(sim, "house", 1);
@@ -107,7 +107,7 @@ public sealed class PosadTests
     }
 
     // Gives the ring's wood and runs until every site of it stands.
-    private static void BuildRing(Simulation sim, RingPlan plan)
+    internal static void BuildRing(Simulation sim, RingPlan plan)
     {
         GameWorld world = sim.World!;
         Give(sim, "wood", plan.Cost.Single(c => c.Item == "wood").Count);

@@ -75,6 +75,13 @@
             "minimum": 0,
             "maximum": 256,
             "description": "Besides the corners a wall ring puts a tower on a side about every this many tiles; 0: corners only (step 3a, A1-27) (provisional)."
+          },
+          "posadHousingDiscountPermille": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 900,
+            "description": "Thousandths taken off the level-1 cost of a house placed outside the walls that close the center in (the posad, step 3a A1-26); 0: no discount (provisional)."
           }
         },
         "required": [

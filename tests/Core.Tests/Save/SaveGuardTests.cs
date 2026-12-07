@@ -365,6 +365,7 @@ public sealed class SaveGuardTests
         ["Building.TargetY"] = ["BuildingEntryDto.targetY"],
         ["Building.TargetRotation"] = ["BuildingEntryDto.targetRotation"],
         ["Building.Settlement"] = ["BuildingEntryDto.settlement"],
+        ["Building.Discount"] = ["BuildingEntryDto.discount"],
         ["ComponentEntry<Hero>.Entity"] = ["HeroEntryDto"],
         ["ComponentEntry<Hero>.Value"] = ["HeroEntryDto"],
         ["Hero.Attack"] = ["HeroEntryDto.attack"],

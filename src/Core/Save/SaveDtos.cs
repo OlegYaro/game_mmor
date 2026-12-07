@@ -813,6 +813,7 @@ public sealed record MoverEntryDto(int Index, int Generation, int Goal, int Goal
 /// <param name="TargetY">Row of the new top-left tile while moving, -1 otherwise.</param>
 /// <param name="TargetRotation">Rotation at the new place while moving, -1 otherwise.</param>
 /// <param name="Settlement">Owning settlement (1: the player's).</param>
+/// <param name="Discount">Step 3a (A1-26): thousandths taken off the level-1 cost when it was placed in the posad; 0 when paid in full.</param>
 public sealed record BuildingEntryDto(
     int Index,
     int Generation,
@@ -826,7 +827,8 @@ public sealed record BuildingEntryDto(
     int TargetX,
     int TargetY,
     int TargetRotation,
-    int Settlement);
+    int Settlement,
+    int Discount = 0);
 
 /// <summary>One resident component with its owner (FR-NPC-01, FR-NPC-02). Its position and mover are in their stores.</summary>
 /// <param name="Index">Owner slot index.</param>

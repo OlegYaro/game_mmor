@@ -281,6 +281,12 @@ public readonly record struct PlacementResult(BuildResult Reason, int TileX, int
     /// </summary>
     public bool Waits { get; init; }
 
+    /// <summary>
+    /// Step 3a (A1-26): thousandths off the level-1 cost the placement earns (a house in the posad,
+    /// <see cref="Construction.PosadDiscountAt"/>); 0 otherwise and for a move.
+    /// </summary>
+    public int Discount { get; init; }
+
     /// <summary>True for a valid placement whose construction starts at once (nothing to clear, the materials paid).</summary>
     public bool IsReady => IsOk && Clearing == 0 && !Waits;
 

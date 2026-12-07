@@ -44,6 +44,8 @@ public partial class FootprintOverlay : Node2D
     private static readonly Color _selectionLine = new(1f, 0.9f, 0.3f, 0.95f);
     private static readonly Color _goodFill = new(0.35f, 0.95f, 0.25f, 0.22f);
     private static readonly Color _goodHatch = new(0.55f, 1f, 0.4f, 0.55f);
+    private static readonly Color _doorFill = new(1f, 0.9f, 0.5f, 0.5f);
+    private static readonly Color _doorLine = new(1f, 0.96f, 0.75f, 1f);
 
     private WorldView? _view;
     private BuildingSelection? _selection;
@@ -494,5 +496,19 @@ public partial class FootprintOverlay : Node2D
                 DrawPolyline([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]], amber ? _overLine : ok ? _okLine : _badLine, 1f);
             }
         }
+
+        // Step 3a (A1-18): the entrance — the road tile in front of the door, lit, with a stroke from the door's tile to it.
+        if (PreviewEntrance is { } door)
+        {
+            Vector2 road = BuildingGeometry.TileTop(art, world, door.DoorX, door.DoorY);
+            DrawTile(road, _doorFill, _doorLine);
+            DrawLine(BuildingGeometry.TileTop(art, world, door.X, door.Y), road, _doorLine, 2f);
+        }
     }
+
+    /// <summary>
+    /// Step 3a (A1-18): the entrance of the shown preview — where a road the player built touches the footprint (<see cref="Entrances"/>);
+    /// null without a preview or without such a road.
+    /// </summary>
+    public Entrance? PreviewEntrance => _hasPreview && _view?.Simulation?.World is { } world ? Entrances.Of(world, _x, _y, _width, _height) : null;
 }

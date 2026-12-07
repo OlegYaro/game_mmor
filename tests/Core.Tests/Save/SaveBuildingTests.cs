@@ -143,7 +143,7 @@ public sealed class SaveBuildingTests
         Assert.Equal(["campfire", "storage", "house"], buildings.Select(b => (string?)b!["building"]));
         JsonObject house = buildings[2]!.AsObject();
         Assert.Equal(
-            ["index", "generation", "building", "level", "state", "ticksLeft", "x", "y", "rotation", "targetX", "targetY", "targetRotation", "settlement"],
+            ["index", "generation", "building", "level", "state", "ticksLeft", "x", "y", "rotation", "targetX", "targetY", "targetRotation", "settlement", "discount"],
             house.Select(p => p.Key));
         Assert.Equal("moving", (string?)house["state"]);
         Assert.Equal(1, (int)house["targetRotation"]!);

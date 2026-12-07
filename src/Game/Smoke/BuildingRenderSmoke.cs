@@ -1007,6 +1007,18 @@ public static class BuildingRenderSmoke
             return $"roads: a house on the road is not refused with on_road ({mode.Placement.Reason})";
         }
 
+        // Step 3a (A1-18): a house pointed two tiles off the trail is moved up to it (not with Alt), and the ghost shows its door there.
+        (int sx, int sy) = mode.SnapToRoad(x + 3, y + 3);
+        if ((sx, sy) != (x + 3, y + 1) || mode.SnapToRoad(x + 3, y + 3, free: true) != (x + 3, y + 3))
+        {
+            return $"roads: a house pointed at {x + 3},{y + 3} is not moved up to the trail (it stands at {sx},{sy})";
+        }
+
+        if (!mode.Preview(sx, sy) || overlay.PreviewEntrance is not { Side: EntranceSide.North } door || door.DoorY != y)
+        {
+            return $"roads: the house by the trail shows no door on the trail ({mode.Placement.Reason}, {overlay.PreviewEntrance})";
+        }
+
         // The well and the market: on the shelf, refused with the era's reason before the village, drawn when they stand.
         mode.Cancel();
         bool beforeVillage = Construction.CurrentEra(sim).Order < 2;

@@ -84,15 +84,17 @@ public partial class GhostPlate : PanelContainer
     /// <summary>
     /// Shows the plate of <paramref name="def"/> (or a building moved, <paramref name="moving"/>): <paramref name="line"/> under the name,
     /// red when <paramref name="refused"/>, with the clock instead of the tick when the site will wait (<paramref name="waits"/>, step 3a);
-    /// the keys of the mode; the price is left out for a move.
+    /// the keys of the mode; the price is <paramref name="cost"/> (step 3a, A1-26: a house in the posad costs less at this spot, a house
+    /// moved out of it pays the rest), else the data's level-1 price, left out for a move.
     /// </summary>
-    public void ShowFor(Simulation sim, BuildingDef def, string line, bool refused, bool moving, bool dragging, bool waits = false)
+    public void ShowFor(Simulation sim, BuildingDef def, string line, bool refused, bool moving, bool dragging, bool waits = false,
+        IReadOnlyList<ItemAmountDef>? cost = null)
     {
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(def);
         _icon.Texture = WorkshopUi.BuildingIcon(def.Id);
         _name.Text = Tr(BuildingText.NameKey(def.Id));
-        ShowCosts(sim, moving ? [] : def.Levels[0].Cost);
+        ShowCosts(sim, cost ?? (moving ? [] : def.Levels[0].Cost));
         Refused = refused;
         Waits = waits && !refused;
         _line.Text = line;

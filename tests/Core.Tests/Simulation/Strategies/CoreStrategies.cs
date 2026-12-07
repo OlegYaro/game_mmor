@@ -145,6 +145,9 @@ internal sealed record SettlerOptions
     /// <summary>Wave 5b (Q2): the party's mode chosen on the first decision (null: the default, soft).</summary>
     public string? Mode { get; init; }
 
+    /// <summary>Step 3a (UX-09, the probe of AX43): the steward's course the bot sets at the start (null: it leaves «ровно»).</summary>
+    public string? Steward { get; init; }
+
     /// <summary>
     /// Wave 6: the campaign subjugates the camp (the third aim, <c>subjugate</c>) instead of plundering and burning it; the camps that
     /// already pay tribute are no target, so each campaign goes for the next free one.
@@ -187,6 +190,9 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         ["bow"] = 100000, ["berries"] = 100000, ["vegetable"] = 100000, ["bread"] = 100000, ["wheat"] = 100000, ["flour"] = 100000,
     };
 
+    /// <summary>What the settlers keep unsold of each good (the probe of AX43 sells by the same table, <see cref="GuidedStrategy"/>).</summary>
+    internal static IReadOnlyDictionary<string, int> KeepSurplus => _keepSurplus;
+
     private static readonly string[] _militaryGoods = ["sword", "bow", "ingot", "ore"];
 
     private readonly SettlerOptions _o = options;
@@ -204,6 +210,11 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
     protected override void Decide(BotContext bot)
     {
         bot.QueueBlueprints = _o.Blueprints;
+        if (_o.Steward is { } course && bot.World.StewardCourse != bot.Sim.Content.Steward.IndexOf(course))
+        {
+            bot.Enqueue(new Core.Sim.SetStewardCourseCommand(course)); // step 3a (AX43): the steward's course once, as the novice sets it
+        }
+
         if (_o.Mode is { } mode && bot.Tick == 0)
         {
             bot.Enqueue(new Core.Sim.ChooseModeCommand(mode)); // wave 5b: the iron mode is chosen at the start

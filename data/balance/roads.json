@@ -14,6 +14,9 @@
       "roadCostPermille": 600,
       "riverWadePermille": 3000,
       "pavedCostPermille": 450,
+      "entranceSnapTiles": 2,
+      "squareMinSide": 3,
+      "squareMinClass": "road",
       "built": [
         { "class": "trail", "cost": [], "decor": 0 },
         { "class": "road", "cost": [ { "item": "stone", "count": 1 } ], "era": "village", "decor": 1 },

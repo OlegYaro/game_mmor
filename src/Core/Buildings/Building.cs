@@ -48,6 +48,12 @@ public enum BuildingState : byte
 /// Owning settlement: <see cref="PlayerSettlement"/> in M2 (settlements become entities with ADR 0013, and this
 /// number then becomes a reference to one).
 /// </param>
+/// <param name="Discount">
+/// Step 3a (A1-26 «Посад»): thousandths taken off the level-1 cost when the building was placed (a house outside the walls,
+/// <see cref="Construction.PosadDiscountAt"/>); 0 for a building paid in full. It stays with the building, so a cancel or a demolition
+/// never gives back more than was paid, wherever the walls stand later; moving it out of the posad pays the rest
+/// (<see cref="Construction.MoveSurcharge"/>).
+/// </param>
 public readonly record struct Building(
     DefId Def,
     int Level,
@@ -59,7 +65,8 @@ public readonly record struct Building(
     int TargetX,
     int TargetY,
     int TargetRotation,
-    int Settlement) : IComponent
+    int Settlement,
+    int Discount = 0) : IComponent
 {
     /// <summary>The player's settlement.</summary>
     public const int PlayerSettlement = 1;
@@ -82,5 +89,6 @@ public readonly record struct Building(
         writer.WriteInt32(TargetY);
         writer.WriteInt32(TargetRotation);
         writer.WriteInt32(Settlement);
+        writer.WriteInt32(Discount);
     }
 }

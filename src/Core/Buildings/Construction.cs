@@ -687,7 +687,11 @@ public static class Construction
     /// appearance (level by level, cost order); items that round to 0 are left out.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The level range or the permille is invalid.</exception>
-    public static IReadOnlyList<ItemAmountDef> Refund(BuildingDef def, int fromLevel, int toLevel, int permille)
+    /// <remarks>
+    /// Step 3a (A1-26): with <paramref name="discount"/> (the building's <see cref="Building.Discount"/>) level 1 counts what was paid
+    /// for it (<see cref="FirstCost(BuildingDef, int)"/>), so a house placed in the posad never gives back more than it took.
+    /// </remarks>
+    public static IReadOnlyList<ItemAmountDef> Refund(BuildingDef def, int fromLevel, int toLevel, int permille, int discount = 0)
     {
         ArgumentNullException.ThrowIfNull(def);
         ArgumentOutOfRangeException.ThrowIfLessThan(fromLevel, 1);
@@ -700,7 +704,7 @@ public static class Construction
         var sums = new List<long>();
         for (int level = fromLevel; level <= toLevel; level++)
         {
-            foreach (ItemAmountDef entry in def.Levels[level - 1].Cost)
+            foreach (ItemAmountDef entry in level == 1 ? FirstCost(def, discount) : def.Levels[level - 1].Cost)
             {
                 int index = items.IndexOf(entry.Item);
                 if (index < 0)
@@ -727,6 +731,91 @@ public static class Construction
 
         return refund;
     }
+
+    /// <summary>
+    /// Step 3a (A1-26 «Посад»): the level-1 cost of <paramref name="def"/> with <paramref name="discount"/> thousandths off — per item
+    /// the count less its share rounded down, so an entry never drops to 0 and the price never rounds in the player's favour twice. The
+    /// data's cost itself without a discount.
+    /// </summary>
+    public static IReadOnlyList<ItemAmountDef> FirstCost(BuildingDef def, int discount)
+    {
+        ArgumentNullException.ThrowIfNull(def);
+        IReadOnlyList<ItemAmountDef> cost = def.Levels[0].Cost;
+        if (discount <= 0)
+        {
+            return cost;
+        }
+
+        var reduced = new ItemAmountDef[cost.Count];
+        for (int i = 0; i < reduced.Length; i++)
+        {
+            reduced[i] = cost[i] with { Count = cost[i].Count - (int)((long)cost[i].Count * Math.Min(discount, MaxDiscount) / 1000) };
+        }
+
+        return reduced;
+    }
+
+    /// <summary>The level-1 cost <paramref name="building"/> was placed for (<see cref="Building.Discount"/>).</summary>
+    public static IReadOnlyList<ItemAmountDef> FirstCost(ContentCatalog content, Building building) =>
+        FirstCost(DefOf(content, building), building.Discount);
+
+    /// <summary>
+    /// Step 3a (A1-26 «Посад»): thousandths off the level-1 cost of a new <paramref name="def"/> at (<paramref name="x"/>,
+    /// <paramref name="y"/>): <see cref="ConstructionBalanceDef.PosadHousingDiscountPermille"/> for a house (a building with resident
+    /// places, no fortification) whose middle tile lies outside the land the player's standing walls close in with the center
+    /// (<see cref="Enclosure.Walled"/>, the test of <see cref="Enclosure.InPosad"/>); 0 without such walls, inside them or for any other
+    /// building. Read-only; the order, the blueprint queue and the game's ghost all read this one.
+    /// </summary>
+    public static int PosadDiscountAt(Simulation sim, BuildingDef def, int x, int y, int rotation)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(def);
+        int permille = sim.Content.Construction.PosadHousingDiscountPermille;
+        if (permille <= 0 || def.Levels[0].Capacity <= 0 || def.Levels[0].Defense is not null || IsCenter(def) || Enclosure.Walled(sim) is not { } walled)
+        {
+            return 0;
+        }
+
+        (int width, int height) = FootprintOf(def, rotation);
+        return walled.Contains(x + ((width - 1) / 2), y + ((height - 1) / 2)) ? 0 : permille;
+    }
+
+    /// <summary>
+    /// Step 3a (A1-26): what moving <paramref name="building"/> to (<paramref name="x"/>, <paramref name="y"/>) costs — nothing, unless it
+    /// was placed with the posad's discount and the new place earns none: then the part of the level-1 cost the discount took off (the
+    /// order pays it and the building is a full-price one from then on). So a house cannot be placed cheap outside the walls and carried
+    /// in for free.
+    /// </summary>
+    public static IReadOnlyList<ItemAmountDef> MoveSurcharge(Simulation sim, Building building, int x, int y, int rotation)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (building.Discount <= 0)
+        {
+            return [];
+        }
+
+        BuildingDef def = DefOf(sim.Content, building);
+        if (PosadDiscountAt(sim, def, x, y, rotation) > 0)
+        {
+            return [];
+        }
+
+        IReadOnlyList<ItemAmountDef> full = def.Levels[0].Cost;
+        IReadOnlyList<ItemAmountDef> paid = FirstCost(def, building.Discount);
+        var rest = new List<ItemAmountDef>(full.Count);
+        for (int i = 0; i < full.Count; i++)
+        {
+            if (full[i].Count > paid[i].Count)
+            {
+                rest.Add(full[i] with { Count = full[i].Count - paid[i].Count });
+            }
+        }
+
+        return rest;
+    }
+
+    /// <summary>The largest <see cref="Building.Discount"/> (the bound of the data and of a loaded save).</summary>
+    public const int MaxDiscount = 900;
 
     /// <summary>
     /// The one placement check (FR-BUILD-01): for a new building of type <paramref name="buildingId"/>, or, with
@@ -885,7 +974,9 @@ public static class Construction
                 return PlacementResult.Refuse(BuildResult.EraLimit);
             }
 
-            if (!CanPay(sim, first.Cost))
+            // Step 3a (A1-26): a house outside the walls is cheaper; the site remembers the discount it was placed with.
+            int discount = PosadDiscountAt(sim, def, x, y, rotation);
+            if (!CanPay(sim, FirstCost(def, discount)))
             {
                 if (!clears)
                 {
@@ -895,8 +986,16 @@ public static class Construction
                 // Step 3a (A1-03): a blueprint that waits for its materials, while the queue has room.
                 return Blueprints.WaitingForMaterials(sim) >= sim.Content.Construction.BlueprintLimit
                     ? PlacementResult.Refuse(BuildResult.BlueprintLimit)
-                    : PlacementResult.Valid with { Clearing = clearing, Waits = true };
+                    : PlacementResult.Valid with { Clearing = clearing, Waits = true, Discount = discount };
             }
+
+            return clearing == 0 && discount == 0 ? PlacementResult.Valid : PlacementResult.Valid with { Clearing = clearing, Discount = discount };
+        }
+
+        // Step 3a (A1-26): a house placed with the posad's discount pays the rest when it moves to a place that earns none.
+        if (self.Discount > 0 && !CanPay(sim, MoveSurcharge(sim, self, x, y, rotation)))
+        {
+            return PlacementResult.Refuse(BuildResult.NotEnoughMaterials);
         }
 
         return clearing == 0 ? PlacementResult.Valid : PlacementResult.Valid with { Clearing = clearing };

@@ -57,9 +57,12 @@ internal static class BuildingRules
         BuildingDef def = sim.Content.Get<BuildingDef>(defId);
         BuildingLevelDef first = def.Levels[0];
         EntityId replaced = Construction.ReplacedCenter(sim, def);
+
+        // Step 3a (A1-26): a house in the posad is placed for less; the building keeps the discount it was paid with.
+        IReadOnlyList<ItemAmountDef> cost = Construction.FirstCost(def, check.Discount);
         if (!check.Waits)
         {
-            Spend(sim, first.Cost);
+            Spend(sim, cost);
         }
 
         IReadOnlyList<ItemAmountDef> lost = [];
@@ -80,10 +83,10 @@ internal static class BuildingRules
         (int width, int height) = Construction.FootprintOf(def, rotation);
         Occupy(world, entity, x, y, width, height, keepTrees: check.Clearing > 0);
         world.Buildings.Add(entity, new Building(defId, 1, BuildingState.Constructing, first.BuildTicks, x, y, rotation,
-            Building.NoTarget, Building.NoTarget, Building.NoTarget, Building.PlayerSettlement));
+            Building.NoTarget, Building.NoTarget, Building.NoTarget, Building.PlayerSettlement, check.Discount));
         if (check.Clearing > 0 || check.Waits)
         {
-            Blueprints.Add(world, entity, first.Cost.Select(c => check.Waits ? 0 : c.Count).ToArray());
+            Blueprints.Add(world, entity, cost.Select(c => check.Waits ? 0 : c.Count).ToArray());
         }
 
         Report(sim, PlaceBuildingCommand.KindName, BuildResult.Ok, entity, buildingId, x, y, lost);
@@ -183,6 +186,15 @@ internal static class BuildingRules
         BuildResult result = Construction.CheckPlacement(sim, def.Id, x, y, rotation, entity).Reason;
         if (result == BuildResult.Ok)
         {
+            // Step 3a (A1-26): a house placed with the posad's discount pays the rest when it leaves the posad, and is a full-price
+            // building from then on (a cancelled move does not give it back).
+            IReadOnlyList<ItemAmountDef> surcharge = Construction.MoveSurcharge(sim, building, x, y, rotation);
+            if (surcharge.Count > 0)
+            {
+                Spend(sim, surcharge);
+                building = building with { Discount = 0 };
+            }
+
             (int width, int height) = Construction.FootprintOf(def, rotation);
             Occupy(world, entity, x, y, width, height);
             world.Buildings.Get(entity) = building with
@@ -231,7 +243,7 @@ internal static class BuildingRules
             AddSlots(sim, returned, workshop.Buffer);
         }
 
-        returned.AddRange(Refund(sim, Construction.Refund(def, 1, building.Level, sim.Content.Construction.DemolishRefundPermille)));
+        returned.AddRange(Refund(sim, Construction.Refund(def, 1, building.Level, sim.Content.Construction.DemolishRefundPermille, building.Discount)));
         Remove(sim, world, entity, building, def);
         RefreshWalls(sim, world, def);
         Residents.ResidentRules.Evict(sim, entity);
@@ -309,7 +321,7 @@ internal static class BuildingRules
                 // residents cleared stay cleared land.
                 Blueprint? waiting = Blueprints.Of(world, entity);
                 Remove(sim, world, entity, building, def);
-                lost = Deliver(sim, Refund(sim, waiting is null ? Construction.Refund(def, building.Level, building.Level, permille) : Blueprints.PaidItems(def, waiting)));
+                lost = Deliver(sim, Refund(sim, waiting is null ? Construction.Refund(def, building.Level, building.Level, permille, building.Discount) : Blueprints.PaidItems(def, waiting)));
                 if (waiting is not null)
                 {
                     (int siteWidth, int siteHeight) = Construction.FootprintOf(def, building.Rotation);
@@ -462,7 +474,8 @@ internal static class BuildingRules
     {
         def = b.Def.Value >= 1 && b.Def.Value <= sim.Content.Count ? sim.Content.Get(b.Def) as BuildingDef : null;
         // A faction camp's building (slice C6) carries its settlement's number; Restore checks it against the table.
-        if (def is null || !Enum.IsDefined(b.State) || b.Settlement < Building.PlayerSettlement || b.Level < 1 || b.Level > def.Levels.Count)
+        if (def is null || !Enum.IsDefined(b.State) || b.Settlement < Building.PlayerSettlement || b.Level < 1 || b.Level > def.Levels.Count
+            || b.Discount < 0 || b.Discount > Construction.MaxDiscount)
         {
             return false;
         }

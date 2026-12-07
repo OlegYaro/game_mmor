@@ -134,6 +134,20 @@ internal static class StrategyCatalog
         // Step 3a, wave 3а.6 (UX-09): the novice who turns the steward to «строить» and otherwise follows the hints; compared with design
         // (STEP3A-GAUGE.md, «Волна 3а.6»).
         new("novice_steward", () => new GuidedStrategy("build"), _normal, Journal: true),
+
+        // Step 3a, the probes of AX43 (STEP3A-GAUGE.md, «Доделки 3а»): what holds the novice's town back. The novice with the steward who
+        // also sells his surplus the way design does, and design with the steward on «строить».
+        new("novice_trade", () => new GuidedStrategy(sellsSurplus: true), _normal, Journal: true),
+        new("novice_steward_trade", () => new GuidedStrategy("build", sellsSurplus: true), _normal, Journal: true),
+        Settler(new SettlerOptions
+        {
+            Name = "design_steward",
+            Description = "Проба AX43 (шаг 3а, доделки): design с курсом старосты «строить» — те же решения, что у design, плюс рутина старосты.",
+            Bows = true,
+            Blueprints = true,
+            Amenities = true,
+            Steward = "build",
+        }, _normal, journal: true),
         new("poi_hunter", () => new PoiHunterStrategy(), _normal, Journal: true),
         new("random", () => new RandomStrategy(), _normal, Journal: true),
         new("spam_house", () => new SpamStrategy("house", village: false), _normal, Journal: true),

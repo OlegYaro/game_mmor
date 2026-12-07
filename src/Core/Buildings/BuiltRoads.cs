@@ -168,6 +168,85 @@ public static class BuiltRoads
     }
 
     /// <summary>
+    /// Step 3a (A1-19 «Площадь»): the middle tile of the settlement's square, or null when it has none. A square is a block of
+    /// <see cref="RoadsBalanceDef.SquareMinSide"/> × that many tiles inside the center's territory, every tile a built road of at least
+    /// <see cref="RoadsBalanceDef.SquareMinClass"/> or a tile of the player's finished <paramref name="furniture"/> building (the well in
+    /// the middle of the square, which stands on no road). Of all such blocks the one whose middle tile is nearest the center's
+    /// (squared distance; ties: the upper row, then the left column). Worked out from the tiles on every call, never saved; nothing
+    /// random.
+    /// </summary>
+    public static (int X, int Y)? Square(Simulation sim, string? furniture = null)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        int side = sim.Content.Roads.SquareMinSide;
+        if (sim.World is not { } world || side <= 0 || world.Tiles.BuiltRoadTiles < (side * side) - 1 || Construction.GetTerritory(sim) is not { } land)
+        {
+            return null;
+        }
+
+        RoadClass least = sim.Content.Roads.SquareClass();
+        DefId furnitureId = default;
+        bool hasFurniture = furniture is not null && sim.Content.TryGetId(furniture, out furnitureId);
+        int left = Math.Max(0, land.CenterX - land.Radius);
+        int top = Math.Max(0, land.CenterY - land.Radius);
+        int right = Math.Min(world.Size - 1, land.CenterX + land.Radius);
+        int bottom = Math.Min(world.Size - 1, land.CenterY + land.Radius);
+        int width = right - left + 1;
+        if (width < side || bottom - top + 1 < side)
+        {
+            return null;
+        }
+
+        // run[x]: how many rows in a row, ending at the current one, column x has had `side` paved tiles ending at it.
+        int[] rows = new int[width];
+        (int X, int Y)? best = null;
+        long bestDistance = long.MaxValue;
+        for (int y = top; y <= bottom; y++)
+        {
+            int run = 0;
+            for (int x = left; x <= right; x++)
+            {
+                run = IsSquareTile(sim, world, x, y, least, hasFurniture, furnitureId) ? run + 1 : 0;
+                int column = x - left;
+                rows[column] = run >= side ? rows[column] + 1 : 0;
+                if (rows[column] < side)
+                {
+                    continue;
+                }
+
+                // The block's bottom-right tile is (x, y).
+                int mx = x - side + 1 + ((side - 1) / 2);
+                int my = y - side + 1 + ((side - 1) / 2);
+                long distance = ((long)(mx - land.CenterX) * (mx - land.CenterX)) + ((long)(my - land.CenterY) * (my - land.CenterY));
+                if (distance < bestDistance)
+                {
+                    (best, bestDistance) = ((mx, my), distance);
+                }
+            }
+        }
+
+        return best;
+    }
+
+    // A tile of a square: a built road good enough, or the player's finished furniture building (the well).
+    private static bool IsSquareTile(Simulation sim, GameWorld world, int x, int y, RoadClass least, bool hasFurniture, DefId furniture)
+    {
+        if (world.Tiles.GetBuiltRoad(x, y) >= least)
+        {
+            return true;
+        }
+
+        if (!hasFurniture)
+        {
+            return false;
+        }
+
+        EntityId owner = world.Tiles.GetOccupant(x, y);
+        return owner != EntityId.None && world.Buildings.TryGet(owner, out Building b) && b.Def == furniture
+            && b.Settlement == Building.PlayerSettlement && b.State is BuildingState.Active or BuildingState.Upgrading;
+    }
+
+    /// <summary>
     /// What <see cref="BuildRoadCommand"/> would do now: the line (or, with <paramref name="area"/>, the rectangle) between the two tiles,
     /// each tile checked, the ones laid within what the player can pay (<see cref="Construction.CountAvailable"/>); with
     /// <paramref name="remove"/> the built roads on it go instead. The game previews with it, the command executes it.

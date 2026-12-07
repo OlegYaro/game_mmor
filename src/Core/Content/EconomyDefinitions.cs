@@ -172,6 +172,15 @@ public sealed record ArmyUpkeepDef(
 /// Step 3a (A1-18): the roads the player builds (<see cref="Buildings.BuiltRoads"/>), one entry per class (trail, road, paved): the price of
 /// a tile and the era it needs. A tile's class is the better of its built and its trodden class.
 /// </param>
+/// <param name="EntranceSnapTiles">
+/// Step 3a (A1-18): a building placed with at most this many tiles between it and a built road is moved up to the road
+/// (<see cref="Buildings.Entrances.Snap"/>); 0: no snapping.
+/// </param>
+/// <param name="SquareMinSide">
+/// Step 3a (A1-19): a block of built road at least this many tiles on a side is a square (<see cref="Buildings.BuiltRoads.Square"/>): the
+/// army musters on it; 0: no squares.
+/// </param>
+/// <param name="SquareMinClass">Step 3a (A1-19): the worst class of built road that counts as a square's paving.</param>
 public sealed record RoadsBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 255)] [property: Description("Counter growth per step on a tile (provisional).")] int StepIncrement,
@@ -185,8 +194,26 @@ public sealed record RoadsBalanceDef(
     [property: Range(1, 1000)] [property: Description("Path step cost on a road relative to base, in thousandths; lower is faster (provisional).")] int RoadCostPermille,
     [property: Range(1000, 100000)] [property: Description("Path step cost and step duration of wading through a river tile relative to base, in thousandths; at least 1000 so a river is never cheaper than plain ground (provisional).")] int RiverWadePermille,
     [property: Range(1, 1000)] [property: Description("Step 3a (A1-18): path step cost on a paved road relative to base, in thousandths; below a road's (provisional).")] int PavedCostPermille,
-    [property: Description("Step 3a (A1-18): the roads the player builds, one entry per class (trail, road, paved): the price of a tile and the era it needs.")] IReadOnlyList<BuiltRoadDef> Built) : IContentDef
+    [property: Description("Step 3a (A1-18): the roads the player builds, one entry per class (trail, road, paved): the price of a tile and the era it needs.")] IReadOnlyList<BuiltRoadDef> Built,
+    [property: Range(0, 8)] [property: Description("Step 3a (A1-18): a building placed with this many tiles or fewer between it and a road the player built is moved up to the road, its entrance facing it; 0: no snapping (provisional).")] int EntranceSnapTiles = 0,
+    [property: Range(0, 16)] [property: Description("Step 3a (A1-19): a block of built road at least this many tiles on a side is a square, and the army musters on it; 0: no squares (provisional).")] int SquareMinSide = 0,
+    [property: RegularExpression("^(trail|road|paved)$")] [property: Description("Step 3a (A1-19): the worst class of built road that counts as a square's paving (provisional).")] string SquareMinClass = "road") : IContentDef
 {
+    /// <summary>The worst class of built road a square is paved with (<see cref="SquareMinClass"/>).</summary>
+    public Tiles.RoadClass SquareClass()
+    {
+        IReadOnlyList<string> names = Tiles.TileStateNames.RoadClasses;
+        for (int i = 1; i < names.Count; i++)
+        {
+            if (string.Equals(names[i], SquareMinClass, StringComparison.Ordinal))
+            {
+                return (Tiles.RoadClass)i;
+            }
+        }
+
+        return Tiles.RoadClass.Road;
+    }
+
     /// <summary>The built road of class <paramref name="kind"/>, or null when the player cannot build that class.</summary>
     public BuiltRoadDef? BuiltOf(Tiles.RoadClass kind)
     {

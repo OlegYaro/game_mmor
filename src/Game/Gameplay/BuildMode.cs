@@ -1049,9 +1049,37 @@ public partial class BuildMode : Node
             }
             else
             {
-                Preview(x, y);
+                // Step 3a (A1-18): the ghost goes up to the road next to the cursor, unless Alt is held.
+                (int sx, int sy) = SnapToRoad(x, y, Input.IsKeyPressed(Key.Alt));
+                Preview(sx, sy);
+                _lastPreview = (x, y, Rotation, sim.Tick);
             }
         }
+    }
+
+    /// <summary>
+    /// Step 3a (A1-18 «вход прилипает к дороге»): the tile the ghost stands on when the cursor points at (<paramref name="x"/>,
+    /// <paramref name="y"/>): moved up to a road the player built at most <c>entranceSnapTiles</c> away (<see cref="Entrances.Snap"/>),
+    /// when Core accepts that place; the pointed tile itself with <paramref name="free"/> (Alt), far from any road, or when the place by
+    /// the road is refused.
+    /// </summary>
+    public (int X, int Y) SnapToRoad(int x, int y, bool free = false)
+    {
+        if (free || _def is null || IsLineBuilding || _view?.Simulation is not { } sim)
+        {
+            return (x, y);
+        }
+
+        (int sx, int sy) = Entrances.Snap(sim, _def, x, y, Rotation);
+        if ((sx, sy) == (x, y))
+        {
+            return (x, y);
+        }
+
+        PlacementResult snapped = MovingBuilding != EntityId.None
+            ? Construction.CheckPlacement(sim, _def.Id, sx, sy, Rotation, MovingBuilding)
+            : Construction.CheckOrder(sim, _def.Id, sx, sy, Rotation);
+        return snapped.IsOk ? (sx, sy) : (x, y);
     }
 
     public override void _Input(InputEvent @event)
@@ -1230,7 +1258,8 @@ public partial class BuildMode : Node
                 else
                 {
                     // UI v2 wave 6 (CONTROLS §4.5 A): a click places one building and leaves the mode; Shift keeps it for one more.
-                    Preview(x, y);
+                    (int sx, int sy) = SnapToRoad(x, y, button.AltPressed); // step 3a (A1-18): the click builds where the ghost stood
+                    Preview(sx, sy);
                     if (Confirm() && !button.ShiftPressed && IsActive)
                     {
                         Cancel();
@@ -1348,8 +1377,33 @@ public partial class BuildMode : Node
             text = Placement.IsOk ? WaitText(sim) + Tr(hintKey) : BuildingText.Format(this, "build.hint.refused", Tr("build.reason." + Construction.NameOf(Placement.Reason)));
         }
 
-        _tooltip.ShowFor(sim, _def!, text, !good, MovingBuilding != EntityId.None, _dragging, waits: good && !_dragging && !Placement.IsReady);
+        _tooltip.ShowFor(sim, _def!, text, !good, MovingBuilding != EntityId.None, _dragging, waits: good && !_dragging && !Placement.IsReady,
+            cost: _dragging ? null : PriceHere(sim));
         _tooltip.Follow(GetViewport().GetMousePosition());
+    }
+
+    /// <summary>
+    /// Step 3a (A1-26): the price the plate shows at the previewed place — the level-1 cost less the posad's discount there for a new
+    /// building, what a house placed with that discount pays to move out of the posad for a move (nothing for any other move).
+    /// </summary>
+    public IReadOnlyList<ItemAmountDef> PriceHere(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (_def is null || !_hasAnchor)
+        {
+            return [];
+        }
+
+        if (MovingBuilding != EntityId.None)
+        {
+            return sim.World is { } world && world.Buildings.TryGet(MovingBuilding, out Building moving)
+                ? Construction.MoveSurcharge(sim, moving, _anchorX, _anchorY, Rotation)
+                : [];
+        }
+
+        // An accepted place carries its discount; a refused one is asked again, so the price is right over a red footprint too.
+        int discount = Placement.IsOk ? Placement.Discount : Construction.PosadDiscountAt(sim, _def, _anchorX, _anchorY, Rotation);
+        return Construction.FirstCost(_def, discount);
     }
 
     // Step 3a: what an accepted order will wait for, a line each («Расчистка: 3 …», «Чертёж 2 из 8 …»), or nothing for a ready site.
@@ -1362,6 +1416,26 @@ public partial class BuildMode : Node
         {
             int bonus = Core.Economy.GoodLand.BonusPercent(sim.Content, world, _def, _anchorX, _anchorY, Rotation);
             text += (bonus > 0 ? BuildingText.Format(this, "build.hint.good_land", bonus) : Tr("build.hint.plain_land")) + "\n";
+        }
+
+        // Step 3a (A1-26): a house outside the walls is cheaper (and robbed first); one carried out of the posad pays the discount back.
+        if (Placement.Discount > 0)
+        {
+            text += BuildingText.Format(this, "build.hint.posad", Placement.Discount / 10) + "\n";
+        }
+        else if (MovingBuilding != EntityId.None && PriceHere(sim).Count > 0)
+        {
+            text += Tr("build.hint.move_surcharge") + "\n";
+        }
+
+        // Step 3a (A1-18): the ghost stands by a road the player built, its entrance on that side.
+        if (_def is not null && !IsLineBuilding && sim.World is { } land)
+        {
+            (int width, int height) = Construction.FootprintOf(_def, Rotation);
+            if (Entrances.Of(land, _anchorX, _anchorY, width, height) is not null)
+            {
+                text += Tr("build.hint.entrance") + "\n";
+            }
         }
 
         foreach ((string key, object[] args) in SiteRules.WaitHints(Placement, Blueprints.WaitingForMaterials(sim), sim.Content.Construction.BlueprintLimit))

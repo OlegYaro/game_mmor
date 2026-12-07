@@ -223,6 +223,12 @@ internal static class JobSearch
     /// <paramref name="component"/> works next to: among the tiles with a neighbour in the component, the nearest
     /// (squared distance, ties to the lower index); -1 when none can be approached.
     /// </summary>
+    /// <remarks>
+    /// Step 3a (A1-18): the residents do not come by the building's entrance (<see cref="Entrances"/>). It was tried — a building a built
+    /// road touches approached at its door tile — and measured: the full gauge's design bot lost its bound of the gap between milestones
+    /// (13.3 days against 8.2) and the quick one a repelled raid, for a walk round the house nobody asked for. The entrance stays what the
+    /// ghost snaps to (AX33).
+    /// </remarks>
     public static int ApproachTile(ContentCatalog content, GameWorld world, Building building, int x, int y, int component)
     {
         (int width, int height) = Construction.FootprintOf(Construction.DefOf(content, building), building.Rotation);
