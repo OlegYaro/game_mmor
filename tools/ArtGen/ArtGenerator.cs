@@ -117,7 +117,7 @@ public static class ArtGenerator
 
         // Road and edge overlays (32x16) get their own shelves below the tiles; every shelf y is a multiple of 8, so the atlas grid stays 32x8.
         int overlayY = cy + shelfHeight;
-        int overlayRows = 1 + ((EdgeArt.Kinds.Count * (EdgeArt.Masks - 1) * EdgeArt.Variants) + (TilesAtlasWidth / EdgeArt.Width) - 1) / (TilesAtlasWidth / EdgeArt.Width);
+        int overlayRows = 1 + ((EdgeArt.Kinds.Count * (EdgeArt.Masks - 1) * EdgeArt.Variants) + (OverlayArt.KerbMasks - 1) + (2 * OverlayArt.Variants) + (TilesAtlasWidth / EdgeArt.Width) - 1) / (TilesAtlasWidth / EdgeArt.Width);
         Canvas tileAtlas = new(TilesAtlasWidth, overlayY + (OverlayArt.Height * overlayRows));
         for (int i = 0; i < tiles.Count; i++)
         {
@@ -164,6 +164,37 @@ public static class ArtGenerator
                     cells.Add(new AtlasCell(EdgeArt.CellId(kind, mask, v), "tiles", "overlay", edgeX, edgeY, EdgeArt.Width, EdgeArt.Height, EdgeArt.Origin.X, EdgeArt.Origin.Y, 0, v));
                     edgeX += EdgeArt.Width;
                 }
+            }
+        }
+
+        // Step 3a: the kerbs of the built roads continue on the same shelves.
+        for (int mask = 1; mask < OverlayArt.KerbMasks; mask++)
+        {
+            if (edgeX + OverlayArt.Width > TilesAtlasWidth)
+            {
+                edgeX = 0;
+                edgeY += OverlayArt.Height;
+            }
+
+            tileAtlas.Blit(OverlayArt.Kerb(mask), 0, 0, OverlayArt.Width, OverlayArt.Height, edgeX, edgeY);
+            cells.Add(new AtlasCell(OverlayArt.KerbId(mask), "tiles", "overlay", edgeX, edgeY, OverlayArt.Width, OverlayArt.Height, OverlayArt.Origin.X, OverlayArt.Origin.Y, 0, 0));
+            edgeX += OverlayArt.Width;
+        }
+
+        // Step 3a: the straight pieces of the packed road with wheel ruts, along x and along y.
+        foreach (bool alongX in new[] { true, false })
+        {
+            for (int v = 0; v < OverlayArt.Variants; v++)
+            {
+                if (edgeX + OverlayArt.Width > TilesAtlasWidth)
+                {
+                    edgeX = 0;
+                    edgeY += OverlayArt.Height;
+                }
+
+                tileAtlas.Blit(OverlayArt.RoadRuts(alongX, v), 0, 0, OverlayArt.Width, OverlayArt.Height, edgeX, edgeY);
+                cells.Add(new AtlasCell(OverlayArt.RutCellId(alongX, v), "tiles", "overlay", edgeX, edgeY, OverlayArt.Width, OverlayArt.Height, OverlayArt.Origin.X, OverlayArt.Origin.Y, 0, v));
+                edgeX += OverlayArt.Width;
             }
         }
 

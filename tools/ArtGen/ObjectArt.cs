@@ -232,6 +232,21 @@ public static class ObjectArt
         specs.Add(new Spec("yard_shed", CellSize, 1, 0, _ => DecorArt.YardWoodshed()));
         specs.Add(new Spec("yard_beehive", CellSize, 1, 0, _ => DecorArt.YardBeehive()));
         specs.Add(new Spec("yard_bench", CellSize, 1, 0, _ => DecorArt.YardBench()));
+
+        // Step 3a (A1-20, the rest of the idea's list): the yards of the workshops, the fields and the storages, and three more house items.
+        specs.Add(new Spec("yard_logs", CellSize, 1, 0, _ => DecorArt.YardLogs()));
+        specs.Add(new Spec("yard_sawhorse", CellSize, 1, 0, _ => DecorArt.YardSawhorse()));
+        specs.Add(new Spec("yard_scarecrow", CellSize, 1, 0, _ => DecorArt.YardScarecrow()));
+        specs.Add(new Spec("yard_balk_x", CellSize, 1, 0, _ => DecorArt.YardBalk(alongX: true)));
+        specs.Add(new Spec("yard_balk_y", CellSize, 1, 0, _ => DecorArt.YardBalk(alongX: false)));
+        specs.Add(new Spec("yard_sheaves", CellSize, 1, 0, _ => DecorArt.YardSheaves()));
+        specs.Add(new Spec("yard_crates", CellSize, 1, 0, _ => DecorArt.YardCrates()));
+        specs.Add(new Spec("yard_cart", CellSize, 1, 0, _ => DecorArt.YardCart()));
+        specs.Add(new Spec("yard_sacks", CellSize, 1, 0, _ => DecorArt.YardSacks()));
+        specs.Add(new Spec("yard_stones", CellSize, 1, 0, _ => DecorArt.YardStones()));
+        specs.Add(new Spec("yard_hens", CellSize, 1, 0, _ => DecorArt.YardHens()));
+        specs.Add(new Spec("yard_mud", CellSize, 1, 0, _ => DecorArt.YardMud()));
+        specs.Add(new Spec("yard_sweep", CellSize, 1, 0, _ => DecorArt.YardSweep()));
         return specs;
     }
 

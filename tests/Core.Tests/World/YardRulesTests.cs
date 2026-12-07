@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Core.Tests.Content;
 using Game.World;
 
 namespace Core.Tests.World;
@@ -18,8 +20,8 @@ public sealed class YardRulesTests
         return into;
     }
 
-    private static readonly YardItem[] _poorItems = [YardItem.FenceX, YardItem.FenceY, YardItem.Woodpile, YardItem.Trough, YardItem.Haystack, YardItem.Block];
-    private static readonly YardItem[] _richItems = [YardItem.PicketX, YardItem.PicketY, YardItem.Flowers, YardItem.Well, YardItem.Shed, YardItem.Beehive, YardItem.Bench, YardItem.Bed];
+    private static readonly YardItem[] _poorItems = [YardItem.FenceX, YardItem.FenceY, YardItem.Woodpile, YardItem.Trough, YardItem.Haystack, YardItem.Block, YardItem.Mud];
+    private static readonly YardItem[] _richItems = [YardItem.PicketX, YardItem.PicketY, YardItem.Flowers, YardItem.Well, YardItem.Shed, YardItem.Beehive, YardItem.Bench, YardItem.Bed, YardItem.Sweep];
 
     [Fact]
     public void TheSameHousesGiveTheSamePlanEveryTime()
@@ -163,5 +165,86 @@ public sealed class YardRulesTests
         Assert.Equal(all.Length, YardRules.ArtIds.Count);
         Assert.Equal(all.Length, YardRules.ArtIds.Distinct().Count());
         Assert.All(YardRules.ArtIds, id => Assert.StartsWith("yard_", id, StringComparison.Ordinal));
+        Assert.Equal(30, all.Length); // A1-20: «около 30 объектов»
+    }
+
+    // Step 3a (A1-20): every cell the rules name is in the generated atlas, and every yard cell of the atlas is one the rules use.
+    [Fact]
+    public void EveryYardCellOfTheRulesIsInTheAtlasAndEveryYardCellOfTheAtlasIsUsed()
+    {
+        using JsonDocument atlas = JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, "art", "atlas.json")));
+        HashSet<string> yardCells = atlas.RootElement.GetProperty("cells").EnumerateArray()
+            .Select(c => c.GetProperty("id").GetString()!)
+            .Where(id => id.StartsWith("yard_", StringComparison.Ordinal))
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Equal(YardRules.ArtIds.OrderBy(id => id, StringComparer.Ordinal), yardCells.OrderBy(id => id, StringComparer.Ordinal));
+
+        // And every item is rolled somewhere: by a house of some tier or by a building of some kind.
+        var rolled = new HashSet<YardItem>();
+        foreach (YardKind kind in Enum.GetValues<YardKind>())
+        {
+            foreach (YardTier tier in Enum.GetValues<YardTier>())
+            {
+                for (int i = 0; i < 1500; i++)
+                {
+                    rolled.Add(YardRules.RollAt(i, (i * 13) % 97, i % 2 == 0, tier, kind));
+                }
+            }
+        }
+
+        rolled.Remove(YardItem.None);
+        Assert.Equal(Enum.GetValues<YardItem>().Where(i => i != YardItem.None).OrderBy(i => i), rolled.OrderBy(i => i));
+    }
+
+    [Fact]
+    public void TheWorkshopsTheFieldsAndTheStoragesHaveYardsOfTheirOwnThings()
+    {
+        Assert.Equal(YardKind.House, YardRules.KindOf("house", "housing"));
+        Assert.Equal(YardKind.Lumber, YardRules.KindOf("sawmill", "extraction"));
+        Assert.Equal(YardKind.Field, YardRules.KindOf("wheat_field", "food"));
+        Assert.Equal(YardKind.Goods, YardRules.KindOf("storage", "storage"));
+        Assert.Equal(YardKind.Goods, YardRules.KindOf("market", "trade"));
+        Assert.Equal(YardKind.Stone, YardRules.KindOf("stonecutter", "extraction"));
+        Assert.Null(YardRules.KindOf("town_hall", "settlement_center"));
+        Assert.Null(YardRules.KindOf("wall", "defense"));
+
+        (YardKind Kind, YardItem[] Items)[] sets =
+        [
+            (YardKind.Lumber, [YardItem.Logs, YardItem.Sawhorse, YardItem.Woodpile, YardItem.Block]),
+            (YardKind.Field, [YardItem.BalkX, YardItem.BalkY, YardItem.Scarecrow, YardItem.Sheaves, YardItem.Haystack]),
+            (YardKind.Goods, [YardItem.Crates, YardItem.Sacks, YardItem.Cart, YardItem.Barrel]),
+            (YardKind.Stone, [YardItem.Stones, YardItem.Crates, YardItem.Cart]),
+        ];
+        foreach ((YardKind kind, YardItem[] items) in sets)
+        {
+            var seen = new HashSet<YardItem>();
+            for (int i = 0; i < 1000; i++)
+            {
+                bool side = i % 2 != 0;
+                YardItem item = YardRules.RollAt(i, (i * 7) % 61, side, YardTier.Poor, kind);
+                Assert.Equal(item, YardRules.RollAt(i, (i * 7) % 61, side, YardTier.Rich, kind)); // prosperity does not matter
+                Assert.False(item == YardItem.BalkX && side, "a balk along x across a side running along y");
+                Assert.False(item == YardItem.BalkY && !side, "a balk along y across a side running along x");
+                seen.Add(item);
+            }
+
+            seen.Remove(YardItem.None);
+            Assert.Equal(items.OrderBy(i => i), seen.OrderBy(i => i));
+        }
+
+        // A field's yard is a little larger than a workshop's, and nothing stands on the buildings.
+        (int X, int Y, int Width, int Height, YardKind Kind)[] sites = [(10, 10, 3, 2, YardKind.Lumber), (20, 10, 3, 3, YardKind.Field), (30, 10, 3, 2, YardKind.Goods), (40, 10, 2, 2, YardKind.Stone), (50, 10, 2, 2, YardKind.House)];
+        var plan = new List<(int X, int Y, YardItem Item)>();
+        YardRules.Plan(sites, (_, _) => true, 1000, plan);
+        foreach ((int sx, int sy, int w, int h, YardKind kind) in sites)
+        {
+            int beside = plan.Count(p => p.X >= sx - 1 && p.X <= sx + w && p.Y >= sy - 1 && p.Y <= sy + h);
+            Assert.InRange(beside, 1, YardRules.MaxOf(kind, YardTier.Rich));
+            Assert.DoesNotContain(plan, p => p.X >= sx && p.X < sx + w && p.Y >= sy && p.Y < sy + h);
+        }
+
+        Assert.Equal(YardRules.MaxWorkYard, YardRules.MaxOf(YardKind.Lumber, YardTier.Rich));
+        Assert.Equal(YardRules.MaxField, YardRules.MaxOf(YardKind.Field, YardTier.Poor));
+        Assert.Equal(YardRules.MaxPoor, YardRules.MaxOf(YardKind.House, YardTier.Poor));
     }
 }

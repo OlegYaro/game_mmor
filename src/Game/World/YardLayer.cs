@@ -29,7 +29,7 @@ public partial class YardLayer : Node
     private readonly List<(int X, int Y, YardItem Item)> _plan = [];
     private readonly List<(int X, int Y, YardItem Item)> _shown = [];
     private readonly List<Sprite2D> _sprites = [];
-    private readonly List<(int X, int Y, int Width, int Height)> _houses = [];
+    private readonly List<(int X, int Y, int Width, int Height, YardKind Kind)> _houses = [];
     private WorldView? _view;
     private Simulation? _sim;
     private Texture2D? _atlas;
@@ -117,7 +117,8 @@ public partial class YardLayer : Node
         }
     }
 
-    // The footprints of the finished houses of the player, in the order of the building store (stable).
+    // The footprints of the player's finished buildings that have a yard (houses, and since A1-20's second half the workshops, the fields
+    // and the storages: YardRules.KindOf), in the order of the building store (stable).
     private void CollectHouses(Simulation sim, GameWorld world)
     {
         _houses.Clear();
@@ -131,13 +132,13 @@ public partial class YardLayer : Node
             }
 
             BuildingDef def = Construction.DefOf(sim.Content, building);
-            if (def.Category != HouseCategory)
+            if (YardRules.KindOf(def.Id, def.Category) is not { } kind)
             {
                 continue;
             }
 
             (int width, int height) = Construction.FootprintOf(def, building.Rotation);
-            _houses.Add((building.X, building.Y, width, height));
+            _houses.Add((building.X, building.Y, width, height, kind));
         }
     }
 

@@ -193,6 +193,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "citystreets")
+        {
+            await RunCityStreetsAsync(); // step 3a acceptance: a built town with streets, square, yards and a ring of walls
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "orders")
         {
             await RunOrdersAsync(); // UI v2 wave 6: the ring of orders, the group panel, the resident's mini-card

@@ -56,18 +56,79 @@ public enum YardItem
 
     /// <summary>A bench along the x axis (a rich yard).</summary>
     Bench = 17,
+
+    /// <summary>Long logs waiting for the saw (beside a sawmill).</summary>
+    Logs = 18,
+
+    /// <summary>A sawhorse with a log on it (beside a sawmill).</summary>
+    Sawhorse = 19,
+
+    /// <summary>A scarecrow (beside a field).</summary>
+    Scarecrow = 20,
+
+    /// <summary>A balk with boundary stones along the x axis (beside a field's top or bottom side).</summary>
+    BalkX = 21,
+
+    /// <summary>A balk with boundary stones along the y axis (beside a field's left or right side).</summary>
+    BalkY = 22,
+
+    /// <summary>Sheaves of wheat in a stook (beside a field).</summary>
+    Sheaves = 23,
+
+    /// <summary>Wooden crates (beside a storage, a mill, a bakery, a market, a stonecutter or a mine).</summary>
+    Crates = 24,
+
+    /// <summary>A handcart with hay (beside a storage or a stonecutter; a middling house).</summary>
+    Cart = 25,
+
+    /// <summary>Burlap sacks (beside a storage, a mill, a bakery or a market).</summary>
+    Sacks = 26,
+
+    /// <summary>Dressed stone blocks (beside a stonecutter or a mine).</summary>
+    Stones = 27,
+
+    /// <summary>Hens pecking grain (a middling yard).</summary>
+    Hens = 28,
+
+    /// <summary>A mud puddle with a plank across (a poor yard).</summary>
+    Mud = 29,
+
+    /// <summary>A well sweep (a rich yard).</summary>
+    Sweep = 30,
+}
+
+/// <summary>
+/// Step 3a (A1-20): whose yard it is — the idea's list «у дома забор, грядка, бочка; у лесопилки брёвна и козлы; у поля пугало и межа; у склада
+/// ящики и телега».
+/// </summary>
+public enum YardKind
+{
+    /// <summary>A house: the yard follows the prosperity (<see cref="YardTier"/>).</summary>
+    House = 0,
+
+    /// <summary>A sawmill: logs, a sawhorse, a woodpile, a chopping block.</summary>
+    Lumber = 1,
+
+    /// <summary>A field: a balk, a scarecrow, sheaves, a haystack.</summary>
+    Field = 2,
+
+    /// <summary>A storage, a mill, a bakery or a market: crates, sacks, a handcart, a barrel.</summary>
+    Goods = 3,
+
+    /// <summary>A stonecutter or a mine: dressed stone, crates, a handcart.</summary>
+    Stone = 4,
 }
 
 /// <summary>How well off a yard is (step 3a, A1-20): the poor one has a wattle fence and a few things of the trade, the rich one pickets and a garden.</summary>
 public enum YardTier
 {
-    /// <summary>A poor yard: at most <see cref="YardRules.MaxPoor"/> things, a wattle fence, a trough, hay, a block, a woodpile.</summary>
+    /// <summary>A poor yard: at most <see cref="YardRules.MaxPoor"/> things, a wattle fence, a trough, hay, a block, a woodpile, mud.</summary>
     Poor = 0,
 
-    /// <summary>A middling yard: a fence, beds, barrels, a hen house, a laundry line.</summary>
+    /// <summary>A middling yard: a fence, beds, barrels, a hen house, a laundry line, hens, a handcart.</summary>
     Modest = 1,
 
-    /// <summary>A rich yard: pickets, flowers, a well with a bucket, a woodshed, bees, a bench.</summary>
+    /// <summary>A rich yard: pickets, flowers, a well with a bucket, a woodshed, bees, a bench, a well sweep.</summary>
     Rich = 2,
 }
 
@@ -75,8 +136,9 @@ public enum YardTier
 /// Q17 (VIS-12), step 3a (A1-20): the yards of the player's houses fill themselves — fences, beds, woodpiles and the like on the free tiles
 /// along a house's sides, picked by a hash of the tile and by how well off the house is (the town's prosperity, a little different from house to
 /// house by a hash of its place), so the same tile and the same prosperity always show the same thing and nothing is stored. A poor yard is
-/// small and plain, a rich one is full and tidy. Plain C# without Godot (the tests link it), like <see cref="DecorRules"/>: only the look,
-/// it blocks nothing and Core does not know it.
+/// small and plain, a rich one is full and tidy. Step 3a (A1-20, the rest of the idea): the workshops, the fields and the storages have yards
+/// of their own things (<see cref="YardKind"/>), thirty items in all. Plain C# without Godot (the tests link it), like <see cref="DecorRules"/>:
+/// only the look, it blocks nothing and Core does not know it.
 /// </summary>
 public static class YardRules
 {
@@ -118,7 +180,39 @@ public static class YardRules
         YardItem.Shed => "yard_shed",
         YardItem.Beehive => "yard_beehive",
         YardItem.Bench => "yard_bench",
+        YardItem.Logs => "yard_logs",
+        YardItem.Sawhorse => "yard_sawhorse",
+        YardItem.Scarecrow => "yard_scarecrow",
+        YardItem.BalkX => "yard_balk_x",
+        YardItem.BalkY => "yard_balk_y",
+        YardItem.Sheaves => "yard_sheaves",
+        YardItem.Crates => "yard_crates",
+        YardItem.Cart => "yard_cart",
+        YardItem.Sacks => "yard_sacks",
+        YardItem.Stones => "yard_stones",
+        YardItem.Hens => "yard_hens",
+        YardItem.Mud => "yard_mud",
+        YardItem.Sweep => "yard_sweep",
         _ => string.Empty,
+    };
+
+    /// <summary>Most yard items beside a building that is not a house (a workshop, a storage): the work yard is small.</summary>
+    public const int MaxWorkYard = 2;
+
+    /// <summary>Most yard items beside a field (its ring is long).</summary>
+    public const int MaxField = 3;
+
+    /// <summary>
+    /// Whose yard a building of type <paramref name="buildingId"/> and category <paramref name="category"/> has, or null when it has none
+    /// (the town hall, the walls, the military and the luxury buildings stand on their own).
+    /// </summary>
+    public static YardKind? KindOf(string buildingId, string category) => buildingId switch
+    {
+        "sawmill" => YardKind.Lumber,
+        "field" or "wheat_field" => YardKind.Field,
+        "storage" or "mill" or "bakery" or "market" => YardKind.Goods,
+        "stonecutter" or "mine" => YardKind.Stone,
+        _ => category == "housing" ? YardKind.House : null,
     };
 
     /// <summary>Every art id the yards use.</summary>
@@ -141,10 +235,10 @@ public static class YardRules
 
     /// <summary>
     /// The item tile (<paramref name="x"/>, <paramref name="y"/>) gets beside a house of <paramref name="tier"/>, of 100 (nothing for the rest):
-    /// poor — a wattle fence 30, a woodpile 8, a trough, hay and a block 6 each; middling — a fence 18, a bed 12, a woodpile, a barrel 8 each, a
-    /// hen house 6, a laundry line 6, hay 4; rich — pickets 24, flowers 14, a well 6, a woodshed 8, bees 5, a bench 5, a bed 6. A fence runs along the
-    /// house's side (<paramref name="besideLeftOrRight"/> runs it along y); a laundry line and a bench stand only along x (beside the top and the
-    /// bottom side), on the other sides they become a bed and flowers.
+    /// poor — a wattle fence 26, a woodpile 8, a trough, hay and a block 6 each, mud 8; middling — a fence 16, a bed 11, a woodpile 7, a barrel 7,
+    /// a hen house 5, a laundry line 6, hay 3, hens 6, a handcart 4; rich — pickets 22, flowers 12, a well 5, a woodshed 7, bees 5, a bench 5, a bed
+    /// 6, a well sweep 5. A fence runs along the house's side (<paramref name="besideLeftOrRight"/> runs it along y); a laundry line and a bench
+    /// stand only along x (beside the top and the bottom side), on the other sides they become a bed and flowers.
     /// </summary>
     public static YardItem RollAt(int x, int y, bool besideLeftOrRight, YardTier tier)
     {
@@ -153,51 +247,125 @@ public static class YardRules
         {
             YardTier.Poor => roll switch
             {
-                < 30 => besideLeftOrRight ? YardItem.FenceY : YardItem.FenceX,
-                < 38 => YardItem.Woodpile,
-                < 44 => YardItem.Trough,
-                < 50 => YardItem.Haystack,
-                < 56 => YardItem.Block,
+                < 26 => besideLeftOrRight ? YardItem.FenceY : YardItem.FenceX,
+                < 34 => YardItem.Woodpile,
+                < 40 => YardItem.Trough,
+                < 46 => YardItem.Haystack,
+                < 52 => YardItem.Block,
+                < 60 => YardItem.Mud,
                 _ => YardItem.None,
             },
             YardTier.Modest => roll switch
             {
-                < 18 => besideLeftOrRight ? YardItem.FenceY : YardItem.FenceX,
-                < 30 => YardItem.Bed,
-                < 38 => YardItem.Woodpile,
-                < 46 => YardItem.Barrel,
-                < 52 => YardItem.Coop,
-                < 58 => besideLeftOrRight ? YardItem.Bed : YardItem.Laundry,
-                < 62 => YardItem.Haystack,
+                < 16 => besideLeftOrRight ? YardItem.FenceY : YardItem.FenceX,
+                < 27 => YardItem.Bed,
+                < 34 => YardItem.Woodpile,
+                < 41 => YardItem.Barrel,
+                < 46 => YardItem.Coop,
+                < 52 => besideLeftOrRight ? YardItem.Bed : YardItem.Laundry,
+                < 55 => YardItem.Haystack,
+                < 61 => YardItem.Hens,
+                < 65 => YardItem.Cart,
                 _ => YardItem.None,
             },
             _ => roll switch
             {
-                < 24 => besideLeftOrRight ? YardItem.PicketY : YardItem.PicketX,
-                < 38 => YardItem.Flowers,
-                < 44 => YardItem.Well,
-                < 52 => YardItem.Shed,
-                < 57 => YardItem.Beehive,
-                < 62 => besideLeftOrRight ? YardItem.Flowers : YardItem.Bench,
-                < 68 => YardItem.Bed,
+                < 22 => besideLeftOrRight ? YardItem.PicketY : YardItem.PicketX,
+                < 34 => YardItem.Flowers,
+                < 39 => YardItem.Well,
+                < 46 => YardItem.Shed,
+                < 51 => YardItem.Beehive,
+                < 56 => besideLeftOrRight ? YardItem.Flowers : YardItem.Bench,
+                < 62 => YardItem.Bed,
+                < 67 => YardItem.Sweep,
                 _ => YardItem.None,
             },
         };
     }
 
     /// <summary>
+    /// The item tile (<paramref name="x"/>, <paramref name="y"/>) gets beside a building of <paramref name="kind"/>: a house as
+    /// <see cref="RollAt(int, int, bool, YardTier)"/>; the others, whatever the prosperity, of 100 — a sawmill: logs 22, a sawhorse 16, a
+    /// woodpile 12, a chopping block 8; a field: a balk 24 (along the side, like a fence), a scarecrow 14, sheaves 14, hay 6; a storage, a mill,
+    /// a bakery or a market: crates 20, sacks 14, a handcart 10, a barrel 10; a stonecutter or a mine: stone 28, crates 12, a handcart 8.
+    /// </summary>
+    public static YardItem RollAt(int x, int y, bool besideLeftOrRight, YardTier tier, YardKind kind)
+    {
+        if (kind == YardKind.House)
+        {
+            return RollAt(x, y, besideLeftOrRight, tier);
+        }
+
+        uint roll = Hash(x, y, 0x165667B1u) % 100;
+        return kind switch
+        {
+            YardKind.Lumber => roll switch
+            {
+                < 22 => YardItem.Logs,
+                < 38 => YardItem.Sawhorse,
+                < 50 => YardItem.Woodpile,
+                < 58 => YardItem.Block,
+                _ => YardItem.None,
+            },
+            YardKind.Field => roll switch
+            {
+                < 24 => besideLeftOrRight ? YardItem.BalkY : YardItem.BalkX,
+                < 38 => YardItem.Scarecrow,
+                < 52 => YardItem.Sheaves,
+                < 58 => YardItem.Haystack,
+                _ => YardItem.None,
+            },
+            YardKind.Goods => roll switch
+            {
+                < 20 => YardItem.Crates,
+                < 34 => YardItem.Sacks,
+                < 44 => YardItem.Cart,
+                < 54 => YardItem.Barrel,
+                _ => YardItem.None,
+            },
+            _ => roll switch
+            {
+                < 28 => YardItem.Stones,
+                < 40 => YardItem.Crates,
+                < 48 => YardItem.Cart,
+                _ => YardItem.None,
+            },
+        };
+    }
+
+    /// <summary>Most yard items beside a building of <paramref name="kind"/> whose house tier is <paramref name="tier"/>.</summary>
+    public static int MaxOf(YardKind kind, YardTier tier) => kind switch
+    {
+        YardKind.House => MaxOf(tier),
+        YardKind.Field => MaxField,
+        _ => MaxWorkYard,
+    };
+
+    /// <summary>
     /// Plans the yards of <paramref name="houses"/> (footprints, in a stable order) into <paramref name="into"/>: the tiles along each
-    /// side (not the corners) that <paramref name="free"/> allows, each at most once, at most <see cref="MaxOf"/> per house; how well off a
+    /// side (not the corners) that <paramref name="free"/> allows, each at most once, at most <see cref="MaxOf(YardTier)"/> per house; how well off a
     /// house's yard is follows <paramref name="permille"/>, the town's prosperity in thousandths (<see cref="HouseWorth"/>).
     /// </summary>
     public static void Plan(IReadOnlyList<(int X, int Y, int Width, int Height)> houses, Func<int, int, bool> free, int permille, List<(int X, int Y, YardItem Item)> into)
     {
         ArgumentNullException.ThrowIfNull(houses);
+        Plan([.. houses.Select(h => (h.X, h.Y, h.Width, h.Height, YardKind.House))], free, permille, into);
+    }
+
+    /// <summary>
+    /// Plans the yards of <paramref name="sites"/> (footprints with whose yard it is, in a stable order) into <paramref name="into"/>: the
+    /// tiles along each side (not the corners) that <paramref name="free"/> allows, each at most once and never on another site, at most
+    /// <see cref="MaxOf(YardKind, YardTier)"/> per site; a house's yard follows <paramref name="permille"/> (<see cref="HouseWorth"/>), the
+    /// others have their own things whatever the prosperity.
+    /// </summary>
+    public static void Plan(IReadOnlyList<(int X, int Y, int Width, int Height, YardKind Kind)> sites, Func<int, int, bool> free, int permille, List<(int X, int Y, YardItem Item)> into)
+    {
+        ArgumentNullException.ThrowIfNull(sites);
         ArgumentNullException.ThrowIfNull(free);
         ArgumentNullException.ThrowIfNull(into);
         into.Clear();
         var taken = new HashSet<(int, int)>();
-        foreach ((int hx, int hy, int w, int h) in houses)
+        foreach ((int hx, int hy, int w, int h, YardKind _) in sites)
         {
             for (int x = hx; x < hx + w; x++)
             {
@@ -208,10 +376,10 @@ public static class YardRules
             }
         }
 
-        foreach ((int hx, int hy, int w, int h) in houses)
+        foreach ((int hx, int hy, int w, int h, YardKind kind) in sites)
         {
             YardTier tier = TierOf(HouseWorth(permille, hx, hy));
-            int most = MaxOf(tier);
+            int most = MaxOf(kind, tier);
             int count = 0;
             foreach ((int x, int y, bool side) in Ring(hx, hy, w, h))
             {
@@ -220,7 +388,7 @@ public static class YardRules
                     break;
                 }
 
-                if (taken.Contains((x, y)) || !free(x, y) || RollAt(x, y, side, tier) is not (not YardItem.None and var item))
+                if (taken.Contains((x, y)) || !free(x, y) || RollAt(x, y, side, tier, kind) is not (not YardItem.None and var item))
                 {
                     continue;
                 }

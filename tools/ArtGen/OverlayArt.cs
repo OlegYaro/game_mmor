@@ -7,9 +7,10 @@ namespace ArtGen;
 /// the paved road the player builds); the variant is a shape variation (pick it by a coordinate hash).
 /// Every cell is 32x16 with origin (16, 8), the centre of the top face, and <c>height</c> 0. The renderer puts the origin on
 /// the ground centre of the cell and lifts it exactly like the ground tile: 8 px up per height step (the same alternative
-/// tile / texture-origin shift the ground uses). The art covers only the inside of the diamond and keeps a transparent rim,
-/// so the ground edge and the neighbouring tiles stay visible. A road tile is nearly opaque over its whole top face, so
-/// adjacent road tiles read as one continuous surface; a trail is a half-transparent worn patch that lets the ground show through.
+/// tile / texture-origin shift the ground uses). A road and a paved road are opaque over the whole diamond, so adjacent tiles
+/// read as one continuous surface without a seam; a trail is a worn patch with a ragged edge that reaches the rim and lets
+/// the ground show through. Step 3a: the edge of a road the player built is a separate kerb cell (<c>kerb_m1..15</c>, a dark
+/// line along the masked edges) that the game lays over the tile where the street ends.
 /// Ore veins are bold ragged copper-orange streaks that leave most of the ground texture
 /// visible, so they look like seams inside the mountain earth rather than separate objects.
 /// </para>
@@ -173,72 +174,161 @@ public static class OverlayArt
         }
     }
 
-    // Worn earth: a dense core and ragged half-transparent patches around it; the variant shifts the ragged edge.
+    // Worn earth: a dense core and a ragged edge that reaches the rim of the diamond, so that a line of trail tiles reads as one path and
+    // not as a row of separate patches (step 3a: the built trail was a dotted line, the patches stopped 3–6 px short of the rim). The
+    // variant shifts the ragged edge. Darker than the stone and the steppe, lighter than the grass and the forest.
     private static Rgba Trail(int m, uint h, int variant)
     {
-        Rgba earth = Rgba.Hex(0x9A7B52);
-        int reach = 20 + (int)(h % 7) + (variant % 2);
-        if (m > reach)
+        Rgba earth = Rgba.Hex(0x8F6C45);
+        if (m >= Width)
         {
             return default;
         }
 
-        if (m <= 12)
+        if (m <= 18)
         {
-            return (h >> 5) % 5 == 0 ? earth.Scale(82) with { A = 200 } : earth with { A = 190 };
+            return (h >> 5) % 5 == 0 ? earth.Scale(84) with { A = 225 } : earth with { A = 215 };
         }
 
-        return (h >> 3) % 3 == 0 ? default : earth.Scale(90) with { A = 110 };
+        if (m <= 25 + (int)(h % 4) + (variant % 2))
+        {
+            return (h >> 3) % 6 == 0 ? earth.Scale(90) with { A = 150 } : earth.Scale(96) with { A = 200 };
+        }
+
+        return (h >> 3) % 2 == 0 ? default : earth.Scale(92) with { A = 140 };
     }
 
-    // Step 3a (A1-18): a paved road the player builds — opaque grey setts on the diamond grid (stones of 6 px along both diagonals with
-    // dark joints, each stone its own shade), a darker kerb on the rim; the transparent rim is 1 px wide like the road's.
+    // Step 3a (A1-18): a paved road the player builds — opaque light setts on the diamond grid (stones of 6 px along both diagonals with
+    // dark joints, each stone its own shade) over the whole diamond, so that neighbouring tiles join without a seam; the setts are warm and
+    // lighter than the mountain's stone and the joints dark, so the pattern reads on any ground and in the winter's pale light. The edge of
+    // the street is the kerb (<see cref="Kerb"/>), drawn only where the street ends.
     private static Rgba Paved(int m, int x, int y, int variant)
     {
-        Rgba sett = Rgba.Hex(0xA39E92);
-        if (m > 30)
+        Rgba sett = Rgba.Hex(0xCFC4AC);
+        if (m >= Width)
         {
             return default;
         }
 
-        if (m > 27)
+        // Diagonal coordinates of the tile's grid (2:1). A neighbouring tile is 32 units further along one of them, so with stones of 8
+        // units the joints run on across the tile edges; the variant changes only the shades of the stones.
+        int u = x + (2 * y);
+        int v = x - (2 * y) + 64;
+        if (u % 8 == 0 || v % 8 == 0)
         {
-            return sett.Scale(66);
+            return Rgba.Hex(0x5E5446);
         }
 
-        // Diagonal coordinates of the tile's grid (2:1), shifted per variant so neighbouring tiles do not repeat.
-        int u = x + (2 * y) + (variant * 2);
-        int v = x - (2 * y) + 64 + (variant * 3);
-        if (u % 6 == 0 || v % 6 == 0)
-        {
-            return sett.Scale(62);
-        }
-
-        uint stone = TileArt.Hash(29, (uint)(u / 6), (uint)(v / 6));
-        Rgba shade = sett.Shift((int)(stone % 13) - 6);
-        return (u % 6 == 1 || v % 6 == 1) ? shade.Shift(14) : shade;
+        uint stone = TileArt.Hash((uint)(29 + variant), (uint)(u / 8), (uint)(v / 8));
+        Rgba shade = sett.Shift((int)(stone % 17) - 8);
+        return (u % 8 == 1 || v % 8 == 1) ? shade.Shift(16) : (u % 8 == 7 || v % 8 == 7) ? shade.Scale(86) : shade;
     }
 
-    // Packed road: opaque light surface, darker rim, pebbles and worn streaks; the transparent rim is 1 px wide.
+    // Packed road: an opaque surface of light packed gravel over the whole diamond (neighbouring tiles join without a seam), grey pebbles
+    // and worn streaks, paler and greyer than the steppe's sand; its edge is the kerb, drawn only where the road ends.
     private static Rgba Road(int m, uint h)
     {
-        Rgba packed = Rgba.Hex(0xCBB88C);
-        if (m > 30)
+        Rgba packed = Rgba.Hex(0xD3C4A2);
+        if (m >= Width)
         {
             return default;
         }
 
-        if (m > 27)
+        return (h % 9) switch
         {
-            return packed.Scale(72);
-        }
-
-        return (h % 11) switch
-        {
-            0 => packed.Scale(80),
-            1 => packed.Shift(18),
+            0 => packed.Scale(82),
+            1 => packed.Shift(14),
             2 => Rgba.Hex(0x8E9094),
+            3 => packed.Scale(90),
             _ => packed,
         };
+    }
+
+    /// <summary>Road cell id with wheel ruts (step 3a), e.g. <c>road_x_v2</c>: <paramref name="alongX"/> along the map's x axis, else along y.</summary>
+    public static string RutCellId(bool alongX, int variant) => $"road_{(alongX ? "x" : "y")}_v{variant}";
+
+    /// <summary>
+    /// Step 3a: a straight piece of the packed road with two wheel ruts along it (<paramref name="alongX"/>: along the map's x axis, down to
+    /// the right on the screen; else along y), the same surface as <c>road_v</c> around them. The ruts lie on the same diagonal lines in
+    /// every tile, so they run on along a street; the game uses these cells where a road runs straight, the plain one at crossings and ends.
+    /// </summary>
+    public static Canvas RoadRuts(bool alongX, int variant)
+    {
+        Canvas c = new(Width, Height);
+        Rgba rut = Rgba.Hex(0x8F7A5A);
+        for (int y = 0; y < Height; y++)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                int m = Math.Abs((2 * x) + 1 - Width) + (2 * Math.Abs((2 * y) + 1 - Height));
+                if (m >= Width)
+                {
+                    continue;
+                }
+
+                // Distance across the road from its middle line: along x the middle keeps x − 2y, along y it keeps x + 2y.
+                int across = alongX ? Math.Abs(x - (2 * y)) : Math.Abs(x + (2 * y) - 32);
+                uint h = TileArt.Hash(12, (uint)variant, (uint)((y * Width) + x));
+                Rgba p = across is 6 or 7 ? ((h % 5) == 0 ? rut.Shift(14) : rut)
+                    : across is 5 or 8 ? Road(m, h).Scale(88)
+                    : Road(m, h);
+                c.Set(x, y, p);
+            }
+        }
+
+        return c;
+    }
+
+    /// <summary>Number of kerb masks (1..15; 0 means no kerb).</summary>
+    public const int KerbMasks = 16;
+
+    /// <summary>Kerb cell id, e.g. <c>kerb_m5</c> (step 3a).</summary>
+    public static string KerbId(int mask) => $"kerb_m{mask}";
+
+    /// <summary>
+    /// Step 3a: the kerb of a road the player built — a dark line along the edges of the tile in <paramref name="mask"/> (bits as the edge
+    /// overlays: 1 upper-left (x−1, y), 2 upper-right (x, y−1), 4 lower-right (x+1, y), 8 lower-left (x, y+1)) and a soft shade inside it.
+    /// The game draws it over a road tile on each side where the neighbour is a lesser road or none, so a street has an outline on grass,
+    /// stone, sand and snow alike, while the tiles inside it join without a line.
+    /// </summary>
+    public static Canvas Kerb(int mask)
+    {
+        if (mask is <= 0 or >= KerbMasks)
+        {
+            throw new ArgumentOutOfRangeException(nameof(mask));
+        }
+
+        Canvas c = new(Width, Height);
+        Rgba line = new(38, 28, 20, 215);
+        Rgba shade = new(38, 28, 20, 90);
+        for (int y = 0; y < Height; y++)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                if (!TileArt.InDiamond(x, y))
+                {
+                    continue;
+                }
+
+                // Distance from each edge in the half-pixel units of EdgeArt: 0 on the rim; one pixel down is 4, one across is 2.
+                int px = (2 * x) + 1 - Width;
+                int py = (2 * y) + 1 - Height;
+                int nearest = int.MaxValue;
+                if ((mask & 1) != 0) nearest = Math.Min(nearest, Width - (-px - (2 * py)));
+                if ((mask & 2) != 0) nearest = Math.Min(nearest, Width - (px - (2 * py)));
+                if ((mask & 4) != 0) nearest = Math.Min(nearest, Width - (px + (2 * py)));
+                if ((mask & 8) != 0) nearest = Math.Min(nearest, Width - (-px + (2 * py)));
+                if (nearest < 6)
+                {
+                    c.Set(x, y, line);
+                }
+                else if (nearest < 11)
+                {
+                    c.Set(x, y, shade);
+                }
+            }
+        }
+
+        return c;
     }
 }

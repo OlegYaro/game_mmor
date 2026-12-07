@@ -11,12 +11,13 @@ namespace Game.World;
 /// <summary>The layers of one 32×32 chunk (ADR 0010): flat ground, edge overlays, river ribbons, road overlays, y-sorted objects and decor. Cells use map coordinates.</summary>
 public sealed class WorldChunk
 {
-    internal WorldChunk(TileMapLayer ground, TileMapLayer edges, RiverLayer river, TileMapLayer roads, TileMapLayer objects, TileMapLayer decor)
+    internal WorldChunk(TileMapLayer ground, TileMapLayer edges, RiverLayer river, TileMapLayer roads, TileMapLayer kerbs, TileMapLayer objects, TileMapLayer decor)
     {
         Ground = ground;
         Edges = edges;
         River = river;
         Roads = roads;
+        Kerbs = kerbs;
         Objects = objects;
         Decor = decor;
     }
@@ -44,6 +45,16 @@ public sealed class WorldChunk
     /// right after it). Cells use map coordinates.
     /// </summary>
     public TileMapLayer Roads { get; }
+
+    /// <summary>
+    /// Step 3a: kerb layer — the dark edge of the built roads (<see cref="RoadKerbs"/>) over <see cref="Roads"/> on each side where the
+    /// street ends (no y-sort, same z as the ground, drawn right after the roads). Rebuilt with the objects, and together with
+    /// <see cref="Roads"/> when a neighbouring chunk's tiles change (its roads decide the kerbs and the ruts along the shared border).
+    /// </summary>
+    public TileMapLayer Kerbs { get; }
+
+    /// <summary>The neighbouring chunks' tile versions (summed) the kerbs were built for (<see cref="Kerbs"/>).</summary>
+    internal long KerbNeighbours { get; set; }
 
     /// <summary>Objects layer (y-sorted under the shared objects root).</summary>
     public TileMapLayer Objects { get; }
@@ -75,6 +86,9 @@ public sealed class WorldChunk
 public sealed class ChunkManager
 {
     private const int GroundZBase = -1000;
+
+    // The four edge neighbours in the order of the edge overlays' mask bits.
+    private static readonly (int Dx, int Dy)[] _sides = [(-1, 0), (0, -1), (1, 0), (0, 1)];
     private const int VisibleMargin = 1;
     private const int KeepMargin = 2;
 
@@ -526,6 +540,8 @@ public sealed class ChunkManager
         BuildObjects(chunk);
         chunk.Roads.ZIndex = ground.ZIndex;
         chunk.Roads.Visible = true;
+        chunk.Kerbs.ZIndex = ground.ZIndex;
+        chunk.Kerbs.Visible = true;
         chunk.Objects.Visible = true;
         chunk.Decor.Visible = chunk.HasDecor;
     }
@@ -550,6 +566,7 @@ public sealed class ChunkManager
         }
 
         BuildRoads(chunk);
+        BuildKerbs(chunk);
         BuildDecor(chunk);
     }
 
@@ -692,6 +709,7 @@ public sealed class ChunkManager
         TileMapLayer layer = chunk.Roads;
         layer.Clear();
         TileChanges tiles = _world!.Tiles;
+        FogOfWar fog = _world.Fog;
         WorldArt art = _art!;
         TerrainMap terrain = _world.Map.Terrain;
         int x0 = chunk.Coord.X * ChunkCoord.Size;
@@ -702,13 +720,16 @@ public sealed class ChunkManager
             {
                 int x = x0 + lx;
                 int y = y0 + ly;
-                if (_fogChunk[(ly * ChunkCoord.Size) + lx] == (byte)FogState.Unknown)
+                if (fog.GetState(x, y) == FogState.Unknown)
                 {
                     continue;
                 }
 
+                // Step 3a: a packed road running straight shows its wheel ruts along the street (RoadKerbs.RunOf).
                 int variant = WorldArt.OverlayVariantOf(x, y);
-                Vector2I? overlay = !tiles.HasRoads ? null : art.OverlayTile(tiles.GetRoadClass(x, y), variant);
+                RoadClass road = tiles.HasRoads ? tiles.GetRoadClass(x, y) : RoadClass.None;
+                Vector2I? overlay = road == RoadClass.None ? null
+                    : art.RoadTile(road, road == RoadClass.Road ? RoadKerbs.RunOf(ShownRoad(x - 1, y), ShownRoad(x, y - 1), ShownRoad(x + 1, y), ShownRoad(x, y + 1)) : RoadRun.None, variant);
                 overlay ??= art.VeinTile(tiles.GetEffectiveResource(x, y), variant);
                 if (overlay is not { } cell)
                 {
@@ -719,6 +740,71 @@ public sealed class ChunkManager
                 layer.SetCell(new Vector2I(x, y), WorldArt.GroundSource, cell, height);
             }
         }
+    }
+
+    // Step 3a: the kerbs of the chunk's road tiles (RoadKerbs): a dark line on each side whose neighbour is a lesser road, none or
+    // unexplored; neighbours across the chunk border are read from the map. Remembers the neighbouring chunks' tile versions, so the
+    // kerbs along the border follow a road laid next door (RefreshStale).
+    private void BuildKerbs(WorldChunk chunk)
+    {
+        TileMapLayer layer = chunk.Kerbs;
+        layer.Clear();
+        chunk.KerbNeighbours = NeighbourTileVersions(chunk.Coord);
+        GameWorld world = _world!;
+        TileChanges tiles = world.Tiles;
+        if (!tiles.HasRoads)
+        {
+            return;
+        }
+
+        WorldArt art = _art!;
+        TerrainMap terrain = world.Map.Terrain;
+        int x0 = chunk.Coord.X * ChunkCoord.Size;
+        int y0 = chunk.Coord.Y * ChunkCoord.Size;
+        for (int y = y0; y < y0 + ChunkCoord.Size; y++)
+        {
+            for (int x = x0; x < x0 + ChunkCoord.Size; x++)
+            {
+                RoadClass own = ShownRoad(x, y);
+                if (own == RoadClass.None)
+                {
+                    continue;
+                }
+
+                int mask = RoadKerbs.MaskOf(own, tiles.GetBuiltRoad(x, y) != RoadClass.None, ShownRoad(x - 1, y), ShownRoad(x, y - 1), ShownRoad(x + 1, y), ShownRoad(x, y + 1));
+                if (art.KerbTile(mask) is { } cell)
+                {
+                    layer.SetCell(new Vector2I(x, y), WorldArt.GroundSource, cell, art.VisualHeight(terrain.GetBiome(x, y), terrain.GetFeatures(x, y), terrain.GetHeight(x, y)));
+                }
+            }
+        }
+    }
+
+    // The road class drawn on a tile: none off the map or on an unexplored tile.
+    private RoadClass ShownRoad(int x, int y)
+    {
+        GameWorld world = _world!;
+        return (uint)x >= (uint)world.Size || (uint)y >= (uint)world.Size || world.Fog.GetState(x, y) == FogState.Unknown
+            ? RoadClass.None
+            : world.Tiles.GetRoadClass(x, y);
+    }
+
+    // The sum of the tile versions of the four edge neighbours of a chunk (those on the map).
+    private long NeighbourTileVersions(ChunkCoord coord)
+    {
+        TileChanges tiles = _world!.Tiles;
+        long sum = 0;
+        foreach ((int dx, int dy) in _sides)
+        {
+            int cx = coord.X + dx;
+            int cy = coord.Y + dy;
+            if ((uint)cx < (uint)_chunksPerSide && (uint)cy < (uint)_chunksPerSide)
+            {
+                sum += tiles.GetChunkVersion(cx, cy);
+            }
+        }
+
+        return sum;
     }
 
     /// <summary>Number of vein streak cells a chunk must show on tiles without a road (smoke test).</summary>
@@ -846,6 +932,12 @@ public sealed class ChunkManager
             {
                 _stale.Add(chunk);
             }
+            else if (tiles.HasRoads && NeighbourTileVersions(chunk.Coord) != chunk.KerbNeighbours)
+            {
+                // Step 3a: a road laid next door changes the kerbs and the ruts along the shared border; only the road layers are rebuilt.
+                BuildRoads(chunk);
+                BuildKerbs(chunk);
+            }
         }
 
         StaleCount = _stale.Count;
@@ -940,6 +1032,16 @@ public sealed class ChunkManager
             OcclusionEnabled = false,
         };
         // Crowns, bushes and grass bend in the wind (ADR 0016); the material's mask keeps the other objects still.
+        var kerbs = new TileMapLayer
+        {
+            Name = $"Kerbs{_groundRoot.GetChildCount()}",
+            TileSet = tileSet,
+            YSortEnabled = false,
+            RenderingQuadrantSize = ChunkCoord.Size,
+            CollisionEnabled = false,
+            NavigationEnabled = false,
+            OcclusionEnabled = false,
+        };
         var objects = new TileMapLayer
         {
             Name = $"Objects{_groundRoot.GetChildCount()}",
@@ -964,9 +1066,10 @@ public sealed class ChunkManager
         _groundRoot.AddChild(edges);
         _groundRoot.AddChild(river);
         _groundRoot.AddChild(roads);
+        _groundRoot.AddChild(kerbs);
         _objectsRoot.AddChild(objects);
         _objectsRoot.AddChild(decor);
-        return new WorldChunk(ground, edges, river, roads, objects, decor);
+        return new WorldChunk(ground, edges, river, roads, kerbs, objects, decor);
     }
 
     private void Deactivate(WorldChunk chunk)
@@ -975,12 +1078,14 @@ public sealed class ChunkManager
         chunk.Edges.Clear();
         chunk.River.Clear();
         chunk.Roads.Clear();
+        chunk.Kerbs.Clear();
         chunk.Objects.Clear();
         chunk.Decor.Clear();
         chunk.Ground.Visible = false;
         chunk.Edges.Visible = false;
         chunk.River.Visible = false;
         chunk.Roads.Visible = false;
+        chunk.Kerbs.Visible = false;
         chunk.Objects.Visible = false;
         chunk.Decor.Visible = false;
         chunk.IsActive = false;

@@ -201,6 +201,12 @@ public sealed class WorldArt
     // Vein overlay tiles (ground source, one alternative per height step) per variant (ore only since coal left, 24.10.2026).
     private readonly Vector2I[] _veinOverlays = new Vector2I[OverlayVariants];
 
+    // Step 3a: kerb tiles of the built roads (ground source, one alternative per height step) per mask 1..15 (index 0 unused).
+    private readonly Vector2I[] _kerbs = new Vector2I[16];
+
+    // Step 3a: straight packed road tiles with wheel ruts (ground source, one alternative per height step): along x × variant, then along y.
+    private readonly Vector2I[] _ruts = new Vector2I[2 * OverlayVariants];
+
     /// <summary>Shape variants per edge overlay (kind × mask).</summary>
     public const int EdgeVariants = 2;
 
@@ -336,6 +342,30 @@ public sealed class WorldArt
             built._veinOverlays[v] = AddTile(ground, cell, groundUnit, heights: Heights);
         }
 
+        for (int mask = 1; mask < 16; mask++)
+        {
+            string id = $"kerb_m{mask}";
+            if (!table.TryGet(id, out AtlasCell cell) || cell.Kind != "overlay")
+            {
+                error = $"Art table has no kerb cell '{id}'.";
+                return false;
+            }
+
+            built._kerbs[mask] = AddTile(ground, cell, groundUnit, heights: Heights);
+        }
+
+        for (int r = 0; r < 2 * OverlayVariants; r++)
+        {
+            string id = $"road_{(r < OverlayVariants ? "x" : "y")}_v{r % OverlayVariants}";
+            if (!table.TryGet(id, out AtlasCell cell) || cell.Kind != "overlay")
+            {
+                error = $"Art table has no road cell '{id}'.";
+                return false;
+            }
+
+            built._ruts[r] = AddTile(ground, cell, groundUnit, heights: Heights);
+        }
+
         // Edge overlays: a stronger neighbouring kind spills over the shared edge of a tile (ADR 0010).
         for (int k = 0; k < EdgeKinds; k++)
         {
@@ -402,6 +432,24 @@ public sealed class WorldArt
         RoadClass.Road => _overlays[OverlayVariants + variant],
         RoadClass.Paved => _overlays[(2 * OverlayVariants) + variant],
         _ => null,
+    };
+
+    /// <summary>
+    /// Step 3a: the kerb cell of a built road (source <see cref="GroundSource"/>; the alternative is the height step) — a dark line
+    /// along the edges in <paramref name="mask"/> (bits as <see cref="EdgeTile"/>: upper-left, upper-right, lower-right, lower-left),
+    /// or null for mask 0.
+    /// </summary>
+    public Vector2I? KerbTile(int mask) => mask is > 0 and < 16 ? _kerbs[mask] : null;
+
+    /// <summary>
+    /// Step 3a: the overlay of a road tile as it runs (<see cref="RoadKerbs.RunOf"/>): a packed road running straight gets its wheel ruts
+    /// along the street; any other tile its plain cell (<see cref="OverlayTile"/>).
+    /// </summary>
+    public Vector2I? RoadTile(RoadClass road, RoadRun run, int variant) => (road, run) switch
+    {
+        (RoadClass.Road, RoadRun.AlongX) => _ruts[variant],
+        (RoadClass.Road, RoadRun.AlongY) => _ruts[OverlayVariants + variant],
+        _ => OverlayTile(road, variant),
     };
 
     /// <summary>

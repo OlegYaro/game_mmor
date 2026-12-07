@@ -35,7 +35,7 @@ public sealed class AtlasTests
     // direction). The hero, the residents and the enemy fighters live in the creature atlas since ADR 0018 (CreatureAtlasTests).
     // Wave 4: the four kinds of places of power and a taken place; wave 5b-1: the cauldron, the oil's splash, the stone and the
     // four carried ladders; wave 5b-2: two tents, the camp fire, the war banner and the rubble of a burnt hut; wave 6: the banner of a subjugated camp.
-    private const int ObjectCellCount = 118; // wave 4a: the two wall crack overlays and the rubble; Q17: the four yard cells; step 3a (A1-20): thirteen more
+    private const int ObjectCellCount = 131; // wave 4a: the two wall crack overlays and the rubble; Q17: the four yard cells; step 3a (A1-20): thirteen more, then thirteen more (30 yard cells)
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "archer", "specialist", "unemployed"];
@@ -205,6 +205,81 @@ public sealed class AtlasTests
                 {
                     Assert.NotEqual(0, art.Tiles.Get(overlay.X + 16, overlay.Y + 8).A);
                 }
+
+                if (kind is "road" or "paved")
+                {
+                    // Step 3a: a road covers the whole diamond, rim included, so the tiles of a street join without a seam of ground.
+                    for (int y = 0; y < 16; y++)
+                    {
+                        for (int x = 0; x < 32; x++)
+                        {
+                            bool inside = TileArt.InDiamond(x, y);
+                            Assert.True(inside == (art.Tiles.Get(overlay.X + x, overlay.Y + y).A == 255), $"{kind}_v{v} at {x},{y}");
+                        }
+                    }
+                }
+            }
+        }
+
+        // Step 3a: the kerbs of the built roads, one per mask of edges: a dark line on the masked edges and nothing on the others.
+        for (int mask = 1; mask < OverlayArt.KerbMasks; mask++)
+        {
+            AtlasCell kerb = art.Cells.Single(c => c.Id == OverlayArt.KerbId(mask));
+            Assert.Equal(("tiles", "overlay", 32, 16, 16, 8, 0), (kerb.Atlas, kerb.Kind, kerb.W, kerb.H, kerb.OriginX, kerb.OriginY, kerb.Height));
+            (int X, int Y)[] rims = [(8, 4), (23, 4), (23, 11), (8, 11)]; // a pixel on the upper-left, upper-right, lower-right, lower-left edge
+            for (int bit = 0; bit < 4; bit++)
+            {
+                Rgba pixel = art.Tiles.Get(kerb.X + rims[bit].X, kerb.Y + rims[bit].Y);
+                if ((mask & (1 << bit)) != 0)
+                {
+                    Assert.True(pixel.A >= 200 && pixel.R < 60, $"kerb_m{mask} has no dark line on edge {bit}");
+                }
+                else
+                {
+                    Assert.Equal(0, pixel.A);
+                }
+            }
+
+            Assert.Equal(0, art.Tiles.Get(kerb.X + 16, kerb.Y + 8).A);
+        }
+
+        // Step 3a: the straight packed road with wheel ruts — the whole diamond, a darker rut either side of the middle line.
+        foreach (bool alongX in new[] { true, false })
+        {
+            for (int v = 0; v < OverlayArt.Variants; v++)
+            {
+                AtlasCell ruts = art.Cells.Single(c => c.Id == OverlayArt.RutCellId(alongX, v));
+                Assert.Equal(("tiles", "overlay", 32, 16, 16, 8, 0), (ruts.Atlas, ruts.Kind, ruts.W, ruts.H, ruts.OriginX, ruts.OriginY, ruts.Height));
+                Assert.Equal(255, art.Tiles.Get(ruts.X + 1, ruts.Y + 8).A);
+                Assert.Equal(0, art.Tiles.Get(ruts.X, ruts.Y).A);
+
+                // Six or seven units off the middle line through the centre (16, 8) a rut: along x the line keeps x − 2y, along y x + 2y.
+                int light = 0;
+                int middle = 0;
+                for (int y = 0; y < 16; y++)
+                {
+                    for (int x = 0; x < 32; x++)
+                    {
+                        if (!TileArt.InDiamond(x, y))
+                        {
+                            continue;
+                        }
+
+                        Rgba p = art.Tiles.Get(ruts.X + x, ruts.Y + y);
+                        int across = alongX ? Math.Abs(x - (2 * y)) : Math.Abs(x + (2 * y) - 32);
+                        if (across is 6 or 7)
+                        {
+                            Assert.True(p.R + p.G + p.B < 420, $"{ruts.Id} at {x},{y} is no rut");
+                        }
+                        else if (across <= 2)
+                        {
+                            middle++;
+                            light += p.R + p.G + p.B > 480 ? 1 : 0;
+                        }
+                    }
+                }
+
+                Assert.True(light * 2 > middle, $"{ruts.Id}: the middle of the road is dark ({light} of {middle} light)");
             }
         }
 
