@@ -17,6 +17,14 @@ if (args.Length >= 3 && args[0] == "buildings")
     return;
 }
 
+if (args.Length >= 3 && args[0] == "houses")
+{
+    // houses <out.png> <zoom>: the house of every level in the village, town and fortress look.
+    File.WriteAllBytes(args[1], PngWriter.Encode(Preview.Enlarge(Preview.HouseEras(), int.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture))));
+    Console.WriteLine("artgen: houses -> " + args[1]);
+    return;
+}
+
 if (args.Length >= 4 && args[0] == "walls")
 {
     // walls <out.png> <zoom> <row>...: a scene of fortifications, one string per tile row (see Preview.Walls).

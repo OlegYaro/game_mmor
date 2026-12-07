@@ -186,6 +186,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "cityera")
+        {
+            await RunCityEraAsync(); // step 3a wave 3а.4: the three looks of the town, the recolouring wave, the yards by prosperity
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "orders")
         {
             await RunOrdersAsync(); // UI v2 wave 6: the ring of orders, the group panel, the resident's mini-card

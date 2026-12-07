@@ -34,11 +34,36 @@ public enum Glow : byte
     Fire = 2,
 }
 
+/// <summary>
+/// What a building pixel is made of (step 3a, VIS-10): the buildings atlas carries it in the alpha channel as <c>246 + value</c>
+/// (247..250 of 255; 251..254 are the dolls' tags, <c>creature.gdshader</c>), and <c>building.gdshader</c> recolours the tagged pixels by era.
+/// </summary>
+public enum Material : byte
+{
+    /// <summary>Not tagged: drawn as it is.</summary>
+    None = 0,
+
+    /// <summary>Timber: posts, rails, braces.</summary>
+    Wood = 1,
+
+    /// <summary>Masonry: the footing, quoins, chimneys, stone walls.</summary>
+    Stone = 2,
+
+    /// <summary>The roof: tiles, slate, thatch.</summary>
+    Roof = 3,
+
+    /// <summary>Doors and shutters: the cloth and paint of the house.</summary>
+    Door = 4,
+}
+
 /// <summary>RGBA pixel buffer with integer-only scanline polygon fill and Bresenham lines (no anti-aliasing).</summary>
 public sealed class Canvas
 {
     // The glow of each pixel, created by the first tagged write (most canvases never have one).
     private byte[]? _glow;
+
+    // The material of each pixel, created by the first tagged write (only the buildings have one).
+    private byte[]? _material;
 
     /// <summary>Creates a fully transparent canvas.</summary>
     public Canvas(int width, int height)
@@ -67,12 +92,28 @@ public sealed class Canvas
     public Glow GlowAt(int x, int y) =>
         _glow is null || (uint)x >= (uint)Width || (uint)y >= (uint)Height ? Glow.None : (Glow)_glow[(y * Width) + x];
 
-    /// <summary>Sets a pixel (and its glow, see <see cref="Tag"/>); positions outside the canvas are ignored.</summary>
+    /// <summary>The material every following <see cref="Set"/> gives its pixel (None clears it); drawing code sets it round timber, stone, roofs and doors.</summary>
+    public Material Mat { get; set; }
+
+    /// <summary>True when some pixel was ever written with a material.</summary>
+    public bool HasMaterial => _material is not null;
+
+    /// <summary>The material of a pixel; None outside the canvas.</summary>
+    public Material MaterialAt(int x, int y) =>
+        _material is null || (uint)x >= (uint)Width || (uint)y >= (uint)Height ? Material.None : (Material)_material[(y * Width) + x];
+
+    /// <summary>Sets a pixel (and its glow and material, see <see cref="Tag"/> and <see cref="Mat"/>); positions outside the canvas are ignored.</summary>
     public void Set(int x, int y, Rgba c)
     {
         if ((uint)x >= (uint)Width || (uint)y >= (uint)Height)
         {
             return;
+        }
+
+        if (_material is not null || Mat != Material.None)
+        {
+            _material ??= new byte[Width * Height];
+            _material[(y * Width) + x] = (byte)Mat;
         }
 
         if (_glow is not null || Tag != Glow.None)
@@ -272,6 +313,7 @@ public sealed class Canvas
     public void Blit(Canvas src, int sx, int sy, int w, int h, int dx, int dy)
     {
         Glow tag = Tag;
+        Material mat = Mat;
         for (int j = 0; j < h; j++)
         {
             for (int i = 0; i < w; i++)
@@ -280,13 +322,38 @@ public sealed class Canvas
                 if (p.A != 0)
                 {
                     Tag = src.GlowAt(sx + i, sy + j);
+                    Mat = src.MaterialAt(sx + i, sy + j);
                     Set(dx + i, dy + j, p);
                 }
             }
         }
 
         Tag = tag;
+        Mat = mat;
     }
+
+    /// <summary>
+    /// Writes the materials of the tagged opaque pixels into their alpha channel (<c>246 + material</c>: 247 timber, 248 stone, 249 roof,
+    /// 250 doors and shutters); the game's <c>building.gdshader</c> reads them back, a plain sprite shows them as 97 % opaque.
+    /// </summary>
+    public void BakeMaterials()
+    {
+        if (_material is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _material.Length; i++)
+        {
+            if (_material[i] != 0 && Pixels[(i * 4) + 3] == 255)
+            {
+                Pixels[(i * 4) + 3] = (byte)(MaterialMarkBase + _material[i]);
+            }
+        }
+    }
+
+    /// <summary>Alpha of a pixel of material <see cref="Material.None"/> plus its value: the mark of material <c>m</c> is <c>MaterialMarkBase + m</c>.</summary>
+    public const int MaterialMarkBase = 246;
 
     /// <summary>Returns a copy mirrored horizontally (pixel x becomes Width - 1 - x).</summary>
     public Canvas FlippedX()
@@ -297,11 +364,13 @@ public sealed class Canvas
             for (int x = 0; x < Width; x++)
             {
                 result.Tag = GlowAt(x, y);
+                result.Mat = MaterialAt(x, y);
                 result.Set(Width - 1 - x, y, Get(x, y));
             }
         }
 
         result.Tag = Glow.None;
+        result.Mat = Material.None;
 
         return result;
     }

@@ -236,6 +236,9 @@ public static class ArtGenerator
     // Variant of the finished frame without the sails of a mill (BuildingArt.DrawBare, ADR 0018).
     private const int BareVariant = 101;
 
+    // First variant of the era frames of a house (VIS-11): 200 + the index in BuildingArt.HouseEras.
+    private const int EraVariantBase = 200;
+
     // Frames of variable size, shelf-packed left to right in building, level, stage order. A wall also has a frame per neighbour
     // mask (stages 2 and 3), wall stairs one per side they lean on (every stage), a finished tower its front parapet; the
     // plain frame comes first.
@@ -273,6 +276,13 @@ public static class ArtGenerator
                 {
                     frames.Add((level, BuildingArt.Stages - 1, BareVariant));
                 }
+                else if (b.Id == "house")
+                {
+                    for (int era = 0; era < BuildingArt.HouseEras.Count; era++)
+                    {
+                        frames.Add((level, BuildingArt.Stages - 1, EraVariantBase + era));
+                    }
+                }
                 else if (b.Id == "wall_stairs")
                 {
                     for (int stage = 0; stage < BuildingArt.Stages; stage++)
@@ -304,16 +314,20 @@ public static class ArtGenerator
         Canvas atlas = new(BuildingsAtlasWidth, cy + shelfHeight);
         foreach ((BuildingSpec b, int level, int stage, int variant, int x, int y) in placed)
         {
+            bool eraFrame = variant >= EraVariantBase && variant < EraVariantBase + BuildingArt.HouseEras.Count;
+            string? era = eraFrame ? BuildingArt.HouseEras[variant - EraVariantBase] : null;
             Canvas frame = variant < 0 ? BuildingArt.Draw(b, level, stage)
                 : variant == BareVariant ? BuildingArt.DrawBare(b, level)
+                : eraFrame ? BuildingArt.DrawEra(b, level, era!)
                 : b.Id == "wall" ? BuildingArt.DrawWall(b, level, stage, variant)
                 : b.Id == "tower" ? BuildingArt.DrawTowerFront(b, level)
                 : BuildingArt.DrawStairs(b, level, stage, variant);
             atlas.Blit(frame, 0, 0, frame.Width, frame.Height, x, y);
             Pt origin = BuildingArt.Origin(b);
-            IReadOnlyList<(string Name, int X, int Y)> anchors = variant < 0 || variant == BareVariant ? BuildingArt.Anchors(b, level, stage) : [];
+            IReadOnlyList<(string Name, int X, int Y)> anchors = variant < 0 || variant == BareVariant || eraFrame ? BuildingArt.Anchors(b, level, stage, era) : [];
             string id = variant < 0 ? BuildingArt.FrameId(b.Id, level, stage)
                 : variant == BareVariant ? BuildingArt.BareFrameId(b.Id, level)
+                : eraFrame ? BuildingArt.EraFrameId(b.Id, level, era!)
                 : b.Id == "wall" ? BuildingArt.MaskedFrameId(b.Id, level, stage, variant)
                 : b.Id == "tower" ? BuildingArt.FrontFrameId(b.Id, level)
                 : BuildingArt.StairsFrameId(level, stage, variant);
@@ -321,6 +335,8 @@ public static class ArtGenerator
                 anchors.Count == 0 ? null : anchors));
         }
 
+        // The materials go into the alpha channel last: the light atlas above still reads the glow, not the alpha.
+        atlas.BakeMaterials();
         return atlas;
     }
 

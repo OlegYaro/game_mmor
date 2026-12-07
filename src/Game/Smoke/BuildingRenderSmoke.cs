@@ -328,6 +328,12 @@ public static class BuildingRenderSmoke
             return yards;
         }
 
+        string? looks = CheckEraLook(layer, house);
+        if (looks is not null)
+        {
+            return looks;
+        }
+
         sim.Enqueue(new UpgradeBuildingCommand(house));
         sim.Step();
         layer.Refresh();
@@ -382,6 +388,37 @@ public static class BuildingRenderSmoke
 
         GD.Print($"Smoke buildings: house {hx},{hy} smokes at level 2 from the '{frame.Id}' chimney anchor {anchor}, not while built, at level 1 or upgrading; demolition removes it");
         return null;
+    }
+
+    // Step 3a (VIS-10, VIS-11): a finished house shows the plain frame in the village look and the frame of its era in the others, each with
+    // its shader material (the marks of the frame recoloured); the look changes at once on a quick setting of the effects and with a wave
+    // otherwise (here: houses at the centre go first, nothing is left waiting after the wave's time).
+    private static string? CheckEraLook(BuildingLayer layer, EntityId house)
+    {
+        var table = new[] { (BuildingLook.Village, "house_l1_s3"), (BuildingLook.Town, "house_l1_s3_town"), (BuildingLook.Fortress, "house_l1_s3_fortress") };
+        try
+        {
+            foreach ((BuildingLook look, string frame) in table)
+            {
+                layer.LookOverride = look;
+                layer.Refresh(0);
+                layer.Refresh(BuildingLooks.WaveSeconds + 1);
+                if (layer.FrameIdOf(house) != frame || layer.LookOf(house) != look || layer.WavePending != 0
+                    || layer.SpriteOf(house)?.Material is not ShaderMaterial { Shader: not null })
+                {
+                    return $"era look: with {look} the house shows '{layer.FrameIdOf(house)}' as {layer.LookOf(house)}, {layer.WavePending} waiting, material {layer.SpriteOf(house)?.Material}; want '{frame}'";
+                }
+            }
+
+            GD.Print("Smoke era look: the house takes its village, town and fortress frame with a recolouring material, and the wave leaves nothing waiting");
+            return null;
+        }
+        finally
+        {
+            layer.LookOverride = null;
+            layer.Refresh(0);
+            layer.Refresh(BuildingLooks.WaveSeconds + 1);
+        }
     }
 
     // Q17 (VIS-12): a finished house of the player gets yard items on free tiles along its sides (a look only: they sit on no building

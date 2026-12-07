@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ArtGen;
 using Core.Tests.Content;
+using Game.World;
 using Json.Schema;
 
 namespace Core.Tests.Art;
@@ -34,7 +35,7 @@ public sealed class AtlasTests
     // direction). The hero, the residents and the enemy fighters live in the creature atlas since ADR 0018 (CreatureAtlasTests).
     // Wave 4: the four kinds of places of power and a taken place; wave 5b-1: the cauldron, the oil's splash, the stone and the
     // four carried ladders; wave 5b-2: two tents, the camp fire, the war banner and the rubble of a burnt hut; wave 6: the banner of a subjugated camp.
-    private const int ObjectCellCount = 105; // wave 4a: the two wall crack overlays and the rubble; Q17: the four yard cells
+    private const int ObjectCellCount = 118; // wave 4a: the two wall crack overlays and the rubble; Q17: the four yard cells; step 3a (A1-20): thirteen more
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "archer", "specialist", "unemployed"];
@@ -378,7 +379,91 @@ public sealed class AtlasTests
 
         // A mill also has its finished frame without the sails per level (ADR 0018: the game turns them).
         expected += BuildingArt.All.Where(b => BuildingArt.SailBuildings.Contains(b.Id)).Sum(b => b.Levels);
+
+        // A finished house also has a frame per level in each era after the village (step 3a, VIS-11).
+        expected += BuildingArt.All.Single(b => b.Id == "house").Levels * BuildingArt.HouseEras.Count;
         Assert.Equal(expected, art.Cells.Count(c => c.Kind == "building"));
+    }
+
+    [Fact]
+    public void TheHouseHasAFinishedFrameInEveryEraAndTheEraFramesDiffer()
+    {
+        ArtOutput art = ArtGenerator.Generate();
+        Dictionary<string, AtlasCell> byId = art.Cells.ToDictionary(c => c.Id, StringComparer.Ordinal);
+        BuildingSpec house = BuildingArt.All.Single(b => b.Id == "house");
+        foreach (int level in Enumerable.Range(1, house.Levels))
+        {
+            AtlasCell plain = byId[$"house_l{level}_s3"];
+            foreach (string era in BuildingArt.HouseEras)
+            {
+                AtlasCell cell = byId[BuildingArt.EraFrameId("house", level, era)];
+                Assert.Equal((plain.W, plain.H, plain.OriginX, plain.OriginY, plain.Variant), (cell.W, cell.H, cell.OriginX, cell.OriginY, cell.Variant));
+                Assert.Equal("building", cell.Kind);
+                Assert.True(cell.Anchors?.Any(a => a.Name == "chimney") == true, $"{cell.Id} has no chimney anchor for its smoke");
+                Assert.NotEqual(0, art.Buildings.Get(cell.X + cell.OriginX, cell.Y + cell.OriginY).A);
+
+                int differing = 0;
+                for (int y = 0; y < cell.H; y++)
+                {
+                    for (int x = 0; x < cell.W; x++)
+                    {
+                        differing += art.Buildings.Get(plain.X + x, plain.Y + y) != art.Buildings.Get(cell.X + x, cell.Y + y) ? 1 : 0;
+                    }
+                }
+
+                Assert.True(differing > 200, $"{cell.Id} looks like the village frame ({differing} pixels differ)");
+            }
+        }
+    }
+
+    [Fact]
+    public void BuildingPixelsCarryTheirMaterialInTheAlphaAndOnlyThoseThatAreTagged()
+    {
+        ArtOutput art = ArtGenerator.Generate();
+        int[] marks = new int[256];
+        foreach (AtlasCell cell in art.Cells.Where(c => c.Atlas == "buildings"))
+        {
+            for (int y = 0; y < cell.H; y++)
+            {
+                for (int x = 0; x < cell.W; x++)
+                {
+                    marks[art.Buildings.Get(cell.X + x, cell.Y + y).A]++;
+                }
+            }
+        }
+
+        // 255 opaque and 0 empty; the four materials are 247..250 (251..254 are the dolls' tags and never in this atlas).
+        for (int a = 1; a < 256; a++)
+        {
+            bool material = a >= BuildingLooks.FirstMark && a < BuildingLooks.FirstMark + BuildingLooks.MarkCount;
+            if (material)
+            {
+                Assert.True(marks[a] > 100, $"material mark {a} is hardly used ({marks[a]} pixels)");
+            }
+            else if (a is >= 246 and <= 254)
+            {
+                Assert.True(marks[a] == 0, $"{marks[a]} building pixels have alpha {a}, a value the marks and the dolls' tags use");
+            }
+        }
+
+        Assert.Equal(Canvas.MaterialMarkBase + (int)Material.Wood, BuildingLooks.FirstMark);
+        Assert.Equal(Canvas.MaterialMarkBase + (int)Material.Door, BuildingLooks.FirstMark + BuildingLooks.MarkCount - 1);
+    }
+
+    [Fact]
+    public void AFrameWithoutMaterialsIsDrawnAsItWas()
+    {
+        // The campfire has no timber, stone, roof or door pixels: every opaque pixel of its finished frame is fully opaque.
+        ArtOutput art = ArtGenerator.Generate();
+        AtlasCell cell = art.Cells.Single(c => c.Id == "campfire_l1_s3");
+        for (int y = 0; y < cell.H; y++)
+        {
+            for (int x = 0; x < cell.W; x++)
+            {
+                int a = art.Buildings.Get(cell.X + x, cell.Y + y).A;
+                Assert.True(a is 0 or 255, $"campfire pixel {x},{y} has alpha {a}");
+            }
+        }
     }
 
     [Fact]

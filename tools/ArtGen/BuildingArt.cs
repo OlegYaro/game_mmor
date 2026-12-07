@@ -99,6 +99,7 @@ public static partial class BuildingArt
     private static readonly Rgba Lath = Rgba.Hex(0xC79A64);
     private static readonly Rgba RedBrick = Rgba.Hex(0x9E5236);
     private static readonly Rgba Mortar = Rgba.Hex(0x8C7766);
+    private static readonly Rgba Thatch = Rgba.Hex(0xBFA04F);
 
     /// <summary>Frame width in pixels.</summary>
     public static int FrameWidth(BuildingSpec b) => 32 * Math.Max(b.Width, b.Height);
@@ -116,14 +117,14 @@ public static partial class BuildingArt
     public static string FrameId(string building, int level, int stage) => $"{building}_l{level}_s{stage}";
 
     /// <summary>Named anchor pixels of a frame as offsets from its origin (finished buildings with a chimney have one: <c>chimney</c>).</summary>
-    public static IReadOnlyList<(string Name, int X, int Y)> Anchors(BuildingSpec b, int level, int stage)
+    public static IReadOnlyList<(string Name, int X, int Y)> Anchors(BuildingSpec b, int level, int stage, string? era = null)
     {
         if (stage != Stages - 1 || IsPlot(b.Id) || IsSimple(b.Id))
         {
             return [];
         }
 
-        Sketch s = Final(NeedsMirror(b) ? Design(b) : b, level, Build.Done);
+        Sketch s = Final(NeedsMirror(b) ? Design(b) : b, level, Build.Done, era: era);
         Pt origin = Origin(b);
         List<(string Name, int X, int Y)> anchors = [];
         if (s.Chimney is Pt p)
@@ -212,11 +213,13 @@ public static partial class BuildingArt
             for (int x = 1; x < c.Width; x++)
             {
                 r.Tag = c.GlowAt(x, y);
+                r.Mat = c.MaterialAt(x, y);
                 r.Set(c.Width - x, y, c.Get(x, y));
             }
         }
 
         r.Tag = Glow.None;
+        r.Mat = Material.None;
         return r;
     }
 
@@ -235,6 +238,18 @@ public static partial class BuildingArt
     /// <summary>Draws one frame.</summary>
     public static Canvas Draw(BuildingSpec b, int level, int stage) =>
         NeedsMirror(b) ? MirrorAboutOrigin(Draw(Design(b), level, stage)) : DrawAs(b, level, stage);
+
+    /// <summary>
+    /// Step 3a (VIS-11): the eras a house has a finished frame of besides the village one (the plain frames): the town's stone ground
+    /// floor under tiles, the fortress's walls of stone under slate.
+    /// </summary>
+    public static readonly IReadOnlyList<string> HouseEras = ["town", "fortress"];
+
+    /// <summary>Id of the finished frame of a house in an era: <c>house_l2_s3_town</c>.</summary>
+    public static string EraFrameId(string building, int level, string era) => FrameId(building, level, Stages - 1) + "_" + era;
+
+    /// <summary>The finished frame of a house in one of the <see cref="HouseEras"/>.</summary>
+    public static Canvas DrawEra(BuildingSpec b, int level, string era) => Final(b, level, Build.Done, era: era).C;
 
     private static Canvas DrawAs(BuildingSpec b, int level, int stage)
     {
@@ -309,6 +324,12 @@ public static partial class BuildingArt
         public bool NoSails { get; init; }
 
         public Pt? Sails { get; set; }
+
+        // Step 3a (VIS-11): the era look of a house (null: the village look, <see cref="HouseEras"/> for the others).
+        public string? Era { get; init; }
+
+        // The roof is thatch (a straw roof, drawn in strands instead of tile courses).
+        public bool Thatch { get; set; }
     }
 
     /// <summary>
@@ -350,10 +371,10 @@ public static partial class BuildingArt
 
     private static Pt Add(Pt a, int dx, int dy) => new(a.X + dx, a.Y + dy);
 
-    private static Sketch Final(BuildingSpec b, int level, Build mode, bool noSails = false)
+    private static Sketch Final(BuildingSpec b, int level, Build mode, bool noSails = false, string? era = null)
     {
         Geo g = new(b);
-        Sketch s = new(new Canvas(g.W, g.H), mode) { Flipped = IsDesign(b), NoSails = noSails };
+        Sketch s = new(new Canvas(g.W, g.H), mode) { Flipped = IsDesign(b), NoSails = noSails, Era = era };
         if (b.Id is not ("wall" or "gate") || mode == Build.Frame)
         {
             // Ramparts stand on the bare tile: no patch of earth round them, so joined pieces form one line.
@@ -431,15 +452,18 @@ public static partial class BuildingArt
             {
                 if (v < footing)
                 {
+                    s.C.Mat = Material.Stone;
                     Put(s, w, u, v, brick ? RedBrickAt(u, v, footing) : FootingAt(u, v, footing));
                 }
                 else if (s.Mode != Build.Frame)
                 {
+                    s.C.Mat = Material.None;
                     Put(s, w, u, v, PlasterAt(w, u, v));
                 }
             }
         }
 
+        s.C.Mat = Material.None;
         bool masonry = footing >= 6;
         if (masonry)
         {
@@ -489,6 +513,7 @@ public static partial class BuildingArt
     // Dressed corner stones up a masonry wall: blocks 3 px tall, alternately 3 and 2 px wide, with a dark bed joint.
     private static void Quoins(Sketch s, Wall w, int top)
     {
+        s.C.Mat = Material.Stone;
         for (int v = 0; v < top; v++)
         {
             int width = (v / 3) % 2 == 0 ? 3 : 2;
@@ -499,6 +524,8 @@ public static partial class BuildingArt
                 Put(s, w, w.Length - 1 - k, v, c);
             }
         }
+
+        s.C.Mat = Material.None;
     }
 
     // Stone courses 2 px tall with staggered joints, a lit top row.
@@ -519,6 +546,7 @@ public static partial class BuildingArt
         int v0 = Math.Max(st.V0, footing);
         int v1 = st.V1;
         Rgba beam = Timber;
+        s.C.Mat = Material.Wood;
         List<int> posts = [0, w.Length - 1];
         foreach (Opening o in st.Openings)
         {
@@ -605,6 +633,8 @@ public static partial class BuildingArt
                 }
             }
         }
+
+        s.C.Mat = Material.None;
     }
 
     private static bool InsideOpening(Storey st, int u) => st.Openings.Any(o => u >= o.U && u < o.U + o.W);
@@ -634,8 +664,10 @@ public static partial class BuildingArt
                     for (int v = o.V; v < o.V + o.H; v++)
                     {
                         Rgba sh = v % 2 == 0 ? Shutter : Shutter.Shift(-14);
+                        s.C.Mat = Material.Door;
                         Put(s, w, o.U - 2, v, sh);
                         Put(s, w, o.U + o.W + 1, v, sh);
+                        s.C.Mat = Material.None;
                     }
 
                     // A flower box under the ground-floor windows of the front wall.
@@ -655,7 +687,9 @@ public static partial class BuildingArt
                     for (int v = o.V; v < o.V + o.H; v++)
                     {
                         Rgba plank = (u - o.U) % 2 == 0 ? DoorWood : DoorWood.Shift(-14);
+                        s.C.Mat = v == o.V + o.H - 1 ? Material.Wood : Material.Door;
                         Put(s, w, u, v, v == o.V + o.H - 1 ? Timber : plank);
+                        s.C.Mat = Material.None;
                     }
                 }
 
@@ -726,13 +760,33 @@ public static partial class BuildingArt
     }
 
     // The gable triangle over a wall of height h: plaster with a sill beam, a king post, a collar beam and two struts;
-    // an optional opening (loft window or hayloft).
-    private static void Gable(Sketch s, Wall w, int h, int roofH, Opening? opening)
+    // an optional opening (loft window or hayloft); `masonry` builds the triangle in stone instead (a fortress house).
+    private static void Gable(Sketch s, Wall w, int h, int roofH, Opening? opening, bool masonry = false)
     {
         int len = w.Length;
         int Rise(int u) => roofH * Math.Min((2 * u) + 1, (2 * len) - (2 * u) - 1) / len;
         int mid = len / 2;
         int collar = h + (roofH / 2);
+        if (masonry)
+        {
+            s.C.Mat = Material.Stone;
+            for (int u = 0; u < len; u++)
+            {
+                for (int v = h; v < h + Rise(u); v++)
+                {
+                    Put(s, w, u, v, FootingAt(u, v, 1000));
+                }
+            }
+
+            s.C.Mat = Material.None;
+            if (opening is not null && s.Mode != Build.Frame)
+            {
+                DrawOpening(s, w, opening);
+            }
+
+            return;
+        }
+
         for (int u = 0; u < len; u++)
         {
             for (int v = h; v < h + Rise(u); v++)
@@ -813,12 +867,27 @@ public static partial class BuildingArt
                     default:
                         uint h = TileArt.Hash(303, (uint)along, (uint)course);
                         Rgba c = tile.Shift((int)(h % 7) - 3);
+                        if (s.Thatch)
+                        {
+                            // Straw in strands: a dark ragged lower edge, lit stalks running down the slope, a bundle band now and then.
+                            uint stalk = TileArt.Hash(306, (uint)along, (uint)(course * 3 + row));
+                            p = row == 0 ? c.Scale(stalk % 3 == 0 ? 60 : 74) : along % 2 == 0 ? c.Shift(stalk % 4 == 0 ? 18 : 8) : c.Scale(stalk % 3 == 0 ? 82 : 92);
+                            if (course % 4 == 3 && row == 1)
+                            {
+                                p = Rgba.Hex(0x7A5A2E);
+                            }
+
+                            break;
+                        }
+
                         bool seam = (along + ((course % 2) * 3)) % 6 == 0;
                         p = row == 0 ? c.Scale(68) : seam ? c.Scale(82) : row == 1 ? c.Shift(16, 10, 6) : c;
                         break;
                 }
 
+                s.C.Mat = s.Mode == Build.Done ? Material.Roof : Material.None;
                 s.C.Set(x, y, p.Scale(shade));
+                s.C.Mat = Material.None;
             }
         }
     }
@@ -878,8 +947,11 @@ public static partial class BuildingArt
         Pt end = Add(r.RidgeEnd, -GableOut.X, -GableOut.Y);
         if (s.Mode == Build.Done)
         {
-            s.C.Line(top.X, top.Y, end.X, end.Y, Ridge);
-            s.C.Line(top.X, top.Y - 1, end.X, end.Y - 1, Ridge.Shift(34));
+            Rgba ridge = s.Thatch ? Rgba.Hex(0x8A6A34) : s.Era == "fortress" ? Rgba.Hex(0x383D4A) : Ridge;
+            s.C.Mat = Material.Roof;
+            s.C.Line(top.X, top.Y, end.X, end.Y, ridge);
+            s.C.Line(top.X, top.Y - 1, end.X, end.Y - 1, ridge.Shift(34));
+            s.C.Mat = Material.None;
         }
         else
         {
@@ -909,7 +981,9 @@ public static partial class BuildingArt
             for (int y = top; y <= bottom; y++)
             {
                 Rgba c = brick ? RedBrickAt(x - p.X + 3 + (left ? 0 : 1), bottom - y, -1) : (y - top) % 3 == 2 ? stone.Shift(-18) : stone;
+                s.C.Mat = Material.Stone;
                 s.C.Set(x, y, left != s.Flipped ? c.Scale(82) : c);
+                s.C.Mat = Material.None;
             }
         }
 
@@ -922,13 +996,14 @@ public static partial class BuildingArt
     }
 
     // A small gabled dormer on the front slope, `u` pixels along the eave and `upPercent` of the way up the slope.
-    private static void Dormer(Sketch s, Roof r, int u, int upPercent)
+    private static void Dormer(Sketch s, Roof r, int u, int upPercent, Rgba? roofColor = null)
     {
         if (s.Mode != Build.Done)
         {
             return;
         }
 
+        Rgba roofTile = roofColor ?? RoofTile;
         Pt eave = Add(r.Ft, FrontEave.X, FrontEave.Y);
         Pt start = new(eave.X + u + (r.D.X * upPercent / 100), eave.Y - ((u + 1) / 2) + (r.D.Y * upPercent / 100));
         Wall face = new(start, 8, false);
@@ -938,7 +1013,7 @@ public static partial class BuildingArt
             for (int k = 1; k <= 3; k++)
             {
                 Pt p = face.At(0, v);
-                s.C.Set(p.X - k, p.Y - ((k + 1) / 2), RoofTile.Scale(60));
+                s.C.Set(p.X - k, p.Y - ((k + 1) / 2), roofTile.Scale(60));
             }
         }
 
@@ -949,7 +1024,7 @@ public static partial class BuildingArt
             int peak = 4 - Math.Abs((2 * uu) - 7) / 2;
             for (int v = 6; v < 6 + peak + 2; v++)
             {
-                Rgba c = v >= 6 + peak ? RoofTile.Shift(v == 6 + peak + 1 ? 16 : 0) : uu is >= 1 and <= 6 ? PlasterAt(face, uu, v) : RoofTile.Scale(80);
+                Rgba c = v >= 6 + peak ? roofTile.Shift(v == 6 + peak + 1 ? 16 : 0) : uu is >= 1 and <= 6 ? PlasterAt(face, uu, v) : roofTile.Scale(80);
                 Pt p = face.At(uu, v);
                 s.C.Set(p.X, p.Y, c);
             }
@@ -957,13 +1032,14 @@ public static partial class BuildingArt
     }
 
     // A two-storey bay window on the right wall: front face pushed `depth` px out, glazed, under a small tiled cap.
-    private static void Oriel(Sketch s, Wall w, int u0, int width, int v0, int height)
+    private static void Oriel(Sketch s, Wall w, int u0, int width, int v0, int height, Rgba? capColor = null)
     {
         if (s.Mode == Build.Frame)
         {
             return;
         }
 
+        Rgba cover = capColor ?? RoofTile;
         const int depth = 3;
         for (int v = v0; v < v0 + height; v++)
         {
@@ -992,8 +1068,8 @@ public static partial class BuildingArt
             for (int k = 0; k <= depth; k++)
             {
                 Pt cap = w.Out(w.At(u, v0 + height), k);
-                s.C.Set(cap.X, cap.Y, k == depth ? RoofTile.Scale(70) : RoofTile.Shift(k * 4));
-                s.C.Set(cap.X, cap.Y - 1, RoofTile.Shift(14));
+                s.C.Set(cap.X, cap.Y, k == depth ? cover.Scale(70) : cover.Shift(k * 4));
+                s.C.Set(cap.X, cap.Y - 1, cover.Shift(14));
             }
 
             for (int k = 0; k < depth; k++)
@@ -1010,7 +1086,10 @@ public static partial class BuildingArt
     // ---- Buildings ------------------------------------------------------------------------------------------------
 
     // Level I a small single-storey cottage, II taller with a dormer, III two storeys with a jettied upper floor and an
-    // oriel; all half-timbered on a stone footing under a tiled gable roof with a chimney.
+    // oriel; all half-timbered on a stone footing under a gable roof with a chimney.
+    // Step 3a (VIS-11): the look follows the era, not the level. The village (the plain frames, `s.Era` null): timber and plaster
+    // on a low footing under thatch. The town: a stone ground floor under tiles. The fortress: walls of stone all the way up under
+    // slate, no timber or bay.
     private static void House(Sketch s, Geo g, int level)
     {
         (int a, int b, int h, int footing, int roofH) = level switch
@@ -1020,21 +1099,25 @@ public static partial class BuildingArt
             3 => (22, 28, 22, 3, 12),
             _ => throw new ArgumentOutOfRangeException(nameof(level)),
         };
+        bool fortress = s.Era == "fortress";
+        Rgba tile = s.Era is null ? Thatch : fortress ? Slate : RoofTile;
+        s.Thatch = s.Era is null;
+        footing = fortress ? h : s.Era == "town" ? (level == 1 ? 6 : 7) : footing;
         Box box = Box.Centred(g.Cx, g.Cy, a, b);
         Roof roof = Roof.Of(box, h, roofH);
         s.Body = box;
         s.WallH = h;
-        BackSlope(s, roof, RoofTile);
+        BackSlope(s, roof, tile);
         switch (level)
         {
             case 1:
                 Facade(s, box.LeftWall, footing, [new Storey(0, h, [new Opening(Hole.Window, 7, 4, 4, 4)])]);
-                Gable(s, box.LeftWall, h, roofH, new Opening(Hole.Loft, 8, h + 3, 2, 2));
+                Gable(s, box.LeftWall, h, roofH, new Opening(Hole.Loft, 8, h + 3, 2, 2), fortress);
                 Facade(s, box.RightWall, footing, [new Storey(0, h, [new Opening(Hole.Door, 4, 0, 4, 7), new Opening(Hole.Window, 15, 4, 4, 4)])]);
                 break;
             case 2:
                 Facade(s, box.LeftWall, footing, [new Storey(0, h, [new Opening(Hole.Window, 8, 6, 4, 5)])]);
-                Gable(s, box.LeftWall, h, roofH, new Opening(Hole.Loft, 9, h + 3, 2, 3));
+                Gable(s, box.LeftWall, h, roofH, new Opening(Hole.Loft, 9, h + 3, 2, 3), fortress);
                 Facade(s, box.RightWall, footing, [new Storey(0, h, [new Opening(Hole.Door, 4, 0, 4, 9), new Opening(Hole.Window, 13, 6, 4, 5), new Opening(Hole.Window, 21, 6, 4, 5)])]);
                 break;
             default:
@@ -1042,18 +1125,22 @@ public static partial class BuildingArt
                 Storey[] right = [new Storey(0, 11, [new Opening(Hole.Door, 4, 0, 4, 9), new Opening(Hole.Window, 13, 4, 4, 4), new Opening(Hole.Window, 21, 4, 4, 4)]),
                     new Storey(11, h, [new Opening(Hole.Window, 4, 14, 4, 5)])];
                 Facade(s, box.LeftWall, footing, left);
-                Jetty(s, box.LeftWall, 11);
-                Gable(s, box.LeftWall, h, roofH, new Opening(Hole.Loft, 10, h + 3, 2, 3));
+                Gable(s, box.LeftWall, h, roofH, new Opening(Hole.Loft, 10, h + 3, 2, 3), fortress);
                 Facade(s, box.RightWall, footing, right);
-                Jetty(s, box.RightWall, 11);
-                Oriel(s, box.RightWall, 13, 11, 13, 8);
+                if (!fortress)
+                {
+                    Jetty(s, box.LeftWall, 11);
+                    Jetty(s, box.RightWall, 11);
+                    Oriel(s, box.RightWall, 13, 11, 13, 8, tile);
+                }
+
                 break;
         }
 
-        FrontSlope(s, roof, RoofTile);
+        FrontSlope(s, roof, tile);
         if (level == 2)
         {
-            Dormer(s, roof, 8, 38);
+            Dormer(s, roof, 8, 38, tile);
         }
 
         Chimney(s, roof, box.B * 2 / 3, level == 1 ? 5 : 6);

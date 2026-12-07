@@ -22,15 +22,23 @@ public sealed partial class ShadowCanvas : Node2D
     public Vector2[]? CastOf(EntityId building) => _shadows.TryGetValue(building, out var s) ? s.Cast : null;
 
     /// <summary>
+    /// Step 3a (A1-20): how much of the footprint's size the far end of a cast shadow keeps — a roof is narrower than the plot under it, and
+    /// a shadow as wide as the footprint all the way read as a second dark diamond printed beside the building.
+    /// </summary>
+    public const float FarEndSize = 0.62f;
+
+    /// <summary>
     /// The cast shadow of a box standing on <paramref name="foot"/> (top, right, bottom, left corner) and rising
-    /// <paramref name="rise"/> pixels: the hull of the footprint and the footprint moved by <paramref name="rise"/> × <paramref name="reach"/>.
+    /// <paramref name="rise"/> pixels: the hull of the footprint and the footprint, shrunk to <see cref="FarEndSize"/> about its centre and moved
+    /// by <paramref name="rise"/> × <paramref name="reach"/>.
     /// </summary>
     public static Vector2[] Cast(IReadOnlyList<Vector2> foot, float rise, Vector2 reach)
     {
         ArgumentNullException.ThrowIfNull(foot);
+        Vector2 centre = (foot[0] + foot[2]) / 2;
         var points = new List<Vector2>(foot.Count * 2);
         points.AddRange(foot);
-        points.AddRange(foot.Select(p => (p + (reach * rise)).Round()));
+        points.AddRange(foot.Select(p => (centre + ((p - centre) * FarEndSize) + (reach * rise)).Round()));
         return Hull(points);
     }
 
@@ -84,7 +92,10 @@ public sealed partial class ShadowCanvas : Node2D
         // Rims first: a cast shadow over a rim keeps the full strength, never more.
         foreach ((_, Vector2[] contact) in _shadows.Values)
         {
-            DrawColoredPolygon(contact, _contact);
+            if (contact.Length >= 3)
+            {
+                DrawColoredPolygon(contact, _contact);
+            }
         }
 
         foreach ((Vector2[] cast, _) in _shadows.Values)

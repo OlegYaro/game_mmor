@@ -575,6 +575,31 @@ public static class Preview
     }
 
     /// <summary>
+    /// A contact sheet of the house in its three eras (VIS-11): one row per level, the village, town and fortress look side by side
+    /// on meadow. For eyeballing the era frames.
+    /// </summary>
+    public static Canvas HouseEras()
+    {
+        BuildingSpec house = BuildingArt.All.First(b => b.Id == "house");
+        const int gap = 4;
+        int cellW = BuildingArt.FrameWidth(house) + gap;
+        int cellH = BuildingArt.FrameHeight(house) + gap;
+        int columns = BuildingArt.HouseEras.Count + 1;
+        Canvas sheet = new((cellW * columns) + gap, (cellH * house.Levels) + gap);
+        sheet.FillRect(0, 0, sheet.Width, sheet.Height, new Rgba(76, 122, 66));
+        for (int level = 1; level <= house.Levels; level++)
+        {
+            Canvas[] frames = [BuildingArt.Draw(house, level, BuildingArt.Stages - 1), .. BuildingArt.HouseEras.Select(era => BuildingArt.DrawEra(house, level, era))];
+            for (int i = 0; i < frames.Length; i++)
+            {
+                sheet.Blit(frames[i], 0, 0, frames[i].Width, frames[i].Height, gap + (i * cellW), gap + ((level - 1) * cellH));
+            }
+        }
+
+        return sheet;
+    }
+
+    /// <summary>
     /// A small scene of fortifications on meadow tiles, for eyeballing how the pieces join. Each row is a string over the
     /// tiles: <c>.</c> empty, <c>w</c>/<c>W</c> wood/stone wall, <c>g</c>/<c>G</c> a gate (two equal letters in a row, along x),
     /// <c>h</c>/<c>H</c> a gate along y (equal letters in two rows), <c>t</c>/<c>T</c> a 2x2 tower (the top-left tile is its

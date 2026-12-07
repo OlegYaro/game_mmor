@@ -1,5 +1,6 @@
 using Core.Buildings;
 using Core.Content;
+using Core.Economy;
 using Core.Entities;
 using Core.Fog;
 using Core.Sim;
@@ -10,8 +11,9 @@ using Godot;
 namespace Game.World;
 
 /// <summary>
-/// Q17 (VIS-12): draws the yards of the player's houses — wattle fences, garden beds and woodpiles on the free tiles along their
-/// sides, planned by <see cref="YardRules"/>. Only a look: nothing is stored or saved, nothing is blocked, Core does not know it.
+/// Q17 (VIS-12), step 3a (A1-20): draws the yards of the player's houses — fences, garden beds, woodpiles and the rest on the free tiles along their
+/// sides, planned by <see cref="YardRules"/> from the tile and the town's prosperity (<see cref="Prosperity"/>, read only). Only a look: nothing
+/// is stored or saved, nothing is blocked, Core does not know it.
 /// The plan is recomputed once a second of game time and the sprites are replaced only when it changed. Sprites live under
 /// <see cref="WorldView.ObjectsRoot"/>, so the y-sort interleaves them with trees and creatures.
 /// </summary>
@@ -32,6 +34,15 @@ public partial class YardLayer : Node
     private Simulation? _sim;
     private Texture2D? _atlas;
     private long _step = -1;
+
+    // Step 3a (A1-20): the prosperity (thousandths) the plan was made with; it moves only past the hysteresis (-1: no plan yet).
+    private int _prosperity = -1;
+
+    /// <summary>The prosperity (thousandths of its highest) the yards are planned with now, or -1 before the first plan (smoke tests read it).</summary>
+    public int ProsperityPermille => _prosperity;
+
+    /// <summary>A prosperity (thousandths) to plan the yards with whatever the town's is, or null for the town's own (screenshots and smoke tests; nothing reads it in the game).</summary>
+    public int? ProsperityOverride { get; set; }
 
     /// <summary>Number of yard items on the map now (smoke tests read it).</summary>
     public int ItemCount => _sprites.Count;
@@ -74,7 +85,8 @@ public partial class YardLayer : Node
 
         _step = step;
         CollectHouses(sim, world);
-        YardRules.Plan(_houses, (x, y) => IsFree(world, x, y), _plan);
+        _prosperity = YardRules.Settle(_prosperity, ProsperityOverride ?? Prosperity.Of(sim) * 1000 / Prosperity.Max);
+        YardRules.Plan(_houses, (x, y) => IsFree(world, x, y), _prosperity, _plan);
         if (_plan.SequenceEqual(_shown))
         {
             return;
@@ -194,5 +206,6 @@ public partial class YardLayer : Node
         _cells.Clear();
         _atlas = null;
         _step = -1;
+        _prosperity = -1;
     }
 }

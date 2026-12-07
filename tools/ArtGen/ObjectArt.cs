@@ -217,6 +217,21 @@ public static class ObjectArt
         specs.Add(new Spec("yard_fence_y", CellSize, 1, 0, _ => DecorArt.YardFence(alongX: false)));
         specs.Add(new Spec("yard_bed", CellSize, 1, 0, _ => DecorArt.YardBed()));
         specs.Add(new Spec("yard_woodpile", CellSize, 1, 0, _ => DecorArt.YardWoodpile()));
+
+        // Step 3a, wave 3а.4 (A1-20): the yards by prosperity — thirteen more items (see YardRules in the game).
+        specs.Add(new Spec("yard_trough", CellSize, 1, 0, _ => DecorArt.YardTrough()));
+        specs.Add(new Spec("yard_haystack", CellSize, 1, 0, _ => DecorArt.YardHaystack()));
+        specs.Add(new Spec("yard_block", CellSize, 1, 0, _ => DecorArt.YardChoppingBlock()));
+        specs.Add(new Spec("yard_barrel", CellSize, 1, 0, _ => DecorArt.YardBarrel()));
+        specs.Add(new Spec("yard_coop", CellSize, 1, 0, _ => DecorArt.YardCoop()));
+        specs.Add(new Spec("yard_laundry", CellSize, 1, 0, _ => DecorArt.YardLaundry()));
+        specs.Add(new Spec("yard_picket_x", CellSize, 1, 0, _ => DecorArt.YardPicketFence(alongX: true)));
+        specs.Add(new Spec("yard_picket_y", CellSize, 1, 0, _ => DecorArt.YardPicketFence(alongX: false)));
+        specs.Add(new Spec("yard_flowers", CellSize, 1, 0, _ => DecorArt.YardFlowers()));
+        specs.Add(new Spec("yard_well", CellSize, 1, 0, _ => DecorArt.YardWellBucket()));
+        specs.Add(new Spec("yard_shed", CellSize, 1, 0, _ => DecorArt.YardWoodshed()));
+        specs.Add(new Spec("yard_beehive", CellSize, 1, 0, _ => DecorArt.YardBeehive()));
+        specs.Add(new Spec("yard_bench", CellSize, 1, 0, _ => DecorArt.YardBench()));
         return specs;
     }
 

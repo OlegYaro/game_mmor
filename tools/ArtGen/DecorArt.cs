@@ -522,6 +522,291 @@ public static class DecorArt
         return c;
     }
 
+    // Step 3a, wave 3а.4 (A1-20): the yards by prosperity. Thirteen more yard items on the same 32 px tile (the base near (16, 24)): the poor
+    // yard has a trough, a haystack and a chopping block, the middling one a barrel, a hen house, a laundry line, the rich one white
+    // pickets, a flower bed, a well with its bucket, a woodshed, a beehive and a bench.
+    private static readonly Rgba Straw = Rgba.Hex(0xC9A94E);
+    private static readonly Rgba YardWood = Rgba.Hex(0x7A5632);
+    private static readonly Rgba YardStone = Rgba.Hex(0x9A978F);
+
+    // A soft shadow ellipse under a standing item.
+    private static void YardGround(Canvas c, int left, int top, int w, int h) => c.FillEllipse(left, top, w, h, YardShade);
+
+    /// <summary>A wooden trough of water on the ground, a few stalks of hay beside it.</summary>
+    public static Canvas YardTrough()
+    {
+        Canvas c = new(32, 32);
+        YardGround(c, 5, 22, 22, 8);
+        Rgba water = Rgba.Hex(0x4F7FA6);
+        c.FillAndOutline([new Pt(6, 24), new Pt(18, 18), new Pt(26, 24), new Pt(14, 30)], YardWood, YardWood.Scale(55));
+        c.FillPolygon([new Pt(9, 24), new Pt(18, 20), new Pt(23, 24), new Pt(14, 28)], water);
+        c.Line(11, 24, 17, 22, water.Shift(40));
+        c.Line(4, 27, 6, 25, Straw);
+        c.Line(5, 28, 8, 26, Straw.Scale(80));
+        return c;
+    }
+
+    /// <summary>A conical haystack, bound with a band.</summary>
+    public static Canvas YardHaystack()
+    {
+        Canvas c = new(32, 32);
+        YardGround(c, 6, 24, 20, 7);
+        c.FillAndOutline([new Pt(6, 27), new Pt(10, 20), new Pt(14, 13), new Pt(16, 9), new Pt(19, 13), new Pt(23, 20), new Pt(27, 27), new Pt(16, 31)], Straw, Straw.Scale(55));
+        c.FillPolygon([new Pt(17, 11), new Pt(19, 13), new Pt(23, 20), new Pt(26, 27), new Pt(17, 30)], Straw.Scale(82));
+        c.Line(9, 22, 22, 22, Straw.Scale(62));
+        c.Line(9, 23, 22, 23, Straw.Shift(26));
+        for (int x = 10; x < 24; x += 3)
+        {
+            c.Line(x, 25, x + 1, 28, Straw.Shift(18));
+        }
+
+        return c;
+    }
+
+    /// <summary>A chopping block with an axe stuck in it and a few chips.</summary>
+    public static Canvas YardChoppingBlock()
+    {
+        Canvas c = new(32, 32);
+        YardGround(c, 6, 24, 20, 7);
+        Rgba bark = Rgba.Hex(0x6B4A2B);
+        Rgba end = Rgba.Hex(0xC8A06A);
+        c.FillAndOutline([new Pt(9, 21), new Pt(9, 27), new Pt(16, 31), new Pt(23, 27), new Pt(23, 21)], bark, bark.Scale(55));
+        c.FillEllipse(9, 18, 14, 7, end);
+        c.FillEllipse(12, 20, 8, 3, end.Scale(80));
+        c.Line(16, 21, 16, 21, end.Scale(60));
+        c.Line(19, 22, 24, 12, YardWood);
+        c.FillRect(22, 11, 4, 3, Rgba.Hex(0xB8BEC6));
+        c.Set(22, 13, Rgba.Hex(0x6E747C));
+        c.Set(5, 28, end);
+        c.Set(26, 28, end.Scale(80));
+        c.Set(7, 29, end.Scale(70));
+        return c;
+    }
+
+    /// <summary>A hooped barrel.</summary>
+    public static Canvas YardBarrel()
+    {
+        Canvas c = new(32, 32);
+        YardGround(c, 8, 23, 18, 8);
+        Rgba hoop = Rgba.Hex(0x4A4F58);
+        c.FillAndOutline([new Pt(10, 17), new Pt(9, 22), new Pt(10, 27), new Pt(22, 27), new Pt(23, 22), new Pt(22, 17)], YardWood, YardWood.Scale(50));
+        c.FillEllipse(10, 25, 13, 5, YardWood.Scale(80));
+        c.FillEllipse(10, 14, 13, 6, YardWood.Shift(26));
+        c.FillEllipse(12, 15, 9, 4, YardWood.Scale(70));
+        c.FillRect(10, 19, 13, 1, hoop);
+        c.FillRect(10, 24, 13, 1, hoop);
+        c.FillRect(19, 18, 2, 8, YardWood.Scale(72));
+        return c;
+    }
+
+    /// <summary>A small hen house with a hen in front.</summary>
+    public static Canvas YardCoop()
+    {
+        Canvas c = new(32, 32);
+        YardGround(c, 4, 22, 24, 9);
+        Rgba roof = Rgba.Hex(0x8C4A36);
+        c.FillAndOutline([new Pt(7, 19), new Pt(15, 23), new Pt(15, 29), new Pt(7, 25)], YardWood.Shift(10), YardWood.Scale(50));
+        c.FillAndOutline([new Pt(15, 23), new Pt(24, 19), new Pt(24, 25), new Pt(15, 29)], YardWood.Scale(78), YardWood.Scale(45));
+        c.FillPolygon([new Pt(18, 24), new Pt(21, 22), new Pt(21, 26), new Pt(18, 28)], Rgba.Hex(0x2A1E16));
+        c.FillAndOutline([new Pt(5, 19), new Pt(15, 13), new Pt(26, 19), new Pt(15, 25)], roof, roof.Scale(55));
+        c.Line(8, 19, 15, 15, roof.Shift(24));
+        c.Line(8, 20, 15, 24, roof.Scale(75));
+        c.FillRect(25, 27, 4, 3, Rgba.Hex(0xF2EEE4));
+        c.Set(28, 26, Rgba.Hex(0xD7263D));
+        c.Set(29, 27, Rgba.Hex(0xE2B13C));
+        c.Set(24, 28, Rgba.Hex(0xD9D4C6));
+        c.FillRect(26, 30, 1, 1, Rgba.Hex(0xE2B13C));
+        return c;
+    }
+
+    /// <summary>A laundry line between two poles along the map's x axis, three cloths hanging.</summary>
+    public static Canvas YardLaundry()
+    {
+        Canvas c = new(32, 32);
+        int Y(int x) => 19 + ((x - 5) / 2);
+        c.Line(5, Y(5) + 1, 27, Y(27) + 1, YardShade);
+        foreach (int x in new[] { 5, 27 })
+        {
+            c.Line(x, Y(x), x, Y(x) - 15, YardWood.Scale(80));
+            c.Set(x, Y(x) - 15, YardWood.Shift(30));
+        }
+
+        c.Line(5, Y(5) - 14, 27, Y(27) - 14, Rgba.Hex(0xCFC8B8));
+        (int X0, int Width, Rgba Color)[] cloths = [(8, 4, Rgba.Hex(0xF0EDE4)), (14, 5, Rgba.Hex(0x4E78B8)), (21, 4, Rgba.Hex(0xC2503E))];
+        foreach ((int x0, int width, Rgba color) in cloths)
+        {
+            for (int x = x0; x < x0 + width; x++)
+            {
+                for (int dy = 1; dy <= 6; dy++)
+                {
+                    c.Set(x, Y(x) - 14 + dy, dy == 6 ? color.Scale(78) : x == x0 + width - 1 ? color.Scale(86) : color);
+                }
+            }
+        }
+
+        return c;
+    }
+
+    /// <summary>A white-washed picket fence across the tile's middle, pointed boards on two rails; <paramref name="alongX"/> as the wattle one.</summary>
+    public static Canvas YardPicketFence(bool alongX)
+    {
+        Canvas c = new(32, 32);
+        Rgba board = Rgba.Hex(0xEDE7D6);
+        Rgba rail = Rgba.Hex(0xB5AE9C);
+        int X(int x) => alongX ? x : 31 - x;
+        c.Line(X(5), 19, X(27), 30, YardShade);
+        foreach (int up in new[] { 3, 7 })
+        {
+            c.Line(X(5), 19 - up, X(27), 30 - up, rail);
+        }
+
+        for (int x = 5; x <= 27; x += 3)
+        {
+            int y = 19 + ((x - 5) / 2);
+            c.Line(X(x), y, X(x), y - 9, board);
+            c.Set(X(x), y - 10, board);
+            c.Set(X(x), y - 11, board.Shift(10));
+            c.Set(X(x), y, rail);
+        }
+
+        return c;
+    }
+
+    /// <summary>A bed of flowers in a stone edging: red, yellow, violet and white heads on green stems.</summary>
+    public static Canvas YardFlowers()
+    {
+        Canvas c = new(32, 32);
+        Rgba soil = Rgba.Hex(0x4D3826);
+        Rgba leaf = Rgba.Hex(0x4C9A4F);
+        Rgba[] heads = [Rgba.Hex(0xD7263D), Rgba.Hex(0xF2C94C), Rgba.Hex(0x8A5CD0), Rgba.Hex(0xF4F0E6)];
+        c.FillAndOutline([new Pt(5, 24), new Pt(16, 18), new Pt(27, 24), new Pt(16, 30)], soil, YardStone);
+        for (int y = 21; y <= 27; y += 2)
+        {
+            for (int x = 8; x <= 24; x += 3)
+            {
+                if ((Math.Abs(x - 16) * 6) + (Math.Abs(y - 24) * 11) > 46)
+                {
+                    continue;
+                }
+
+                Rgba head = heads[(int)(TileArt.Hash(307, (uint)x, (uint)y) % 4)];
+                c.Set(x, y + 1, leaf);
+                c.Set(x - 1, y + 1, leaf.Scale(80));
+                c.Set(x, y, head);
+                c.Set(x + 1, y, head.Scale(82));
+                c.Set(x, y - 1, head.Shift(34));
+            }
+        }
+
+        return c;
+    }
+
+    /// <summary>A stone well with a little wooden roof and a bucket on its rope.</summary>
+    public static Canvas YardWellBucket()
+    {
+        Canvas c = new(32, 32);
+        YardGround(c, 5, 22, 22, 9);
+        Rgba roof = Rgba.Hex(0x8C4A36);
+        c.FillAndOutline([new Pt(9, 23), new Pt(9, 28), new Pt(16, 31), new Pt(23, 28), new Pt(23, 23)], YardStone, YardStone.Scale(55));
+        c.FillPolygon([new Pt(16, 31), new Pt(23, 28), new Pt(23, 23), new Pt(16, 26)], YardStone.Scale(80));
+        c.FillEllipse(9, 20, 14, 7, YardStone.Shift(22));
+        c.FillEllipse(11, 21, 10, 5, Rgba.Hex(0x2B4C66));
+        c.Line(9, 23, 9, 12, YardWood);
+        c.Line(22, 23, 22, 12, YardWood.Scale(80));
+        c.Line(9, 11, 22, 11, YardWood.Shift(14));
+        c.FillAndOutline([new Pt(7, 12), new Pt(15, 5), new Pt(24, 12)], roof, roof.Scale(55));
+        c.Line(15, 12, 15, 17, Rgba.Hex(0xCFC8B8));
+        c.FillRect(13, 17, 4, 3, YardWood.Shift(10));
+        c.FillRect(13, 17, 4, 1, Rgba.Hex(0x4A4F58));
+        return c;
+    }
+
+    /// <summary>A woodshed: a lean-to roof of planks on posts over a stack of split logs.</summary>
+    public static Canvas YardWoodshed()
+    {
+        Canvas c = new(32, 32);
+        YardGround(c, 3, 22, 26, 9);
+        Rgba bark = Rgba.Hex(0x6B4A2B);
+        Rgba end = Rgba.Hex(0xC8A06A);
+        c.FillRect(6, 17, 21, 11, Rgba.Hex(0x3A2A1E));
+        for (int row = 0; row < 3; row++)
+        {
+            for (int k = 0; k < 5; k++)
+            {
+                int x = 7 + (k * 4) + ((row % 2) * 2);
+                int y = 19 + (row * 3);
+                c.FillEllipse(x, y, 4, 3, row % 2 == 0 ? end : end.Scale(88));
+                c.Set(x + 1, y + 1, bark.Shift(20));
+            }
+        }
+
+        foreach (int x in new[] { 5, 27 })
+        {
+            c.Line(x, 14, x, 29, YardWood.Scale(86));
+            c.Line(x + 1, 14, x + 1, 29, YardWood.Scale(66));
+        }
+
+        c.FillAndOutline([new Pt(2, 15), new Pt(8, 9), new Pt(30, 9), new Pt(30, 15), new Pt(24, 18), new Pt(2, 18)], YardWood.Scale(88), YardWood.Scale(48));
+        c.Line(9, 11, 28, 11, YardWood.Shift(18));
+        c.Line(5, 15, 28, 14, YardWood.Scale(70));
+        return c;
+    }
+
+    /// <summary>A straw skep beehive on a wooden stand, three bees about it.</summary>
+    public static Canvas YardBeehive()
+    {
+        Canvas c = new(32, 32);
+        YardGround(c, 8, 24, 16, 7);
+        c.FillRect(11, 25, 2, 4, YardWood);
+        c.FillRect(19, 25, 2, 4, YardWood.Scale(80));
+        c.FillRect(10, 23, 12, 2, YardWood.Shift(14));
+        c.FillAndOutline([new Pt(10, 23), new Pt(11, 17), new Pt(14, 12), new Pt(18, 12), new Pt(21, 17), new Pt(22, 23)], Straw, Straw.Scale(52));
+        c.FillPolygon([new Pt(18, 13), new Pt(21, 17), new Pt(22, 23), new Pt(17, 23)], Straw.Scale(82));
+        foreach (int y in new[] { 15, 18, 21 })
+        {
+            c.Line(11, y, 21, y, Straw.Scale(64));
+        }
+
+        c.FillRect(14, 21, 3, 2, Rgba.Hex(0x2A1E16));
+        foreach ((int x, int y) in new[] { (7, 17), (24, 20), (25, 14) })
+        {
+            c.Set(x, y, Rgba.Hex(0xF2C94C));
+            c.Set(x + 1, y, Rgba.Hex(0x2A1E16));
+        }
+
+        return c;
+    }
+
+    /// <summary>A bench along the map's x axis: a seat, a backrest and two legs.</summary>
+    public static Canvas YardBench()
+    {
+        Canvas c = new(32, 32);
+        int Y(int x) => 19 + ((x - 5) / 2);
+        c.Line(6, Y(6) + 2, 27, Y(27) + 2, YardShade);
+        foreach (int x in new[] { 8, 24 })
+        {
+            c.Line(x, Y(x) + 1, x, Y(x) - 5, YardWood.Scale(70));
+            c.Line(x + 1, Y(x) + 1, x + 1, Y(x) - 5, YardWood.Scale(55));
+        }
+
+        for (int x = 6; x <= 27; x++)
+        {
+            int y = Y(x);
+            c.Set(x, y - 6, YardWood.Shift(30));
+            c.Set(x, y - 5, YardWood.Shift(14));
+            c.Set(x, y - 4, YardWood.Scale(70));
+            c.Set(x, y - 10, YardWood.Shift(8));
+            c.Set(x, y - 9, YardWood.Scale(84));
+        }
+
+        foreach (int x in new[] { 8, 24 })
+        {
+            c.Line(x, Y(x) - 5, x, Y(x) - 10, YardWood.Scale(60));
+        }
+
+        return c;
+    }
+
     /// <summary>Small bush without berries.</summary>
     public static Canvas Bush()
     {

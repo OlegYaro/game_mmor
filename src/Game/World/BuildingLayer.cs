@@ -138,6 +138,34 @@ public partial class BuildingLayer : Node
     private long _badgeStep = -1;
     private bool _artFailed;
     private int _pass;
+    private BuildingLook? _look;
+    private long _eraStep = -1;
+    private double _clock;
+    private double _waveSeconds;
+    private int _waveFarthest;
+    private (int X, int Y)? _waveCentre;
+    private readonly Dictionary<BuildingLook, ShaderMaterial> _materials = [];
+
+    /// <summary>Path of the shader that recolours the material marks of the building frames (<see cref="BuildingLooks"/>).</summary>
+    public const string ShaderPath = "res://World/building.gdshader";
+
+    /// <summary>Ticks between two looks at the era (the simulation runs 10 ticks a second).</summary>
+    public const int EraTicks = 10;
+
+    /// <summary>
+    /// A look to show whatever the era is, or null for the era's own (screenshots and smoke tests; nothing reads it in the game).
+    /// A change of it runs the recolouring wave like a new era does.
+    /// </summary>
+    public BuildingLook? LookOverride { get; set; }
+
+    /// <summary>The look the player's buildings are shown in (or are on their way to in the recolouring wave); the village before the first refresh.</summary>
+    public BuildingLook Look => _look ?? BuildingLook.Village;
+
+    /// <summary>The look <paramref name="building"/> shows now (it follows <see cref="Look"/> in the wave), or null when it has no sprite.</summary>
+    public BuildingLook? LookOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Look : null;
+
+    /// <summary>Number of buildings still waiting for the recolouring wave to reach them.</summary>
+    public int WavePending => _entries.Values.Count(e => e.SwitchAt >= 0);
 
     /// <summary>Number of building sprites (moving targets not counted).</summary>
     public int SpriteCount => _entries.Count;
@@ -279,6 +307,8 @@ public partial class BuildingLayer : Node
         }
 
         _pass++;
+        _clock += delta;
+        UpdateEra(sim, world);
         CollectBusy(world, sim.Tick);
         long badgeStep = sim.Tick / BuildingBadges.CheckTicks;
         bool recheck = badgeStep != _badgeStep;
@@ -297,13 +327,15 @@ public partial class BuildingLayer : Node
             entry.Seen = _pass;
             BuildingDef def = Construction.DefOf(sim.Content, building);
             (int level, int stage) = FrameOf(sim.Content, building);
+            BuildingLook look = LookFor(entry, building);
+            ShaderMaterial material = MaterialOf(look);
             Show(entry.Body, _view.ObjectsRoot, texture, table, art, world, def, level, stage, building.X, building.Y, building.Rotation, ghost: false,
-                JoinOf(sim, def, building.X, building.Y));
+                JoinOf(sim, def, building.X, building.Y), look, material);
 
             if (building.State == BuildingState.Moving)
             {
                 entry.Ghost ??= new Slot();
-                Show(entry.Ghost, _view.ObjectsRoot, texture, table, art, world, def, level, 0, building.TargetX, building.TargetY, building.TargetRotation, ghost: true, join: -1);
+                Show(entry.Ghost, _view.ObjectsRoot, texture, table, art, world, def, level, 0, building.TargetX, building.TargetY, building.TargetRotation, ghost: true, join: -1, look, material);
             }
             else if (entry.Ghost is not null)
             {
@@ -337,6 +369,115 @@ public partial class BuildingLayer : Node
         {
             Forget(id);
         }
+    }
+
+    private BuildingLook _eraLook = BuildingLook.Village;
+
+    // Step 3a (VIS-11): the look of the player's town follows the era (asked once a second of game time). When it changes, a wave of
+    // recolouring goes out from the town's centre: every building changes its look when the wave reaches it (LookFor). On the low
+    // effects setting the change is at once.
+    private void UpdateEra(Simulation sim, GameWorld world)
+    {
+        long step = sim.Tick / EraTicks;
+        if (step != _eraStep)
+        {
+            _eraStep = step;
+            _eraLook = BuildingLooks.OfEra(Construction.CurrentEra(sim).Id);
+        }
+
+        BuildingLook target = LookOverride ?? _eraLook;
+        if (_look is not { } shown)
+        {
+            _look = target;
+            return;
+        }
+
+        if (target == shown)
+        {
+            return;
+        }
+
+        _look = target;
+        _waveSeconds = Game.Sim.UserSettings.Effects == Game.Sim.EffectsQuality.Low ? 0 : BuildingLooks.WaveSeconds;
+        ReadOnlySpan<Building> buildings = world.Buildings.Values;
+        if (Construction.GetTerritory(sim) is { } territory)
+        {
+            _waveCentre = (territory.CenterX, territory.CenterY);
+        }
+        else
+        {
+            // No settlement centre standing: the middle of the player's buildings.
+            (long sumX, long sumY, int count) = (0, 0, 0);
+            for (int i = 0; i < buildings.Length; i++)
+            {
+                if (buildings[i].Settlement == Building.PlayerSettlement)
+                {
+                    (sumX, sumY, count) = (sumX + buildings[i].X, sumY + buildings[i].Y, count + 1);
+                }
+            }
+
+            _waveCentre = count == 0 ? null : ((int)(sumX / count), (int)(sumY / count));
+        }
+
+        _waveFarthest = 0;
+        for (int i = 0; i < buildings.Length; i++)
+        {
+            if (buildings[i].Settlement == Building.PlayerSettlement)
+            {
+                _waveFarthest = Math.Max(_waveFarthest, DistanceFromCentre(buildings[i]));
+            }
+        }
+    }
+
+    private int DistanceFromCentre(Building building) =>
+        _waveCentre is { } centre ? (int)MathF.Round(MathF.Sqrt(((building.X - centre.X) * (building.X - centre.X)) + ((building.Y - centre.Y) * (building.Y - centre.Y)))) : 0;
+
+    // The look a building shows now: the player's buildings follow the era (in the wave: when it reaches them, with a little bounce),
+    // every other settlement's stay village. A building first seen shows the look at once.
+    private BuildingLook LookFor(Entry entry, Building building)
+    {
+        BuildingLook wanted = building.Settlement == Building.PlayerSettlement ? Look : BuildingLook.Village;
+        if (!entry.LookSet || entry.Look == wanted || _waveSeconds <= 0)
+        {
+            entry.Look = wanted;
+            entry.LookSet = true;
+            entry.SwitchAt = -1;
+            return wanted;
+        }
+
+        if (entry.SwitchAt < 0)
+        {
+            entry.SwitchAt = _clock + BuildingLooks.DelayOf(DistanceFromCentre(building), _waveFarthest, _waveSeconds);
+        }
+
+        if (_clock >= entry.SwitchAt)
+        {
+            entry.Look = wanted;
+            entry.SwitchAt = -1;
+            entry.PopAge = 0;
+            entry.PopAmplitude = BuildJuice.StageAmplitude;
+        }
+
+        return entry.Look;
+    }
+
+    // One shared material per look (building.gdshader with the look's tints on the material marks), made on first use.
+    private ShaderMaterial MaterialOf(BuildingLook look)
+    {
+        if (_materials.TryGetValue(look, out ShaderMaterial? made))
+        {
+            return made;
+        }
+
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>(ShaderPath) };
+        IReadOnlyList<(int R, int G, int B)> tints = BuildingLooks.TintsOf(look);
+        for (int i = 0; i < BuildingLooks.MarkCount; i++)
+        {
+            material.SetShaderParameter(BuildingLooks.UniformOf(i), new Vector3(tints[i].R / 1000f, tints[i].G / 1000f, tints[i].B / 1000f));
+        }
+
+        _materials[look] = material;
+        return material;
     }
 
     // UX-07: the sign over a finished building of the player that stands still (BuildingBadges), a child of the body sprite above the
@@ -572,8 +713,11 @@ public partial class BuildingLayer : Node
         // The frame rises above the top corner of its footprint diamond by its origin height less the diamond's own height.
         float rise = Math.Max(0, cell.Origin.Y - (Core.Geometry.IsoProjection.HalfHeight * (width + height)));
         ShadowSettings shadow = data.Shadows;
+        // Step 3a (A1-20): a frame on its own patch of earth (the dark outline of that patch is its contact) needs no rim round the footprint,
+        // which printed a second dark diamond under a finished house; a wall or a gate stands on the bare tile and keeps it.
+        bool bareTile = def.Levels[0].Defense?.Kind is "wall" or "gate";
         _shadows.Set(entry.Owner, ShadowCanvas.Cast(foot, rise, new Vector2(shadow.DirectionX, shadow.DirectionY) * shadow.Length),
-            ShadowCanvas.Grown(foot, shadow.ContactGrow));
+            bareTile ? ShadowCanvas.Grown(foot, shadow.ContactGrow) : []);
         entry.ShadowCell = cell;
         entry.ShadowBottom = entry.Body.Bottom;
     }
@@ -831,11 +975,14 @@ public partial class BuildingLayer : Node
         entry.Front ??= new Slot();
         if (ReferenceEquals(entry.Front.Cell, front) && entry.Front.Bottom == entry.Body.Bottom)
         {
+            // The parapet is tinted with the tower (the era's look, VIS-10).
+            entry.Front.Sprite!.Material = bodySprite.Material;
             return;
         }
 
         // Sorted against the creatures on the deck, whose sort point is their ground point without the terrain height.
         Sprite2D sprite = entry.Front.Sprite ?? entry.Front.Create(parent, texture, Colors.White);
+        sprite.Material = bodySprite.Material;
         sprite.Name = "TowerFront";
         sprite.RegionRect = new Rect2(front.Region.Position, front.Region.Size);
         sprite.Position = flatBottom + new Vector2(0, TowerFrontSortOffset);
@@ -1083,14 +1230,17 @@ public partial class BuildingLayer : Node
             _ => table.TryGetBuildingFrame(def.Id, level, stage, out cell!),
         };
 
-    private static void Show(Slot slot, Node2D parent, Texture2D texture, AtlasTable table, WorldArt art, GameWorld world, BuildingDef def, int level, int stage, int x, int y, int rotation, bool ghost, int join)
+    private static void Show(Slot slot, Node2D parent, Texture2D texture, AtlasTable table, WorldArt art, GameWorld world, BuildingDef def, int level, int stage, int x, int y, int rotation, bool ghost, int join,
+        BuildingLook look, ShaderMaterial material)
     {
         // A level the art does not have yet falls back to the highest lower level.
         AtlasCell cell = null!;
         bool found = false;
+        int foundLevel = level;
         for (int l = level; l >= 1 && !found; l--)
         {
             found = TryGetFrame(table, def, l, stage, join, out cell!);
+            foundLevel = l;
         }
 
         if (!found)
@@ -1099,19 +1249,27 @@ public partial class BuildingLayer : Node
             return;
         }
 
+        // Step 3a (VIS-11): a finished house stands in the look of the era (the village look is the plain frame).
+        if (stage == FinishedStage && def.Id == BuildingLooks.HouseId && look != BuildingLook.Village
+            && table.TryGet(BuildingLooks.HouseFrameId(foundLevel, look), out AtlasCell eraFrame) && eraFrame.Kind == "building")
+        {
+            cell = eraFrame;
+        }
+
         // A finished mill on the map stands without its sails: they turn as a sprite of their own (ADR 0018, UpdateSails).
         if (!ghost && stage == FinishedStage && table.TryGet(cell.Id + BareSuffix, out AtlasCell bare) && bare.Kind == "building")
         {
             cell = bare;
         }
 
-        if (ReferenceEquals(slot.Cell, cell) && slot.X == x && slot.Y == y && slot.Rotation == rotation)
+        if (ReferenceEquals(slot.Cell, cell) && slot.X == x && slot.Y == y && slot.Rotation == rotation && ReferenceEquals(slot.Sprite?.Material, material))
         {
             return;
         }
 
         (int width, int height) = Construction.FootprintOf(def, rotation);
         Sprite2D sprite = slot.Sprite ?? slot.Create(parent, texture, ghost ? _ghostTint : Colors.White);
+        sprite.Material = material;
         sprite.RegionRect = new Rect2(cell.Region.Position, cell.Region.Size);
         float lift = SortLift(width, height);
         sprite.Offset = new Vector2(-cell.Origin.X, lift - cell.Origin.Y);
@@ -1224,6 +1382,13 @@ public partial class BuildingLayer : Node
         public Vector2 ShadowBottom { get; set; }
 
         public int Seen { get; set; }
+
+        // Step 3a (VIS-11): the look shown (set at the first sight), and when the recolouring wave reaches this building (-1: not waiting).
+        public BuildingLook Look { get; set; }
+
+        public bool LookSet { get; set; }
+
+        public double SwitchAt { get; set; } = -1;
 
         // UX-07: the sign over a building that stands still (a child of the body sprite), its icon id and the frame it was placed on.
         public Sprite2D? Badge { get; set; }
