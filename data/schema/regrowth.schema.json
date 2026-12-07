@@ -93,6 +93,13 @@
             "maximum": 64,
             "description": "When no tile within plantRadius fits (the tree stood on cleared land), the sapling goes to the nearest fitting tile within this radius; 0 or not above plantRadius: only plantRadius (provisional)."
           },
+          "clearedDays": {
+            "type": "integer",
+            "default": 10,
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Days cleared land (a tile a clearing order emptied, step 3a, A1-16) takes no sapling; then the mark disappears (provisional)."
+          },
           "maxFelledTrees": {
             "type": "integer"
           }

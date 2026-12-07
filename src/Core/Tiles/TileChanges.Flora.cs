@@ -31,6 +31,9 @@ public sealed partial class TileChanges
     // Stumps in felling order (chunk, local index, felling tick): derived from the flora, not saved, not hashed.
     private readonly Queue<(int Chunk, int Local, long Tick)> _stumps = new();
 
+    // Step 3a (A1-16): cleared land in clearing order, like the stumps (derived from the flora, not saved, not hashed).
+    private readonly Queue<(int Chunk, int Local, long Tick)> _cleared = new();
+
     /// <summary>Number of tiles with flora (stumps, saplings, young and grown trees).</summary>
     public int FloraTiles => _flora.Count;
 
@@ -177,6 +180,49 @@ public sealed partial class TileChanges
     }
 
     /// <summary>
+    /// Step 3a (A1-16): marks tile (<paramref name="x"/>, <paramref name="y"/>) as cleared land at <see cref="Tick"/>
+    /// (<see cref="FloraState.Cleared"/>, replacing a stump): a free tile whose node is gone. False (and no change) when the tile is
+    /// occupied, still holds a node, or has a sapling or a tree.
+    /// </summary>
+    internal bool MarkCleared(int x, int y)
+    {
+        int chunkIndex = ChunkIndex(x, y);
+        int local = LocalIndex(x, y);
+        FloraState flora = _flora.StateAt(chunkIndex, local);
+        if (IsOccupied(x, y) || GetEffectiveResource(x, y) != ResourceKind.None || flora is not (FloraState.None or FloraState.Stump or FloraState.Cleared))
+        {
+            return false;
+        }
+
+        _flora.Set(chunkIndex, local, FloraState.Cleared, Tick, 0);
+        _cleared.Enqueue((chunkIndex, local, Tick));
+        Touch(chunkIndex);
+        return true;
+    }
+
+    /// <summary>
+    /// Step 3a (A1-16): removes every cleared-land mark made at least <paramref name="clearedTicks"/> ago; the tiles become free
+    /// land (saplings may go there again). Called every tick like <see cref="RemoveOldStumps"/>.
+    /// </summary>
+    /// <returns>How many marks disappeared.</returns>
+    internal int RemoveOldClearings(long clearedTicks)
+    {
+        int removed = 0;
+        while (_cleared.Count > 0 && Tick - _cleared.Peek().Tick >= clearedTicks)
+        {
+            (int chunkIndex, int local, long tick) = _cleared.Dequeue();
+            if (_flora.StateAt(chunkIndex, local) == FloraState.Cleared && _flora[chunkIndex]!.Ticks[local] == tick)
+            {
+                _flora.Remove(chunkIndex, local);
+                Touch(chunkIndex);
+                removed++;
+            }
+        }
+
+        return removed;
+    }
+
+    /// <summary>
     /// The daily growth pass (see the remarks): saplings past half their days become young trees, young trees and
     /// saplings past all of them become trees. Called at the first tick of a game day; <paramref name="ticksPerDay"/>
     /// converts the days of <paramref name="regrowth"/> to ticks.
@@ -242,11 +288,17 @@ public sealed partial class TileChanges
         _stumps.Enqueue((chunkIndex, local, Tick));
     }
 
-    // Rebuilds the stump queue from the flora (after a load): by felling tick, then chunk, then local index.
+    // Rebuilds the stump and the cleared-land queues from the flora (after a load): by tick, then chunk, then local index.
     private void RebuildStumpQueue()
     {
-        _stumps.Clear();
-        var stumps = new List<(int Chunk, int Local, long Tick)>();
+        Rebuild(_stumps, FloraState.Stump);
+        Rebuild(_cleared, FloraState.Cleared);
+    }
+
+    private void Rebuild(Queue<(int Chunk, int Local, long Tick)> queue, FloraState state)
+    {
+        queue.Clear();
+        var marks = new List<(int Chunk, int Local, long Tick)>();
         for (int chunkIndex = 0; chunkIndex < _flora.ChunkCount && _flora.Count > 0; chunkIndex++)
         {
             if (_flora[chunkIndex] is not { } chunk)
@@ -256,21 +308,21 @@ public sealed partial class TileChanges
 
             for (int local = 0; local < TilesPerChunk; local++)
             {
-                if (IsSet(chunk.Mask, local) && chunk.States[local] == (byte)FloraState.Stump)
+                if (IsSet(chunk.Mask, local) && chunk.States[local] == (byte)state)
                 {
-                    stumps.Add((chunkIndex, local, chunk.Ticks[local]));
+                    marks.Add((chunkIndex, local, chunk.Ticks[local]));
                 }
             }
         }
 
         // The list is built in chunk and local order, so a stable sort by tick keeps that order among equal ticks.
-        foreach ((int Chunk, int Local, long Tick) stump in stumps.OrderBy(s => s.Tick))
+        foreach ((int Chunk, int Local, long Tick) mark in marks.OrderBy(s => s.Tick))
         {
-            _stumps.Enqueue(stump);
+            queue.Enqueue(mark);
         }
     }
 
-    // A grown tree gives wood like any other; at 0 it leaves a stump.
+    // A grown tree gives wood like any other; at 0 it leaves a stump, or nothing under a site being cleared (step 3a, A1-16).
     private int TakeFromGrownTree(int chunkIndex, int local, int amount)
     {
         FloraLayer.Chunk chunk = _flora[chunkIndex]!;
@@ -281,7 +333,12 @@ public sealed partial class TileChanges
             return 0;
         }
 
-        if (stock == taken)
+        (int x, int y) = TileOf(chunkIndex, local);
+        if (stock == taken && IsOccupied(x, y))
+        {
+            _flora.Remove(chunkIndex, local);
+        }
+        else if (stock == taken)
         {
             SetStump(chunkIndex, local);
         }
@@ -390,10 +447,11 @@ public sealed partial class TileChanges
     }
 
     /// <summary>
-    /// Loads saved flora after the resources and the occupancy: a stump, a sapling, a young tree or a tree, stamped no
-    /// later than <see cref="Tick"/>, on land that is not occupied and whose map node is absent or used up; a stump or a
-    /// sapling has no stock, a grown tree 1..65535 and only where the map has no tree (there the map's tree grows back).
-    /// A stump older than the stump days (the data changed) disappears in the next tick. The stump queue is rebuilt.
+    /// Loads saved flora after the resources and the occupancy: a stump, a sapling, a young tree, a tree or cleared land, stamped
+    /// no later than <see cref="Tick"/>, on land that is not occupied (a grown tree may stand under a site that is cleared first,
+    /// step 3a) and whose map node is absent or used up; a stump, a sapling or cleared land has no stock, a grown tree 1..65535 and
+    /// only where the map has no tree (there the map's tree grows back). A stump older than the stump days (the data changed)
+    /// disappears in the next tick. The stump and cleared-land queues are rebuilt.
     /// </summary>
     private void LoadFlora(IReadOnlyList<FloraChunkState> chunks)
     {
@@ -416,9 +474,10 @@ public sealed partial class TileChanges
                 int stock = saved.Stocks[next++];
                 (int x, int y) = TileOf(chunkIndex, local);
                 bool stockOk = state == FloraState.Tree ? stock is >= 1 and <= ushort.MaxValue && _map.GetResource(x, y) != ResourceKind.Tree : stock == 0;
-                bool placeOk = !IsOccupied(x, y) && !_map.Terrain.IsWater(x, y) && !_map.Terrain.IsRiver(x, y)
+                bool placeOk = (state == FloraState.Tree || !IsOccupied(x, y)) && !_map.Terrain.IsWater(x, y) && !_map.Terrain.IsRiver(x, y)
                     && (_map.GetResource(x, y) == ResourceKind.None || MapNodeAmount(x, y) == 0);
-                if (state is not (FloraState.Stump or FloraState.Sapling or FloraState.Tree or FloraState.Young) || tick < 0 || tick > Tick || !stockOk || !placeOk)
+                if (state is not (FloraState.Stump or FloraState.Sapling or FloraState.Tree or FloraState.Young or FloraState.Cleared) || tick < 0 || tick > Tick
+                    || !stockOk || !placeOk)
                 {
                     throw new ArgumentException($"Tile {x},{y}: flora {state} from tick {tick} with stock {stock} is not valid there at tick {Tick}.", nameof(chunks));
                 }

@@ -57,8 +57,9 @@ public sealed record TileChangesState(IReadOnlyList<ResourceChunkState> Resource
 /// untouched chunks cost one null reference. Saves and the hash hold only the mask and the changed values.</para>
 /// <para><b>Flora</b> (FR-WORLD-04, B4, P-70; <c>TileChanges.Flora.cs</c>): stumps of felled trees (they disappear after
 /// a day), planted saplings in two stages and trees grown where the map has none. Flora decides the tile's node: a stump
-/// or a sapling is no node, a grown tree is a tree with its own stock. Occupying a tile clears its flora (placing a
-/// building on a sapling is refused earlier, by the placement rules).</para>
+/// or a sapling is no node, a grown tree is a tree with its own stock. Occupying a tile clears its flora (a sapling under a
+/// new site is dug up, step 3a); a grown tree under a site that is cleared first stays for the residents to fell (A1-16).
+/// Cleared land (<see cref="FloraState.Cleared"/>) is a mark like a stump that keeps saplings off for a few days.</para>
 /// <para><b>Walks</b> (FR-WORLD-15; <c>TileChanges.Walks.cs</c>, <see cref="WalkLayer"/>): walk counters with lazy fading,
 /// the trail and road classes, and the path costs (this class is also the <see cref="ITileCost"/> of the game's grid).</para>
 /// <para><b>Clock.</b> Fading and the tick stamps of flora read <see cref="Tick"/>, the simulation's last executed tick,
@@ -169,7 +170,8 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
     /// <summary>
     /// Takes up to <paramref name="amount"/> from the node on tile (<paramref name="x"/>, <paramref name="y"/>) and
     /// returns how much was taken (less when the stock is smaller, 0 without a node). At stock 0 the node is gone; a
-    /// tree leaves a stump (stamped with <see cref="Tick"/>) that disappears after the stump days (FR-WORLD-04, P-70).
+    /// tree leaves a stump (stamped with <see cref="Tick"/>) that disappears after the stump days (FR-WORLD-04, P-70), except
+    /// under a building's site (step 3a, A1-16: felled while the site is cleared), where nothing stays.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map or the amount is negative.</exception>
     public int TakeResource(int x, int y, int amount)
@@ -199,7 +201,7 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
         }
 
         chunk.Amounts[local] = (ushort)(stock - taken);
-        if (stock == taken && kind == ResourceKind.Tree)
+        if (stock == taken && kind == ResourceKind.Tree && !IsOccupied(x, y))
         {
             SetStump(chunkIndex, local);
         }
@@ -229,11 +231,12 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
     /// <summary>
     /// Marks tile (<paramref name="x"/>, <paramref name="y"/>) occupied by <paramref name="owner"/>; false (and no
     /// change) when it is already occupied. The tile becomes impassable and the pathfinder is told. A stump or a sapling
-    /// on the tile is cleared (a building stands on it now).
+    /// on the tile is cleared (a building stands on it now); so is a grown tree, unless <paramref name="keepTrees"/>: a site that
+    /// is cleared first (step 3a, A1-16, <see cref="Buildings.Clearing"/>) keeps it for its residents to fell.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map.</exception>
     /// <exception cref="ArgumentException">The owner is not a valid id.</exception>
-    public bool TryOccupy(int x, int y, EntityId owner)
+    public bool TryOccupy(int x, int y, EntityId owner, bool keepTrees = false)
     {
         if (!owner.IsValid)
         {
@@ -250,7 +253,11 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
         chunk.Owners[LocalIndex(x, y)] = owner;
         chunk.Count++;
         OccupiedTiles++;
-        _flora.Remove(chunkIndex, LocalIndex(x, y));
+        if (!keepTrees || _flora.StateAt(chunkIndex, LocalIndex(x, y)) != FloraState.Tree)
+        {
+            _flora.Remove(chunkIndex, LocalIndex(x, y));
+        }
+
         Touch(chunkIndex);
         _pathfinder?.NotifyTileChanged(x, y);
         return true;
@@ -390,6 +397,7 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
             Array.Clear(_occupancy);
             _flora.Clear();
             _stumps.Clear();
+            _cleared.Clear();
             _walks.Clear();
             ChangedResourceTiles = 0;
             OccupiedTiles = 0;

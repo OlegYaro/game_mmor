@@ -108,6 +108,9 @@ public sealed class MineJobTests
         Assert.Equal(BuildResult.ResourceInTheWay, house.Reason);
         Assert.True(WorldNames.IsVein(sim.World!.Tiles.GetEffectiveResource(house.TileX, house.TileY)));
 
+        // Step 3a (A1-16): an order clears trees and rocks, never a vein: it is refused there too.
+        Assert.Equal(house, Construction.CheckOrder(sim, "house", x, y, 0));
+
         // The order is refused the same way and takes nothing.
         GiveCost(sim, "mine", 1);
         int wood = BackpackCount(sim, "wood");

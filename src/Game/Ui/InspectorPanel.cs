@@ -306,7 +306,7 @@ public partial class InspectorPanel : Control
         MoveButton.Visible = own && !constructing;
         MoveButton.Disabled = !active;
         ShowDemolish(sim, def, building, constructing);
-        ShowCancel(content, def, building, active);
+        ShowCancel(world, content, def, building, active);
         if (!own)
         {
             _work.Visible = false;
@@ -734,7 +734,7 @@ public partial class InspectorPanel : Control
             : ReasonText(sim, check, []));
     }
 
-    private void ShowCancel(ContentCatalog content, BuildingDef def, Building building, bool active)
+    private void ShowCancel(GameWorld world, ContentCatalog content, BuildingDef def, Building building, bool active)
     {
         CancelButton.Visible = !active;
         _cancelInfo.Visible = CancelButton.Visible;
@@ -743,8 +743,9 @@ public partial class InspectorPanel : Control
             return;
         }
 
-        IReadOnlyList<ItemAmountDef> refund = building.State == BuildingState.Moving
-            ? []
+        // Step 3a: a site waiting to start gives back all it holds (the cancel of a blueprint is free).
+        IReadOnlyList<ItemAmountDef> refund = building.State == BuildingState.Moving ? []
+            : Blueprints.Of(world, Selected) is { } waiting ? Blueprints.PaidItems(def, waiting)
             : Construction.Refund(def, building.Level, building.Level, content.Construction.CancelRefundPermille);
         SetText(_cancelInfo, BuildingText.Format(this, "ui.inspector.refund", BuildingText.FormatItems(this, content, refund)));
     }

@@ -363,7 +363,9 @@ internal static partial class JobRules
             job = job with { FelledTrees = Math.Min(job.FelledTrees + 1, sim.Content.Regrowth.MaxFelledTrees), ReplantTile = job.TargetTile };
         }
 
-        if (taken > 0 && job.CarryCount < capacity && world.Tiles.GetEffectiveAmount(x, y) > 0 && StillWanted(sim, world, entity, job.Kind, job.CarryItem))
+        // A node to clear (step 3a) is worked on whatever the stock limit says.
+        if (taken > 0 && job.CarryCount < capacity && world.Tiles.GetEffectiveAmount(x, y) > 0
+            && (StillWanted(sim, world, entity, job.Kind, job.CarryItem) || Clearing.IsWanted(world, x, y)))
         {
             job = job with { WorkLeft = GatherWorkLeft(sim, def) };
         }
@@ -582,7 +584,9 @@ internal static partial class JobRules
                 {
                     JobKind.Farm or JobKind.Mine => TryStartCycleWork(sim, world, entity, resident, kind, at, ref job),
                     JobKind.Craft => TryStartCraft(sim, world, entity, resident, at, ref job),
-                    JobKind.Chop or JobKind.Quarry or JobKind.Forage => TryStartGather(sim, world, entity, kind, at, ref job, ref checkedTiles),
+                    // Step 3a (A1-16): the nodes to clear come before the trade's other nodes, whatever its stock limit says.
+                    JobKind.Chop or JobKind.Quarry or JobKind.Forage => TryStartClear(sim, world, entity, kind, at, ref job)
+                        || TryStartGather(sim, world, entity, kind, at, ref job, ref checkedTiles),
                     JobKind.Train => TryStartTrain(sim, world, entity, at, ref job),
                     _ => false, // planting was tried above
                 };

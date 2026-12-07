@@ -423,7 +423,7 @@ internal static class SaveMapper
                 || components.Job.Count != 0 || components.Workshop.Count != 0 || components.WorkCrew.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Settlement.Treasury != 0 || body.Settlement.StockLimits.Count != 0
-                || (body.Settlement.Carts?.Count ?? 0) != 0
+                || (body.Settlement.Carts?.Count ?? 0) != 0 || (body.Settlement.Blueprints?.Count ?? 0) != 0 || (body.Settlement.ClearOrders?.Count ?? 0) != 0
                 || body.Pois.Opened.Count != 0
                 || components.Combatant.Count != 0 || components.CombatOrder.Count != 0 || components.PartyMember.Count != 0
                 || components.Durability.Count != 0 || components.Ladder.Count != 0 || !IsEmpty(body.Factions)
@@ -480,7 +480,29 @@ internal static class SaveMapper
             ToCombat(body.Combat, content),
             ToLabor(body.Settlement, content),
             ToChief(body.Chief, content),
-            ToCarts(body.Settlement, content));
+            ToCarts(body.Settlement, content),
+            ToBlueprints(body.Settlement),
+            body.Settlement.ClearOrders?.ToArray());
+    }
+
+    // Step 3a: the sites waiting to start (their shape is checked on restore, Blueprints.Restore).
+    private static Buildings.Blueprint[]? ToBlueprints(SettlementDto settlement)
+    {
+        if (settlement.Blueprints is not { } saved)
+        {
+            return null;
+        }
+
+        var blueprints = new Buildings.Blueprint[saved.Count];
+        for (int i = 0; i < blueprints.Length; i++)
+        {
+            BlueprintDto? b = saved[i];
+            NotNull(b, "blueprint");
+            NotNull(b.Paid, "blueprint paid");
+            blueprints[i] = new Buildings.Blueprint(new EntityId(b.Index, b.Generation), b.Paid.ToArray());
+        }
+
+        return blueprints;
     }
 
     // A chief with nothing earned (a save without a world holds only this).
@@ -504,7 +526,11 @@ internal static class SaveMapper
         return new SettlementDto(content.Get(world.ReachedEra).Id, world.DaysWithoutFood, world.LastLeaveDay, state.Treasury,
             state.Holds.Select((hold, i) => new StockLimitDto(labor.StockLimits[i].Id, hold)).ToArray(),
             (world.Carts ?? []).Select(c => new OutpostCartDto(c.Outpost.Index, c.Outpost.Generation, c.Storage.Index, c.Storage.Generation, c.DepartTick,
-                c.ArriveTick, c.Path.ToArray(), c.Load.Select(l => new CartLoadDto(content.Get(l.Item).Id, l.Count)).ToArray())).ToArray());
+                c.ArriveTick, c.Path.ToArray(), c.Load.Select(l => new CartLoadDto(content.Get(l.Item).Id, l.Count)).ToArray())).ToArray(),
+            world.Blueprints is { Count: > 0 } blueprints
+                ? blueprints.Select(b => new BlueprintDto(b.Building.Index, b.Building.Generation, b.Paid.ToArray())).ToArray()
+                : null,
+            world.ClearOrders is { Count: > 0 } orders ? orders.ToArray() : null);
     }
 
     // Step 2 wave 2.4б: the outposts' carts (their shape is checked on restore, OutpostCarts.Restore).

@@ -251,7 +251,7 @@ internal static partial class JobRules
     /// <summary>
     /// Hands work (wave 1b, К12) for a resident without work of its own, in this order: while the food is short of its limit
     /// anybody gathers berries (fields are the farmers' only, the owner's rule of 27.10.2026); a laborer plants the saplings it owes (from its days as a
-    /// lumberjack); a construction or upgrade site gets
+    /// lumberjack); anybody clears a node under a waiting site or marked by a clearing order (step 3a, A1-16); a construction or upgrade site gets
     /// help (step 2 wave 2.3г: no yards to unload any more). A resident holding a load that finds no room only builds. A trade's
     /// resident without any priority (no order sets one since step 2 wave 2.3в: the state of a resident kept off all work) does
     /// none.
@@ -277,6 +277,12 @@ internal static partial class JobRules
             {
                 return true;
             }
+
+            // Step 3a (A1-16): a tree, a rock or a bush under a waiting site or marked by a clearing order, before construction help.
+            if (TryStartClear(sim, world, entity, JobKind.None, at, ref job))
+            {
+                return true;
+            }
         }
 
         return TryStartBuild(sim, world, entity, at, ref job);
@@ -294,10 +300,10 @@ internal static partial class JobRules
         return component != ConnectivityMap.NoComponent;
     }
 
-    // True for a site of the player that is being built or upgraded.
+    // True for a site of the player that is being built or upgraded (a site waiting to start, step 3a, takes no help yet).
     private static bool IsBuildSite(GameWorld world, EntityId building) =>
         world.Buildings.TryGet(building, out Building site) && site.Settlement == Building.PlayerSettlement
-        && site.State is BuildingState.Constructing or BuildingState.Upgrading;
+        && site.State is BuildingState.Constructing or BuildingState.Upgrading && !Blueprints.IsWaiting(world, building);
 
     // Construction help: the nearest site with a free helper's place the resident can walk to (ties to the lower entity index).
     private static bool TryStartBuild(Simulation sim, GameWorld world, EntityId entity, Spot at, ref ResidentJob job)
@@ -310,7 +316,8 @@ internal static partial class JobRules
         Span<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length; i++)
         {
-            if (buildings[i].Settlement != Building.PlayerSettlement || buildings[i].State is not (BuildingState.Constructing or BuildingState.Upgrading))
+            if (buildings[i].Settlement != Building.PlayerSettlement || buildings[i].State is not (BuildingState.Constructing or BuildingState.Upgrading)
+                || Blueprints.IsWaiting(world, owners[i]))
             {
                 continue;
             }

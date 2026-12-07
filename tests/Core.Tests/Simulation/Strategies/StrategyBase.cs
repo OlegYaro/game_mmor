@@ -582,15 +582,10 @@ internal abstract class StrategyBase : IStrategy
     private int _ringRadius;
 
     /// <summary>
-    /// Wave 2: the first tile of the wall ring a tree or a rock keeps open, or null (the hero clears it: a careful player closes
-    /// the gaps raiders walk through).
-    /// </summary>
-    protected (int X, int Y)? RingGap { get; private set; }
-
-    /// <summary>
     /// A square wall ring around the center with towers at the corners and a gate on the south side: radius = the farthest
-    /// building + 3 when it starts; a few segments per decision as wood allows. Tiles that cannot take a wall (trees, rocks,
-    /// water, slopes) stay open. Returns the ring radius (0 before the village era).
+    /// building + 3 when it starts; a few segments per decision as wood allows. Step 3a (A1-16): a piece on a tree or a rock is
+    /// placed as any other, its site waits while the residents clear it (the hero no longer clears the gaps); tiles that cannot take
+    /// a wall (water, slopes, veins) stay open. Returns the ring radius (0 before the village era).
     /// </summary>
     protected int BuildWallRing(BotContext bot, int segmentsPerDecision = 6)
     {
@@ -619,7 +614,7 @@ internal abstract class StrategyBase : IStrategy
         int r = _ringRadius;
         foreach ((int x, int y) in new[] { (cx - r - 1, cy - r - 1), (cx + r, cy - r - 1), (cx - r - 1, cy + r), (cx + r, cy + r) })
         {
-            if (bot.World.Tiles.GetOccupant(x, y) == EntityId.None && bot.CanBuild("tower") && Construction.CheckPlacement(bot.Sim, "tower", x, y, 0).IsOk)
+            if (bot.World.Tiles.GetOccupant(x, y) == EntityId.None && bot.CanBuild("tower") && IsPaidOrder(bot, "tower", x, y))
             {
                 bot.PlaceAt("tower", x, y);
                 return r;
@@ -627,11 +622,6 @@ internal abstract class StrategyBase : IStrategy
         }
 
         int placed = 0;
-        if (RingGap is { } gap && (bot.World.Tiles.GetEffectiveResource(gap.X, gap.Y) == ResourceKind.None || bot.Unclearable.Contains((gap.Y * bot.World.Size) + gap.X)))
-        {
-            RingGap = null;
-        }
-
         for (int i = -r; i <= r && placed < segmentsPerDecision; i++)
         {
             foreach ((int x, int y) in new[] { (cx + i, cy - r), (cx + i, cy + r), (cx - r, cy + i), (cx + r, cy + i) })
@@ -648,26 +638,25 @@ internal abstract class StrategyBase : IStrategy
                     return r;
                 }
 
-                PlacementResult placement = Construction.CheckPlacement(bot.Sim, "wall", x, y, 0);
-                if (placement.IsOk)
+                if (IsPaidOrder(bot, "wall", x, y))
                 {
                     bot.PlaceAt("wall", x, y);
                     placed++;
                 }
-                else if (placement.Reason == BuildResult.ResourceInTheWay && RingGap is null && !bot.Unclearable.Contains((y * bot.World.Size) + x))
-                {
-                    RingGap = (x, y);
-                }
             }
         }
 
-        if (placed == 0 && bot.Count("gate") == 0 && bot.CanBuild("gate") && Construction.CheckPlacement(bot.Sim, "gate", cx, cy + r, 0).IsOk)
+        if (placed == 0 && bot.Count("gate") == 0 && bot.CanBuild("gate") && IsPaidOrder(bot, "gate", cx, cy + r))
         {
             bot.PlaceAt("gate", cx, cy + r);
         }
 
         return r;
     }
+
+    // Step 3a (A1-16): Core takes the order and its materials are there — on clear ground the site starts at once, on trees and rocks
+    // it waits for the clearing (no blueprint short of materials: the ring is built as the wood allows).
+    private static bool IsPaidOrder(BotContext bot, string id, int x, int y) => Construction.CheckOrder(bot.Sim, id, x, y, 0) is { IsOk: true, Waits: false };
 
     // ------------------------------------------------------------ trade
 

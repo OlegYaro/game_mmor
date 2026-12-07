@@ -37,7 +37,7 @@ public static class BuildingRenderSmoke
             overlay.Attach(view, selection);
             mode.Attach(view, input, selection, overlay, command => sim.Enqueue(command));
             return Run(view, sim, layer, overlay, mode, selection, input) ?? CheckContinuousBuilding(sim, layer, overlay, mode, input) ?? CheckFortificationFrames(sim)
-                ?? CheckTowerDrawing(sim, layer) ?? CheckTurnedBuilding(sim, layer);
+                ?? CheckTowerDrawing(sim, layer) ?? CheckTurnedBuilding(sim, layer) ?? CheckForestSite(sim, layer, overlay, mode);
         }
         finally
         {
@@ -795,6 +795,153 @@ public static class BuildingRenderSmoke
         }
 
         x = y = 0;
+        return false;
+    }
+
+    // Step 3a (A1-16, A1-03): a house on the forest is no red refusal but an amber site that waits for its clearing (the plate shows the
+    // clock), its site stands at once (the construction frame s0) and waits in the queue; a house without wood is an amber blueprint;
+    // the clearing tool marks the trees of an area. Everything placed here is taken back at the end.
+    private static string? CheckForestSite(Simulation sim, BuildingLayer layer, FootprintOverlay overlay, BuildMode mode)
+    {
+        GameWorld world = sim.World!;
+        if (Construction.CenterTile(sim) is not { } center)
+        {
+            return "forest site: no settlement center";
+        }
+
+        GiveWood(sim, 40);
+        if (!FindForestSpot(sim, center.X, center.Y, out int fx, out int fy, out int trees))
+        {
+            return $"forest site: no house spot on the forest near {center.X},{center.Y}";
+        }
+
+        if (Construction.CheckPlacement(sim, "house", fx, fy, 0).Reason != BuildResult.ResourceInTheWay)
+        {
+            return $"forest site: the strict check at {fx},{fy} is {Construction.CheckPlacement(sim, "house", fx, fy, 0).Reason}, want resource_in_the_way";
+        }
+
+        if (!mode.Begin("house") || !mode.Preview(fx, fy) || !overlay.PreviewIsOk || overlay.AmberTiles != trees || mode.Placement.Clearing != trees
+            || mode.Plate is not { Visible: true, Waits: true, Refused: false })
+        {
+            return $"forest site: the house preview at {fx},{fy} is not amber over {trees} trees (ok {overlay.PreviewIsOk}, amber {overlay.AmberTiles}, " +
+                $"clearing {mode.Placement.Clearing}, plate waits {mode.Plate?.Waits})";
+        }
+
+        if (!mode.Confirm())
+        {
+            return "forest site: confirming the house on the forest sent nothing";
+        }
+
+        mode.Cancel();
+        sim.Step();
+        layer.Refresh();
+        EntityId site = world.Tiles.GetOccupant(fx, fy);
+        if (site == EntityId.None || !Blueprints.IsWaiting(world, site) || layer.FrameIdOf(site) != "house_l1_s0"
+            || Blueprints.StatusOf(sim, site) is not { Clearing: > 0, WaitsForMaterials: false })
+        {
+            return $"forest site: no waiting house site at {fx},{fy} (frame {(site == EntityId.None ? "-" : layer.FrameIdOf(site))})";
+        }
+
+        // Without wood (the backpack and the storages emptied for the check, given back after it): an amber blueprint over the whole
+        // footprint, the plate with the clock.
+        sim.Content.TryGetId("wood", out DefId wood);
+        int stocked = Construction.CountAvailable(sim, wood);
+        ClearItem(sim, "wood");
+        foreach (EntityId owner in world.Inventories.Entities.ToArray())
+        {
+            if (world.Buildings.Has(owner))
+            {
+                ref Inventory stock = ref world.Inventories.Get(owner);
+                stock = stock.Remove(wood, int.MaxValue, out _);
+            }
+        }
+
+        bool shortSpot = FindShortSpot(sim, center.X, center.Y, out int bx, out int by);
+        bool amber = shortSpot && mode.Begin("house") && mode.Preview(bx, by) && mode.Placement.Waits && overlay.AmberTiles == 4 && mode.Plate is { Waits: true };
+        PlacementResult blueprint = mode.Placement;
+        mode.Cancel();
+        GiveWood(sim, stocked);
+        if (!amber)
+        {
+            return $"forest site: a house without wood at {bx},{by} is no amber blueprint ({blueprint}, amber {overlay.AmberTiles}, spot {shortSpot})";
+        }
+
+        // The clearing tool: an area around the site's trees, marked by a drag.
+        (int ax, int ay) = (fx - 3, fy - 3);
+        if (!mode.BeginClear() || !mode.IsClearing || !mode.PreviewClear(ax, ay, ax + 7, ay + 7) || mode.ClearMarkable <= 0 || !overlay.PreviewIsOk
+            || mode.Plate is not { Visible: true, Refused: false })
+        {
+            return $"forest site: the clearing tool marks nothing around {fx},{fy} ({mode.ClearMarkable})";
+        }
+
+        int marked = mode.ClearMarkable;
+        mode.BeginClearDrag(ax, ay);
+        if (!mode.FinishClear(ax + 7, ay + 7, keep: false) || mode.IsActive)
+        {
+            return "forest site: releasing the clearing drag sent nothing or kept the tool";
+        }
+
+        sim.Step();
+        if (world.ClearOrders.Count != marked)
+        {
+            return $"forest site: {world.ClearOrders.Count} tiles marked, the tool promised {marked}";
+        }
+
+        // Taken back: the marks and the site (its cancel is free).
+        sim.Enqueue(new ClearAreaCommand(ax, ay, 8, 8, Cancel: true));
+        sim.Enqueue(new CancelBuildingCommand(site));
+        sim.Step();
+        if (world.ClearOrders.Count != 0 || world.Buildings.Has(site))
+        {
+            return "forest site: the marks or the site stayed after taking them back";
+        }
+
+        GD.Print($"Smoke buildings: a house on {trees} trees at {fx},{fy} is an amber site waiting for its clearing, without wood an amber blueprint; "
+            + $"the clearing tool marked {marked} tiles");
+        return null;
+    }
+
+    // The house spot nearest to (x, y) where an order waits only for the clearing of trees and rocks (the wood is given).
+    private static bool FindForestSpot(Simulation sim, int x, int y, out int foundX, out int foundY, out int clearing)
+    {
+        for (int r = 2; r <= 3 * SearchRadius; r++)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && Construction.CheckOrder(sim, "house", x + dx, y + dy, 0) is { IsOk: true, Waits: false, Clearing: > 0 } order)
+                    {
+                        (foundX, foundY, clearing) = (x + dx, y + dy, order.Clearing);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        (foundX, foundY, clearing) = (0, 0, 0);
+        return false;
+    }
+
+    // A house spot nearest to (x, y) that only the materials keep from being ready.
+    private static bool FindShortSpot(Simulation sim, int x, int y, out int foundX, out int foundY)
+    {
+        for (int r = 2; r <= 3 * SearchRadius; r++)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && Construction.CheckPlacement(sim, "house", x + dx, y + dy, 0).Reason == BuildResult.NotEnoughMaterials)
+                    {
+                        (foundX, foundY) = (x + dx, y + dy);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        (foundX, foundY) = (0, 0);
         return false;
     }
 

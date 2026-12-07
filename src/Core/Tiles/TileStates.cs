@@ -29,6 +29,13 @@ public enum FloraState : byte
     /// planting tick), only drawn bigger.
     /// </summary>
     Young = 4,
+
+    /// <summary>
+    /// Cleared land (step 3a, A1-16): a clearing order emptied the tile (<see cref="Buildings.Clearing"/>). No node, no obstacle to
+    /// building, but no sapling goes on it; it disappears after <see cref="Content.RegrowthBalanceDef.ClearedDays"/>. The tick is the
+    /// tick it was cleared.
+    /// </summary>
+    Cleared = 5,
 }
 
 /// <summary>
@@ -51,7 +58,7 @@ public enum RoadClass : byte
 public static class TileStateNames
 {
     /// <summary>Save names of <see cref="FloraState"/>, indexed by value. Append only.</summary>
-    public static IReadOnlyList<string> Flora { get; } = ["none", "stump", "sapling", "tree", "young"];
+    public static IReadOnlyList<string> Flora { get; } = ["none", "stump", "sapling", "tree", "young", "cleared"];
 
     /// <summary>Save names of <see cref="RoadClass"/>, indexed by value. Append only.</summary>
     public static IReadOnlyList<string> RoadClasses { get; } = ["none", "trail", "road"];

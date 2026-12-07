@@ -33,9 +33,6 @@ internal enum HeroTaskKind
 
     /// <summary>Opening a chest or ruins.</summary>
     Open,
-
-    /// <summary>Clearing one node (a tree, a rock) off a tile, e.g. a gap in the wall ring (wave 2).</summary>
-    Clear,
 }
 
 /// <summary>
@@ -294,6 +291,7 @@ internal sealed class BotContext
     {
         ShortItems.Clear();
         _reserved.Clear();
+        _blueprintPlaced = false;
         _pendingRects.Clear();
         _pendingRecruits.Clear();
         _decisionKinds.Clear();
@@ -353,8 +351,17 @@ internal sealed class BotContext
         if (!CanAfford(id))
         {
             string missing = Missing(id);
-            Wait("materials:" + id + ":" + missing);
             ShortItems.Add(missing);
+
+            // Step 3a (A1-03): a player short of materials places a blueprint, which takes them as they come and raises the hold of
+            // what it lacks; one at a time, and the rest of the decision still saves for it (the short item).
+            if (QueueBlueprints && TryPlaceBlueprint(id, minDistance, maxDistance <= 0 ? 40 : maxDistance, near ?? CenterTile, pad, rotation))
+            {
+                Wait("blueprint:" + id + ":" + missing);
+                return true;
+            }
+
+            Wait("materials:" + id + ":" + missing);
             return false;
         }
 
@@ -379,6 +386,42 @@ internal sealed class BotContext
         return true;
     }
 
+    /// <summary>
+    /// Step 3a (A1-03): places <paramref name="id"/>, whose materials are short, as a blueprint (<see cref="Blueprints"/>) when the bot
+    /// lets it (<see cref="QueueBlueprints"/>): not the center (it keeps the strict rules), while none of the settlement's blueprints
+    /// waits for materials and the queue has room, on the nearest spot that only the materials keep from being ready. Nothing is
+    /// reserved: the site takes the materials itself. False when it does not.
+    /// </summary>
+    private bool TryPlaceBlueprint(string id, int minDistance, int maxDistance, (int X, int Y) near, bool pad, int rotation)
+    {
+        if (Construction.IsCenter(Def(id)) || _blueprintPlaced || Blueprints.WaitingForMaterials(Sim) > 0
+            || (_noSpaceUntil.TryGetValue(id, out long until) && Sim.Tick < until))
+        {
+            return false;
+        }
+
+        if (FindSpot(id, minDistance, maxDistance, near, pad, rotation, blueprint: true) is not { } spot)
+        {
+            return false;
+        }
+
+        (int w, int h) = Construction.FootprintOf(Def(id), rotation);
+        Enqueue(new PlaceBuildingCommand(id, spot.X, spot.Y, rotation));
+        _pendingRects.Add((spot.X, spot.Y, w, h));
+        _blueprintPlaced = true;
+        return true;
+    }
+
+    /// <summary>
+    /// Step 3a (A1-03): true when the bot places a blueprint for a building it cannot afford (<see cref="TryPlace"/>) instead of
+    /// waiting for the materials. Off by default: the ladder bot with it no longer beats its first raid within a month
+    /// (<c>LadderPacingTests</c>); <c>design</c> turns it on (<see cref="SettlerOptions.Blueprints"/>).
+    /// </summary>
+    public bool QueueBlueprints { get; set; }
+
+    // A blueprint went out in this decision (its site stands from the next tick).
+    private bool _blueprintPlaced;
+
     /// <summary>Places <paramref name="id"/> at a spot already checked (<see cref="FindSpot"/>).</summary>
     public void PlaceAt(string id, int x, int y, int rotation = 0)
     {
@@ -389,8 +432,11 @@ internal sealed class BotContext
         _pendingRects.Add((x, y, w, h));
     }
 
-    /// <summary>The nearest valid spot for <paramref name="id"/>, ring by ring around <paramref name="near"/>, or null.</summary>
-    public (int X, int Y)? FindSpot(string id, int minDistance, int maxDistance, (int X, int Y) near, bool pad = true, int rotation = 0)
+    /// <summary>
+    /// The nearest valid spot for <paramref name="id"/>, ring by ring around <paramref name="near"/>, or null; with
+    /// <paramref name="blueprint"/> also a spot that only the materials keep from being ready (step 3a).
+    /// </summary>
+    public (int X, int Y)? FindSpot(string id, int minDistance, int maxDistance, (int X, int Y) near, bool pad = true, int rotation = 0, bool blueprint = false)
     {
         BuildingDef def = Def(id);
         (int w, int h) = Construction.FootprintOf(def, rotation);
@@ -406,8 +452,13 @@ internal sealed class BotContext
                         continue;
                     }
 
-                    if ((pad && !PadFree(x, y, w, h)) || OverlapsPending(x, y, w, h)
-                        || !Construction.CheckPlacement(Sim, id, x, y, rotation).IsOk)
+                    if ((pad && !PadFree(x, y, w, h)) || OverlapsPending(x, y, w, h))
+                    {
+                        continue;
+                    }
+
+                    PlacementResult check = Construction.CheckPlacement(Sim, id, x, y, rotation);
+                    if (!(check.IsOk || (blueprint && check.Reason == BuildResult.NotEnoughMaterials)))
                     {
                         continue;
                     }
@@ -841,18 +892,6 @@ internal sealed class BotContext
         _visitedCells.Clear();
     }
 
-    /// <summary>Tiles whose node the hero failed to clear (rejected or stuck): no clearing task goes there again.</summary>
-    public HashSet<int> Unclearable { get; } = [];
-
-    /// <summary>Clears the node on (<paramref name="x"/>, <paramref name="y"/>) by gathering it until it is gone (wave 2: a gap in the wall ring).</summary>
-    public void Clear(int x, int y)
-    {
-        Task = HeroTaskKind.Clear;
-        _goal = (x, y);
-        _stuck = 0;
-        _orderTick = -1;
-    }
-
     /// <summary>Opens the chest or ruins at (<paramref name="x"/>, <paramref name="y"/>).</summary>
     public void Open(int x, int y)
     {
@@ -900,27 +939,6 @@ internal sealed class BotContext
                 break;
             case HeroTaskKind.Explore:
                 UpdateExplore(moving);
-                break;
-            case HeroTaskKind.Clear:
-                (int used, int size) = BackpackStacks();
-                if (World.Tiles.GetEffectiveResource(_goal.X, _goal.Y) == ResourceKind.None)
-                {
-                    Task = HeroTaskKind.None;
-                }
-                else if (lastRejected || ++_stuck > 600)
-                {
-                    Unclearable.Add((_goal.Y * World.Size) + _goal.X); // the hero cannot gather it: never again
-                    Task = HeroTaskKind.None;
-                }
-                else if (used >= size && size > 0 && hero.Activity != HeroActivity.Gathering)
-                {
-                    DepositAll(); // a full backpack first; the strategy clears the tile again after
-                }
-                else if (!moving && hero.Activity is not (HeroActivity.Gathering or HeroActivity.Walking))
-                {
-                    Order(new GatherCommand(_goal.X, _goal.Y), _goal);
-                }
-
                 break;
             case HeroTaskKind.Open:
                 if (World.Pois.IsOpenedAt(_goal.X, _goal.Y) || lastRejected || ++_stuck > 400)

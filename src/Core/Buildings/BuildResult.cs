@@ -222,9 +222,24 @@ public enum BuildResult : byte
     /// нанять из казармы по выбору»): the recruit is hired through a barracks, which keeps its place, and no barracks has one free.
     /// </summary>
     NoBarracksPlace = 52,
+
+    /// <summary>
+    /// Step 3a (A1-03): the placement would be a blueprint waiting for its materials, and as many blueprints wait already as the data
+    /// allows (<see cref="Content.ConstructionBalanceDef.BlueprintLimit"/>). Build one of them first, or cancel one.
+    /// </summary>
+    BlueprintLimit = 53,
+
+    /// <summary>
+    /// Step 3a (A1-16): <see cref="Sim.ClearAreaCommand"/> found no tree, rock or bush to mark in the area (inside the territory, explored,
+    /// not under a building), or the clearing orders are full (<see cref="Content.ConstructionBalanceDef.ClearOrderLimit"/>).
+    /// </summary>
+    NothingToClear = 54,
 }
 
-/// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>
+/// <summary>
+/// Result of <see cref="Construction.CheckPlacement"/> and <see cref="Construction.CheckOrder"/>: the reason and, for tile reasons, the
+/// first offending tile; for an accepted order also what the site waits for (step 3a).
+/// </summary>
 /// <param name="Reason"><see cref="BuildResult.Ok"/> or why the placement is refused.</param>
 /// <param name="TileX">Column of the first offending tile; -1 when the reason is not about a tile.</param>
 /// <param name="TileY">Row of the first offending tile; -1 when the reason is not about a tile.</param>
@@ -235,6 +250,21 @@ public readonly record struct PlacementResult(BuildResult Reason, int TileX, int
 
     /// <summary>True when the placement is valid.</summary>
     public bool IsOk => Reason == BuildResult.Ok;
+
+    /// <summary>
+    /// Step 3a (A1-16): trees, rocks and bushes under the footprint that the residents clear before the construction starts
+    /// (<see cref="Construction.CheckOrder"/> only; 0 otherwise).
+    /// </summary>
+    public int Clearing { get; init; }
+
+    /// <summary>
+    /// Step 3a (A1-03): the materials are not there; the site becomes a blueprint that takes them as they come
+    /// (<see cref="Construction.CheckOrder"/> only; false otherwise).
+    /// </summary>
+    public bool Waits { get; init; }
+
+    /// <summary>True for a valid placement whose construction starts at once (nothing to clear, the materials paid).</summary>
+    public bool IsReady => IsOk && Clearing == 0 && !Waits;
 
     /// <summary>A refusal that is not about a tile.</summary>
     public static PlacementResult Refuse(BuildResult reason) => new(reason, -1, -1);
@@ -255,7 +285,8 @@ public readonly record struct PlacementResult(BuildResult Reason, int TileX, int
 /// <param name="Y">Tile row of the order; -1 when the order has none.</param>
 /// <param name="Lost">Items that found no room after a demolition or cancel (storages and backpack full); empty otherwise.</param>
 /// <param name="Upgraded">
-/// <see cref="Sim.UpgradeWallLineCommand"/>: segments of the line that started their upgrade; 0 for the other orders.
+/// <see cref="Sim.UpgradeWallLineCommand"/>: segments of the line that started their upgrade; <see cref="Sim.ClearAreaCommand"/>
+/// (step 3a): the tiles it marked or unmarked; 0 for the other orders.
 /// </param>
 /// <param name="Missing">
 /// <see cref="Sim.UpgradeWallLineCommand"/>: segments of the line left at their level because the materials ran out; 0 for

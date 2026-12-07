@@ -24,8 +24,10 @@ internal static class WorkshopRules
     /// <summary>
     /// The cycles of <paramref name="recipe"/> the settlement still asks for (step 2 wave 2.3в, CUT-01: the product's stock limit
     /// "hold N" is the workshop's only order): those that bring the product's stock, the loads on their way counted
-    /// (<see cref="StockLimits.Missing"/>), up to its hold, rounded up by the recipe's output; 0 once the hold is reached (so
-    /// "hold 0" stops the workshop); <see cref="int.MaxValue"/> for "no limit".
+    /// (<see cref="StockLimits.Missing"/>), up to its hold — raised by what the sites waiting for their materials lack (step 3a,
+    /// A1-03: the sawmill and the stonecutter work for the queue of <see cref="Buildings.Blueprints"/>) —, rounded up by the recipe's
+    /// output; 0 once the hold is reached (so "hold 0" stops the workshop while no site waits for its product);
+    /// <see cref="int.MaxValue"/> for "no limit".
     /// </summary>
     public static int CyclesWanted(Simulation sim, RecipeDef recipe)
     {

@@ -112,5 +112,80 @@ public partial class UiShots
             await Shot("b19_ghost_free");
             mode.Cancel();
         }
+
+        await ForestShots(view, art, world);
+    }
+
+    // Step 3a (A1-16, A1-03): the ghost of a house on the forest (amber trees, the plate with the clock: «Расчистка: N»), its site waiting
+    // in the queue (the shelf's «Чертежи» line and the card's ribbon), a house without wood (an amber blueprint), the clearing tool's frame.
+    private async Task ForestShots(WorldView view, WorldArt art, Core.Sim.GameWorld world)
+    {
+        CoreSimulation sim = _host.Simulation;
+        BuildMode mode = _root.BuildMode;
+        if (Construction.CenterTile(sim) is not { } center || !FindForestPreviewSpot(sim, center, out int fx, out int fy))
+        {
+            GD.Print("UI_SHOTS forest: no house spot on the forest");
+            return;
+        }
+
+        mode.Begin("house");
+        view.Camera.CenterOnWorld(BuildingGeometry.TileTop(art, world, fx, fy));
+        await Frames(2);
+        GetViewport().WarpMouse(view.Camera.WorldToScreen(BuildingGeometry.TileTop(art, world, fx, fy)));
+        await Frames(6);
+        GD.Print($"UI_SHOTS forest ghost at {fx},{fy}: {mode.Placement} «{mode.Plate?.LineText}»");
+        await Shot("b20_ghost_forest");
+        mode.Cancel();
+
+        // The site placed: it waits for the clearing; the shelf names the queue, the card says what the site waits for.
+        _host.Send(new Core.Sim.PlaceBuildingCommand("house", fx, fy));
+        _host.Simulation.Step();
+        EntityId site = world.Tiles.GetOccupant(fx, fy);
+        var menu = _root.GetNode<BuildMenu>("Ui/Root/BuildMenu");
+        menu.ToggleVisible();
+        await Frames(10);
+        GD.Print($"UI_SHOTS queue: «{menu.QueueText}» / «{menu.QueueList}»");
+        await Shot("b21_shelf_queue");
+        menu.ToggleVisible();
+        if (site != EntityId.None)
+        {
+            _root.Selection.Select(site);
+            await Frames(10);
+            await Shot("b22_card_site_waiting");
+            _root.Selection.Clear();
+        }
+
+        // The clearing tool's frame dragged over the forest next to the site.
+        (int ax, int ay) = (fx - 4, fy - 4);
+        mode.BeginClear();
+        mode.BeginClearDrag(ax, ay);
+        GetViewport().WarpMouse(view.Camera.WorldToScreen(BuildingGeometry.TileTop(art, world, ax + 8, ay + 8)));
+        await Frames(6);
+        GD.Print($"UI_SHOTS clear area: {mode.ClearArea} marks {mode.ClearMarkable} «{mode.Plate?.LineText}»");
+        await Shot("b23_clear_area");
+        mode.Cancel();
+    }
+
+    // The house spot nearest to the center where an order waits only for the clearing (the wood given before).
+    private static bool FindForestPreviewSpot(CoreSimulation sim, (int X, int Y) center, out int x, out int y)
+    {
+        for (int r = 2; r < 48; r++)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r
+                        && Construction.CheckOrder(sim, "house", center.X + dx, center.Y + dy, 0) is { IsOk: true, Waits: false, Clearing: > 0 })
+                    {
+                        (x, y) = (center.X + dx, center.Y + dy);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        (x, y) = (0, 0);
+        return false;
     }
 }

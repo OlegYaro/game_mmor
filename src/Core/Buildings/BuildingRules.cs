@@ -16,7 +16,8 @@ namespace Core.Buildings;
 /// <remarks>
 /// <para>Orders are checked when they execute; a refusal changes nothing and is reported in
 /// <see cref="GameWorld.BuildingEvents"/> and the log. Accepted orders take their materials at once (A2) and the work
-/// runs for the level's build or move ticks without workers or the hero (A2, A3).</para>
+/// runs for the level's build or move ticks without workers or the hero (A2, A3); since step 3a a placement without its materials
+/// or on trees and rocks waits in the queue of <see cref="Blueprints"/> before its countdown starts.</para>
 /// <para>A placement creates its entity and reserves its footprint at once, and a demolition or a cancelled
 /// construction destroys it at once, instead of going through the entity command buffer: a second order of the same
 /// tick must see the reserved or freed tiles and must not refund the same building twice. Nothing iterates the stores
@@ -32,9 +33,11 @@ internal static class BuildingRules
     public const string LogCategory = "build";
 
     /// <summary>
-    /// Executes <see cref="PlaceBuildingCommand"/>. A center that replaces the finished one (<see cref="BuildingDef.Replaces"/>,
-    /// the town hall the campfire) takes the old one down in the same order: its demolition refund goes to the storages,
-    /// what does not fit is lost and listed in the place event (one event per order).
+    /// Executes <see cref="PlaceBuildingCommand"/> (checked by <see cref="Construction.CheckOrder"/>). A center that replaces the
+    /// finished one (<see cref="BuildingDef.Replaces"/>, the town hall the campfire) takes the old one down in the same order: its
+    /// demolition refund goes to the storages, what does not fit is lost and listed in the place event (one event per order). Step 3a:
+    /// a site on trees and rocks or without its materials joins the queue of <see cref="Blueprints"/> (a grown tree under it stays for
+    /// the residents to fell); with its materials there it pays them at once as before.
     /// </summary>
     public static void OrderPlace(Simulation sim, string buildingId, int x, int y, int rotation)
     {
@@ -43,7 +46,7 @@ internal static class BuildingRules
             return;
         }
 
-        PlacementResult check = Construction.CheckPlacement(sim, buildingId, x, y, rotation);
+        PlacementResult check = Construction.CheckOrder(sim, buildingId, x, y, rotation);
         if (!check.IsOk)
         {
             Report(sim, PlaceBuildingCommand.KindName, check.Reason, EntityId.None, buildingId, x, y);
@@ -54,7 +57,11 @@ internal static class BuildingRules
         BuildingDef def = sim.Content.Get<BuildingDef>(defId);
         BuildingLevelDef first = def.Levels[0];
         EntityId replaced = Construction.ReplacedCenter(sim, def);
-        Spend(sim, first.Cost);
+        if (!check.Waits)
+        {
+            Spend(sim, first.Cost);
+        }
+
         IReadOnlyList<ItemAmountDef> lost = [];
         if (replaced != EntityId.None)
         {
@@ -71,9 +78,14 @@ internal static class BuildingRules
 
         EntityId entity = sim.Entities.Create();
         (int width, int height) = Construction.FootprintOf(def, rotation);
-        Occupy(world, entity, x, y, width, height);
+        Occupy(world, entity, x, y, width, height, keepTrees: check.Clearing > 0);
         world.Buildings.Add(entity, new Building(defId, 1, BuildingState.Constructing, first.BuildTicks, x, y, rotation,
             Building.NoTarget, Building.NoTarget, Building.NoTarget, Building.PlayerSettlement));
+        if (check.Clearing > 0 || check.Waits)
+        {
+            Blueprints.Add(world, entity, first.Cost.Select(c => check.Waits ? 0 : c.Count).ToArray());
+        }
+
         Report(sim, PlaceBuildingCommand.KindName, BuildResult.Ok, entity, buildingId, x, y, lost);
     }
 
@@ -275,8 +287,17 @@ internal static class BuildingRules
                 result = BuildResult.BuildingsOutsideTerritory;
                 break;
             case BuildingState.Constructing:
+                // Step 3a: a site still waiting to start gives back all it holds (the cancel of a blueprint is free), and the tiles its
+                // residents cleared stay cleared land.
+                Blueprint? waiting = Blueprints.Of(world, entity);
                 Remove(sim, world, entity, building, def);
-                lost = Deliver(sim, Refund(sim, Construction.Refund(def, building.Level, building.Level, permille)));
+                lost = Deliver(sim, Refund(sim, waiting is null ? Construction.Refund(def, building.Level, building.Level, permille) : Blueprints.PaidItems(def, waiting)));
+                if (waiting is not null)
+                {
+                    (int siteWidth, int siteHeight) = Construction.FootprintOf(def, building.Rotation);
+                    Clearing.MarkSite(world, building.X, building.Y, siteWidth, siteHeight);
+                }
+
                 break;
             case BuildingState.Upgrading:
                 world.Buildings.Get(entity) = building with { Level = building.Level - 1, State = BuildingState.Active, TicksLeft = 0 };
@@ -309,8 +330,9 @@ internal static class BuildingRules
     }
 
     /// <summary>
-    /// Construction system body: every construction, upgrade and move counts down one tick (the tick of the order
-    /// counts as the first) and ends at 0: a construction or an upgrade becomes active (a storage gets or grows its
+    /// Construction system body: the sites waiting to start take their materials and the ready ones start (step 3a,
+    /// <see cref="Blueprints"/>, <see cref="Clearing"/>); every other construction, upgrade and move counts down one tick (the tick
+    /// of the order counts as the first) and ends at 0: a construction or an upgrade becomes active (a storage gets or grows its
     /// stock, a building where residents work gets its output), a move takes the new place and frees the old tiles.
     /// </summary>
     public static void Update(Simulation sim)
@@ -322,13 +344,27 @@ internal static class BuildingRules
         }
 
         world.Walls.Bind(sim);
+
+        // Step 3a: the waiting sites take their materials and the ready ones start; cleared order tiles become cleared land.
+        bool waiting = world.BlueprintList.Count > 0;
+        if (waiting)
+        {
+            Blueprints.Update(sim, world);
+            waiting = world.BlueprintList.Count > 0;
+        }
+
+        if (world.ClearOrderList.Count > 0)
+        {
+            Clearing.Update(world);
+        }
+
         bool fortified = false;
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         Span<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length; i++)
         {
             ref Building building = ref buildings[i];
-            if (building.State == BuildingState.Active)
+            if (building.State == BuildingState.Active || (waiting && Blueprints.IsWaiting(world, owners[i])))
             {
                 continue;
             }
@@ -612,11 +648,12 @@ internal static class BuildingRules
         return lost;
     }
 
-    // Frees the footprint and destroys the entity (with its stock) at once; see the class remarks.
+    // Frees the footprint and destroys the entity (with its stock) at once, a waiting site leaving the queue; see the class remarks.
     private static void Remove(Simulation sim, GameWorld world, EntityId entity, Building building, BuildingDef def)
     {
         (int width, int height) = Construction.FootprintOf(def, building.Rotation);
         Release(world, entity, building.X, building.Y, width, height, 0, 0, 0, 0);
+        Blueprints.Remove(world, entity);
         sim.Entities.Destroy(entity);
     }
 
@@ -631,13 +668,14 @@ internal static class BuildingRules
         }
     }
 
-    private static void Occupy(GameWorld world, EntityId entity, int x, int y, int width, int height)
+    // `keepTrees`: a site that is cleared first keeps the grown trees under it for its residents to fell (step 3a).
+    private static void Occupy(GameWorld world, EntityId entity, int x, int y, int width, int height, bool keepTrees = false)
     {
         for (int ty = y; ty < y + height; ty++)
         {
             for (int tx = x; tx < x + width; tx++)
             {
-                if (!world.Tiles.TryOccupy(tx, ty, entity) && world.Tiles.GetOccupant(tx, ty) != entity)
+                if (!world.Tiles.TryOccupy(tx, ty, entity, keepTrees) && world.Tiles.GetOccupant(tx, ty) != entity)
                 {
                     throw new InvalidOperationException($"Tile {tx},{ty} is occupied; the placement check should have refused it.");
                 }

@@ -40,6 +40,27 @@
             "type": "integer",
             "minimum": 4,
             "maximum": 1024
+          },
+          "blueprintLimit": {
+            "type": "integer",
+            "default": 8,
+            "minimum": 1,
+            "maximum": 64,
+            "description": "Most blueprints that wait for their materials at once (step 3a, A1-03); a placement beyond them is refused (provisional)."
+          },
+          "clearingYieldMax": {
+            "type": "integer",
+            "default": 40,
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Most a tree, rock or bush under a site or a clearing order gives (step 3a, A1-16); the rest of its stock is gone, so a rock does not hold a site for days (provisional)."
+          },
+          "clearOrderLimit": {
+            "type": "integer",
+            "default": 256,
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Most tiles marked by the clearing orders at once (step 3a, A1-16) (provisional)."
           }
         },
         "required": [

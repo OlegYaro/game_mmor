@@ -46,6 +46,8 @@ public partial class BuildMenu : Control
     private HBoxContainer _laterRow = null!;
     private LockedGroup _group = null!;
     private BuildTipCard _card = null!;
+    private KitButton _clear = null!;
+    private Label _queue = null!;
     private string _category = string.Empty;
     private string? _previewId;
     private string _arranged = string.Empty;
@@ -60,6 +62,21 @@ public partial class BuildMenu : Control
 
     /// <summary>The panel closed by Esc on it: the owner also leaves the build mode.</summary>
     public event Action? CancelRequested;
+
+    /// <summary>Step 3a (A1-16): the player chose «Расчистить участок»; the owner turns the clearing tool of the build mode on.</summary>
+    public event Action? ClearChosen;
+
+    /// <summary>Step 3a: the «Расчистить» button of the header.</summary>
+    public Button ClearButton => _clear;
+
+    /// <summary>
+    /// Step 3a (A1-03, A1-16): the queue line of the header («Чертежи: 2 из 8»; empty and hidden while no site waits); its tooltip lists
+    /// the waiting sites in queue order with what each waits for (<see cref="QueueList"/>).
+    /// </summary>
+    public string QueueText => _queue.Visible ? _queue.Text : string.Empty;
+
+    /// <summary>The list of the waiting sites (the queue line's tooltip), one line each; empty while none waits.</summary>
+    public string QueueList => _queue.Visible ? _queue.TooltipText : string.Empty;
 
     /// <summary>True while the panel is open.</summary>
     public bool IsOpen => Visible;
@@ -126,6 +143,22 @@ public partial class BuildMenu : Control
         }
 
         header.AddChild(_tabs);
+
+        // Step 3a: the clearing tool and the queue of the sites waiting to start (the list in the tooltip).
+        _clear = new KitButton("ClearArea", ButtonKind.Secondary, "ui.build.clear", BuildIcons.Icon("job_chop", Tok.IconS))
+        {
+            TooltipText = "ui.build.clear.tip",
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        _clear.Pressed += ChooseClear;
+        header.AddChild(_clear);
+        _queue = UiTheme.Label(string.Empty, UiTheme.Muted);
+        _queue.Name = "Queue";
+        _queue.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _queue.MouseFilter = MouseFilterEnum.Pass;
+        _queue.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _queue.Visible = false;
+        header.AddChild(_queue);
         header.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill });
         header.AddChild(Keys(string.Create(CultureInfo.InvariantCulture, $"1–{_tabIds.Count}"), "ui.build.keys.category"));
         header.AddChild(Keys("B", "ui.build.keys.close"));
@@ -355,6 +388,14 @@ public partial class BuildMenu : Control
     /// <summary>Raises <see cref="BuildingHovered"/> as pointing at a tile does (review shots light a price through it).</summary>
     public void Hover(string? id) => BuildingHovered?.Invoke(id);
 
+    /// <summary>Chooses the clearing tool as a click on «Расчистить» does: the shelf closes, the owner turns the tool on.</summary>
+    public void ChooseClear()
+    {
+        ClearChosen?.Invoke();
+        Visible = false;
+        HideCard();
+    }
+
     /// <summary>Recomputes every tile now.</summary>
     public void Refresh()
     {
@@ -375,6 +416,7 @@ public partial class BuildMenu : Control
             Fill(sim, entry);
         }
 
+        ShowQueue(sim);
         ShowGroup();
         if (Visible)
         {
@@ -479,6 +521,29 @@ public partial class BuildMenu : Control
         }
 
         return width + (Math.Max(0, count + 1) * sep);
+    }
+
+    // Step 3a: «Чертежи: 2 из 8» (the blueprints short of materials against the limit) while a site waits, and the list of the waiting
+    // sites in queue order in the tooltip («1. Дом — расчистка: 3 · ждёт: Дерево 8»).
+    private void ShowQueue(Simulation sim)
+    {
+        IReadOnlyList<BlueprintStatus> queue = Blueprints.Queue(sim);
+        _queue.Visible = queue.Count > 0;
+        if (queue.Count == 0)
+        {
+            return;
+        }
+
+        _queue.Text = BuildingText.Format(this, "ui.build.queue", Blueprints.WaitingForMaterials(sim), sim.Content.Construction.BlueprintLimit);
+        _text.Clear();
+        foreach (BlueprintStatus site in queue)
+        {
+            string id = Construction.DefOf(sim.Content, sim.World!.Buildings.Get(site.Building)).Id;
+            _text.Append(BuildingText.Format(this, "ui.build.queue.line", site.Position, Tr(BuildingText.NameKey(id)),
+                BuildingText.WaitingText(this, sim.Content, site.Clearing, site.Missing))).Append('\n');
+        }
+
+        _queue.TooltipText = _text.ToString().TrimEnd('\n');
     }
 
     // The group tile of the locked buildings of the category: its words, and whether the locked tiles show behind it.

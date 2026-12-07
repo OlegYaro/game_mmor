@@ -7,7 +7,10 @@
       "demolishRefundPermille": 750,
       "cancelRefundPermille": 1000,
       "wallLineMaxSegments": 64,
-      "enclosureRadius": 96
+      "enclosureRadius": 96,
+      "blueprintLimit": 8,
+      "clearingYieldMax": 40,
+      "clearOrderLimit": 256
     }
   ]
 }

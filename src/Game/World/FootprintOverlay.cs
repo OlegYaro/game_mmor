@@ -10,7 +10,8 @@ namespace Game.World;
 
 /// <summary>
 /// Footprint drawings above the fog (so they stay visible at night): the build-mode preview (one translucent diamond per tile,
-/// green when Core accepts the placement, red when it refuses) and the frame around the selected building. It only draws what
+/// green when Core accepts the placement, red when it refuses, amber where an accepted site will wait — the trees and rocks to clear,
+/// or the whole footprint of a blueprint short of materials, step 3a) and the frame around the selected building. It only draws what
 /// <see cref="BuildMode"/> and <see cref="BuildingSelection"/> tell it; validity comes from Core. Add it as a child of the
 /// <see cref="WorldView"/> (it draws in world coordinates).
 /// </summary>
@@ -70,6 +71,14 @@ public partial class FootprintOverlay : Node2D
     /// <summary>True while the shown preview is green.</summary>
     public bool PreviewIsOk => _hasPreview && _result.IsOk;
 
+    /// <summary>Tiles of the shown preview drawn amber (step 3a: the site waits for them to be cleared, or for its materials).</summary>
+    public int AmberTiles { get; private set; }
+
+    // Step 3a: an accepted place where the site will wait — every tile of a blueprint short of materials, the free trees and rocks to clear
+    // (a node under a standing site is that site's, the clearing tool does not mark it).
+    private bool IsAmber(GameWorld world, int x, int y) =>
+        _result.IsOk && (_result.Waits || (_result.Clearing > 0 && !world.Tiles.IsOccupied(x, y) && Clearing.IsClearable(world.Tiles.GetEffectiveResource(x, y))));
+
     /// <summary>Top-left tile and size of the shown preview.</summary>
     public (int X, int Y, int Width, int Height) PreviewRect => (_x, _y, _width, _height);
 
@@ -106,6 +115,18 @@ public partial class FootprintOverlay : Node2D
 
         _hasPreview = true;
         (_x, _y, _width, _height, _result) = (x, y, width, height, result);
+        AmberTiles = 0;
+        if (_view?.Simulation?.World is { } world)
+        {
+            for (int ty = y; ty < y + height; ty++)
+            {
+                for (int tx = x; tx < x + width; tx++)
+                {
+                    AmberTiles += BuildingGeometry.InMap(world, tx, ty) && IsAmber(world, tx, ty) ? 1 : 0;
+                }
+            }
+        }
+
         QueueRedraw();
     }
 
@@ -385,6 +406,7 @@ public partial class FootprintOverlay : Node2D
         DrawPolyline([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]], line, 1f);
     }
 
+    // Green tiles for an accepted place, red ones (the offending tile brighter) for a refused one; step 3a: amber where the site waits.
     private void DrawPreview(WorldArt art, GameWorld world)
     {
         bool ok = _result.IsOk;
@@ -406,8 +428,9 @@ public partial class FootprintOverlay : Node2D
                     c + new Vector2(-IsoProjection.HalfWidth, 0),
                 ];
                 bool offending = !ok && tx == _result.TileX && ty == _result.TileY;
-                DrawColoredPolygon(diamond, ok ? _okFill : offending ? _badTileFill : _badFill);
-                DrawPolyline([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]], ok ? _okLine : _badLine, 1f);
+                bool amber = IsAmber(world, tx, ty);
+                DrawColoredPolygon(diamond, amber ? _overFill : ok ? _okFill : offending ? _badTileFill : _badFill);
+                DrawPolyline([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]], amber ? _overLine : ok ? _okLine : _badLine, 1f);
             }
         }
     }

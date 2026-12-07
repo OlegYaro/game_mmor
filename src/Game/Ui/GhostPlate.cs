@@ -78,11 +78,15 @@ public partial class GhostPlate : PanelContainer
         column.AddChild(_keys);
     }
 
+    /// <summary>True while the plate says the site will wait (step 3a: a blueprint or trees to clear first; the clock mark).</summary>
+    public bool Waits { get; private set; }
+
     /// <summary>
     /// Shows the plate of <paramref name="def"/> (or a building moved, <paramref name="moving"/>): <paramref name="line"/> under the name,
-    /// red when <paramref name="refused"/>; the keys of the mode; the price is left out for a move.
+    /// red when <paramref name="refused"/>, with the clock instead of the tick when the site will wait (<paramref name="waits"/>, step 3a);
+    /// the keys of the mode; the price is left out for a move.
     /// </summary>
-    public void ShowFor(Simulation sim, BuildingDef def, string line, bool refused, bool moving, bool dragging)
+    public void ShowFor(Simulation sim, BuildingDef def, string line, bool refused, bool moving, bool dragging, bool waits = false)
     {
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(def);
@@ -90,10 +94,30 @@ public partial class GhostPlate : PanelContainer
         _name.Text = Tr(BuildingText.NameKey(def.Id));
         ShowCosts(sim, moving ? [] : def.Levels[0].Cost);
         Refused = refused;
+        Waits = waits && !refused;
+        _line.Text = line;
+        _line.ThemeTypeVariation = refused ? UiTheme.BadText : UiTheme.Muted;
+        _mark.Texture = BuildIcons.State(refused ? "alert" : Waits ? "clock" : "check");
+        ShowKeys(def.Rotatable, moving, dragging);
+        Visible = true;
+        ResetSize();
+    }
+
+    /// <summary>
+    /// Step 3a (A1-16): the plate of the clearing tool («Расчистить участок»): <paramref name="line"/> (how many trees and rocks the area
+    /// marks) under the tool's name, red when <paramref name="refused"/>; no price; the keys of the tool.
+    /// </summary>
+    public void ShowClear(string line, bool refused, bool dragging)
+    {
+        _icon.Texture = BuildIcons.Icon("job_chop");
+        _name.Text = Tr("ui.build.clear");
+        ShowCosts(null, []);
+        Refused = refused;
+        Waits = false;
         _line.Text = line;
         _line.ThemeTypeVariation = refused ? UiTheme.BadText : UiTheme.Muted;
         _mark.Texture = BuildIcons.State(refused ? "alert" : "check");
-        ShowKeys(def.Rotatable, moving, dragging);
+        ShowKeys(false, moving: true, dragging, clearing: true);
         Visible = true;
         ResetSize();
     }
@@ -125,7 +149,7 @@ public partial class GhostPlate : PanelContainer
     }
 
     // The price as the card's chips: the item's icon and the number, the tick when the stores hold it, the hatching and «−7» when not.
-    private void ShowCosts(Simulation sim, IReadOnlyList<ItemAmountDef> cost)
+    private void ShowCosts(Simulation? sim, IReadOnlyList<ItemAmountDef> cost)
     {
         while (_costs.GetChildCount() > cost.Count)
         {
@@ -142,16 +166,21 @@ public partial class GhostPlate : PanelContainer
             }
 
             ItemAmountDef part = cost[i];
-            long have = sim.Content.TryGetId(part.Item, out DefId item) ? Core.Buildings.Construction.CountAvailable(sim, item) : 0;
+            long have = sim!.Content.TryGetId(part.Item, out DefId item) ? Core.Buildings.Construction.CountAvailable(sim, item) : 0;
             ((CostChip)_costs.GetChild(i)).Set(part.Item, BuildIcons.Item(sim.Content, part.Item), part.Count, have, string.Empty);
         }
     }
 
-    // «R повернуть · Shift ещё одну · ПКМ отмена» (a drag: «Отпустить: построить»).
-    private void ShowKeys(bool rotatable, bool moving, bool dragging)
+    // «R повернуть · Shift ещё одну · ПКМ отмена» (a drag: «Отпустить: построить»; the clearing tool: «ЛКМ тянуть: выделить», «Отпустить:
+    // расчистить»).
+    private void ShowKeys(bool rotatable, bool moving, bool dragging, bool clearing = false)
     {
         var keys = new List<(string Key, string Word)>();
-        if (dragging)
+        if (clearing)
+        {
+            keys.Add((Tr("ui.build.keys.lmb"), dragging ? "ui.build.keys.release_clear" : "ui.build.keys.drag_area"));
+        }
+        else if (dragging)
         {
             keys.Add((Tr("ui.build.keys.lmb"), "ui.build.keys.release"));
         }

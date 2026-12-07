@@ -358,6 +358,8 @@ public sealed class Simulation : IStateHashable
             sim.World.Fog.LoadExplored(state.World.ExploredBits);
             HeroRules.Restore(sim, state.World);
             BuildingRules.Restore(sim, state.World);
+            Buildings.Blueprints.Restore(sim, state.World); // step 3a (A1-03, A1-16)
+            Buildings.Clearing.Restore(sim, state.World);
             ResidentRules.Restore(sim, state.World);
             Economy.EconomyRules.Restore(sim, state.World);
             Economy.StockLimits.Restore(sim, state.World);
@@ -477,7 +479,8 @@ public sealed class Simulation : IStateHashable
                     World.LastLeaveDay, World.Workshops.GetEntries(), World.Crews.GetEntries(), World.Pois.CopyOpenedTiles(),
                     World.Combatants.GetEntries(), World.CombatOrders.GetEntries(), World.PartyMembers.GetEntries(), World.Durabilities.GetEntries(),
                     World.Ladders.GetEntries(), World.Factions.CaptureState(), World.Combat.CaptureState(),
-                    new LaborState(World.Treasury, World.StockHolds.ToArray()), World.Chief.Snapshot(), World.Carts.ToArray()));
+                    new LaborState(World.Treasury, World.StockHolds.ToArray()), World.Chief.Snapshot(), World.Carts.ToArray(),
+                    World.BlueprintQueue.Select(b => b with { Paid = b.Paid.ToArray() }).ToArray(), World.ClearOrders.ToArray()));
     }
 
     /// <summary>Queues a command for tick <c><see cref="Tick"/> + 1</c> (also when called from inside a step).</summary>

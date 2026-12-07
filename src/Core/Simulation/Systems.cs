@@ -64,7 +64,8 @@ internal sealed class ConstructionSystem : ISimSystem
 }
 
 /// <summary>
-/// Fourth system: every tick the stumps felled the stump days ago disappear (P-70, exactly a day after the felling);
+/// Fourth system: every tick the stumps felled the stump days ago disappear (P-70, exactly a day after the felling), and so
+/// does the cleared land marked the cleared days ago (step 3a, A1-16);
 /// at the first tick of every game day the saplings whose time has come grow (FR-WORLD-04) and walked tiles that faded
 /// back to plain ground are dropped from memory (FR-WORLD-15). Runs after the commands, so a building placed this tick
 /// has already cleared the flora under it, and before the work, so the residents see the new trees and the freed tiles
@@ -84,6 +85,7 @@ internal sealed class TileSystem : ISimSystem
         }
 
         world.Tiles.RemoveOldStumps((long)sim.Content.Regrowth.StumpDays * sim.Calendar.TicksPerDay);
+        world.Tiles.RemoveOldClearings((long)sim.Content.Regrowth.ClearedDays * sim.Calendar.TicksPerDay); // step 3a (A1-16)
         if (sim.Now.TickOfDay != 0)
         {
             return;

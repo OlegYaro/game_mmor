@@ -14,7 +14,8 @@
       "plantEdgeRadius": 3,
       "plantBuildingDistance": 12,
       "plantOnForestGround": true,
-      "plantFarRadius": 40
+      "plantFarRadius": 40,
+      "clearedDays": 10
     }
   ]
 }

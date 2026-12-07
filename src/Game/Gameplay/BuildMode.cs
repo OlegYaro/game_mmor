@@ -48,6 +48,8 @@ public partial class BuildMode : Node
     private int _dragX;
     private int _dragY;
     private readonly List<LineTile> _lineTiles = [];
+    private bool _clearing;
+    private bool _clearDragging;
 
     /// <summary>
     /// Raised when the player presses B. The build menu listens and opens or closes itself. When nobody listens, B starts the
@@ -61,8 +63,20 @@ public partial class BuildMode : Node
     /// <summary>Raised after the mode started or ended (<see cref="IsActive"/> tells which).</summary>
     public event Action? ActiveChanged;
 
-    /// <summary>True while a building is being placed or moved.</summary>
-    public bool IsActive => _def is not null;
+    /// <summary>True while a building is being placed or moved, or an area is being marked for clearing.</summary>
+    public bool IsActive => _def is not null || _clearing;
+
+    /// <summary>
+    /// Step 3a (A1-16): true while the clearing tool is on («Расчистить участок»): a rectangle dragged with the left button marks the
+    /// trees, rocks and bushes in it for the residents (<see cref="ClearAreaCommand"/>).
+    /// </summary>
+    public bool IsClearing => _clearing;
+
+    /// <summary>The area of the clearing tool under the cursor or being dragged (top-left tile and size); zero size when none.</summary>
+    public (int X, int Y, int Width, int Height) ClearArea { get; private set; }
+
+    /// <summary>How many tiles a release would mark now (Core's <see cref="Clearing.Markable"/>, within the orders' limit).</summary>
+    public int ClearMarkable { get; private set; }
 
     /// <summary>Id of the building being placed or moved; null when inactive.</summary>
     public string? BuildingId => _def?.Id;
@@ -149,15 +163,113 @@ public partial class BuildMode : Node
         return true;
     }
 
+    /// <summary>
+    /// Step 3a (A1-16): turns the clearing tool on (the build shelf's «Расчистить»): the cursor shows the area, a drag with the left
+    /// button marks it, the right button, Esc and B leave. False when no game runs.
+    /// </summary>
+    public bool BeginClear()
+    {
+        if (_view?.Simulation is not { World: not null } sim)
+        {
+            return false;
+        }
+
+        Cancel();
+        _clearing = true;
+        _sim = sim;
+        _hasAnchor = false;
+        _lastPreview = (-1, -1, -1, -1);
+        if (_input is not null)
+        {
+            _input.BuildModeActive = true;
+        }
+
+        ActiveChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// Shows the clearing area from (<paramref name="x0"/>, <paramref name="y0"/>) to (<paramref name="x1"/>, <paramref name="y1"/>)
+    /// (corners in any order; a side longer than <see cref="Clearing.MaxAreaSide"/> is cut, as Core cuts it) with the tiles Core would
+    /// mark. The clearing tool must be on.
+    /// </summary>
+    /// <returns>True when a release would mark at least one tile.</returns>
+    public bool PreviewClear(int x0, int y0, int x1, int y1)
+    {
+        if (!_clearing || _view?.Simulation is not { World: not null } sim)
+        {
+            return false;
+        }
+
+        (int x, int y, int width, int height) = SiteRules.AreaOf(x0, y0, x1, y1);
+        ClearArea = (x, y, width, height);
+        ClearMarkable = SiteRules.MarkableNow(sim, ClearArea);
+        Placement = ClearMarkable > 0 ? PlacementResult.Valid with { Clearing = ClearMarkable } : PlacementResult.Refuse(BuildResult.NothingToClear);
+        _hasAnchor = true;
+        _anchorX = x1;
+        _anchorY = y1;
+        _lastPreview = (x1, y1, 0, sim.Tick);
+        _overlay?.ShowPreview(x, y, width, height, Placement);
+        ShowTooltip(true);
+        return ClearMarkable > 0;
+    }
+
+    /// <summary>Starts dragging the clearing area at (x, y).</summary>
+    public void BeginClearDrag(int x, int y)
+    {
+        if (!_clearing)
+        {
+            return;
+        }
+
+        _clearDragging = true;
+        _dragX = x;
+        _dragY = y;
+        PreviewClear(x, y, x, y);
+    }
+
+    /// <summary>
+    /// Ends the clearing drag at (x, y): sends <see cref="ClearAreaCommand"/> for the area when Core would mark something; the tool
+    /// stays with <paramref name="keep"/> (Shift), else it ends.
+    /// </summary>
+    /// <returns>True when the command was sent.</returns>
+    public bool FinishClear(int x, int y, bool keep)
+    {
+        if (!_clearing || !_clearDragging || _send is null)
+        {
+            return false;
+        }
+
+        _clearDragging = false;
+        bool marks = PreviewClear(_dragX, _dragY, x, y);
+        if (marks)
+        {
+            (int ax, int ay, int width, int height) = ClearArea;
+            _send(new ClearAreaCommand(ax, ay, width, height));
+        }
+
+        _lastPreview = (-1, -1, -1, -1);
+        if (marks && !keep)
+        {
+            Cancel();
+        }
+
+        return marks;
+    }
+
     /// <summary>Leaves the mode without sending anything.</summary>
     public void Cancel()
     {
-        if (_def is null)
+        if (!IsActive)
         {
             return;
         }
 
         _def = null;
+        _clearing = false;
+        _clearDragging = false;
+        ClearArea = default;
+        ClearMarkable = 0;
         MovingBuilding = EntityId.None;
         Rotation = 0;
         _hasAnchor = false;
@@ -211,7 +323,12 @@ public partial class BuildMode : Node
         _anchorX = x;
         _anchorY = y;
         _lastPreview = (x, y, Rotation, sim.Tick);
-        Placement = Construction.CheckPlacement(sim, _def.Id, x, y, Rotation, MovingBuilding);
+
+        // Step 3a: a new building is checked as an order (trees and missing materials make a waiting site, not a refusal); a move
+        // keeps the strict check.
+        Placement = MovingBuilding != EntityId.None
+            ? Construction.CheckPlacement(sim, _def.Id, x, y, Rotation, MovingBuilding)
+            : Construction.CheckOrder(sim, _def.Id, x, y, Rotation);
         (int width, int height) = Construction.FootprintOf(_def, Rotation);
         _overlay?.ShowPreview(x, y, width, height, Placement);
         // The footprint shows the building as it will look and stand, turned with the footprint (ADR 0010, «Поворот зданий:
@@ -351,7 +468,8 @@ public partial class BuildMode : Node
         HashSet<(int, int)> planned = [];
         foreach ((int tx, int ty) in LinePieces(x0, y0, x1, y1, width, height))
         {
-            PlacementResult result = Construction.CheckPlacement(sim, def.Id, tx, ty, rotation, EntityId.None);
+            // Step 3a: as an order, so a wall goes over the trees (its piece waits for the clearing); the budget still decides.
+            PlacementResult result = Construction.CheckOrder(sim, def.Id, tx, ty, rotation);
             LineState state = result.Reason switch
             {
                 BuildResult.Ok => accepted < budget ? LineState.Ok : LineState.OverBudget,
@@ -484,7 +602,7 @@ public partial class BuildMode : Node
             selection.Clear();
         }
 
-        if (_def is null || _view is null)
+        if (!IsActive || _view is null)
         {
             return;
         }
@@ -499,6 +617,16 @@ public partial class BuildMode : Node
 
             ShowTooltip(false);
             _lastPreview = (-1, -1, -1, -1);
+            return;
+        }
+
+        if (_clearing)
+        {
+            if (_lastPreview != (x, y, 0, sim.Tick))
+            {
+                PreviewClear(_clearDragging ? _dragX : x, _clearDragging ? _dragY : y, x, y);
+            }
+
             return;
         }
 
@@ -590,6 +718,19 @@ public partial class BuildMode : Node
     {
         if (!button.Pressed)
         {
+            if (_clearDragging && button.ButtonIndex == MouseButton.Left)
+            {
+                // Step 3a: the release marks the dragged area (or the last previewed corner when the cursor left the map).
+                if (_view is not null && WorldPicker.TryPickTile(_view, button.Position, out int cx, out int cy))
+                {
+                    FinishClear(cx, cy, button.ShiftPressed);
+                }
+                else
+                {
+                    FinishClear(_anchorX, _anchorY, button.ShiftPressed);
+                }
+            }
+
             if (_dragging && button.ButtonIndex == MouseButton.Left)
             {
                 // The release ends the wall drag where the cursor is (or at the last previewed tile when it left the map).
@@ -625,7 +766,11 @@ public partial class BuildMode : Node
             }
             else if (WorldPicker.TryPickTile(_view, button.Position, out int x, out int y))
             {
-                if (IsLineBuilding)
+                if (_clearing)
+                {
+                    BeginClearDrag(x, y);
+                }
+                else if (IsLineBuilding)
                 {
                     BeginDrag(x, y);
                 }
@@ -687,7 +832,7 @@ public partial class BuildMode : Node
             return;
         }
 
-        if (!visible || _def is null || !_hasAnchor)
+        if (!visible || !IsActive || !_hasAnchor)
         {
             _tooltip.Visible = false;
             return;
@@ -696,6 +841,17 @@ public partial class BuildMode : Node
         if (_view?.Simulation is not { } sim)
         {
             _tooltip.Visible = false;
+            return;
+        }
+
+        if (_clearing)
+        {
+            // Step 3a (A1-16): how many trees and rocks the area marks, or why it marks none.
+            string line = Placement.IsOk
+                ? BuildingText.Format(this, "build.hint.clear_area", ClearMarkable)
+                : BuildingText.Format(this, "build.hint.refused", Tr("build.reason." + Construction.NameOf(Placement.Reason)));
+            _tooltip.ShowClear(line, !Placement.IsOk, _clearDragging);
+            _tooltip.Follow(GetViewport().GetMousePosition());
             return;
         }
 
@@ -710,11 +866,23 @@ public partial class BuildMode : Node
             string hintKey = MovingBuilding != EntityId.None ? "build.hint.move_short"
                 : IsLineBuilding ? "build.hint.line_short"
                 : "build.hint.place_short";
-            text = Placement.IsOk ? Tr(hintKey) : BuildingText.Format(this, "build.hint.refused", Tr("build.reason." + Construction.NameOf(Placement.Reason)));
+            text = Placement.IsOk ? WaitText(sim) + Tr(hintKey) : BuildingText.Format(this, "build.hint.refused", Tr("build.reason." + Construction.NameOf(Placement.Reason)));
         }
 
-        _tooltip.ShowFor(sim, _def, text, !good, MovingBuilding != EntityId.None, _dragging);
+        _tooltip.ShowFor(sim, _def!, text, !good, MovingBuilding != EntityId.None, _dragging, waits: good && !_dragging && !Placement.IsReady);
         _tooltip.Follow(GetViewport().GetMousePosition());
+    }
+
+    // Step 3a: what an accepted order will wait for, a line each («Расчистка: 3 …», «Чертёж 2 из 8 …»), or nothing for a ready site.
+    private string WaitText(Simulation sim)
+    {
+        string text = string.Empty;
+        foreach ((string key, object[] args) in SiteRules.WaitHints(Placement, Blueprints.WaitingForMaterials(sim), sim.Content.Construction.BlueprintLimit))
+        {
+            text += BuildingText.Format(this, key, args) + "\n";
+        }
+
+        return text;
     }
 
     /// <summary>The plate at the cursor (UI v2 wave 6), or null before <see cref="Attach"/>.</summary>

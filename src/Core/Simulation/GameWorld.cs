@@ -54,6 +54,8 @@ namespace Core.Sim;
 /// </param>
 /// <param name="Chief">The hero as chief (format v24, frame K-3); null: the defaults (a save before v24, a test state).</param>
 /// <param name="Carts">The outposts' carts out (format v104, step 2 wave 2.4б, <see cref="OutpostCarts"/>), in the order they left; null: none.</param>
+/// <param name="Blueprints">The sites waiting to start (step 3a, <see cref="Buildings.Blueprints"/>), in placement order; null: none.</param>
+/// <param name="ClearOrders">The tiles the clearing orders marked (step 3a, <see cref="Buildings.Clearing"/>), ascending; null: none.</param>
 public sealed record WorldState(
     int MapSize,
     int GeneratorVersion,
@@ -83,7 +85,9 @@ public sealed record WorldState(
     CombatSnapshot Combat,
     LaborState Labor,
     Heroes.ChiefSnapshot? Chief = null,
-    IReadOnlyList<OutpostCart>? Carts = null);
+    IReadOnlyList<OutpostCart>? Carts = null,
+    IReadOnlyList<Blueprint>? Blueprints = null,
+    IReadOnlyList<int>? ClearOrders = null);
 
 /// <summary>
 /// The settlement state of wave 1b (ADR 0021): gold outside the storages and the stock limits "hold N" (step 2 wave 2.3в: the
@@ -177,6 +181,12 @@ public sealed class GameWorld
 
     /// <summary>Step 2 wave 2.4б (CUT-11): the outposts' carts out, in the order they left (<see cref="OutpostCarts"/>).</summary>
     internal List<OutpostCart> CartsList { get; } = [];
+
+    /// <summary>Step 3a (A1-03, A1-16): the sites waiting to start, in placement order (<see cref="Buildings.Blueprints"/>).</summary>
+    internal List<Blueprint> BlueprintList { get; } = [];
+
+    /// <summary>Step 3a (A1-16): the tiles the clearing orders marked, ascending (<see cref="Buildings.Clearing"/>).</summary>
+    internal List<int> ClearOrderList { get; } = [];
 
     internal GameWorld(WorldMap map, ulong mapHash, EntityWorld entities, DefId firstEra, RoadsBalanceDef roads, int contentCount)
     {
@@ -657,8 +667,18 @@ public sealed class GameWorld
     public IReadOnlyList<OutpostCart> Carts => CartsList;
 
     /// <summary>
+    /// Step 3a (A1-03, A1-16): the sites that wait before their construction starts — for their materials or for the trees and rocks
+    /// under them — in placement order, the queue in which they take the materials (<see cref="Buildings.Blueprints"/>).
+    /// </summary>
+    public IReadOnlyList<Blueprint> BlueprintQueue => BlueprintList;
+
+    /// <summary>Step 3a (A1-16): the tiles (<c>y * size + x</c>) the clearing orders marked, ascending (<see cref="Buildings.Clearing"/>).</summary>
+    public IReadOnlyList<int> ClearOrders => ClearOrderList;
+
+    /// <summary>
     /// Writes the food state (days without food, the last leave day), then wave 1b's state: the treasury and the holds (count,
-    /// then each), then the outposts' carts (count, then each; step 2 wave 2.4б).
+    /// then each), then the outposts' carts (count, then each; step 2 wave 2.4б); step 3a: the blueprints and the clearing orders,
+    /// only when there is one (a tag, then each list as count and entries), so a game without them hashes as before.
     /// </summary>
     internal void WriteEconomyState(StateWriter writer)
     {
@@ -675,6 +695,24 @@ public sealed class GameWorld
         foreach (OutpostCart cart in CartsList)
         {
             cart.WriteState(writer);
+        }
+
+        if (BlueprintList.Count == 0 && ClearOrderList.Count == 0)
+        {
+            return;
+        }
+
+        writer.WriteString("sites");
+        writer.WriteInt32(BlueprintList.Count);
+        foreach (Blueprint blueprint in BlueprintList)
+        {
+            blueprint.WriteState(writer);
+        }
+
+        writer.WriteInt32(ClearOrderList.Count);
+        foreach (int tile in ClearOrderList)
+        {
+            writer.WriteInt32(tile);
         }
     }
 

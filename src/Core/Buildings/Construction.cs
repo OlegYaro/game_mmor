@@ -44,7 +44,8 @@ public static class Construction
         "not_a_workplace", "slots_full", "no_free_resident", "no_assigned_worker", "not_buildable", "not_next_to_wall",
         "not_in_wall_line", "foreign_territory", "too_far_from_center", "inside_outpost", "sapling_in_the_way", "no_weapon",
         "disband_forbidden", "not_skilled", "level_too_low", "no_archer", "no_bow", "not_recruitable", "no_disband",
-        "not_a_wall", "no_soldier", "no_free_laborer", "seals_center", "recruit_in_alarm", "era_limit", "no_barracks_place",
+        "not_a_wall", "no_soldier", "no_free_laborer", "seals_center", "recruit_in_alarm", "era_limit", "no_barracks_place", "blueprint_limit",
+        "nothing_to_clear",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];
@@ -699,13 +700,30 @@ public static class Construction
     /// buildings; a moving building's own tiles are free), units (the hero's tile and the tile it is stepping onto), for a
     /// mine a vein under it (<see cref="BuildResult.NoVein"/>), and for a new building the requirements and the
     /// materials of level 1.</para>
-    /// <para>Resource nodes block placement (<see cref="BuildResult.ResourceInTheWay"/>) instead of being cleared:
-    /// a node is stock on the map (trees, rocks, ore veins); removing it silently would destroy resources the player did
-    /// not gather, and gathering first is the hero's job. The same rule holds for a move target. The one exception is a
-    /// mine on a vein (<see cref="Mines"/>): it stands on the vein tiles to mine them, and at least one of its tiles must
-    /// be a vein tile with stock left.</para>
+    /// <para>This is the strict check: a site that can be built at once. Resource nodes block it
+    /// (<see cref="BuildResult.ResourceInTheWay"/>) and so do saplings: a node is stock on the map (trees, rocks, ore veins), and
+    /// removing it silently would destroy resources the player did not gather. The same rule holds for a move target. The one
+    /// exception is a mine on a vein (<see cref="Mines"/>): it stands on the vein tiles to mine them, and at least one of its
+    /// tiles must be a vein tile with stock left. A placement order is checked by <see cref="CheckOrder"/> (step 3a), which
+    /// takes trees, rocks, bushes and saplings and missing materials as work for the site instead.</para>
     /// </remarks>
-    public static PlacementResult CheckPlacement(Simulation sim, string buildingId, int x, int y, int rotation, EntityId moving = default)
+    public static PlacementResult CheckPlacement(Simulation sim, string buildingId, int x, int y, int rotation, EntityId moving = default) =>
+        Check(sim, buildingId, x, y, rotation, moving, order: false);
+
+    /// <summary>
+    /// The check of a placement order (<see cref="PlaceBuildingCommand"/>, step 3a «Стройка без отказов»): the checks of
+    /// <see cref="CheckPlacement"/>, except that for any building but the settlement center (which keeps the strict rules) a tree,
+    /// a rock or a berry bush under the footprint is no refusal but work for the residents (<see cref="PlacementResult.Clearing"/>,
+    /// A1-16, <see cref="Clearing"/>), a sapling under it is dug up, and missing materials make the site a blueprint that takes them
+    /// as they come (<see cref="PlacementResult.Waits"/>, A1-03, <see cref="Blueprints"/>) while fewer than
+    /// <see cref="ConstructionBalanceDef.BlueprintLimit"/> blueprints wait for theirs (<see cref="BuildResult.BlueprintLimit"/>
+    /// otherwise). An ore vein under a building that is no mine still refuses it (<see cref="BuildResult.ResourceInTheWay"/>):
+    /// nobody clears a vein.
+    /// </summary>
+    public static PlacementResult CheckOrder(Simulation sim, string buildingId, int x, int y, int rotation) =>
+        Check(sim, buildingId, x, y, rotation, EntityId.None, order: true);
+
+    private static PlacementResult Check(Simulation sim, string buildingId, int x, int y, int rotation, EntityId moving, bool order)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (sim.World is not { } world)
@@ -759,9 +777,12 @@ public static class Construction
 
         bool mine = Mines.IsMine(def);
 
+        // Step 3a: an order (not a move, not the center) takes the nodes and saplings under it as work.
+        bool clears = order && !isMove && !IsCenter(def);
+
         // A center replacing the old one (the town hall the campfire) may stand on the old one's tiles: it goes when this is placed.
         EntityId ownTiles = isMove ? moving : ReplacedCenter(sim, def);
-        PlacementResult tiles = CheckTiles(world, sim.Positions, x, y, width, height, ownTiles, mine);
+        PlacementResult tiles = CheckTiles(world, sim.Positions, x, y, width, height, ownTiles, mine, clears, out int clearing);
         if (tiles.Reason == BuildResult.NotExplored)
         {
             return tiles;
@@ -812,11 +833,19 @@ public static class Construction
 
             if (!CanPay(sim, first.Cost))
             {
-                return PlacementResult.Refuse(BuildResult.NotEnoughMaterials);
+                if (!clears)
+                {
+                    return PlacementResult.Refuse(BuildResult.NotEnoughMaterials);
+                }
+
+                // Step 3a (A1-03): a blueprint that waits for its materials, while the queue has room.
+                return Blueprints.WaitingForMaterials(sim) >= sim.Content.Construction.BlueprintLimit
+                    ? PlacementResult.Refuse(BuildResult.BlueprintLimit)
+                    : PlacementResult.Valid with { Clearing = clearing, Waits = true };
             }
         }
 
-        return PlacementResult.Valid;
+        return clearing == 0 ? PlacementResult.Valid : PlacementResult.Valid with { Clearing = clearing };
     }
 
     /// <summary>The territory around a center of type <paramref name="def"/> placed at (<paramref name="x"/>, <paramref name="y"/>).</summary>
@@ -828,10 +857,12 @@ public static class Construction
 
     // Terrain, fog, nodes, occupancy and units, each checked over the whole footprint before the next, so the reason
     // is the most basic one. NotExplored comes back first so the caller can rank it before the settlement rules. Vein
-    // tiles are no obstacle for a mine (`onVeins`).
+    // tiles are no obstacle for a mine (`onVeins`). An order that clears (`clears`, step 3a) counts the trees, rocks and bushes
+    // in `clearing` instead of refusing them and takes saplings.
     private static PlacementResult CheckTiles(GameWorld world, ComponentStore<Position> positions, int x, int y, int width, int height, EntityId moving,
-        bool onVeins)
+        bool onVeins, bool clears, out int clearing)
     {
+        clearing = 0;
         for (int pass = 0; pass < 5; pass++)
         {
             int baseHeight = world.Map.Terrain.GetHeight(x, y);
@@ -845,8 +876,7 @@ public static class Construction
                         1 => world.Map.Terrain.IsWater(tx, ty) || world.Map.Terrain.IsRiver(tx, ty) ? BuildResult.Water : BuildResult.Ok,
                         2 => world.Map.Terrain.GetHeight(tx, ty) != baseHeight ? BuildResult.NotFlat : BuildResult.Ok,
                         // A sapling is a tree to be (P-70): it keeps buildings off like a node; a stump does not.
-                        3 => IsInTheWay(world.Tiles.GetEffectiveResource(tx, ty), onVeins) ? BuildResult.ResourceInTheWay
-                            : world.Tiles.IsSapling(tx, ty) ? BuildResult.SaplingInTheWay : BuildResult.Ok,
+                        3 => NodeCheck(world, tx, ty, onVeins, clears, ref clearing),
                         _ => world.Tiles.GetOccupant(tx, ty) != EntityId.None && world.Tiles.GetOccupant(tx, ty) != moving ? BuildResult.Occupied : BuildResult.Ok,
                     };
                     if (reason != BuildResult.Ok)
@@ -862,6 +892,25 @@ public static class Construction
 
     private static bool IsInTheWay(WorldGen.ResourceKind node, bool onVeins) =>
         node != WorldGen.ResourceKind.None && !(onVeins && WorldGen.WorldNames.IsVein(node));
+
+    // The node rule of one tile: a node in the way refuses, unless the order clears it (a tree, a rock, a bush: counted); a
+    // sapling refuses unless the order clears (it is dug up then).
+    private static BuildResult NodeCheck(GameWorld world, int x, int y, bool onVeins, bool clears, ref int clearing)
+    {
+        WorldGen.ResourceKind node = world.Tiles.GetEffectiveResource(x, y);
+        if (IsInTheWay(node, onVeins))
+        {
+            if (clears && Clearing.IsClearable(node))
+            {
+                clearing++;
+                return BuildResult.Ok;
+            }
+
+            return BuildResult.ResourceInTheWay;
+        }
+
+        return !clears && world.Tiles.IsSapling(x, y) ? BuildResult.SaplingInTheWay : BuildResult.Ok;
+    }
 
     // A walker standing on a footprint tile, or stepping onto one, would be shut in.
     private static PlacementResult CheckUnits(GameWorld world, ComponentStore<Position> positions, int x, int y, int width, int height)

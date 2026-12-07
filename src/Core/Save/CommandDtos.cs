@@ -31,6 +31,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(UpgradeWallLineCommandDto), UpgradeWallLineCommand.KindName)]
 [JsonDerivedType(typeof(MoveBuildingCommandDto), MoveBuildingCommand.KindName)]
 [JsonDerivedType(typeof(DemolishBuildingCommandDto), DemolishBuildingCommand.KindName)]
+[JsonDerivedType(typeof(ClearAreaCommandDto), ClearAreaCommand.KindName)]
 [JsonDerivedType(typeof(SpawnResidentCommandDto), SpawnResidentCommand.KindName)]
 [JsonDerivedType(typeof(DepositHeroItemsCommandDto), DepositHeroItemsCommand.KindName)]
 [JsonDerivedType(typeof(AssignWorkerCommandDto), AssignWorkerCommand.KindName)]
@@ -116,6 +117,7 @@ public abstract record CommandDto
             UpgradeWallLineCommand c => new UpgradeWallLineCommandDto(c.Building.Index, c.Building.Generation),
             MoveBuildingCommand c => new MoveBuildingCommandDto(c.Building.Index, c.Building.Generation, c.X, c.Y, c.Rotation),
             DemolishBuildingCommand c => new DemolishBuildingCommandDto(c.Building.Index, c.Building.Generation),
+            ClearAreaCommand c => new ClearAreaCommandDto(c.X, c.Y, c.Width, c.Height, c.Cancel ? true : null),
             SpawnResidentCommand c => new SpawnResidentCommandDto(c.Profession),
             DepositHeroItemsCommand c => new DepositHeroItemsCommandDto(c.Storage.Index, c.Storage.Generation),
             AssignWorkerCommand c => new AssignWorkerCommandDto(c.Building.Index, c.Building.Generation, c.Delta),
@@ -427,6 +429,18 @@ public sealed record DemolishBuildingCommandDto(int Index, int Generation) : Com
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new DemolishBuildingCommand(new EntityId(Index, Generation));
+}
+
+/// <summary>DTO of <see cref="ClearAreaCommand"/> (step 3a).</summary>
+/// <param name="X">Column of the area's top-left tile.</param>
+/// <param name="Y">Row of the area's top-left tile.</param>
+/// <param name="Width">Columns of the area.</param>
+/// <param name="Height">Rows of the area.</param>
+/// <param name="Cancel">True to take the marks away; null for marking.</param>
+public sealed record ClearAreaCommandDto(int X, int Y, int Width, int Height, bool? Cancel = null) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new ClearAreaCommand(X, Y, Width, Height, Cancel ?? false);
 }
 
 /// <summary>DTO of <see cref="SpawnResidentCommand"/>.</summary>

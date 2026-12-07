@@ -97,8 +97,10 @@ public static class StockLimits
     }
 
     /// <summary>
-    /// The hold of limit <paramref name="index"/> in the stock's units: the hold for an item limit, the hold's days times the
-    /// settlement's daily food need (at least one eater's) for a food limit; -1 without a limit.
+    /// The hold of limit <paramref name="index"/> in the stock's units: the hold for an item limit — raised by what the sites waiting
+    /// for their materials still lack of its items (step 3a, A1-03, <see cref="Blueprints.Shortfall"/>: the sawmill does not stop at
+    /// its hold while the town hall waits for its boards) —, the hold's days times the settlement's daily food need (at least one
+    /// eater's) for a food limit; -1 without a limit.
     /// </summary>
     public static long Target(Simulation sim, int index)
     {
@@ -112,7 +114,7 @@ public static class StockLimits
         StockLimitDef def = sim.Content.Labor.StockLimits[index];
         if (!def.IsFoodDays)
         {
-            return hold;
+            return hold + Blueprints.Shortfall(sim, index);
         }
 
         long need = Math.Max(FoodSupply.DailyNeed(sim), sim.Content.Economy.FoodPerResidentPerDay);

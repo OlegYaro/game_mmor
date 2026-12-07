@@ -230,6 +230,10 @@ public sealed record RoadsBalanceDef(
 /// the buildings), so the forest as a whole keeps its trees; with no tile there either the planter keeps its debt (up to
 /// <paramref name="MaxOwedSaplings"/>) for a later felled tree.
 /// </param>
+/// <param name="ClearedDays">
+/// Step 3a (A1-16): a tile a clearing order emptied is cleared land (<see cref="Tiles.FloraState.Cleared"/>) for this many days: no
+/// sapling goes there, then the mark disappears.
+/// </param>
 public sealed record RegrowthBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 1000)] [property: Description("Days a stump stands after its tree was felled; then it disappears (provisional).")] int StumpDays,
@@ -243,7 +247,8 @@ public sealed record RegrowthBalanceDef(
     [property: Range(1, 8)] [property: Description("Radius in tiles where plantEdgeTrees are counted (provisional).")] int PlantEdgeRadius = 3,
     [property: Range(0, 64)] [property: Description("Least distance in tiles from a sapling to any building, so cleared land stays clear; 0 only the tiles around a building (provisional).")] int PlantBuildingDistance = 0,
     [property: Description("A tile where the map's own tree was felled is forest ground and takes a sapling without plantEdgeTrees around it (provisional).")] bool PlantOnForestGround = false,
-    [property: Range(0, 64)] [property: Description("When no tile within plantRadius fits (the tree stood on cleared land), the sapling goes to the nearest fitting tile within this radius; 0 or not above plantRadius: only plantRadius (provisional).")] int PlantFarRadius = 0) : IContentDef
+    [property: Range(0, 64)] [property: Description("When no tile within plantRadius fits (the tree stood on cleared land), the sapling goes to the nearest fitting tile within this radius; 0 or not above plantRadius: only plantRadius (provisional).")] int PlantFarRadius = 0,
+    [property: Range(1, 1000)] [property: Description("Days cleared land (a tile a clearing order emptied, step 3a, A1-16) takes no sapling; then the mark disappears (provisional).")] int ClearedDays = 10) : IContentDef
 {
     /// <summary>The most felled trees a saved job may count (the bound of <see cref="MaxFelledTrees"/> the data may give).</summary>
     public const int MaxSavedFelledTrees = 1000;

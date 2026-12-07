@@ -25,8 +25,11 @@ public sealed class KnowledgeGaugeTests(ITestOutputHelper output)
     /// <summary>The city's core keys at most (the plan's goal, reached in wave 2.7).</summary>
     public const int MaxCityKeys = 18;
 
-    /// <summary>The game commands at most: the count at the end of step 2 (the plan: about 50).</summary>
-    public const int MaxGameCommands = 54;
+    /// <summary>
+    /// The game commands at most: the count at the end of step 2 (the plan: about 50), 54, and one more of step 3a wave 3a.1: the
+    /// clearing order <c>clear_area</c> (A1-16, «Расчистить участок», in the owner's list of step 3a ideas; STEP3A-GAUGE.md).
+    /// </summary>
+    public const int MaxGameCommands = 55;
 
     /// <summary>The windows of the dock (the plan's goal, reached in wave 2.6b).</summary>
     public const int Windows = 3;

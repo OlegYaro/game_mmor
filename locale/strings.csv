@@ -125,7 +125,7 @@ build.reason.out_of_map,За краем карты,Outside the map
 build.reason.not_explored,Местность не исследована,Area not explored
 build.reason.water,Нельзя строить на воде,Cannot build on water
 build.reason.not_flat,Нужна ровная земля,Ground must be flat
-build.reason.resource_in_the_way,Мешает ресурс: сначала соберите его,A resource is in the way: gather it first
+build.reason.resource_in_the_way,"Мешает ресурс: на жилу ставится только шахта, а перенос и центр — только на чистую землю","A resource is in the way: only a mine stands on a vein, and a move or the center needs clear ground"
 build.reason.occupied,Место занято,Tile is occupied
 build.reason.unit_in_the_way,На месте стоит герой,A unit is in the way
 build.reason.no_center,Сначала постройте костёр,Build a campfire first
@@ -251,7 +251,7 @@ ui.build.result.out_of_map,За пределами карты,Outside the map
 ui.build.result.not_explored,Местность не исследована,The area is not explored
 ui.build.result.water,Нельзя строить на воде,Cannot build on water
 ui.build.result.not_flat,Нужна ровная земля,The ground must be flat
-ui.build.result.resource_in_the_way,Мешает ресурс: сначала добудьте его,A resource is in the way: gather it first
+ui.build.result.resource_in_the_way,"Мешает ресурс: на жилу ставится только шахта, а здание переносят и центр ставят только на чистую землю — расчистите её","A resource is in the way: only a mine stands on a vein, and a building is moved or the center placed only on clear ground — clear it first"
 ui.build.result.occupied,Место занято,The place is occupied
 ui.build.result.unit_in_the_way,На месте стоит герой,The hero stands in the way
 ui.build.result.no_center,Сначала постройте центр (костёр),Build the center (campfire) first
@@ -359,8 +359,8 @@ build.reason.foreign_territory,Это чужая земля,This is foreign land
 ui.build.result.foreign_territory,Это чужая земля,This is foreign land
 build.reason.inside_outpost,Здесь уже земля другого аванпоста,This is another outpost's land already
 ui.build.result.inside_outpost,Аванпост нельзя ставить на земле другого аванпоста,An outpost cannot stand on another outpost's land
-build.reason.sapling_in_the_way,Мешает саженец: дождитесь дерева,A sapling is in the way: wait for the tree
-ui.build.result.sapling_in_the_way,Мешает саженец: здесь можно строить только после того как он вырастет и будет срублен,A sapling is in the way: build here once it has grown and been felled
+build.reason.sapling_in_the_way,Мешает саженец: перенос и центр не встают на него,A sapling is in the way: no move or center goes onto it
+ui.build.result.sapling_in_the_way,"Мешает саженец: новое здание его выкопает, а перенос и центр поселения встают только на чистую землю","A sapling is in the way: a new building digs it up, but a move or the settlement's center needs clear ground"
 build.reason.no_weapon,Нужен меч,A sword is needed
 ui.build.result.no_weapon,"Нужен меч: мечника нанимают, только если на складе есть меч (кузница)","A sword is needed: a swordsman is recruited only with a sword in a storage (forge)"
 build.reason.no_archer,Нет лучника,No archer
@@ -1303,6 +1303,10 @@ hero.order.no_berries_season,Здесь нечего добывать — а з�
 building.town_hall.name.l3,Замок,Castle
 build.reason.no_barracks_place,Нет места в казарме,No place in a barracks
 ui.build.result.no_barracks_place,"Нельзя: жителя нанимают на пост через казарму, а свободного места ни в одной казарме нет — постройте или улучшите казарму","Not now: a resident is hired into a post through a barracks, and no barracks has a free place — build or upgrade one"
+build.reason.blueprint_limit,Очередь чертежей полна,The blueprint queue is full
+ui.build.result.blueprint_limit,"Нельзя: столько чертежей уже ждут материалов — достройте или отмените один из них","Not now: as many blueprints already wait for their materials — finish or cancel one of them"
+build.reason.nothing_to_clear,Здесь нечего расчищать,Nothing to clear here
+ui.build.result.nothing_to_clear,"Нечего расчищать: в рамке нет леса и камней на своей земле, или очередь расчистки полна","Nothing to clear: the frame holds no trees or rocks on your land, or the clearing orders are full"
 unit.wolf.name,Волк,Wolf
 lair.kind.old_mine,Старая штольня,Old mine
 lair.kind.quarry,Каменоломня,Quarry
@@ -2319,6 +2323,15 @@ ui.build.keys.release,отпустить — построить,release to build
 ui.build.keys.rotate,повернуть,rotate
 ui.build.keys.one_more,ещё одну,one more
 ui.build.keys.cancel,отмена,cancel
+ui.build.keys.drag_area,тяните — выделить участок,drag to mark an area
+ui.build.keys.release_clear,отпустить — расчистить,release to clear
+ui.build.clear,Расчистить,Clear
+ui.build.clear.tip,"Расчистить участок: выделите рамкой лес и камни, жители вырубят их и отнесут на склад","Clear an area: drag a frame over the forest and the rocks, the residents fell them and carry them to the storage"
+ui.build.queue,Чертежи: {0} из {1},Blueprints: {0} of {1}
+ui.build.queue.line,{0}. {1} — {2},{0}. {1} — {2}
+ui.build.wait.clearing,расчистка: {0},clearing: {0}
+ui.build.wait.materials,ждёт: {0},waiting for: {0}
+ui.card.state.waiting,Чертёж: {0}-й в очереди из {1},Blueprint: {0} in a queue of {1}
 ui.build.tip.gives,Даёт,Gives
 ui.build.tip.needs,Нужно,Needs
 ui.build.tip.subtitle,{0} · {1} клетки · стройка {2} с,{0} · {1} tiles · builds in {2} s
@@ -2333,6 +2346,9 @@ build.hint.place_short,Клик: построить,Click: build
 build.hint.line_short,"Клик: поставить, тяните — линия","Click: place, drag: a line"
 build.hint.move_short,Клик: перенести сюда,Click: move here
 build.hint.refused,Нельзя: {0},Not here: {0}
+build.hint.clearing,"Расчистка: {0} — жители сначала вырубят лес и камни, потом начнут стройку","Clearing: {0} — the residents fell the trees and break the rocks first, then they build"
+build.hint.blueprint,"Чертёж {0} из {1}: стройка начнётся, когда подвезут материалы","Blueprint {0} of {1}: the building starts when the materials come"
+build.hint.clear_area,"Расчистить: {0} — лес и камни уйдут на склад","Clear: {0} — the wood and the stone go to the storage"
 ui.ring.count,Бойцов: {0},Fighters: {0}
 ui.ring.now,сейчас:,now:
 ui.ring.now.none,без приказа,no order

@@ -476,8 +476,19 @@ public sealed record PoisDto(IReadOnlyList<int> Opened);
 /// <param name="Treasury">The settlement's gold outside the storages (format v22, wave 1b); 0 without a world.</param>
 /// <param name="StockLimits">The holds of the stock limits "hold N" in data order (the one production knob, v101); empty without a world.</param>
 /// <param name="Carts">The outposts' carts out, in the order they left (v104, step 2 wave 2.4б, ADR 0041); empty without one.</param>
+/// <param name="Blueprints">
+/// The sites waiting to start, in queue order (step 3a, A1-03, A1-16; the format changed in place, ADR 0040); null when none (a file
+/// without the property loads as none).
+/// </param>
+/// <param name="ClearOrders">The tiles the clearing orders marked, ascending (step 3a, A1-16); null when none.</param>
 public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay, int Treasury, IReadOnlyList<StockLimitDto> StockLimits,
-    IReadOnlyList<OutpostCartDto> Carts);
+    IReadOnlyList<OutpostCartDto> Carts, IReadOnlyList<BlueprintDto>? Blueprints = null, IReadOnlyList<int>? ClearOrders = null);
+
+/// <summary>A site waiting to start (step 3a, <see cref="Core.Buildings.Blueprint"/>).</summary>
+/// <param name="Index">Entity index of the site.</param>
+/// <param name="Generation">Entity generation of the site.</param>
+/// <param name="Paid">What it holds of its level-1 cost, per cost entry in the data's order.</param>
+public sealed record BlueprintDto(int Index, int Generation, IReadOnlyList<int> Paid);
 
 /// <summary>An outpost's cart on its way (v104, step 2 wave 2.4б, <see cref="Core.Economy.OutpostCart"/>).</summary>
 /// <param name="OutpostIndex">Entity index of the outpost that sent it.</param>

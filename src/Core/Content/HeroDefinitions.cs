@@ -122,13 +122,19 @@ public sealed record GatherDef(
 /// tiles (Chebyshev) from its footprint, past the territory or near the map's edge, whichever comes first
 /// (<see cref="Buildings.Enclosure"/>). A cap of the search: a ring wider than this leaves the settlement land enough.
 /// </param>
+/// <param name="BlueprintLimit">Step 3a (A1-03): most blueprints waiting for their materials at once (<see cref="Buildings.Blueprints"/>).</param>
+/// <param name="ClearingYieldMax">Step 3a (A1-16): most a node under a site or a clearing order gives (<see cref="Buildings.Clearing"/>).</param>
+/// <param name="ClearOrderLimit">Step 3a (A1-16): most tiles the clearing orders mark at once (<see cref="Buildings.Clearing"/>).</param>
 public sealed record ConstructionBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
     [property: Range(0, 1000)] int DemolishRefundPermille,
     [property: Range(0, 1000)] int CancelRefundPermille,
     [property: Range(1, 4096)] int WallLineMaxSegments,
-    [property: Range(4, 1024)] int EnclosureRadius) : IContentDef;
+    [property: Range(4, 1024)] int EnclosureRadius,
+    [property: Range(1, 64)] [property: Description("Most blueprints that wait for their materials at once (step 3a, A1-03); a placement beyond them is refused (provisional).")] int BlueprintLimit = 8,
+    [property: Range(1, 10000)] [property: Description("Most a tree, rock or bush under a site or a clearing order gives (step 3a, A1-16); the rest of its stock is gone, so a rock does not hold a site for days (provisional).")] int ClearingYieldMax = 40,
+    [property: Range(1, 100000)] [property: Description("Most tiles marked by the clearing orders at once (step 3a, A1-16) (provisional).")] int ClearOrderLimit = 256) : IContentDef;
 
 /// <summary>File envelope for <c>data/balance/hero.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>

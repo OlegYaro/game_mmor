@@ -7,8 +7,9 @@ namespace Core.Sim;
 /// <summary>
 /// Places a new building of type <paramref name="BuildingId"/> with its footprint's top-left tile at
 /// (<paramref name="X"/>, <paramref name="Y"/>) (FR-BUILD-01, FR-BUILD-02). Checked by
-/// <see cref="Construction.CheckPlacement"/> when it executes; on success level 1 is paid at once and construction
-/// starts. The outcome, a refusal included, is a <see cref="GameWorld.BuildingEvents"/> entry.
+/// <see cref="Construction.CheckOrder"/> when it executes; on success level 1 is paid at once and construction
+/// starts, or (step 3a) the site waits in the queue of <see cref="Blueprints"/> for its materials and for the trees and rocks under
+/// it to be cleared. The outcome, a refusal included, is a <see cref="GameWorld.BuildingEvents"/> entry.
 /// </summary>
 /// <param name="BuildingId">Building type id, e.g. <c>campfire</c>.</param>
 /// <param name="X">Column of the footprint's top-left tile.</param>
@@ -42,8 +43,9 @@ public sealed record PlaceBuildingCommand(string BuildingId, int X, int Y, int R
 
 /// <summary>
 /// Cancels what <paramref name="Building"/> is doing (FR-BUILD-12): a construction is removed with a refund of
-/// <see cref="Content.ConstructionBalanceDef.CancelRefundPermille"/>, an upgrade goes back to the previous level with the
-/// same refund of its cost, a move stays at the old place. Refused for an active building.
+/// <see cref="Content.ConstructionBalanceDef.CancelRefundPermille"/> (a site still waiting to start gives back all it holds, step 3a),
+/// an upgrade goes back to the previous level with the same refund of its cost, a move stays at the old place. Refused for an
+/// active building.
 /// </summary>
 /// <param name="Building">The building.</param>
 public sealed record CancelBuildingCommand(EntityId Building) : ISimCommand
@@ -175,4 +177,43 @@ public sealed record DemolishBuildingCommand(EntityId Building) : ISimCommand
 
     /// <summary>Writes the entity id.</summary>
     public void WriteState(StateWriter writer) => Building.WriteState(writer);
+}
+
+/// <summary>
+/// Step 3a «Расчистить участок» (A1-16): marks the trees, rocks and berry bushes on the <paramref name="Width"/> × <paramref name="Height"/>
+/// area whose top-left tile is (<paramref name="X"/>, <paramref name="Y"/>) for the residents to clear (<see cref="Clearing"/>): inside the
+/// territory, explored, off any building, up to <see cref="Content.ConstructionBalanceDef.ClearOrderLimit"/> marks; an area larger than
+/// <see cref="Clearing.MaxAreaSide"/> is cut. With <paramref name="Cancel"/> the marks in the area go instead. The outcome is a
+/// <see cref="GameWorld.BuildingEvents"/> entry with the number of tiles.
+/// </summary>
+/// <param name="X">Column of the area's top-left tile.</param>
+/// <param name="Y">Row of the area's top-left tile.</param>
+/// <param name="Width">Columns of the area.</param>
+/// <param name="Height">Rows of the area.</param>
+/// <param name="Cancel">True to take the marks in the area away.</param>
+public sealed record ClearAreaCommand(int X, int Y, int Width, int Height, bool Cancel = false) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "clear_area";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Clearing.OrderArea(sim, X, Y, Width, Height, Cancel);
+    }
+
+    /// <summary>Writes X, Y, the width, the height and the cancel flag.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteInt32(X);
+        writer.WriteInt32(Y);
+        writer.WriteInt32(Width);
+        writer.WriteInt32(Height);
+        writer.WriteBool(Cancel);
+    }
 }

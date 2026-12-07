@@ -34,6 +34,16 @@ public partial class InspectorPanel
         OutpostCartText = string.Empty;
         Godot.Texture2D? icon = WorkshopUi.BuildingIcon(def.Id);
         bool own = building.Settlement == Building.PlayerSettlement;
+        if (Blueprints.StatusOf(sim, Selected) is { } waiting)
+        {
+            // Step 3a: a site waiting to start — its place in the queue and what it waits for (the trees to clear, the materials).
+            _scene.Show("construct", "progress", 0);
+            _ribbon.Set(StatusKind.Warn, icon, BuildingText.Format(this, "ui.card.state.waiting", waiting.Position, world.BlueprintQueue.Count),
+                BuildingText.WaitingText(this, content, waiting.Clearing, waiting.Missing), string.Empty, -1, false);
+            _mark.Set(StatusKind.Warn, MarkGlyph.Icon, icon);
+            return;
+        }
+
         if (building.State != BuildingState.Active)
         {
             int permille = Construction.ProgressPermille(content, building);

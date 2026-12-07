@@ -35,6 +35,12 @@ internal sealed record SettlerOptions
     /// <summary>Wave 2b: calls the militia (<see cref="Core.Sim.CallMilitiaCommand"/>) once raiders are on the map.</summary>
     public bool Militia { get; init; }
 
+    /// <summary>
+    /// Step 3a (A1-03): a building the bot cannot afford goes up as a blueprint that takes its materials as they come
+    /// (<see cref="BotContext.QueueBlueprints"/>), instead of waiting for them.
+    /// </summary>
+    public bool Blueprints { get; init; }
+
     /// <summary>Iteration 2 (Б23): gives the city's defence to its commander («Доверить командиру») as soon as its battle opens.</summary>
     public bool DelegateDefence { get; init; }
 
@@ -185,6 +191,7 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
 
     protected override void Decide(BotContext bot)
     {
+        bot.QueueBlueprints = _o.Blueprints;
         if (_o.Mode is { } mode && bot.Tick == 0)
         {
             bot.Enqueue(new Core.Sim.ChooseModeCommand(mode)); // wave 5b: the iron mode is chosen at the start
@@ -314,12 +321,8 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             KeepHolds(bot);
         }
 
-        if (!raiding && RingGap is { } gap && !bot.AlarmOn && bot.Task is HeroTaskKind.None or HeroTaskKind.Gather
-            && bot.Food >= bot.FoodNeed * 2 && !bot.ShortItems.Contains("wood"))
-        {
-            bot.Clear(gap.X, gap.Y); // wave 2: the gaps of the wall ring are where the raiders walk in
-        }
-        else if (!raiding)
+        // Step 3a (A1-16): the wall ring goes over the trees (the residents clear its sites), the hero no longer clears its gaps.
+        if (!raiding)
         {
             GrindNeed(bot);
         }

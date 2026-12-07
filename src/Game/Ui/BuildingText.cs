@@ -223,6 +223,26 @@ public static class BuildingText
         return Construction.IsCenter(def) ? owner.Tr("ui.build.short.territory") : string.Empty;
     }
 
+    /// <summary>
+    /// Step 3a (A1-03, A1-16): what a site waiting to start waits for, «расчистка: 3 · ждёт: Дерево 8» (the parts it has; empty when it
+    /// waits for nothing).
+    /// </summary>
+    public static string WaitingText(Node owner, ContentCatalog content, int clearing, IReadOnlyList<ItemAmountDef> missing)
+    {
+        var parts = new List<string>(2);
+        if (clearing > 0)
+        {
+            parts.Add(Format(owner, "ui.build.wait.clearing", clearing));
+        }
+
+        if (missing.Count > 0)
+        {
+            parts.Add(Format(owner, "ui.build.wait.materials", FormatItems(owner, content, missing)));
+        }
+
+        return string.Join(" · ", parts);
+    }
+
     /// <summary>Seconds a number of ticks takes at the content's tick rate, rounded up.</summary>
     public static int Seconds(ContentCatalog content, int ticks) => (ticks + content.Time.TicksPerSecond - 1) / content.Time.TicksPerSecond;
 

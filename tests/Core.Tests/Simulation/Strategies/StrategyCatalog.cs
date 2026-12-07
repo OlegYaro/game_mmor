@@ -28,6 +28,7 @@ internal static class StrategyCatalog
             Name = "design",
             Description = "По задумке MVP: костёр→склад→дом→поля→ратуша→лесопилка/каменотёс→казарма→рудник(+аванпост)→плавильня→кузницы (мечи и луки)→стена/башни→мечники и лучники на башнях→свой набег.",
             Bows = true, // wave 2: the towers of the design need archers, archers need bows (a second forge on bows)
+            Blueprints = true, // step 3a (A1-03): a building short of materials goes up as a blueprint
         }, _all),
         new("idle", () => new IdleStrategy(), _normal),
         new("hero_solo", () => new HeroSoloStrategy(), _normal),
