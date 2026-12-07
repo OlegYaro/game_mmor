@@ -41,6 +41,7 @@ internal static class EconomyRules
         }
 
         OutpostCarts.Update(sim, world);
+        CityRequests.Update(sim, world); // step 3a, wave 3а.3 (A1-10): its own hours
         if (sim.Now.TickOfDay != 0)
         {
             return;

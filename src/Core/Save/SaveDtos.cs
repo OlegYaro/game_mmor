@@ -481,8 +481,18 @@ public sealed record PoisDto(IReadOnlyList<int> Opened);
 /// without the property loads as none).
 /// </param>
 /// <param name="ClearOrders">The tiles the clearing orders marked, ascending (step 3a, A1-16); null when none.</param>
+/// <param name="Requests">
+/// The townsfolk's open requests in order of opening (step 3a, wave 3а.3, A1-10; the format changed in place, ADR 0040); null when none
+/// (a file without the property loads as none).
+/// </param>
 public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay, int Treasury, IReadOnlyList<StockLimitDto> StockLimits,
-    IReadOnlyList<OutpostCartDto> Carts, IReadOnlyList<BlueprintDto>? Blueprints = null, IReadOnlyList<int>? ClearOrders = null);
+    IReadOnlyList<OutpostCartDto> Carts, IReadOnlyList<BlueprintDto>? Blueprints = null, IReadOnlyList<int>? ClearOrders = null,
+    IReadOnlyList<CityRequestDto>? Requests = null);
+
+/// <summary>An open request of the townsfolk (step 3a, wave 3а.3, <see cref="Core.Economy.OpenRequest"/>).</summary>
+/// <param name="Request">The request's id in <c>data/balance/city_requests.json</c>.</param>
+/// <param name="OpenedTick">The tick it opened.</param>
+public sealed record CityRequestDto(string Request, long OpenedTick);
 
 /// <summary>A site waiting to start (step 3a, <see cref="Core.Buildings.Blueprint"/>).</summary>
 /// <param name="Index">Entity index of the site.</param>

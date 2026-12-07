@@ -475,10 +475,16 @@ public static class Construction
     public const string HeroLevelRequirement = "hero_level";
 
     /// <summary>
+    /// Requirement kind (step 3a, wave 3а.3, A1-09, P-222/Р4): the town's prosperity (<see cref="Economy.Prosperity"/>) is at least
+    /// <see cref="RequirementDef.Count"/>; the value names the prosperity balance. It replaced the chief's fame at the town hall.
+    /// </summary>
+    public const string ProsperityRequirement = "prosperity";
+
+    /// <summary>
     /// True when the settlement meets every requirement of <paramref name="level"/>: an <c>era</c> requirement needs the
     /// current era's order to be at least the required era's; a <c>population</c> requirement needs at least the required
     /// era's minimum population; a <c>specialist</c> requirement needs a resident of that profession in the settlement
-    /// (<see cref="HasResidentOf"/>).
+    /// (<see cref="HasResidentOf"/>); a <c>prosperity</c> requirement needs the town's prosperity at its count (step 3a).
     /// </summary>
     public static bool MeetsRequirements(Simulation sim, BuildingLevelDef level) => FirstUnmetRequirement(sim, level) is null;
 
@@ -496,6 +502,7 @@ public static class Construction
                 SpecialistRequirement => HasResidentOf(sim, requirement.Value),
                 BuildingRequirement => CountFinished(sim, requirement.Value) >= (requirement.Count ?? 1),
                 HeroLevelRequirement => Heroes.ChiefRules.Level(sim) >= (requirement.Count ?? 1),
+                ProsperityRequirement => Economy.Prosperity.Of(sim) >= (requirement.Count ?? 0),
                 _ => false,
             };
             if (!met)

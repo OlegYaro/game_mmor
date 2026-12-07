@@ -100,8 +100,8 @@ public sealed class AdvisorTests
         Assert.Equal(["gather_wood", "light_fire", "build_house", "build_storage", "plant_field"], Data.Problems.Where(p => p.Once).Select(p => p.Id));
         Assert.Equal(
             ["gather_wood", "light_fire", "build_house", "build_storage", "plant_field", "raid_militia", "enemy_near", "need_food", "need_farmer", "need_fields",
-                "need_house", "need_room", "spare_house", "need_harvest", "winter_food", "winter_wood", "prepare_raid", "guard_after_raid", "house_limit",
-                "no_lumberjacks", "no_stonemasons"],
+                "need_house", "need_room", "spare_house", "need_harvest", "winter_food", "winter_wood", "prepare_raid", "guard_after_raid", "low_prosperity",
+                "house_limit", "no_lumberjacks", "no_stonemasons"],
             Data.Problems.Select(p => p.Id));
         foreach (ProblemDef problem in Data.Problems)
         {
@@ -783,6 +783,9 @@ public sealed class AdvisorTests
         GrowthOutlook town = GrowthSheet.Next(sim)!;
         Assert.Equal(("town", 2), (town.Era.Id, town.Level));
         Assert.DoesNotContain(town.Rows, r => r.Kind == GrowthRowKind.HeroLevel);
+
+        // Step 3a, wave 3а.3 (A1-09): the town's prosperity against what the town hall II asks for.
+        Assert.Equal(new GrowthRow(GrowthRowKind.Prosperity, string.Empty, Core.Economy.Prosperity.Of(sim), 450), town.Rows.Single(r => r.Kind == GrowthRowKind.Prosperity));
         Assert.Equal([("lumber", 60L), ("stone_block", 20L), ("gold", 200L)], town.Rows.Where(r => r.Kind == GrowthRowKind.Item).Select(r => (r.Id, r.Need)));
         Give(sim, "lumber", 60);
         sim.Step();

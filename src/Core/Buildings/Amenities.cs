@@ -10,10 +10,18 @@ namespace Core.Buildings;
 /// <param name="Decor">Decor points: a well-kept place, a good road.</param>
 public readonly record struct AmenityPoints(int Service, int Decor);
 
+/// <summary>A finished building with an amenity (<see cref="Amenities.Sources"/>).</summary>
+/// <param name="X">Column of its footprint's middle tile.</param>
+/// <param name="Y">Row of its footprint's middle tile.</param>
+/// <param name="RadiusSquared">The square of the radius it reaches.</param>
+/// <param name="Service">Its service points.</param>
+/// <param name="Decor">Its decor points.</param>
+public readonly record struct AmenitySource(int X, int Y, long RadiusSquared, int Service, int Decor);
+
 /// <summary>
 /// Step 3a (A1-18, A1-19): what the town gives a house besides its walls — the well, the market (<see cref="AmenityDef"/> of a finished
-/// level) and the road by its door (<see cref="BuiltRoadDef.Decor"/>). Only the points as the data give them, for the coming «Достаток»
-/// (A1-09, wave 3а.3) to weigh; nothing in the simulation depends on them yet.
+/// level) and the road by its door (<see cref="BuiltRoadDef.Decor"/>): the points as the data give them. «Достаток» (A1-09, wave 3а.3,
+/// <see cref="Economy.Prosperity"/>) weighs them at the houses (<see cref="ForBuilding"/>).
 /// </summary>
 public static class Amenities
 {
@@ -59,6 +67,94 @@ public static class Amenities
         }
 
         return new AmenityPoints(service, decor + RoadDecor(sim, world, x, y));
+    }
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-09): the points a building gets — the amenities whose radius reaches its footprint's middle tile, plus the
+    /// decor of the best road the player built on the ring of tiles around its footprint (a house by a paved street). <paramref name="sources"/>
+    /// are <see cref="Sources"/> of the same moment (read once for many buildings).
+    /// </summary>
+    public static AmenityPoints ForBuilding(Simulation sim, IReadOnlyList<AmenitySource> sources, Building building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(sources);
+        if (sim.World is not { } world)
+        {
+            return default;
+        }
+
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, building), building.Rotation);
+        int mx = building.X + ((width - 1) / 2);
+        int my = building.Y + ((height - 1) / 2);
+        int service = 0;
+        int decor = 0;
+        foreach (AmenitySource source in sources)
+        {
+            long dx = mx - source.X;
+            long dy = my - source.Y;
+            if ((dx * dx) + (dy * dy) <= source.RadiusSquared)
+            {
+                service += source.Service;
+                decor += source.Decor;
+            }
+        }
+
+        RoadClass best = world.Tiles.BuiltRoadTiles == 0 ? RoadClass.None : BestAround(world, building.X, building.Y, width, height, built: true);
+        return new AmenityPoints(service, decor + (BuiltRoads.DefOf(sim.Content, best)?.Decor ?? 0));
+    }
+
+    /// <summary>The finished buildings of the player whose level has an amenity: its middle tile, squared radius and points, in entity order.</summary>
+    public static IReadOnlyList<AmenitySource> Sources(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return [];
+        }
+
+        var sources = new List<AmenitySource>();
+        foreach (Building b in world.Buildings.Values)
+        {
+            if (b.Settlement != Building.PlayerSettlement || b.State == BuildingState.Constructing)
+            {
+                continue;
+            }
+
+            BuildingDef def = Construction.DefOf(sim.Content, b);
+            if (def.Levels[b.Level - 1].Amenity is { } amenity)
+            {
+                (int width, int height) = Construction.FootprintOf(def, b.Rotation);
+                sources.Add(new AmenitySource(b.X + ((width - 1) / 2), b.Y + ((height - 1) / 2), (long)amenity.Radius * amenity.Radius, amenity.Service, amenity.Decor));
+            }
+        }
+
+        return sources;
+    }
+
+    /// <summary>
+    /// The best road class on the ring of tiles right around the footprint at (<paramref name="x"/>, <paramref name="y"/>): the built roads
+    /// only, or with <paramref name="built"/> false the class of the tile (the better of trodden and built).
+    /// </summary>
+    public static RoadClass BestAround(GameWorld world, int x, int y, int width, int height, bool built)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        RoadClass best = RoadClass.None;
+        for (int ty = y - 1; ty <= y + height; ty++)
+        {
+            for (int tx = x - 1; tx <= x + width; tx++)
+            {
+                bool ring = tx == x - 1 || tx == x + width || ty == y - 1 || ty == y + height;
+                if (!ring || (uint)tx >= (uint)world.Size || (uint)ty >= (uint)world.Size)
+                {
+                    continue;
+                }
+
+                RoadClass here = built ? world.Tiles.GetBuiltRoad(tx, ty) : world.Tiles.GetRoadClass(tx, ty);
+                best = here > best ? here : best;
+            }
+        }
+
+        return best;
     }
 
     // The decor of the best built road on the tile or on one of its four neighbours.

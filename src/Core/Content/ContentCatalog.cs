@@ -52,6 +52,8 @@ public sealed class ContentCatalog
         Captives = defs.OfType<CaptivesBalanceDef>().Single();
         Assault = defs.OfType<AssaultBalanceDef>().Single();
         Battle = defs.OfType<BattleBalanceDef>().Single();
+        Prosperity = defs.OfType<ProsperityBalanceDef>().Single();
+        CityRequests = defs.OfType<CityRequestsBalanceDef>().Single();
         Talents = [.. defs.OfType<TalentDef>().OrderBy(t => t.Rank).ThenBy(t => t.Id, StringComparer.Ordinal)];
         Gear = defs.OfType<GearDef>().ToArray();
         Units = defs.OfType<UnitDef>().ToArray();
@@ -136,6 +138,12 @@ public sealed class ContentCatalog
 
     /// <summary>The battle theatre's Core numbers (data/balance/battle.json, iteration 2, Б21).</summary>
     public BattleBalanceDef Battle { get; }
+
+    /// <summary>How the town's prosperity is counted (data/balance/prosperity.json, step 3a, A1-09).</summary>
+    public ProsperityBalanceDef Prosperity { get; }
+
+    /// <summary>The townsfolk's requests (data/balance/city_requests.json, step 3a, A1-10).</summary>
+    public CityRequestsBalanceDef CityRequests { get; }
 
     /// <summary>The chief's talents by rank, then id (data/heroes/talents.json, wave 5a).</summary>
     public IReadOnlyList<TalentDef> Talents { get; }
@@ -297,6 +305,8 @@ public sealed class ContentCatalog
         RequireExactlyOne<CaptivesBalanceDef>(loaded, errors, "data/balance/captives.json");
         RequireExactlyOne<AssaultBalanceDef>(loaded, errors, "data/balance/assault.json");
         RequireExactlyOne<BattleBalanceDef>(loaded, errors, "data/balance/battle.json");
+        RequireExactlyOne<ProsperityBalanceDef>(loaded, errors, "data/balance/prosperity.json");
+        RequireExactlyOne<CityRequestsBalanceDef>(loaded, errors, "data/balance/city_requests.json");
         if (!loaded.Any(l => l.Def is NameListDef))
         {
             errors.Add(new ContentError(ContentErrorKind.Missing, string.Empty, string.Empty, "No NameListDef found (data/names/*.json)."));
@@ -398,6 +408,8 @@ public sealed class ContentCatalog
                 GearFile f => f.Items,
                 AssaultBalanceFile f => f.Items,
                 BattleBalanceFile f => f.Items,
+                ProsperityBalanceFile f => f.Items,
+                CityRequestsBalanceFile f => f.Items,
                 _ => throw new JsonException("Unexpected file content."),
             };
         }
@@ -507,6 +519,33 @@ public sealed class ContentCatalog
             else if (def is RegrowthBalanceDef regrowth)
             {
                 AddConsistency(file, index, regrowth.CheckConsistency(), errors);
+            }
+            else if (def is ProsperityBalanceDef prosperity)
+            {
+                // Step 3a (A1-09): the lifts are buildings.
+                AddConsistency(file, index, prosperity.CheckConsistency(), errors);
+                for (int i = 0; i < prosperity.Lifts.Count; i++)
+                {
+                    CheckTarget<BuildingDef>(file, $"$.items[{index}].lifts[{i}]", prosperity.Id, prosperity.Lifts[i], "building", byId, errors);
+                }
+            }
+            else if (def is CityRequestsBalanceDef requests)
+            {
+                // Step 3a (A1-10): a request names a building and an era.
+                AddConsistency(file, index, requests.CheckConsistency(), errors);
+                for (int i = 0; i < requests.Requests.Count; i++)
+                {
+                    CityRequestDef request = requests.Requests[i];
+                    if (!string.IsNullOrEmpty(request.Target))
+                    {
+                        CheckTarget<BuildingDef>(file, $"$.items[{index}].requests[{i}].target", request.Id, request.Target, "building", byId, errors);
+                    }
+
+                    if (request.Era is { } era)
+                    {
+                        CheckTarget<EraDef>(file, $"$.items[{index}].requests[{i}].era", request.Id, era, "era", byId, errors);
+                    }
+                }
             }
             else if (def is LootBalanceDef loot)
             {
@@ -1349,15 +1388,24 @@ public sealed class ContentCatalog
             {
                 RequirementDef requirement = levelDef.Requirements[i];
                 string path = $"$.items[{index}].levels[{level}].requirements[{i}].value";
-                if ((requirement.Kind is "building" or "hero_level") != (requirement.Count is not null))
+                if ((requirement.Kind is "building" or "hero_level" or "prosperity") != (requirement.Count is not null))
                 {
                     errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[{level}].requirements[{i}].count",
-                        $"'{building.Id}': a requirement has a count exactly when its kind is building or hero_level."));
+                        $"'{building.Id}': a requirement has a count exactly when its kind is building, hero_level or prosperity."));
                 }
 
                 if (requirement.Kind == "hero_level")
                 {
                     CheckTarget<HeroBalanceDef>(file, path, building.Id, requirement.Value, "hero balance", byId, errors);
+                }
+                else if (requirement.Kind == "prosperity")
+                {
+                    CheckTarget<ProsperityBalanceDef>(file, path, building.Id, requirement.Value, "prosperity balance", byId, errors); // step 3a (A1-09)
+                    if (requirement.Count > Core.Economy.Prosperity.Max)
+                    {
+                        errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[{level}].requirements[{i}].count",
+                            $"'{building.Id}': prosperity never rises above {Core.Economy.Prosperity.Max}."));
+                    }
                 }
                 else if (requirement.Kind == "building")
                 {

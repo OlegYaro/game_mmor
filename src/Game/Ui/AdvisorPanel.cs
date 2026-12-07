@@ -63,6 +63,8 @@ public partial class AdvisorPanel : PanelContainer
     private Label _threat = null!;
     private Label _growth = null!;
     private Label _founding = null!;
+    private Label _requests = null!;
+    private Label _prosperity = null!;
     private long _foundingLeft;
     private Label _caps = null!;
     private Label _count = null!;
@@ -130,6 +132,15 @@ public partial class AdvisorPanel : PanelContainer
 
     /// <summary>The founding's countdown under the problem (PAC-37), empty once the founding is over (smoke tests).</summary>
     public string FoundingText => _founding.Visible ? _founding.Text : string.Empty;
+
+    /// <summary>The townsfolk's requests as shown (step 3a, wave 3а.3, A1-10; empty while none is open; smoke tests).</summary>
+    public string RequestsText => _requests.Visible ? _requests.Text : string.Empty;
+
+    /// <summary>The prosperity line as shown (step 3a, wave 3а.3, A1-09; smoke tests).</summary>
+    public string ProsperityText => _prosperity.Text;
+
+    /// <summary>The prosperity line's tooltip: its parts and what lifts it (smoke tests).</summary>
+    public string ProsperityHint => _prosperity.TooltipText;
 
     /// <summary>Opens or closes the details (a click on a line does the same).</summary>
     public void ToggleDetails()
@@ -216,6 +227,15 @@ public partial class AdvisorPanel : PanelContainer
         _body.AddChild(arcTitle);
         _marks = new RibbonMarks { Name = "Marks" };
         _body.AddChild(_marks);
+
+        // Step 3a, wave 3а.3 (A1-10, A1-09): the townsfolk's requests — what the town needs next — and the town's prosperity, small.
+        _requests = Small(inner);
+        _requests.Name = "Requests";
+        _requests.Visible = false;
+        _body.AddChild(_requests);
+        _prosperity = Small(inner);
+        _prosperity.Name = "Prosperity";
+        _body.AddChild(_prosperity);
 
         // The details: the other problems, those under way, the chain of the way, the growth sheet and the hidden rules in words.
         _more = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
@@ -467,6 +487,8 @@ public partial class AdvisorPanel : PanelContainer
         ShowArc(advisor);
         ShowHead(sim, advisor);
         ShowFounding(sim);
+        ShowRequests(advisor);
+        Apply(_prosperity, SettlementText.Prosperity(this, sim));
         Apply(_arrival, SettlementText.Arrival(this, sim));
         Apply(_threat, SettlementText.Threat(this, sim));
         if (Detailed)
@@ -539,6 +561,27 @@ public partial class AdvisorPanel : PanelContainer
         _waiting.Visible = waiting.Length > 0;
     }
 
+    // Step 3a, wave 3а.3 (A1-10): «Горожане просят: колодец · дорогу к складу» — the open requests as hints of what the town needs next;
+    // the tooltip has each one's why, how far it is and its reward. Hidden while none is open.
+    private void ShowRequests(Advisor advisor)
+    {
+        IReadOnlyList<Core.Economy.RequestState> requests = advisor.Requests;
+        _requests.Visible = requests.Count > 0;
+        if (requests.Count == 0)
+        {
+            return;
+        }
+
+        string text = BuildingText.Format(this, "ui.advisor.requests", string.Join(" · ", requests.Select(r => (r.Met ? "✓ " : string.Empty) + Tr("request." + r.Def.Id + ".title"))));
+        if (_requests.Text != text)
+        {
+            _requests.Text = text;
+        }
+
+        _requests.TooltipText = Tr("ui.advisor.requests_rule") + string.Concat(requests.Select(r => "\n\n" + Tr("request." + r.Def.Id + ".title") + "\n"
+            + Tr("request." + r.Def.Id + ".why") + "\n" + BuildingText.Format(this, "ui.advisor.request_reward", Math.Min(r.Current, r.Target), r.Target, r.Def.Gold, r.Def.Fame)));
+    }
+
     // PAC-37: «Основание: ещё 2 дн. 14 ч — вождь добывает ×5» under the problem while the founding lasts; its end is said once in a
     // toast (the rule is Core's, hero.json foundingDays and gatherPermille; nothing changes here).
     private void ShowFounding(Simulation sim)
@@ -592,6 +635,7 @@ public partial class AdvisorPanel : PanelContainer
                 GrowthRowKind.Item => BuildingText.ItemName(this, content, row.Id),
                 GrowthRowKind.Building => Tr(BuildingText.NameKey(row.Id)),
                 GrowthRowKind.Specialist => Tr("profession." + row.Id + ".name"),
+                GrowthRowKind.Prosperity => Tr("ui.advisor.count.prosperity"),
                 _ => Tr("ui.advisor.count.herolevel"),
             };
             string value = row.Met

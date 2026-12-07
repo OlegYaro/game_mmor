@@ -2697,3 +2697,50 @@ ui.build.keys.road_kind,другая дорога,another road
 build.hint.road,Клеток: {0},Tiles: {0}
 build.hint.road_remove,"Убрать: {0} клеток, часть цены вернётся","Take away: {0} tiles, part of the price comes back"
 build.line.gates,"Ворота над дорогой: {0}","Gates over the road: {0}"
+ui.res.group.prosperity,Достаток,Prosperity
+ui.res.card.prosperity_hint,"Что поднимет достаток — в советнике («Что мешает?»)","What lifts prosperity — in the advisor («What's in the way?»)"
+ui.prosperity.total,Достаток {0} из {1},Prosperity {0} of {1}
+ui.prosperity.line,Достаток {0},Prosperity {0}
+ui.prosperity.line_need,"Достаток {0} из нужных {1}","Prosperity {0} of the {1} needed"
+ui.prosperity.part.food,"Сытость: {0} из {1} (еды на {2} дн., полная — {3} дн.)","Food in store: {0} of {1} ({2} days of food, full at {3})"
+ui.prosperity.part.housing,"Жильё: {0} из {1} (под крышей {2} % жителей)","Housing: {0} of {1} ({2} % of the residents under a roof)"
+ui.prosperity.part.variety,"Разная еда: {0} из {1} ({2} из {3} видов в запасе)","Varied food: {0} of {1} ({2} of {3} kinds in store)"
+ui.prosperity.part.services,"Службы у домов: {0} из {1} (в среднем {2} очков, полные — {3}: колодец, рынок, таверна, часовня)","Services by the houses: {0} of {1} ({2} points on average, full at {3}: the well, the market, the tavern, the chapel)"
+ui.prosperity.part.roads,"Дороги у домов: {0} из {1} ({2} % домов у тропы или дороги)","Roads by the houses: {0} of {1} ({2} % of the houses by a trail or a road)"
+ui.prosperity.part.decor,"Уют: {0} из {1} (в среднем {2} очков, полный — {3}: колодец, рынок, мощёная улица у двери)","Comfort: {0} of {1} ({2} points on average, full at {3}: the well, the market, a paved street by the door)"
+ui.prosperity.need,"{0} просит достаток {1}","{0} asks for prosperity {1}"
+ui.prosperity.need_ok,"{0}: достатка {1} хватает","{0}: prosperity {1} is there"
+ui.prosperity.lift.build,"Что поднимет достаток: постройте «{0}» рядом с домами","What lifts prosperity: build the «{0}» near the houses"
+ui.prosperity.lift.road,"Что поднимет достаток: дорога от дома без тропы к центру («Исправить» советника проложит её)","What lifts prosperity: a road from a house without a trail to the center (the advisor's «Fix» lays it)"
+ui.prosperity.lift.food,"Что поднимет достаток: запас еды на неделю (поля, «держать» еду)","What lifts prosperity: a week of food in store (fields, «hold» food)"
+ui.prosperity.lift.housing,"Что поднимет достаток: дома для всех жителей","What lifts prosperity: houses for all the residents"
+ui.prosperity.lift.variety,"Что поднимет достаток: разная еда — ягоды, овощи, хлеб","What lifts prosperity: varied food — berries, vegetables, bread"
+ui.prosperity.lift.services,"Что поднимет достаток: колодец, рынок, таверна или часовня ближе к домам","What lifts prosperity: a well, a market, a tavern or a chapel closer to the houses"
+ui.prosperity.lift.roads,"Что поднимет достаток: дороги к дверям домов (полка стройки → «Дорога»)","What lifts prosperity: roads to the houses' doors (the build shelf → «Road»)"
+ui.prosperity.lift.decor,"Что поднимет достаток: мощёные улицы у домов и площадь с колодцем","What lifts prosperity: paved streets by the houses and a square with a well"
+ui.prosperity.lift.none,"Достаток полон","Prosperity is full"
+ui.prosperity.rule,"Достаток считается из запасов, жилья, разной еды, служб, дорог и уюта у домов. Он открывает ратушу II и III и прибавляет до {0} % к утреннему шансу странников.","Prosperity counts the stores, the housing, the varied food, the services, the roads and the comfort by the houses. It opens the town hall II and III and adds up to {0} % to the wanderers' morning chance."
+ui.arrival.prosperity,"Достаток {0}: шанс +{1} % (до +{2} % при достатке 1000)","Prosperity {0}: chance +{1} % (up to +{2} % at prosperity 1000)"
+ui.advisor.count.prosperity,достаток,prosperity
+ui.advisor.requests,Горожане просят: {0},The townsfolk ask: {0}
+ui.advisor.requests_rule,"Просьбы горожан — подсказки, что городу нужно дальше. Срока и штрафа нет: исполненная просьба приносит немного золота и славы, давняя сменяется другой.","The townsfolk's requests are hints of what the town needs next. No deadline, no penalty: a request that comes true brings a little gold and fame, an old one gives way to another."
+ui.advisor.request_reward,"Сейчас: {0} из {1} · награда: {2} зол., {3} славы","Now: {0} of {1} · reward: {2} gold, {3} fame"
+ui.residents.toast.request,Горожане просят: {0},The townsfolk ask: {0}
+ui.residents.toast.request_done,"Просьба исполнена: {0} (+{1} зол., +{2} славы)","Request fulfilled: {0} (+{1} gold, +{2} fame)"
+ui.build.req.prosperity,Достаток: {0},Prosperity: {0}
+ui.build.reason.need_prosperity,"Нужен достаток {0} (сейчас {1}): колодец, рынок, дороги к домам и запасы еды поднимают его","Needs prosperity {0} (now {1}): a well, a market, roads to the houses and food in store lift it"
+goal.low_prosperity.title,Мало достатка для ратуши,Too little prosperity for the town hall
+goal.low_prosperity.why,"Жителей для новой ратуши хватает, но город ещё беден: ратуша II и III просят достатка. Его поднимают колодец и рынок у домов, дороги к дверям, запасы и разная еда (значок «Достаток» на верхней панели).","There are residents enough for the new town hall, but the town is still poor: the town hall II and III ask for prosperity. A well and a market by the houses, roads to the doors, food in store and varied food lift it (the «Prosperity» slot of the top bar)."
+goal.low_prosperity.opens,"Что делать: «Исправить» — колодец, дорога к дому или рынок","What to do: «Fix» — a well, a road to a house or a market"
+request.need_well.title,Нужен колодец,A well is needed
+request.need_well.why,"Воду носят от реки. Колодец у домов — служба и уют: достаток растёт.","The water comes from the river. A well by the houses is a service and a comfort: prosperity grows."
+request.road_to_storage.title,Нужна дорога к складу,A road to the storage is needed
+request.road_to_storage.why,"Носильщики месят грязь. Проложите дорогу от склада (полка стройки → «Дорога»), хотя бы до соседней клетки.","The carriers wade through mud. Lay a road from the storage (the build shelf → «Road»), even to the next tile."
+request.need_tavern.title,Нужна таверна,A tavern is needed
+request.need_tavern.why,"Вечером людям некуда пойти. Таверна — служба у домов: достаток растёт.","In the evening the people have nowhere to go. A tavern is a service by the houses: prosperity grows."
+request.need_market.title,Нужен рынок,A market is needed
+request.need_market.why,"Хочется торговать не у ворот. Рынок — служба и уют, и караван встаёт у него.","The people want to trade somewhere better than the gate. A market is a service and a comfort, and the caravan stands by it."
+request.more_room.title,Мало места в домах,Too little room in the houses
+request.more_room.why,"Новосёлам негде жить. Постройте или улучшите дом.","The newcomers have nowhere to live. Build or upgrade a house."
+request.food_stock.title,Запас еды на пять дней,Food in store for five days
+request.food_stock.why,"Горожане боятся голода. Поля и «держать» еду наполнят склады.","The townsfolk fear hunger. Fields and «hold» food fill the storages."

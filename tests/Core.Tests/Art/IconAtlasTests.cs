@@ -125,7 +125,7 @@ public sealed class IconAtlasTests(ITestOutputHelper output)
             Assert.True(Icons.Jobs.ContainsKey(JobKinds.Names[(int)kind]), $"job '{kind}' has no icon");
         }
 
-        Assert.Equal(["food", "wood", "stone", "metal", "weapon", "money", "storage", "residents"], Icons.Groups.Keys.ToArray());
+        Assert.Equal(["food", "wood", "stone", "metal", "weapon", "money", "storage", "residents", "prosperity"], Icons.Groups.Keys.ToArray()); // step 3a: prosperity
     }
 
     [Fact]

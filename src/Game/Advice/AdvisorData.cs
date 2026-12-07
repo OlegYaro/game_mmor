@@ -112,6 +112,13 @@ public enum AdviceConditionKind
     /// problem only while its goods are short.
     /// </summary>
     StockShort = 32,
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-09): the town's prosperity (Core's <c>Prosperity</c>) reaches what the next level of the settlement's center
+    /// asks for — or holds while that level asks for none, or while another of its requirements (the residents) still fails, so the problem
+    /// stands only when prosperity alone keeps the town hall back. The count is unused.
+    /// </summary>
+    Prosperity = 33,
 }
 
 /// <summary>What the «Исправить» button of a problem does (<see cref="AdvisorFixes"/>).</summary>
@@ -149,6 +156,12 @@ public enum FixKind
     /// already but nobody gathers its goods, the hero gathers the limit's first item.
     /// </summary>
     Hold = 7,
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-09): what lifts prosperity most simply now (<see cref="AdvisorFixes.LiftProsperity"/>): the first building of
+    /// the prosperity's lifts the town lacks (the well first), a road from a house without one to the center, the next lifts. Takes no id.
+    /// </summary>
+    Prosperity = 8,
 }
 
 /// <summary>One condition of a problem or a step.</summary>
@@ -245,7 +258,7 @@ public sealed record AdvisorFile(
         or AdviceConditionKind.StockShort;
 
     /// <summary>True for a fix kind that names an id (an item, a building or a stock limit).</summary>
-    public static bool IsNamed(FixKind kind) => kind is not (FixKind.Militia or FixKind.Alarm);
+    public static bool IsNamed(FixKind kind) => kind is not (FixKind.Militia or FixKind.Alarm or FixKind.Prosperity);
 
     /// <summary>Reads and checks the file; throws <see cref="InvalidDataException"/> or a JSON exception when it is invalid.</summary>
     public static AdvisorFile Parse(string json)

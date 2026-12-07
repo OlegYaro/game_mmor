@@ -93,7 +93,7 @@ public sealed class ArrivalOddsTests
         Assert.False(Arrivals.ComputeOdds(sim).Fed);
         StoreFood(sim, storage, 1);
         ArrivalOdds fed = Arrivals.ComputeOdds(sim);
-        Assert.Equal((12L, true, 0, 1, Chance), (fed.FoodHave, fed.Fed, fed.Feeds, fed.People, fed.ChancePermille));
+        Assert.Equal((12L, true, 0, 1, Chance + fed.ProsperityChancePermille), (fed.FoodHave, fed.Fed, fed.Feeds, fed.People, fed.ChancePermille)); // step 3a: prosperity's share
         StoreFood(sim, storage, 12);
         Assert.Equal((1, 1), (Arrivals.ComputeOdds(sim).Feeds, Arrivals.ComputeOdds(sim).People));
         StoreFood(sim, storage, 12);
@@ -227,7 +227,7 @@ public sealed class ArrivalOddsTests
         Core.Tests.Jobs.JobTestWorld.Fill(sim, storage, "bread", 100);
         Assert.True(Core.Economy.Seasons.IsCold(sim));
         ArrivalOdds winter = Arrivals.ComputeOdds(sim);
-        Assert.Equal((true, 2, Chance), (winter.Fed, winter.People, winter.ChancePermille));
+        Assert.Equal((true, 2, Chance + winter.ProsperityChancePermille), (winter.Fed, winter.People, winter.ChancePermille)); // step 3a: prosperity's share
     }
 
     [Fact]

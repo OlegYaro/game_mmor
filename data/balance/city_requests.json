@@ -1,0 +1,19 @@
+{
+  "$schema": "../schema/city_requests.schema.json",
+  "items": [
+    {
+      "id": "city_requests",
+      "open": 3,
+      "everyHours": 6,
+      "expireDays": 5,
+      "requests": [
+        { "id": "need_well", "kind": "building", "target": "well", "count": 1, "era": "village", "weight": 3, "gold": 10, "fame": 5 },
+        { "id": "road_to_storage", "kind": "road_to", "target": "storage", "count": 1, "era": "village", "weight": 3, "gold": 10, "fame": 5 },
+        { "id": "need_tavern", "kind": "building", "target": "tavern", "count": 1, "era": "village", "weight": 2, "gold": 15, "fame": 5 },
+        { "id": "need_market", "kind": "building", "target": "market", "count": 1, "era": "village", "weight": 2, "gold": 25, "fame": 10 },
+        { "id": "more_room", "kind": "free_places", "count": 3, "era": "village", "weight": 2, "gold": 10, "fame": 3 },
+        { "id": "food_stock", "kind": "food_days", "count": 5, "era": "village", "weight": 2, "gold": 10, "fame": 3 }
+      ]
+    }
+  ]
+}

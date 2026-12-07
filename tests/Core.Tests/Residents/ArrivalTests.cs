@@ -89,7 +89,10 @@ public sealed class ArrivalTests
         Feed(sim);
         StepTo(sim, ArrivalTick(sim, 2) - 1);
         ArrivalOdds odds = Arrivals.ComputeOdds(sim);
-        Assert.Equal((sim.Content.Economy.ArrivalChancePermille, 2), (odds.ChancePermille, odds.People));
+        // Step 3a, wave 3а.3 (A1-09): the town's prosperity adds its small share to the morning's chance.
+        int bonus = sim.Content.Economy.ArrivalProsperityChancePermille * Core.Economy.Prosperity.Of(sim) / Core.Economy.Prosperity.Max;
+        Assert.True(bonus > 0);
+        Assert.Equal((sim.Content.Economy.ArrivalChancePermille + bonus, bonus, 2), (odds.ChancePermille, odds.ProsperityChancePermille, odds.People));
         var expected = new Xoshiro256StarStar(sim.Rng[RngStreamId.Events].GetState());
         bool arrives = expected.ChancePermille(odds.ChancePermille);
         for (int person = 0; arrives && person < odds.People; person++)

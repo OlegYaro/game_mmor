@@ -83,6 +83,7 @@ public static class BuildingText
             Construction.BuildingRequirement => Format(owner, "ui.build.reason.need_building", owner.Tr(NameKey(requirement.Value)),
                 requirement.Count ?? 1, Construction.CountFinished(sim, requirement.Value)),
             Construction.HeroLevelRequirement => Format(owner, "ui.build.reason.need_hero_level", requirement.Count ?? 1, Core.Heroes.ChiefRules.Level(sim)),
+            Construction.ProsperityRequirement => Format(owner, "ui.build.reason.need_prosperity", requirement.Count ?? 0, Core.Economy.Prosperity.Of(sim)),
             _ => owner.Tr("ui.build.reason.requirement"),
         };
     }
@@ -101,6 +102,7 @@ public static class BuildingText
             Construction.SpecialistRequirement => Format(owner, "ui.build.req.specialist", owner.Tr("profession." + requirement.Value + ".name")),
             Construction.BuildingRequirement => Format(owner, "ui.build.req.building", owner.Tr(NameKey(requirement.Value)), requirement.Count ?? 1),
             Construction.HeroLevelRequirement => Format(owner, "ui.build.req.hero_level", requirement.Count ?? 1),
+            Construction.ProsperityRequirement => Format(owner, "ui.build.req.prosperity", requirement.Count ?? 0),
             _ => owner.Tr("ui.build.reason.requirement"),
         };
     }

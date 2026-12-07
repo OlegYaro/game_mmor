@@ -81,7 +81,8 @@
                     "militia",
                     "trade",
                     "enemy_near",
-                    "stock_short"
+                    "stock_short",
+                    "prosperity"
                   ]
                 },
                 "count": {
@@ -123,7 +124,8 @@
                   "militia",
                   "alarm",
                   "soldier",
-                  "hold"
+                  "hold",
+                  "prosperity"
                 ]
               },
               "id": {

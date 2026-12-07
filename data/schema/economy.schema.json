@@ -250,6 +250,13 @@
             "minimum": 0,
             "maximum": 64,
             "description": "Concept rework step 1 (AX23): a gatherer or a planter takes no node or tile within this many tiles (Chebyshev) of a fighter hostile to the player that can fight, such as the guard of a place of power; 0: off (provisional)."
+          },
+          "arrivalProsperityChancePermille": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Step 3a (A1-09): the morning roll's chance rises by this much at full prosperity (1000), in proportion below it, never above 1000; the place, the food and the quiet still decide whether anybody comes (provisional)."
           }
         },
         "required": [

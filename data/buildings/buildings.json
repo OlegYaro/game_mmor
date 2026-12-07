@@ -451,6 +451,11 @@
             {
               "kind": "population",
               "value": "town"
+            },
+            {
+              "kind": "prosperity",
+              "value": "prosperity",
+              "count": 450
             }
           ],
           "era": "town"
@@ -476,6 +481,11 @@
             {
               "kind": "population",
               "value": "fortress"
+            },
+            {
+              "kind": "prosperity",
+              "value": "prosperity",
+              "count": 650
             }
           ],
           "era": "fortress",
@@ -1470,7 +1480,12 @@
               "kind": "era",
               "value": "village"
             }
-          ]
+          ],
+          "amenity": {
+            "service": 10,
+            "decor": 1,
+            "radius": 16
+          }
         }
       ],
       "eraLimits": [ 0, 1, 1, 2 ]
@@ -1509,7 +1524,12 @@
               "kind": "era",
               "value": "town"
             }
-          ]
+          ],
+          "amenity": {
+            "service": 10,
+            "decor": 4,
+            "radius": 24
+          }
         }
       ],
       "eraLimits": [ 0, 0, 1, 1 ]

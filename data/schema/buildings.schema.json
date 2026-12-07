@@ -109,7 +109,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "pattern": "^(era|population|specialist|building|hero_level)$"
+                        "pattern": "^(era|population|specialist|building|hero_level|prosperity)$"
                       },
                       "value": {
                         "type": "string",
@@ -123,7 +123,7 @@
                         "default": null,
                         "minimum": 1,
                         "maximum": 10000,
-                        "description": "For kinds building and hero_level only (required there): finished buildings of the type named by value, or the chief's level."
+                        "description": "For kinds building, hero_level and prosperity only (required there): finished buildings of the type named by value, the chief's level, or the town's prosperity (0..1000)."
                       }
                     },
                     "required": [

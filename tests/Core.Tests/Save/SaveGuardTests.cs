@@ -324,6 +324,9 @@ public sealed class SaveGuardTests
         ["Blueprint.Building"] = ["BlueprintDto.index", "BlueprintDto.generation"],
         ["Blueprint.Paid"] = ["BlueprintDto.paid"],
         ["WorldState.ClearOrders"] = ["SettlementDto.clearOrders"],
+        ["WorldState.Requests"] = ["SettlementDto.requests"], // step 3a, wave 3а.3 (A1-10)
+        ["OpenRequest.Request"] = ["CityRequestDto.request"],
+        ["OpenRequest.OpenedTick"] = ["CityRequestDto.openedTick"],
         ["WorldState.Chief"] = ["SaveBodyDto.chief"],
         ["ChiefSnapshot.Fame"] = ["ChiefDto.fame"],
         ["ChiefSnapshot.Talents"] = ["ChiefDto.talents"],

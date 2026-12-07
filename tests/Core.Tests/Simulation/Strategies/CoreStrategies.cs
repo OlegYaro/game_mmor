@@ -41,6 +41,12 @@ internal sealed record SettlerOptions
     /// </summary>
     public bool Blueprints { get; init; }
 
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-09, AX28): a player who spends the treasury on the town's prosperity once it is ready for it — the well, a road
+    /// from each storage to the center, the tavern, the market, the chapel, then paving those roads (see <see cref="SettlerStrategy"/>).
+    /// </summary>
+    public bool Amenities { get; init; }
+
     /// <summary>Iteration 2 (Б23): gives the city's defence to its commander («Доверить командиру») as soon as its battle opens.</summary>
     public bool DelegateDefence { get; init; }
 
@@ -506,6 +512,13 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             BuildWallRing(bot);
         }
 
+        // Step 3a, wave 3а.3: the comforts once the town stands (in the village the gold and the builders go to the army and the walls; the
+        // well the town hall II asks for comes through KeepTownHall).
+        if (_o.Amenities && bot.Era.Order >= 3)
+        {
+            KeepAmenities(bot);
+        }
+
         // Wave 4b: the ladder's second barracks (the town era allows two) once the first is full — the Great Horde needs more than 12 soldiers.
         if (_o.Ladder && bot.Era.Order >= 3 && bot.Soldiers() >= 10 && bot.Gold >= 200)
         {
@@ -583,6 +596,91 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
 
     // Gold a player keeps for wages and weapons before it pays for the forge's second level.
     private const int SpecialistReserve = 20;
+
+    // Step 3a, wave 3а.3: gold a player keeps (a week of soldiers' pay and the barracks' upgrade) before it spends on the town's comforts.
+    private const int AmenityReserve = 300;
+
+    // Step 3a, wave 3а.3 (A1-09, AX28): what a reasonable player buys for the town with the gold it does not need — one thing a decision,
+    // each once its price and the reserve are in the treasury. In the town: the well, a road from every storage to the center, the tavern.
+    // In the fortress (the boards and blocks the castle asked for are free again): the market, the chapel, those roads paved (a block and
+    // 2 gold a tile) and one more well for every eight houses. Earlier the boards and blocks of the market and the chapel would cost the
+    // town hall III and the worth of the gauge (measured: worth against max_pop 731 ‰ at 30 days with them in the town, bound 750).
+    private static void KeepAmenities(BotContext bot)
+    {
+        bool fortress = bot.Era.Order >= 4;
+        foreach (string id in fortress ? _fortressAmenities : _townAmenities)
+        {
+            if (bot.Count(id) > 0 || !bot.Meets(id) || AdvisorAtLimit(bot, id))
+            {
+                continue;
+            }
+
+            if (bot.Gold >= CostOf(bot, id, Core.Economy.FoodSupply.TaxItem) + AmenityReserve && bot.CanAfford(id) && bot.TryPlace(id, 3, 14))
+            {
+                return;
+            }
+
+            if (id == "well")
+            {
+                return; // the well first: the others wait for it
+            }
+        }
+
+        if (RoadFromStorage(bot, Core.Tiles.RoadClass.Road, 0) || (fortress && RoadFromStorage(bot, Core.Tiles.RoadClass.Paved, 600)))
+        {
+            return;
+        }
+
+        if (fortress && bot.Count("well") > 0 && bot.Count("well") < 1 + (bot.Count("house") / 8) && UnderConstruction(bot, "well") == 0
+            && bot.Gold >= CostOf(bot, "well", Core.Economy.FoodSupply.TaxItem) + AmenityReserve && bot.CanAfford("well"))
+        {
+            bot.TryPlace("well", 6, 24);
+        }
+    }
+
+    private static readonly string[] _townAmenities = ["well", "tavern"];
+
+    private static readonly string[] _fortressAmenities = ["well", "tavern", "market", "chapel"];
+
+    private static bool AdvisorAtLimit(BotContext bot, string id) => Game.Advice.AdvisorFixes.AtLimit(bot.Sim, id);
+
+    private static int CostOf(BotContext bot, string id, string item) => bot.Def(id).Levels[0].Cost.Where(c => c.Item == item).Sum(c => c.Count);
+
+    // A road of `kind` from the first finished storage without one by its door (of that class or better) to the center, when the class is
+    // open, the whole line is paid for and `gold` more stays in the treasury besides the reserve. True when the order went out.
+    private static bool RoadFromStorage(BotContext bot, Core.Tiles.RoadClass kind, int gold)
+    {
+        if (!Core.Buildings.BuiltRoads.IsAvailable(bot.Sim, kind) || bot.Gold < AmenityReserve + gold || Core.Buildings.Construction.CenterTile(bot.Sim) is not { } center)
+        {
+            return false;
+        }
+
+        foreach (EntityId storage in bot.Own("storage"))
+        {
+            Building b = bot.World.Buildings.Get(storage);
+            if (b.State == BuildingState.Constructing)
+            {
+                continue;
+            }
+
+            (int w, int h) = Core.Buildings.Construction.FootprintOf(bot.Def("storage"), b.Rotation);
+            if (Core.Buildings.Amenities.BestAround(bot.World, b.X, b.Y, w, h, built: true) >= kind)
+            {
+                continue;
+            }
+
+            int x = b.X + ((w - 1) / 2);
+            int y = b.Y + ((h - 1) / 2);
+            Core.Buildings.RoadPlan plan = Core.Buildings.BuiltRoads.Plan(bot.Sim, x, y, center.X, center.Y, area: false, kind, remove: false);
+            if (plan.Laid > 0 && plan.OverBudget == 0)
+            {
+                bot.Enqueue(new Core.Sim.BuildRoadCommand(x, y, center.X, center.Y, kind));
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static string SmithId(BotContext bot) => bot.Content.Combat.Specialists?.Smith ?? "blacksmith";
 

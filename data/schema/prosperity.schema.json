@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProsperityBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "pattern": "^(food|housing|variety|services|roads|decor)$"
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "Points the part gives at most (provisional)."
+                },
+                "full": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "The measure at which the part gives its whole weight; a house's points count up to it (provisional)."
+                }
+              },
+              "required": [
+                "kind",
+                "weight",
+                "full"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The parts of prosperity in the order the game lists them; each kind once, the weights add up to at most 1000."
+          },
+          "varietyMinUnits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "A kind of food counts for the variety once the storages hold at least this many of it (provisional)."
+          },
+          "trailPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "A house by a trail (trodden or built) counts this share of a house by a road for the roads part, in thousandths (provisional)."
+          },
+          "lifts": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": "The buildings that lift the services and the decor, in the order the advisor suggests them."
+          }
+        },
+        "required": [
+          "id",
+          "parts",
+          "varietyMinUnits",
+          "trailPermille",
+          "lifts"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

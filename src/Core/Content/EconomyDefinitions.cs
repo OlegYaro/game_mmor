@@ -45,6 +45,11 @@ namespace Core.Content;
 /// Concept rework step 1 (AX23): a gatherer or a planter takes no node or tile within this many tiles (Chebyshev) of a fighter hostile
 /// to the player that can fight (<see cref="Jobs.JobDanger"/>); 0 turns the check off.
 /// </param>
+/// <param name="ArrivalProsperityChancePermille">
+/// Step 3a, wave 3а.3 (A1-09): the fourth reason of the newcomers, a small one — the morning roll's chance rises by this much at full
+/// prosperity and in proportion below it (<see cref="Economy.Prosperity"/>), at most to 1000. It never brings anybody without a place, food
+/// and quiet.
+/// </param>
 public sealed record EconomyBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 100)] [property: Description("Food units one resident eats per game day (provisional).")] int FoodPerResidentPerDay,
@@ -77,7 +82,10 @@ public sealed record EconomyBalanceDef(
     ArmyUpkeepDef? Army = null,
     [property: Range(0, 64)]
     [property: Description("Concept rework step 1 (AX23): a gatherer or a planter takes no node or tile within this many tiles (Chebyshev) of a fighter hostile to the player that can fight, such as the guard of a place of power; 0: off (provisional).")]
-    int JobDangerTiles = 0) : IContentDef
+    int JobDangerTiles = 0,
+    [property: Range(0, 1000)]
+    [property: Description("Step 3a (A1-09): the morning roll's chance rises by this much at full prosperity (1000), in proportion below it, never above 1000; the place, the food and the quiet still decide whether anybody comes (provisional).")]
+    int ArrivalProsperityChancePermille = 0) : IContentDef
 {
     /// <summary>Checks the cross-field rules that attributes cannot express.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
@@ -247,8 +255,8 @@ public sealed record RoadsBalanceDef(
 /// <param name="Cost">Items paid for one tile (none: free).</param>
 /// <param name="Era">The era the settlement must have reached to build it; null for any.</param>
 /// <param name="Decor">
-/// Decor points of a tile for the coming «Достаток» (A1-09, wave 3а.3: a house by a good road lives better); read by
-/// <see cref="Buildings.Amenities"/>, no formula yet.
+/// Decor points of a tile for «Достаток» (A1-09, wave 3а.3: a house by a good road lives better); read by
+/// <see cref="Buildings.Amenities"/> and weighed by <see cref="Economy.Prosperity"/>.
 /// </param>
 public sealed record BuiltRoadDef(
     [property: RegularExpression("^(trail|road|paved)$")] string Class,

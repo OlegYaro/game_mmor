@@ -198,6 +198,11 @@ public static class AdvisorSmoke
             return command;
         }
 
+        if (CheckProsperity(host, root, panel) is { } prosperity)
+        {
+            return prosperity;
+        }
+
         string? storage = CheckStorage(host, root);
         if (storage is not null)
         {
@@ -260,6 +265,62 @@ public static class AdvisorSmoke
             return $"advisor: after «Исправить» the field has {Core.Jobs.WorkCrews.Of(world, field).Count} workers and the problem is '{panel.Advisor.Problem?.Def.Id}'";
         }
 
+        return null;
+    }
+
+    // Step 3a, wave 3а.3 (A1-09, A1-10): the top bar's «Достаток» slot reads Core's prosperity and explains it part by part; the advisor's
+    // prosperity line says it too; once the settlement is a village with the town hall, the townsfolk ask for something at the next look
+    // and the advisor shows the request, in words.
+    private static string? CheckProsperity(SimulationHost host, GameRoot root, AdvisorPanel panel)
+    {
+        CoreSimulation sim = host.Simulation;
+        ResourceBar bar = root.Hud.Resources;
+        bar.RefreshNow();
+        panel.Refresh(1.0);
+        int prosperity = Prosperity.Of(sim);
+        string tip = bar.TooltipOf(ResourceBar.ProsperitySlot);
+        if (bar.ValueText(ResourceBar.ProsperitySlot) != prosperity.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            || !tip.StartsWith(panel.Tr("ui.res.group.prosperity"), StringComparison.Ordinal) || tip.Contains("ui.prosperity.", StringComparison.Ordinal)
+            || tip.Split('\n').Length < sim.Content.Prosperity.Parts.Count + 2)
+        {
+            return $"advisor: the prosperity slot reads '{bar.ValueText(ResourceBar.ProsperitySlot)}' (Core {prosperity}) / '{tip}'";
+        }
+
+        if (!panel.ProsperityText.Contains(prosperity.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            || !panel.ProsperityHint.Contains(panel.Tr("ui.prosperity.part.food")[..5], StringComparison.Ordinal))
+        {
+            return $"advisor: the prosperity line reads '{panel.ProsperityText}' / '{panel.ProsperityHint}'";
+        }
+
+        // A village: four residents and the town hall I (it replaces the campfire); the next look of the requests opens one.
+        for (int i = sim.World!.Residents.Count; i < 4; i++)
+        {
+            host.Send(new SpawnResidentCommand());
+        }
+
+        sim.Step(2);
+        BuildingUiSmoke.Give(host, "wood", 60);
+        BuildingUiSmoke.Give(host, "stone", 30);
+        if (BuildingUiSmoke.Place(host, "town_hall") == EntityId.None)
+        {
+            return "advisor: no place for the town hall";
+        }
+
+        sim.Step(sim.Calendar.TicksPerDay / 2);
+        if (Core.Buildings.Construction.CurrentEra(sim).Id != "village")
+        {
+            return $"advisor: the town hall did not make a village ({Core.Buildings.Construction.CurrentEra(sim).Id})";
+        }
+
+        sim.Step(sim.Calendar.TicksPerDay / 4);
+        panel.Refresh(1.0);
+        if (sim.World.OpenRequests.Count == 0 || panel.RequestsText.Length == 0 || panel.RequestsText.Contains("request.", StringComparison.Ordinal)
+            || !panel.RequestsText.Contains(panel.Tr("request." + sim.Content.CityRequests.Requests[sim.World.OpenRequests[0].Request].Id + ".title"), StringComparison.Ordinal))
+        {
+            return $"advisor: {sim.World.OpenRequests.Count} requests open, the advisor reads '{panel.RequestsText}'";
+        }
+
+        GD.Print($"Smoke prosperity: slot {bar.ValueText(ResourceBar.ProsperitySlot)}, '{panel.ProsperityText}', '{panel.RequestsText}' OK");
         return null;
     }
 

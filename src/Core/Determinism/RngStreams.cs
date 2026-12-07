@@ -7,7 +7,7 @@ namespace Core.Determinism;
 public sealed class RngStreams : IStateHashable
 {
     /// <summary>Number of streams; equals the number of <see cref="RngStreamId"/> values.</summary>
-    public const int Count = (int)RngStreamId.Raid + 1;
+    public const int Count = (int)RngStreamId.City + 1;
 
     private readonly Xoshiro256StarStar[] _streams = new Xoshiro256StarStar[Count];
 

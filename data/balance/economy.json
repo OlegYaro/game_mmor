@@ -26,6 +26,7 @@
       "initialSkillMax": 6,
       "jobSearchMarginTiles": 8,
       "jobDangerTiles": 12,
+      "arrivalProsperityChancePermille": 100,
       "outpostCart": { "hour": 6, "capacity": 500, "ticksPerTile": 6 },
       "trendWindowDays": 3,
       "lowFoodDays": 3,

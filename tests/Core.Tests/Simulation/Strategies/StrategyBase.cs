@@ -312,6 +312,16 @@ internal abstract class StrategyBase : IStrategy
 
         EntityId hall = bot.Own("town_hall")[0];
         Building b = bot.World.Buildings.Get(hall);
+
+        // Step 3a, wave 3а.3 (A1-09): the next level waits for the town's prosperity alone — a player lifts it the way the advisor says
+        // (a well, a road to a house without one, a market…), one thing a decision.
+        if (b.State == BuildingState.Active && WaitsForProsperity(bot))
+        {
+            LiftProsperity(bot);
+            bot.Wait("prosperity:town_hall_up");
+            return;
+        }
+
         if (b.State == BuildingState.Active && b.Level < bot.Def("town_hall").Levels.Count && bot.Meets("town_hall", b.Level + 1))
         {
             if (!bot.Upgrade(hall))
@@ -328,6 +338,36 @@ internal abstract class StrategyBase : IStrategy
                     }
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-09): true when the next level of the center waits for the town's prosperity alone (the advisor's
+    /// «мало достатка» stands: its residents are there).
+    /// </summary>
+    protected static bool WaitsForProsperity(BotContext bot)
+    {
+        (long current, long target, bool alone) = Game.Advice.Advisor.ProsperityFor(bot.Sim);
+        return alone && current < target;
+    }
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-09): one step that lifts the town's prosperity, the advisor's «Исправить» of «мало достатка»
+    /// (<see cref="Game.Advice.AdvisorFixes.LiftProsperity"/>): the building it names is placed, the road it lays is laid. False when it has
+    /// nothing to do now.
+    /// </summary>
+    protected static bool LiftProsperity(BotContext bot)
+    {
+        Game.Advice.FixAction action = Game.Advice.AdvisorFixes.LiftProsperity(bot.Sim);
+        switch (action.Intent)
+        {
+            case Game.Advice.FixIntent.Command:
+                bot.Enqueue(action.Command!);
+                return true;
+            case Game.Advice.FixIntent.Place:
+                return UnderConstruction(bot, action.Id!) == 0 && bot.TryPlace(action.Id!, 3, 14);
+            default:
+                return false;
         }
     }
 

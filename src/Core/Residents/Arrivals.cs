@@ -42,7 +42,15 @@ namespace Core.Residents;
 /// Newcomers who come when the roll succeeds: the group with the decrees and talents, at most <paramref name="Room"/> and as many as
 /// the food feeds (<paramref name="Feeds"/>, one at least); 0 without a center or when a reason fails.
 /// </param>
-/// <param name="ChancePermille">The chance of the morning roll: <see cref="EconomyBalanceDef.ArrivalChancePermille"/> while <paramref name="People"/> is above 0, else 0.</param>
+/// <param name="ChancePermille">
+/// The chance of the morning roll: <see cref="EconomyBalanceDef.ArrivalChancePermille"/> plus <paramref name="ProsperityChancePermille"/>
+/// (at most 1000) while <paramref name="People"/> is above 0, else 0.
+/// </param>
+/// <param name="Prosperity">Step 3a, wave 3а.3 (A1-09): the town's prosperity now (<see cref="Economy.Prosperity"/>), the fourth, small reason.</param>
+/// <param name="ProsperityChancePermille">
+/// What the prosperity adds to the chance: <see cref="EconomyBalanceDef.ArrivalProsperityChancePermille"/> × prosperity / 1000 (rounded down;
+/// counted whether or not anybody comes, so the game can say it).
+/// </param>
 public sealed record ArrivalOdds(
     bool HasCenter,
     int Population,
@@ -60,7 +68,9 @@ public sealed record ArrivalOdds(
     int EdictPeople,
     int TalentPeople,
     int People,
-    int ChancePermille)
+    int ChancePermille,
+    int Prosperity = 0,
+    int ProsperityChancePermille = 0)
 {
     /// <summary>Newcomers a successful morning would bring with enough places and food: the group plus the decrees and talents, at least 1.</summary>
     public int Wanted => Math.Max(1, Group + EdictPeople + TalentPeople);
@@ -71,7 +81,8 @@ public sealed record ArrivalOdds(
 /// <see cref="EconomyBalanceDef.ArrivalHour"/> the settlement may attract wanderers. They come only when all three reasons hold: a
 /// free place in a house (below the era's limit), food (the stock plus the harvest of <see cref="EconomyBalanceDef.ArrivalFoodDays"/>
 /// days feeds the residents as long) and quiet (no raid for <see cref="EconomyBalanceDef.ArrivalQuietDays"/> days). Then one roll
-/// of <see cref="EconomyBalanceDef.ArrivalChancePermille"/> from the <see cref="Determinism.RngStreamId.Events"/> stream brings
+/// of <see cref="EconomyBalanceDef.ArrivalChancePermille"/> (step 3a, wave 3а.3: plus a little for the town's prosperity,
+/// <see cref="EconomyBalanceDef.ArrivalProsperityChancePermille"/>) from the <see cref="Determinism.RngStreamId.Events"/> stream brings
 /// <see cref="ArrivalOdds.People"/> of them. They appear at the site of good people nearest to the center (or, when there is none they
 /// can walk from, where the map edge nearest to the center meets reachable land) and walk to the center (<see cref="FindSpawnTile"/>).
 /// </summary>
@@ -138,10 +149,14 @@ public static class Arrivals
         // The quiet: no raid on the map now and none for ArrivalQuietDays days (M4, slice C3; 0 days: none on the map now).
         bool quiet = Raids.RaidDecision.RaidFreeFor(sim, economy.ArrivalQuietDays);
 
+        // Step 3a, wave 3а.3 (A1-09): the town's prosperity makes the morning a little likelier (a small fourth reason, never a gate).
+        // Read only when the data asks for it: prosperity walks every house.
+        int prosperity = economy.ArrivalProsperityChancePermille > 0 && world is not null ? Economy.Prosperity.Of(sim) : 0;
+        int bonus = (int)((long)economy.ArrivalProsperityChancePermille * prosperity / Economy.Prosperity.Max);
         int people = hasCenter && fed && quiet && cap > 0 ? Math.Max(1, feeds) : 0;
-        int chance = people > 0 ? economy.ArrivalChancePermille : 0;
+        int chance = people > 0 ? Math.Min(1000, economy.ArrivalChancePermille + bonus) : 0;
         return new ArrivalOdds(hasCenter, population, limit, freePlaces, room, food, harvest, foodHave, foodNeeded, fed, feeds, quiet, group,
-            edictPeople, talentPeople, people, chance);
+            edictPeople, talentPeople, people, chance, prosperity, bonus);
     }
 
     /// <summary>

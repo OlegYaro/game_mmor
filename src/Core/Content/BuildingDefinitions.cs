@@ -258,15 +258,16 @@ public sealed record ItemAmountDef(
 /// settlement must have at least that era's minimum population, whatever its center), <c>specialist</c> (value is a
 /// specialist profession id) or <c>building</c> (M4, question P6: value is a building id, <paramref name="Count"/> of
 /// them must stand finished; evaluated from slice C4 on, no data uses it before) or <c>hero_level</c> (wave 5a, the fame
-/// gate of an era: value is the hero balance id, the chief must have reached level <paramref name="Count"/>).
+/// gate of an era: value is the hero balance id, the chief must have reached level <paramref name="Count"/>) or <c>prosperity</c>
+/// (step 3a, wave 3а.3, A1-09: value is the prosperity balance id, the town's prosperity must be at least <paramref name="Count"/>).
 /// </param>
 /// <param name="Value">Id the kind refers to.</param>
-/// <param name="Count">For <c>building</c> and <c>hero_level</c> only (required there): how many finished buildings of that type, or the chief's level.</param>
+/// <param name="Count">For <c>building</c>, <c>hero_level</c> and <c>prosperity</c> only (required there): how many finished buildings of that type, the chief's level, or the prosperity.</param>
 public sealed record RequirementDef(
-    [property: RegularExpression("^(era|population|specialist|building|hero_level)$")] string Kind,
+    [property: RegularExpression("^(era|population|specialist|building|hero_level|prosperity)$")] string Kind,
     [property: RegularExpression(ContentId.Pattern)] string Value,
     [property: Range(1, 10000)]
-    [property: Description("For kinds building and hero_level only (required there): finished buildings of the type named by value, or the chief's level.")]
+    [property: Description("For kinds building, hero_level and prosperity only (required there): finished buildings of the type named by value, the chief's level, or the town's prosperity (0..1000).")]
     int? Count = null) : IContentSection;
 
 /// <summary>File envelope for <c>data/buildings/*.json</c>.</summary>

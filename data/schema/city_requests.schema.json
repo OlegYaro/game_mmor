@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CityRequestsBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "open": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "description": "Requests open at most at once (provisional)."
+          },
+          "everyHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24,
+            "description": "Game hours between two looks at the requests, from midnight on (provisional)."
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "kind": {
+                  "type": "string",
+                  "pattern": "^(building|road_to|free_places|food_days|prosperity)$"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "How many the wish asks for: buildings, free places, days of food, prosperity; 1 for road_to (provisional)."
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000,
+                  "description": "How likely the request is drawn against the other candidates (provisional)."
+                },
+                "gold": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "description": "Gold the town gives when the wish comes true (provisional)."
+                },
+                "fame": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "description": "Fame the chief earns when the wish comes true (provisional)."
+                },
+                "target": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null,
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                  "description": "The building the wish names (building, road_to only)."
+                },
+                "era": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null,
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                  "description": "The era the settlement must have reached for the request to open; omitted for any."
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "count",
+                "weight",
+                "gold",
+                "fame"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The catalogue of the requests."
+          },
+          "expireDays": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "A request open this many days without coming true is withdrawn quietly (a soft deadline, no penalty); 0: never (provisional)."
+          }
+        },
+        "required": [
+          "id",
+          "open",
+          "everyHours",
+          "requests"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

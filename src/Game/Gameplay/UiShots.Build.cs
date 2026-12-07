@@ -207,6 +207,29 @@ public partial class UiShots
         Smoke.BuildingRenderSmoke.PutFinished(sim, "market", x + 7, y + 3, 0, []);
         await Frames(10);
         await Shot("b27_square_well_market");
+        await ProsperityShots(sim);
+    }
+
+    // Step 3a, wave 3а.3 (A1-09): the top bar's «Достаток» with its card (the parts, what the town hall asks for, what lifts it), and the
+    // advisor with its prosperity line (a camp asks for nothing yet: the requests are in the winter scene's w3_10).
+    private async Task ProsperityShots(CoreSimulation sim)
+    {
+        sim.Step(sim.Calendar.TicksPerDay / 4);
+        Hud hud = _root.Hud;
+        hud.Resources.RefreshNow();
+        await Frames(4);
+        bool card = hud.OpenCard(ResourceBar.ProsperitySlot);
+        await Frames(6);
+        GD.Print($"UI_SHOTS prosperity {hud.Resources.ValueText(ResourceBar.ProsperitySlot)}{hud.Resources.ExtraText(ResourceBar.ProsperitySlot)} card {card}, requests {sim.World!.OpenRequests.Count}");
+        await Shot("b28_prosperity_card");
+        hud.HideCard();
+        if (hud.Advisor is { } advisor)
+        {
+            advisor.Refresh(1.0);
+            await Frames(6);
+            GD.Print($"UI_SHOTS advisor «{advisor.ProblemText}» / «{advisor.RequestsText}» / «{advisor.ProsperityText}»");
+            await Shot("b29_advisor_prosperity"); // a camp: no requests yet (they come with the village: w3_10_advisor_requests)
+        }
     }
 
     // The top-left tile of a free 10×8 block of plain ground nearest to the center (a trail takes every tile, nothing to clear).

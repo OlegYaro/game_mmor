@@ -32,6 +32,9 @@ public partial class ResourceBar : HBoxContainer
     /// <summary>Id of the storage fill slot (wave 1a, UI-006): stacks in use of the main storages.</summary>
     public const string StorageSlot = "storage";
 
+    /// <summary>Id of the prosperity slot (step 3a, wave 3а.3, A1-09): «Достаток 412», its parts and what lifts it on the card.</summary>
+    public const string ProsperitySlot = "prosperity";
+
     /// <summary>Days the card's line looks back.</summary>
     public const int WeekDays = 7;
 
@@ -80,7 +83,7 @@ public partial class ResourceBar : HBoxContainer
     /// <summary>The storage fill the slot shows now (null before the first refresh).</summary>
     public StorageFill? ShownFill { get; private set; }
 
-    /// <summary>Number of slots (always eight: the six groups, residents and the storage fill).</summary>
+    /// <summary>Number of slots (always nine: the six groups, residents, prosperity and the storage fill).</summary>
     public int SlotCount => _slots.Count;
 
     /// <summary>The slot controls, left to right (the smoke test measures them).</summary>
@@ -108,6 +111,7 @@ public partial class ResourceBar : HBoxContainer
 
         AddChild(new HudSeparator(vertical: true) { Name = "Divider" });
         AddSlot(ResidentsSlot);
+        AddSlot(ProsperitySlot);
         AddSlot(StorageSlot);
         CostHighlight.Changed += OnCostChanged;
     }
@@ -194,6 +198,10 @@ public partial class ResourceBar : HBoxContainer
             {
                 ShowStorage(slot, fill, language);
             }
+            else if (slot.Id == ProsperitySlot)
+            {
+                ShowProsperity(slot, sim, language);
+            }
             else if (overview.Group(slot.Id) is { } group)
             {
                 ShowGroup(slot, group, overview, sim.Content, language);
@@ -267,10 +275,11 @@ public partial class ResourceBar : HBoxContainer
     }
 
     // The number a slot's line follows: food units, a group's sum, residents, items in the storages.
-    private static long SlotValue(string id, ResourceOverview overview, StorageFill fill) => id switch
+    private long SlotValue(string id, ResourceOverview overview, StorageFill fill) => id switch
     {
         ResidentsSlot => overview.Residents.Count,
         StorageSlot => fill.Used,
+        ProsperitySlot => _prosperity?.Total ?? 0,
         ItemUiGroups.Food => overview.FoodStored,
         _ => overview.Group(id)?.Value ?? 0,
     };
@@ -318,6 +327,30 @@ public partial class ResourceBar : HBoxContainer
         slot.Attentive = level != StockLevel.Normal;
         slot.Faded = none;
     }
+
+    // Step 3a, wave 3а.3 (A1-09): «Достаток 412» (or «412/450» while the next center level waits for it); the card has every part, what the
+    // town hall asks for and what lifts it. Amber while prosperity alone keeps the town hall back.
+    private void ShowProsperity(ResourceSlot slot, Simulation sim, bool language)
+    {
+        StateLine line = SettlementText.Prosperity(this, sim);
+        _prosperity = Core.Economy.Prosperity.Compute(sim);
+        (long _, long need, bool _) = Advisor.ProsperityFor(sim);
+        StockLevel level = line.Warn ? StockLevel.Low : StockLevel.Normal;
+        _levels[slot.Id] = level;
+        string key = string.Create(CultureInfo.InvariantCulture, $"{_prosperity.Total}|{need}|{line.Warn}|{line.Tooltip}");
+        if (!Changed(slot.Id, key, language))
+        {
+            return;
+        }
+
+        bool lacking = need > 0 && _prosperity.Total < need;
+        slot.SetTexts(_prosperity.Total.ToString(CultureInfo.InvariantCulture), lacking ? "/" + need.ToString(CultureInfo.InvariantCulture) : string.Empty,
+            string.Empty, SlotTrend.Muted, string.Empty);
+        slot.Tip = Tr("ui.res.group.prosperity") + "\n" + line.Tooltip;
+        slot.Attentive = line.Warn;
+    }
+
+    private Core.Economy.ProsperityScore? _prosperity;
 
     private void AddSlot(string id)
     {
@@ -377,6 +410,10 @@ public partial class ResourceBar : HBoxContainer
             if (id == ResidentsSlot)
             {
                 ResidentsRequested?.Invoke();
+            }
+            else if (id == ProsperitySlot)
+            {
+                // Step 3a, wave 3а.3: prosperity has no window; its card says everything (the advisor shows what lifts it).
             }
             else
             {
@@ -696,6 +733,14 @@ public partial class ResourceBar : HBoxContainer
         {
             string sub = fill.Capacity == 0 ? Tr("ui.res.storage.none") : BuildingText.Format(this, "ui.res.card.storage", fill.Used, fill.Capacity);
             return new ResourceCardData(id, Tr(TitleKey(id)), sub, icon, week, firstDay, [], string.Empty, SlotTrend.Muted, BodyOf(TooltipOf(id)), hint, key);
+        }
+
+        if (id == ProsperitySlot)
+        {
+            // Step 3a, wave 3а.3 (A1-09): the parts and what lifts prosperity; no window to open.
+            string sub = BuildingText.Format(this, "ui.prosperity.total", now, Core.Economy.Prosperity.Max);
+            return new ResourceCardData(id, Tr(TitleKey(id)), sub, icon, week, firstDay, [], string.Empty, SlotTrend.Muted, BodyOf(BodyOf(TooltipOf(id))),
+                Tr("ui.res.card.prosperity_hint"), string.Empty);
         }
 
         if (overview.Group(id) is not { } group)

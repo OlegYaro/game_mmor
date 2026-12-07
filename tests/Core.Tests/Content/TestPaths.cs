@@ -151,6 +151,16 @@ internal static class TestPaths
         // Iteration 2, step 3a-0: the assault commander and the battle theatre (required) as they are; they name no other content.
         source.Add("balance/assault.json", File.ReadAllText(Path.Combine(Data, "balance/assault.json")));
         source.Add("balance/battle.json", File.ReadAllText(Path.Combine(Data, "balance/battle.json")));
+
+        // Step 3a, wave 3а.3 (required): prosperity without its lifts and the townsfolk's requests without those that name a building — these
+        // sources hold no buildings.
+        System.Text.Json.Nodes.JsonObject prosperity = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/prosperity.json")))!.AsObject();
+        prosperity["items"]![0]!["lifts"] = new System.Text.Json.Nodes.JsonArray();
+        source.Add("balance/prosperity.json", prosperity.ToJsonString());
+        System.Text.Json.Nodes.JsonObject requests = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/city_requests.json")))!.AsObject();
+        System.Text.Json.Nodes.JsonArray plain = [.. requests["items"]![0]!["requests"]!.AsArray().Where(r => r!["target"] is null).Select(r => r!.DeepClone())];
+        requests["items"]![0]!["requests"] = plain;
+        source.Add("balance/city_requests.json", requests.ToJsonString());
         return source;
     }
 

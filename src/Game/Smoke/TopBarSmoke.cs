@@ -74,7 +74,7 @@ public static class TopBarSmoke
                     return "with every item: " + layout;
                 }
 
-                if (bar.Size.Y > heightBefore + 0.5f || resources.SlotCount != ItemUiGroups.All.Count + 2)
+                if (bar.Size.Y > heightBefore + 0.5f || resources.SlotCount != ItemUiGroups.All.Count + 3)
                 {
                     return $"top bar: {sim.Content.Items.Count} items made the bar {bar.Size.Y} px tall (was {heightBefore}) with {resources.SlotCount} slots";
                 }

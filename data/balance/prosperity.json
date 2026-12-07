@@ -1,0 +1,19 @@
+{
+  "$schema": "../schema/prosperity.schema.json",
+  "items": [
+    {
+      "id": "prosperity",
+      "parts": [
+        { "kind": "food", "weight": 150, "full": 7 },
+        { "kind": "housing", "weight": 150, "full": 1000 },
+        { "kind": "variety", "weight": 100, "full": 3 },
+        { "kind": "services", "weight": 250, "full": 30 },
+        { "kind": "roads", "weight": 150, "full": 1000 },
+        { "kind": "decor", "weight": 200, "full": 6 }
+      ],
+      "varietyMinUnits": 10,
+      "trailPermille": 500,
+      "lifts": [ "well", "market", "tavern", "chapel" ]
+    }
+  ]
+}

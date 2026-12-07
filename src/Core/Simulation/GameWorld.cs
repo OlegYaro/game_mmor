@@ -56,6 +56,7 @@ namespace Core.Sim;
 /// <param name="Carts">The outposts' carts out (format v104, step 2 wave 2.4б, <see cref="OutpostCarts"/>), in the order they left; null: none.</param>
 /// <param name="Blueprints">The sites waiting to start (step 3a, <see cref="Buildings.Blueprints"/>), in placement order; null: none.</param>
 /// <param name="ClearOrders">The tiles the clearing orders marked (step 3a, <see cref="Buildings.Clearing"/>), ascending; null: none.</param>
+/// <param name="Requests">The townsfolk's open requests (step 3a, wave 3а.3, <see cref="Economy.CityRequests"/>), in order of opening; null: none.</param>
 public sealed record WorldState(
     int MapSize,
     int GeneratorVersion,
@@ -87,7 +88,8 @@ public sealed record WorldState(
     Heroes.ChiefSnapshot? Chief = null,
     IReadOnlyList<OutpostCart>? Carts = null,
     IReadOnlyList<Blueprint>? Blueprints = null,
-    IReadOnlyList<int>? ClearOrders = null);
+    IReadOnlyList<int>? ClearOrders = null,
+    IReadOnlyList<Economy.OpenRequest>? Requests = null);
 
 /// <summary>
 /// The settlement state of wave 1b (ADR 0021): gold outside the storages and the stock limits "hold N" (step 2 wave 2.3в: the
@@ -187,6 +189,9 @@ public sealed class GameWorld
 
     /// <summary>Step 3a (A1-16): the tiles the clearing orders marked, ascending (<see cref="Buildings.Clearing"/>).</summary>
     internal List<int> ClearOrderList { get; } = [];
+
+    /// <summary>Step 3a, wave 3а.3 (A1-10): the townsfolk's open requests, in order of opening (<see cref="Economy.CityRequests"/>).</summary>
+    internal List<Economy.OpenRequest> RequestList { get; } = [];
 
     internal GameWorld(WorldMap map, ulong mapHash, EntityWorld entities, DefId firstEra, RoadsBalanceDef roads, int contentCount)
     {
@@ -675,10 +680,14 @@ public sealed class GameWorld
     /// <summary>Step 3a (A1-16): the tiles (<c>y * size + x</c>) the clearing orders marked, ascending (<see cref="Buildings.Clearing"/>).</summary>
     public IReadOnlyList<int> ClearOrders => ClearOrderList;
 
+    /// <summary>Step 3a, wave 3а.3 (A1-10): the townsfolk's open requests, in order of opening (<see cref="Economy.CityRequests"/>).</summary>
+    public IReadOnlyList<Economy.OpenRequest> OpenRequests => RequestList;
+
     /// <summary>
     /// Writes the food state (days without food, the last leave day), then wave 1b's state: the treasury and the holds (count,
     /// then each), then the outposts' carts (count, then each; step 2 wave 2.4б); step 3a: the blueprints and the clearing orders,
-    /// only when there is one (a tag, then each list as count and entries), so a game without them hashes as before.
+    /// only when there is one (a tag, then each list as count and entries), so a game without them hashes as before; the townsfolk's
+    /// requests likewise (wave 3а.3: a tag, the count, each).
     /// </summary>
     internal void WriteEconomyState(StateWriter writer)
     {
@@ -695,6 +704,16 @@ public sealed class GameWorld
         foreach (OutpostCart cart in CartsList)
         {
             cart.WriteState(writer);
+        }
+
+        if (RequestList.Count > 0)
+        {
+            writer.WriteString("requests");
+            writer.WriteInt32(RequestList.Count);
+            foreach (Economy.OpenRequest request in RequestList)
+            {
+                request.WriteState(writer);
+            }
         }
 
         if (BlueprintList.Count == 0 && ClearOrderList.Count == 0)

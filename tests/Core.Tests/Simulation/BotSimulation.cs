@@ -307,6 +307,26 @@ internal sealed record BotRun(IReadOnlyList<BotDay> Days, string Csv, long Setup
 /// </summary>
 internal static class BotSimulation
 {
+    // Step 3a, wave 3а.3 (A1-09): a scenario that sets its center up by the population (SetupCenter) plays without the prosperity of the
+    // town hall II and III, as it plays without the chief's fame — the settlement is put down grown, not grown up to it.
+    private static readonly Lazy<ContentCatalog> _noProsperityGate = new(() => SimTestData.WithFile("buildings/buildings.json", json =>
+    {
+        System.Text.Json.Nodes.JsonObject root = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+        foreach (System.Text.Json.Nodes.JsonNode? building in root["items"]!.AsArray())
+        {
+            foreach (System.Text.Json.Nodes.JsonNode? level in building!["levels"]!.AsArray())
+            {
+                System.Text.Json.Nodes.JsonArray requirements = level!["requirements"]!.AsArray();
+                foreach (System.Text.Json.Nodes.JsonNode? gate in requirements.Where(r => r!["kind"]!.GetValue<string>() == Construction.ProsperityRequirement).ToArray())
+                {
+                    requirements.Remove(gate);
+                }
+            }
+        }
+
+        return root.ToJsonString();
+    }));
+
     /// <summary>
     /// Plays the scenario with <paramref name="residents"/> residents for <paramref name="days"/> days, with the building
     /// orders of <paramref name="build"/>, the workshops of <paramref name="craft"/> or the chains of <paramref name="chains"/> when given.
@@ -316,7 +336,7 @@ internal static class BotSimulation
     {
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         var options = new NewGameOptions(raid?.Seed ?? chains?.Seed ?? scenario.Seed, raid?.MapSize ?? scenario.MapSize, raid?.Difficulty ?? scenario.Difficulty);
-        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, options);
+        Simulation sim = Simulation.CreateNewGame(scenario.Center is null ? SimTestData.Real : _noProsperityGate.Value, options);
         Setup(sim, scenario, residents);
         IReadOnlyList<EntityId> workshops = craft is not null ? SetupWorkshops(sim, craft) : chains is not null ? SetupChains(sim, chains) : [];
         EntityId barracks = raid is not null ? SetupGuards(sim, raid) : EntityId.None;

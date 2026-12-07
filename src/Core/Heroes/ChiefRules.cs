@@ -132,6 +132,9 @@ public static class ChiefDeeds
 
     /// <summary>A big deal with a caravan or a town.</summary>
     public const string Deal = "deal";
+
+    /// <summary>Step 3a, wave 3а.3 (A1-10): a request of the townsfolk came true (its fame is the request's own, <c>city_requests.json</c>).</summary>
+    public const string Request = "request";
 }
 
 /// <summary>What the chief adds to the hero: the levels, the talents and the worn gear together.</summary>

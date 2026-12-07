@@ -43,4 +43,10 @@ public enum RngStreamId
     /// never shift the raids.
     /// </summary>
     Raid = 7,
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-10): which townsfolk's request opens next (<see cref="Economy.CityRequests"/>). Its own stream, so the
+    /// requests never shift the newcomers, the raids or the loot.
+    /// </summary>
+    City = 8,
 }

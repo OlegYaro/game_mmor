@@ -175,6 +175,7 @@ public sealed class Advisor
         Next = null;
         Arc = null;
         ArcReached = 0;
+        Requests = [];
         if (saved is not null && sim.Tick > 0)
         {
             Load(saved, sim.Tick);
@@ -198,6 +199,7 @@ public sealed class Advisor
         EvaluateProblems(sim);
         EvaluateWay(sim);
         EvaluateArc(sim, world);
+        Requests = CityRequests.Open(sim);
         _primed = true;
     }
 
@@ -252,9 +254,16 @@ public sealed class Advisor
             FixKind.Upgrade => CountIn(sim, fix.Id!, BuildingState.Upgrading) > 0,
             FixKind.Soldier => Construction.CountFinished(sim, fix.Id!) == 0 && CountIn(sim, fix.Id!, BuildingState.Constructing) > 0,
             FixKind.Hold => AdvisorFixes.HoldCovers(sim, fix.Id!, problem) && HasProducer(sim, fix.Id!),
+            FixKind.Prosperity => sim.Content.Prosperity.Lifts.Any(l => CountIn(sim, l, BuildingState.Constructing) > 0),
             _ => false,
         };
     }
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-10): the townsfolk's open requests with what the town has of each wish (Core's <c>CityRequests</c>), in order
+    /// of opening — the hints of what the town needs next.
+    /// </summary>
+    public IReadOnlyList<RequestState> Requests { get; private set; } = [];
 
     /// <summary>The advisor's memory as JSON (the done prologue problems and steps, each with its tick).</summary>
     public string ToJson() => JsonSerializer.Serialize(new AdvisorMemory(
@@ -588,6 +597,11 @@ public sealed class Advisor
                 target = Wants.ShortFillPermille;
                 met = world is not null && limit >= 0 && current < target;
                 break;
+            case AdviceConditionKind.Prosperity:
+                // Step 3a, wave 3а.3 (A1-09): prosperity against the next center level's requirement, a problem only once the rest of it holds.
+                (current, target, bool alone) = ProsperityFor(sim);
+                met = world is null || target == 0 || current >= target || !alone;
+                break;
             default:
                 throw new InvalidDataException($"Unknown advice condition {c.Kind}.");
         }
@@ -614,6 +628,26 @@ public sealed class Advisor
         }
 
         return (current, current >= c.Count || index < 0 || people < content.Labor.Wants[index].PerResidents);
+    }
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-09): the town's prosperity now, what the next center level asks for (0 when it asks for none, or once it is
+    /// paid: it stands or is being built), and whether every other requirement of that level holds (prosperity alone keeps it back).
+    /// </summary>
+    public static (long Current, long Target, bool Alone) ProsperityFor(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        long current = sim.World is null ? 0 : Core.Economy.Prosperity.Of(sim);
+        if (GrowthSheet.Next(sim) is not { Paid: false } outlook || !sim.Content.TryGet(outlook.Center, out BuildingDef center))
+        {
+            return (current, 0, false);
+        }
+
+        BuildingLevelDef level = center.Levels[outlook.Level - 1];
+        int need = Core.Economy.Prosperity.RequiredBy(level);
+        bool alone = need > 0 && Construction.FirstUnmetRequirement(sim,
+            level with { Requirements = [.. level.Requirements.Where(r => r.Kind != Construction.ProsperityRequirement)] }) is null;
+        return (current, need, alone);
     }
 
     // Wave 3: the firewood in the storages against what the winter asks: in winter the rest of it, within a season of it the whole of

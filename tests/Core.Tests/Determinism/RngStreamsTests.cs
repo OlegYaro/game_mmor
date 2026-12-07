@@ -20,11 +20,13 @@ public sealed class RngStreamsTests
 
     [Fact]
     [Trait("Req", "NFR-04")]
-    public void EightStreamsWithRaidLast()
+    public void NineStreamsWithTheTownsRequestsLast()
     {
-        Assert.Equal(8, RngStreams.Count);
+        // Step 3a, wave 3а.3 (A1-10): the townsfolk's requests draw from their own stream, after the raid's.
+        Assert.Equal(9, RngStreams.Count);
         Assert.Equal(7, (int)RngStreamId.Raid);
-        Assert.Equal(RngStreamId.Raid, Enum.GetValues<RngStreamId>().Max());
+        Assert.Equal(8, (int)RngStreamId.City);
+        Assert.Equal(RngStreamId.City, Enum.GetValues<RngStreamId>().Max());
     }
 
     [Theory]

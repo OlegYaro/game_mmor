@@ -192,6 +192,7 @@ internal sealed class RunMetrics
     private int _edictDays;
     private long _edictDay = -1;
     private int _eraFeasts;
+    private int _requestsDone;
 
     // Wave 5b-1: the assault both ways.
     private int _ownLadders;
@@ -832,6 +833,13 @@ internal sealed class RunMetrics
         Add("killed_soldiers", _killedSoldiers);
         Add("free_places", _bot.FreePlaces);
         Add("homeless", Housing.CountHomeless(world));
+
+        // Step 3a, wave 3а.3 (A1-09): the town's prosperity and its parts («food:120 housing:150 …»), the open requests and those fulfilled.
+        Core.Economy.ProsperityScore prosperity = Core.Economy.Prosperity.Compute(sim);
+        Add("prosperity", prosperity.Total);
+        Add("prosperity_parts", string.Join(' ', prosperity.Terms.Select(t => Core.Economy.Prosperity.NameOf(t.Part) + ":" + t.Points.ToString(CultureInfo.InvariantCulture))));
+        Add("requests_open", string.Join(' ', world.OpenRequests.Select(r => sim.Content.CityRequests.Requests[r.Request].Id)));
+        Add("requests_done", _requestsDone);
         Add("food", _bot.Food);
         Add("food_need", _bot.FoodNeed);
         Add("days_without_food", world.DaysWithoutFood);
@@ -1284,6 +1292,7 @@ internal sealed class RunMetrics
             {
                 _lastEconomy = e.Sequence;
                 found |= e.Kind == EconomyEventKind.Found;
+                _requestsDone += e.Kind == EconomyEventKind.RequestFulfilled ? 1 : 0; // step 3a, wave 3а.3 (A1-10)
             }
         }
 

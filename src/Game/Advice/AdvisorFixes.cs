@@ -66,8 +66,92 @@ public static class AdvisorFixes
             FixKind.Alarm => new FixAction(FixIntent.Command, new SetAlarmCommand(true)),
             FixKind.Soldier => Soldier(sim, fix.Id!),
             FixKind.Hold => Hold(sim, fix.Id!, problem),
+            FixKind.Prosperity => LiftProsperity(sim),
             _ => FixAction.Nothing,
         };
+    }
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-09): what lifts the town's prosperity most simply now, in this order — the first building of the prosperity's
+    /// lifts (<c>prosperity.json</c> <c>lifts</c>: the well first) the town has none of and may build; a road from the first house without a
+    /// trail or road by its door to the center (a road while the town pays for every tile, else a free trail); the next lifts the town lacks.
+    /// Nothing when none of these is possible (the button is off: the town grows into it).
+    /// </summary>
+    public static FixAction LiftProsperity(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is null)
+        {
+            return FixAction.Nothing;
+        }
+
+        IReadOnlyList<string> lifts = sim.Content.Prosperity.Lifts;
+        for (int i = 0; i < lifts.Count; i++)
+        {
+            if (Construction.CountOwned(sim, lifts[i]) == 0 && CanPlaceNew(sim, lifts[i]))
+            {
+                return new FixAction(FixIntent.Place, Id: lifts[i]);
+            }
+
+            if (i == 0 && RoadToCenter(sim) is { } road)
+            {
+                return new FixAction(FixIntent.Command, road);
+            }
+        }
+
+        return lifts.Count == 0 && RoadToCenter(sim) is { } only ? new FixAction(FixIntent.Command, only) : FixAction.Nothing;
+    }
+
+    // A new building of the type may go up now: its first level's requirements hold and the era's limit leaves room.
+    private static bool CanPlaceNew(Simulation sim, string id) =>
+        sim.Content.TryGet(id, out BuildingDef def) && Construction.MeetsRequirements(sim, def.Levels[0]) && !AtLimit(sim, id);
+
+    // The road from the first finished house (entity order) without a trail or road by its door to the center's middle: a road while the
+    // treasury and the storages pay for all of it, else a trail; null when every house has one or no tile would take a road.
+    private static BuildRoadCommand? RoadToCenter(Simulation sim)
+    {
+        GameWorld world = sim.World!;
+        EntityId center = Construction.FindCenter(sim);
+        if (center == EntityId.None)
+        {
+            return null;
+        }
+
+        Building hall = world.Buildings.Get(center);
+        (int hw, int hh) = Construction.FootprintOf(Construction.DefOf(sim.Content, hall), hall.Rotation);
+        int cx = hall.X + ((hw - 1) / 2);
+        int cy = hall.Y + ((hh - 1) / 2);
+        foreach (Building house in world.Buildings.Values)
+        {
+            if (house.Settlement != Building.PlayerSettlement || house.State == BuildingState.Constructing || Core.Residents.Housing.CapacityOf(sim.Content, house) <= 0)
+            {
+                continue;
+            }
+
+            (int w, int h) = Construction.FootprintOf(Construction.DefOf(sim.Content, house), house.Rotation);
+            if (Amenities.BestAround(world, house.X, house.Y, w, h, built: false) != Core.Tiles.RoadClass.None)
+            {
+                continue;
+            }
+
+            int x = house.X + ((w - 1) / 2);
+            int y = house.Y + ((h - 1) / 2);
+            foreach (Core.Tiles.RoadClass kind in new[] { Core.Tiles.RoadClass.Road, Core.Tiles.RoadClass.Trail })
+            {
+                if (!BuiltRoads.IsAvailable(sim, kind))
+                {
+                    continue;
+                }
+
+                RoadPlan plan = BuiltRoads.Plan(sim, x, y, cx, cy, area: false, kind, remove: false);
+                if (plan.Laid > 0 && plan.OverBudget == 0)
+                {
+                    return new BuildRoadCommand(x, y, cx, cy, kind);
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>True when the player owns as many buildings of type <paramref name="buildingId"/> as the era allows.</summary>

@@ -22,6 +22,9 @@ public enum GrowthRowKind
 
     /// <summary>The chief's level a requirement asks for (no data asks for it since wave 1a of the concept rework).</summary>
     HeroLevel = 4,
+
+    /// <summary>Step 3a, wave 3а.3 (A1-09): the town's prosperity a requirement asks for (the town hall II and III).</summary>
+    Prosperity = 5,
 }
 
 /// <summary>One row of the growth sheet.</summary>
@@ -49,7 +52,8 @@ public sealed record GrowthOutlook(EraDef Era, string Center, int Level, bool Pa
 
 /// <summary>
 /// The growth sheet (concept rework step 1, wave 1b, A1-34): what the next era asks for and how much is left — the residents, the
-/// materials and the gold of the center's next level (the town hall without the chief's level since wave 1a) — read from the content
+/// town's prosperity (step 3a, wave 3а.3), the materials and the gold of the center's next level (the town hall without the chief's level
+/// since wave 1a) — read from the content
 /// and the settlement, never changing anything. The advisor's panel shows it in its details; Godot-free, so the tests read it too.
 /// </summary>
 public static class GrowthSheet
@@ -85,6 +89,7 @@ public static class GrowthSheet
                 Construction.SpecialistRequirement => new GrowthRow(GrowthRowKind.Specialist, requirement.Value,
                     Construction.HasResidentOf(sim, requirement.Value) ? 1 : 0, 1),
                 Construction.HeroLevelRequirement => new GrowthRow(GrowthRowKind.HeroLevel, string.Empty, Core.Heroes.ChiefRules.Level(sim), requirement.Count ?? 1),
+                Construction.ProsperityRequirement => new GrowthRow(GrowthRowKind.Prosperity, string.Empty, Core.Economy.Prosperity.Of(sim), requirement.Count ?? 0),
                 _ => null, // the population row stands first; an era requirement is the era itself
             };
             if (row is { } r)

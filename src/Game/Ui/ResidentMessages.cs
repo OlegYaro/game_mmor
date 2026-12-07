@@ -228,6 +228,13 @@ public partial class ResidentMessages : Node
                 case EconomyEventKind.Wages when entry.Lost > 0:
                     Enqueue(Format("ui.residents.toast.unpaid", entry.Lost));
                     break;
+                case EconomyEventKind.RequestOpened:
+                    // Step 3a, wave 3а.3 (A1-10): the townsfolk's requests come and come true in a word.
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.residents.toast.request"), Tr("request." + entry.Item + ".title")));
+                    break;
+                case EconomyEventKind.RequestFulfilled:
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.residents.toast.request_done"), Tr("request." + entry.Item + ".title"), entry.Amount, entry.Lost));
+                    break;
                 case EconomyEventKind.Tax when entry.Amount > 0 && entry.Tick - _lastTaxTick >= TicksPerDay(sim):
                     _lastTaxTick = entry.Tick;
                     Enqueue(Format(TaxKey, entry.Amount));

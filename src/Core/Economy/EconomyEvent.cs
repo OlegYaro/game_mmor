@@ -59,6 +59,18 @@ public enum EconomyEventKind : byte
 
     // 13 was a luxury building's feast and 14 the luxury buildings' upkeep, never raised since wave 3 (cut in step 2, wave 2.2,
     // CUT-07); the numbers stay free.
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-10): the townsfolk asked for something (<see cref="CityRequests"/>). <see cref="EconomyEvent.Item"/> is the
+    /// request's id.
+    /// </summary>
+    RequestOpened = 15,
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-10): a request of the townsfolk came true. <see cref="EconomyEvent.Item"/> is the request's id,
+    /// <see cref="EconomyEvent.Amount"/> the gold given and <see cref="EconomyEvent.Lost"/> the fame earned.
+    /// </summary>
+    RequestFulfilled = 16,
 }
 
 /// <summary>

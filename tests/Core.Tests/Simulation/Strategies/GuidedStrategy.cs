@@ -113,7 +113,8 @@ internal sealed class GuidedStrategy : StrategyBase
 
             switch (c.Condition.Kind)
             {
-                case AdviceConditionKind.Trade or AdviceConditionKind.EnemyNear when problem is not null:
+                case AdviceConditionKind.Trade or AdviceConditionKind.EnemyNear or AdviceConditionKind.Prosperity when problem is not null:
+                    // Step 3a, wave 3а.3: «мало достатка» — its «Исправить» places the well or the market, or lays the road it names.
                     return PressFix(bot, problem);
                 case AdviceConditionKind.Item:
                     Grind(bot, c.Condition.Id!, (int)Math.Max(1, c.Target - c.Current));

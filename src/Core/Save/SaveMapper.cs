@@ -27,7 +27,13 @@ internal static class SaveMapper
     /// <c>ToString()</c>, so renaming an enum member never changes the format. Append only.
     /// </summary>
     public static readonly IReadOnlyList<string> RngStreamNames =
-        ["world_gen", "combat", "gathering", "ai", "storyteller", "factions", "loot", "raid"];
+        ["world_gen", "combat", "gathering", "ai", "storyteller", "factions", "loot", "raid", "city"];
+
+    /// <summary>
+    /// The first stream a save may lack (step 3a, wave 3а.3: the format changed in place, ADR 0040): a file written before it starts the
+    /// stream fresh from the seed, as a new game does.
+    /// </summary>
+    private const int FirstOptionalStream = 8;
 
     /// <summary>
     /// Stable save names of <see cref="RevealerKind"/>, indexed by value (index 0, <see cref="RevealerKind.None"/>,
@@ -376,6 +382,15 @@ internal static class SaveMapper
             rng[index] = new Xoshiro256State(stream.S0, stream.S1, stream.S2, stream.S3);
         }
 
+        for (int i = FirstOptionalStream; i < rng.Length; i++)
+        {
+            if (!seen[i])
+            {
+                rng[i] = new Xoshiro256StarStar(RngStreams.DeriveSeed(header.Seed, (RngStreamId)i)).GetState();
+                seen[i] = true;
+            }
+        }
+
         int missing = Array.IndexOf(seen, false);
         if (missing >= 0)
         {
@@ -429,6 +444,7 @@ internal static class SaveMapper
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Settlement.Treasury != 0 || body.Settlement.StockLimits.Count != 0
                 || (body.Settlement.Carts?.Count ?? 0) != 0 || (body.Settlement.Blueprints?.Count ?? 0) != 0 || (body.Settlement.ClearOrders?.Count ?? 0) != 0
+                || (body.Settlement.Requests?.Count ?? 0) != 0
                 || body.Pois.Opened.Count != 0
                 || components.Combatant.Count != 0 || components.CombatOrder.Count != 0 || components.PartyMember.Count != 0
                 || components.Durability.Count != 0 || components.Ladder.Count != 0 || !IsEmpty(body.Factions)
@@ -487,7 +503,8 @@ internal static class SaveMapper
             ToChief(body.Chief, content),
             ToCarts(body.Settlement, content),
             ToBlueprints(body.Settlement),
-            body.Settlement.ClearOrders?.ToArray());
+            body.Settlement.ClearOrders?.ToArray(),
+            ToRequests(body.Settlement, content));
     }
 
     // Step 3a: the sites waiting to start (their shape is checked on restore, Blueprints.Restore).
@@ -535,7 +552,36 @@ internal static class SaveMapper
             world.Blueprints is { Count: > 0 } blueprints
                 ? blueprints.Select(b => new BlueprintDto(b.Building.Index, b.Building.Generation, b.Paid.ToArray())).ToArray()
                 : null,
-            world.ClearOrders is { Count: > 0 } orders ? orders.ToArray() : null);
+            world.ClearOrders is { Count: > 0 } orders ? orders.ToArray() : null,
+            world.Requests is { Count: > 0 } requests
+                ? requests.Select(r => new CityRequestDto(content.CityRequests.Requests[r.Request].Id, r.OpenedTick)).ToArray()
+                : null);
+    }
+
+    // Step 3a, wave 3а.3: the townsfolk's open requests by id (their shape is checked on restore, CityRequests.Restore).
+    private static Economy.OpenRequest[]? ToRequests(SettlementDto settlement, ContentCatalog content)
+    {
+        if (settlement.Requests is not { } saved)
+        {
+            return null;
+        }
+
+        var requests = new Economy.OpenRequest[saved.Count];
+        for (int i = 0; i < requests.Length; i++)
+        {
+            CityRequestDto? r = saved[i];
+            NotNull(r, "request");
+            NotNull(r.Request, "request id");
+            int index = content.CityRequests.IndexOf(r.Request);
+            if (index < 0)
+            {
+                throw new InvalidDataException($"Unknown request '{r.Request}'.");
+            }
+
+            requests[i] = new Economy.OpenRequest(index, r.OpenedTick);
+        }
+
+        return requests;
     }
 
     // Step 2 wave 2.4б: the outposts' carts (their shape is checked on restore, OutpostCarts.Restore).

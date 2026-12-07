@@ -158,6 +158,13 @@
       "fix": { "kind": "soldier", "id": "barracks" }
     },
     {
+      "id": "low_prosperity",
+      "conditions": [
+        { "kind": "prosperity", "count": 0 }
+      ],
+      "fix": { "kind": "prosperity" }
+    },
+    {
       "id": "house_limit",
       "when": [
         { "kind": "building", "id": "house", "count": 1 }

@@ -26,7 +26,7 @@ internal static class ResidentTestWorld
     /// <c>data/balance/economy.json</c> where every morning with a free place brings its newcomers (chance 1000 ‰, food not asked),
     /// the young settlement's group as in the data.
     /// </summary>
-    public static string Groups(string json) => Set(Set(json, "arrivalChancePermille", 1000), "arrivalFoodDays", 0);
+    public static string Groups(string json) => Set(Set(Set(json, "arrivalChancePermille", 1000), "arrivalFoodDays", 0), "arrivalProsperityChancePermille", 0);
 
     // The whole-number member `name` of economy.json set to `value`, whatever the data holds.
     private static string Set(string json, string name, int value) =>

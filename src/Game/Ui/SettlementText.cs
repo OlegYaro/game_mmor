@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Core.Content;
+using Core.Economy;
 using Core.Factions;
 using Core.Raids;
 using Core.Residents;
@@ -62,6 +63,68 @@ public static class SettlementText
         return !odds.Fed
             ? new StateLine(owner.Tr("ui.arrival.wait.food"), tip, true)
             : new StateLine(owner.Tr(sim.Content.Economy.ArrivalQuietDays > 0 ? "ui.arrival.wait.quiet" : "ui.arrival.wait.raid"), tip, false);
+    }
+
+    /// <summary>
+    /// Step 3a, wave 3а.3 (A1-09): the town's prosperity in a line («Достаток 412 · ратуше II нужно 450») and, in the tooltip, every part
+    /// with its points and measure, what the next center level asks for, what lifts prosperity now (the advisor's fix) and what it gives.
+    /// <see cref="StateLine.Warn"/> while prosperity alone keeps the next center level back.
+    /// </summary>
+    public static StateLine Prosperity(Node owner, Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(sim);
+        Core.Economy.ProsperityScore score = Core.Economy.Prosperity.Compute(sim);
+        (long _, long need, bool alone) = Game.Advice.Advisor.ProsperityFor(sim);
+        var tip = new StringBuilder(BuildingText.Format(owner, "ui.prosperity.total", score.Total, Core.Economy.Prosperity.Max));
+        foreach (ProsperityTerm term in score.Terms)
+        {
+            string name = Core.Economy.Prosperity.NameOf(term.Part);
+            long shown = term.Value;
+            long full = term.Full;
+            if (term.Part is ProsperityPart.Housing or ProsperityPart.Roads)
+            {
+                (shown, full) = (shown / 10, full / 10); // thousandths in Core, percent on the screen
+            }
+
+            tip.Append('\n').Append(BuildingText.Format(owner, "ui.prosperity.part." + name, term.Points, term.Max, shown, full));
+        }
+
+        if (Game.Advice.GrowthSheet.Next(sim) is { Paid: false } outlook && need > 0)
+        {
+            string center = owner.Tr(BuildingText.NameKey(outlook.Center)) + (outlook.Level > 1 ? " " + (outlook.Level == 2 ? "II" : "III") : string.Empty);
+            tip.Append("\n\n").Append(BuildingText.Format(owner, score.Total >= need ? "ui.prosperity.need_ok" : "ui.prosperity.need", center, need));
+        }
+
+        tip.Append('\n').Append(LiftText(owner, sim, score));
+        tip.Append("\n\n").Append(BuildingText.Format(owner, "ui.prosperity.rule", sim.Content.Economy.ArrivalProsperityChancePermille / 10));
+        string text = need > 0 && score.Total < need
+            ? BuildingText.Format(owner, "ui.prosperity.line_need", score.Total, need)
+            : BuildingText.Format(owner, "ui.prosperity.line", score.Total);
+        return new StateLine(text, tip.ToString(), alone && score.Total < need);
+    }
+
+    // «Что поднимет достаток»: the advisor's fix in words (a building to place, a road to lay), else the part that lacks the most points.
+    private static string LiftText(Node owner, Simulation sim, ProsperityScore score)
+    {
+        Game.Advice.FixAction lift = Game.Advice.AdvisorFixes.LiftProsperity(sim);
+        if (lift.Intent == Game.Advice.FixIntent.Place)
+        {
+            return BuildingText.Format(owner, "ui.prosperity.lift.build", owner.Tr(BuildingText.NameKey(lift.Id!)));
+        }
+
+        if (lift.Intent == Game.Advice.FixIntent.Command)
+        {
+            return owner.Tr("ui.prosperity.lift.road");
+        }
+
+        ProsperityTerm? worst = null;
+        foreach (ProsperityTerm term in score.Terms)
+        {
+            worst = term.Missing > (worst?.Missing ?? 0) ? term : worst;
+        }
+
+        return worst is { } w ? owner.Tr("ui.prosperity.lift." + Core.Economy.Prosperity.NameOf(w.Part)) : owner.Tr("ui.prosperity.lift.none");
     }
 
     /// <summary>The orcs: calm, not yet, about when, coming, at the walls; the tooltip says what makes them come sooner.</summary>
@@ -138,6 +201,13 @@ public static class SettlementText
         if (odds.EdictPeople != 0 || odds.TalentPeople != 0)
         {
             text.Append('\n').Append(BuildingText.Format(owner, "ui.arrival.bonus", odds.EdictPeople, odds.TalentPeople));
+        }
+
+        // Step 3a, wave 3а.3 (A1-09): the fourth, small reason — the town's prosperity makes the morning a little likelier.
+        if (economy.ArrivalProsperityChancePermille > 0)
+        {
+            text.Append('\n').Append(BuildingText.Format(owner, "ui.arrival.prosperity", odds.Prosperity, odds.ProsperityChancePermille / 10,
+                economy.ArrivalProsperityChancePermille / 10));
         }
 
         text.Append('\n').Append(odds.People > 0

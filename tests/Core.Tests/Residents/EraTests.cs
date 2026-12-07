@@ -172,6 +172,10 @@ public sealed class EraTests
         // Step 1 of the concept rework (Р4, A1-12): no fame gate — a chief below level 4 (the gate of wave 5a) upgrades the town
         // hall once the boards, blocks and gold are there.
         BuildingLevelDef second = sim.Content.Get<BuildingDef>(Id(sim, "town_hall")).Levels[1];
+
+        // Step 3a, wave 3а.3 (A1-09, P-222): instead, the town's prosperity — houses for everyone, food in store, a well.
+        Assert.Equal(Construction.ProsperityRequirement, Construction.FirstUnmetRequirement(sim, second)?.Kind);
+        Core.Tests.Economy.ProsperityTests.LiftForTheTownHall(sim, storage, Core.Economy.Prosperity.RequiredBy(second));
         Assert.Null(Construction.FirstUnmetRequirement(sim, second));
         Assert.True(Core.Heroes.ChiefRules.Level(sim) < 4);
         Assert.Equal(BuildResult.NotEnoughMaterials, Construction.CheckUpgrade(sim, hall));
