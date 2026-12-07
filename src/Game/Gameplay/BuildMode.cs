@@ -17,7 +17,8 @@ namespace Game.Gameplay;
 /// leave; Esc, the right button and B are the ways out. <see cref="Confirm"/> does not end the mode (ADR 0010, «Стены: автосоединение
 /// и непрерывная стройка»); since UI v2 wave 6 (CONTROLS §4.5 A) a click places one building and leaves the mode unless Shift is held
 /// («Shift ещё одну»); the settlement center and a move always end it. Walls, gates and towers are dragged out along a line (the line is
-/// the repeat). The plate at the cursor (<see cref="GhostPlate"/>) names the building, its price and Core's refusal. Outside the mode a left click on a building selects it (<see cref="BuildingSelection"/>), a click on empty ground
+/// the repeat). Step 3a: the clearing tool and the road tool (<see cref="BeginRoad"/>: a road along a dragged line, a square as a dragged
+/// rectangle) are modes of the same node. The plate at the cursor (<see cref="GhostPlate"/>) names the building, its price and Core's refusal. Outside the mode a left click on a building selects it (<see cref="BuildingSelection"/>), a click on empty ground
 /// clears the selection and still reaches the hero.
 /// </summary>
 /// <remarks>
@@ -50,6 +51,9 @@ public partial class BuildMode : Node
     private readonly List<LineTile> _lineTiles = [];
     private bool _clearing;
     private bool _clearDragging;
+    private bool _road;
+    private bool _roadDragging;
+    private readonly List<(int X, int Y, int Rotation)> _gates = [];
 
     /// <summary>
     /// Raised when the player presses B. The build menu listens and opens or closes itself. When nobody listens, B starts the
@@ -63,8 +67,29 @@ public partial class BuildMode : Node
     /// <summary>Raised after the mode started or ended (<see cref="IsActive"/> tells which).</summary>
     public event Action? ActiveChanged;
 
-    /// <summary>True while a building is being placed or moved, or an area is being marked for clearing.</summary>
-    public bool IsActive => _def is not null || _clearing;
+    /// <summary>True while a building is being placed or moved, an area is being marked for clearing, or a road is being laid.</summary>
+    public bool IsActive => _def is not null || _clearing || _road;
+
+    /// <summary>
+    /// Step 3a (A1-18, A1-19): true while the road tool is on («Дорога», «Площадь»): a drag with the left button lays a line (or, for a
+    /// square, fills a rectangle) of <see cref="RoadKind"/>, or takes built roads away (<see cref="RoadRemoves"/>); R turns to the next choice.
+    /// </summary>
+    public bool IsRoad => _road;
+
+    /// <summary>True when the road tool fills a rectangle (a square) instead of a line.</summary>
+    public bool RoadArea { get; private set; }
+
+    /// <summary>The road class the tool lays.</summary>
+    public Core.Tiles.RoadClass RoadKind { get; private set; }
+
+    /// <summary>True when the road tool takes built roads away.</summary>
+    public bool RoadRemoves { get; private set; }
+
+    /// <summary>Core's plan for the road under the cursor or being dragged (<see cref="BuiltRoads.Plan"/>); null when none.</summary>
+    public RoadPlan? RoadPreview { get; private set; }
+
+    /// <summary>Step 3a (A1-18): the gates (top-left tile, rotation) a dragged wall line puts over the built roads it crosses, sent after its walls.</summary>
+    public IReadOnlyList<(int X, int Y, int Rotation)> LineGates => _gates;
 
     /// <summary>
     /// Step 3a (A1-16): true while the clearing tool is on («Расчистить участок»): a rectangle dragged with the left button marks the
@@ -257,6 +282,134 @@ public partial class BuildMode : Node
         return marks;
     }
 
+    /// <summary>
+    /// Step 3a (A1-18, A1-19): turns the road tool on (the build shelf's «Дорога», or «Площадь» with <paramref name="area"/>): the cursor
+    /// shows the tile or the drag, a release lays the road; R turns to the next class or to taking roads away; the right button, Esc and
+    /// B leave. False when no game runs.
+    /// </summary>
+    public bool BeginRoad(bool area)
+    {
+        if (_view?.Simulation is not { World: not null } sim)
+        {
+            return false;
+        }
+
+        Cancel();
+        _road = true;
+        _sim = sim;
+        RoadArea = area;
+        RoadKind = SiteRules.FirstRoad(sim, area);
+        RoadRemoves = false;
+        _hasAnchor = false;
+        _lastPreview = (-1, -1, -1, -1);
+        if (_input is not null)
+        {
+            _input.BuildModeActive = true;
+        }
+
+        ActiveChanged?.Invoke();
+        return true;
+    }
+
+    /// <summary>Step 3a: R in the road tool — the next class, then taking roads away, then the trail again (<see cref="SiteRules.NextRoad"/>).</summary>
+    public void CycleRoad()
+    {
+        if (!_road)
+        {
+            return;
+        }
+
+        (RoadKind, RoadRemoves) = SiteRules.NextRoad(RoadKind, RoadRemoves);
+        _lastPreview = (-1, -1, -1, -1);
+        if (_hasAnchor)
+        {
+            PreviewRoad(_roadDragging ? _dragX : _anchorX, _roadDragging ? _dragY : _anchorY, _anchorX, _anchorY);
+        }
+    }
+
+    /// <summary>
+    /// Shows the road from (<paramref name="x0"/>, <paramref name="y0"/>) to (<paramref name="x1"/>, <paramref name="y1"/>) as Core would
+    /// lay it (<see cref="BuiltRoads.Plan"/>): the tiles laid green, the ones the materials do not reach amber, the refused red. The road tool
+    /// must be on.
+    /// </summary>
+    /// <returns>True when a release would change a tile.</returns>
+    public bool PreviewRoad(int x0, int y0, int x1, int y1)
+    {
+        if (!_road || _view?.Simulation is not { World: not null } sim)
+        {
+            return false;
+        }
+
+        RoadPlan plan = BuiltRoads.Plan(sim, x0, y0, x1, y1, RoadArea, RoadKind, RoadRemoves);
+        RoadPreview = plan;
+        Placement = plan.Reason == BuildResult.Ok ? PlacementResult.Valid : PlacementResult.Refuse(plan.Reason);
+        _hasAnchor = true;
+        _anchorX = x1;
+        _anchorY = y1;
+        _lastPreview = (x1, y1, 0, sim.Tick);
+        _lineTiles.Clear();
+        foreach (RoadTile tile in plan.Tiles)
+        {
+            // A tile that already has as good a road shows nothing: the road is there to see.
+            LineState? state = tile.State switch
+            {
+                RoadTileState.Lay => LineState.Ok,
+                RoadTileState.OverBudget => LineState.OverBudget,
+                RoadTileState.Refused => LineState.Refused,
+                _ => null,
+            };
+            if (state is { } shown)
+            {
+                _lineTiles.Add(new LineTile(tile.X, tile.Y, shown, tile.Reason, -1));
+            }
+        }
+
+        _overlay?.HidePreview();
+        _overlay?.ClearGhosts();
+        _overlay?.ShowLine(_lineTiles, 1, 1);
+        ShowTooltip(true);
+        return plan.Laid > 0;
+    }
+
+    /// <summary>Starts dragging the road at (x, y).</summary>
+    public void BeginRoadDrag(int x, int y)
+    {
+        if (!_road)
+        {
+            return;
+        }
+
+        _roadDragging = true;
+        _dragX = x;
+        _dragY = y;
+        PreviewRoad(x, y, x, y);
+    }
+
+    /// <summary>
+    /// Ends the road drag at (x, y): sends <see cref="BuildRoadCommand"/> when Core would change a tile. The tool stays for the next road
+    /// (like a wall line); the right button, Esc and B leave it.
+    /// </summary>
+    /// <returns>True when the command was sent.</returns>
+    public bool FinishRoad(int x, int y)
+    {
+        if (!_road || !_roadDragging || _send is null)
+        {
+            return false;
+        }
+
+        _roadDragging = false;
+        bool lays = PreviewRoad(_dragX, _dragY, x, y);
+        if (lays)
+        {
+            _send(new BuildRoadCommand(_dragX, _dragY, x, y, RoadKind, RoadArea, RoadRemoves));
+        }
+
+        _lineTiles.Clear();
+        _overlay?.HideLine();
+        _lastPreview = (-1, -1, -1, -1);
+        return lays;
+    }
+
     /// <summary>Leaves the mode without sending anything.</summary>
     public void Cancel()
     {
@@ -268,6 +421,10 @@ public partial class BuildMode : Node
         _def = null;
         _clearing = false;
         _clearDragging = false;
+        _road = false;
+        _roadDragging = false;
+        RoadPreview = null;
+        _gates.Clear();
         ClearArea = default;
         ClearMarkable = 0;
         MovingBuilding = EntityId.None;
@@ -458,9 +615,13 @@ public partial class BuildMode : Node
     /// Fills <paramref name="output"/> with the pieces of a line (<see cref="LinePieces"/>) checked through Core, each as valid and
     /// affordable (<see cref="LineState.Ok"/>), refused, or valid but beyond what the player can pay (<see cref="LineState.OverBudget"/>:
     /// the first <see cref="AffordableCount"/> valid pieces pass). Walls also get their neighbour mask, counting the other valid pieces of the line.
+    /// Step 3a (A1-18): a wall line over a road the player built puts a gate there (<see cref="BuiltRoads.GateAcross"/>, checked by Core with the
+    /// line's walls as planned): its pieces become <see cref="LineState.Gate"/> and the gate goes to <paramref name="gates"/>.
     /// </summary>
-    public static void BuildLine(Simulation sim, BuildingDef def, int x0, int y0, int x1, int y1, int rotation, List<LineTile> output)
+    public static void BuildLine(Simulation sim, BuildingDef def, int x0, int y0, int x1, int y1, int rotation, List<LineTile> output,
+        List<(int X, int Y, int Rotation)>? gates = null)
     {
+        gates?.Clear();
         output.Clear();
         (int width, int height) = Construction.FootprintOf(def, rotation);
         int budget = AffordableCount(sim, def);
@@ -485,6 +646,11 @@ public partial class BuildMode : Node
             output.Add(new LineTile(tx, ty, state, result.Reason, -1));
         }
 
+        if (def.Levels[0].Defense?.Kind == "wall" && sim.World is { Tiles.BuiltRoadTiles: > 0 })
+        {
+            PutGates(sim, output, planned, gates);
+        }
+
         if (def.Levels[0].Defense?.Kind == "wall")
         {
             for (int i = 0; i < output.Count; i++)
@@ -495,6 +661,49 @@ public partial class BuildMode : Node
                     output[i] = tile with { Join = FortificationConnections.MaskAt(sim, tile.X, tile.Y, (px, py) => planned.Contains((px, py))) };
                 }
             }
+        }
+    }
+
+    // Step 3a (A1-18): every wall piece refused on a built road gets a gate along the line over it (and the next piece while the gate is
+    // longer); Core checks the gate with the line's other walls as planned. The covered pieces leave `planned` and become Gate pieces.
+    private static void PutGates(Simulation sim, List<LineTile> output, HashSet<(int, int)> planned, List<(int X, int Y, int Rotation)>? gates)
+    {
+        BuildingDef? gate = sim.Content.Buildings.FirstOrDefault(b => b.PlayerBuildable && b.Levels[0].Defense?.Kind == "gate");
+        if (gate is null)
+        {
+            return;
+        }
+
+        List<(int X, int Y)> line = [.. output.Select(t => (t.X, t.Y))];
+        var covered = new HashSet<int>();
+        for (int i = 0; i < output.Count; i++)
+        {
+            if (output[i].Reason != BuildResult.OnRoad || covered.Contains(i) || BuiltRoads.GateAcross(gate, line, i, covered.Contains) is not { } at)
+            {
+                continue;
+            }
+
+            bool Planned(int px, int py)
+            {
+                int j = line.IndexOf((px, py));
+                return j >= 0 && (j < at.First || j > at.Last) && planned.Contains((px, py));
+            }
+
+            PlacementResult check = Construction.CheckOrder(sim, gate.Id, at.X, at.Y, at.Rotation, Planned);
+            if (!check.IsOk)
+            {
+                output[i] = output[i] with { Reason = check.Reason };
+                continue;
+            }
+
+            for (int j = at.First; j <= at.Last; j++)
+            {
+                covered.Add(j);
+                planned.Remove((output[j].X, output[j].Y));
+                output[j] = output[j] with { State = LineState.Gate, Reason = BuildResult.Ok };
+            }
+
+            gates?.Add((at.X, at.Y, at.Rotation));
         }
     }
 
@@ -523,7 +732,7 @@ public partial class BuildMode : Node
             return;
         }
 
-        BuildLine(sim, _def, _dragX, _dragY, x, y, Rotation, _lineTiles);
+        BuildLine(sim, _def, _dragX, _dragY, x, y, Rotation, _lineTiles, _gates);
         PlacementResult first = PlacementResult.Valid;
         foreach (LineTile tile in _lineTiles)
         {
@@ -569,6 +778,17 @@ public partial class BuildMode : Node
             }
         }
 
+        // Step 3a (A1-18): the gates over the roads go after the walls they stand between (Core checks them in that order).
+        if (_gates.Count > 0 && _view?.Simulation?.Content.Buildings.FirstOrDefault(b => b.PlayerBuildable && b.Levels[0].Defense?.Kind == "gate") is { } gate)
+        {
+            foreach ((int gx, int gy, int rotation) in _gates)
+            {
+                _send(new PlaceBuildingCommand(gate.Id, gx, gy, rotation));
+                sent++;
+            }
+        }
+
+        _gates.Clear();
         _dragging = false;
         _lineTiles.Clear();
         _overlay?.HideLine();
@@ -625,6 +845,16 @@ public partial class BuildMode : Node
             if (_lastPreview != (x, y, 0, sim.Tick))
             {
                 PreviewClear(_clearDragging ? _dragX : x, _clearDragging ? _dragY : y, x, y);
+            }
+
+            return;
+        }
+
+        if (_road)
+        {
+            if (_lastPreview != (x, y, 0, sim.Tick))
+            {
+                PreviewRoad(_roadDragging ? _dragX : x, _roadDragging ? _dragY : y, x, y);
             }
 
             return;
@@ -709,7 +939,15 @@ public partial class BuildMode : Node
         }
         else if (IsActive && key.PhysicalKeycode == Key.R)
         {
-            RotateStep();
+            if (_road)
+            {
+                CycleRoad(); // step 3a: R turns the road tool to the next class
+            }
+            else
+            {
+                RotateStep();
+            }
+
             Consume();
         }
     }
@@ -728,6 +966,19 @@ public partial class BuildMode : Node
                 else
                 {
                     FinishClear(_anchorX, _anchorY, button.ShiftPressed);
+                }
+            }
+
+            if (_roadDragging && button.ButtonIndex == MouseButton.Left)
+            {
+                // Step 3a: the release lays the road (or at the last previewed tile when the cursor left the map).
+                if (_view is not null && WorldPicker.TryPickTile(_view, button.Position, out int ox, out int oy))
+                {
+                    FinishRoad(ox, oy);
+                }
+                else
+                {
+                    FinishRoad(_anchorX, _anchorY);
                 }
             }
 
@@ -769,6 +1020,10 @@ public partial class BuildMode : Node
                 if (_clearing)
                 {
                     BeginClearDrag(x, y);
+                }
+                else if (_road)
+                {
+                    BeginRoadDrag(x, y);
                 }
                 else if (IsLineBuilding)
                 {
@@ -855,6 +1110,20 @@ public partial class BuildMode : Node
             return;
         }
 
+        if (_road && RoadPreview is { } plan)
+        {
+            // Step 3a (A1-18, A1-19): the class, the price of what the drag lays (a tile's before a drag), and how many tiles.
+            IReadOnlyList<ItemAmountDef> cost = RoadRemoves ? []
+                : _roadDragging || plan.Laid > 1 ? plan.Cost
+                : BuiltRoads.DefOf(sim.Content, RoadKind)?.Cost ?? [];
+            string hints = string.Join('\n', SiteRules.RoadHints(plan).Select(h =>
+                BuildingText.Format(this, h.Key, [.. h.Args.Select(a => a is string key ? (object)Tr(key) : a)])));
+            string icon = RoadRemoves ? "order_release" : RoadArea ? "group_stone" : "order_march";
+            _tooltip.ShowRoad(sim, SiteRules.RoadNameKey(RoadKind, RoadRemoves), icon, cost, hints, !Placement.IsOk, _roadDragging);
+            _tooltip.Follow(GetViewport().GetMousePosition());
+            return;
+        }
+
         string text;
         bool good = Placement.IsOk;
         if (_dragging)
@@ -893,7 +1162,7 @@ public partial class BuildMode : Node
     {
         int count = LineAffordable;
         int over = _lineTiles.Count(t => t.State == LineState.OverBudget);
-        if (count == 0)
+        if (count == 0 && _gates.Count == 0)
         {
             string reason = over > 0 ? "not_enough_materials" : Construction.NameOf(Placement.IsOk ? BuildResult.Occupied : Placement.Reason);
             return (Tr("build.reason." + reason), false);
@@ -910,6 +1179,11 @@ public partial class BuildMode : Node
         if (over > 0)
         {
             text += "\n" + BuildingText.Format(this, "build.line.over", over);
+        }
+
+        if (_gates.Count > 0)
+        {
+            text += "\n" + BuildingText.Format(this, "build.line.gates", _gates.Count); // step 3a: gates over the roads
         }
 
         return (text + "\n" + Tr("build.hint.line_drag"), over == 0);
@@ -933,6 +1207,9 @@ public enum LineState
 
     /// <summary>Core would accept the piece, but the materials do not stretch that far; it is not sent.</summary>
     OverBudget,
+
+    /// <summary>Step 3a (A1-18): a wall piece over a built road (or beside one) that a gate takes the place of; the gate is sent after the walls.</summary>
+    Gate,
 }
 
 /// <summary>One piece of a dragged line: its top-left tile, the verdict, Core's reason, and what joins it to its neighbours (a wall's neighbour mask, -1 otherwise).</summary>

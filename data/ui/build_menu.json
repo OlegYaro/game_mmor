@@ -8,6 +8,6 @@
     { "id": "crafts", "icon": "cat_crafts", "buildings": ["sawmill", "stonecutter", "smelter", "forge"] },
     { "id": "military", "icon": "cat_military", "buildings": ["barracks", "siege_workshop", "scout_lodge"] },
     { "id": "defense", "icon": "cat_defense", "buildings": ["wall", "gate", "tower", "wall_stairs"] },
-    { "id": "other", "icon": "cat_other", "buildings": ["campfire", "town_hall", "storage", "tavern", "chapel"] }
+    { "id": "other", "icon": "cat_other", "buildings": ["campfire", "town_hall", "storage", "well", "market", "tavern", "chapel"] }
   ]
 }

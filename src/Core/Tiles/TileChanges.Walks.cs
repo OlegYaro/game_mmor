@@ -26,6 +26,34 @@ public sealed partial class TileChanges
     /// <summary>Tiles that are roads now.</summary>
     public int RoadTiles => _walks.Roads;
 
+    /// <summary>Tiles that are paved roads now (step 3a, A1-18: only built).</summary>
+    public int PavedTiles => _walks.Paved;
+
+    /// <summary>True while some tile is a trail, a road or a paved road (trodden or built).</summary>
+    public bool HasRoads => _walks.Trails != 0 || _walks.Roads != 0 || _walks.Paved != 0;
+
+    /// <summary>Tiles with a road the player built (step 3a, A1-18, <see cref="Buildings.BuiltRoads"/>).</summary>
+    public int BuiltRoadTiles => _walks.BuiltTiles;
+
+    /// <summary>The road the player built on tile (<paramref name="x"/>, <paramref name="y"/>) (step 3a), <see cref="RoadClass.None"/> without one.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map.</exception>
+    public RoadClass GetBuiltRoad(int x, int y)
+    {
+        CheckTile(x, y);
+        return _walks.BuiltAt(x, y);
+    }
+
+    /// <summary>
+    /// Builds a road of class <paramref name="kind"/> on tile (<paramref name="x"/>, <paramref name="y"/>), or takes the built road away
+    /// with <see cref="RoadClass.None"/> (step 3a, <see cref="Buildings.BuiltRoads"/> checks the tile). True when it changed.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map.</exception>
+    internal bool SetBuiltRoad(int x, int y, RoadClass kind)
+    {
+        CheckTile(x, y);
+        return _walks.SetBuilt(x, y, kind);
+    }
+
     /// <inheritdoc />
     public int MinCost => _walks.MinCost;
 

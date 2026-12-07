@@ -344,8 +344,14 @@ public static class Fortifications
 /// </summary>
 internal static class FortificationPlacement
 {
-    /// <summary><see cref="BuildResult.Ok"/>, <see cref="BuildResult.NotNextToWall"/> or <see cref="BuildResult.NotInWallLine"/>.</summary>
-    public static BuildResult Check(Simulation sim, BuildingDef def, int x, int y, int width, int height, EntityId moving)
+    /// <summary>True for a gate (level 1 has the gate defense): the one building that may stand on a built road (step 3a, A1-18).</summary>
+    public static bool IsGate(BuildingDef def) => def?.Levels[0].Defense?.Kind == "gate";
+
+    /// <summary>
+    /// <see cref="BuildResult.Ok"/>, <see cref="BuildResult.NotNextToWall"/> or <see cref="BuildResult.NotInWallLine"/>. Step 3a (A1-18): the
+    /// tiles <paramref name="plannedWalls"/> names count as walls for a gate (a wall line dragged over a road, whose walls go first).
+    /// </summary>
+    public static BuildResult Check(Simulation sim, BuildingDef def, int x, int y, int width, int height, EntityId moving, Func<int, int, bool>? plannedWalls = null)
     {
         string? kind = def.Levels[0].Defense?.Kind;
         if (kind is not ("stairs" or "gate"))
@@ -374,10 +380,11 @@ internal static class FortificationPlacement
         }
 
         bool horizontal = width >= height;
+        bool Wall(int wx, int wy) => IsWallAt(sim, world, wx, wy, moving) || (plannedWalls?.Invoke(wx, wy) ?? false);
         for (int i = 0; i < (horizontal ? height : width); i++)
         {
-            bool before = horizontal ? IsWallAt(sim, world, x - 1, y + i, moving) : IsWallAt(sim, world, x + i, y - 1, moving);
-            bool after = horizontal ? IsWallAt(sim, world, x + width, y + i, moving) : IsWallAt(sim, world, x + i, y + height, moving);
+            bool before = horizontal ? Wall(x - 1, y + i) : Wall(x + i, y - 1);
+            bool after = horizontal ? Wall(x + width, y + i) : Wall(x + i, y + height);
             if (before || after)
             {
                 return BuildResult.Ok;

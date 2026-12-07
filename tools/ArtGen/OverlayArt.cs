@@ -3,7 +3,8 @@ namespace ArtGen;
 /// <summary>
 /// Road overlays: 32x16 diamonds drawn on top of the ground tile of a map cell (atlas <c>tiles</c>, kind <c>overlay</c>).
 /// <para>
-/// Ids are <c>trail_v0..3</c>, <c>road_v0..3</c> and <c>ore_vein_v0..3</c> (no coal veins since 24.10.2026); the variant is a shape variation (pick it by a coordinate hash).
+/// Ids are <c>trail_v0..3</c>, <c>road_v0..3</c>, <c>ore_vein_v0..3</c> (no coal veins since 24.10.2026) and <c>paved_v0..3</c> (step 3a:
+/// the paved road the player builds); the variant is a shape variation (pick it by a coordinate hash).
 /// Every cell is 32x16 with origin (16, 8), the centre of the top face, and <c>height</c> 0. The renderer puts the origin on
 /// the ground centre of the cell and lifts it exactly like the ground tile: 8 px up per height step (the same alternative
 /// tile / texture-origin shift the ground uses). The art covers only the inside of the diamond and keeps a transparent rim,
@@ -16,7 +17,7 @@ namespace ArtGen;
 public static class OverlayArt
 {
     /// <summary>Overlay kinds in atlas order.</summary>
-    public static readonly IReadOnlyList<string> Kinds = ["trail", "road", "ore_vein"];
+    public static readonly IReadOnlyList<string> Kinds = ["trail", "road", "ore_vein", "paved"];
 
     /// <summary>Shape variants per kind.</summary>
     public const int Variants = 4;
@@ -41,7 +42,7 @@ public static class OverlayArt
             return Vein(variant);
         }
 
-        int kindIndex = kind switch { "trail" => 0, "road" => 1, _ => throw new ArgumentException("Unknown overlay " + kind, nameof(kind)) };
+        int kindIndex = kind switch { "trail" => 0, "road" => 1, "paved" => 2, _ => throw new ArgumentException("Unknown overlay " + kind, nameof(kind)) };
         Canvas c = new(Width, Height);
         for (int y = 0; y < Height; y++)
         {
@@ -50,7 +51,12 @@ public static class OverlayArt
                 // Diamond metric: 32 on the rim, 0 in the centre.
                 int m = Math.Abs((2 * x) + 1 - Width) + (2 * Math.Abs((2 * y) + 1 - Height));
                 uint h = TileArt.Hash((uint)(kindIndex + 11), (uint)variant, (uint)((y * Width) + x));
-                Rgba p = kindIndex == 0 ? Trail(m, h, variant) : Road(m, h);
+                Rgba p = kindIndex switch
+                {
+                    0 => Trail(m, h, variant),
+                    1 => Road(m, h),
+                    _ => Paved(m, x, y, variant),
+                };
                 if (p.A != 0)
                 {
                     c.Set(x, y, p);
@@ -183,6 +189,34 @@ public static class OverlayArt
         }
 
         return (h >> 3) % 3 == 0 ? default : earth.Scale(90) with { A = 110 };
+    }
+
+    // Step 3a (A1-18): a paved road the player builds — opaque grey setts on the diamond grid (stones of 6 px along both diagonals with
+    // dark joints, each stone its own shade), a darker kerb on the rim; the transparent rim is 1 px wide like the road's.
+    private static Rgba Paved(int m, int x, int y, int variant)
+    {
+        Rgba sett = Rgba.Hex(0xA39E92);
+        if (m > 30)
+        {
+            return default;
+        }
+
+        if (m > 27)
+        {
+            return sett.Scale(66);
+        }
+
+        // Diagonal coordinates of the tile's grid (2:1), shifted per variant so neighbouring tiles do not repeat.
+        int u = x + (2 * y) + (variant * 2);
+        int v = x - (2 * y) + 64 + (variant * 3);
+        if (u % 6 == 0 || v % 6 == 0)
+        {
+            return sett.Scale(62);
+        }
+
+        uint stone = TileArt.Hash(29, (uint)(u / 6), (uint)(v / 6));
+        Rgba shade = sett.Shift((int)(stone % 13) - 6);
+        return (u % 6 == 1 || v % 6 == 1) ? shade.Shift(14) : shade;
     }
 
     // Packed road: opaque light surface, darker rim, pebbles and worn streaks; the transparent rim is 1 px wide.

@@ -307,6 +307,37 @@
                   "minimum": 0,
                   "maximum": 4096,
                   "description": "Outposts only (P-58): radius in tiles of the territory around the building; other buildings may stand in it. 0 for every other building. Provisional."
+                },
+                "amenity": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "service": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "decor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "radius": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 64
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "decor",
+                    "radius"
+                  ],
+                  "additionalProperties": false,
+                  "default": null,
+                  "description": "Step 3a (A1-19): service and decor points the finished level gives the houses within its radius, for the coming «Достаток» (A1-09). Omitted: none. Provisional."
                 }
               },
               "required": [

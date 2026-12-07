@@ -175,7 +175,7 @@ public sealed class AtlasTests
             }
         }
 
-        foreach (string kind in new[] { "trail", "road", "ore_vein" })
+        foreach (string kind in new[] { "trail", "road", "ore_vein", "paved" })
         {
             for (int v = 0; v < 4; v++)
             {
@@ -312,9 +312,9 @@ public sealed class AtlasTests
     {
         using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, "buildings", "buildings.json")));
 
-        // The buildings the player never places (playerBuildable false) are drawn too: the human town's hall and market (M5
-        // slice C3), the orc hall and huts (R42) and the orc bonfire (slice 1d).
-        string[] drawnUnbuildable = ["human_hall", "market", "orc_hall", "orc_hut", "orc_bonfire"];
+        // The buildings the player never places (playerBuildable false) are drawn too: the human town's hall (M5 slice C3), the orc
+        // hall and huts (R42) and the orc bonfire (slice 1d); the market is the player's since step 3a (A1-19).
+        string[] drawnUnbuildable = ["human_hall", "orc_hall", "orc_hut", "orc_bonfire"];
         JsonElement[] items = doc.RootElement.GetProperty("items").EnumerateArray()
             .Where(i => !i.TryGetProperty("playerBuildable", out JsonElement buildable) || buildable.GetBoolean()
                 || drawnUnbuildable.Contains(i.GetProperty("id").GetString())).ToArray();

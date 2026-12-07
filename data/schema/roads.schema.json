@@ -77,6 +77,75 @@
             "minimum": 1000,
             "maximum": 100000,
             "description": "Path step cost and step duration of wading through a river tile relative to base, in thousandths; at least 1000 so a river is never cheaper than plain ground (provisional)."
+          },
+          "pavedCostPermille": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Step 3a (A1-18): path step cost on a paved road relative to base, in thousandths; below a road's (provisional)."
+          },
+          "built": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "class": {
+                  "type": "string",
+                  "pattern": "^(trail|road|paved)$"
+                },
+                "cost": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "item": {
+                        "type": "string",
+                        "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000
+                      }
+                    },
+                    "required": [
+                      "item",
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Items paid for one tile; empty: free (provisional)."
+                },
+                "era": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null,
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                  "description": "The era the settlement must have reached to build it; omitted for any."
+                },
+                "decor": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Decor points of one tile for the coming «Достаток» (A1-09); provisional."
+                }
+              },
+              "required": [
+                "class",
+                "cost"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Step 3a (A1-18): the roads the player builds, one entry per class (trail, road, paved): the price of a tile and the era it needs."
           }
         },
         "required": [
@@ -90,7 +159,9 @@
           "roadKeepThreshold",
           "trailCostPermille",
           "roadCostPermille",
-          "riverWadePermille"
+          "riverWadePermille",
+          "pavedCostPermille",
+          "built"
         ],
         "additionalProperties": false
       }

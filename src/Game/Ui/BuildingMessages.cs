@@ -19,6 +19,9 @@ public partial class BuildingMessages : Node
     /// <summary>Key shown when a wall line was upgraded only in part because the materials ran out.</summary>
     public const string WallLineShortKey = "ui.build.result.wall_line_short";
 
+    /// <summary>Key shown when a road was laid only in part because the materials ran out (step 3a).</summary>
+    public const string RoadShortKey = "ui.build.result.road_short";
+
     private SimulationHost? _host;
     private Simulation? _seen;
     private long _lastSequence;
@@ -71,7 +74,7 @@ public partial class BuildingMessages : Node
             }
             else if (entry.Missing > 0)
             {
-                key = WallLineShortKey;
+                key = entry.Command == BuildRoadCommand.KindName ? RoadShortKey : WallLineShortKey;
             }
         }
 

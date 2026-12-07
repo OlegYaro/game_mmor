@@ -1,5 +1,6 @@
 using Core.Buildings;
 using Core.Sim;
+using Core.Tiles;
 
 namespace Game.Gameplay;
 
@@ -51,6 +52,73 @@ public static class SiteRules
         if (placement.Waits)
         {
             hints.Add(("build.hint.blueprint", [waitingForMaterials + 1, limit]));
+        }
+
+        return hints;
+    }
+
+    /// <summary>
+    /// Step 3a (A1-18, A1-19): the class the road tool starts with — for a square (<paramref name="area"/>) the best class the settlement may
+    /// build now, for a line the road when it may, else the best it may (a trail is always there when the data has it).
+    /// </summary>
+    public static RoadClass FirstRoad(Simulation sim, bool area)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (!area && BuiltRoads.IsAvailable(sim, RoadClass.Road))
+        {
+            return RoadClass.Road;
+        }
+
+        foreach (RoadClass kind in new[] { RoadClass.Paved, RoadClass.Road, RoadClass.Trail })
+        {
+            if (BuiltRoads.IsAvailable(sim, kind))
+            {
+                return kind;
+            }
+        }
+
+        return RoadClass.Trail;
+    }
+
+    /// <summary>
+    /// Step 3a: what R turns the road tool to: trail → road → paved road → «take away» → trail (a class the era does not allow yet is shown
+    /// too, Core refuses it with its reason).
+    /// </summary>
+    public static (RoadClass Class, bool Remove) NextRoad(RoadClass kind, bool remove) => remove ? (RoadClass.Trail, false)
+        : kind switch
+        {
+            RoadClass.Trail => (RoadClass.Road, false),
+            RoadClass.Road => (RoadClass.Paved, false),
+            _ => (kind, true),
+        };
+
+    /// <summary>Step 3a: the name key of the road tool's choice: <c>ui.build.road.{class}</c> or <c>ui.build.road.remove</c>.</summary>
+    public static string RoadNameKey(RoadClass kind, bool remove) =>
+        remove ? "ui.build.road.remove" : "ui.build.road." + Core.Tiles.TileStateNames.RoadClasses[(int)kind];
+
+    /// <summary>
+    /// Step 3a: the hint line over a road order (key and arguments): how many tiles it lays (or takes away) and how many the materials do not
+    /// reach; the refusal when it changes nothing.
+    /// </summary>
+    public static IReadOnlyList<(string Key, object[] Args)> RoadHints(RoadPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var hints = new List<(string Key, object[] Args)>(2);
+        if (plan.Reason != BuildResult.Ok)
+        {
+            hints.Add(("build.hint.refused", ["build.reason." + Construction.NameOf(plan.Reason)]));
+            return hints;
+        }
+
+        hints.Add((plan.Remove ? "build.hint.road_remove" : "build.hint.road", [plan.Laid]));
+        if (plan.Clearing > 0)
+        {
+            hints.Add(("build.hint.clearing", [plan.Clearing]));
+        }
+
+        if (plan.OverBudget > 0)
+        {
+            hints.Add(("build.line.over", [plan.OverBudget]));
         }
 
         return hints;

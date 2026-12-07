@@ -60,4 +60,39 @@ public sealed class SiteRulesTests
         Assert.Equal([3, 8], both[1].Args);
         Assert.Equal(["build.hint.clearing"], SiteRules.WaitHints(PlacementResult.Valid with { Clearing = 1 }, 0, 8).Select(h => h.Key));
     }
+
+    [Fact]
+    [Trait("Req", "FR-BUILD-01")]
+    public void TheRoadToolStartsWithWhatTheEraAllowsAndRTurnsThroughTheClassesAndTakingAway()
+    {
+        (Simulation sim, _) = ClearingTests.RevealedSettlement();
+        Assert.Equal(Core.Tiles.RoadClass.Trail, SiteRules.FirstRoad(sim, area: false));
+        Assert.True(sim.Content.TryGetId("town", out Core.Content.DefId town));
+        sim.World!.ReachedEra = town;
+        Assert.Equal(Core.Tiles.RoadClass.Road, SiteRules.FirstRoad(sim, area: false));
+        Assert.Equal(Core.Tiles.RoadClass.Paved, SiteRules.FirstRoad(sim, area: true));
+
+        var choice = (Class: Core.Tiles.RoadClass.Trail, Remove: false);
+        List<string> names = [];
+        for (int i = 0; i < 5; i++)
+        {
+            names.Add(SiteRules.RoadNameKey(choice.Class, choice.Remove));
+            choice = SiteRules.NextRoad(choice.Class, choice.Remove);
+        }
+
+        Assert.Equal(["ui.build.road.trail", "ui.build.road.road", "ui.build.road.paved", "ui.build.road.remove", "ui.build.road.trail"], names);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-BUILD-01")]
+    public void TheRoadHintsTellTheTilesTheClearingAndWhatTheMaterialsMiss()
+    {
+        RoadTile[] tiles = [new(0, 0, RoadTileState.Lay, BuildResult.Ok), new(1, 0, RoadTileState.Lay, BuildResult.Ok), new(2, 0, RoadTileState.OverBudget, BuildResult.Ok)];
+        var plan = new RoadPlan(tiles, Core.Tiles.RoadClass.Road, false, BuildResult.Ok, [], 1);
+        Assert.Equal(["build.hint.road", "build.hint.clearing", "build.line.over"], SiteRules.RoadHints(plan).Select(h => h.Key));
+        Assert.Equal([2], SiteRules.RoadHints(plan)[0].Args);
+        Assert.Equal(["build.hint.road_remove"], SiteRules.RoadHints(plan with { Remove = true, Clearing = 0, Tiles = tiles[..2] }).Select(h => h.Key));
+        IReadOnlyList<(string Key, object[] Args)> refused = SiteRules.RoadHints(plan with { Reason = BuildResult.Water });
+        Assert.Equal(("build.hint.refused", "build.reason.water"), (refused.Single().Key, (string)refused.Single().Args[0]));
+    }
 }

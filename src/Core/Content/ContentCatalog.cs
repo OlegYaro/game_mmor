@@ -502,6 +502,7 @@ public sealed class ContentCatalog
             if (def is RoadsBalanceDef roads)
             {
                 AddConsistency(file, index, roads.CheckConsistency(), errors);
+                CheckBuiltRoads(file, index, roads, byId, errors);
             }
             else if (def is RegrowthBalanceDef regrowth)
             {
@@ -540,6 +541,10 @@ public sealed class ContentCatalog
             else if (def is CampaignBalanceDef campaign)
             {
                 AddConsistency(file, index, campaign.CheckConsistency(), errors);
+                if (campaign.MusterBuilding is { } muster)
+                {
+                    CheckTarget<BuildingDef>(file, $"$.items[{index}].musterBuilding", campaign.Id, muster, "building", byId, errors); // step 3a (A1-19)
+                }
 
                 // Wave 5b-2: the estimate's units are units.
                 IReadOnlyList<UnitPowerDef> powers = campaign.Estimate?.Powers ?? [];
@@ -800,6 +805,11 @@ public sealed class ContentCatalog
         }
 
         CheckTarget<RelationModifierDef>(file, $"$.items[{index}].tradeReason", trade.Id, trade.TradeReason, "relation reason", byId, errors);
+        if (trade.StandBuilding is { } stand)
+        {
+            CheckTarget<BuildingDef>(file, $"$.items[{index}].standBuilding", trade.Id, stand, "building", byId, errors); // step 3a (A1-19)
+        }
+
         for (int i = 0; i < trade.Goods.Count; i++)
         {
             string path = $"$.items[{index}].goods[{i}].item";
@@ -1609,6 +1619,26 @@ public sealed class ContentCatalog
             if (byId.TryGetValue(fit.Tower, out IContentDef? tower) && tower is BuildingDef { } towerDef && fit.TowerLevel > towerDef.Levels.Count)
             {
                 errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{fitPath}.towerLevel", $"'{siege.Id}': '{fit.Tower}' has no level {fit.TowerLevel}."));
+            }
+        }
+    }
+
+    // Step 3a (A1-18): the built roads' items and eras exist.
+    private static void CheckBuiltRoads(string file, int index, RoadsBalanceDef roads, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        IReadOnlyList<BuiltRoadDef> built = roads.Built ?? [];
+        for (int i = 0; i < built.Count; i++)
+        {
+            string path = $"$.items[{index}].built[{i}]";
+            IReadOnlyList<ItemAmountDef> cost = built[i].Cost ?? [];
+            for (int c = 0; c < cost.Count; c++)
+            {
+                CheckTarget<ItemDef>(file, $"{path}.cost[{c}].item", roads.Id, cost[c].Item, "item", byId, errors);
+            }
+
+            if (built[i].Era is { } era)
+            {
+                CheckTarget<EraDef>(file, $"{path}.era", roads.Id, era, "era", byId, errors);
             }
         }
     }

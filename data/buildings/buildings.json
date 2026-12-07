@@ -1637,13 +1637,75 @@
       "provisional": true,
       "levels": [
         {
-          "cost": [],
-          "buildTicks": 150,
-          "moveTicks": 50,
-          "requirements": []
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 40
+            },
+            {
+              "item": "stone_block",
+              "count": 20
+            },
+            {
+              "item": "gold",
+              "count": 100
+            }
+          ],
+          "buildTicks": 200,
+          "moveTicks": 66,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "amenity": {
+            "service": 20,
+            "decor": 4,
+            "radius": 20
+          }
         }
       ],
-      "playerBuildable": false
+      "eraLimits": [ 0, 1, 1, 2 ]
+    },
+    {
+      "id": "well",
+      "category": "luxury",
+      "footprint": {
+        "width": 1,
+        "height": 1
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "stone",
+              "count": 10
+            },
+            {
+              "item": "gold",
+              "count": 20
+            }
+          ],
+          "buildTicks": 100,
+          "moveTicks": 33,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "amenity": {
+            "service": 10,
+            "decor": 2,
+            "radius": 12
+          }
+        }
+      ]
     },
     {
       "id": "orc_bonfire",

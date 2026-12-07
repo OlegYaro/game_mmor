@@ -342,7 +342,11 @@ internal static class SaveMapper
         tiles.Flora.Select(c => new FloraChunkDto(c.ChunkX, c.ChunkY, c.Mask.ToArray(),
             c.States.Select(f => NameOf(TileStateNames.Flora, (int)f, "flora state")).ToArray(), c.Ticks.ToArray(), c.Stocks.ToArray())).ToArray(),
         tiles.Walks.Select(c => new WalkChunkDto(c.ChunkX, c.ChunkY, c.Mask.ToArray(), c.Counters.ToArray(), c.Ticks.ToArray(),
-            c.Classes.Select(r => NameOf(TileStateNames.RoadClasses, (int)r, "road class")).ToArray())).ToArray());
+            c.Classes.Select(r => NameOf(TileStateNames.RoadClasses, (int)r, "road class")).ToArray())).ToArray(),
+        tiles.Roads is { Count: > 0 } roads
+            ? roads.Select(c => new RoadChunkDto(c.ChunkX, c.ChunkY, c.Mask.ToArray(),
+                c.Classes.Select(r => NameOf(TileStateNames.RoadClasses, (int)r, "road class")).ToArray())).ToArray()
+            : null);
 
     /// <summary>Builds the simulation state from a parsed header and body; <paramref name="content"/> resolves the item ids.</summary>
     /// <exception cref="InvalidDataException">The body is structurally invalid (null entries, unknown names, items or RNG streams).</exception>
@@ -419,7 +423,8 @@ internal static class SaveMapper
         {
             if (body.Game.MapHash != 0 || body.Fog.ExploredRuns.Count != 0 || components.Revealer.Count != 0 || components.Hero.Count != 0
                 || components.Inventory.Count != 0 || components.Mover.Count != 0 || components.Building.Count != 0 || body.Tiles.Resources.Count != 0
-                || body.Tiles.Occupancy.Count != 0 || body.Tiles.Flora.Count != 0 || body.Tiles.Walks.Count != 0 || components.Resident.Count != 0 || body.Settlement.ReachedEra.Length != 0
+                || body.Tiles.Occupancy.Count != 0 || body.Tiles.Flora.Count != 0 || body.Tiles.Walks.Count != 0 || (body.Tiles.Roads?.Count ?? 0) != 0
+                || components.Resident.Count != 0 || body.Settlement.ReachedEra.Length != 0
                 || components.Job.Count != 0 || components.Workshop.Count != 0 || components.WorkCrew.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Settlement.Treasury != 0 || body.Settlement.StockLimits.Count != 0
@@ -1110,7 +1115,22 @@ internal static class SaveMapper
                 c.Classes.Select(name => (RoadClass)ValueOf(TileStateNames.RoadClasses, name ?? string.Empty, "road class")).ToArray());
         }
 
-        return new TileChangesState(resources, occupancy, flora, walks);
+        RoadChunkState[]? roads = null;
+        if (tiles.Roads is { } savedRoads)
+        {
+            roads = new RoadChunkState[savedRoads.Count];
+            for (int i = 0; i < roads.Length; i++)
+            {
+                RoadChunkDto? c = savedRoads[i];
+                NotNull(c, "road chunk");
+                NotNull(c.Mask, "road chunk mask");
+                NotNull(c.Classes, "road chunk classes");
+                roads[i] = new RoadChunkState(c.X, c.Y, c.Mask.ToArray(),
+                    c.Classes.Select(name => (RoadClass)ValueOf(TileStateNames.RoadClasses, name ?? string.Empty, "road class")).ToArray());
+            }
+        }
+
+        return new TileChangesState(resources, occupancy, flora, walks, roads);
     }
 
     private static string NameOf(IReadOnlyList<string> names, int value, string what) =>

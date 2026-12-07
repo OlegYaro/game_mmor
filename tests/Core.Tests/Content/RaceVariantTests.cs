@@ -23,9 +23,8 @@ public sealed class RaceVariantTests
         foreach (string id in used)
         {
             BuildingDef def = content.Buildings.Single(b => b.Id == id);
-            // Step 2 wave 2.4б (CUT-12): nothing trades at a human town's market any more; it stays in the towns as scenery.
-            bool linked = def.RaceVariantOf is not null || string.Equals(id, "market", StringComparison.Ordinal);
-            if (!def.PlayerBuildable && !linked)
+            // Step 3a (A1-19): the market is the player's too now, so every building of a human town is placeable or a race variant.
+            if (!def.PlayerBuildable && def.RaceVariantOf is null)
             {
                 unexplained.Add(id);
             }

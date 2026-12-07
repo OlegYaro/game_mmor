@@ -43,10 +43,19 @@ internal static class TestPaths
     public static InMemoryContentSource AddEconomyData(this InMemoryContentSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        foreach (string path in _economyFiles.Concat(WarFiles).Where(p => p is not ("balance/raids.json" or "balance/siege.json" or "professions/professions.json")))
+        foreach (string path in _economyFiles.Concat(WarFiles).Where(p => p is not ("balance/raids.json" or "balance/siege.json" or "professions/professions.json" or "balance/roads.json")))
         {
             source.Add(path, File.ReadAllText(Path.Combine(Data, path)));
         }
+
+        // The roads (step 3a) without the prices of the built roads: these sources hold no stone or gold (the eras are there).
+        System.Text.Json.Nodes.JsonObject roads = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/roads.json")))!.AsObject();
+        foreach (System.Text.Json.Nodes.JsonNode? built in roads["items"]![0]!["built"]!.AsArray())
+        {
+            built!["cost"] = new System.Text.Json.Nodes.JsonArray();
+        }
+
+        source.Add("balance/roads.json", roads.ToJsonString());
 
         // The professions without the specialists' schools (step 2 wave 2.4b: a school names the forge or the barracks): these sources
         // hold no buildings, so nobody learns a trade in them.
@@ -72,6 +81,7 @@ internal static class TestPaths
         // (its estimate names the war files' units).
         System.Text.Json.Nodes.JsonObject campaign = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/campaign.json")))!.AsObject();
         campaign["items"]![0]!.AsObject().Remove("scouting");
+        campaign["items"]![0]!.AsObject().Remove("musterBuilding"); // step 3a: it names the well
         source.Add("balance/campaign.json", campaign.ToJsonString());
 
         // The raid balance (wave 2) without its goods: these sources hold only the soldiers' weapons as items.
@@ -105,6 +115,7 @@ internal static class TestPaths
         System.Text.Json.Nodes.JsonObject trade = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/trade.json")))!.AsObject();
         trade["items"]![0]!["goods"] = new System.Text.Json.Nodes.JsonArray();
         trade["items"]![0]!["races"] = new System.Text.Json.Nodes.JsonArray();
+        trade["items"]![0]!.AsObject().Remove("standBuilding"); // step 3a: it names the market
         source.Add("balance/trade.json", trade.ToJsonString());
 
         // The labor balance (wave 1b) without its stock limits: these sources hold no gathered items for them to name.

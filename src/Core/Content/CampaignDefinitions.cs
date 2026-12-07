@@ -34,6 +34,10 @@ namespace Core.Content;
 /// <param name="AwayWarnHours">A raid decided while the campaign is out is announced at least this many game hours ahead (С19).</param>
 /// <param name="CampSortieHours">The camp's garrison sorties against the field camp after this many game hours of camping (С27).</param>
 /// <param name="Estimate">How the strength is told in words (06 §3.5).</param>
+/// <param name="MusterBuilding">
+/// Step 3a (A1-19): the army musters by the player's finished building of this type nearest to the center (the well on the square)
+/// instead of <paramref name="BannerTiles"/> out towards the target; null: the banner only.
+/// </param>
 public sealed record CampaignBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -59,7 +63,10 @@ public sealed record CampaignBalanceDef(
     [property: Description("Iteration 2 (Б11): the militia on a campaign — its share, its fame and its price in the work it leaves. Omitted: no militia goes.")]
     CampaignMilitiaDef? Militia = null,
     [property: Description("Wave 4b (Г3): the scout lodge sends residents to look at known camps. Omitted: no scouting.")]
-    ScoutingDef? Scouting = null) : IContentDef
+    ScoutingDef? Scouting = null,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Step 3a (A1-19): the army musters by the player's finished building of this type nearest to the center (the well on the square) instead of the banner tiles out. Omitted: the banner only.")]
+    string? MusterBuilding = null) : IContentDef
 {
     /// <summary>Checks the field camp's healing against the barracks' (07_critic_siege С27) and the bands of the estimate.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>

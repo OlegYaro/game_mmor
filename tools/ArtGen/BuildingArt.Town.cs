@@ -1,12 +1,17 @@
 namespace ArtGen;
 
-// M5 slice C3: the buildings of a human settlement that the player does not build. The town hall of the humans is the
-// player's town hall of the same level with a blue banner pole in front; the market is an open stall of four timber posts
-// under a striped cloth canopy, with a counter, crates and barrels. Stages as everywhere: s1 the bare posts, s2 posts and
-// counter under scaffolding, s3 finished.
+// M5 slice C3: the buildings of a human settlement. The town hall of the humans is the player's town hall of the same level with a
+// blue banner pole in front; the market (the player builds it too since step 3a, A1-19) is an open stall of four timber posts under a
+// striped cloth canopy, with a counter, crates and barrels. Step 3a: the well of the square, a round stone shaft with a little gable
+// roof on two posts, a windlass and a bucket. Stages as everywhere: s1 the bare posts (the well: its first courses), s2 under
+// scaffolding, s3 finished.
 public static partial class BuildingArt
 {
     private const int MarketPostHeight = 16;
+    private const int WellShaftHeight = 6;
+    private const int WellPostHeight = 16;
+
+    private static readonly Rgba WellWater = Rgba.Hex(0x2E4A66);
 
     private static readonly Rgba HumanBlue = Rgba.Hex(0x2F5FA8);
     private static readonly Rgba Canvas1 = Rgba.Hex(0xE6D7B0);
@@ -82,5 +87,51 @@ public static partial class BuildingArt
         }
 
         s.C.Outline(roof, Canvas1.Scale(60));
+    }
+
+    // The well: the shaft as stacked stone courses (an ellipse a pixel row each, joints every third row), the rim, then the water, the two
+    // posts with the windlass and a red gable roof; the bucket stands on the rim.
+    private static void Well(Sketch s, Geo g)
+    {
+        const int w = 18;
+        const int h = 9;
+        int left = g.Cx - (w / 2);
+        int top = g.Cy - (h / 2);
+        Rise(s, Box.Centred(g.Cx, g.Cy, 10, 10), WellPostHeight);
+        int shaft = s.Mode == Build.Frame ? WellShaftHeight / 2 : WellShaftHeight;
+        for (int v = 0; v < shaft; v++)
+        {
+            Rgba course = v % 3 == 2 ? Mortar : Stone.Shift((v * 5) - 6);
+            s.C.FillEllipse(left, top - v, w, h, course);
+        }
+
+        // The rim and the dark inside of the shaft.
+        s.C.FillEllipse(left, top - shaft, w, h, CutStone);
+        s.C.FillEllipse(left + 3, top - shaft + 2, w - 6, h - 4, s.Mode == Build.Done ? WellWater : Attic);
+        if (s.Mode == Build.Frame)
+        {
+            return;
+        }
+
+        int postTop = top - shaft - WellPostHeight;
+        foreach (int x in new[] { left + 1, left + w - 3 })
+        {
+            s.C.FillRect(x, postTop, 2, WellPostHeight + 2, Timber);
+            s.C.Set(x + 1, postTop + 2, Timber.Shift(14));
+        }
+
+        // The windlass with its rope down into the water.
+        s.C.Line(left + 2, postTop + 5, left + w - 2, postTop + 5, Wood);
+        s.C.Line(g.Cx, postTop + 6, g.Cx, top - shaft + 3, Lath);
+        if (s.Mode != Build.Done)
+        {
+            return;
+        }
+
+        // The gable roof over the posts and the bucket on the rim.
+        Pt[] roof = [new(left - 1, postTop + 1), new(g.Cx, postTop - 6), new(left + w, postTop + 1), new(g.Cx, postTop + 3)];
+        s.C.FillAndOutline(roof, RoofTile, Ridge);
+        s.C.Line(left - 1, postTop + 1, g.Cx, postTop - 6, RoofTile.Shift(20));
+        Barrel(s.C, left + w - 7, top - shaft + 4);
     }
 }

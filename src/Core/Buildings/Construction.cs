@@ -45,7 +45,7 @@ public static class Construction
         "not_in_wall_line", "foreign_territory", "too_far_from_center", "inside_outpost", "sapling_in_the_way", "no_weapon",
         "disband_forbidden", "not_skilled", "level_too_low", "no_archer", "no_bow", "not_recruitable", "no_disband",
         "not_a_wall", "no_soldier", "no_free_laborer", "seals_center", "recruit_in_alarm", "era_limit", "no_barracks_place", "blueprint_limit",
-        "nothing_to_clear",
+        "nothing_to_clear", "on_road", "road_exists",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];
@@ -252,6 +252,45 @@ public static class Construction
         Building building = sim.World!.Buildings.Get(center);
         (int width, int height) = FootprintOf(DefOf(sim.Content, building), building.Rotation);
         return (building.X + (width / 2), building.Y + (height / 2));
+    }
+
+    /// <summary>
+    /// Step 3a (A1-19): the player's finished building of type <paramref name="buildingId"/> (built, not moving) whose footprint's middle
+    /// tile is nearest to <see cref="CenterTile"/> (squared distance; ties: the lower entity index), with that middle tile; null without a
+    /// center or such a building. The well the army musters by, the market the caravan stands at.
+    /// </summary>
+    public static (EntityId Building, int X, int Y)? NearestFinished(Simulation sim, string buildingId)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (CenterTile(sim) is not { } center || !sim.Content.TryGetId(buildingId, out DefId type))
+        {
+            return null;
+        }
+
+        (EntityId Building, int X, int Y)? best = null;
+        long bestDistance = long.MaxValue;
+        ReadOnlySpan<EntityId> owners = sim.World!.Buildings.Entities;
+        Span<Building> buildings = sim.World.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Building b = buildings[i];
+            if (b.Def != type || b.Settlement != Building.PlayerSettlement || b.State is not (BuildingState.Active or BuildingState.Upgrading))
+            {
+                continue;
+            }
+
+            (int width, int height) = FootprintOf(DefOf(sim.Content, b), b.Rotation);
+            int mx = b.X + ((width - 1) / 2);
+            int my = b.Y + ((height - 1) / 2);
+            long distance = ((long)(mx - center.X) * (mx - center.X)) + ((long)(my - center.Y) * (my - center.Y));
+            if (distance < bestDistance || (distance == bestDistance && best is { } held && owners[i].Index < held.Building.Index))
+            {
+                best = (owners[i], mx, my);
+                bestDistance = distance;
+            }
+        }
+
+        return best;
     }
 
     /// <summary>
@@ -718,12 +757,14 @@ public static class Construction
     /// as they come (<see cref="PlacementResult.Waits"/>, A1-03, <see cref="Blueprints"/>) while fewer than
     /// <see cref="ConstructionBalanceDef.BlueprintLimit"/> blueprints wait for theirs (<see cref="BuildResult.BlueprintLimit"/>
     /// otherwise). An ore vein under a building that is no mine still refuses it (<see cref="BuildResult.ResourceInTheWay"/>):
-    /// nobody clears a vein.
+    /// nobody clears a vein. <paramref name="plannedWalls"/> (step 3a, A1-18) names the tiles where the same dragged line puts walls before
+    /// this piece: a gate set over a road in that line counts them as walls (<see cref="Siege.FortificationPlacement"/>).
     /// </summary>
-    public static PlacementResult CheckOrder(Simulation sim, string buildingId, int x, int y, int rotation) =>
-        Check(sim, buildingId, x, y, rotation, EntityId.None, order: true);
+    public static PlacementResult CheckOrder(Simulation sim, string buildingId, int x, int y, int rotation, Func<int, int, bool>? plannedWalls = null) =>
+        Check(sim, buildingId, x, y, rotation, EntityId.None, order: true, plannedWalls);
 
-    private static PlacementResult Check(Simulation sim, string buildingId, int x, int y, int rotation, EntityId moving, bool order)
+    private static PlacementResult Check(Simulation sim, string buildingId, int x, int y, int rotation, EntityId moving, bool order,
+        Func<int, int, bool>? plannedWalls = null)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (sim.World is not { } world)
@@ -799,13 +840,19 @@ public static class Construction
             return tiles;
         }
 
+        // Step 3a (A1-18): nothing but a gate stands on a road the player built.
+        if (world.Tiles.BuiltRoadTiles > 0 && !Siege.FortificationPlacement.IsGate(def) && BuiltRoads.FirstIn(world, x, y, width, height) is { } road)
+        {
+            return new PlacementResult(BuildResult.OnRoad, road.X, road.Y);
+        }
+
         if (mine && !Mines.HasVein(world, x, y, width, height))
         {
             return PlacementResult.Refuse(BuildResult.NoVein);
         }
 
-        // Wall stairs lean on a wall, a gate stands in a wall's line (slice C4).
-        BuildResult fortification = Siege.FortificationPlacement.Check(sim, def, x, y, width, height, moving);
+        // Wall stairs lean on a wall, a gate stands in a wall's line (slice C4) or in the line being dragged (step 3a).
+        BuildResult fortification = Siege.FortificationPlacement.Check(sim, def, x, y, width, height, moving, plannedWalls);
         if (fortification != BuildResult.Ok)
         {
             return PlacementResult.Refuse(fortification);

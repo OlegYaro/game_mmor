@@ -44,7 +44,8 @@ public sealed record CampaignMilitia(IReadOnlyList<EntityId> Villagers, int Room
 /// <para><b>Setting out</b> (<see cref="CampaignSetCommand"/>, <see cref="WhyNot"/>): on an explored camp that can be raided, with the
 /// fighters named (the selection) or, with none named, every soldier of the barracks and every engine of the player
 /// (<see cref="DefaultFighters"/>: the archers of the towers and the soldiers of the outposts stay home); at most
-/// <see cref="FactionBalanceDef.PlayerRaidFighters"/>. The banner stands <see cref="CampaignBalanceDef.BannerTiles"/> from the
+/// <see cref="FactionBalanceDef.PlayerRaidFighters"/>. Step 3a (A1-19): with a finished <see cref="CampaignBalanceDef.MusterBuilding"/> (the
+/// well on the square) the banner stands next to it. Otherwise the banner stands <see cref="CampaignBalanceDef.BannerTiles"/> from the
 /// settlement's center towards the target, the field camp <see cref="CampaignBalanceDef.CampDistanceTiles"/> from the target's
 /// center towards the banner (both on the nearest free tile the hero can reach).</para>
 /// <para><b>Muster</b> (<see cref="CampaignPhase.Muster"/>): the hero walks to the banner, the fighters follow it. Once every fighter
@@ -457,7 +458,11 @@ public static partial class CampaignRules
 
         CampaignBalanceDef rules = sim.Content.Campaign;
         (int homeX, int homeY) = Construction.GetTerritory(sim) is { } land ? (land.CenterX, land.CenterY) : (heroAt.TileX, heroAt.TileY);
-        banner = FreeTileToward(sim, world, homeX, homeY, camp.X, camp.Y, rules.BannerTiles, component);
+
+        // Step 3a (A1-19): with a well on the square the army musters by it (the free tile next to it towards the target).
+        banner = rules.MusterBuilding is { } muster && Construction.NearestFinished(sim, muster) is { } well
+            ? FreeTileToward(sim, world, well.X, well.Y, camp.X, camp.Y, 1, component)
+            : FreeTileToward(sim, world, homeX, homeY, camp.X, camp.Y, rules.BannerTiles, component);
         banner = banner >= 0 ? banner : heroTile;
         campTile = FreeTileToward(sim, world, camp.X, camp.Y, banner % world.Size, banner / world.Size, rules.CampDistanceTiles, component);
         return campTile < 0 ? Unreachable : null;

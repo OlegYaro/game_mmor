@@ -180,6 +180,48 @@ public sealed record DemolishBuildingCommand(EntityId Building) : ISimCommand
 }
 
 /// <summary>
+/// Step 3a «Дороги» (A1-18, A1-19): lays a road of <paramref name="Class"/> (a trail, a road, a paved road) on the line from
+/// (<paramref name="X0"/>, <paramref name="Y0"/>) to (<paramref name="X1"/>, <paramref name="Y1"/>), or with <paramref name="Area"/> on the
+/// rectangle between them (a square), paid at once while the materials last (<see cref="BuiltRoads"/>); with <paramref name="Remove"/> the
+/// built roads there go instead (the class is not read). The outcome is a <see cref="GameWorld.BuildingEvents"/> entry with the number of tiles.
+/// </summary>
+/// <param name="X0">Column of the first tile.</param>
+/// <param name="Y0">Row of the first tile.</param>
+/// <param name="X1">Column of the last tile (the rectangle's other corner).</param>
+/// <param name="Y1">Row of the last tile.</param>
+/// <param name="Class">The road class to lay.</param>
+/// <param name="Area">True for the rectangle (a square or a paved block) instead of the line.</param>
+/// <param name="Remove">True to take the built roads away.</param>
+public sealed record BuildRoadCommand(int X0, int Y0, int X1, int Y1, Tiles.RoadClass Class, bool Area = false, bool Remove = false) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "build_road";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        BuiltRoads.Order(sim, X0, Y0, X1, Y1, Area, Class, Remove);
+    }
+
+    /// <summary>Writes both corners, the class and the two flags.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteInt32(X0);
+        writer.WriteInt32(Y0);
+        writer.WriteInt32(X1);
+        writer.WriteInt32(Y1);
+        writer.WriteByte((byte)Class);
+        writer.WriteBool(Area);
+        writer.WriteBool(Remove);
+    }
+}
+
+/// <summary>
 /// Step 3a «Расчистить участок» (A1-16): marks the trees, rocks and berry bushes on the <paramref name="Width"/> × <paramref name="Height"/>
 /// area whose top-left tile is (<paramref name="X"/>, <paramref name="Y"/>) for the residents to clear (<see cref="Clearing"/>): inside the
 /// territory, explored, off any building, up to <see cref="Content.ConstructionBalanceDef.ClearOrderLimit"/> marks; an area larger than

@@ -37,7 +37,8 @@ public static class BuildingRenderSmoke
             overlay.Attach(view, selection);
             mode.Attach(view, input, selection, overlay, command => sim.Enqueue(command));
             return Run(view, sim, layer, overlay, mode, selection, input) ?? CheckContinuousBuilding(sim, layer, overlay, mode, input) ?? CheckFortificationFrames(sim)
-                ?? CheckTowerDrawing(sim, layer) ?? CheckTurnedBuilding(sim, layer) ?? CheckForestSite(sim, layer, overlay, mode);
+                ?? CheckTowerDrawing(sim, layer) ?? CheckTurnedBuilding(sim, layer) ?? CheckForestSite(sim, layer, overlay, mode)
+                ?? CheckRoadsAndSquare(sim, layer, overlay, mode);
         }
         finally
         {
@@ -899,6 +900,162 @@ public static class BuildingRenderSmoke
         GD.Print($"Smoke buildings: a house on {trees} trees at {fx},{fy} is an amber site waiting for its clearing, without wood an amber blueprint; "
             + $"the clearing tool marked {marked} tiles");
         return null;
+    }
+
+    // Step 3a (A1-18, A1-19): the road tool lays a trail along a dragged line and a square as a rectangle (green tiles, the plate with the
+    // class), a house on the road is refused with on_road, R turns the tool to «take away» and a drag takes the road away again; the well and
+    // the market are on the shelf (refused before the village with the era's reason) and drawn finished.
+    private static string? CheckRoadsAndSquare(Simulation sim, BuildingLayer layer, FootprintOverlay overlay, BuildMode mode)
+    {
+        GameWorld world = sim.World!;
+        if (Construction.CenterTile(sim) is not { } center || !FindRoadSpot(sim, center.X, center.Y, out int x, out int y))
+        {
+            return "roads: no free 6×3 spot near the center";
+        }
+
+        if (!mode.BeginRoad(area: false) || !mode.IsRoad || !mode.IsActive)
+        {
+            return "roads: the road tool did not start";
+        }
+
+        for (int turns = 0; turns < 4 && (mode.RoadKind != Core.Tiles.RoadClass.Trail || mode.RoadRemoves); turns++)
+        {
+            mode.CycleRoad();
+        }
+
+        mode.BeginRoadDrag(x, y);
+        if (!mode.PreviewRoad(x, y, x + 5, y) || overlay.Line.Count != 6 || overlay.Line.Any(t => t.State != LineState.Ok)
+            || mode.Plate is not { Visible: true, Refused: false } || mode.RoadPreview is not { Laid: 6 })
+        {
+            return $"roads: the trail preview from {x},{y} is not six green tiles ({overlay.Line.Count}, {mode.Placement.Reason})";
+        }
+
+        if (!mode.FinishRoad(x + 5, y) || !mode.IsRoad)
+        {
+            return "roads: releasing the drag sent nothing or ended the tool";
+        }
+
+        sim.Step();
+        if (Enumerable.Range(0, 6).Any(i => world.Tiles.GetBuiltRoad(x + i, y) != Core.Tiles.RoadClass.Trail))
+        {
+            return $"roads: the trail from {x},{y} was not laid";
+        }
+
+        // The square: a rectangle of the same tool.
+        mode.Cancel();
+        mode.BeginRoad(area: true);
+        for (int turns = 0; turns < 4 && (mode.RoadKind != Core.Tiles.RoadClass.Trail || mode.RoadRemoves); turns++)
+        {
+            mode.CycleRoad();
+        }
+
+        mode.BeginRoadDrag(x, y + 1);
+        if (!mode.FinishRoad(x + 2, y + 2))
+        {
+            return "roads: the square sent nothing";
+        }
+
+        sim.Step();
+        int square = Enumerable.Range(0, 3).Sum(dx => Enumerable.Range(1, 2).Count(dy => world.Tiles.GetBuiltRoad(x + dx, y + dy) == Core.Tiles.RoadClass.Trail));
+        if (square != 6)
+        {
+            return $"roads: the square has {square} of its 6 tiles";
+        }
+
+        // Nothing but a gate stands on a road.
+        mode.Cancel();
+        GiveWood(sim, 40);
+        if (!mode.Begin("house") || mode.Preview(x + 1, y) || mode.Placement.Reason != BuildResult.OnRoad || mode.Plate is not { Refused: true })
+        {
+            return $"roads: a house on the road is not refused with on_road ({mode.Placement.Reason})";
+        }
+
+        // The well and the market: on the shelf, refused with the era's reason before the village, drawn when they stand.
+        mode.Cancel();
+        bool beforeVillage = Construction.CurrentEra(sim).Order < 2;
+        if (!mode.Begin("well") || mode.Preview(x + 6, y + 4) == beforeVillage || !mode.Begin("market") || mode.Preview(x + 7, y + 4) == beforeVillage)
+        {
+            return $"roads: the well or the market in the build mode: {mode.Placement.Reason} (before the village: {beforeVillage})";
+        }
+
+        mode.Cancel();
+        var made = new List<EntityId>();
+        EntityId well = PutFinished(sim, "well", x + 6, y + 4, 0, made);
+        EntityId market = PutFinished(sim, "market", x + 7, y + 4, 0, made);
+        layer.Refresh();
+        string? drawn = layer.FrameIdOf(well) != "well_l1_s3" ? $"roads: the well is drawn as {layer.FrameIdOf(well)}"
+            : layer.FrameIdOf(market) != "market_l1_s3" ? $"roads: the market is drawn as {layer.FrameIdOf(market)}" : null;
+        foreach (EntityId id in made)
+        {
+            Building b = world.Buildings.Get(id);
+            (int w, int h) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+            for (int ty = b.Y; ty < b.Y + h; ty++)
+            {
+                for (int tx = b.X; tx < b.X + w; tx++)
+                {
+                    world.Tiles.Release(tx, ty, id);
+                }
+            }
+
+            sim.Entities.Destroy(id);
+        }
+
+        layer.Refresh();
+        if (drawn is not null)
+        {
+            return drawn;
+        }
+
+        // R turns the tool to «take away»; a drag over the line and the square takes the roads away again.
+        mode.BeginRoad(area: true);
+        for (int turns = 0; turns < 4 && !mode.RoadRemoves; turns++)
+        {
+            mode.CycleRoad();
+        }
+
+        mode.BeginRoadDrag(x, y);
+        if (!mode.RoadRemoves || !mode.FinishRoad(x + 5, y + 2))
+        {
+            return "roads: taking the roads away sent nothing";
+        }
+
+        mode.Cancel();
+        sim.Step();
+        if (world.Tiles.BuiltRoadTiles != 0)
+        {
+            return $"roads: {world.Tiles.BuiltRoadTiles} built tiles stayed after taking them away";
+        }
+
+        GD.Print($"Smoke buildings: a trail of 6 tiles and a square of 6 laid at {x},{y}, a house on it refused, the well and the market drawn, the roads taken away");
+        return null;
+    }
+
+    // A 6×3 block of free plain ground nearest to (x, y) inside the territory (a trail takes every tile).
+    private static bool FindRoadSpot(Simulation sim, int x, int y, out int foundX, out int foundY)
+    {
+        GameWorld world = sim.World!;
+        for (int r = 3; r <= 3 * SearchRadius; r++)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    int sx = x + dx;
+                    int sy = y + dy;
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r
+                        && BuiltRoads.Plan(sim, sx, sy, sx + 5, sy + 2, true, Core.Tiles.RoadClass.Trail, false) is { Laid: 18, Clearing: 0 }
+                        && Construction.CheckPlacement(sim, "well", sx + 6, sy + 4, 0).Reason is BuildResult.Ok or BuildResult.RequirementNotMet or BuildResult.NotEnoughMaterials
+                        && Construction.CheckPlacement(sim, "market", sx + 7, sy + 4, 0).Reason is BuildResult.Ok or BuildResult.RequirementNotMet or BuildResult.NotEnoughMaterials)
+                    {
+                        (foundX, foundY) = (sx, sy);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        (foundX, foundY) = (0, 0);
+        return false;
     }
 
     // The house spot nearest to (x, y) where an order waits only for the clearing of trees and rocks (the wood is given).

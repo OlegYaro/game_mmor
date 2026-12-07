@@ -234,6 +234,18 @@ public enum BuildResult : byte
     /// not under a building), or the clearing orders are full (<see cref="Content.ConstructionBalanceDef.ClearOrderLimit"/>).
     /// </summary>
     NothingToClear = 54,
+
+    /// <summary>
+    /// Step 3a (A1-18): a building may not stand on a road the player built (<see cref="BuiltRoads"/>); only a gate does. A wall line
+    /// dragged over a road puts a gate there; take the road away to build anything else.
+    /// </summary>
+    OnRoad = 55,
+
+    /// <summary>
+    /// Step 3a (A1-18): <see cref="Sim.BuildRoadCommand"/> found every tile of the line already as good a road as the one ordered (or, to
+    /// take roads away, no built road on it).
+    /// </summary>
+    RoadExists = 56,
 }
 
 /// <summary>

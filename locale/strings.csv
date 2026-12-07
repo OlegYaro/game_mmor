@@ -674,7 +674,7 @@ building.outpost.desc,"Аванпост за пределами территор
 building.orc_hall.desc,Шатёр вождя в лагере орков.,The chieftain's hall of an orc camp.
 building.orc_hut.desc,Хижина в лагере орков.,A hut of an orc camp.
 building.human_hall.desc,"Ратуша деревни, города или замка людей: при уничтожении поселение исчезает.","The hall of a human village, town or castle: when it falls, the settlement is gone."
-building.market.desc,"Рынок в поселении людей: герой рядом с ним торгует с городом (окно «Город», страница «Склад»).","The market of a human settlement: the hero standing next to it trades with the town (the window «Town», the page «Storage»)."
+building.market.desc,"Рынок на площади: торговый караван встаёт у рынка, а не у склада; торговля та же. Даёт домам вокруг товары и уют.","The market on the square: the trading caravan stands by the market instead of the storage; the trade is the same. Gives the houses around goods and comfort."
 building.orc_bonfire.desc,Костёр в лагере орков: у него греются батраки.,The bonfire of an orc camp: the peons warm themselves there.
 ui.build.card.needs,Нужно: {0},Needs: {0}
 ui.map.expand_hint,Карта: клик или M,Map: click or M
@@ -2677,3 +2677,23 @@ ui.fx.help.raids.p4,"Отбитый набег приносит славу; уш
 ui.fx.build.places,Места: +{0},Places: +{0}
 ui.fx.build.storage,Склад: +{0},Storage: +{0}
 ui.fx.build.done,Готово!,Done!
+building.well.name,Колодец,Well
+building.well.desc,"Колодец на площади: вода для домов вокруг и место сбора — войско собирается в поход у колодца. Ставьте его в середине площади.","The well on the square: water for the houses around and a meeting place — the army musters by the well before a campaign. Put it in the middle of the square."
+build.reason.on_road,"Здесь дорога: на дороге стоят только ворота","A road runs here: only a gate stands on a road"
+build.reason.road_exists,"Такая дорога здесь уже есть","This road is already here"
+ui.build.result.on_road,"Здесь дорога: здание на ней не встанет — уберите дорогу или поставьте рядом","A road runs here: no building stands on it — take the road away or build beside it"
+ui.build.result.road_exists,"Дорога здесь уже есть: проложите лучшую или в другом месте","The road is already here: lay a better one or somewhere else"
+ui.build.result.road_short,"Дорога проложена не вся: не хватило материалов","Only part of the road was laid: not enough materials"
+ui.build.road,Дорога,Road
+ui.build.road.tip,"Проложить дорогу: зажмите мышь и проведите линию. По дороге ходят быстрее. R — другая дорога или «убрать»","Lay a road: hold the mouse and drag a line. Walking on a road is faster. R — another road or «take away»"
+ui.build.square,Площадь,Square
+ui.build.square.tip,"Замостить площадь: выделите рамкой участок до 16×16. На площади ставят колодец и рынок","Pave a square: drag a frame up to 16×16. The well and the market stand on the square"
+ui.build.road.trail,Тропа,Trail
+ui.build.road.road,Дорога,Road
+ui.build.road.paved,Мощёная дорога,Paved road
+ui.build.road.remove,Убрать дорогу,Take the road away
+ui.build.keys.drag_road,тяните — проложить,drag to lay
+ui.build.keys.road_kind,другая дорога,another road
+build.hint.road,Клеток: {0},Tiles: {0}
+build.hint.road_remove,"Убрать: {0} клеток, часть цены вернётся","Take away: {0} tiles, part of the price comes back"
+build.line.gates,"Ворота над дорогой: {0}","Gates over the road: {0}"

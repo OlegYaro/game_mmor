@@ -140,6 +140,7 @@
     "orc_hut": "layer_camp",
     "human_hall": "layer_settlement",
     "market": "win_trade",
+    "well": "order_rally",
     "orc_bonfire": "layer_camp"
   }
 }

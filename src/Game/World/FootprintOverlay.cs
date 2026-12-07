@@ -285,7 +285,7 @@ public partial class FootprintOverlay : Node2D
                     {
                         (Color fill, Color line) = piece.State switch
                         {
-                            LineState.Ok => (_okFill, _okLine),
+                            LineState.Ok or LineState.Gate => (_okFill, _okLine),
                             LineState.OverBudget => (_overFill, _overLine),
                             _ => (_badTileFill, _badLine),
                         };

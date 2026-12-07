@@ -32,6 +32,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(MoveBuildingCommandDto), MoveBuildingCommand.KindName)]
 [JsonDerivedType(typeof(DemolishBuildingCommandDto), DemolishBuildingCommand.KindName)]
 [JsonDerivedType(typeof(ClearAreaCommandDto), ClearAreaCommand.KindName)]
+[JsonDerivedType(typeof(BuildRoadCommandDto), BuildRoadCommand.KindName)]
 [JsonDerivedType(typeof(SpawnResidentCommandDto), SpawnResidentCommand.KindName)]
 [JsonDerivedType(typeof(DepositHeroItemsCommandDto), DepositHeroItemsCommand.KindName)]
 [JsonDerivedType(typeof(AssignWorkerCommandDto), AssignWorkerCommand.KindName)]
@@ -97,6 +98,12 @@ public abstract record CommandDto
     /// <exception cref="ArgumentException">The DTO holds values the command rejects.</exception>
     public abstract ISimCommand ToCommand();
 
+    // The save name of a road class (step 3a); a class without one is a bug of the sender.
+    private static string RoadClassName(Core.Tiles.RoadClass kind) =>
+        (uint)kind < (uint)Core.Tiles.TileStateNames.RoadClasses.Count
+            ? Core.Tiles.TileStateNames.RoadClasses[(int)kind]
+            : throw new NotSupportedException($"The road class {kind} has no save name.");
+
     /// <summary>The DTO for <paramref name="command"/>.</summary>
     /// <exception cref="NotSupportedException">The command type has no DTO (a bug: see the remarks).</exception>
     public static CommandDto FromCommand(ISimCommand command)
@@ -118,6 +125,7 @@ public abstract record CommandDto
             MoveBuildingCommand c => new MoveBuildingCommandDto(c.Building.Index, c.Building.Generation, c.X, c.Y, c.Rotation),
             DemolishBuildingCommand c => new DemolishBuildingCommandDto(c.Building.Index, c.Building.Generation),
             ClearAreaCommand c => new ClearAreaCommandDto(c.X, c.Y, c.Width, c.Height, c.Cancel ? true : null),
+            BuildRoadCommand c => new BuildRoadCommandDto(c.X0, c.Y0, c.X1, c.Y1, RoadClassName(c.Class), c.Area ? true : null, c.Remove ? true : null),
             SpawnResidentCommand c => new SpawnResidentCommandDto(c.Profession),
             DepositHeroItemsCommand c => new DepositHeroItemsCommandDto(c.Storage.Index, c.Storage.Generation),
             AssignWorkerCommand c => new AssignWorkerCommandDto(c.Building.Index, c.Building.Generation, c.Delta),
@@ -441,6 +449,29 @@ public sealed record ClearAreaCommandDto(int X, int Y, int Width, int Height, bo
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new ClearAreaCommand(X, Y, Width, Height, Cancel ?? false);
+}
+
+/// <summary>DTO of <see cref="BuildRoadCommand"/> (step 3a, A1-18).</summary>
+/// <param name="X0">Column of the first tile.</param>
+/// <param name="Y0">Row of the first tile.</param>
+/// <param name="X1">Column of the last tile.</param>
+/// <param name="Y1">Row of the last tile.</param>
+/// <param name="Class">The road class: <c>trail</c>, <c>road</c> or <c>paved</c>.</param>
+/// <param name="Area">True for the rectangle; null for the line.</param>
+/// <param name="Remove">True to take the built roads away; null for laying.</param>
+public sealed record BuildRoadCommandDto(int X0, int Y0, int X1, int Y1, string Class, bool? Area = null, bool? Remove = null) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand()
+    {
+        int kind = Core.Tiles.TileStateNames.RoadClasses.ToList().IndexOf(Class ?? string.Empty);
+        if (kind <= 0)
+        {
+            throw new ArgumentException($"Unknown road class '{Class}'.", nameof(Class));
+        }
+
+        return new BuildRoadCommand(X0, Y0, X1, Y1, (Core.Tiles.RoadClass)kind, Area ?? false, Remove ?? false);
+    }
 }
 
 /// <summary>DTO of <see cref="SpawnResidentCommand"/>.</summary>

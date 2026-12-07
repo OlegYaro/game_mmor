@@ -148,6 +148,11 @@ public sealed record ArmyUpkeepDef(
 /// <param name="TrailCostPermille">Path step cost on a trail relative to base, in thousandths (lower is faster).</param>
 /// <param name="RoadCostPermille">Path step cost on a road relative to base, in thousandths (lower is faster).</param>
 /// <param name="RiverWadePermille">Path step cost and step duration of wading through a river tile relative to base, in thousandths (1000 or more: a river is never cheaper than plain ground, which keeps the A* heuristic admissible).</param>
+/// <param name="PavedCostPermille">Step 3a (A1-18): path step cost on a paved road relative to base, in thousandths; below a road's.</param>
+/// <param name="Built">
+/// Step 3a (A1-18): the roads the player builds (<see cref="Buildings.BuiltRoads"/>), one entry per class (trail, road, paved): the price of
+/// a tile and the era it needs. A tile's class is the better of its built and its trodden class.
+/// </param>
 public sealed record RoadsBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 255)] [property: Description("Counter growth per step on a tile (provisional).")] int StepIncrement,
@@ -159,8 +164,30 @@ public sealed record RoadsBalanceDef(
     [property: Range(1, 255)] [property: Description("A road stays a road while the counter is at least this (provisional).")] int RoadKeepThreshold,
     [property: Range(1, 1000)] [property: Description("Path step cost on a trail relative to base, in thousandths; lower is faster (provisional).")] int TrailCostPermille,
     [property: Range(1, 1000)] [property: Description("Path step cost on a road relative to base, in thousandths; lower is faster (provisional).")] int RoadCostPermille,
-    [property: Range(1000, 100000)] [property: Description("Path step cost and step duration of wading through a river tile relative to base, in thousandths; at least 1000 so a river is never cheaper than plain ground (provisional).")] int RiverWadePermille) : IContentDef
+    [property: Range(1000, 100000)] [property: Description("Path step cost and step duration of wading through a river tile relative to base, in thousandths; at least 1000 so a river is never cheaper than plain ground (provisional).")] int RiverWadePermille,
+    [property: Range(1, 1000)] [property: Description("Step 3a (A1-18): path step cost on a paved road relative to base, in thousandths; below a road's (provisional).")] int PavedCostPermille,
+    [property: Description("Step 3a (A1-18): the roads the player builds, one entry per class (trail, road, paved): the price of a tile and the era it needs.")] IReadOnlyList<BuiltRoadDef> Built) : IContentDef
 {
+    /// <summary>The built road of class <paramref name="kind"/>, or null when the player cannot build that class.</summary>
+    public BuiltRoadDef? BuiltOf(Tiles.RoadClass kind)
+    {
+        IReadOnlyList<string> names = Tiles.TileStateNames.RoadClasses;
+        if (kind == Tiles.RoadClass.None || (uint)kind >= (uint)names.Count)
+        {
+            return null;
+        }
+
+        foreach (BuiltRoadDef road in Built ?? [])
+        {
+            if (string.Equals(road.Class, names[(int)kind], StringComparison.Ordinal))
+            {
+                return road;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Checks the cross-field rules that attributes cannot express.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency()
@@ -194,8 +221,40 @@ public sealed record RoadsBalanceDef(
         {
             yield return ("roadCostPermille", "A road must be cheaper to walk than a trail.");
         }
+
+        if (PavedCostPermille >= RoadCostPermille)
+        {
+            yield return ("pavedCostPermille", "A paved road must be cheaper to walk than a road.");
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        IReadOnlyList<BuiltRoadDef> built = Built ?? [];
+        for (int i = 0; i < built.Count; i++)
+        {
+            if (!seen.Add(built[i].Class))
+            {
+                yield return ($"built[{i}].class", $"The road class '{built[i].Class}' is built twice.");
+            }
+        }
     }
 }
+
+/// <summary>
+/// Step 3a (A1-18): a road class the player builds (<c>data/balance/roads.json</c>, <see cref="RoadsBalanceDef.Built"/>). A built tile is
+/// laid at once when the order is paid; its class stays until the player takes it away. Provisional.
+/// </summary>
+/// <param name="Class">The class: <c>trail</c>, <c>road</c> or <c>paved</c>.</param>
+/// <param name="Cost">Items paid for one tile (none: free).</param>
+/// <param name="Era">The era the settlement must have reached to build it; null for any.</param>
+/// <param name="Decor">
+/// Decor points of a tile for the coming «Достаток» (A1-09, wave 3а.3: a house by a good road lives better); read by
+/// <see cref="Buildings.Amenities"/>, no formula yet.
+/// </param>
+public sealed record BuiltRoadDef(
+    [property: RegularExpression("^(trail|road|paved)$")] string Class,
+    [property: Description("Items paid for one tile; empty: free (provisional).")] IReadOnlyList<ItemAmountDef> Cost,
+    [property: RegularExpression(ContentId.Pattern)] [property: Description("The era the settlement must have reached to build it; omitted for any.")] string? Era = null,
+    [property: Range(0, 100)] [property: Description("Decor points of one tile for the coming «Достаток» (A1-09); provisional.")] int Decor = 0) : IContentSection;
 
 /// <summary>
 /// Stumps and planting (FR-WORLD-04; 24.10.2026, P-70), <c>data/balance/regrowth.json</c>. A stump stands

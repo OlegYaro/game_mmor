@@ -194,8 +194,9 @@ public sealed class WorldArt
     private readonly AtlasCell[] _treeShakes = new AtlasCell[_treeShakeIds.Length];
     private readonly AtlasCell[] _treeFalls = new AtlasCell[_treeFallIds.Length];
 
-    // Road overlay tiles (ground source, one alternative per height step) per class (trail, road) × variant.
-    private readonly Vector2I[] _overlays = new Vector2I[2 * OverlayVariants];
+    // Road overlay tiles (ground source, one alternative per height step) per class (trail, road, paved: step 3a) × variant.
+    private static readonly string[] _overlayKinds = ["trail", "road", "paved"];
+    private readonly Vector2I[] _overlays = new Vector2I[_overlayKinds.Length * OverlayVariants];
 
     // Vein overlay tiles (ground source, one alternative per height step) per variant (ore only since coal left, 24.10.2026).
     private readonly Vector2I[] _veinOverlays = new Vector2I[OverlayVariants];
@@ -308,11 +309,11 @@ public sealed class WorldArt
         SetWind(table, objects, objectUnit);
 
         // Overlays live in the tiles atlas next to the ground, so they share its source; alternative h lifts them h steps.
-        for (int c = 0; c < 2; c++)
+        for (int c = 0; c < _overlayKinds.Length; c++)
         {
             for (int v = 0; v < OverlayVariants; v++)
             {
-                string id = $"{(c == 0 ? "trail" : "road")}_v{v}";
+                string id = $"{_overlayKinds[c]}_v{v}";
                 if (!table.TryGet(id, out AtlasCell cell) || cell.Kind != "overlay")
                 {
                     error = $"Art table has no overlay cell '{id}'.";
@@ -399,6 +400,7 @@ public sealed class WorldArt
     {
         RoadClass.Trail => _overlays[variant],
         RoadClass.Road => _overlays[OverlayVariants + variant],
+        RoadClass.Paved => _overlays[(2 * OverlayVariants) + variant],
         _ => null,
     };
 

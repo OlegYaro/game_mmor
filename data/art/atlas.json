@@ -6,8 +6,8 @@
   "atlases": [
     { "id": "tiles", "file": "art/atlas_tiles.png", "width": 512, "height": 768 },
     { "id": "objects", "file": "art/atlas_objects.png", "width": 256, "height": 896 },
-    { "id": "buildings", "file": "art/atlas_buildings.png", "width": 512, "height": 2906 },
-    { "id": "buildings_emit", "file": "art/atlas_buildings_emit.png", "width": 512, "height": 2906 },
+    { "id": "buildings", "file": "art/atlas_buildings.png", "width": 512, "height": 2952 },
+    { "id": "buildings_emit", "file": "art/atlas_buildings_emit.png", "width": 512, "height": 2952 },
     { "id": "creatures", "file": "art/atlas_creatures.png", "width": 1024, "height": 3362 }
   ],
   "cells": [
@@ -227,6 +227,10 @@
     { "id": "ore_vein_v1", "atlas": "tiles", "kind": "overlay", "x": 288, "y": 592, "w": 32, "h": 16, "originX": 16, "originY": 8, "height": 0, "variant": 1, "frames": 1, "frameMs": 0 },
     { "id": "ore_vein_v2", "atlas": "tiles", "kind": "overlay", "x": 320, "y": 592, "w": 32, "h": 16, "originX": 16, "originY": 8, "height": 0, "variant": 2, "frames": 1, "frameMs": 0 },
     { "id": "ore_vein_v3", "atlas": "tiles", "kind": "overlay", "x": 352, "y": 592, "w": 32, "h": 16, "originX": 16, "originY": 8, "height": 0, "variant": 3, "frames": 1, "frameMs": 0 },
+    { "id": "paved_v0", "atlas": "tiles", "kind": "overlay", "x": 384, "y": 592, "w": 32, "h": 16, "originX": 16, "originY": 8, "height": 0, "variant": 0, "frames": 1, "frameMs": 0 },
+    { "id": "paved_v1", "atlas": "tiles", "kind": "overlay", "x": 416, "y": 592, "w": 32, "h": 16, "originX": 16, "originY": 8, "height": 0, "variant": 1, "frames": 1, "frameMs": 0 },
+    { "id": "paved_v2", "atlas": "tiles", "kind": "overlay", "x": 448, "y": 592, "w": 32, "h": 16, "originX": 16, "originY": 8, "height": 0, "variant": 2, "frames": 1, "frameMs": 0 },
+    { "id": "paved_v3", "atlas": "tiles", "kind": "overlay", "x": 480, "y": 592, "w": 32, "h": 16, "originX": 16, "originY": 8, "height": 0, "variant": 3, "frames": 1, "frameMs": 0 },
     { "id": "edge_meadow_m1_v0", "atlas": "tiles", "kind": "overlay", "x": 0, "y": 608, "w": 32, "h": 16, "originX": 16, "originY": 8, "height": 0, "variant": 0, "frames": 1, "frameMs": 0 },
     { "id": "edge_meadow_m1_v1", "atlas": "tiles", "kind": "overlay", "x": 32, "y": 608, "w": 32, "h": 16, "originX": 16, "originY": 8, "height": 0, "variant": 1, "frames": 1, "frameMs": 0 },
     { "id": "edge_meadow_m2_v0", "atlas": "tiles", "kind": "overlay", "x": 64, "y": 608, "w": 32, "h": 16, "originX": 16, "originY": 8, "height": 0, "variant": 0, "frames": 1, "frameMs": 0 },
@@ -775,6 +779,10 @@
     { "id": "orc_hall_l1_s1", "atlas": "buildings", "kind": "building", "x": 224, "y": 2794, "w": 96, "h": 112, "originX": 48, "originY": 111, "height": 0, "variant": 1, "frames": 1, "frameMs": 0 },
     { "id": "orc_hall_l1_s2", "atlas": "buildings", "kind": "building", "x": 320, "y": 2794, "w": 96, "h": 112, "originX": 48, "originY": 111, "height": 0, "variant": 2, "frames": 1, "frameMs": 0 },
     { "id": "orc_hall_l1_s3", "atlas": "buildings", "kind": "building", "x": 416, "y": 2794, "w": 96, "h": 112, "originX": 48, "originY": 111, "height": 0, "variant": 3, "frames": 1, "frameMs": 0 },
+    { "id": "well_l1_s0", "atlas": "buildings", "kind": "building", "x": 0, "y": 2906, "w": 32, "h": 46, "originX": 16, "originY": 45, "height": 0, "variant": 0, "frames": 1, "frameMs": 0 },
+    { "id": "well_l1_s1", "atlas": "buildings", "kind": "building", "x": 32, "y": 2906, "w": 32, "h": 46, "originX": 16, "originY": 45, "height": 0, "variant": 1, "frames": 1, "frameMs": 0 },
+    { "id": "well_l1_s2", "atlas": "buildings", "kind": "building", "x": 64, "y": 2906, "w": 32, "h": 46, "originX": 16, "originY": 45, "height": 0, "variant": 2, "frames": 1, "frameMs": 0 },
+    { "id": "well_l1_s3", "atlas": "buildings", "kind": "building", "x": 96, "y": 2906, "w": 32, "h": 46, "originX": 16, "originY": 45, "height": 0, "variant": 3, "frames": 1, "frameMs": 0 },
     { "id": "hero_walk_se", "atlas": "creatures", "kind": "object", "x": 0, "y": 0, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 4, "frameMs": 140 },
     { "id": "hero_walk_sw", "atlas": "creatures", "kind": "object", "x": 128, "y": 0, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 4, "frameMs": 140 },
     { "id": "hero_walk_ne", "atlas": "creatures", "kind": "object", "x": 256, "y": 0, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 4, "frameMs": 140 },

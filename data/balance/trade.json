@@ -15,6 +15,7 @@
       "tradeReason": "trade",
       "bonusesPerDay": 1,
       "minBonusGold": 30,
+      "standBuilding": "market",
       "goods": [
         { "item": "wood", "buy": 28, "sell": 2 },
         { "item": "stone", "buy": 40, "sell": 3 },

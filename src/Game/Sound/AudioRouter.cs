@@ -399,7 +399,7 @@ public sealed class AudioRouter
                 BuildResult.Ok => e.Command switch
                 {
                     PlaceBuildingCommand.KindName or UpgradeBuildingCommand.KindName or UpgradeWallLineCommand.KindName or MoveBuildingCommand.KindName
-                        => AudioEventKeys.BuildingPlaced,
+                        or BuildRoadCommand.KindName => AudioEventKeys.BuildingPlaced,
                     DemolishBuildingCommand.KindName or CancelBuildingCommand.KindName => AudioEventKeys.BuildingRemoved,
                     _ => null,
                 },

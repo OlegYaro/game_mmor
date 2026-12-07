@@ -403,6 +403,57 @@ public sealed class WalkTests
         Assert.Equal([grid.Index(2, 0), grid.Index(3, 1), grid.Index(4, 0)], path);
     }
 
+    [Fact]
+    [Trait("Req", "FR-WORLD-15")]
+    public void ABuiltRoadIsTheFloorOfTheTilesClassAndOutlivesTheWalks()
+    {
+        // Step 3a (A1-18): the class is the better of the built and the trodden one; walks fade back to the built class, never below it.
+        TileChanges tiles = NewTiles();
+        (int x, int y) = Land(120);
+        tiles.AdvanceTo(1000);
+        ulong untouched = Hash(tiles);
+        Assert.True(tiles.SetBuiltRoad(x, y, RoadClass.Trail));
+        Assert.Equal((RoadClass.Trail, 1, 1, 0), (tiles.GetRoadClass(x, y), tiles.TrailTiles, tiles.BuiltRoadTiles, tiles.WalkedTiles));
+
+        StepTo(tiles, x, y, Roads.RoadThreshold);
+        Assert.Equal((RoadClass.Road, 0, 1), (tiles.GetRoadClass(x, y), tiles.TrailTiles, tiles.RoadTiles));
+        Assert.Equal(RoadClass.Trail, tiles.GetBuiltRoad(x, y));
+
+        tiles.AdvanceTo(1000 + ((long)Roads.MaxCounter * Decay));
+        tiles.CompactWalks();
+        Assert.Equal((RoadClass.Trail, 1, 0, 0), (tiles.GetRoadClass(x, y), tiles.TrailTiles, tiles.RoadTiles, tiles.WalkedTiles));
+
+        Assert.True(tiles.SetBuiltRoad(x, y, RoadClass.Paved));
+        Assert.Equal((RoadClass.Paved, 1, Roads.PavedCostPermille), (tiles.GetRoadClass(x, y), tiles.PavedTiles, tiles.GetStepPermille(x, y)));
+        Assert.Equal(Math.Max(PathCosts.MinTileCost, PathCosts.Straight * Roads.PavedCostPermille / 1000), tiles.MinCost);
+
+        // Saved and loaded with the tiles.
+        TileChangesState state = tiles.CaptureState();
+        Assert.Single(state.Roads!);
+        TileChanges restored = NewTiles();
+        restored.AdvanceTo(tiles.Tick);
+        restored.Load(state, new EntityRegistry());
+        Assert.Equal((RoadClass.Paved, Hash(tiles)), (restored.GetRoadClass(x, y), Hash(restored)));
+
+        // A built road on water or with no class is no saved state.
+        (int wx, int wy) = FirstTile(Map, (tx, ty) => Map.Terrain.IsWater(tx, ty));
+        var wet = new RoadChunkState(wx / 32, wy / 32, Mask(wx % 32, wy % 32), [RoadClass.Trail]);
+        Assert.Throws<ArgumentException>(() => NewTiles().Load(new TileChangesState([], [], [], [], [wet]), new EntityRegistry()));
+        var none = new RoadChunkState(x / 32, y / 32, Mask(x % 32, y % 32), [RoadClass.None]);
+        Assert.Throws<ArgumentException>(() => NewTiles().Load(new TileChangesState([], [], [], [], [none]), new EntityRegistry()));
+
+        Assert.True(tiles.SetBuiltRoad(x, y, RoadClass.None));
+        Assert.Equal((RoadClass.None, 0, untouched), (tiles.GetRoadClass(x, y), tiles.BuiltRoadTiles, Hash(tiles)));
+    }
+
+    private static ulong[] Mask(int lx, int ly)
+    {
+        var mask = new ulong[TileChanges.MaskWords];
+        int local = (ly * 32) + lx;
+        mask[local >> 6] |= 1UL << (local & 63);
+        return mask;
+    }
+
     // A 32² world (one chunk) of flat land whose top-left corner is given by rows of '.' (land) and 'r' (river, height 0); no resources.
     private static WorldMap SmallWorld(params string[] rows)
     {

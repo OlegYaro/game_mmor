@@ -583,7 +583,7 @@ public sealed class ChunkManager
         GameWorld world = _world!;
         TerrainMap terrain = world.Map.Terrain;
         TileChanges tiles = world.Tiles;
-        bool anyRoad = tiles.TrailTiles != 0 || tiles.RoadTiles != 0;
+        bool anyRoad = tiles.HasRoads;
         bool anyOccupied = tiles.OccupiedTiles != 0;
         int x0 = coord.X * ChunkCoord.Size;
         int y0 = coord.Y * ChunkCoord.Size;
@@ -708,7 +708,7 @@ public sealed class ChunkManager
                 }
 
                 int variant = WorldArt.OverlayVariantOf(x, y);
-                Vector2I? overlay = tiles.RoadTiles == 0 && tiles.TrailTiles == 0 ? null : art.OverlayTile(tiles.GetRoadClass(x, y), variant);
+                Vector2I? overlay = !tiles.HasRoads ? null : art.OverlayTile(tiles.GetRoadClass(x, y), variant);
                 overlay ??= art.VeinTile(tiles.GetEffectiveResource(x, y), variant);
                 if (overlay is not { } cell)
                 {

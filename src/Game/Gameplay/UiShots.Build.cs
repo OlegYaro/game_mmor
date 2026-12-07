@@ -164,6 +164,74 @@ public partial class UiShots
         GD.Print($"UI_SHOTS clear area: {mode.ClearArea} marks {mode.ClearMarkable} «{mode.Plate?.LineText}»");
         await Shot("b23_clear_area");
         mode.Cancel();
+        await RoadShots(view, art, world);
+    }
+
+    // Step 3a (A1-18, A1-19): the road tool's ghost along a line (green tiles, the plate with the class, the price and «R другая дорога»), the
+    // road laid, the square's ghost as a rectangle and the square laid with a well in its middle and a market at its side.
+    private async Task RoadShots(WorldView view, WorldArt art, Core.Sim.GameWorld world)
+    {
+        CoreSimulation sim = _host.Simulation;
+        BuildMode mode = _root.BuildMode;
+        if (Construction.CenterTile(sim) is not { } center || !FindRoadPreviewSpot(sim, center, out int x, out int y))
+        {
+            GD.Print("UI_SHOTS roads: no free block near the center");
+            return;
+        }
+
+        Give("stone", 60);
+        mode.BeginRoad(area: false);
+        view.Camera.CenterOnWorld(BuildingGeometry.TileTop(art, world, x + 4, y + 3));
+        await Frames(2);
+        mode.BeginRoadDrag(x, y);
+        GetViewport().WarpMouse(view.Camera.WorldToScreen(BuildingGeometry.TileTop(art, world, x + 8, y)));
+        await Frames(6);
+        GD.Print($"UI_SHOTS road ghost {mode.RoadKind} from {x},{y}: {mode.RoadPreview?.Laid} tiles «{mode.Plate?.LineText}»");
+        await Shot("b24_road_ghost");
+        mode.FinishRoad(x + 8, y);
+        _host.Simulation.Step();
+        mode.Cancel();
+        await Frames(6);
+        await Shot("b25_road_laid");
+
+        mode.BeginRoad(area: true);
+        mode.BeginRoadDrag(x + 2, y + 2);
+        GetViewport().WarpMouse(view.Camera.WorldToScreen(BuildingGeometry.TileTop(art, world, x + 6, y + 6)));
+        await Frames(6);
+        GD.Print($"UI_SHOTS square ghost {mode.RoadKind}: {mode.RoadPreview?.Laid} tiles, {mode.RoadPreview?.Reason} «{mode.Plate?.LineText}»");
+        await Shot("b26_square_ghost");
+        mode.FinishRoad(x + 6, y + 6);
+        _host.Simulation.Step();
+        mode.Cancel();
+        Smoke.BuildingRenderSmoke.PutFinished(sim, "well", x + 4, y + 4, 0, []);
+        Smoke.BuildingRenderSmoke.PutFinished(sim, "market", x + 7, y + 3, 0, []);
+        await Frames(10);
+        await Shot("b27_square_well_market");
+    }
+
+    // The top-left tile of a free 10×8 block of plain ground nearest to the center (a trail takes every tile, nothing to clear).
+    private static bool FindRoadPreviewSpot(CoreSimulation sim, (int X, int Y) center, out int x, out int y)
+    {
+        for (int r = 4; r < 48; r++)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    int sx = center.X + dx;
+                    int sy = center.Y + dy;
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r
+                        && BuiltRoads.Plan(sim, sx, sy, sx + 9, sy + 7, true, Core.Tiles.RoadClass.Trail, false) is { Laid: 80, Clearing: 0 })
+                    {
+                        (x, y) = (sx, sy);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        (x, y) = (0, 0);
+        return false;
     }
 
     // The house spot nearest to the center where an order waits only for the clearing (the wood given before).

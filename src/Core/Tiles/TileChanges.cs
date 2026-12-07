@@ -31,8 +31,9 @@ public sealed record OccupancyChunkState(int ChunkX, int ChunkY, IReadOnlyList<u
 /// <param name="Occupancy">Chunks of the occupancy layer with at least one occupied tile.</param>
 /// <param name="Flora">Chunks of the flora layer (stumps, saplings, grown trees).</param>
 /// <param name="Walks">Chunks of the walk layer with a tile whose counter is above 0 at the saved tick.</param>
+/// <param name="Roads">Chunks with a road the player built (step 3a, A1-18); null: none.</param>
 public sealed record TileChangesState(IReadOnlyList<ResourceChunkState> Resources, IReadOnlyList<OccupancyChunkState> Occupancy,
-    IReadOnlyList<FloraChunkState> Flora, IReadOnlyList<WalkChunkState> Walks)
+    IReadOnlyList<FloraChunkState> Flora, IReadOnlyList<WalkChunkState> Walks, IReadOnlyList<RoadChunkState>? Roads = null)
 {
     /// <summary>No changes.</summary>
     public static TileChangesState Empty { get; } = new([], [], [], []);
@@ -304,7 +305,7 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
     /// <summary>
     /// Writes a tag, then per layer the number of non-empty chunks and, for each in ascending chunk index, the index,
     /// the 16 mask words and the changed values in mask order (stocks as Int32, owners as entity ids, flora as state,
-    /// tick and stock, walks as counter, tick and class of the tiles still walked).
+    /// tick and stock, walks as counter, tick and class of the tiles still walked); step 3a: the built roads, only when there is one.
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -335,6 +336,7 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
 
         WriteFlora(writer);
         _walks.Write(writer);
+        _walks.WriteBuilt(writer);
     }
 
     /// <summary>Snapshot of both layers for saving.</summary>
@@ -363,7 +365,7 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
             }
         }
 
-        return new TileChangesState(resources, occupancy, CaptureFlora(), _walks.Capture());
+        return new TileChangesState(resources, occupancy, CaptureFlora(), _walks.Capture(), _walks.BuiltTiles > 0 ? _walks.CaptureBuilt() : null);
     }
 
     /// <summary>
@@ -379,7 +381,7 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(registry);
-        if (ChangedResourceTiles != 0 || OccupiedTiles != 0 || _flora.Count != 0 || _walks.Entries != 0)
+        if (ChangedResourceTiles != 0 || OccupiedTiles != 0 || _flora.Count != 0 || _walks.Entries != 0 || _walks.BuiltTiles != 0)
         {
             throw new InvalidOperationException("Tile changes can only be loaded into an empty layer.");
         }
@@ -390,6 +392,7 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
             LoadOccupancy(state.Occupancy, registry);
             LoadFlora(state.Flora);
             _walks.Load(state.Walks);
+            _walks.LoadBuilt(state.Roads ?? []);
         }
         catch (ArgumentException)
         {

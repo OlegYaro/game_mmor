@@ -12,7 +12,13 @@
       "roadKeepThreshold": 90,
       "trailCostPermille": 800,
       "roadCostPermille": 600,
-      "riverWadePermille": 3000
+      "riverWadePermille": 3000,
+      "pavedCostPermille": 450,
+      "built": [
+        { "class": "trail", "cost": [], "decor": 0 },
+        { "class": "road", "cost": [ { "item": "stone", "count": 1 } ], "era": "village", "decor": 1 },
+        { "class": "paved", "cost": [ { "item": "stone_block", "count": 1 }, { "item": "gold", "count": 2 } ], "era": "town", "decor": 3 }
+      ]
     }
   ]
 }

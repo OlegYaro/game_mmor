@@ -319,7 +319,8 @@ public static class CaravanRules
     }
 
     /// <summary>
-    /// Where an arriving caravan stands: the passable tile on the ring around the available storage of the
+    /// Where an arriving caravan stands: the passable tile on the ring around the player's market (step 3a, A1-19:
+    /// <see cref="TradeBalanceDef.StandBuilding"/>, the finished one nearest to the center), else around the available storage of the
     /// player nearest to the center (squared distance to its footprint, ties: the lower entity index; outposts left out), the one facing the camera (largest x + y), or the
     /// first meeting tile of the center without one; -1 when there is none.
     /// </summary>
@@ -333,11 +334,13 @@ public static class CaravanRules
             return -1;
         }
 
-        EntityId best = EntityId.None;
+        // Step 3a (A1-19): the market, when the player has one, takes the storage's place.
+        EntityId atMarket = sim.Content.Trade.StandBuilding is { } stand && Construction.NearestFinished(sim, stand) is { } market ? market.Building : EntityId.None;
+        EntityId best = atMarket;
         long bestDistance = long.MaxValue;
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         Span<Building> buildings = world.Buildings.Values;
-        for (int i = 0; i < owners.Length; i++)
+        for (int i = 0; i < owners.Length && atMarket == EntityId.None; i++)
         {
             if (!Construction.IsAvailableStorage(world, owners[i], buildings[i]) || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i]))
                 || Outposts.IsOutpost(Construction.DefOf(sim.Content, buildings[i])))

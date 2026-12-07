@@ -678,6 +678,7 @@ public partial class GameRoot : Node
         };
         menu.CancelRequested += BuildMode.Cancel;
         menu.ClearChosen += () => BuildMode.BeginClear(); // step 3a (A1-16): «Расчистить участок»
+        menu.RoadChosen += area => BuildMode.BeginRoad(area); // step 3a (A1-18, A1-19): «Дорога», «Площадь»
         inspector.MoveRequested += entity => BuildMode.BeginMove(entity);
 
         // UI v2 wave 4: the card's remedies — «Назначения» on the building, the maker of a missing input, the storage window.

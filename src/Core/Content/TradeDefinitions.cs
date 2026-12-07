@@ -26,6 +26,10 @@ namespace Core.Content;
 /// <param name="BonusesPerDay">Most deals per game day that move the relation.</param>
 /// <param name="MinBonusGold">A deal moves the relation only when it is worth at least this much gold.</param>
 /// <param name="Goods">What caravans sell and buy, with prices.</param>
+/// <param name="StandBuilding">
+/// Step 3a (A1-19): the caravan stands by the player's finished building of this type nearest to the center (the market) instead of the
+/// storage (<see cref="Trade.CaravanRules.StandTile"/>); the trade itself is the same. Null: the storage only.
+/// </param>
 public sealed record TradeBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -43,7 +47,10 @@ public sealed record TradeBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string TradeReason,
     [property: Range(0, 100)] [property: Description("Most deals per game day that move the relation (provisional).")] int BonusesPerDay,
     [property: Range(0, 100000)] [property: Description("Least gold a deal must be worth to move the relation (provisional).")] int MinBonusGold,
-    IReadOnlyList<TradeGoodDef> Goods) : IContentDef
+    IReadOnlyList<TradeGoodDef> Goods,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Step 3a (A1-19): the caravan stands by the player's finished building of this type nearest to the center (the market) instead of the storage; the trade is the same. Omitted: the storage only.")]
+    string? StandBuilding = null) : IContentDef
 {
     /// <summary>Items every price is for (step 2 wave 2.4б, CUT-12: all goods are priced per ten).</summary>
     public const int PriceCount = 10;

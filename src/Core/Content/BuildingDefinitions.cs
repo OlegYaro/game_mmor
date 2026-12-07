@@ -84,6 +84,10 @@ public sealed record BuildingFootprint(
 /// Outposts only (P-58): the radius in tiles of the territory disc around the building's middle tile; buildings may stand
 /// in it as in the center's territory (<see cref="Buildings.Outposts"/>). 0 for every other building.
 /// </param>
+/// <param name="Amenity">
+/// Step 3a (A1-19): what the finished level gives the houses around it for the coming «Достаток» (A1-09, wave 3а.3): service and decor
+/// points within a radius (<see cref="Buildings.Amenities"/>); null when it gives none.
+/// </param>
 public sealed record BuildingLevelDef(
     IReadOnlyList<ItemAmountDef> Cost,
     [property: Range(1, 100000)] int BuildTicks,
@@ -103,7 +107,22 @@ public sealed record BuildingLevelDef(
     GarrisonDef? Garrison = null,
     [property: Range(0, 4096)]
     [property: Description("Outposts only (P-58): radius in tiles of the territory around the building; other buildings may stand in it. 0 for every other building. Provisional.")]
-    int TerritoryRadius = 0) : IContentSection;
+    int TerritoryRadius = 0,
+    [property: Description("Step 3a (A1-19): service and decor points the finished level gives the houses within its radius, for the coming «Достаток» (A1-09). Omitted: none. Provisional.")]
+    AmenityDef? Amenity = null) : IContentSection;
+
+/// <summary>
+/// Step 3a (A1-19): what a building gives the houses around it — a well water, a market goods, both a place to meet — counted for the
+/// coming «Достаток» (A1-09, wave 3а.3) by <see cref="Buildings.Amenities"/>. Only the points and the reach; the formula comes with the
+/// wave. Provisional.
+/// </summary>
+/// <param name="Service">Service points (water, goods) a tile within the radius gets.</param>
+/// <param name="Decor">Decor points (a well-kept place) a tile within the radius gets.</param>
+/// <param name="Radius">Reach in tiles from the footprint's middle tile (Euclidean).</param>
+public sealed record AmenityDef(
+    [property: Range(0, 100)] int Service,
+    [property: Range(0, 100)] int Decor,
+    [property: Range(1, 64)] int Radius) : IContentSection;
 
 /// <summary>
 /// Fortification of a building level (M4, ADR 0014, <c>docs/research/siege-walls.md</c>). A raised tile is a surface

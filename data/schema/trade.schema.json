@@ -130,6 +130,15 @@
               ],
               "additionalProperties": false
             }
+          },
+          "standBuilding": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Step 3a (A1-19): the caravan stands by the player's finished building of this type nearest to the center (the market) instead of the storage; the trade is the same. Omitted: the storage only."
           }
         },
         "required": [

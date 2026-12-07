@@ -39,8 +39,8 @@ public enum FloraState : byte
 }
 
 /// <summary>
-/// Class of a walked tile (FR-WORLD-15, docs/research/roads-from-paths.md). Values are hashed; save names are
-/// <see cref="TileStateNames.RoadClasses"/>. Append only.
+/// Class of a walked or built tile (FR-WORLD-15, docs/research/roads-from-paths.md; step 3a, A1-18: the roads the player builds). Values
+/// are hashed and ordered from the slowest to the fastest ground; save names are <see cref="TileStateNames.RoadClasses"/>. Append only.
 /// </summary>
 public enum RoadClass : byte
 {
@@ -50,8 +50,11 @@ public enum RoadClass : byte
     /// <summary>A footpath: cheaper and faster to walk.</summary>
     Trail = 1,
 
-    /// <summary>A road: the cheapest and fastest ground.</summary>
+    /// <summary>A road: cheaper and faster than a trail; the best the walkers tread out.</summary>
     Road = 2,
+
+    /// <summary>A paved road (step 3a, A1-18): the cheapest and fastest ground; only built, never trodden out.</summary>
+    Paved = 3,
 }
 
 /// <summary>Stable save names of the tile state enums.</summary>
@@ -61,7 +64,7 @@ public static class TileStateNames
     public static IReadOnlyList<string> Flora { get; } = ["none", "stump", "sapling", "tree", "young", "cleared"];
 
     /// <summary>Save names of <see cref="RoadClass"/>, indexed by value. Append only.</summary>
-    public static IReadOnlyList<string> RoadClasses { get; } = ["none", "trail", "road"];
+    public static IReadOnlyList<string> RoadClasses { get; } = ["none", "trail", "road", "paved"];
 }
 
 /// <summary>
@@ -89,3 +92,13 @@ public sealed record FloraChunkState(int ChunkX, int ChunkY, IReadOnlyList<ulong
 /// <param name="Classes">Class of the tile at the saved tick, in mask order.</param>
 public sealed record WalkChunkState(int ChunkX, int ChunkY, IReadOnlyList<ulong> Mask, IReadOnlyList<int> Counters, IReadOnlyList<long> Ticks,
     IReadOnlyList<RoadClass> Classes);
+
+/// <summary>
+/// Saved form of one 32×32 chunk of the built roads (step 3a, A1-18): the mask of the tiles with a road the player built and, in mask
+/// order, each one's class (a trail, a road or a paved road).
+/// </summary>
+/// <param name="ChunkX">Chunk column.</param>
+/// <param name="ChunkY">Chunk row.</param>
+/// <param name="Mask">16 words of the built-road mask, least significant bit first.</param>
+/// <param name="Classes">Built class of each tile in mask order (never <see cref="RoadClass.None"/>).</param>
+public sealed record RoadChunkState(int ChunkX, int ChunkY, IReadOnlyList<ulong> Mask, IReadOnlyList<RoadClass> Classes);

@@ -47,6 +47,8 @@ public partial class BuildMenu : Control
     private LockedGroup _group = null!;
     private BuildTipCard _card = null!;
     private KitButton _clear = null!;
+    private KitButton _road = null!;
+    private KitButton _square = null!;
     private Label _queue = null!;
     private string _category = string.Empty;
     private string? _previewId;
@@ -68,6 +70,18 @@ public partial class BuildMenu : Control
 
     /// <summary>Step 3a: the «Расчистить» button of the header.</summary>
     public Button ClearButton => _clear;
+
+    /// <summary>
+    /// Step 3a (A1-18, A1-19): the player chose «Дорога» (false) or «Площадь» (true, a paved rectangle); the owner turns the road tool of
+    /// the build mode on.
+    /// </summary>
+    public event Action<bool>? RoadChosen;
+
+    /// <summary>Step 3a: the «Дорога» button of the header.</summary>
+    public Button RoadButton => _road;
+
+    /// <summary>Step 3a: the «Площадь» button of the header.</summary>
+    public Button SquareButton => _square;
 
     /// <summary>
     /// Step 3a (A1-03, A1-16): the queue line of the header («Чертежи: 2 из 8»; empty and hidden while no site waits); its tooltip lists
@@ -152,6 +166,22 @@ public partial class BuildMenu : Control
         };
         _clear.Pressed += ChooseClear;
         header.AddChild(_clear);
+
+        // Step 3a (A1-18, A1-19): the road tool — a road along a line, a square as a paved rectangle.
+        _road = new KitButton("Road", ButtonKind.Secondary, "ui.build.road", BuildIcons.Icon("order_march", Tok.IconS))
+        {
+            TooltipText = "ui.build.road.tip",
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        _road.Pressed += () => ChooseRoad(area: false);
+        header.AddChild(_road);
+        _square = new KitButton("Square", ButtonKind.Secondary, "ui.build.square", BuildIcons.Icon("group_stone", Tok.IconS))
+        {
+            TooltipText = "ui.build.square.tip",
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        _square.Pressed += () => ChooseRoad(area: true);
+        header.AddChild(_square);
         _queue = UiTheme.Label(string.Empty, UiTheme.Muted);
         _queue.Name = "Queue";
         _queue.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
@@ -392,6 +422,14 @@ public partial class BuildMenu : Control
     public void ChooseClear()
     {
         ClearChosen?.Invoke();
+        Visible = false;
+        HideCard();
+    }
+
+    /// <summary>Step 3a: chooses the road tool as a click on «Дорога» (or «Площадь» with <paramref name="area"/>) does: the shelf closes.</summary>
+    public void ChooseRoad(bool area)
+    {
+        RoadChosen?.Invoke(area);
         Visible = false;
         HideCard();
     }

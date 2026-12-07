@@ -560,8 +560,19 @@ public sealed record FogDto(IReadOnlyList<int> ExploredRuns);
 /// <param name="Occupancy">Chunks with occupied tiles.</param>
 /// <param name="Flora">Chunks with stumps, saplings or grown trees (FR-WORLD-04).</param>
 /// <param name="Walks">Chunks with walked tiles whose counter is above 0 at the saved tick (FR-WORLD-15).</param>
+/// <param name="Roads">
+/// Chunks with roads the player built (step 3a, A1-18; the format changed in place, ADR 0040); null when none (a file without the property
+/// loads as none).
+/// </param>
 public sealed record TilesDto(IReadOnlyList<ResourceChunkDto> Resources, IReadOnlyList<OccupancyChunkDto> Occupancy,
-    IReadOnlyList<FloraChunkDto> Flora, IReadOnlyList<WalkChunkDto> Walks);
+    IReadOnlyList<FloraChunkDto> Flora, IReadOnlyList<WalkChunkDto> Walks, IReadOnlyList<RoadChunkDto>? Roads = null);
+
+/// <summary>Roads the player built on one chunk (step 3a, A1-18).</summary>
+/// <param name="X">Chunk column.</param>
+/// <param name="Y">Chunk row.</param>
+/// <param name="Mask">16 words of the built-road mask (same layout as <see cref="ResourceChunkDto.Mask"/>).</param>
+/// <param name="Classes">Built class of each tile in mask order: <c>trail</c>, <c>road</c> or <c>paved</c>.</param>
+public sealed record RoadChunkDto(int X, int Y, IReadOnlyList<ulong> Mask, IReadOnlyList<string> Classes);
 
 /// <summary>Changed resource stocks of one chunk.</summary>
 /// <param name="X">Chunk column.</param>
@@ -593,7 +604,7 @@ public sealed record FloraChunkDto(int X, int Y, IReadOnlyList<ulong> Mask, IRea
 /// <param name="Mask">16 words of the walked-tile mask (same layout as <see cref="ResourceChunkDto.Mask"/>).</param>
 /// <param name="Counters">Walk counter right after the tile's last step, in mask order; it fades from there.</param>
 /// <param name="Ticks">Tick of the tile's last step, in mask order.</param>
-/// <param name="Classes">Class of each tile at the saved tick: <c>none</c>, <c>trail</c> or <c>road</c>.</param>
+/// <param name="Classes">Trodden class of each tile at the saved tick: <c>none</c>, <c>trail</c> or <c>road</c>.</param>
 public sealed record WalkChunkDto(int X, int Y, IReadOnlyList<ulong> Mask, IReadOnlyList<int> Counters, IReadOnlyList<long> Ticks, IReadOnlyList<string> Classes);
 
 /// <summary>State of one RNG stream.</summary>

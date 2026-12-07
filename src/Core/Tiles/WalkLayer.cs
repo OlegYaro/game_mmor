@@ -30,6 +30,10 @@ namespace Core.Tiles;
 /// are not counted, so no trail or road ever forms on a river. The river tiles are fixed by the terrain; while the map
 /// has one, the costs are not uniform. A river is never cheaper than plain ground (the permille is at least 1000), so
 /// <see cref="MinCost"/> and <see cref="CheapArea"/> ignore rivers and the A* heuristic stays admissible.</para>
+/// <para><b>Built roads</b> (step 3a, A1-18, <see cref="Buildings.BuiltRoads"/>): a tile may also carry a road the player built (a trail,
+/// a road or a paved road). It neither fades nor counts walks; the tile's class — what paths cost, steps take and the counts tell — is
+/// the better of its trodden and its built class. The walks keep their own class for the hysteresis, the saves and the hash, so a game
+/// without a built road hashes and plays as before. Built tiles are saved and hashed apart (<see cref="WriteBuilt"/>, <see cref="CaptureBuilt"/>).</para>
 /// </remarks>
 internal sealed class WalkLayer
 {
@@ -67,7 +71,7 @@ internal sealed class WalkLayer
         _chunks = new Chunk?[_chunksPerSide * _chunksPerSide];
         _cheapPerChunk = new int[_chunks.Length];
         _touch = touch;
-        _permille = [PermilleBase, roads.TrailCostPermille, roads.RoadCostPermille];
+        _permille = [PermilleBase, roads.TrailCostPermille, roads.RoadCostPermille, roads.PavedCostPermille];
         _costs = [.. _permille.Select(p => Math.Max(PathCosts.MinTileCost, PathCosts.Straight * p / PermilleBase))];
     }
 
@@ -87,17 +91,26 @@ internal sealed class WalkLayer
     /// <summary>Tiles that are roads now.</summary>
     public int Roads { get; private set; }
 
+    /// <summary>Tiles that are paved roads now (step 3a: only built).</summary>
+    public int Paved { get; private set; }
+
+    /// <summary>Tiles with a road the player built (step 3a, A1-18).</summary>
+    public int BuiltTiles { get; private set; }
+
     /// <summary>Tiles kept in memory (walked and not compacted yet, including faded ones).</summary>
     public int Entries { get; private set; }
 
-    /// <summary>Lower bound of <see cref="Cost"/> over all tiles now: the road cost while a road exists, else the trail cost while a trail exists, else plain ground.</summary>
-    public int MinCost => _costs[Roads > 0 ? (int)RoadClass.Road : Trails > 0 ? (int)RoadClass.Trail : (int)RoadClass.None];
+    /// <summary>
+    /// Lower bound of <see cref="Cost"/> over all tiles now: the cost of the cheapest class that exists (a paved road, a road, a trail),
+    /// else plain ground.
+    /// </summary>
+    public int MinCost => _costs[Paved > 0 ? (int)RoadClass.Paved : Roads > 0 ? (int)RoadClass.Road : Trails > 0 ? (int)RoadClass.Trail : (int)RoadClass.None];
 
     /// <summary>True while no tile is a trail or a road and the map has no river (every tile costs plain ground).</summary>
     public bool IsUniform => !_hasRivers && NoTrails;
 
-    // True while no tile is a trail or a road.
-    private bool NoTrails => Trails == 0 && Roads == 0;
+    // True while no tile is a trail, a road or a paved road.
+    private bool NoTrails => Trails == 0 && Roads == 0 && Paved == 0;
 
     /// <summary>
     /// The rectangle of whole chunks around every chunk with a trail or a road (<see cref="ITileCost.CheapArea"/>):
@@ -166,6 +179,49 @@ internal sealed class WalkLayer
         return ChunkMask.IsSet(chunk.Mask, local) ? Faded(chunk.Counters[local], chunk.Ticks[local], Tick) : 0;
     }
 
+    /// <summary>The road the player built on the tile (step 3a), <see cref="RoadClass.None"/> without one.</summary>
+    public RoadClass BuiltAt(int x, int y) =>
+        BuiltTiles == 0 || _chunks[ChunkOf(x, y)] is not { } chunk ? RoadClass.None : (RoadClass)chunk.Built[ChunkMask.LocalIndex(x, y)];
+
+    /// <summary>
+    /// Builds a road of class <paramref name="kind"/> on the tile, or takes the built road away with <see cref="RoadClass.None"/> (step 3a);
+    /// the tile's class becomes the better of its trodden and its built class. True when the built class changed; a change of the tile's
+    /// class marks its chunk changed.
+    /// </summary>
+    public bool SetBuilt(int x, int y, RoadClass kind)
+    {
+        int chunkIndex = ChunkOf(x, y);
+        Chunk? chunk = _chunks[chunkIndex];
+        if (chunk is null && kind == RoadClass.None)
+        {
+            return false;
+        }
+
+        chunk ??= _chunks[chunkIndex] = new Chunk();
+        int local = ChunkMask.LocalIndex(x, y);
+        var before = (RoadClass)chunk.Built[local];
+        if (before == kind)
+        {
+            return false;
+        }
+
+        int change = (kind == RoadClass.None ? 0 : 1) - (before == RoadClass.None ? 0 : 1);
+        chunk.BuiltCount += change;
+        BuiltTiles += change;
+        chunk.Built[local] = (byte)kind;
+        if (Refresh(chunk, chunkIndex, local))
+        {
+            _touch(chunkIndex);
+        }
+
+        if (chunk.Count == 0 && chunk.BuiltCount == 0)
+        {
+            _chunks[chunkIndex] = null;
+        }
+
+        return true;
+    }
+
     /// <summary>
     /// Moves the layer's clock to <paramref name="tick"/> (not backwards) and lets every class fall whose fall tick has
     /// come; each fall marks its chunk changed.
@@ -183,9 +239,9 @@ internal sealed class WalkLayer
             int chunkIndex = ChunkOf(x, y);
             Chunk chunk = _chunks[chunkIndex]!;
             int local = ChunkMask.LocalIndex(x, y);
-            var before = (RoadClass)chunk.Classes[local];
+            var before = (RoadClass)chunk.Walked[local];
             RoadClass after = Fall(before, Faded(chunk.Counters[local], chunk.Ticks[local], tick));
-            SetClass(chunk, chunkIndex, local, before, after);
+            SetWalked(chunk, chunkIndex, local, after);
             _touch(chunkIndex);
             AddFall(chunk, local, tile);
         }
@@ -210,7 +266,7 @@ internal sealed class WalkLayer
             Entries++;
         }
 
-        var before = (RoadClass)chunk.Classes[local];
+        var before = (RoadClass)chunk.Walked[local];
         if (before != RoadClass.None)
         {
             _falls.Remove((FallTick(chunk.Counters[local], chunk.Ticks[local], before), tile));
@@ -230,8 +286,7 @@ internal sealed class WalkLayer
 
         chunk.Counters[local] = (byte)counter;
         chunk.Ticks[local] = Tick;
-        SetClass(chunk, chunkIndex, local, before, after);
-        if (after != before)
+        if (SetWalked(chunk, chunkIndex, local, after))
         {
             _touch(chunkIndex);
         }
@@ -256,7 +311,7 @@ internal sealed class WalkLayer
                 {
                     int local = (w << 6) + System.Numerics.BitOperations.TrailingZeroCount(word);
                     word &= word - 1;
-                    if (chunk.Classes[local] == (byte)RoadClass.None && Faded(chunk.Counters[local], chunk.Ticks[local], Tick) == 0)
+                    if (chunk.Walked[local] == (byte)RoadClass.None && Faded(chunk.Counters[local], chunk.Ticks[local], Tick) == 0)
                     {
                         ChunkMask.Clear(chunk.Mask, local);
                         chunk.Counters[local] = 0;
@@ -267,7 +322,7 @@ internal sealed class WalkLayer
                 }
             }
 
-            if (chunk.Count == 0)
+            if (chunk.Count == 0 && chunk.BuiltCount == 0)
             {
                 _chunks[i] = null;
             }
@@ -296,7 +351,85 @@ internal sealed class WalkLayer
             {
                 writer.WriteInt32(chunk.Counters[local]);
                 writer.WriteInt64(chunk.Ticks[local]);
-                writer.WriteByte(chunk.Classes[local]);
+                writer.WriteByte(chunk.Walked[local]);
+            });
+        }
+    }
+
+    /// <summary>
+    /// Step 3a: writes the built roads, only when there is one (so a game without them hashes as before): a tag, the number of chunks with
+    /// a built road, then per chunk its index, the mask and per tile the built class.
+    /// </summary>
+    public void WriteBuilt(StateWriter writer)
+    {
+        if (BuiltTiles == 0)
+        {
+            return;
+        }
+
+        writer.WriteString("built_roads");
+        List<int> chunks = [.. Enumerable.Range(0, _chunks.Length).Where(i => _chunks[i] is { BuiltCount: > 0 })];
+        writer.WriteInt32(chunks.Count);
+        foreach (int index in chunks)
+        {
+            Chunk chunk = _chunks[index]!;
+            ulong[] mask = chunk.BuiltMask();
+            writer.WriteInt32(index);
+            ChunkMask.Write(writer, mask);
+            ChunkMask.ForEachSet(mask, local => writer.WriteByte(chunk.Built[local]));
+        }
+    }
+
+    /// <summary>Step 3a: the built roads for saving, in chunk order.</summary>
+    public List<RoadChunkState> CaptureBuilt()
+    {
+        var chunks = new List<RoadChunkState>();
+        for (int i = 0; i < _chunks.Length; i++)
+        {
+            if (_chunks[i] is not { BuiltCount: > 0 } chunk)
+            {
+                continue;
+            }
+
+            ulong[] mask = chunk.BuiltMask();
+            var classes = new List<RoadClass>();
+            ChunkMask.ForEachSet(mask, local => classes.Add((RoadClass)chunk.Built[local]));
+            chunks.Add(new RoadChunkState(i % _chunksPerSide, i / _chunksPerSide, mask, classes));
+        }
+
+        return chunks;
+    }
+
+    /// <summary>
+    /// Step 3a: adds the saved built roads (after <see cref="Load"/>): chunks in strictly ascending order, a trail, a road or a paved road
+    /// per tile, no tile on water or a river.
+    /// </summary>
+    /// <exception cref="ArgumentException">A chunk is inconsistent; the caller clears the layer.</exception>
+    public void LoadBuilt(IReadOnlyList<RoadChunkState> chunks)
+    {
+        int previous = -1;
+        foreach (RoadChunkState? saved in chunks)
+        {
+            ArgumentNullException.ThrowIfNull(saved, nameof(chunks));
+            ArgumentNullException.ThrowIfNull(saved.Classes, nameof(chunks));
+            int chunkIndex = ChunkMask.Validate(saved.ChunkX, saved.ChunkY, saved.Mask, saved.Classes.Count, _chunksPerSide, ref previous);
+            Chunk chunk = _chunks[chunkIndex] ??= new Chunk();
+            int next = 0;
+            ChunkMask.ForEachSet(saved.Mask.ToArray(), local =>
+            {
+                RoadClass kind = saved.Classes[next++];
+                int x = (saved.ChunkX * ChunkCoord.Size) + (local % ChunkCoord.Size);
+                int y = (saved.ChunkY * ChunkCoord.Size) + (local / ChunkCoord.Size);
+                if (kind is not (RoadClass.Trail or RoadClass.Road or RoadClass.Paved)
+                    || (_features[(y * _size) + x] & (TileFeatures.Water | TileFeatures.River)) != 0)
+                {
+                    throw new ArgumentException($"Built road chunk ({saved.ChunkX}, {saved.ChunkY}) tile {local}: class {kind} is no road on dry land.", nameof(chunks));
+                }
+
+                chunk.Built[local] = (byte)kind;
+                chunk.BuiltCount++;
+                BuiltTiles++;
+                Refresh(chunk, chunkIndex, local);
             });
         }
     }
@@ -320,7 +453,7 @@ internal sealed class WalkLayer
             {
                 counters.Add(chunk.Counters[local]);
                 ticks.Add(chunk.Ticks[local]);
-                classes.Add((RoadClass)chunk.Classes[local]);
+                classes.Add((RoadClass)chunk.Walked[local]);
             });
             chunks.Add(new WalkChunkState(i % _chunksPerSide, i / _chunksPerSide, mask, counters, ticks, classes));
         }
@@ -357,7 +490,7 @@ internal sealed class WalkLayer
                 CheckSaved(saved, local, counter, tick, kind);
                 chunk.Counters[local] = (byte)counter;
                 chunk.Ticks[local] = tick;
-                SetClass(chunk, chunkIndex, local, RoadClass.None, kind);
+                SetWalked(chunk, chunkIndex, local, kind);
             });
             chunk.Count = values;
             _chunks[chunkIndex] = chunk;
@@ -376,13 +509,15 @@ internal sealed class WalkLayer
         _falls.Clear();
         Trails = 0;
         Roads = 0;
+        Paved = 0;
+        BuiltTiles = 0;
         Entries = 0;
     }
 
     private void CheckSaved(WalkChunkState saved, int local, int counter, long tick, RoadClass kind)
     {
         int faded = counter >= 1 && counter <= _roads.MaxCounter && tick >= 0 && tick <= Tick ? Faded(counter, tick, Tick) : 0;
-        bool classOk = Enum.IsDefined(kind) && Fall(kind, faded) == kind
+        bool classOk = (kind is RoadClass.None or RoadClass.Trail or RoadClass.Road) && Fall(kind, faded) == kind
             && (counter < _roads.RoadThreshold || kind == Fall(RoadClass.Road, faded))
             && (counter < _roads.TrailThreshold || kind >= Fall(RoadClass.Trail, faded));
         if (faded == 0 || !classOk)
@@ -421,10 +556,26 @@ internal sealed class WalkLayer
         return any ? mask : null;
     }
 
-    private void SetClass(Chunk chunk, int chunkIndex, int local, RoadClass before, RoadClass after)
+    // Sets the trodden class of a tile and refreshes its class; true when the tile's class changed.
+    private bool SetWalked(Chunk chunk, int chunkIndex, int local, RoadClass walked)
     {
+        chunk.Walked[local] = (byte)walked;
+        return Refresh(chunk, chunkIndex, local);
+    }
+
+    // The tile's class becomes the better of its trodden and its built class, with the counts and the cheap area; true when it changed.
+    private bool Refresh(Chunk chunk, int chunkIndex, int local)
+    {
+        var before = (RoadClass)chunk.Classes[local];
+        var after = (RoadClass)Math.Max(chunk.Walked[local], chunk.Built[local]);
+        if (after == before)
+        {
+            return false;
+        }
+
         Trails += (after == RoadClass.Trail ? 1 : 0) - (before == RoadClass.Trail ? 1 : 0);
         Roads += (after == RoadClass.Road ? 1 : 0) - (before == RoadClass.Road ? 1 : 0);
+        Paved += (after == RoadClass.Paved ? 1 : 0) - (before == RoadClass.Paved ? 1 : 0);
         int cheap = (after == RoadClass.None ? 0 : 1) - (before == RoadClass.None ? 0 : 1);
         if (cheap != 0)
         {
@@ -433,11 +584,12 @@ internal sealed class WalkLayer
         }
 
         chunk.Classes[local] = (byte)after;
+        return true;
     }
 
     private void AddFall(Chunk chunk, int local, int tile)
     {
-        var kind = (RoadClass)chunk.Classes[local];
+        var kind = (RoadClass)chunk.Walked[local];
         if (kind != RoadClass.None)
         {
             _falls.Add((FallTick(chunk.Counters[local], chunk.Ticks[local], kind), tile));
@@ -466,7 +618,10 @@ internal sealed class WalkLayer
 
     private int ChunkOf(int x, int y) => ((y / ChunkCoord.Size) * _chunksPerSide) + (x / ChunkCoord.Size);
 
-    /// <summary>One chunk: the mask and per tile the counter after the last step, its tick and the current class.</summary>
+    /// <summary>
+    /// One chunk: the mask of the walked tiles and per tile the counter after the last step, its tick and the trodden class; per tile
+    /// the built road (step 3a) and the tile's class, the better of the two (what paths read).
+    /// </summary>
     private sealed class Chunk
     {
         public ulong[] Mask { get; } = new ulong[ChunkMask.Words];
@@ -475,8 +630,28 @@ internal sealed class WalkLayer
 
         public long[] Ticks { get; } = new long[ChunkMask.TilesPerChunk];
 
+        public byte[] Walked { get; } = new byte[ChunkMask.TilesPerChunk];
+
+        public byte[] Built { get; } = new byte[ChunkMask.TilesPerChunk];
+
         public byte[] Classes { get; } = new byte[ChunkMask.TilesPerChunk];
 
         public int Count { get; set; }
+
+        public int BuiltCount { get; set; }
+
+        public ulong[] BuiltMask()
+        {
+            var mask = new ulong[ChunkMask.Words];
+            for (int local = 0; local < Built.Length; local++)
+            {
+                if (Built[local] != 0)
+                {
+                    ChunkMask.Set(mask, local);
+                }
+            }
+
+            return mask;
+        }
     }
 }

@@ -122,6 +122,27 @@ public partial class GhostPlate : PanelContainer
         ResetSize();
     }
 
+    /// <summary>
+    /// Step 3a (A1-18, A1-19): the plate of the road tool: the class (or «Убрать дорогу») as the name, <paramref name="cost"/> as the price
+    /// (the whole line's while dragging, a tile's before), <paramref name="line"/> under it, red when <paramref name="refused"/>; the keys
+    /// of the tool (R: another class).
+    /// </summary>
+    public void ShowRoad(Simulation sim, string nameKey, string icon, IReadOnlyList<ItemAmountDef> cost, string line, bool refused, bool dragging)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        _icon.Texture = BuildIcons.Icon(icon);
+        _name.Text = Tr(nameKey);
+        ShowCosts(sim, cost);
+        Refused = refused;
+        Waits = false;
+        _line.Text = line;
+        _line.ThemeTypeVariation = refused ? UiTheme.BadText : UiTheme.Muted;
+        _mark.Texture = BuildIcons.State(refused ? "alert" : "check");
+        ShowKeys(false, moving: true, dragging, road: true);
+        Visible = true;
+        ResetSize();
+    }
+
     /// <summary>Puts the plate right of and below the viewport point <paramref name="pointer"/>, turned back inside the canvas.</summary>
     public void Follow(Vector2 pointer)
     {
@@ -172,13 +193,18 @@ public partial class GhostPlate : PanelContainer
     }
 
     // «R повернуть · Shift ещё одну · ПКМ отмена» (a drag: «Отпустить: построить»; the clearing tool: «ЛКМ тянуть: выделить», «Отпустить:
-    // расчистить»).
-    private void ShowKeys(bool rotatable, bool moving, bool dragging, bool clearing = false)
+    // расчистить»; the road tool: «ЛКМ тянуть: проложить», «R другая дорога»).
+    private void ShowKeys(bool rotatable, bool moving, bool dragging, bool clearing = false, bool road = false)
     {
         var keys = new List<(string Key, string Word)>();
         if (clearing)
         {
             keys.Add((Tr("ui.build.keys.lmb"), dragging ? "ui.build.keys.release_clear" : "ui.build.keys.drag_area"));
+        }
+        else if (road)
+        {
+            keys.Add((Tr("ui.build.keys.lmb"), dragging ? "ui.build.keys.release" : "ui.build.keys.drag_road"));
+            keys.Add(("R", "ui.build.keys.road_kind"));
         }
         else if (dragging)
         {

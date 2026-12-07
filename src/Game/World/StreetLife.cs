@@ -330,7 +330,7 @@ public partial class StreetLife : Node
     /// <summary>A tile where the street may stand: on the map, known, walkable, not built on, not a road (a pen also not a trail).</summary>
     public static bool Ground(GameWorld world, int x, int y, bool pen) =>
         BuildingGeometry.InMap(world, x, y) && world.Fog.GetState(x, y) != FogState.Unknown && world.Pathfinder.Grid.IsPassable(x, y)
-        && !world.Tiles.IsOccupied(x, y) && (pen ? world.Tiles.GetRoadClass(x, y) == RoadClass.None : world.Tiles.GetRoadClass(x, y) != RoadClass.Road);
+        && !world.Tiles.IsOccupied(x, y) && (pen ? world.Tiles.GetRoadClass(x, y) == RoadClass.None : world.Tiles.GetRoadClass(x, y) < RoadClass.Road);
 
     // A tile a barrow (any trail or road) or a cart (roads only) may roll on: on the map, in sight now, walkable.
     private static bool Lane(GameWorld world, int x, int y, bool roadOnly)
@@ -341,7 +341,7 @@ public partial class StreetLife : Node
         }
 
         RoadClass road = world.Tiles.GetRoadClass(x, y);
-        return roadOnly ? road == RoadClass.Road : road != RoadClass.None;
+        return roadOnly ? road >= RoadClass.Road : road != RoadClass.None; // a paved road (step 3a) is a road too
     }
 
     // Puts the children, the dog or the pen of a wanted place.
@@ -441,7 +441,7 @@ public partial class StreetLife : Node
             {
                 if (StreetRules.IsLaneStart(x, y) && Lane(world, x, y, roadOnly: false))
                 {
-                    _starts.Add((x, y, world.Tiles.GetRoadClass(x, y) == RoadClass.Road));
+                    _starts.Add((x, y, world.Tiles.GetRoadClass(x, y) >= RoadClass.Road));
                 }
             }
         }

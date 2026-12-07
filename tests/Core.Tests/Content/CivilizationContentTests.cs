@@ -189,8 +189,8 @@ public sealed class CivilizationContentTests
         // The orc camp's buildings are data only (M4BuildingsAreDataUntilTheirSlice); the barracks came with slice C2, the
         // walls, gates, towers and wall stairs with slice C4.
         Assert.Equal(
-            ["bakery", "barracks", "campfire", "chapel", "field", "forge", "gate", "house", "mill", "mine", "outpost", "sawmill", "scout_lodge", "siege_workshop",
-                "smelter", "stonecutter", "storage", "tavern", "tower", "town_hall", "wall", "wall_stairs", "wheat_field"], // wave 4a: the machines, the lodge
+            ["bakery", "barracks", "campfire", "chapel", "field", "forge", "gate", "house", "market", "mill", "mine", "outpost", "sawmill", "scout_lodge", "siege_workshop",
+                "smelter", "stonecutter", "storage", "tavern", "tower", "town_hall", "wall", "wall_stairs", "well", "wheat_field"], // wave 4a: the machines, the lodge; step 3a: the market, the well
             catalog.Buildings.Where(b => b.PlayerBuildable).Select(b => b.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Buildings, b => Assert.True(b.Provisional));
         BuildingDef campfire = catalog.Buildings.Single(b => b.Id == "campfire");
@@ -236,9 +236,9 @@ public sealed class CivilizationContentTests
     {
         ContentCatalog catalog = RealCatalog();
 
-        // The orc camp's hall and huts (M4), the human town's hall and market (M5 slice C3) and the orc bonfire (slice 1d)
-        // stand only in faction settlements.
-        Assert.Equal(["human_hall", "market", "orc_bonfire", "orc_hall", "orc_hut"], catalog.Buildings.Where(b => !b.PlayerBuildable).Select(b => b.Id));
+        // The orc camp's hall and huts (M4), the human town's hall (M5 slice C3) and the orc bonfire (slice 1d) stand only in faction
+        // settlements; the market of the towns is the player's too since step 3a (A1-19).
+        Assert.Equal(["human_hall", "orc_bonfire", "orc_hall", "orc_hut"], catalog.Buildings.Where(b => !b.PlayerBuildable).Select(b => b.Id));
         BuildingDef wall = catalog.Buildings.Single(b => b.Id == "wall");
         BuildingDef gate = catalog.Buildings.Single(b => b.Id == "gate");
         BuildingDef tower = catalog.Buildings.Single(b => b.Id == "tower");
@@ -559,8 +559,8 @@ public sealed class CivilizationContentTests
         // tiers) and the town's fortifications: stone wall, banded gate, stone tower (slice C4; the orc camp's buildings are
         // left out: M4BuildingsAreDataUntilTheirSlice).
         Assert.Equal(
-            ["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "mill 2", "mill 3", "sawmill 2", "sawmill 3", "scout_lodge 1",
-                "siege_workshop 1", "smelter 2", "smelter 3", "stonecutter 2", "stonecutter 3", "storage 3", "tower 2", "town_hall 2", "town_hall 3", "wall 2"],
+            ["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "market 1", "mill 2", "mill 3", "sawmill 2", "sawmill 3",
+                "scout_lodge 1", "siege_workshop 1", "smelter 2", "smelter 3", "stonecutter 2", "stonecutter 3", "storage 3", "tower 2", "town_hall 2", "town_hall 3", "wall 2"],
             catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
                 .Where(x => x.Cost.Any(c => c.Item is "lumber" or "stone_block")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal));
 
@@ -572,9 +572,9 @@ public sealed class CivilizationContentTests
             .Select(x => $"{x.Id} {x.Level}").ToArray());
         Assert.Equal(["storage 1"], unlocks["camp"]);
         // Wave 3 (MOT-003): the village opens the mine, the smelter, the forge, the stonecutter, the mill, the bakery, the wheat
-        // field and the tavern; the town the chapel.
-        Assert.Equal(["bakery 1", "bakery 2", "barracks 1", "forge 1", "forge 2", "gate 1", "mill 1", "mill 2", "mine 1", "outpost 1", "sawmill 2", "scout_lodge 1", "smelter 1",
-                "smelter 2", "stonecutter 1", "stonecutter 2", "storage 2", "tavern 1", "tower 1", "wall 1", "wall_stairs 1", "wheat_field 1"],
+        // field and the tavern (step 3a: the market and the well); the town the chapel.
+        Assert.Equal(["bakery 1", "bakery 2", "barracks 1", "forge 1", "forge 2", "gate 1", "market 1", "mill 1", "mill 2", "mine 1", "outpost 1", "sawmill 2", "scout_lodge 1",
+                "smelter 1", "smelter 2", "stonecutter 1", "stonecutter 2", "storage 2", "tavern 1", "tower 1", "wall 1", "wall_stairs 1", "well 1", "wheat_field 1"],
             unlocks["village"].Order(StringComparer.Ordinal));
         Assert.Equal(["bakery 3", "barracks 2", "chapel 1", "forge 3", "gate 2", "mill 3", "sawmill 3", "siege_workshop 1", "smelter 3", "stonecutter 3", "storage 3",
                 "tower 2", "wall 2"],
@@ -611,9 +611,9 @@ public sealed class CivilizationContentTests
 
         string[] goldLevels = [.. catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
             .Where(x => x.Cost.Any(c => c.Item == "gold")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal)];
-        Assert.Equal(["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "house 3", "mill 2", "mill 3", "sawmill 2",
+        Assert.Equal(["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "house 3", "market 1", "mill 2", "mill 3", "sawmill 2",
             "sawmill 3", "scout_lodge 1", "siege_workshop 1", "smelter 2", "smelter 3", "stonecutter 2", "stonecutter 3", "storage 3", "tavern 1", "tower 2",
-            "town_hall 2", "town_hall 3"], goldLevels);
+            "town_hall 2", "town_hall 3", "well 1"], goldLevels); // step 3a (A1-19, AX28): the market and the well take gold
 
         const string BuildingsFile = "buildings/buildings.json";
         AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "house")["eraLimits"] = JsonNode.Parse("[ 4, 10, 24 ]")),
@@ -645,6 +645,29 @@ public sealed class CivilizationContentTests
             ContentErrorKind.Reference, BuildingsFile, "$.items[6].replaces");
         AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "town_hall")["levels"]![0]!["requirements"] = JsonNode.Parse("""[ { "kind": "population", "value": "wood" } ]""")),
             ContentErrorKind.Reference, BuildingsFile, "$.items[6].levels[0].requirements[0].value");
+    }
+
+    /// <summary>
+    /// Step 3a (A1-18, A1-19): the built roads name real items and eras, each class once, a paved road walks faster than a road; the muster
+    /// building and the caravan's stand are buildings.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-MOD-01")]
+    public void BuiltRoadsAndTheSquaresBuildingsAreChecked()
+    {
+        const string Roads = "balance/roads.json";
+        AssertSingleError(LoadWith(Roads, items => Item(items, "roads")["built"]![1]!["cost"]![0]!["item"] = "asphalt"),
+            ContentErrorKind.Reference, Roads, "$.items[0].built[1].cost[0].item");
+        AssertSingleError(LoadWith(Roads, items => Item(items, "roads")["built"]![2]!["era"] = "space_age"),
+            ContentErrorKind.Reference, Roads, "$.items[0].built[2].era");
+        AssertSingleError(LoadWith(Roads, items => Item(items, "roads")["built"]![2]!["class"] = "road"),
+            ContentErrorKind.Validation, Roads, "$.items[0].built[2].class");
+        AssertSingleError(LoadWith(Roads, items => Item(items, "roads")["pavedCostPermille"] = 600),
+            ContentErrorKind.Validation, Roads, "$.items[0].pavedCostPermille");
+        AssertSingleError(LoadWith("balance/campaign.json", items => Item(items, "campaign")["musterBuilding"] = "wood"),
+            ContentErrorKind.Reference, "balance/campaign.json", "$.items[0].musterBuilding");
+        AssertSingleError(LoadWith("balance/trade.json", items => Item(items, "trading")["standBuilding"] = "agora"),
+            ContentErrorKind.Reference, "balance/trade.json", "$.items[0].standBuilding");
     }
 
     [Fact]
