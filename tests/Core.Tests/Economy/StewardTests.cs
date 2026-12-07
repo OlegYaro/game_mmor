@@ -214,13 +214,32 @@ public sealed class StewardTests
         sim.Step(2);
         Assert.Single(WorkCrews.Of(sim.World, sawmill));
 
-        // A pinned building that is gone loses its pin at the next look.
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-04")]
+    public void ADemolishedPinnedBuildingLosesItsPinAtOnceAndTheGameStillLoads()
+    {
+        (Simulation sim, _) = NewSettlement();
+        EntityId sawmill = Build(sim, "sawmill");
         sim.Enqueue(new PinCommand(string.Empty, sawmill, On: true));
         sim.Step();
+
+        // Saved right after the demolition, before the steward's next look.
         sim.Enqueue(new DemolishBuildingCommand(sawmill));
         sim.Step();
-        Residents.ResidentTestWorld.StepTo(sim, NextHour(sim) + 1);
+        Assert.Empty(sim.World!.PinnedBuildings);
+        SaveLoadResult loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content);
+        Assert.True(loaded.Succeeded, loaded.Error?.Message);
+
+        // The next building takes the freed entity slot: it is not pinned by itself, and pinning it leaves one entry.
+        EntityId next = Build(sim, "sawmill");
         Assert.Empty(sim.World.PinnedBuildings);
+        sim.Enqueue(new PinCommand(string.Empty, next, On: true));
+        sim.Step();
+        Assert.Equal([next], sim.World.PinnedBuildings);
+        SaveLoadResult again = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content);
+        Assert.True(again.Succeeded, again.Error?.Message);
     }
 
     [Fact]

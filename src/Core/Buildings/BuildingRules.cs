@@ -679,12 +679,14 @@ internal static class BuildingRules
         return lost;
     }
 
-    // Frees the footprint and destroys the entity (with its stock) at once, a waiting site leaving the queue; see the class remarks.
+    // Frees the footprint and destroys the entity (with its stock) at once, a waiting site leaving the queue and a pinned building
+    // losing its pin (a save holds living entities only); see the class remarks.
     private static void Remove(Simulation sim, GameWorld world, EntityId entity, Building building, BuildingDef def)
     {
         (int width, int height) = Construction.FootprintOf(def, building.Rotation);
         Release(world, entity, building.X, building.Y, width, height, 0, 0, 0, 0);
         Blueprints.Remove(world, entity);
+        world.PinnedBuildingList.Remove(entity);
         sim.Entities.Destroy(entity);
     }
 
