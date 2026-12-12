@@ -27,17 +27,35 @@ namespace Core.Raids;
 /// rest is lost; the relation with the faction gets <see cref="FactionBalanceDef.PlunderReason"/> (−50); the treasury is
 /// empty and the camp sends no raid for <see cref="FactionBalanceDef.PlunderRecoveryDays"/> days
 /// (<see cref="SettlementRecord.StateUntilTick"/>; it stays on the map while the hero is near). The raid ends.</para>
-/// <para><b>Destruction</b> (aim <c>destroy</c>): the fighters strike the camp's hall (the building whose level defends as a
+/// <para><b>Burning</b> (step 4, wave 4.13, A3-21: «Разорить» on a camp still recovering from the last plunder, <see cref="Burns"/>; before it the
+/// aim <c>destroy</c>): the fighters strike the camp's hall (the building whose level defends as a
 /// <c>hall</c>) like a gate (<see cref="Fortifications.TryStrikeGate"/>). At 0 the camp is destroyed: the relation gets
 /// <see cref="FactionBalanceDef.DestroyReason"/> (−80), its buildings burn (<see cref="Burn"/>: a picture only) and leave the map with
 /// what is left of its garrison, the
 /// record is <see cref="SettlementState.Destroyed"/> with no garrison and no treasury (it sends no raid any more), and the
 /// faction plans its retaliation 3–7 days ahead (<see cref="RaidDecision.ScheduleRetaliation"/>, ×1.5). The raid ends.</para>
-/// <para><b>Subjugation</b> (aim <c>subjugate</c>, wave 6): the hold of <see cref="SubjugationRules"/>, started and stopped like the
-/// plunder (the same <see cref="SettlementRecord.PlunderEndTick"/>).</para>
+/// <para><b>Take</b> (aim <c>take</c>, step 4 wave 4.13; the subjugation of wave 6 before): the hold of <see cref="TakeRules"/>, started and stopped
+/// like the plunder (the same <see cref="SettlementRecord.PlunderEndTick"/>).</para>
 /// </remarks>
 public static class PlunderRules
 {
+    /// <summary>
+    /// True while a camp «Разорить» aims at is still recovering from the last plunder (step 4, wave 4.13, A3-21): this time it is burnt — the hall is
+    /// the target and its fall destroys the camp (the old aim <c>destroy</c>); a fresh camp is plundered.
+    /// </summary>
+    public static bool Burns(Simulation sim, SettlementRecord camp)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return camp.AssaultMode == AssaultMode.Plunder && Recovering(sim, camp);
+    }
+
+    /// <summary>True while <paramref name="camp"/> recovers from a plunder (its <see cref="SettlementRecord.StateUntilTick"/> lies ahead).</summary>
+    public static bool Recovering(Simulation sim, SettlementRecord camp)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return camp.StateUntilTick != FactionTable.Never && sim.Tick < camp.StateUntilTick;
+    }
+
     /// <summary>Defense kind of a camp's hall.</summary>
     public const string HallKind = "hall";
 
@@ -47,7 +65,7 @@ public static class PlunderRules
     /// <summary>End reason of a raid that destroyed its camp.</summary>
     public const string Destroyed = "destroyed";
 
-    /// <summary>End reason of a raid that held its camp until it was subjugated (wave 6, <see cref="SubjugationRules"/>).</summary>
+    /// <summary>End reason of a raid that held its camp until it was taken (wave 6: subjugated; step 4, wave 4.13, <see cref="TakeRules"/>).</summary>
     public const string Subjugated = "subjugated";
 
     /// <summary>The plunder and destruction step of the engaged raid <paramref name="party"/> on settlement index <paramref name="index"/>.</summary>
@@ -62,15 +80,20 @@ public static class PlunderRules
             return;
         }
 
-        if (camp.AssaultMode is not (AssaultMode.Plunder or AssaultMode.Subjugate) || SettlementMaterializer.TemplateOf(sim.Content, camp) is not { } template)
+        if (camp.AssaultMode is not (AssaultMode.Plunder or AssaultMode.Take) || SettlementMaterializer.TemplateOf(sim.Content, camp) is not { } template)
         {
             return;
         }
 
-        if (camp.AssaultMode == AssaultMode.Subjugate)
+        if (camp.AssaultMode == AssaultMode.Take)
         {
-            SubjugationRules.UpdateHold(sim, world, index, template, members); // wave 6: the hold runs like the plunder
+            TakeRules.UpdateHold(sim, world, index, template, members); // wave 6, step 4 wave 4.13: the hold runs like the plunder
             return;
+        }
+
+        if (Burns(sim, camp))
+        {
+            return; // step 4, wave 4.13: a plundered camp is burnt — its hall falls (above), no second plunder
         }
 
         bool near = AnyWithin(sim, members, camp, template.PlunderRadiusTiles);
@@ -78,7 +101,8 @@ public static class PlunderRules
         {
             if (near && !GarrisonHolds(sim, world, camp, template.PlunderRadiusTiles))
             {
-                long end = sim.Tick + template.PlunderTicks;
+                // Step 4, wave 4.14 (A3-33): the chief's hall is the stronghold's final — once he runs, fell, fled or yielded no hours of plunder.
+                long end = sim.Tick + (ChiefHallRules.HoldIsOver(sim, world, camp) ? 0 : template.PlunderTicks);
                 world.Factions.SettlementsList[index] = camp with { PlunderEndTick = end };
                 world.AddFactionEvent(sim.Tick, FactionEventKind.PlunderStarted, camp.Faction, camp.Id, string.Empty, 0, 0, CompassDirection.North, end);
                 sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The garrison of settlement {id} has fallen: the plunder ends at tick {end}",
@@ -99,6 +123,33 @@ public static class PlunderRules
         {
             Plunder(sim, world, index, template);
             PlayerRaidRules.End(sim, world, Plundered);
+        }
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.11 (A3-05, <see cref="SiegeDayRules"/>): the garrison of settlement index <paramref name="index"/> surrendered to the
+    /// envoys of the player's campaign; the camp is taken by its aim without a storm — plundered (the garrison lays down its arms first), burnt
+    /// (a plundered one, <see cref="Burns"/>) or taken — and the campaign ends as it would after a storm.
+    /// </summary>
+    internal static void Surrender(Simulation sim, GameWorld world, int index)
+    {
+        SettlementRecord camp = world.Factions.SettlementsList[index];
+        ChiefHallRules.Yield(sim, world, camp.Id); // step 4, wave 4.14 (A3-33): a stronghold's chief yields with his garrison
+        switch (camp.AssaultMode)
+        {
+            case AssaultMode.Plunder when Burns(sim, camp):
+                Destroy(sim, world, index);
+                PlayerRaidRules.End(sim, world, Destroyed);
+                break;
+            case AssaultMode.Take:
+                TakeRules.Take(sim, world, index);
+                PlayerRaidRules.End(sim, world, Subjugated);
+                break;
+            case AssaultMode.Plunder when SettlementMaterializer.TemplateOf(sim.Content, camp) is { } template:
+                SettlementMaterializer.StandDown(sim, world, index);
+                Plunder(sim, world, index, template);
+                PlayerRaidRules.End(sim, world, Plundered);
+                break;
         }
     }
 
@@ -181,6 +232,7 @@ public static class PlunderRules
     {
         ContentCatalog content = sim.Content;
         SettlementRecord camp = world.Factions.SettlementsList[index];
+        ChiefHallRules.OnFell(sim, world, camp.Id); // step 4, wave 4.14 (A3-33): the hall is won before the milestones are counted
         var lines = new List<(string Item, int Count)>();
         if (camp.Treasury > 0)
         {
@@ -210,10 +262,15 @@ public static class PlunderRules
         }
 
         CampaignRules.OnPlundered(world, gold, total - gold); // wave 5b-2: the campaign's report
+        WagonRules.OnPlundered(sim, world); // step 4, wave 4.10 (A3-19): the camp's food goes onto the train
+        LootRules.OnHolderTaken(sim, world, camp.Id); // step 3b, wave 3б.13 (A2-18): what its raids carried off comes back, with more
         Siege.Engines.EngineTrophies.TakeFrom(sim, world, camp); // wave 4a (Б20): the camp's engine blueprint, its rams and mantlets
+        Heroes.WarTrophyRules.OnCampFell(sim, world, camp); // step 4, wave 4.18 (A3-30): the camp's banner in the hall
 
-        DefId reason = content.TryGetId(content.Factions.PlunderReason, out DefId plunderReason) ? plunderReason : default;
-        bool covered = Battle.BattleRules.OnTaken(sim, camp.Id, Heroes.ChiefDeeds.CampPlundered, reason);
+        // Step 3b, wave 3б.9 (A2-17): a stand taken brings the fame of its own deed and no relation mark (its clan's answer is its week of peace).
+        string deed = camp.IsStand ? Heroes.ChiefDeeds.StandTaken : Heroes.ChiefDeeds.CampPlundered;
+        DefId reason = !camp.IsStand && content.TryGetId(content.Factions.PlunderReason, out DefId plunderReason) ? plunderReason : default;
+        bool covered = Battle.BattleRules.OnTaken(sim, camp.Id, deed, reason);
         if (!covered && reason.Value > 0)
         {
             RelationRules.Add(sim, FactionIds.Player, camp.Faction, reason, camp.Id);
@@ -229,12 +286,18 @@ public static class PlunderRules
         };
         world.AddFactionEvent(sim.Tick, FactionEventKind.SettlementPlundered, camp.Faction, camp.Id, string.Empty, total, camp.Treasury,
             CompassDirection.North, 0);
+        AbductionRules.OnHolderTaken(sim, world, camp.Id); // step 3b, wave 3б.11 (A2-19): who they held comes home
         if (!covered)
         {
-            Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.CampPlundered); // wave 5a
+            Heroes.ChiefRules.OnDeed(sim, deed); // wave 5a
         }
 
-        Heroes.PartyRules.OnCampPlundered(sim, camp.Faction); // wave 5b: a milestone of the goal
+        if (camp.IsStand)
+        {
+            StandRules.OnTaken(sim, world, index, Plundered); // step 3b, wave 3б.9: a stand plundered is left for good
+        }
+
+        Heroes.PartyRules.OnCampPlundered(sim, camp.Faction, camp.IsStand); // wave 5b: a milestone of the goal
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Settlement {id} of {faction} is plundered: {items} items, {gold} gold of its treasury",
             LogField.Of("id", camp.Id), LogField.Of("faction", FactionIds.NameOf(content, camp.Faction)), LogField.Of("items", total),
             LogField.Of("gold", camp.Treasury));
@@ -245,13 +308,19 @@ public static class PlunderRules
     {
         ContentCatalog content = sim.Content;
         SettlementRecord camp = world.Factions.SettlementsList[index];
-        DefId reason = content.TryGetId(content.Factions.DestroyReason, out DefId destroyReason) ? destroyReason : default;
-        bool covered = Battle.BattleRules.OnTaken(sim, camp.Id, Heroes.ChiefDeeds.CampDestroyed, reason); // iteration 2 (Б21): the result writes them
+        ChiefHallRules.OnFell(sim, world, camp.Id); // step 4, wave 4.14 (A3-33): the hall is won before the milestones are counted
+
+        // Step 3b, wave 3б.9 (A2-17, P-314): a stand's own deed, and no relation mark: the −80 of a camp destroyed fades for months and speeds the
+        // clan's anger by half, which would undo the stand's week of peace (SpiralScenarioTests: seed 1001 848 ‰ with the mark, 864 ‰ without).
+        string deed = camp.IsStand ? Heroes.ChiefDeeds.StandTaken : Heroes.ChiefDeeds.CampDestroyed;
+        DefId reason = !camp.IsStand && content.TryGetId(content.Factions.DestroyReason, out DefId destroyReason) ? destroyReason : default;
+        bool covered = Battle.BattleRules.OnTaken(sim, camp.Id, deed, reason); // iteration 2 (Б21): the result writes them
         if (!covered && reason.Value > 0)
         {
             RelationRules.Add(sim, FactionIds.Player, camp.Faction, reason, camp.Id);
         }
 
+        Heroes.WarTrophyRules.OnCampFell(sim, world, camp); // step 4, wave 4.18 (A3-30): the camp's banner in the hall
         int burnt = Burn(sim, world, camp.Id);
         int removed = SettlementMaterializer.RemoveFromMap(sim, world, camp);
         world.Factions.SettlementsList[index] = camp with
@@ -263,14 +332,22 @@ public static class PlunderRules
             AssaultMode = AssaultMode.None,
             PlunderEndTick = FactionTable.Never,
         };
-        bool retaliation = RaidDecision.ScheduleRetaliation(sim, camp.Faction, camp.Id);
+        // Step 3b, wave 3б.9 (A2-17, P-314): a stand burnt brings its clan's peace, not its retaliation.
+        bool retaliation = !camp.IsStand && RaidDecision.ScheduleRetaliation(sim, camp.Faction, camp.Id);
         world.AddFactionEvent(sim.Tick, FactionEventKind.SettlementDestroyed, camp.Faction, camp.Id, string.Empty, removed, 0, CompassDirection.North, 0);
+        AbductionRules.OnHolderTaken(sim, world, camp.Id); // step 3b, wave 3б.11 (A2-19): who they held comes home
+        LootRules.OnHolderTaken(sim, world, camp.Id); // step 3b, wave 3б.13 (A2-18): what its raids carried off comes back, with more
         if (!covered)
         {
-            Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.CampDestroyed); // wave 5a
+            Heroes.ChiefRules.OnDeed(sim, deed); // wave 5a
         }
 
-        Heroes.PartyRules.OnCampDestroyed(sim, camp.Faction); // wave 5b: milestones of the goal, the last camp wins the party
+        if (camp.IsStand)
+        {
+            StandRules.OnTaken(sim, world, index, Destroyed);
+        }
+
+        Heroes.PartyRules.OnCampDestroyed(sim, camp.Faction, camp.IsStand); // wave 5b: milestones of the goal, the last camp wins the party
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory,
             "Settlement {id} of {faction} is destroyed ({removed} entities gone, {burnt} buildings burnt); retaliation planned: {planned}",
             LogField.Of("id", camp.Id), LogField.Of("faction", FactionIds.NameOf(content, camp.Faction)), LogField.Of("removed", removed),
@@ -309,7 +386,9 @@ public static class PlunderRules
     {
         foreach (EntityId fighter in SettlementMaterializer.GarrisonOf(sim, world, camp))
         {
-            if (!sim.Content.Get<UnitDef>(world.Combatants.Get(fighter).Unit).IsRanged && AnyWithin(sim, [fighter], camp, tiles))
+            // Step 4, wave 4.14 (A3-33): a stronghold's chief on the run holds nothing up.
+            if (!sim.Content.Get<UnitDef>(world.Combatants.Get(fighter).Unit).IsRanged && AnyWithin(sim, [fighter], camp, tiles)
+                && !ChiefHallRules.IsFleeing(sim, world, camp, fighter))
             {
                 return true;
             }

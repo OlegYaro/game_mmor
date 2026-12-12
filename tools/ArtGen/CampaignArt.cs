@@ -171,4 +171,87 @@ public static class CampaignArt
         c.FillEllipse(14, 9, 5, 4, new Rgba(170, 160, 140, 60));
         return c;
     }
+
+    /// <summary>
+    /// Step 3b, wave 3б.10 (A2-17): the heap of loot of a raid's stand — a crate, two sacks, a red pelt thrown over them and two spears leaning on
+    /// the pile; what a stand has that a camp's huts do not show.
+    /// </summary>
+    public static Canvas StandLoot()
+    {
+        Canvas c = new(ObjectArt.CellSize, ObjectArt.CellSize);
+        c.FillEllipse(3, 21, 26, 7, new Rgba(20, 20, 24, 70));
+        // The crate with its band.
+        c.FillAndOutline([new Pt(5, 24), new Pt(5, 16), new Pt(14, 16), new Pt(14, 24)], Rgba.Hex(0x8A6A3C), Black);
+        c.Line(5, 20, 13, 20, Rgba.Hex(0x5A3B22));
+        c.Line(9, 16, 9, 23, Rgba.Hex(0x5A3B22));
+        // Two sacks, one behind the other, tied at the neck.
+        c.FillEllipse(14, 15, 9, 10, Rgba.Hex(0xB89A58));
+        c.FillEllipse(18, 18, 9, 8, Rgba.Hex(0xA68848));
+        c.Line(18, 15, 20, 15, Rgba.Hex(0x5A3B22));
+        c.Line(22, 18, 24, 18, Rgba.Hex(0x5A3B22));
+        // The pelt over the crate and a few coins spilled in front.
+        c.FillAndOutline([new Pt(4, 17), new Pt(12, 14), new Pt(16, 18), new Pt(10, 20)], Rgba.Hex(0x9A3A2A), Black);
+        c.Set(11, 26, Rgba.Hex(0xE2B93A));
+        c.Set(13, 27, Rgba.Hex(0xE2B93A));
+        c.Set(15, 26, Rgba.Hex(0xF2D060));
+        // Two spears leaning on the pile, their heads up.
+        Rgba shaft = Rgba.Hex(0x6A4A2A);
+        c.Line(24, 25, 28, 6, shaft);
+        c.Line(27, 25, 29, 9, shaft.Scale(80));
+        c.FillAndOutline([new Pt(27, 7), new Pt(28, 2), new Pt(30, 7)], Rgba.Hex(0xB8BCC4), Black);
+        c.FillAndOutline([new Pt(28, 10), new Pt(29, 5), new Pt(31, 10)], Rgba.Hex(0xB8BCC4), Black);
+        return c;
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.10 (A2-17): a tent of a stand burnt or left — two charred poles leaning together over a blackened heap of canvas, a ring of
+    /// soot on the ground; the abandoned stand's tents.
+    /// </summary>
+    public static Canvas StandTentBurnt()
+    {
+        Canvas c = new(ObjectArt.CellSize, ObjectArt.CellSize);
+        c.FillEllipse(3, 18, 26, 9, new Rgba(26, 24, 22, 170));
+        Rgba char1 = Rgba.Hex(0x2A2420);
+        Rgba char2 = Rgba.Hex(0x3C342C);
+        // The burnt canvas heap with a torn edge.
+        c.FillAndOutline([new Pt(6, 25), new Pt(10, 20), new Pt(15, 22), new Pt(20, 19), new Pt(26, 25)], char2, Black);
+        c.FillAndOutline([new Pt(10, 25), new Pt(14, 22), new Pt(19, 23), new Pt(22, 25)], char1, Black);
+        // The poles, burnt to stumps, leaning together.
+        c.Line(9, 24, 14, 8, char1);
+        c.Line(10, 24, 15, 9, char2);
+        c.Line(23, 24, 17, 10, char1);
+        c.Line(22, 24, 16, 11, char2);
+        c.Set(14, 7, Rgba.Hex(0x6A4A2A));
+        // Embers still red in the heap and a wisp of ash.
+        c.Set(13, 23, Rgba.Hex(0xC4521E));
+        c.Set(18, 22, Rgba.Hex(0xE8742A));
+        c.Set(16, 24, Rgba.Hex(0xC4521E));
+        c.FillEllipse(14, 14, 6, 4, new Rgba(150, 146, 140, 70));
+        return c;
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.10 (A2-17): the cold fire place of a stand left or burnt — a ring of blackened stones round grey ash, a half-burnt log
+    /// and a last ember; it stands where the stand's bonfire stood.
+    /// </summary>
+    public static Canvas StandAshes()
+    {
+        Canvas c = new(ObjectArt.CellSize, ObjectArt.CellSize);
+        c.FillEllipse(5, 17, 22, 10, new Rgba(34, 32, 30, 190));
+        c.FillEllipse(8, 19, 16, 6, new Rgba(120, 116, 110, 230));
+        Rgba stone = Rgba.Hex(0x4A4844);
+        for (int k = 0; k < 8; k++)
+        {
+            int x = 16 + (k switch { 0 => -9, 1 => -6, 2 => 0, 3 => 6, 4 => 9, 5 => 6, 6 => 0, _ => -6 });
+            int y = 23 + (k switch { 0 => 0, 1 => 3, 2 => 4, 3 => 3, 4 => 0, 5 => -3, 6 => -4, _ => -3 });
+            c.FillEllipse(x - 1, y - 1, 3, 2, stone);
+        }
+
+        Rgba log = Rgba.Hex(0x2A2420);
+        c.Line(11, 24, 20, 21, log);
+        c.Line(12, 21, 19, 24, log.Shift(14));
+        c.Set(16, 22, Rgba.Hex(0xC4521E));
+        c.FillEllipse(13, 12, 6, 4, new Rgba(160, 156, 150, 60));
+        return c;
+    }
 }

@@ -36,27 +36,64 @@ public static class BattleModeRules
     /// True when <paramref name="theatre"/> opens the mode: the defence of the city from its deployment on (03 §17.2: the threat is the
     /// city's, with «К обороне» in the raid block); the player's assault from its approaches at the field camp on (wave 3b, Б22 part 2).
     /// </summary>
-    public static bool Opens(BattleTheatre theatre)
+    /// <remarks>
+    /// Step 4, wave 4.3 (CUT-20, Р15): a small raid (<see cref="BattleScale.Small"/>: up to <c>battle.json smallRaidMaxFighters</c> without engines)
+    /// opens nothing — the city's windows stay, the guards take their posts by themselves — unless the player expanded it with «К бою»
+    /// (<paramref name="expanded"/>: its id).
+    /// </remarks>
+    public static bool Opens(BattleTheatre theatre, int expanded = BattleSetup.None)
     {
         ArgumentNullException.ThrowIfNull(theatre);
         return theatre.Kind switch
         {
-            BattleKind.Defense => theatre.Phase is BattlePhase.Deploy or BattlePhase.Fight,
+            BattleKind.Defense => theatre.Phase is BattlePhase.Deploy or BattlePhase.Fight && (!IsSmall(theatre) || theatre.Id == expanded),
             BattleKind.Assault => theatre.Phase is BattlePhase.Approach or BattlePhase.Assault or BattlePhase.Withdraw,
             _ => false,
         };
+    }
+
+    /// <summary>Step 4, wave 4.3 (CUT-20): true for the city's defence against a small raid (<see cref="BattleScale.Small"/>).</summary>
+    public static bool IsSmall(BattleTheatre theatre)
+    {
+        ArgumentNullException.ThrowIfNull(theatre);
+        return theatre.Kind == BattleKind.Defense && theatre.Scale == BattleScale.Small;
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.3 (CUT-20): the city's small defence «К бою» may expand into the battle mode now — not expanded yet (<paramref name="expanded"/>)
+    /// and not over — or null.
+    /// </summary>
+    public static BattleTheatre? Expandable(GameWorld world, int expanded)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return BattleRules.CityTheatre(world) is { } city && IsSmall(city) && city.Id != expanded
+            && city.Phase is BattlePhase.Threat or BattlePhase.Deploy or BattlePhase.Fight ? city : null;
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.3 (CUT-20): the compact news of a small raid's result — the outcome's key, our fallen, theirs, the attackers who got away and the
+    /// loads they carried off.
+    /// </summary>
+    public static (string OutcomeKey, int Ours, int Theirs, int Fled, int Loads) SmallSummary(BattleTheatre theatre, BattleResult result)
+    {
+        ArgumentNullException.ThrowIfNull(theatre);
+        ArgumentNullException.ThrowIfNull(result);
+        BattleSide ours = theatre.Setup.AttackerFaction == 0 ? BattleSide.Attacker : BattleSide.Defender;
+        int ourFallen = result.Fallen.Count(c => c.Side == ours);
+        return ("ui.battle.outcome." + BattleNames.Outcomes[(int)result.Outcome], ourFallen, result.Fallen.Count - ourFallen, theatre.Party.Survivors,
+            result.Loot.Count);
     }
 
     /// <summary>
     /// The theatre the mode should show in <paramref name="world"/> now, or null (also right after a load in the middle of a battle). Two
     /// theatres at once (03 §17.2 «Два театра сразу»): the defence of the city wins; the assault opens the mode while the city's defence
     /// does not, unless the player sent the mode back to the city in its approaches (<paramref name="dismissed"/>: its id; it opens again
-    /// once its storm begins).
+    /// once its storm begins). Step 4, wave 4.3: a small defence only once expanded (<paramref name="expanded"/>).
     /// </summary>
-    public static BattleTheatre? Shown(GameWorld world, int dismissed = BattleSetup.None)
+    public static BattleTheatre? Shown(GameWorld world, int dismissed = BattleSetup.None, int expanded = BattleSetup.None)
     {
         ArgumentNullException.ThrowIfNull(world);
-        if (BattleRules.CityTheatre(world) is { } city && Opens(city))
+        if (BattleRules.CityTheatre(world) is { } city && Opens(city, expanded))
         {
             return city;
         }

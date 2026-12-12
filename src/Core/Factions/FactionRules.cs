@@ -12,7 +12,7 @@ namespace Core.Factions;
 /// grow by the day, garrisons regrow and treasuries fill up to their cap. Slice C3 adds anger and the raid decision to the
 /// hourly part (<see cref="Raids.RaidDecision"/>) and the parties' events in every tick (<see cref="Raids.RaidParty"/>);
 /// C6 materializes the settlements; wave 6 has the subjugated camps pay their tribute in the first tick of every day
-/// (<see cref="Raids.SubjugationRules"/>) and keeps them from growing, and lets the captives go home after their days in the hourly part
+/// (<see cref="Raids.TakeRules"/>) and keeps them from growing, and lets the captives go home after their days in the hourly part
 /// (<see cref="Raids.CaptiveRules"/>); M5 slice C2 runs the caravans (<see cref="Trade.CaravanRules"/>, events stream). The raid
 /// part rolls from the <c>factions</c> stream; the rest rolls nothing.
 /// </summary>
@@ -37,15 +37,19 @@ public static class FactionRules
         if (sim.Calendar.FirstTickOf(now.Day, now.Hour) == sim.Tick)
         {
             RunHour(sim, world, now);
+            Raids.WarPathRules.FadeHour(sim, world); // step 3b (WLD-11): the war paths no raid walked for long are forgotten
             Raids.RaidDecision.RunHour(sim, world);
             if (world.Factions.CaptivesList.Count > 0)
             {
+                Raids.Interrogation.AnswerDue(sim, world); // step 3b, wave 3б.6 (A2-20): the answers due come before anyone goes home
                 Raids.CaptiveRules.ReleaseExpired(sim, world); // wave 6: captives held their days go home
+                Raids.AbductionRules.Hour(sim, world); // step 3b, wave 3б.11 (A2-19): a resident whose holder is gone comes home
             }
 
+            Raids.LootRules.Hour(sim, world); // step 3b, wave 3б.13 (A2-18): the loads held are eaten up in time
             if (now.Hour == 0)
             {
-                Raids.SubjugationRules.PayTribute(sim, world); // wave 6: the subjugated camps pay the day's tribute
+                Raids.TakeRules.PayIncome(sim, world); // wave 6, step 4 wave 4.13: the taken camps pay the day's income
             }
         }
 
@@ -56,6 +60,7 @@ public static class FactionRules
         }
 
         SettlementMaterializer.Update(sim, world); // slice C6: camps come onto the map and leave it
+        ChiefHallRules.Update(sim, world); // step 4, wave 4.14 (A3-33): the strongholds' chiefs rally, run and get away
         Raids.Intel.Tick(sim); // iteration 2 (Б10): the camps in sight are counted, the wolf scouts look at the town each hour
         Trade.CaravanRules.Update(sim, world); // M5 slice C2: caravans set out, arrive and leave
     }
@@ -171,16 +176,22 @@ public static class FactionRules
 
     /// <summary>
     /// The level of settlement <paramref name="settlement"/> of <paramref name="race"/> on <paramref name="day"/> with
-    /// <paramref name="growthPoints"/> growth points (wave 4a, Г6): for a race that grows by points (<see cref="CampGrowth.GrowsByPoints"/>)
-    /// the highest of its level now, the calendar's ceiling (<see cref="LevelOfDay"/>) and its points' (<see cref="CampGrowth.LevelOfPoints"/>,
-    /// with the floor days); the might counts through the points. Any other race as <see cref="LevelOf(RaceDef, SettlementRecord, long)"/>.
+    /// <paramref name="growthPoints"/> growth points and the player's readiness for war <paramref name="readiness"/> (wave 4a, Г6; step 4, wave 4.4,
+    /// A3-01): for a race that grows by points (<see cref="CampGrowth.GrowsByPoints"/>) the highest of its level now, the calendar's ceiling
+    /// (<see cref="LevelOfDay"/>, at most one level above the readiness's, <see cref="Raids.WarReadiness.CalendarCap"/>) and its points'
+    /// (<see cref="CampGrowth.LevelOfPoints"/>, each level once the readiness reached it); the might counts through the points. Any other race as
+    /// <see cref="LevelOf(RaceDef, SettlementRecord, long)"/>.
     /// </summary>
-    public static int LevelOf(RaceDef race, SettlementRecord settlement, long day, long growthPoints)
+    public static int LevelOf(RaceDef race, SettlementRecord settlement, long day, long growthPoints, int readiness)
     {
         ArgumentNullException.ThrowIfNull(race);
-        return CampGrowth.GrowsByPoints(race)
-            ? Math.Max(settlement.Level, Math.Max(LevelOfDay(race, day), CampGrowth.LevelOfPoints(race, growthPoints, day)))
-            : LevelOf(race, settlement, day);
+        if (!CampGrowth.GrowsByPoints(race))
+        {
+            return LevelOf(race, settlement, day);
+        }
+
+        int calendar = Math.Min(LevelOfDay(race, day), Raids.WarReadiness.CalendarCap(race, readiness));
+        return Math.Max(settlement.Level, Math.Max(calendar, CampGrowth.LevelOfPoints(race, growthPoints, readiness)));
     }
 
     /// <summary>
@@ -241,6 +252,10 @@ public static class FactionRules
 
         long hours = (now.Day * Calendar.HoursPerDay) + now.Hour;
         int capDays = sim.Content.Factions.TreasuryCapDays;
+
+        // Step 4, wave 4.4 (A3-01, CUT-22): the camps grow and learn by the player's readiness for war and era, counted once an hour.
+        int readiness = Raids.WarReadiness.Of(sim);
+        int era = Buildings.Construction.CurrentEra(sim).Order;
         List<SettlementRecord> settlements = table.SettlementsList;
         for (int i = 0; i < settlements.Count; i++)
         {
@@ -250,13 +265,19 @@ public static class FactionRules
                 continue; // wave 6: a subjugated camp stands still — no level, garrison or treasury grows while it pays tribute
             }
 
+            if (s.IsStand)
+            {
+                Raids.StandRules.Hour(sim, world, i, hours); // step 3b, wave 3б.8: a stand has no level, treasury or crafts; its guard grows, or it is left
+                continue;
+            }
+
             // The level follows the calendar (the floor) and the might of the events and never falls (wave 2); the garrison
             // regrows to its level's, and a garrison already gathered above it is not cut. The regrowth a day is cap × the level's rate in thousandths of a point, however
             // empty the garrison (the boost of an emptied one, 0 in the data since wave 2, was cut on 03.12.2026, step 2 wave 2.1).
             // Wave 4a (Г6): a race that grows by points first gets the hour's growth and craft points (and pays for a plunder).
             RaceDef race = FactionIds.RaceOf(sim.Content, s.Faction);
             int growth = CampGrowth.CreditHour(sim, world, s, race, hours);
-            int level = growth < 0 ? LevelOf(race, s, now.Day) : LevelOf(race, s, now.Day, growth);
+            int level = growth < 0 ? LevelOf(race, s, now.Day) : LevelOf(race, s, now.Day, growth, readiness);
             SettlementLevelDef def = race.SettlementLevels[level];
             int cap = def.Garrison;
             int garrison = s.Garrison;
@@ -293,7 +314,7 @@ public static class FactionRules
                 }
             }
 
-            CampGrowth.Research(sim, world, settlements[i], race); // wave 4a (Б16): the craft points buy the technology it saves for
+            CampGrowth.Research(sim, world, settlements[i], race, era, readiness); // wave 4a (Б16): the craft points buy the technology it saves for
         }
     }
 

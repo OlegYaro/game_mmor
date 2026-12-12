@@ -24,13 +24,13 @@
       "duplicateGearGold": 25,
       "edicts": [
         {
-          "id": "call_wanderers", "goldPerDay": 20,
+          "id": "call_wanderers", "goldPerDay": 20, "arrivalEveryDays": 3,
           "effects": [{ "kind": "arrival_people", "value": 1 }]
         },
         {
           "id": "martial_law", "goldPerDay": 10,
           "effects": [
-            { "kind": "train_cycles", "value": 2 }, { "kind": "militia_share", "value": 150 },
+            { "kind": "militia_share", "value": 150 },
             { "kind": "militia_attack", "value": 1 }, { "kind": "militia_defense", "value": 1 }
           ]
         }
@@ -50,8 +50,8 @@
           "id": "raids", "raids": true,
           "milestones": [
             { "id": "beat_raid", "kind": "raid_repelled" },
-            { "id": "find_camp", "kind": "camp_found", "side": "evil" },
-            { "id": "punish_camp", "kind": "camp_plundered", "side": "evil" }
+            { "id": "find_camp", "kind": "camp_found", "side": "evil", "stands": true },
+            { "id": "punish_camp", "kind": "camp_plundered", "side": "evil", "stands": true }
           ]
         },
         {
@@ -67,7 +67,7 @@
         { "id": "hard", "setback": false, "heroFallEnds": true }
       ],
       "defeat": { "graceDays": 4, "ruinDays": 4, "setbackStockPermille": 500, "setbackGoldPermille": 500, "setbackBuildingsPermille": 500 },
-      "horde": { "cap": 80, "declareRelationAtMost": -50, "minDay": 45, "warnDays": 5, "garrisonSharePermille": 300, "subjectRelationBelow": -30, "weakenPermille": 800, "weakenDays": 10 }
+      "horde": { "cap": 80, "declareRelationAtMost": -50, "minDay": 45, "warnDays": 5, "garrisonSharePermille": 300, "weakenPermille": 800, "weakenDays": 10 }
     }
   ]
 }

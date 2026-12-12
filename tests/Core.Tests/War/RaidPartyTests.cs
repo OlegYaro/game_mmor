@@ -58,7 +58,7 @@ public sealed class RaidPartyTests
         Assert.Equal(party.DecisionTick + raids.GatherTicks, party.DepartTick);
         Assert.Equal(party.ArriveTick - raids.WarningTicks, party.WarnTick);
         Assert.True(party.WarnTick >= party.DepartTick);
-        long travel = RaidParty.TravelTicks(sim, sim.World!, party.Source, party.EntryTile);
+        long travel = WarPathRules.MarchTicks(sim, sim.World!, party.Source, party.EntryTile); // step 3b (WLD-11): along the war path
         Assert.Equal(Math.Max(party.DepartTick + travel, party.DepartTick + raids.WarningTicks), party.ArriveTick);
 
         Factions.FactionTestWorld.StepTo(sim, party.WarnTick - 1);
@@ -156,7 +156,7 @@ public sealed class RaidPartyTests
     [Trait("Req", "FR-WAR-05")]
     public void TheStrongholdFieldsWolvesAndRams()
     {
-        (Simulation sim, _) = NewTown(villagers: 3);
+        (Simulation sim, _) = NewTown(villagers: 3, content: Sim.SimTestData.WarReadyNoFirstRaidFloor); // step 4, wave 4.4: the plan without the readiness's gates
         GameWorld world = sim.World!;
         world.Factions.SettlementsList[0] = world.Factions.SettlementsList[0] with { Level = 2, Garrison = 900 };
         Assert.True(RaidParty.TryLaunch(sim, world, Orc, PartyKind.Raid, 1200, 0, out PartyRecord? party, out _));
@@ -174,6 +174,19 @@ public sealed class RaidPartyTests
         world.Factions.SettlementsList[0] = world.Factions.SettlementsList[0] with { Garrison = 900 };
         Assert.True(RaidParty.TryLaunch(sim, world, Orc, PartyKind.Raid, 1200, 0, out party, out _));
         Assert.Equal(1, party!.Composition.Where(c => Data.Get(c.Unit).Id == "orc_ram").Sum(c => c.Count));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-05")]
+    public void WithoutEnginesThePlanBuysNoneAndStopsAtTheStepsCap()
+    {
+        // Step 3b, wave 3б.7 (A2-26): a step of the ladder below the assault fields infantry only, however much the camp knows and has.
+        (Simulation sim, _) = NewTown(villagers: 3, content: Sim.SimTestData.WarReadyNoFirstRaidFloor);
+        RaceDef orcs = FactionIds.RaceOf(sim.Content, Orc);
+        Assert.Contains(RaidParty.Compose(sim, orcs, 2, 900, wholeGate: true), c => Data.Get(c.Unit).Id == "orc_ram");
+        List<PartyUnitCount> infantry = RaidParty.Compose(sim, orcs, 2, 900, wholeGate: true, maxFighters: 8, engines: false);
+        Assert.DoesNotContain(infantry, c => Data.Get<UnitDef>(c.Unit).Engine is not null);
+        Assert.Equal(8, RaidParty.CountOf(infantry));
     }
 
     [Fact]
@@ -201,7 +214,7 @@ public sealed class RaidPartyTests
         Assert.False(RaidRules.BeginRetreat(sim, party.Id));
         StepUntil(sim, PartyState.Returning);
         PartyRecord home = Party(sim);
-        Assert.Equal(sim.Tick + RaidParty.TravelTicks(sim, sim.World, home.Source, home.EntryTile), home.ReturnTick);
+        Assert.Equal(sim.Tick + WarPathRules.MarchTicks(sim, sim.World, home.Source, home.EntryTile), home.ReturnTick);
         int survivors = RaidParty.PointsOf(Data, home.Composition);
         Assert.Equal(120, survivors);
         Factions.FactionTestWorld.StepTo(sim, home.ReturnTick);

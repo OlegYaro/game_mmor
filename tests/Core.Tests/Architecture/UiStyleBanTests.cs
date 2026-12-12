@@ -26,7 +26,7 @@ public sealed partial class UiStyleBanTests
         "src/Game/Ui/StorageWindow.cs", "src/Game/Ui/StockLimitList.cs", "src/Game/Ui/StockHoldCell.cs", "src/Game/Ui/StockRow.cs",
 
         // UI v2 wave 7: the menus.
-        "src/Game/Ui/NewGamePanel.cs", "src/Game/Ui/SlotListPanel.cs", "src/Game/Ui/CreditsPanel.cs", "src/Game/Ui/TravelScreen.cs",
+        "src/Game/Ui/NewGamePanel.cs", "src/Game/Ui/SlotListPanel.cs", "src/Game/Ui/CreditsPanel.cs", "src/Game/Ui/TravelToasts.cs",
         "src/Game/Ui/ResourceIcon.cs", "src/Game/Ui/DevConsolePanel.cs", "src/Game/Menu/MenuKit.cs", "src/Game/Menu/MainMenu.cs",
         "src/Game/Menu/PauseMenu.cs", "src/Game/Menu/LoadingScreen.cs",
 

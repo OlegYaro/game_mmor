@@ -196,6 +196,36 @@ public static class CreatureArt
         }
 
         specs.Add(new Spec(EngineArt.ScaffoldId, SiegeArt.RamWidth, SiegeArt.RamHeight, SiegeArt.RamOrigin, 1, 0, _ => EngineArt.Scaffold()));
+
+        // Step 4, wave 4.10 (A3-19), appended after the scaffold so the cells before keep their places: the wagon of the campaign's train.
+        foreach (string dir in DollArt.Directions)
+        {
+            foreach ((string anim, int frames, int ms) in SiegeArt.RamAnims)
+            {
+                specs.Add(new Spec($"{EngineArt.WagonSet}_{anim}_{dir}", SiegeArt.RamWidth, SiegeArt.RamHeight, SiegeArt.RamOrigin, frames, ms,
+                    f => EngineArt.Engine("wagon", false, dir, anim, f)));
+            }
+        }
+
+        // Step 4, wave 4.12 (A3-09), appended after the wagon: the siege platform's trebuchet and tower, and its site's four stages.
+        foreach ((string set, string kind) in EngineArt.PlatformSets)
+        {
+            foreach (string dir in DollArt.Directions)
+            {
+                foreach ((string anim, int frames, int ms) in SiegeArt.RamAnims)
+                {
+                    specs.Add(new Spec($"{set}_{anim}_{dir}", SiegeArt.RamWidth, SiegeArt.RamHeight, SiegeArt.RamOrigin, frames, ms,
+                        f => EngineArt.Engine(kind, false, dir, anim, f)));
+                }
+            }
+        }
+
+        for (int stage = 0; stage < EngineArt.PlatformSiteIds.Count; stage++)
+        {
+            int s = stage;
+            specs.Add(new Spec(EngineArt.PlatformSiteIds[s], SiegeArt.RamWidth, SiegeArt.RamHeight, SiegeArt.RamOrigin, 1, 0, _ => EngineArt.PlatformSite(s)));
+        }
+
         return specs;
     }
 

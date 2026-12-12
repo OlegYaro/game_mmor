@@ -3,6 +3,7 @@ using Core.Combat;
 using Core.Entities;
 using Core.Sim;
 using Game.Battle;
+using Game.World;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
 
@@ -80,7 +81,7 @@ public partial class CommandMode
             return false;
         }
 
-        _host!.Send(new CommandMoveCommand(new UnitSelection(_selected), x, y));
+        _host!.Send(UnitOrderCommand.Move(new UnitSelection(_selected), (y * _host.Simulation.World!.Size) + x));
         (int px, int py) = Core.Geometry.IsoProjection.TileCenter(x, y);
         Flash(new Vector2(px, py), CombatOrderKind.Move);
         return true;
@@ -153,9 +154,119 @@ public partial class CommandMode
                 return StationOn(RingOrders.WallKind);
             case RingOrders.Tower:
                 return StationOn(RingOrders.TowerKind);
+            case RingOrders.Await:
+                return AwaitSign();
             default:
                 return false;
         }
+    }
+
+    private readonly List<EntityId> _awaiting = [];
+
+    /// <summary>The regiments the player told to wait for the sign (wave 4.7, A3-24): how many are still standing held.</summary>
+    public int AwaitingCount => Running && _host!.Simulation.World is { } world && _awaiting.Count > 0 ? BattleOrders.SquadsOf(world, _awaiting).Count : 0;
+
+    /// <summary>
+    /// «Ждать моего знака» of the ring (wave 4.7, A3-24): the selected fighters hold, and stay noted as waiting until <see cref="GiveSign"/> sends
+    /// their regiments at the enemy together. True when there was a selection.
+    /// </summary>
+    public bool AwaitSign()
+    {
+        if (!Running || _selected.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (EntityId fighter in _selected)
+        {
+            if (!_awaiting.Contains(fighter))
+            {
+                _awaiting.Add(fighter);
+            }
+        }
+
+        _host!.ShowToast(Tr("ui.sign.await_toast"));
+        return Hold();
+    }
+
+    /// <summary>
+    /// «Знак!» (wave 4.7, A3-24): every regiment that waited for the sign attacks the nearest enemy regiment, with one <c>squad_order</c> each, and
+    /// the waiting ends. False (with a toast) when nobody waits.
+    /// </summary>
+    public bool GiveSign()
+    {
+        if (!Running || _host!.Simulation.World is not { } world)
+        {
+            return false;
+        }
+
+        IReadOnlyList<SquadRecord> squads = BattleOrders.SquadsOf(world, _awaiting);
+        int sent = 0;
+        foreach (SquadRecord squad in squads)
+        {
+            (SquadOrderCommand? command, _) = BattleOrders.Order(_host.Simulation, squad, SquadOrderKind.Attack, Theatre?.Invoke(), false);
+            if (command is not null)
+            {
+                _host.Send(command);
+                sent++;
+            }
+        }
+
+        _awaiting.Clear();
+        if (sent == 0)
+        {
+            _host.ShowToast(Tr("ui.sign.nobody"));
+            return false;
+        }
+
+        OrderSent?.Invoke();
+        return true;
+    }
+
+    /// <summary>The right button pressed and dragged (start, now) in screen pixels, or null while it is not a drag; the overlay draws the line's arrow on it.</summary>
+    public (Vector2 From, Vector2 To)? FaceDrag =>
+        _rightHeld && _mouse.DistanceTo(_rightAt) >= DragThreshold * 2 ? (_rightAt, _mouse) : null;
+
+    // Wave 4.7 (A3-24): the right button dragged — the selected fighters stand in ranks at the tile pressed, the front facing the tile
+    // released on (GestureRules). False when the drag gave no line (a bigger selection, no facing, a pick that failed): the plain order follows.
+    private bool FaceAt(Vector2 from, Vector2 to)
+    {
+        int x = 0;
+        int y = 0;
+        int tx = 0;
+        int ty = 0;
+        if (_view is null || _selected.Count == 0 || _selected.Count > GestureRules.MaxLine || _host!.Simulation.World is not { } world
+            || !WorldPicker.TryPickStandTile(_view, from, out x, out y) || !WorldPicker.TryPickTile(_view, to, out tx, out ty))
+        {
+            return false;
+        }
+
+        (int X, int Y) face = GestureRules.Step(tx - x, ty - y);
+        if (face == (0, 0))
+        {
+            return false;
+        }
+
+        CoreSimulation sim = _host.Simulation;
+        EntityId[] units = [.. _selected.Where(e => sim.Positions.Has(e))];
+        if (units.Length == 0)
+        {
+            return false;
+        }
+
+        IReadOnlyList<(int X, int Y)> slots = GestureRules.LineSlots(x, y, face, units.Length);
+        (int X, int Y)[] at = [.. units.Select(e => sim.Positions.TryGet(e, out Position p) ? (p.TileX, p.TileY) : (x, y))];
+        int[] slotOf = GestureRules.Assign(at, slots, face);
+        for (int i = 0; i < units.Length; i++)
+        {
+            (int sx, int sy) = slots[slotOf[i]];
+            sx = Math.Clamp(sx, 0, world.Size - 1);
+            sy = Math.Clamp(sy, 0, world.Size - 1);
+            _host.Send(UnitOrderCommand.Move(new UnitSelection([units[i]]), (sy * world.Size) + sx));
+        }
+
+        Flash(_view.Camera.ScreenToWorld(from), CombatOrderKind.Move);
+        return true;
     }
 
     /// <summary>
@@ -355,6 +466,12 @@ public partial class CommandMode
         }
 
         _rightHeld = false;
+        Vector2 pull = button.Position - _rightAt;
+        if (GestureRules.IsDrag((int)pull.X, (int)pull.Y, (int)(DragThreshold * 2)) && FaceAt(_rightAt, button.Position))
+        {
+            return true;
+        }
+
         if (!OrderAt(_rightAt))
         {
             _host!.ShowToast("hero.order.unreachable");

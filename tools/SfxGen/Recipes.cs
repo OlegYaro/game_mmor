@@ -12,6 +12,8 @@ public static partial class Recipes
         // Alarm, threat and triumph.
         new("bell_alarm", 1, false, 4, 6.5, BellAlarm),
         new("horn_raid", 1, false, 4, 6.5, HornRaid),
+        new("horn_raid_cunning", 1, false, 3.5, 6.5, HornCunning),
+        new("horn_raid_cautious", 1, false, 4, 6.5, HornCautious),
         new("drums_war_loop", 1, true, 9.9, 10.1, DrumsWarLoop, -2),
         new("drone_threat_loop", 1, true, 19.9, 20.1, DroneThreatLoop, -3),
         new("fanfare_era", 1, false, 7, 10, FanfareEra),

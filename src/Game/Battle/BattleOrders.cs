@@ -318,4 +318,44 @@ public static class BattleOrders
         SquadType.Engine => "engine",
         _ => "melee",
     };
+
+    /// <summary>Step 4 wave 4.6 (A3-25): the wing banners of the strip, in their order: the left, the center, the right, the reserve.</summary>
+    public static IReadOnlyList<WingKind> BannerWings { get; } = [WingKind.Left, WingKind.Center, WingKind.Right, WingKind.Reserve];
+
+    /// <summary>The translation key of a wing: <c>ui.wing.left</c>, <c>…center</c>, <c>…right</c>, <c>…reserve</c>, <c>…engines</c>, <c>…none</c>.</summary>
+    public static string WingKey(WingKind wing) => "ui.wing." + CombatNames.Wings[(int)wing];
+
+    /// <summary>
+    /// Step 4 wave 4.6: the wing <paramref name="squads"/> are when they are the whole of one wing of one army (every regiment of it, none
+    /// more); else <see cref="WingKind.None"/>. An order to such a selection goes to the wing as one command (<see cref="SquadOrderCommand.Wing"/>).
+    /// </summary>
+    public static WingKind WholeWing(GameWorld world, IReadOnlyList<SquadRecord> squads)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(squads);
+        if (squads.Count == 0 || squads[0].Wing == WingKind.None)
+        {
+            return WingKind.None;
+        }
+
+        WingKind wing = squads[0].Wing;
+        int party = squads[0].Party;
+        if (squads.Any(s => s.Wing != wing || s.Party != party))
+        {
+            return WingKind.None;
+        }
+
+        return Wings.Of(world, party, wing).Count == squads.Count ? wing : WingKind.None;
+    }
+
+    /// <summary>
+    /// The order <paramref name="kind"/> for the whole <paramref name="wing"/> led by <paramref name="anchor"/> (its target picked for the
+    /// anchor, as <see cref="Order"/>): one command with the wing; or the refusal.
+    /// </summary>
+    public static (SquadOrderCommand? Command, string? Refusal) WingOrder(Simulation sim, SquadRecord anchor, WingKind wing, SquadOrderKind kind,
+        BattleTheatre? theatre, bool queue = false)
+    {
+        (SquadOrderCommand? command, string? refusal) = Order(sim, anchor, kind, theatre, queue);
+        return command is null ? (null, refusal) : (command with { Wing = wing }, null);
+    }
 }

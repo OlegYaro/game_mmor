@@ -207,7 +207,8 @@ internal sealed record BotRaidDemand(ulong Seed, int MapSize, Difficulty Difficu
 /// <param name="Beaten">True when no fighter got away.</param>
 /// <param name="SoldiersAtEnd">The player's soldiers (guards and archers) alive when it ended; -1 while it lasts.</param>
 /// <param name="Looted">Times a raider took loot (a stack or gold), whether it got away with it or the loot came back (wave 2).</param>
-internal sealed record BotRaid(long Warned, long Arrived, int Fighters, int Points, long Ended, int Stacks, bool Beaten, int SoldiersAtEnd = -1, int Looted = 0);
+internal sealed record BotRaid(long Warned, long Arrived, int Fighters, int Points, long Ended, int Stacks, bool Beaten, int SoldiersAtEnd = -1, int Looted = 0,
+    string Tier = "", int SoldiersAtWarning = -1, string Why = "");
 
 /// <summary>
 /// Residents the bot pins to the chain's workplaces of a trade (step 2 wave 2.3в: no order sets a profession or a priority; a
@@ -342,6 +343,14 @@ internal static class BotSimulation
         EntityId barracks = raid is not null ? SetupGuards(sim, raid) : EntityId.None;
 
         var raids = new List<BotRaid>();
+        var retreats = new List<string>();
+        using IDisposable? retreatWatch = raid is null ? null : sim.Log.Subscribe(e =>
+        {
+            if (e.Category == Core.Raids.RaidDecision.LogCategory && e.Find("why") is { } why)
+            {
+                retreats.Add(why.ValueText);
+            }
+        });
         long setupTicks = sim.Tick;
         GameWorld world = sim.World!;
         int ticksPerDay = sim.Calendar.TicksPerDay;
@@ -375,7 +384,7 @@ internal static class BotSimulation
                 grownSaplings += saplings.Count(t => world.Tiles.GetEffectiveResource(t % world.Size, t / world.Size) == Core.WorldGen.ResourceKind.Tree);
             }
 
-            TrackRaids(sim, sim.Tick, raids);
+            TrackRaids(sim, sim.Tick, raids, retreats);
             if (raid is not null && barracks != EntityId.None && sim.Tick % (ticksPerDay / 24) == 0)
             {
                 Recruit(sim, barracks, raid); // the fallen are replaced once an hour while the weapons last
@@ -580,7 +589,7 @@ internal static class BotSimulation
 
     // The raid events of this tick: a warning opens a raid, the arrival, the retreat or the defeat fill it in (with the
     // soldiers alive at its end).
-    private static void TrackRaids(Simulation sim, long tick, List<BotRaid> raids)
+    private static void TrackRaids(Simulation sim, long tick, List<BotRaid> raids, List<string> retreats)
     {
         GameWorld world = sim.World!;
         foreach (Core.Factions.FactionEvent e in world.FactionEvents)
@@ -594,7 +603,8 @@ internal static class BotSimulation
             {
                 case Core.Factions.FactionEventKind.RaidWarning or Core.Factions.FactionEventKind.RetaliationWarning:
                     int points = world.Factions.Parties.FirstOrDefault(p => p.Id == e.Shift)?.Points ?? 0;
-                    raids.Add(new BotRaid(e.Tick, -1, e.Total, points, -1, 0, false));
+                    // Step 3b (A2-26): the step of the ladder and the soldiers who meet it.
+                    raids.Add(new BotRaid(e.Tick, -1, e.Total, points, -1, 0, false, Tier: e.Tier, SoldiersAtWarning: Soldiers(sim)));
                     break;
                 case Core.Factions.FactionEventKind.RaidArrived when raids.Count > 0:
                     raids[^1] = raids[^1] with { Arrived = e.Tick };
@@ -602,12 +612,19 @@ internal static class BotSimulation
                 case Core.Factions.FactionEventKind.RaidRetreated or Core.Factions.FactionEventKind.RaidDefeated when raids.Count > 0:
                     raids[^1] = raids[^1] with
                     {
-                        Ended = e.Tick, Stacks = e.Total, Beaten = e.Kind == Core.Factions.FactionEventKind.RaidDefeated,
-                        SoldiersAtEnd = world.Residents.Values.ToArray().Count(r => WorkPriorities.IsSoldier(sim.Content.Get<Core.Content.ProfessionDef>(r.Profession))),
+                        Ended = e.Tick, Stacks = e.Total, Beaten = e.Kind == Core.Factions.FactionEventKind.RaidDefeated, SoldiersAtEnd = Soldiers(sim),
                     };
                     break;
             }
         }
+
+        // Why the raid turned back (its retreat line in the raid log).
+        if (raids.Count > 0 && raids[^1].Why.Length == 0 && retreats.Count > 0)
+        {
+            raids[^1] = raids[^1] with { Why = retreats[^1] };
+        }
+
+        retreats.Clear();
 
         foreach (Core.Combat.CombatEvent e in world.CombatEvents)
         {
@@ -617,6 +634,10 @@ internal static class BotSimulation
             }
         }
     }
+
+    // The paid soldiers among the residents.
+    private static int Soldiers(Simulation sim) =>
+        sim.World!.Residents.Values.ToArray().Count(r => WorkPriorities.IsSoldier(sim.Content.Get<Core.Content.ProfessionDef>(r.Profession)));
 
     /// <summary>
     /// Every item held anywhere: storages and the hero's backpack and equipment, workshop buffers, residents' loads; by

@@ -28,6 +28,19 @@ public static class EntityMotion
         return new Vector2((float)px / Core.Entities.Position.UnitsPerTile, (float)py / Core.Entities.Position.UnitsPerTile);
     }
 
+    /// <summary>
+    /// The ground point of a place given in tile units (between tile centres: whole numbers are tile centres), at the height of the tile it
+    /// lies on; <paramref name="art"/> null reads as flat ground.
+    /// </summary>
+    public static Vector2 PointOfTileUnits(GameWorld world, WorldArt? art, float x, float y)
+    {
+        int tx = Math.Clamp((int)MathF.Round(x), 0, world.Size - 1);
+        int ty = Math.Clamp((int)MathF.Round(y), 0, world.Size - 1);
+        int height = art is not null ? HeightAt(world, art, tx, ty) : 0;
+        (int px, int py) = IsoProjection.TileCenter(tx, ty, height);
+        return new Vector2(px + (IsoProjection.HalfWidth * ((x - tx) - (y - ty))), py + (IsoProjection.HalfHeight * ((x - tx) + (y - ty))));
+    }
+
     /// <summary>Visual height of tile (<paramref name="x"/>, <paramref name="y"/>) in height steps (0 outside the map).</summary>
     public static int HeightAt(GameWorld world, WorldArt art, int x, int y)
     {

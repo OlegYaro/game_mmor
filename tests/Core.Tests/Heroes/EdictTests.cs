@@ -29,7 +29,7 @@ public sealed class EdictTests
         Assert.Equal((20, 10), (Chief.EdictOf("call_wanderers")!.GoldPerDay, Chief.EdictOf("martial_law")!.GoldPerDay));
         Assert.Equal([(TalentEffects.ArrivalPeople, 1)], Chief.EdictOf("call_wanderers")!.Effects.Select(e => (e.Kind, e.Value)));
         Assert.Equal(
-            [(TalentEffects.TrainCycles, 2), (TalentEffects.MilitiaShare, 150), (TalentEffects.MilitiaAttack, 1), (TalentEffects.MilitiaDefense, 1)],
+            [(TalentEffects.MilitiaShare, 150), (TalentEffects.MilitiaAttack, 1), (TalentEffects.MilitiaDefense, 1)],
             Chief.EdictOf("martial_law")!.Effects.Select(e => (e.Kind, e.Value))); // its price is the gold a day, no tax cut
         Assert.Null(Chief.EdictOf("nap"));
         Assert.Null(Chief.EdictOf(EraFeastDef.Id)); // the feast is no toggle
@@ -165,14 +165,14 @@ public sealed class EdictTests
         Assert.True(tax > 0);
         sim.Enqueue(new SetEdictCommand("martial_law", true));
         sim.Step();
-        Assert.Equal((2, 1, 1), (ChiefRules.Effect(sim, TalentEffects.TrainCycles), ChiefRules.Effect(sim, TalentEffects.MilitiaAttack), ChiefRules.Effect(sim, TalentEffects.MilitiaDefense)));
+        Assert.Equal((0, 1, 1), (ChiefRules.Effect(sim, TalentEffects.RegimentStars), ChiefRules.Effect(sim, TalentEffects.MilitiaAttack), ChiefRules.Effect(sim, TalentEffects.MilitiaDefense))); // step 4 wave 4.6: no drill any more
         Assert.Equal(150, ChiefRules.Effect(sim, TalentEffects.MilitiaShare));
         Assert.Equal(tax, FoodSupply.TaxPerDay(sim)); // step 2 wave 2.4b: the price is the gold a day
         Assert.True(Core.Raids.AlarmRules.QuoteMilitia(sim).Cap >= militia);
 
         sim.Enqueue(new SetEdictCommand("martial_law", false));
         sim.Step();
-        Assert.Equal((0, 0), (ChiefRules.Effect(sim, TalentEffects.TrainCycles), ChiefRules.Effect(sim, TalentEffects.MilitiaShare)));
+        Assert.Equal((0, 0), (ChiefRules.Effect(sim, TalentEffects.MilitiaAttack), ChiefRules.Effect(sim, TalentEffects.MilitiaShare)));
         Assert.Equal(militia, Core.Raids.AlarmRules.QuoteMilitia(sim).Cap);
     }
 

@@ -38,12 +38,17 @@ public partial class BattleHud : Control
     private Segmented _speed = null!;
     private Label _ours = null!;
     private Bar _oursBar = null!;
+    private readonly TrainStripes _train = new();
+    private Label _stretchers = null!;
     private Label _band = null!;
+    private Label _stages = null!;
     private Label _theirs = null!;
     private Bar _theirsBar = null!;
     private Badge _cityNews = null!;
     private KitButton _militia = null!;
     private KitButton _retreat = null!;
+    private KitButton _duel = null!;
+    private StatusLine _chiefLine = null!;
     private StatusLine _forts = null!;
     private VBoxContainer _deploy = null!;
     private VBoxContainer _approach = null!;
@@ -53,6 +58,12 @@ public partial class BattleHud : Control
     private BattleQuestion _question = null!;
     private StatusLine _assembly = null!;
     private Bar _assemblyBar = null!;
+    private StatusLine _siegeLine = null!;
+    private HBoxContainer _siegeRow = null!;
+    private readonly Dictionary<string, KitButton> _siegeButtons = new(StringComparer.Ordinal);
+    private StatusLine _platformLine = null!;
+    private HBoxContainer _platformRow = null!;
+    private readonly Dictionary<string, KitButton> _platformButtons = new(StringComparer.Ordinal);
 
     // UX-21: the combat event the fast run under the commander started after (DelegateRun.Stop reads the ones after it).
     private long _fastFrom;
@@ -111,6 +122,24 @@ public partial class BattleHud : Control
     /// <summary>«Отступить» of the storm.</summary>
     public KitButton RetreatButton => _retreat;
 
+    /// <summary>Step 4, wave 4.14 (A3-33): «Поединок» of the storm of a stronghold whose chief stands in his hall.</summary>
+    public KitButton DuelButton => _duel;
+
+    /// <summary>Step 4, wave 4.14: the line of the stronghold's chief as shown («Вождь твердыни: 240 из 365 · сплотил гарнизон»).</summary>
+    public string ChiefText => _chiefLine.Visible ? _chiefLine.Text : string.Empty;
+
+    /// <summary>Step 4, wave 4.11 (A3-05): the line of the siege day as shown («День осады 1 из 7 · гарнизон 16, −5 % в сутки · мораль 800»).</summary>
+    public string SiegeText => _siegeLine.Visible ? _siegeLine.Text : string.Empty;
+
+    /// <summary>Step 4, wave 4.11: the buttons of «Приказ дня» by order (<c>bombard</c>, <c>blockade</c>, <c>mine</c>, <c>parley</c>).</summary>
+    public IReadOnlyDictionary<string, KitButton> SiegeButtons => _siegeButtons;
+
+    /// <summary>Step 4, wave 4.12 (A3-09): the line of the siege platform as shown («Площадка: Требушет — стадия 2 из 4, у места 4»).</summary>
+    public string PlatformText => _platformLine.Visible ? _platformLine.Text : string.Empty;
+
+    /// <summary>Step 4, wave 4.12: the buttons of «Площадка» by engine unit.</summary>
+    public IReadOnlyDictionary<string, KitButton> PlatformButtons => _platformButtons;
+
     /// <summary>«Доверить командиру» / «Взять командование» (UX-21, Б23): the whole battle to the commander and back; R does the same.</summary>
     public KitButton DelegateButton { get; private set; } = null!;
 
@@ -120,11 +149,23 @@ public partial class BattleHud : Control
     /// <summary>The squads strip at the bottom.</summary>
     public BattleSquadBar Squads { get; private set; } = null!;
 
-    /// <summary>The panel of the selected squad on the right.</summary>
-    public SquadPanel Chosen { get; private set; } = null!;
+    /// <summary>The card of the selected regiment on the right (wave 4.7: it took the squad panel's place).</summary>
+    public SquadCard Chosen { get; private set; } = null!;
 
-    /// <summary>The panel of the selected siege engine on the right, above the squad's (wave 4a).</summary>
+    /// <summary>The card of the selected siege engine on the right, in place of the regiment's (wave 4a; wave 4.7: with its «почему не работает»).</summary>
     public EnginePanel Engine { get; private set; } = null!;
+
+    /// <summary>The group panel at the bottom: the orders, «Знак!» and the buttons of the battle (wave 4.7, UX-23).</summary>
+    public BattleGroupPanel Group { get; private set; } = null!;
+
+    /// <summary>
+    /// The advisor of a paused battle (wave 4.7, A3-24): one or two lines of what holds the army up, from the engines' diagnoses and the
+    /// regiments waiting for the sign; hidden while the battle runs.
+    /// </summary>
+    public WhyNotCard Advice { get; private set; } = null!;
+
+    /// <summary>The lines the advisor shows now (smoke tests).</summary>
+    public IReadOnlyList<AdviceLine> AdviceLines { get; private set; } = [];
 
     /// <summary>The bar of the engines' set-up at an assault's approaches, shown while any engine must be set up (wave 4a).</summary>
     public Bar AssemblyBar => _assemblyBar;
@@ -147,32 +188,59 @@ public partial class BattleHud : Control
         AddChild(root);
         root.AddChild(Strip());
 
+        // Wave 4.7 (UX-23): four zones — the strip on top (phase, clock, pace, forces); the regiments on the left; the field; on the right the
+        // card of the selected and the news; the group panel at the bottom with the big button («В бой», «Штурм!»).
         var middle = new HBoxContainer { Name = "Middle", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill };
         root.AddChild(middle);
-        middle.AddChild(LeftColumn());
+        Squads = new BattleSquadBar { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        middle.AddChild(Squads);
         var field = new Control { Name = "Field", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         middle.AddChild(field);
         _question = new BattleQuestion();
         field.AddChild(_question);
+        middle.AddChild(RightColumn());
+
+        var bottom = new HBoxContainer { Name = "Bottom", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseRow };
+        root.AddChild(bottom);
+        bottom.AddChild(BigButtons());
+        Group = new BattleGroupPanel { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        bottom.AddChild(Group);
+        Group.Extra.AddChild(_militia);
+        Group.Extra.AddChild(_retreat);
+        Group.Extra.AddChild(_duel);
+        Group.Extra.AddChild(DelegateButton);
+    }
+
+    // The right zone: the card of the selected (an engine's or a regiment's), the advisor of a pause, the news with the targets and the second theatre.
+    private VBoxContainer RightColumn()
+    {
         var right = new VBoxContainer { Name = "Right", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkBegin, ThemeTypeVariation = UiTheme.TightColumn };
-        middle.AddChild(right);
         Engine = new EnginePanel { SizeFlagsVertical = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(Tok.CardWidth, 0) };
         right.AddChild(Engine);
-        Chosen = new SquadPanel { SizeFlagsVertical = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(Tok.CardWidth, 0) };
+        Chosen = new SquadCard { SizeFlagsVertical = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(Tok.CardWidth, 0) };
         right.AddChild(Chosen);
-
-        var bottom = new HBoxContainer { Name = "Bottom", MouseFilter = MouseFilterEnum.Ignore };
-        root.AddChild(bottom);
-        Squads = new BattleSquadBar { SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-        bottom.AddChild(Squads);
+        Advice = new WhyNotCard("BattleAdvice", PanelKind.Hud) { SizeFlagsVertical = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(Tok.CardWidth, 0) };
+        right.AddChild(Advice);
+        right.AddChild(News());
+        right.AddChild(OtherCard());
+        return right;
     }
 
     // The battle strip: phase and clock, pace, the sides, the city's news, the militia or the retreat.
     private KitPanel Strip()
     {
         var strip = new KitPanel("BattleStrip", PanelKind.Hud) { MouseFilter = MouseFilterEnum.Stop };
+        var rows = new VBoxContainer { Name = "Rows", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
+        strip.AddChild(rows);
         var top = new HBoxContainer { Name = "Top", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
-        strip.AddChild(top);
+        rows.AddChild(top);
+
+        // Step 4, wave 4.15 (A3-04): the campaign's stages under the strip in a storm (the goal of the stage now in its tooltip).
+        _stages = UiTheme.Label(string.Empty, UiTheme.Strong);
+        _stages.Name = "Stages";
+        _stages.MouseFilter = MouseFilterEnum.Pass;
+        _stages.Visible = false;
+        rows.AddChild(_stages);
         // Wide enough for «НАБЕГ · Расстановка 0:42» in both languages (the line cuts with an ellipsis otherwise).
         _phase = new StatusLine("BattlePhase") { CustomMinimumSize = new Vector2(Tok.WindowWidth(WindowClass.S) * 2 / 3, 0) };
         top.AddChild(_phase);
@@ -188,7 +256,15 @@ public partial class BattleHud : Control
         top.AddChild(_ours);
         _oursBar = new Bar("OursBar", BarKind.Good) { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         top.AddChild(_oursBar);
-        _band = UiTheme.Label(string.Empty, UiTheme.Strong);
+        top.AddChild(_train); // step 4, wave 4.10 (A3-19): the train's food and stock
+        _stretchers = UiTheme.Label(string.Empty, UiTheme.Muted); // step 4, wave 4.17 (A3-29): the wounded in the wagons
+        _stretchers.Name = "Stretchers";
+        _stretchers.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _stretchers.TooltipText = "ui.battle.stretchers_tip";
+        _stretchers.MouseFilter = MouseFilterEnum.Stop;
+        _stretchers.Visible = false;
+        top.AddChild(_stretchers);
+        _band =UiTheme.Label(string.Empty, UiTheme.Strong);
         _band.Name = "Band";
         top.AddChild(_band);
         _theirs = UiTheme.Label(string.Empty, UiTheme.Strong);
@@ -196,37 +272,48 @@ public partial class BattleHud : Control
         top.AddChild(_theirs);
         _theirsBar = new Bar("TheirsBar", BarKind.Bad) { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         top.AddChild(_theirsBar);
+        // Wave 4.7 (UX-23): the city's news went to «Вести» on the right, the militia, the retreat and the commander to the group panel below.
         _cityNews = new Badge("CityNews", BadgeKind.Count) { MouseFilter = MouseFilterEnum.Stop };
-        top.AddChild(_cityNews);
         _militia = new KitButton("BattleMilitia", ButtonKind.Secondary) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _militia.Pressed += PressMilitia;
-        top.AddChild(_militia);
         _retreat = new KitButton("BattleRetreat", ButtonKind.Danger, "ui.battle.retreat") { SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "ui.battle.retreat_tip" };
         _retreat.Pressed += PressRetreat;
-        top.AddChild(_retreat);
+        _duel = new KitButton("BattleDuel", ButtonKind.Primary, "ui.chief_hall.duel") { SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "ui.chief_hall.duel.tip", Visible = false };
+        _duel.Pressed += PressDuel;
         DelegateButton = new KitButton("BattleDelegate", ButtonKind.Secondary, "ui.battle2.delegate") { SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "ui.battle2.delegate_tip" };
         DelegateButton.Pressed += PressDelegate;
-        top.AddChild(DelegateButton);
         return strip;
     }
 
-    // The targets, the deployment or the approaches, the second theatre.
-    private VBoxContainer LeftColumn()
+    // «Вести» of the right zone: the targets (the fortifications inside the theatre) and the count of the city's news while the mode lasts.
+    private KitPanel News()
     {
-        var left = new VBoxContainer { Name = "Left", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkBegin, ThemeTypeVariation = UiTheme.TightColumn };
-        var targets = new KitPanel("BattleTargets", PanelKind.Hud) { MouseFilter = MouseFilterEnum.Stop };
-        left.AddChild(targets);
-        var targetColumn = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
-        targets.AddChild(targetColumn);
-        targetColumn.AddChild(UiTheme.Label("ui.battle.targets", UiTheme.Strong));
-        _forts = new StatusLine("BattleForts", wrap: true) { CustomMinimumSize = new Vector2(Tok.CardWidth, 0) };
-        targetColumn.AddChild(_forts);
+        var news = new KitPanel("BattleTargets", PanelKind.Hud) { MouseFilter = MouseFilterEnum.Stop, CustomMinimumSize = new Vector2(Tok.CardWidth, 0) };
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
+        news.AddChild(column);
+        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+        column.AddChild(head);
+        var title = UiTheme.Label("ui.battle.news", UiTheme.Strong);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(title);
+        head.AddChild(_cityNews);
+        column.AddChild(UiTheme.Label("ui.battle.targets", UiTheme.Muted));
+        _forts = new StatusLine("BattleForts", wrap: true) { CustomMinimumSize = new Vector2(Tok.CardWidth - Tok.SpaceXl, 0) };
+        column.AddChild(_forts);
+        _chiefLine = new StatusLine("ChiefHallLine", wrap: true) { CustomMinimumSize = new Vector2(Tok.CardWidth - Tok.SpaceXl, 0), Visible = false };
+        column.AddChild(_chiefLine);
+        return news;
+    }
 
+    // The deployment's «В бой» and the approaches' «Штурм!»: the big button of the bottom zone.
+    private VBoxContainer BigButtons()
+    {
+        var left = new VBoxContainer { Name = "Primary", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkBegin, SizeFlagsVertical = SizeFlags.ShrinkEnd, ThemeTypeVariation = UiTheme.TightColumn };
         _deploy = new VBoxContainer { Name = "Deploy", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, Visible = false };
         left.AddChild(_deploy);
         _deploy.AddChild(new Notice("DeployNotice", NoticeLevel.Important, Tr("ui.battle.deploy_notice")));
         // Q15 (audit BAT-02): «В бой» is the main button of the deployment, as wide as the card above it.
-        StartButton = new KitButton("BattleStart", ButtonKind.Primary, "ui.battle.start") { SizeFlagsHorizontal = SizeFlags.Fill, CustomMinimumSize = new Vector2(Tok.CardWidth, Tok.ButtonHeight) };
+        StartButton = new KitButton("BattleStart", ButtonKind.Primary, "ui.battle.start") { SizeFlagsHorizontal = SizeFlags.Fill, CustomMinimumSize = new Vector2(Tok.CardWidth, Tok.ButtonHeight * 1.5f) };
         StartButton.Pressed += () =>
         {
             if (_host is { IsRunning: true } host)
@@ -246,7 +333,7 @@ public partial class BattleHud : Control
         _approach.AddChild(_assembly);
         _assemblyBar = new Bar("BattleAssemblyBar", BarKind.Warn) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _approach.AddChild(_assemblyBar);
-        StormButton = new KitButton("BattleStorm", ButtonKind.Primary, "ui.campaign.storm") { TooltipText = "ui.campaign.storm.tip" };
+        StormButton = new KitButton("BattleStorm", ButtonKind.Primary, "ui.campaign.storm") { TooltipText = "ui.campaign.storm.tip", CustomMinimumSize = new Vector2(Tok.CardWidth * 0.6f, Tok.ButtonHeight * 1.5f) };
         StormButton.Pressed += PressStorm;
         approachRow.AddChild(StormButton);
         LeaveButton = new KitButton("BattleLeave", ButtonKind.Ghost, "ui.battle.to_city") { TooltipText = "ui.battle.to_city_tip" };
@@ -254,8 +341,32 @@ public partial class BattleHud : Control
         approachRow.AddChild(LeaveButton);
         approachRow.AddChild(StormButton.ReasonLine);
 
+        // Step 4, wave 4.11 (A3-05): «Приказ дня» of the field camp — one click a siege day, the garrison's line above it.
+        _siegeLine = new StatusLine("SiegeDayLine", wrap: true) { TooltipText = "ui.siege.line_tip", CustomMinimumSize = new Vector2(Tok.CardWidth, 0) };
+        _approach.AddChild(_siegeLine);
+        _siegeRow = new HBoxContainer { Name = "SiegeOrders", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+        _approach.AddChild(_siegeRow);
+        foreach (string order in SiegeDayRules.Names.Skip(1))
+        {
+            var button = new KitButton("Siege_" + order, ButtonKind.Secondary, "ui.siege.order." + order) { TooltipText = "ui.siege.order." + order + ".tip" };
+            button.Pressed += () => PressSiegeOrder(order);
+            _siegeButtons[order] = button;
+            _siegeRow.AddChild(button);
+        }
+
+        // Step 4, wave 4.12 (A3-09): «Площадка» of the field camp — a button per engine of the siege platform, the works' line above them.
+        _platformLine = new StatusLine("PlatformLine", wrap: true) { TooltipText = "ui.platform.line_tip", CustomMinimumSize = new Vector2(Tok.CardWidth, 0) };
+        _approach.AddChild(_platformLine);
+        _platformRow = new HBoxContainer { Name = "PlatformOrders", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+        _approach.AddChild(_platformRow); // its buttons come with the content (RefreshPlatform)
+
+        return left;
+    }
+
+    // The card of the second theatre (03 §17.2), under the news.
+    private VBoxContainer OtherCard()
+    {
         _other = new VBoxContainer { Name = "Other", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, Visible = false };
-        left.AddChild(_other);
         var otherPanel = new KitPanel("BattleOther", PanelKind.Alert) { MouseFilter = MouseFilterEnum.Stop };
         _other.AddChild(otherPanel);
         var otherColumn = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
@@ -265,7 +376,7 @@ public partial class BattleHud : Control
         _toDefence = new KitButton("BattleToDefence", ButtonKind.Primary, "ui.battle.prepare") { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, TooltipText = "ui.battle.prepare_tooltip" };
         _toDefence.Pressed += PressDefence;
         otherColumn.AddChild(_toDefence);
-        return left;
+        return _other;
     }
 
     /// <summary>Shows the HUD for the host's battle, connects the squads to the army control and starts counting the city's news.</summary>
@@ -283,6 +394,11 @@ public partial class BattleHud : Control
             Squads.Bind(mode);
             Chosen.Bind(mode);
             Engine.Bind(mode);
+            Group.Bind(mode);
+            Engine.FixRequested -= OnFix;
+            Engine.FixRequested += OnFix;
+            Advice.FixPressed -= OnFix;
+            Advice.FixPressed += OnFix;
         }
 
         Visible = true;
@@ -335,7 +451,7 @@ public partial class BattleHud : Control
             _speed.TooltipText = Tr(DelegateRun.StopKeyPrefix + stop);
         }
 
-        _speed.SetDisabled(DelegateRun.FastPace, DelegateRun.Allowed(theatre) ? null : Tr(DelegateRun.ShutKey));
+        _speed.SetDisabled(DelegateRun.FastPace, DelegateRun.Allowed(theatre) || SiegeDayRun.Running(sim) ? null : Tr(DelegateRun.ShutKey));
         _speed.Select(DelegateRun.PaceOf(scheduler.IsPaused, scheduler.Speed, host.TimeScalePermille < SimulationHost.FullTimeScale));
         bool assault = theatre.Kind == BattleKind.Assault;
         RefreshSides(sim, theatre, record);
@@ -361,6 +477,7 @@ public partial class BattleHud : Control
             }
         }
 
+        RefreshChiefHall(sim, record, assault && theatre.Phase == BattlePhase.Assault);
         DelegateButton.Text = Tr(BattleDelegate.ButtonKey(theatre));
         _deploy.Visible = theatre.Kind == BattleKind.Defense && theatre.Phase == BattlePhase.Deploy && scheduler.IsPaused;
         _approach.Visible = assault && theatre.Phase == BattlePhase.Approach;
@@ -376,11 +493,221 @@ public partial class BattleHud : Control
             }
         }
 
+        RefreshSiege(sim);
+        RefreshPlatform(sim);
         RefreshOther(sim, world, theatre);
         Squads.Refresh(sim, theatre);
-        Chosen.Refresh(sim, theatre);
         Engine.Refresh(sim);
+        Chosen.Refresh(sim, theatre, Engine.Visible);
+        Group.Refresh(sim, theatre);
+        RefreshAdvice(sim, world, theatre, scheduler.IsPaused);
         RefreshAssembly(sim, world, theatre);
+    }
+
+    // Wave 4.7 (A3-24): on a pause the advisor lights one or two things that hold the army up — the first problem of an engine's diagnosis
+    // (a catapult without stones or crew) and the regiments that wait for the sign.
+    private void RefreshAdvice(CoreSimulation sim, GameWorld world, BattleTheatre theatre, bool paused)
+    {
+        if (!paused)
+        {
+            AdviceLines = [];
+            Advice.Show(string.Empty, []);
+            return;
+        }
+
+        IEnumerable<(string Subject, IReadOnlyList<Core.Sim.DiagnosisItem> Items)> engines = EngineReadouts
+            .Among(sim, BattleOrders.SquadsIn(world, theatre).SelectMany(s => s.Members))
+            .Select(e => ("unit." + e.Unit.Id + ".name", Core.Siege.Engines.EngineRules.Diagnose(sim, e.Entity)));
+        AdviceLines = BattleAdvice.Pick(engines, _mode?.AwaitingCount ?? 0);
+        // The card prints the conditions' words with who is stuck in front of them.
+        Advice.Show(Tr("ui.advice.title"), [.. AdviceLines.Select(l => l.Item)], onlyProblems: false,
+            [.. AdviceLines.Select(l => WhyText.Sign(l.Item.State) + " " + l.Text(k => Tr(k)))]);
+    }
+
+    // A fix link of a card: what the player can do about it here is said in a toast (the cards of the buildings do more themselves).
+    private void OnFix(string fix) => _host?.ShowToast(Tr("ui.why.hint." + fix));
+
+    // Step 4, wave 4.11 (A3-05): the siege day of the field camp — its line («День осады 1 из 7 · гарнизон 16, −5 % в сутки · мораль 800 ·
+    // до утра 6 ч») and «Приказ дня»: the order given today is marked, the others say why not.
+    private void RefreshSiege(CoreSimulation sim)
+    {
+        SiegeView? view = _approach.Visible ? SiegeDayRules.Of(sim) : null;
+        _siegeLine.Visible = view is not null;
+        _siegeRow.Visible = view is not null;
+        if (view is null)
+        {
+            return;
+        }
+
+        long hours = view.TicksToNextDay * Core.Sim.Calendar.HoursPerDay / Math.Max(1, sim.Calendar.TicksPerDay);
+        string order = view.Order == SiegeOrder.None ? Tr("ui.siege.no_order") : Tr("ui.siege.order." + SiegeDayRules.NameOf(view.Order));
+        string text = string.Format(CultureInfo.InvariantCulture, Tr("ui.siege.line"), view.Day + 1, view.MaxDays, view.Garrison, view.Morale, order, hours,
+            view.BlockadePermille / 10);
+        if (view.Mine > 0)
+        {
+            text += string.Format(CultureInfo.InvariantCulture, Tr("ui.siege.mine"), view.Mine, view.MineDays);
+        }
+
+        _siegeLine.Set(view.Morale < 500 ? StatusKind.Good : StatusKind.Warn, text);
+        foreach ((string name, KitButton button) in _siegeButtons)
+        {
+            if (CampaignRules.WhyNotOrder(sim, name, -1) is { } why)
+            {
+                button.Disable(Tr(why == SiegeDayRules.OrderedToday && SiegeDayRules.NameOf(view.Order) == name ? "ui.siege.today" : "ui.campaign.refused." + why));
+            }
+            else
+            {
+                button.Enable();
+            }
+        }
+    }
+
+    // Step 4, wave 4.12 (A3-09): a button of «Площадка» per engine of the siege platform (the data's), made once the content is known.
+    private void MakePlatformButtons(CoreSimulation sim)
+    {
+        if (_platformButtons.Count > 0 || sim.Content.Siege.Platform is not { } platform)
+        {
+            return;
+        }
+
+        foreach (string unit in platform.Engines.Select(e => e.Unit))
+        {
+            var button = new KitButton("Platform_" + unit, ButtonKind.Secondary, "ui.platform.build." + unit) { TooltipText = "ui.platform.build." + unit + ".tip" };
+            button.Pressed += () => PressPlatform(unit);
+            _platformButtons[unit] = button;
+            _platformRow.AddChild(button);
+        }
+    }
+
+    // Step 4, wave 4.12 (A3-09): the platform of the field camp — its works' line («Площадка: требушет, стадия 2 из 4, строят 4») and a button per
+    // engine; a button says why not when it cannot be built.
+    private void RefreshPlatform(CoreSimulation sim)
+    {
+        MakePlatformButtons(sim);
+        bool camp = _approach.Visible && sim.Content.Siege.Platform is not null && sim.World is { } world && CampaignRules.TryGet(world, out PartyRecord party)
+            && party.Phase == CampaignPhase.Camp;
+        IReadOnlyList<PlatformSiteView> sites = camp ? SiegePlatformRules.Sites(sim) : [];
+        _platformRow.Visible = camp;
+        _platformLine.Visible = camp && sites.Count > 0;
+        if (!camp)
+        {
+            return;
+        }
+
+        if (sites.Count > 0)
+        {
+            string works = string.Join(", ", sites.Select(s => s.Built
+                ? string.Format(CultureInfo.InvariantCulture, Tr("ui.platform.built"), Tr("unit." + s.Unit + ".name"))
+                : string.Format(CultureInfo.InvariantCulture, Tr("ui.platform.work"), Tr("unit." + s.Unit + ".name"), s.Stage + 1, SiegePlatformRules.Stages, s.Builders)));
+            _platformLine.Set(sites.All(s => s.Built) ? StatusKind.Good : StatusKind.Warn, Tr("ui.platform.title") + ": " + works);
+        }
+
+        foreach ((string unit, KitButton button) in _platformButtons)
+        {
+            if (SiegePlatformRules.WhyNot(sim, unit, SiegePlatformRules.SiteFor(sim, unit)) is { } why)
+            {
+                button.Disable(Tr("ui.platform.refused." + why));
+            }
+            else
+            {
+                button.Enable();
+            }
+        }
+    }
+
+    /// <summary>Step 4, wave 4.12 (A3-09): a button of «Площадка» — the engine is built on the site the card offers (<see cref="SiegePlatformRules.SiteFor"/>).</summary>
+    public void PressPlatform(string unit)
+    {
+        if (_host is not { IsRunning: true } host)
+        {
+            return;
+        }
+
+        int site = SiegePlatformRules.SiteFor(host.Simulation, unit);
+        if (SiegePlatformRules.WhyNot(host.Simulation, unit, site) is not null)
+        {
+            return;
+        }
+
+        host.Send(new BuildEngineCommand(Core.Entities.EntityId.None, unit, site));
+        Ordered?.Invoke();
+    }
+
+    // Step 4, wave 4.14 (A3-33): the stronghold chief's line in «Вести» (his health, the rally, the flight, or his fate) and «Поединок» in the storm
+    // while he stands in his hall (greyed out with the reason, the chance on it).
+    private void RefreshChiefHall(CoreSimulation sim, PartyRecord? record, bool storm)
+    {
+        ChiefHallView? view = record is { } party && sim.World is { } world && StrategicSettlements.TryGet(world, party.Target, out SettlementRecord target)
+            && ChiefHallRules.IsChiefLevel(sim.Content, target) ? ChiefHallRules.View(sim, party.Target) : null;
+        _chiefLine.Visible = view is not null && (view.Value.Chief != Core.Entities.EntityId.None || view.Value.Fate != ChiefFate.None);
+        _duel.Visible = storm && view is { } shown && shown.Chief != Core.Entities.EntityId.None && shown.Duel == ChiefDuel.None;
+        if (view is not { } v)
+        {
+            return;
+        }
+
+        if (v.Fate != ChiefFate.None)
+        {
+            _chiefLine.Set(v.Fate == ChiefFate.Fled ? StatusKind.Warn : StatusKind.Good, Tr("ui.chief_hall.fate." + ChiefHallState.FateNames[(int)v.Fate]));
+        }
+        else if (v.Chief != Core.Entities.EntityId.None)
+        {
+            string tail = v.Fleeing ? Tr("ui.chief_hall.fleeing") : v.Rallied ? Tr("ui.chief_hall.rallied") : string.Empty;
+            _chiefLine.Set(v.Fleeing ? StatusKind.Warn : StatusKind.Bad, string.Format(CultureInfo.InvariantCulture, Tr("ui.chief_hall.line"), v.Hp, v.MaxHp,
+                tail.Length > 0 ? " " + tail : string.Empty));
+        }
+
+        if (!_duel.Visible)
+        {
+            return;
+        }
+
+        if (CampaignRules.WhyNotOrder(sim, ChiefHallRules.DuelOrder, -1) is { } refused)
+        {
+            _duel.Text = Tr("ui.chief_hall.duel");
+            _duel.Disable(Tr("ui.campaign.refused." + refused));
+        }
+        else
+        {
+            _duel.Text = string.Format(CultureInfo.InvariantCulture, Tr("ui.chief_hall.duel.chance"), v.Chance / 10);
+            _duel.Enable();
+        }
+    }
+
+    /// <summary>Step 4, wave 4.14 (A3-33): «Поединок» — the player's chief calls the stronghold's out (the campaign's order <c>duel</c>).</summary>
+    public void PressDuel()
+    {
+        if (_host is not { IsRunning: true } host || CampaignRules.WhyNotOrder(host.Simulation, ChiefHallRules.DuelOrder, -1) is not null)
+        {
+            return;
+        }
+
+        host.Send(new CampaignOrderCommand(ChiefHallRules.DuelOrder));
+        Ordered?.Invoke();
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.11 (A3-05): a button of «Приказ дня» — the order of the siege day (<see cref="SiegeDayRules"/>); the day then runs at ×8
+    /// (<see cref="SiegeDayRun"/>) until a sortie or its end.
+    /// </summary>
+    public void PressSiegeOrder(string order)
+    {
+        if (_host is not { IsRunning: true } host || CampaignRules.WhyNotOrder(host.Simulation, order, -1) is not null)
+        {
+            return;
+        }
+
+        host.Send(new CampaignOrderCommand(order));
+        Ordered?.Invoke();
+        if (string.Equals(order, "parley", StringComparison.Ordinal))
+        {
+            return; // the envoys come back at once
+        }
+
+        _fastFrom = host.Simulation.World?.LastCombatEventSequence ?? 0;
+        host.Scheduler.IsPaused = false;
+        host.Scheduler.TrySetSpeed(SiegeDayRun.Speed);
+        host.TimeScalePermille = SimulationHost.FullTimeScale;
     }
 
     // The set-up of the engines among the squads of the theatre: «Сборка машин: 1 из 2» with the mean progress, at the approaches of an assault.
@@ -409,6 +736,15 @@ public partial class BattleHud : Control
         _oursBar.Set(ours, scale);
         _theirsBar.Set(theirs, scale);
         _band.Text = Tr("ui.campaign.band." + CampaignText.BandName(BattleOrders.BandOf(sim.Content, ours, theirs)));
+        _train.Set(theatre.Kind == BattleKind.Assault ? WagonRules.StripesOf(sim) : null, CampaignText.Stripes(sim, key => Tr(key)));
+        int places = theatre.Kind == BattleKind.Assault && record is { } campaign ? Core.Army.WoundedRules.WagonPlaces(sim, campaign.Id) : 0;
+        _stretchers.Visible = places > 0;
+        if (places > 0)
+        {
+            _stretchers.Text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Tr("ui.battle.stretchers"), Core.Army.WoundedRules.InWagon(sim, record!.Id), places);
+        }
+
+        RefreshStages(sim, theatre);
         if (theatre.Kind == BattleKind.Assault)
         {
             int fighters = sim.World is { } world ? BattleOrders.SquadsIn(world, theatre).Sum(s => BattleOrders.Alive(sim, s)) : 0;
@@ -423,6 +759,26 @@ public partial class BattleHud : Control
         int left = party.InitialCount > 0 ? BattleModeRules.AttackersLeft(party) : total;
         _ours.Text = string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.ours"), party.ResidentsLost);
         _theirs.Text = string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.theirs"), left, total);
+    }
+
+    // Step 4, wave 4.15 (A3-04): the stages of the campaign storming, shown only in its storm.
+    private void RefreshStages(CoreSimulation sim, BattleTheatre theatre)
+    {
+        bool shown = theatre.Kind == BattleKind.Assault && sim.World is { } world && CampaignRules.TryGet(world, out PartyRecord party) && party.Plan is not null;
+        _stages.Visible = shown;
+        if (!shown || !CampaignRules.TryGet(sim.World!, out PartyRecord campaign))
+        {
+            return;
+        }
+
+        Func<string, string> tr = key => Tr(key);
+        string text = Tr("ui.stage.title") + ": " + CampaignText.StageStrip(sim, campaign.Target, campaign.Plan, tr);
+        if (_stages.Text != text)
+        {
+            _stages.Text = text;
+        }
+
+        _stages.TooltipText = CampaignText.StageGoal(sim, campaign.Target, campaign.Plan, tr) + "\n\n" + Tr("ui.stage.tip");
     }
 
     private void RefreshForts(GameWorld world, BattleTheatre theatre)
@@ -464,7 +820,16 @@ public partial class BattleHud : Control
             string faction = Tr("faction." + FactionIds.NameOf(sim.Content, other.Setup.AttackerFaction) + ".name");
             _otherLine.Set(StatusKind.Bad, string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.other.defence"), faction,
                 string.Create(CultureInfo.InvariantCulture, $"{minutes / 60}:{minutes % 60:D2}")));
-            _toDefence.Visible = other.Phase == BattlePhase.Threat;
+            // Step 4, wave 4.3 (CUT-20): a small defence the storm keeps in the corner can be taken to with «К бою» until it is over.
+            bool small = BattleModeRules.IsSmall(other);
+            _toDefence.Visible = other.Phase == BattlePhase.Threat || (small && other.Phase is BattlePhase.Deploy or BattlePhase.Fight);
+            string key = small ? "ui.battle.expand" : "ui.battle.prepare";
+            if (_toDefence.Text != key)
+            {
+                _toDefence.Text = key;
+                _toDefence.TooltipText = small ? "ui.battle.expand_tooltip" : "ui.battle.prepare_tooltip";
+            }
+
             return;
         }
 
@@ -570,13 +935,27 @@ public partial class BattleHud : Control
     }
 
     /// <summary>«К обороне» on the card of the second theatre: the city's defence deploys now and the mode goes to it.</summary>
+    /// <remarks>Step 4, wave 4.3 (CUT-20): a small defence is expanded first (<see cref="DefenceExpandRequested"/>), so the mode goes to it.</remarks>
     public void PressDefence()
     {
-        if (_host is { IsRunning: true } host)
+        if (_host is not { IsRunning: true } host || host.Simulation.World is not { } world)
+        {
+            return;
+        }
+
+        if (BattleRules.CityTheatre(world) is { } city && BattleModeRules.IsSmall(city))
+        {
+            DefenceExpandRequested?.Invoke(city.Id);
+        }
+
+        if (BattleRules.CityTheatre(world) is { Phase: BattlePhase.Threat })
         {
             host.Send(new PrepareBattleCommand());
         }
     }
+
+    /// <summary>Step 4, wave 4.3 (CUT-20): «К бою» on the card of a small defence — the id of its theatre (the game expands it).</summary>
+    public event Action<int>? DefenceExpandRequested;
 
     // Q15 (R4 П6): the question is a card of the Kit over the field, not the system dialog; the action is named on its button.
     private void Ask(string question, string yesText, ButtonKind yesKind, Action yes) => _question.Ask(question, yesText, yesKind, yes);
@@ -599,14 +978,15 @@ public partial class BattleHud : Control
         if (index == DelegateRun.FastPace)
         {
             // UX-21: the fast run under the commander, watched from the newest combat event on (DelegateRun.Stop).
-            if (!DelegateRun.Allowed(_theatre))
+            bool siegeDay = SiegeDayRun.Running(host.Simulation); // step 4, wave 4.11: the day of an order runs at ×8
+            if (!DelegateRun.Allowed(_theatre) && !siegeDay)
             {
                 return;
             }
 
             _fastFrom = host.Simulation.World?.LastCombatEventSequence ?? 0;
             host.Scheduler.IsPaused = false;
-            host.Scheduler.TrySetSpeed(DelegateRun.FastSpeed(GameRoot.BattleView.DelegateMaxSpeed));
+            host.Scheduler.TrySetSpeed(siegeDay ? SiegeDayRun.Speed : DelegateRun.FastSpeed(GameRoot.BattleView.DelegateMaxSpeed));
             host.TimeScalePermille = SimulationHost.FullTimeScale;
             return;
         }

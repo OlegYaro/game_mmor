@@ -111,14 +111,14 @@ public static class PacifyScenario
     }
 
     /// <summary>
-    /// Calls the campaign against <paramref name="camp"/> with the subjugation aim and plays it through (the march, the camp, the storm,
-    /// the hold); returns null once the camp is subjugated, otherwise why not.
+    /// Calls the campaign against <paramref name="camp"/> with the aim «Взять» (step 4, wave 4.13; the subjugation before) and plays it through
+    /// (the march, the camp, the storm, the hold); returns null once the camp is taken, otherwise why not.
     /// </summary>
     public static string? Subjugate(SimulationHost host, SettlementRecord camp, Action<string>? stage = null)
     {
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
-        host.Send(new CampaignSetCommand(camp.Id, FactionNames.AssaultModes[(int)AssaultMode.Subjugate], new UnitSelection([])));
+        host.Send(new CampaignSetCommand(camp.Id, FactionNames.AssaultModes[(int)AssaultMode.Take], new UnitSelection([])));
         sim.Step(2);
         if (!CampaignRules.TryGet(world, out _))
         {

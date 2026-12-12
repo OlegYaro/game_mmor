@@ -83,7 +83,13 @@
                     "enemy_near",
                     "stock_short",
                     "prosperity",
-                    "army_strength"
+                    "army_strength",
+                    "stand_found",
+                    "stand_taken",
+                    "abducted",
+                    "defenders",
+                    "bell",
+                    "walled"
                   ]
                 },
                 "count": {
@@ -126,7 +132,8 @@
                   "alarm",
                   "soldier",
                   "hold",
-                  "prosperity"
+                  "prosperity",
+                  "search"
                 ]
               },
               "id": {
@@ -207,6 +214,102 @@
         "string",
         "null"
       ],
+      "default": null
+    },
+    "firstRaid": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "ticks": {
+          "type": "array",
+          "items": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "condition": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "item",
+                      "building",
+                      "population",
+                      "era",
+                      "soldiers",
+                      "free_places",
+                      "storage_below",
+                      "food_days",
+                      "workers",
+                      "places",
+                      "below_limit",
+                      "harvest",
+                      "firewood",
+                      "winter_food",
+                      "guarded",
+                      "scouted",
+                      "camp_taken",
+                      "blueprint",
+                      "militia",
+                      "trade",
+                      "enemy_near",
+                      "stock_short",
+                      "prosperity",
+                      "army_strength",
+                      "stand_found",
+                      "stand_taken",
+                      "abducted",
+                      "defenders",
+                      "bell",
+                      "walled"
+                    ]
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  },
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "level": {
+                    "type": "integer",
+                    "default": 1,
+                    "minimum": 1,
+                    "maximum": 10
+                  }
+                },
+                "required": [
+                  "kind",
+                  "count"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "condition"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "ticks"
+      ],
+      "additionalProperties": false,
       "default": null
     }
   },

@@ -27,8 +27,8 @@ public sealed record SchoolView(string Profession, bool HasMaster, EntityId Appr
 /// forge's craftsman: the smith works at the forge, <see cref="WorkCrews.IsSmithAt"/>), else a free laborer (<see cref="Wants.IsLaborer"/>).
 /// Among them: the one that has learned the most days, then the best at <c>P</c>'s skill, then the lower entity. Nobody leaving or away
 /// (<see cref="ResidentState.Leaving"/>, <see cref="ResidentState.Travelling"/>) learns, and nobody learns two trades on one day.</para>
-/// <para>The days learned are the resident's <see cref="Resident.TrainCycles"/> (a soldier's drill cycles; a resident who is no soldier
-/// never drills). At <see cref="ProfessionDef.LearnDays"/> it becomes <c>P</c> (<see cref="ProfessionChange.Learned"/>; the change of
+/// <para>The days learned are the resident's <see cref="Resident.TrainCycles"/> (once a soldier's drill cycles too, until the drill went in
+/// step 4 wave 4.6). At <see cref="ProfessionDef.LearnDays"/> it becomes <c>P</c> (<see cref="ProfessionChange.Learned"/>; the change of
 /// profession sets the counter back to 0, so does every other change of trade): a crew member keeps its place when it can work there
 /// as <c>P</c>, anybody else leaves its assignment. No random numbers; the state is the residents' (saved and hashed with them).</para>
 /// </remarks>

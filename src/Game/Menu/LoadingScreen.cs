@@ -38,6 +38,12 @@ public partial class LoadingScreen : Control
     /// <summary>The number of steps.</summary>
     public int StepCount => _steps.Count;
 
+    /// <summary>The shield of the family shown under the name (hidden until <see cref="ShowFamily"/>).</summary>
+    public CrestView Crest { get; private set; } = null!;
+
+    /// <summary>Shows the arms of the family whose town is being made (a new game); null hides them (a loaded save, whose seed is not yet read).</summary>
+    public void ShowFamily(Game.World.FamilyArms? arms) => Crest.Family = arms;
+
     /// <summary>The tip shown, 0-based, and the number of tips in the locale.</summary>
     public (int Index, int Count) Tip => (_tipIndex, _tips.Count);
 
@@ -64,6 +70,9 @@ public partial class LoadingScreen : Control
             HorizontalAlignment = HorizontalAlignment.Center,
             Uppercase = true,
         });
+        // Step 4 wave 4.8 (VIS-15): the arms of the family whose town is being made, under the name.
+        Crest = new CrestView(Tok.IconL * 2) { Name = "FamilyCrest", SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        hero.AddChild(Crest);
         AddChild(hero);
 
         // The panel of the load.

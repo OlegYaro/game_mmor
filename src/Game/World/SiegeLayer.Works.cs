@@ -54,12 +54,15 @@ public partial class SiegeLayer
     private readonly Dictionary<string, (AtlasCell Cell, Texture2D Atlas)> _worksArt = [];
     private IReadOnlyList<CampSign> _signs = [];
     private readonly List<(int Settlement, Vector2 At, ClanHeraldry Arms)> _crestList = [];
+    private readonly List<int> _standIds = [];
     private CampCrests? _crests;
     private BuildingLayer? _buildingLayer;
 
     /// <summary>Q28 (VIS-26): the shields over the camps the player has seen, or null before the layer is bound.</summary>
     public CampCrests? Crests => _crests;
     private long _worksTick = long.MinValue;
+    /// <summary>Layer of a wall's crack overlay: above the objects, so the wall's own sprite does not cover it (step 4, wave 4.16, VIS-23).</summary>
+    public const int CrackZIndex = 1;
 
     /// <summary>Walls and towers showing wear (cracks or rubble) now.</summary>
     public int WornCount => _wear.Count;
@@ -105,6 +108,7 @@ public partial class SiegeLayer
             }
         }
 
+        BindClans(art);
         _worksTick = long.MinValue;
         if (_crests is null)
         {
@@ -118,6 +122,7 @@ public partial class SiegeLayer
     {
         _crestList.Clear();
         _crests?.Show(_crestList);
+        UnbindClans();
         foreach (WearMark mark in _wear.Values)
         {
             mark.Free();
@@ -137,6 +142,7 @@ public partial class SiegeLayer
         }
 
         ShowHidden();
+        FreePlatform();
         _wear.Clear();
         _yards.Clear();
         _flares.Clear();
@@ -159,10 +165,12 @@ public partial class SiegeLayer
             RefreshWear(world, root);
             _signs = CampSigns.Of(_sim);
             RefreshCrests(world);
+            RefreshClans(world, root);
         }
 
         PlaceWear(world);
         UpdateCamps(world, root);
+        UpdatePlatform(world, root); // step 4, wave 4.12 (A3-09)
     }
 
     // Looks at every wall and tower with a durability: a new wear is drawn, a healed one is taken down.
@@ -232,7 +240,11 @@ public partial class SiegeLayer
         Show(mark.Owner, visible: true);
         if (_worksArt.TryGetValue(CrackArtIds[(int)mark.Wear - 1], out (AtlasCell Cell, Texture2D Atlas) cracks))
         {
-            mark.Add(NewWorksSprite(root, "Cracks", cracks.Atlas), cracks.Cell, building.X + ((width - 1) / 2), building.Y + ((height - 1) / 2));
+            // Step 4, wave 4.16 (VIS-23): the cracks were drawn behind the wall's own sprite (the pictures of the wave found them missing at every
+            // zoom); a layer above the objects puts them on the wall, where the eye of the siege looks for the damage.
+            Sprite2D overlay = NewWorksSprite(root, "Cracks", cracks.Atlas);
+            overlay.ZIndex = CrackZIndex;
+            mark.Add(overlay, cracks.Cell, building.X + ((width - 1) / 2), building.Y + ((height - 1) / 2));
         }
     }
 
@@ -299,16 +311,21 @@ public partial class SiegeLayer
     private void RefreshCrests(GameWorld world)
     {
         _crestList.Clear();
+        _standIds.Clear();
         foreach (Core.Factions.SettlementRecord s in world.Factions.Settlements)
         {
-            if (s.State == Core.Factions.SettlementState.Active && !s.IsSubjugated && ClanCrest.IsRaidingCamp(_sim!, s.Faction) && CampSigns.Scouted(world, s))
+            if (CampSigns.Stands(s) && !s.IsSubjugated && ClanCrest.IsRaidingCamp(_sim!, s.Faction) && CampSigns.Known(_sim!, world, s))
             {
                 Vector2 at = BuildingGeometry.TileTop(_art!, world, s.X, s.Y) + new Vector2(0, Core.Geometry.IsoProjection.HalfHeight);
-                _crestList.Add((s.Id, at - Position, ClanCrest.Of(_sim!.Seed, s.Id)));
+                _crestList.Add((s.Id, at - Position, ClanCrest.Of(_sim!.Seed, s.IsStand ? s.Owner : s.Id))); // step 3b, wave 3б.8: a stand bears its camp's arms
+                if (s.IsStand)
+                {
+                    _standIds.Add(s.Id); // wave 3б.10: smaller, on a lower pole, with a pennant — a stand is not mistaken for its camp
+                }
             }
         }
 
-        _crests?.Show(_crestList);
+        _crests?.Show(_crestList, _standIds);
     }
 
     // The yards and the flares of the camps whose signs the player has seen.

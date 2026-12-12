@@ -24,7 +24,10 @@ public sealed class AtlasTests
          "carry_bundle", "carry_wood", "carry_stone", "carry_wheat", "carry_berries", "carry_vegetable", "carry_lumber", "carry_stone_block",
          "carry_ore", "carry_ingot", "carry_sword", "carry_bow", "carry_flour", "carry_bread",
          "gate_cauldron", "oil_splash", "siege_stone", "ladder_carried_se", "ladder_carried_sw", "ladder_carried_ne", "ladder_carried_nw",
-         "camp_tent_v0", "camp_tent_v1", "camp_fire", "war_banner", "hut_rubble", "tribute_banner"];
+         "camp_tent_v0", "camp_tent_v1", "camp_fire", "war_banner", "hut_rubble", "tribute_banner",
+         "stand_loot", "stand_tent_burnt", "stand_ashes",
+         "camp_stakes_furious", "camp_stakes_cunning", "camp_stakes_cautious",
+         "camp_totem_0", "camp_totem_1", "camp_totem_2", "camp_totem_3", "camp_totem_4", "camp_totem_5", "camp_totem_6", "camp_totem_7"];
 
     private static readonly string[] _swayIds = ["tree_sway", "tree_sway_b", "tree_fir_sway"];
     private static readonly string[] _shakeIds = ["tree_shake", "tree_shake_b", "tree_fir_shake"];
@@ -35,7 +38,7 @@ public sealed class AtlasTests
     // direction). The hero, the residents and the enemy fighters live in the creature atlas since ADR 0018 (CreatureAtlasTests).
     // Wave 4: the four kinds of places of power and a taken place; wave 5b-1: the cauldron, the oil's splash, the stone and the
     // four carried ladders; wave 5b-2: two tents, the camp fire, the war banner and the rubble of a burnt hut; wave 6: the banner of a subjugated camp.
-    private const int ObjectCellCount = 131; // wave 4a: the two wall crack overlays and the rubble; Q17: the four yard cells; step 3a (A1-20): thirteen more, then thirteen more (30 yard cells)
+    private const int ObjectCellCount = 145; // step 3b, wave 3б.18: the three palisade looks and the eight totem poles of the clans; wave 3б.10: the stand's loot, burnt tent and ashes; wave 4a: the two wall crack overlays and the rubble; Q17: the four yard cells; step 3a (A1-20): thirteen more, then thirteen more (30 yard cells)
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "archer", "specialist", "unemployed"];
@@ -300,6 +303,76 @@ public sealed class AtlasTests
 
         Assert.Equal(256, art.Objects.Width);
         Assert.Equal(ObjectCellCount, art.Cells.Count(c => c.Atlas == "objects"));
+    }
+
+    // Step 3b, wave 3б.18 (VIS-26): the three palisade looks and the eight totem poles are still, painted, and no two of the eleven are the same picture.
+    [Fact]
+    [Trait("Req", "FR-VIS")]
+    public void TheClanCellsAreStillPaintedAndEveryOneIsItsOwnPicture()
+    {
+        ArtOutput art = ArtGenerator.Generate();
+        string[] ids =
+        [
+            "camp_stakes_furious", "camp_stakes_cunning", "camp_stakes_cautious",
+            .. Enumerable.Range(0, ClanArt.TotemCount).Select(t => ClanArt.TotemPrefix + t),
+        ];
+        var pictures = new List<byte[]>();
+        foreach (string id in ids)
+        {
+            AtlasCell cell = art.Cells.Single(c => c.Id == id);
+            Assert.Equal((1, "objects", 32, 32, 16, 24), (cell.Frames, cell.Atlas, cell.W, cell.H, cell.OriginX, cell.OriginY));
+            byte[] pixels = FramePixels(art.Objects, cell, 0);
+            int painted = 0;
+            for (int i = 3; i < pixels.Length; i += 4)
+            {
+                painted += pixels[i] > 0 ? 1 : 0;
+            }
+
+            Assert.True(painted > 150, $"{id}: {painted} painted pixels");
+            pictures.Add(pixels);
+        }
+
+        for (int a = 0; a < pictures.Count; a++)
+        {
+            for (int b = a + 1; b < pictures.Count; b++)
+            {
+                Assert.False(pictures[a].AsSpan().SequenceEqual(pictures[b]), $"{ids[a]} and {ids[b]} are the same picture");
+            }
+        }
+
+        Assert.Equal(ClanArt.TotemCount, Game.World.ClanCrest.TotemCount);
+    }
+
+    // Step 3b, wave 3б.10 (A2-17): the three cells of a raid's stand are still, painted, and no two of them (nor the rubble of a hut) are the same picture.
+    [Fact]
+    [Trait("Req", "FR-VIS-06")]
+    public void TheStandCellsAreStillPaintedAndDifferFromEachOtherAndFromAHutsRubble()
+    {
+        ArtOutput art = ArtGenerator.Generate();
+        string[] ids = ["stand_loot", "stand_tent_burnt", "stand_ashes", "hut_rubble"];
+        var pictures = new List<byte[]>();
+        foreach (string id in ids)
+        {
+            AtlasCell cell = art.Cells.Single(c => c.Id == id);
+            Assert.Equal((1, "objects"), (cell.Frames, cell.Atlas));
+            byte[] pixels = FramePixels(art.Objects, cell, 0);
+            int painted = 0;
+            for (int i = 3; i < pixels.Length; i += 4)
+            {
+                painted += pixels[i] > 0 ? 1 : 0;
+            }
+
+            Assert.True(painted > 80, $"{id}: {painted} painted pixels");
+            pictures.Add(pixels);
+        }
+
+        for (int a = 0; a < pictures.Count; a++)
+        {
+            for (int b = a + 1; b < pictures.Count; b++)
+            {
+                Assert.False(pictures[a].AsSpan().SequenceEqual(pictures[b]), $"{ids[a]} and {ids[b]} are the same picture");
+            }
+        }
     }
 
     [Fact]
@@ -832,7 +905,7 @@ public sealed class AtlasTests
     }
 
     // Finished frames (s3) of these buildings have a chimney anchor, all other frames none.
-    private static readonly string[] _chimneyBuildings = ["house", "town_hall", "smelter", "forge", "bakery", "barracks", "human_hall", "tavern"];
+    private static readonly string[] _chimneyBuildings = ["house", "town_hall", "smelter", "forge", "bakery", "barracks", "human_hall", "tavern", "infirmary"]; // step 4, wave 4.17: the infirmary's stove
 
     [Fact]
     public void FinishedBuildingsWithAChimneyCarryAnAnchorOnTheChimney()

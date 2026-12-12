@@ -24,6 +24,9 @@ public static class ClickGauge
         ("hire", 2),    // «Нанять 6», the confirmation
         ("alarm", 1),   // the bell; since step 2 wave 2.6c the announced raid raises it by itself (0)
         ("track", 1),   // «Пойти по следу» in the letter of the beaten raid
+        ("interrogate", 3), // step 3b (wave 3б.12): the clan's row, «Допросить ▾», the way (the window opened by its key is none)
+        ("burn_stand", 5),  // step 3b (wave 3б.12): the stand's mark, «Сжечь» (step 4 wave 4.13: «Разорить»), «Выступить», the confirmation
+        ("take_camp", 5),   // step 4 (wave 4.13, A3-21): the camp's mark, «Взять», «Выступить», «Штурм!» at the field camp
     ];
 
     private static readonly Dictionary<string, int> _counted = new(StringComparer.Ordinal);

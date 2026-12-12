@@ -144,7 +144,8 @@ public sealed class M4BalanceTests(ITestOutputHelper output)
             + $"{archers} archers, forge {forge}: defenders lost {fallen}/{defenders.Count} ({fallen * 1000 / defenders.Count}‰), "
             + $"orcs killed {killed}/{fighters}, stacks taken {stacks}, fight {sim.Tick - arrived} ticks");
         Assert.True(killed >= minKilled, $"{killed} orcs killed, expected at least {minKilled}");
-        Assert.Equal(fallen, events.Count(e => e.Kind == CombatEventKind.ResidentKilled)); // the villagers stayed sheltered
+        // The villagers stayed sheltered; step 4, wave 4.17: a fallen defender is killed or carried off wounded.
+        Assert.Equal(fallen, events.Count(e => e.Kind is CombatEventKind.ResidentKilled or CombatEventKind.ResidentWounded));
     }
 
     private readonly record struct Side(int Hp, int Attack, int Defense, int Min, int Max, int Cooldown);

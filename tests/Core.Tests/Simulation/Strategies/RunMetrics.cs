@@ -125,6 +125,9 @@ internal sealed class RunMetrics
     private int _otherLeft;
     private int _killed;
     private int _killedSoldiers;
+    private int _wounded; // step 4, wave 4.17 (A3-29): carried off wounded, risen again, dead of the wounds
+    private int _woundedRisen;
+    private int _diedOfWounds;
     private long _residentTicks;
     private long _idleTicks;
     private long _idleLaborerTicks;
@@ -215,6 +218,11 @@ internal sealed class RunMetrics
     private int _campaignSlain;
     private int _campaignTaken;
     private long _campaignTicks;
+    private int _campaignsHungry; // step 4, wave 4.10 (A3-19)
+    private int _siegeDays; // step 4, wave 4.11 (A3-05)
+    private int _surrenders;
+    private int _trainsHome;
+    private long _trainFoodTenths;
     private string _campaignLast = string.Empty;
     private long _lastChiefEvent;
 
@@ -227,6 +235,28 @@ internal sealed class RunMetrics
     private int _campsReleased;
     private int _tributeDays;
     private int _subjugatedRaids;
+    private int _standsTaken;
+
+    // Step 3b, wave 3б.11 (A2-19): the residents seized on the map, taken away, taken back on the map, come home, and the days the freed were away.
+    private int _abductSeized;
+    private int _abductTaken;
+    private int _abductRescued;
+    private int _abductReturned;
+    private int _abductWaitDays;
+
+    // Step 3b, wave 3б.13 (A2-18, A2-24): the loads taken back from a camp, the watches sent, the raids a watch told at once.
+    private int _lootRecovered;
+    private int _watches;
+    private int _watchWords;
+    private int _foreseen;
+
+    // Step 3b, wave 3б.14 (A2-07): the ways back that forked (trail ids seen with a fork) and the scouts' letters at a fork.
+    private readonly HashSet<int> _forked = [];
+    private int _forkLetters;
+
+    // Step 3b, wave 3б.15 (A2-39): the bearings on the smoke of a camp sought (from a tower, from the chief).
+    private int _bearings;
+    private int _chiefBearings;
 
     // Wave 4b (Г10, 05_progression §6.3 п. 5; step 2 wave 2.5: the advisor «Что мешает?»): the advisor of the run (the same the game
     // shows), the ticks its prologue problems, steps of the way and milestones of the arc were done, the decisions with nothing ahead (P5),
@@ -245,10 +275,18 @@ internal sealed class RunMetrics
     // Concept rework step 1: the tick somebody went on the track still followed, or null.
     private long? _trackOut;
 
+    // Step 3b (A2-03): the highest level noted of every investigation, by number.
+    private readonly Dictionary<int, int> _searchLevels = [];
+
+    // Step 4, wave 4.4 (AX67): raids with an engine of the enemy declared before the player's town.
+    private int _engineRaidsBeforeTown;
+
     private void Reach(string milestone)
     {
         _milestones.TryAdd(milestone, _bot.Tick);
     }
+
+    private int EraOrderOf(string era) => _bot.Content.Eras.First(e => e.Id == era).Order;
 
     // The advisor of this decision: what got done since the last one (the gap between two is P1/P2 and the gauge's metric 5; step 2
     // wave 2.5: the prologue problems, the steps of the way and the arc's milestones — a problem that stands and goes is no milestone),
@@ -544,6 +582,15 @@ internal sealed class RunMetrics
 
     private void CollectEvents(GameWorld world)
     {
+        foreach (Core.Raids.RaidTrail trail in world.Factions.Trails.All)
+        {
+            if (trail.Fork is { } fork && _forked.Add(trail.Id))
+            {
+                _bot.Note($"fork: the way back {trail.Id} of camp {trail.Source} forks at mark {fork.At} of {trail.Marks.Count}, {fork.Walkers} aside to tile "
+                    + $"{fork.Marks[^1].Tile} on day {_bot.Day}");
+            }
+        }
+
         foreach (BuildingEvent e in world.BuildingEvents)
         {
             if (e.Sequence > _lastBuilding)
@@ -579,6 +626,16 @@ internal sealed class RunMetrics
                         }
 
                         Reach("resident_killed");
+                        break;
+                    case ResidentEventKind.Wounded:
+                        _wounded++;
+                        Reach("resident_wounded");
+                        break;
+                    case ResidentEventKind.Recovered:
+                        _woundedRisen++;
+                        break;
+                    case ResidentEventKind.DiedOfWounds:
+                        _diedOfWounds++;
                         break;
                 }
             }
@@ -664,7 +721,10 @@ internal sealed class RunMetrics
                     {
                         if (party.Composition.Any(u => _bot.Content.Get<UnitDef>(u.Unit).Engine is not null))
                         {
-                            Reach("raid_with_engine"); // wave 4b (P12): the AI's raids grow by themselves — a ram in the raid by the day 40
+                            // Wave 4b (P12): the AI's raids grow by themselves; step 4, wave 4.4 (CUT-22, AX67): by the player's readiness —
+                            // no engine in a raid before the player's town.
+                            Reach("raid_with_engine");
+                            _engineRaidsBeforeTown += _bot.Era.Order < EraOrderOf("town") ? 1 : 0;
                         }
                     }
 
@@ -687,10 +747,11 @@ internal sealed class RunMetrics
                 case FactionEventKind.PlunderStarted:
                     Reach("plunder_started");
                     break;
-                case FactionEventKind.SettlementPlundered:
+                // Step 3b, wave 3б.9: a stand taken is no camp taken (its own milestone «stand_taken» below).
+                case FactionEventKind.SettlementPlundered when !IsStand(world, e.Settlement):
                     Reach("camp_plundered");
                     break;
-                case FactionEventKind.SettlementDestroyed:
+                case FactionEventKind.SettlementDestroyed when !IsStand(world, e.Settlement):
                     Reach("camp_destroyed");
                     break;
                 case FactionEventKind.PlayerRaidEnded:
@@ -724,7 +785,13 @@ internal sealed class RunMetrics
                     // Concept rework step 1 (Р5): the steps of «Пойти по следу»; the game hours from the setting out (or, for the hunters'
                     // word, from the raid's end) to the camp found go to the notes.
                     Reach("track_" + e.Reason);
-                    if (e.Reason == Core.Raids.Scouting.TrackSetOut)
+                    _forkLetters += e.Reason == Core.Raids.TrackFork.ForkReached ? 1 : 0;
+                    if (e.Reason == Core.Raids.CampWatch.WatchSetOut)
+                    {
+                        _watches++; // step 3b, wave 3б.13 (A2-24): a watch of a found camp, not a search
+                        _bot.Note($"watch: a scout goes to watch settlement {e.Settlement} on day {_bot.Day}");
+                    }
+                    else if (e.Reason == Core.Raids.Scouting.TrackSetOut)
                     {
                         _trackOut ??= e.Tick;
                     }
@@ -735,9 +802,97 @@ internal sealed class RunMetrics
                         _bot.Note($"track: camp {e.Settlement} {(e.Reason == Core.Raids.Scouting.TrackFound ? "found by the scout" : "told by the hunters")} on day {_bot.Day} after {(e.Tick - from) / perHour} game hours");
                         _trackOut = null;
                     }
+                    else if (e.Reason is Core.Raids.Scouting.TrackLostTrail or Core.Raids.Scouting.TrackWounded or Core.Raids.Scouting.TrackNothing)
+                    {
+                        // Step 3b (A2-06): a trip that ended without the camp, and the mode it ended in; the hours to the camp found still
+                        // count from the first setting out.
+                        string mode = e.Reason == Core.Raids.Scouting.TrackWounded ? "wounded" : "returning";
+                        long perHour = Math.Max(1, AuditRun.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
+                        _bot.Note($"track: the trip to camp {e.Settlement} ended {e.Reason} ({mode}) on day {_bot.Day} after {(e.Tick - (_trackOut ?? e.Tick)) / perHour} game hours");
+                    }
 
                     break;
+                case FactionEventKind.ClueFound:
+                case FactionEventKind.InvestigationClosed:
+                    NoteSearch(world, e);
+                    break;
+                case FactionEventKind.StandPitched:
+                    // Step 3b, wave 3б.8 (A2-17): where and when the camps pitch their stands, and when they leave them.
+                    Reach("stand_pitched");
+                    _bot.Note($"stand: camp {e.Shift} pitches stand {e.Settlement} to the {e.Direction} on day {_bot.Day}, garrison {e.Total}");
+                    break;
+                case FactionEventKind.StandLeft:
+                    Reach("stand_left");
+                    _bot.Note($"stand: stand {e.Settlement} of camp {e.Shift} is left ({e.Reason}) on day {_bot.Day}");
+                    break;
+                case FactionEventKind.StandTaken:
+                    // Step 3b, wave 3б.9 (A2-17): the stands the player plundered or burnt, and the first day.
+                    _standsTaken++;
+                    Reach("stand_taken");
+                    _bot.Note($"stand: stand {e.Settlement} of camp {e.Shift} is taken ({e.Reason}) on day {_bot.Day}, {e.Total} days of peace");
+                    break;
+                case FactionEventKind.ResidentAbducted:
+                    // Step 3b, wave 3б.11 (A2-19): seized on the map, then taken away by the raid that left on its own.
+                    bool seized = e.Reason == Core.Raids.AbductionRules.Seized;
+                    _abductSeized += seized ? 1 : 0;
+                    _abductTaken += seized ? 0 : 1;
+                    Reach(seized ? "resident_seized" : "resident_abducted");
+                    _bot.Note($"abduction: resident {e.Total} {(seized ? "seized" : "taken away to settlement " + e.Settlement.ToString(CultureInfo.InvariantCulture))} on day {_bot.Day}");
+                    break;
+                case FactionEventKind.ResidentFreed:
+                    bool rescued = e.Reason == Core.Raids.AbductionRules.Rescued;
+                    _abductRescued += rescued ? 1 : 0;
+                    _abductReturned += rescued ? 0 : 1;
+                    _abductWaitDays += e.Shift;
+                    Reach(rescued ? "resident_rescued" : "resident_returned");
+                    _bot.Note($"abduction: resident {e.Total} is back ({e.Reason}) on day {_bot.Day} after {e.Shift} days");
+                    break;
+                case FactionEventKind.LootRecovered:
+                    // Step 3b, wave 3б.13 (A2-18): the loads a camp held came back.
+                    _lootRecovered += e.Shift;
+                    Reach("loot_recovered");
+                    _bot.Note($"loot: {e.Shift} loads ({e.Total} items) back from settlement {e.Settlement} on day {_bot.Day}");
+                    break;
+                case FactionEventKind.RaidWatched:
+                    // Step 3b, wave 3б.13 (A2-24): a watch told a gathering raid at once.
+                    _watchWords++;
+                    _bot.Note($"watch: raid {e.Shift} of {e.Total} fighters gathers at settlement {e.Settlement} on day {_bot.Day}");
+                    break;
+                case FactionEventKind.RaidForeseen:
+                    // Step 3b, wave 3б.13 (A2-24): a found clan's raid told before its warning.
+                    _foreseen++;
+                    break;
             }
+        }
+    }
+
+    // Step 3b (A2-03): the game hours from a raid's warning to each level its investigation reaches (1 the side, 2 the area, 3 found, 4 scouted)
+    // and how it closed, into the notes.
+    private void NoteSearch(GameWorld world, FactionEvent e)
+    {
+        int id = e.Shift;
+        long opened = e.Kind == FactionEventKind.InvestigationClosed ? e.AtTick
+            : world.Investigations.TryGet(id, out Core.Raids.Investigation investigation) ? investigation.OpenedTick : e.Tick;
+        long perHour = Math.Max(1, AuditRun.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
+        int noted = _searchLevels.GetValueOrDefault(id);
+        for (int level = noted + 1; level <= e.Total; level++)
+        {
+            _bot.Note($"search: investigation {id} reached level {level} on day {_bot.Day} after {(e.Tick - opened) / perHour} game hours");
+        }
+
+        _searchLevels[id] = Math.Max(noted, e.Total);
+        if (e.Kind == FactionEventKind.ClueFound && e.Reason == "bearing")
+        {
+            // Step 3b, wave 3б.15 (A2-39): a bearing on a camp's smoke, from a tower or the chief.
+            bool chief = world.Investigations.TryGet(id, out Core.Raids.Investigation of) && of.Clues.LastOrDefault(c => c.Kind == Core.Raids.ClueKind.Bearing && c.Tick == e.Tick)?.From == Core.Raids.ClueFrom.Chief;
+            _bearings++;
+            _chiefBearings += chief ? 1 : 0;
+            _bot.Note($"search: investigation {id} takes a bearing on smoke ({(chief ? "chief" : "tower")}) on day {_bot.Day}, level {e.Total}");
+        }
+
+        if (e.Kind == FactionEventKind.InvestigationClosed)
+        {
+            _bot.Note($"search: investigation {id} closed ({e.Reason}) at level {e.Total} on day {_bot.Day} after {(e.Tick - opened) / perHour} game hours");
         }
     }
 
@@ -814,6 +969,7 @@ internal sealed class RunMetrics
         Add("rams_built", _ramsBuilt);
         Add("rams_lost", _ramsLost);
         Add("enemy_rams_lost", _enemyRamsLost);
+        Add("enemy_engine_raids_before_town", _engineRaidsBeforeTown); // step 4, wave 4.4 (AX67)
         Add("sorties", _sorties);
         // Wave 5b-2: the campaigns.
         Add("campaigns", _campaigns);
@@ -825,14 +981,34 @@ internal sealed class RunMetrics
         Add("campaign_taken", _campaignTaken);
         Add("campaign_hours", _campaignTicks / Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay));
         Add("campaign_last", _campaignLast);
+        // Step 4, wave 4.10 (A3-19): the days of food the trains brought home (average, in tenths of a day) and the campaigns that went hungry.
+        Add("campaign_food_tenths_home", _trainsHome == 0 ? -1 : _trainFoodTenths / _trainsHome);
+        Add("campaign_hungry", _campaignsHungry);
+        // Step 4, wave 4.11 (A3-05): the siege days with an order, the garrisons that surrendered to the envoys.
+        Add("campaign_siege_days", _siegeDays);
+        Add("campaign_surrenders", _surrenders);
         Add("population", _bot.Population);
         Add("arrivals", _arrivals);
         Add("left_hungry", _departures);
         Add("left_other", _otherLeft);
         Add("killed", _killed);
         Add("killed_soldiers", _killedSoldiers);
+        Add("wounded", _wounded);
+        Add("wounded_risen", _woundedRisen);
+        Add("died_of_wounds", _diedOfWounds);
+        // Step 4, wave 4.18 (A3-28, A3-30): the titled regiments now, the camps' and chiefs' banners in the hall.
+        Add("regiments_titled", Core.Combat.Regiments.TitledCount(sim));
+        Add("camp_banners", world.Chief.CampBanners.Count);
+        Add("chief_banners", world.Chief.ChiefBanners);
         Add("free_places", _bot.FreePlaces);
         Add("homeless", Housing.CountHomeless(world));
+
+        // Step 4, wave 4.5 (A3-22): the levy — recruits the countryside sent, trained into servicemen, disbanded; the pool and the servicemen now.
+        Add("levy_arrived", world.Levy.Arrived);
+        Add("levy_trained", world.Levy.Trained);
+        Add("levy_disbanded", world.Levy.Disbanded);
+        Add("levy_pool", world.Levy.Pool);
+        Add("servicemen", Core.Army.LevyRules.Servicemen(sim));
 
         // Step 3a, wave 3а.3 (A1-09): the town's prosperity and its parts («food:120 housing:150 …»), the open requests and those fulfilled.
         Core.Economy.ProsperityScore prosperity = Core.Economy.Prosperity.Compute(sim);
@@ -972,6 +1148,26 @@ internal sealed class RunMetrics
         Add("camps_released", _campsReleased);
         Add("tribute_days", _tributeDays);
         Add("subjugated_raids", _subjugatedRaids);
+        Add("stands_taken", _standsTaken); // step 3b, wave 3б.9
+
+        // Step 3b, wave 3б.11 (A2-19): the residents carried off — seized, taken away, back (taken back on the map or home), held now, and the days
+        // the freed were away plus the days the held wait so far.
+        Add("abduct_seized", _abductSeized);
+        Add("abduct_taken", _abductTaken);
+        Add("abduct_rescued", _abductRescued);
+        Add("abduct_returned", _abductReturned);
+        Add("abduct_held", Core.Raids.AbductionRules.HeldCount(world));
+        Add("abduct_wait_days", _abductWaitDays + Core.Raids.AbductionRules.All(world).Sum(c => (int)((sim.Tick - c.TakenTick) / Math.Max(1, sim.Calendar.TicksPerDay))));
+        // Step 3b, wave 3б.13 (A2-18, A2-24): the loads taken back and held now, the watches and their words.
+        Add("loot_recovered", _lootRecovered);
+        Add("loot_held", world.Factions.LootHeld.All.Count(l => !l.Carried));
+        Add("watches", _watches);
+        Add("watch_words", _watchWords);
+        Add("raids_foreseen", _foreseen);
+        Add("forks", _forked.Count); // step 3b, wave 3б.14 (A2-07): ways back that forked, letters at a fork
+        Add("fork_letters", _forkLetters);
+        Add("bearings", _bearings); // step 3b, wave 3б.15 (A2-39): bearings on smoke, those of the chief among them
+        Add("bearings_chief", _chiefBearings);
         Add("next_raid_points", NextRaidPoints(sim));
         Add("goods_wealth", Core.Raids.RaidDecision.GoodsWealth(sim));
         Add("camp_level", CampOf(sim) is { } camp ? camp.Level : -1);
@@ -1023,7 +1219,8 @@ internal sealed class RunMetrics
     }
 
     // Wave 6 (ADR 0030): a subjugated camp sends no raid — no party decided after its subjugation comes from it — and the treasury is never
-    // negative (tribute, ransoms and orders only add; the prices and the pay never overdraw it).
+    // negative (tribute, ransoms and orders only add; the prices and the pay never overdraw it). Step 4, wave 4.13 (A3-21): the clan's retake of
+    // a taken camp (a retaliation named after it) is its faction's answer, not a raid of the camp.
     private void CheckLivingWorld(Simulation sim, GameWorld world)
     {
         if (Treasury.GoldOf(sim) < 0)
@@ -1033,7 +1230,8 @@ internal sealed class RunMetrics
 
         foreach (Core.Factions.PartyRecord party in world.Factions.Parties)
         {
-            if (party.Kind != Core.Factions.PartyKind.Player && Core.Factions.StrategicSettlements.TryGet(world, party.Source, out SettlementRecord source)
+            if (party.Kind is not (Core.Factions.PartyKind.Player or Core.Factions.PartyKind.Retaliation)
+                && Core.Factions.StrategicSettlements.TryGet(world, party.Source, out SettlementRecord source)
                 && source.IsSubjugated && party.DecisionTick > source.SubjugatedSinceTick)
             {
                 _subjugatedRaids++;
@@ -1069,8 +1267,11 @@ internal sealed class RunMetrics
         }
 
         (int x, int y) = Construction.GetTerritory(sim) is { } t ? (t.CenterX, t.CenterY) : (world.Map.Start.X, world.Map.Start.Y);
-        return StrategicSettlements.TryGetNearest(world, orc, x, y, out SettlementRecord camp, s => s.State != SettlementState.Destroyed) ? camp : null;
+        return StrategicSettlements.TryGetNearest(world, orc, x, y, out SettlementRecord camp, s => s.State != SettlementState.Destroyed && !s.IsStand) ? camp : null;
     }
+
+    // Step 3b, wave 3б.9: true when settlement `id` is a raid's stand (the audit keeps the stands taken apart from the camps taken).
+    private static bool IsStand(GameWorld world, int id) => StrategicSettlements.TryGet(world, id, out SettlementRecord s) && s.IsStand;
 
     // The raid points the nearest orc camp would send now (RaidDecision.RaidPoints: its level, the difficulty, the adaptation,
     // the garrison's share and the population cap); 0 without a camp.
@@ -1236,10 +1437,20 @@ internal sealed class RunMetrics
                 case Core.Raids.CampaignEventKind.Report when e.Report is { } report:
                     _campaignsHome++;
                     _campaignLost += report.Lost;
+                    _campaignsHungry += report.Hungry ? 1 : 0;
+                    _siegeDays += report.SiegeDays;
+                    _surrenders += report.Surrendered ? 1 : 0;
+                    if (report.FoodDaysLeft >= 0)
+                    {
+                        _trainsHome++;
+                        _trainFoodTenths += report.FoodDaysLeft;
+                    }
+
                     _campaignSlain += report.Slain;
                     _campaignTicks += report.Ticks;
                     _campaignLast = report.Outcome;
-                    bool taken = report.Outcome is "plundered" or "destroyed" or "subjugated";
+                    // Step 3b, wave 3б.9: a campaign that took a stand took no camp (the night audit's «a campaign takes a camp by day …»).
+                    bool taken = report.Outcome is "plundered" or "destroyed" or "subjugated" && !IsStand(world, report.Settlement);
                     _campaignTaken += taken ? 1 : 0;
                     Reach("campaign_home:" + report.Outcome);
                     if (taken)

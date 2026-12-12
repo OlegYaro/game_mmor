@@ -392,12 +392,18 @@ public sealed class CombatTests
     {
         Simulation sim = NewSettlement();
         GameWorld world = sim.World!;
-        EntityId[] residents = [.. Enumerable.Range(0, 8).Select(_ => JobTestWorld.SpawnIdle(sim, "farmer"))];
+        List<EntityId> residents = [.. Enumerable.Range(0, 8).Select(_ => JobTestWorld.SpawnIdle(sim, "farmer"))];
         Village(sim);
         EntityId barracks = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "barracks");
-        CombatTestWorld.Arm(sim, 10); // a guard is recruited with a sword (24.10.2026)
         Assert.True(WorkCrews.TryGetGarrison(sim.Content, world.Buildings.Get(barracks), out DefId guard, out int slots));
-        Assert.Equal((Id(sim, "guard"), 6), (guard, slots));
+        Assert.Equal((Id(sim, "guard"), 24), (guard, slots)); // 6 until step 4, wave 4.5 (A3-22, P-333)
+        while (residents.Count < slots + 2)
+        {
+            residents.Add(JobTestWorld.SpawnIdle(sim, "farmer"));
+        }
+
+        int swords = slots + 4;
+        CombatTestWorld.Arm(sim, swords); // a guard is recruited with a sword (24.10.2026)
 
         for (int i = 0; i < slots; i++)
         {
@@ -421,7 +427,7 @@ public sealed class CombatTests
         ref Core.Residents.Resident made = ref world.Residents.Get(hurt);
         made = made with { Profession = guard };
         sim.Step();
-        Assert.Equal(10 - slots, JobTestWorld.StoredEverywhere(sim, sim.Content.Combat.SoldierRules.WeaponFor("guard")!)); // one sword each, none back
+        Assert.Equal(swords - slots, JobTestWorld.StoredEverywhere(sim, sim.Content.Combat.SoldierRules.WeaponFor("guard")!)); // one sword each, none back
         int share = (UnitHp(sim, "unit_villager") - 20) * UnitHp(sim, "unit_guard") / UnitHp(sim, "unit_villager");
         Assert.Equal((Id(sim, "unit_guard"), share), (CombatantOf(sim, hurt).Unit, CombatantOf(sim, hurt).Hp));
 

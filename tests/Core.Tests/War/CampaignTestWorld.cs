@@ -1,8 +1,10 @@
+using Core.Buildings;
 using Core.Combat;
 using Core.Entities;
 using Core.Factions;
 using Core.Pathfinding;
 using Core.Raids;
+using Core.Residents;
 using Core.Sim;
 using Core.Tests.Jobs;
 
@@ -28,10 +30,23 @@ internal static class CampaignTestWorld
         foreach (string profession in Enumerable.Repeat("guard", guards).Concat(Enumerable.Repeat("archer", archers)))
         {
             (int x, int y) = CombatTestWorld.PassableAt(sim, hx, hy, 1 + (soldiers.Count / 8));
-            soldiers.Add(CombatTestWorld.Soldier(sim, profession, x, y));
+            soldiers.Add(Construction.SettlementPopulation(sim) < sim.Content.Economy.MaxResidents
+                ? CombatTestWorld.Soldier(sim, profession, x, y)
+                : Serviceman(sim, profession, x, y));
         }
 
         return (sim, storage, PlayerRaidTestWorld.Record(sim, camp.Id), soldiers);
+    }
+
+    // Step 4, wave 4.5 (A3-22): past the residents' limit the army is the levy's servicemen — a town of 100 residents keeps 240 fighters.
+    private static EntityId Serviceman(Simulation sim, string profession, int x, int y)
+    {
+        GameWorld world = sim.World!;
+        Assert.True(sim.Content.TryGetId(profession, out Core.Content.DefId id));
+        EntityId entity = ResidentRules.SpawnServiceman(sim, world, (y * world.Size) + x, id, (ulong)world.Levy.Servicemen.Count + 1);
+        world.Levy.AddServiceman(entity);
+        CombatTestWorld.Put(sim, entity, x, y);
+        return entity;
     }
 
     /// <summary>The hero sees the camp once (it comes onto the map) and goes home again.</summary>
@@ -42,10 +57,10 @@ internal static class CampaignTestWorld
         sim.Step();
     }
 
-    /// <summary>Calls the campaign on <paramref name="camp"/> (one tick) and returns its record.</summary>
-    public static PartyRecord Start(Simulation sim, int camp, string mode = "plunder", IEnumerable<EntityId>? units = null)
+    /// <summary>Calls the campaign on <paramref name="camp"/> (one tick; step 4, wave 4.10: with a train of <paramref name="wagon"/>) and returns its record.</summary>
+    public static PartyRecord Start(Simulation sim, int camp, string mode = "plunder", IEnumerable<EntityId>? units = null, WagonSize wagon = WagonSize.None)
     {
-        sim.Enqueue(new CampaignSetCommand(camp, mode, new UnitSelection(units ?? [])));
+        sim.Enqueue(new CampaignSetCommand(camp, mode, new UnitSelection(units ?? []), Wagon: wagon));
         sim.Step();
         Assert.True(CampaignRules.TryGet(sim.World!, out PartyRecord party), LastRefusal(sim));
         return party;

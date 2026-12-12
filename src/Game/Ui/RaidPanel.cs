@@ -63,6 +63,10 @@ public partial class RaidPanel : PanelContainer
     private Label _militiaLine = null!;
     private Button _militia = null!;
     private Battle.RaidBattleButton _battle = null!;
+    private Label _lesson = null!;
+    private HBoxContainer _smallResult = null!;
+    private Label _smallText = null!;
+    private Button _details = null!;
     private Control _banner = null!;
     private Button _look = null!;
     private int _lookTile = -1;
@@ -128,6 +132,64 @@ public partial class RaidPanel : PanelContainer
         _intent = SmallLine(box, UiTheme.WarnText);
         _sentinel = SmallLine(box, UiTheme.WarnText);
         _militiaLine = SmallLine(box, UiTheme.Small);
+
+        // Step 4, wave 4.3 (A2-28): the first raid's lesson ticks under the banner; (CUT-20) the small raid's result as one line with «Подробнее».
+        _lesson = SmallLine(box, UiTheme.WarnText);
+        _lesson.Name = "Lesson";
+        _smallResult = new HBoxContainer { Name = "SmallResult", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _smallText = new Label
+        {
+            MouseFilter = MouseFilterEnum.Ignore,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            ThemeTypeVariation = UiTheme.Small,
+            CustomMinimumSize = new Vector2(Hud.SatelliteWidth - (2 * Tok.SpaceL) - Tok.CardWidth / 2, 0),
+        };
+        _smallResult.AddChild(_smallText);
+        _details = new Button
+        {
+            Name = "SmallDetails",
+            Text = "ui.battle.small_details",
+            TooltipText = "ui.battle.small_details_tooltip",
+            FocusMode = FocusModeEnum.None,
+            ThemeTypeVariation = UiTheme.CompactButton,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        _details.Pressed += PressDetails;
+        _smallResult.AddChild(_details);
+        box.AddChild(_smallResult);
+    }
+
+    /// <summary>Step 4, wave 4.3 (CUT-20): «Подробнее» of a small raid's result — the game opens the card «Итог боя».</summary>
+    public event Action? DetailsRequested;
+
+    /// <summary>«К обороне» / «К бою» of the block (the game wires the small raid's expansion to it).</summary>
+    public Battle.RaidBattleButton BattleButton => _battle;
+
+    /// <summary>The small raid's result line as shown, or empty (smoke tests and the review shots read it).</summary>
+    public string SmallResultText => _smallResult.Visible ? _smallText.Text : string.Empty;
+
+    /// <summary>The first raid's lesson line as shown, or empty.</summary>
+    public string LessonText => _lesson.Visible ? _lesson.Text : string.Empty;
+
+    /// <summary>Step 4, wave 4.3 (CUT-20): shows the small raid's result <paramref name="text"/> with «Подробнее» until it is read or a raid is announced.</summary>
+    public void ShowSmallResult(string text)
+    {
+        _smallText.Text = text;
+        _smallResult.Visible = true;
+    }
+
+    /// <summary>Hides the small raid's result line.</summary>
+    public void HideSmallResult() => _smallResult.Visible = false;
+
+    /// <summary>«Подробнее» (smoke tests press it): the card opens, the line goes.</summary>
+    public void PressDetails()
+    {
+        if (_smallResult.Visible)
+        {
+            _smallResult.Visible = false;
+            DetailsRequested?.Invoke();
+        }
     }
 
     // A wrapped line of small text (the caption size of its variation) under the raid's line, at most the HUD column's width.
@@ -220,7 +282,7 @@ public partial class RaidPanel : PanelContainer
             long ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
             long minutes = ticks * 60 / ticksPerHour;
             string left = string.Create(CultureInfo.InvariantCulture, $"{minutes / 60}:{minutes % 60:D2}");
-            _incoming.Text = _arrows[(int)direction] + " " + string.Format(CultureInfo.InvariantCulture, Tr(IncomingHeadKey), Tr(_directionKeys[(int)direction]));
+            _incoming.Text = _arrows[(int)direction] + " " + HeadOf(sim, next, DirectionName(direction));
             _countdown.Text = string.Format(CultureInfo.InvariantCulture, Tr(CountdownKey), left);
         }
 
@@ -234,11 +296,18 @@ public partial class RaidPanel : PanelContainer
 
         SetLine(_intent, _intentText);
         SetLine(_sentinel, SentinelOf(sim));
+        SetLine(_lesson, AdvisorPanel.LessonText(this, sim, AdvisorConfig.Shared?.FirstRaid)); // step 4, wave 4.3 (A2-28)
+        if (next is not null)
+        {
+            _smallResult.Visible = false; // a new raid announced: the last one's news is old
+        }
+
         RefreshMilitia(sim, world, next is not null);
         Collect(sim, world);
 
         // In peace with nothing to say the block leaves the screen (no permanent bell).
-        Visible = _banner.Visible || _alarm.Visible || _militia.Visible || _battle.Visible || _intent.Visible || _sentinel.Visible || _militiaLine.Visible;
+        Visible = _banner.Visible || _alarm.Visible || _militia.Visible || _battle.Visible || _intent.Visible || _sentinel.Visible || _militiaLine.Visible
+            || _lesson.Visible || _smallResult.Visible;
     }
 
     /// <summary>
@@ -320,12 +389,23 @@ public partial class RaidPanel : PanelContainer
             string.Create(CultureInfo.InvariantCulture, $"{until.Hour:D2}:{until.Minute:D2}")));
     }
 
+    // «Налёт на склад (3–8), направление: юг»: step 3b, wave 3б.7 (A2-26) — a raid on the ladder of threats is named by its step and the step's band
+    // of fighters; «Набег, направление: юг» off the ladder (a retaliation, the Horde, the console's raids).
+    private string HeadOf(Simulation sim, PartyRecord party, string direction) =>
+        RaidTiers.Of(sim.Content, party.Tier) is { } tier
+            ? string.Format(CultureInfo.InvariantCulture, Tr(EnemyIntent.TierHeadKey(tier.Id)), direction, tier.MinFighters, tier.MaxFighters)
+            : string.Format(CultureInfo.InvariantCulture, Tr(IncomingHeadKey), direction);
+
+    /// <summary>The translated name of <paramref name="direction"/> as the head line writes it (the smoke checks the line by it).</summary>
+    public string DirectionName(CompassDirection direction) => Tr(_directionKeys[(int)direction]);
+
     // «4 × Орк-воин, 2 × Орк-лучник · идут на ворота»: the composition and the habit of the announced raid.
     private string ForceOf(Simulation sim, PartyRecord party)
     {
         string force = string.Join(", ", party.Composition.Select(c => string.Create(CultureInfo.InvariantCulture,
             $"{c.Count} × {Tr("unit." + sim.Content.Get(c.Unit).Id + ".name")}")));
-        string habit = RaidHabits.NameOf(party.Habit);
+        // Step 3b, wave 3б.7 (A2-26): the way they storm only for a step that goes for the center; thieves and a foray go for what they would take.
+        string habit = RaidTiers.ObjectiveOf(sim.Content, party.Tier) == RaidObjective.Center ? RaidHabits.NameOf(party.Habit) : string.Empty;
         string how = habit is "direct" or "weak_wall" ? "  ·  " + Tr("ui.raid.habit." + habit) : string.Empty;
         return string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.force"), force) + how;
     }
@@ -333,6 +413,13 @@ public partial class RaidPanel : PanelContainer
     // «Замысел врага: вождь хитрый — ищет слабое место · лестницы ×2 несут к северной стене · прикрывают стрелки: 2», or null.
     private string? IntentOf(Simulation sim, PartyRecord party)
     {
+        // Step 3b, wave 3б.7 (A2-26): thieves and a foray (no commander took them over) have no plan of storm, only what they go for.
+        RaidObjective objective = RaidTiers.ObjectiveOf(sim.Content, party.Tier);
+        if (objective != RaidObjective.Center && party.Assault is null)
+        {
+            return string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.intent"), Tr(EnemyIntent.TargetKey(objective)));
+        }
+
         EnemyIntent.Line line = EnemyIntent.Of(sim, party);
         var parts = new List<string>(line.Parts.Count + 1);
         string characterKey = "ui.raid.intent.character." + line.Character;

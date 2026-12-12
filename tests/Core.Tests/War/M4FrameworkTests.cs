@@ -159,7 +159,7 @@ public sealed class M4FrameworkTests
         // Every M4 command is carried out since slice C6; set_raid_mode refuses a settlement that does not exist.
         ISimCommand[] commands =
         [
-            new SetRaidModeCommand(99, "plunder"),
+            CampaignSetCommand.Raid(99, "plunder"), // step 4, wave 4.13: set_raid_mode is campaign_set with the hero's raid
         ];
 
         sim.Step();
@@ -195,10 +195,10 @@ public sealed class M4FrameworkTests
 
         ISimCommand[] commands =
         [
-            new CommandMoveCommand(a, 1, 2), new CommandMoveCommand(a, 1, 3), new CommandAttackCommand(a, new EntityId(4, 1)),
-            new CommandAttackCommand(a, new EntityId(4, 2)), new CommandHoldCommand(a), new CommandReleaseCommand(a), new CommandFollowCommand(a),
-            new CommandFollowCommand(new UnitSelection([new EntityId(1, 1)])), new SetAlarmCommand(true), new SetAlarmCommand(false),
-            new HeroShelterCommand(true), new HeroShelterCommand(false), new SetRaidModeCommand(2, "plunder"), new SetRaidModeCommand(2, "destroy"),
+            UnitOrderCommand.Move(a, 65), UnitOrderCommand.Move(a, 97), UnitOrderCommand.Attack(a, new EntityId(4, 1)),
+            UnitOrderCommand.Attack(a, new EntityId(4, 2)), UnitOrderCommand.Hold(a), UnitOrderCommand.Release(a), UnitOrderCommand.Follow(a),
+            UnitOrderCommand.Follow(new UnitSelection([new EntityId(1, 1)])), new SetAlarmCommand(true), new SetAlarmCommand(false),
+            new HeroShelterCommand(true), new HeroShelterCommand(false), CampaignSetCommand.Raid(2, "plunder"), CampaignSetCommand.Raid(2, "take"),
             new DevSpawnUnitCommand("orc_warrior", "orc", 3, 3), new DevSpawnUnitCommand("orc_archer", "orc", 3, 3), new DevRelationCommand("orc", 10),
             new DevRelationCommand("human", 10), new DevForceRaidCommand("orc", 0), new DevForceRaidCommand("orc", 100),
             new DevKillCommand(new EntityId(4, 1)), new DevKillCommand(new EntityId(4, 2)),
@@ -213,7 +213,8 @@ public sealed class M4FrameworkTests
             Assert.Equal(command, CommandDto.FromCommand(command).ToCommand());
         }
 
-        Assert.Throws<ArgumentException>(() => new CommandHoldCommandDto([1, 2], [1]).ToCommand());
+        Assert.Throws<ArgumentException>(() => new UnitOrderCommandDto([1, 2], [1], "hold", -1, 0, 0).ToCommand());
+        Assert.Throws<ArgumentException>(() => new UnitOrderCommandDto([1], [1], "march", -1, 0, 0).ToCommand());
     }
 
     [Fact]
@@ -244,7 +245,7 @@ public sealed class M4FrameworkTests
         sim.Step(3);
         sim.Enqueue(new SpawnMarkerCommand(Simulation.TileCenter(3, 3)));
         sim.Enqueue(new SpawnMarkerCommand(Simulation.TileCenter(4, 3)));
-        sim.Enqueue(new CommandHoldCommand(new UnitSelection([guard])));
+        sim.Enqueue(UnitOrderCommand.Hold(new UnitSelection([guard])));
         sim.Step();
         EntityId[] markers = sim.Entities.Registry.AliveEntities().TakeLast(2).ToArray();
         sim.Enqueue(new SetAlarmCommand(true));

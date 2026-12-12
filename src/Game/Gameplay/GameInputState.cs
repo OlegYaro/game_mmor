@@ -9,7 +9,8 @@ public enum InputMode
 {
     /// <summary>
     /// The city (the name is kept from the time the hero was steered by hand): the left button selects a fighter, a squad or the chief,
-    /// the right button orders the selection (the chief when no fighter is selected), W, A, S and D pan the camera (step 2 wave 2.7).
+    /// the right button orders the selection (the chief when no fighter is selected) (step 2 wave 2.7); W, A, S and D walk the chief while he
+    /// is in the player's hands and pan the camera while he shelters, lies downed or travels (the owner's rule of 12.12.2026, P-348).
     /// </summary>
     Hero = 0,
 

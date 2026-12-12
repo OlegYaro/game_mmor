@@ -15,7 +15,10 @@ namespace Core.Tests.War;
 /// </summary>
 public sealed class GarrisonHomeTests
 {
-    // A settlement with a storage, a barracks (6 places) and a tower put straight into the world.
+    // The places of the barracks I (6 until step 4, wave 4.5; now the data's 24, P-333).
+    private static int Slots(Simulation sim, EntityId barracks) => Construction.LevelOf(sim.Content, sim.World!.Buildings.Get(barracks)).Garrison!.Slots;
+
+    // A settlement with a storage, a barracks (Slots places) and a tower put straight into the world.
     private static (Simulation Sim, EntityId Barracks, EntityId Tower) Fortified()
     {
         (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement();
@@ -82,8 +85,9 @@ public sealed class GarrisonHomeTests
         Assert.Equal((0, 1), (JobBoard.GarrisonCount(sim, far), JobBoard.GarrisonCount(sim, near)));
 
         // The nearer barracks full: the next one hired onto the tower keeps his place in the farther one.
-        Arm(sim, 5);
-        for (int i = 0; i < 5; i++)
+        int slots = Slots(sim, near);
+        Arm(sim, slots - 1);
+        for (int i = 0; i < slots - 1; i++)
         {
             Recruit(sim, near, "guard");
         }
@@ -91,7 +95,7 @@ public sealed class GarrisonHomeTests
         EntityId second = JobTestWorld.SpawnIdle(sim, "farmer");
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(tower, second, "archer")).Result);
         Assert.Equal(far, world.Residents.Get(second).HomeBarracks);
-        Assert.Equal((1, 6), (JobBoard.GarrisonCount(sim, far), JobBoard.GarrisonCount(sim, near)));
+        Assert.Equal((1, slots), (JobBoard.GarrisonCount(sim, far), JobBoard.GarrisonCount(sim, near)));
     }
 
     // Critic, stream 7-F: only a barracks is a recruit barracks, never a tower, whatever the order of the buildings.
@@ -110,8 +114,9 @@ public sealed class GarrisonHomeTests
         Assert.False(JobBoard.IsRecruitBarracks(sim, tower));
 
         // The barracks full: no free place left in it.
-        Arm(sim, 6);
-        for (int i = 0; i < 6; i++)
+        int slots = Slots(sim, barracks);
+        Arm(sim, slots);
+        for (int i = 0; i < slots; i++)
         {
             Recruit(sim, barracks, "guard");
         }
@@ -123,11 +128,12 @@ public sealed class GarrisonHomeTests
     [Trait("Req", "FR-NPC-09")]
     public void ARecruitWithoutAResidentIsRefusedNotThrown()
     {
-        // Correctness audit C-10: an empty resident id (a replay, a saved queue) reached Residents.Get(None) and threw.
+        // Correctness audit C-10: an empty resident id (a replay, a saved queue) reached Residents.Get(None) and threw. Step 4, wave 4.5
+        // (A3-22): without a resident the order asks the levy's pool, here empty — refused, no resident taken.
         (Simulation sim, EntityId barracks, _) = Fortified();
         Arm(sim, 1);
         JobTestWorld.SpawnIdle(sim, "farmer");
-        Assert.Equal(BuildResult.NotRecruitable, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(barracks, EntityId.None, "guard")).Result);
+        Assert.Equal(BuildResult.NoLevy, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(barracks, EntityId.None, "guard")).Result);
         Assert.Equal(0, JobBoard.GarrisonCount(sim, barracks));
     }
 
@@ -138,14 +144,15 @@ public sealed class GarrisonHomeTests
     {
         (Simulation sim, EntityId barracks, EntityId tower) = Fortified();
         GameWorld world = sim.World!;
-        Arm(sim, 6);
+        int slots = Slots(sim, barracks);
+        Arm(sim, slots);
         ArmBows(sim, 2);
-        EntityId[] guards = [.. Enumerable.Range(0, 5).Select(_ => Recruit(sim, barracks, "guard"))];
+        EntityId[] guards = [.. Enumerable.Range(0, slots - 1).Select(_ => Recruit(sim, barracks, "guard"))];
         EntityId archer = Recruit(sim, barracks, "archer");
         Assert.All(guards.Append(archer), s => Assert.Equal(barracks, world.Residents.Get(s).HomeBarracks));
-        Assert.Equal((6, 6), (JobBoard.GarrisonCount(sim, barracks), WorkCrews.Of(world, barracks).Count));
+        Assert.Equal((slots, slots), (JobBoard.GarrisonCount(sim, barracks), WorkCrews.Of(world, barracks).Count));
 
-        // Full: a seventh is refused, by choice and by "+".
+        // Full: one more is refused, by choice and by "+".
         EntityId spare = JobTestWorld.SpawnIdle(sim, "farmer");
         Assert.Equal(BuildResult.SlotsFull, JobBoard.RecruitCheck(sim, barracks, spare, "guard"));
         Assert.Equal(BuildResult.SlotsFull, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(barracks, spare, "guard")).Result);
@@ -163,7 +170,7 @@ public sealed class GarrisonHomeTests
         Assert.Equal([archer], WorkCrews.Of(world, tower));
         Assert.Equal(guards, WorkCrews.Of(world, barracks));
         Assert.Equal(barracks, world.Residents.Get(archer).HomeBarracks);
-        Assert.Equal((6, 5), (JobBoard.GarrisonCount(sim, barracks), WorkCrews.Of(world, barracks).Count));
+        Assert.Equal((slots, slots - 1), (JobBoard.GarrisonCount(sim, barracks), WorkCrews.Of(world, barracks).Count));
         Assert.Equal([archer], JobBoard.SoldiersAway(sim, barracks));
         Assert.Equal(BuildResult.SlotsFull, JobBoard.RecruitCheck(sim, barracks, spare, "guard"));
         Assert.DoesNotContain(JobBoard.RecruitCandidates(sim, barracks), c => c.IsSoldier);
@@ -174,8 +181,8 @@ public sealed class GarrisonHomeTests
         Assert.Empty(WorkCrews.Of(world, tower));
         Assert.Equal(guards.Append(archer), WorkCrews.Of(world, barracks));
         Assert.Equal(0, world.SiegeHooks.RaiseAt(TileIndexOf(sim, archer)));
-        Assert.Equal((6, 6), (JobBoard.GarrisonCount(sim, barracks), WorkCrews.Of(world, barracks).Count));
-        JobTestWorld.StepUntil(sim, () => JobBoard.DutyOf(sim, archer) is SoldierDuty.Drill or SoldierDuty.Patrol, 3000);
+        Assert.Equal((slots, slots), (JobBoard.GarrisonCount(sim, barracks), WorkCrews.Of(world, barracks).Count));
+        JobTestWorld.StepUntil(sim, () => JobBoard.DutyOf(sim, archer) == SoldierDuty.Service, 3000);
         Assert.Equal(barracks, JobTestWorld.JobOf(sim, archer).Building);
 
         // A demolished tower sends its soldier home the same way.

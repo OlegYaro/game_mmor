@@ -66,9 +66,9 @@ public sealed class PacificationGameTests
         {
             string[] lines =
             [
-                FactionsText.SettlementState(subjugated, tr), FactionsText.SubjugatedLine(subjugated, tr), FactionsText.ReleaseRefusal(SubjugationRules.WhyNotRelease(sim, camp), tr),
+                FactionsText.SettlementState(subjugated, tr), FactionsText.SubjugatedLine(subjugated, tr), FactionsText.ReleaseRefusal(TakeRules.WhyNotRelease(sim, camp), tr),
                 FactionsText.CaptiveLine(captive, tr), FactionsText.RansomLabel(captive, tr), FactionsText.RansomTip(captive, tr, sim), FactionsText.ReleaseTip(sim, tr),
-                FactionsText.Tiers(sim, tr), FactionsText.SubjugateTip(sim, sim.World!.Factions.Settlements.First(s => s.Id == camp), tr),
+                FactionsText.Tiers(sim, tr), FactionsText.TakeTip(sim, sim.World!.Factions.Settlements.First(s => s.Id == camp), tr),
             ];
             Assert.All(lines.Where(l => l.Length > 0), l =>
             {
@@ -89,7 +89,7 @@ public sealed class PacificationGameTests
     {
         foreach (string why in new[]
         {
-            SubjugationRules.ReleaseOff, SubjugationRules.NotSubjugated, PlayerRaidRules.NoSettlement, CaptiveRules.NoCaptive, CaptiveRules.FactionPoor,
+            TakeRules.ReleaseOff, TakeRules.NotTaken, PlayerRaidRules.NoSettlement, CaptiveRules.NoCaptive, CaptiveRules.FactionPoor,
         })
         {
             Assert.NotEmpty(Ru(FactionsText.RefusalPrefix + why));
@@ -165,19 +165,22 @@ public sealed class PacificationGameTests
     }
 
     [Fact]
-    public void TheSubjugationButtonSaysWhatItGivesAndCosts()
+    public void TheTakeButtonSaysWhatItGivesAndCosts()
     {
         (Simulation sim, int camp, _) = NewWorld();
         SettlementRecord record = sim.World!.Factions.Settlements.Single(s => s.Id == camp);
-        string tip = FactionsText.SubjugateTip(sim, record, En);
+        string tip = FactionsText.TakeTip(sim, record, En);
+        string gold = TakeRules.IncomeOf(sim.Content, record).ToString(System.Globalization.CultureInfo.InvariantCulture) + " gold a day";
 
-        Assert.Contains(SubjugationRules.TributeOf(sim.Content, record).ToString(System.Globalization.CultureInfo.InvariantCulture) + " gold a day", tip, StringComparison.Ordinal);
+        Assert.Contains(gold, tip, StringComparison.Ordinal);
         Assert.Contains("-20", tip, StringComparison.Ordinal);
-        string line = FactionsText.SubjugateLine(sim, record, En);
-        Assert.Contains(SubjugationRules.TributeOf(sim.Content, record).ToString(System.Globalization.CultureInfo.InvariantCulture) + " gold a day", line, StringComparison.Ordinal);
+        TakeDef take = sim.Content.Factions.Take;
+        Assert.Contains($"{take.RetakeMinDays}–{take.RetakeMaxDays}", tip, StringComparison.Ordinal); // step 4, wave 4.13: the clan comes back
+        string line = FactionsText.TakeLine(sim, record, En);
+        Assert.Contains(gold, line, StringComparison.Ordinal);
         Assert.True(line.Length < tip.Length, "the line in the campaign window is shorter than the tooltip");
         long perHour = sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay;
-        Assert.Contains(" " + ((sim.Content.Factions.Subjugation.SubjugateTicks + perHour - 1) / perHour) + " h", tip, StringComparison.Ordinal);
+        Assert.Contains(" " + ((take.TakeTicks + perHour - 1) / perHour) + " h", tip, StringComparison.Ordinal);
     }
 
     // Every kind of faction event wave 6 added becomes a moment of its own kind (the watcher is the one place the game reads them), and
@@ -226,6 +229,40 @@ public sealed class PacificationGameTests
         // The subjugated camp is the letter; a day's tribute is a herald line, not a letter.
         Assert.Equal(CinemaFile.LetterLevel, cinema.LevelOf(MomentKind.CampSubjugated));
         Assert.Equal(CinemaFile.HeraldLevel, cinema.LevelOf(MomentKind.TributePaid));
+    }
+
+    // Step 4, wave 4.13 (A3-21): the clan's answer to a camp taken — planned, won back, repelled — is told by the herald and the chronicle, in
+    // words with their numbers (the day of the retake).
+    [Fact]
+    public void TheRetakeOfATakenCampIsToldInWords()
+    {
+        (Simulation sim, int camp, _) = NewWorld();
+        GameWorld world = sim.World!;
+        var watcher = new MomentWatcher();
+        watcher.Collect(sim, []);
+        long day = sim.Calendar.TicksPerDay;
+        world.AddFactionEvent(sim.Tick, FactionEventKind.RetakePlanned, Orc, camp, string.Empty, 0, 0, CompassDirection.North, sim.Tick + (5 * day));
+        world.AddFactionEvent(sim.Tick, FactionEventKind.CampRetaken, Orc, camp, string.Empty, 120, 0, CompassDirection.North, 0);
+        world.AddFactionEvent(sim.Tick, FactionEventKind.RetakeRepelled, Orc, camp, string.Empty, 0, 0, CompassDirection.North, 0);
+        var moments = new List<Moment>();
+        watcher.Collect(sim, moments);
+        CinemaFile cinema = CinemaFile.Parse(File.ReadAllText(Path.Combine(TestPaths.Root, "data", "ui", "cinema.json")));
+        foreach (MomentKind kind in new[] { MomentKind.RetakePlanned, MomentKind.CampRetaken, MomentKind.RetakeRepelled })
+        {
+            Moment found = Assert.Single(moments, m => m.Kind == kind);
+            MomentCard card = MomentText.For(found, "village", 100, SimTestData.Real);
+            Assert.NotNull(card.Herald);
+            Assert.NotNull(card.Chronicle);
+            Assert.Equal(CinemaFile.HeraldLevel, cinema.LevelOf(kind));
+            foreach (Func<string, string> tr in new Func<string, string>[] { Ru, En })
+            {
+                Assert.NotEmpty(tr(card.Herald!.Key));
+                Assert.NotEmpty(tr(card.Chronicle!.Key));
+            }
+        }
+
+        Assert.Equal(5, Assert.Single(moments, m => m.Kind == MomentKind.RetakePlanned).AtTick / day - sim.Tick / day);
+        Assert.Equal(120, Assert.Single(moments, m => m.Kind == MomentKind.CampRetaken).Amount);
     }
 
     [Fact]

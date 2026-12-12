@@ -57,6 +57,16 @@
       "minimum": 0,
       "maximum": 0.5
     },
+    "mapFadeSeconds": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "travelSpeed": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
     "$schema": {
       "type": [
         "string",
@@ -75,7 +85,9 @@
     "panGesturePixels",
     "panZoomPerUnit",
     "lodBelow",
-    "edgeVoidShare"
+    "edgeVoidShare",
+    "mapFadeSeconds",
+    "travelSpeed"
   ],
   "additionalProperties": false
 }

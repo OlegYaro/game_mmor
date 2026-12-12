@@ -108,6 +108,29 @@ public static class Arrivals
         return sim.Tick < today ? today : sim.Calendar.FirstTickOf(sim.Now.Day + 1, hour);
     }
 
+    /// <summary>
+    /// Step 4, wave 4.7 (UX-40): why newcomers come or do not, as an ordered list read from <see cref="ComputeOdds"/> — the center
+    /// (<c>arrivals.center</c>), a free place in a house (<c>arrivals.room</c>), the era's limit (<c>arrivals.limit</c>), food
+    /// (<c>arrivals.food</c>, the numbers are the supply and the need of the coming days, clamped to int) and quiet (<c>arrivals.quiet</c>,
+    /// a ◆ that passes by itself). Read only.
+    /// </summary>
+    public static IReadOnlyList<DiagnosisItem> Diagnose(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArrivalOdds odds = ComputeOdds(sim);
+        static int Clamp(long value) => (int)Math.Clamp(value, 0, int.MaxValue);
+        bool places = odds.FreePlaces > 0;
+        bool underLimit = odds.Population < odds.Limit;
+        return
+        [
+            new DiagnosisItem("arrivals.center", odds.HasCenter ? DiagnosisState.Ok : DiagnosisState.Fail, odds.HasCenter ? null : "hall"),
+            new DiagnosisItem("arrivals.room", places ? DiagnosisState.Ok : DiagnosisState.Fail, places ? null : "houses", odds.FreePlaces, odds.Wanted),
+            new DiagnosisItem("arrivals.limit", underLimit ? DiagnosisState.Ok : DiagnosisState.Fail, underLimit ? null : "era", odds.Population, odds.Limit),
+            new DiagnosisItem("arrivals.food", odds.Fed ? DiagnosisState.Ok : DiagnosisState.Fail, odds.Fed ? null : "food", Clamp(odds.FoodHave), Clamp(odds.FoodNeeded)),
+            new DiagnosisItem("arrivals.quiet", odds.Quiet ? DiagnosisState.Ok : DiagnosisState.Warn),
+        ];
+    }
+
     /// <summary>The newcomers of a morning right now: the three reasons with their numbers, how many come and the chance.</summary>
     public static ArrivalOdds ComputeOdds(Simulation sim)
     {
@@ -116,7 +139,8 @@ public static class Arrivals
         GameWorld? world = sim.World;
         EntityId center = Construction.FindCenter(sim);
         bool hasCenter = center != EntityId.None && world!.Buildings.Get(center).State != BuildingState.Constructing;
-        int population = Construction.SettlementPopulation(sim);
+        // Step 3b, wave 3б.11 (A2-19): a resident a raid carried off is no mouth and takes no place under the limit while he is away.
+        int population = Construction.SettlementPopulation(sim) - (world is null ? 0 : Raids.AbductionRules.Count(world));
         int limit = Construction.PopulationLimit(sim);
 
         // The place: a free place in a house, below the era's limit (the limit is a ceiling like the houses, not a hidden gate).
@@ -125,8 +149,10 @@ public static class Arrivals
 
         // How many a morning brings: a young settlement draws whole families; the decrees and the chief's talents call more.
         int group = population < economy.ArrivalGroupBelowResidents ? economy.ArrivalGroupSize : 1;
-        int edictPeople = Heroes.ChiefRules.EdictEffect(sim, TalentEffects.ArrivalPeople);
-        int talentPeople = Heroes.ChiefRules.Effect(sim, TalentEffects.ArrivalPeople) - edictPeople;
+        // Step 4 wave 4.1 (AX29 (а)): a decree with arrivalEveryDays calls its people only every few mornings.
+        int edictAll = Heroes.ChiefRules.EdictEffect(sim, TalentEffects.ArrivalPeople);
+        int talentPeople = Heroes.ChiefRules.Effect(sim, TalentEffects.ArrivalPeople) - edictAll;
+        int edictPeople = edictAll - Heroes.ChiefRules.RestingEdictArrivals(sim);
         int wanted = Math.Max(1, group + edictPeople + talentPeople);
 
         // The food: the stock plus the harvest of the coming days feeds the residents (soldiers eat more) for those days; then as

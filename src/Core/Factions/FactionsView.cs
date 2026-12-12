@@ -25,7 +25,7 @@ public readonly record struct FactionReasonView(string Reason, int Param, int Va
 public readonly record struct FactionSettlementView(int Id, bool Explored, string LevelId, int Level, int X, int Y, string State, int TributePerDay = 0);
 
 /// <summary>A captive of the faction the player holds (wave 6, К18, <see cref="Raids.CaptiveRules"/>), as the factions window lists it.</summary>
-/// <param name="Id">Captive number (the argument of <c>captive_release</c> and <c>captive_ransom</c>).</param>
+/// <param name="Id">Captive number (the argument of <c>captive_order</c>).</param>
 /// <param name="RaceId">Race id of the captive's faction.</param>
 /// <param name="Unit">Unit id of the captive.</param>
 /// <param name="DaysHeld">Whole days it has been held.</param>
@@ -178,9 +178,9 @@ public static class FactionsView
         var list = new List<FactionSettlementView>();
         foreach (SettlementRecord s in StrategicSettlements.All(world))
         {
-            if (s.Faction != faction)
+            if (s.Faction != faction || s.IsStand)
             {
-                continue;
+                continue; // step 3b, wave 3б.8: the dossier lists the camps; the raids' stands have their own marks (wave 3б.10)
             }
 
             if (world.Fog.GetState(s.X, s.Y) == FogState.Unknown)
@@ -191,7 +191,7 @@ public static class FactionsView
 
             SettlementState state = s.IsSubjugated ? SettlementState.Subjugated : s.State;
             list.Add(new FactionSettlementView(s.Id, true, StrategicSettlements.LevelOf(content, s).Id, s.Level + 1, s.X, s.Y,
-                FactionNames.SettlementStates[(int)state], s.IsSubjugated ? Raids.SubjugationRules.TributeOf(content, s) : 0));
+                FactionNames.SettlementStates[(int)state], s.IsSubjugated ? Raids.TakeRules.IncomeOf(content, s) : 0));
         }
 
         return list;

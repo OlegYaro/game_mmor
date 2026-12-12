@@ -12,7 +12,7 @@ namespace Game.Gameplay;
 /// Iteration 2 wave 1 screenshots (<c>UI_SHOTS_SCENE=retaliation</c>, И4; concept rework step 1, the owner's decision Р5): a town with four
 /// guards and a laborer beats a forced orc raid; the letter of the beaten raid with «Пойти по следу» (no «Ответный поход»: the camp is not
 /// found); the target card of the unfound source with «Выступить» shut («Лагерь не найден: пошлите по следу»); the letter of the laborer who
-/// sets out on the track; the letter of the camp found; the source camp on the map; the letter of the beaten raid now with «Ответный поход»;
+/// sets out on the track; the scout on the world map reading the trail (step 3b); the letter of the camp found; the source camp on the map; the letter of the beaten raid now with «Ответный поход»;
 /// the card after every soldier fell, which says why. Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
@@ -98,6 +98,17 @@ public partial class UiShots
                 await Frames(8);
                 await Shot("w1_03_letter_track_set_out");
                 director.Letter.Close();
+            }
+
+            // Step 3b (A2-06): the scout on the world map a few marks into the trail — his token, the dashed way, the trail's marks.
+            Step(sim, () => world.Scouting.Trips.FirstOrDefault(t => t.OnTrack) is not { Searching: true } trip || trip.MarkIndex >= 3, 20_000);
+            if (world.Scouting.Trips.FirstOrDefault(t => t.OnTrack) is { } onTrack && _root.Minimap is { } minimap)
+            {
+                minimap.OpenWorld();
+                await Frames(10);
+                await Shot("w3b1_01_scout_on_the_trail");
+                GD.Print($"UI_SHOTS retaliation: scout at mark {onTrack.MarkIndex}, mode {ScoutModeNames.Names[(int)onTrack.Mode]}, tile {onTrack.Tile}, path {onTrack.PathTiles.Count}");
+                minimap.Window?.Close();
             }
 
             SettlementRecord source = world.Factions.Settlements.First(s => s.Id == last.Source);

@@ -179,6 +179,11 @@ public static class Combatants
             throw new ArgumentException($"The campaign is invalid: {campaign}.", nameof(state));
         }
 
+        if (Raids.AbductionRules.CheckOnLoad(sim) is { } abducted)
+        {
+            throw new ArgumentException($"A resident carried off is invalid: {abducted}.", nameof(state));
+        }
+
         world.Combat.Load(state.Combat);
         FillMissing(sim, world);
     }

@@ -119,7 +119,7 @@ public sealed class UpkeepTests
         Assert.Equal(farmerPaid, Stats(sim, farmer));
 
         // The soldiers in debt march: following the hero, the raid on the camp sets out.
-        sim.Enqueue(new CommandFollowCommand(new UnitSelection([guard])));
+        sim.Enqueue(UnitOrderCommand.Follow(new UnitSelection([guard])));
         sim.Step();
         Assert.True(ArmyMorale.InDebt(sim));
         Assert.Null(Core.Raids.PlayerRaidRules.WhyNot(sim, OrcCamp(sim), Core.Factions.AssaultMode.Plunder));

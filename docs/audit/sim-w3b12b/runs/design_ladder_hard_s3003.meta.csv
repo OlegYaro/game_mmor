@@ -1,0 +1,407 @@
+section,key,value
+summary,strategy,design_ladder
+summary,difficulty,hard
+summary,seed,3003
+summary,days,90
+summary,population,63
+summary,max_population,63
+summary,era,fortress
+summary,net_worth,13854
+summary,gold,6613
+summary,buildings,149
+summary,soldiers,23
+summary,idle_permille,234
+summary,idle_laborer_permille,8
+summary,idle_limit_permille,47
+summary,idle_real_permille,186
+summary,no_option_permille,0
+summary,options_avg_x10,288
+summary,hero_idle_permille,20
+summary,starving_days,0
+summary,left_hungry,0
+summary,killed,26
+summary,killed_soldiers,25
+summary,raids_warned,10
+summary,raids_arrived,10
+summary,raids_beaten,0
+summary,raids_ended,10
+summary,raids_repelled,9
+summary,raids_hunger,0
+summary,raid_civilians_killed,0
+summary,militia_calls,0
+summary,militia_called,0
+summary,stacks_lost,9
+summary,taxed_gold,8317
+summary,found_gold,2481
+summary,sold_gold,2956
+summary,bought_gold,633
+summary,gathered_wood,11906
+summary,made_ingot,94
+summary,made_sword,32
+summary,relation_orc,-100
+summary,relation_human,42
+summary,relation_good_best,42
+summary,captives_taken,7
+summary,captives_released,0
+summary,captives_ransomed,0
+summary,captives_let_go,6
+summary,camps_subjugated,0
+summary,camps_released,0
+summary,tribute_gold,0
+summary,ransom_gold,0
+summary,subjugated_raids,0
+summary,stands_taken,2
+summary,found_20,1298
+summary,found_value,2634
+summary,worth_20,4619
+summary,pois_opened,18
+summary,pois_empty,0
+summary,lairs_taken,0
+summary,specialists,3
+summary,healer_busy,1083
+summary,healer_treated,3
+summary,act,war
+summary,milestone,6
+summary,outcome,victory
+summary,setbacks,0
+summary,edict_days,0
+summary,era_feasts,0
+summary,campaigns,7
+summary,campaigns_home,7
+summary,campaign_storms,7
+summary,campaign_fallbacks,1
+summary,campaign_lost,24
+summary,campaign_slain,26
+summary,campaign_hours,93
+summary,campaign_last,destroyed
+summary,actions,27374
+summary,decisions,659
+summary,refusals,3806
+summary,bugs,0
+summary,seconds,67.24
+summary,d_campfire,0.02
+summary,d_storage,0.08
+summary,d_house,0.11
+summary,d_resident1,0.25
+summary,d_pop5,4.25
+summary,d_pop10,7.25
+summary,d_pop20,13.25
+summary,d_pop40,52.25
+summary,d_village,3.27
+summary,d_town,15.87
+summary,d_field,0.26
+summary,d_sawmill,3.28
+summary,d_stonecutter,3.28
+summary,d_barracks,3.3
+summary,d_outpost,5.29
+summary,d_mine,5.29
+summary,d_made_ore,5.38
+summary,d_smelter,5.26
+summary,d_forge,5.26
+summary,d_made_ingot,13.37
+summary,d_made_sword,13.78
+summary,d_have_sword,19.82
+summary,d_guard1,13.79
+summary,d_archer1,7.56
+summary,d_tower,7.27
+summary,d_wall,7.27
+summary,d_gate,8.37
+summary,d_caravan,1.07
+summary,d_first_sale,1.07
+summary,d_first_purchase,8.98
+summary,d_starvation,
+summary,d_departure_hungry,
+summary,d_raid_warning,14.17
+summary,d_raid_arrived,14.29
+summary,d_raid_beaten,
+summary,d_raid_repelled,14.38
+summary,d_raid_lost,31.53
+summary,d_resident_killed,15.96
+summary,d_hero_downed,
+summary,d_player_raid,15.9
+summary,d_plunder_started,52.59
+summary,d_camp_plundered,52.76
+summary,d_camp_destroyed,54.6
+summary,d_settlement_empty,
+summary,d_lair_taken,
+summary,d_smith_at_forge,21
+summary,d_healer_busy,72.74
+summary,d_fortress,73.14
+summary,d_level2,5.25
+summary,d_level3,12.25
+summary,d_level4,19.25
+summary,d_level5,38.73
+summary,d_level6,49.25
+summary,d_milestone1,15.88
+summary,d_milestone2,20.16
+summary,d_milestone3,20.16
+summary,d_milestone4,52.76
+summary,d_milestone5,52.76
+summary,d_milestone6,54.6
+summary,d_victory,54.6
+summary,d_defeat,
+summary,d_setback,
+summary,d_edict,
+summary,d_campaign_set_out,15.91
+summary,d_campaign_camped,15.95
+summary,d_campaign_storm,15.95
+summary,d_campaign_took_camp,53.17
+summary,d_camp_subjugated,
+summary,d_tribute,
+summary,d_captives_taken,38.73
+summary,d_relation_human_50,
+summary,d_relation_good_50,
+milestone,goal:gather_wood,0.01
+milestone,goal:light_fire,0.02
+milestone,campfire,0.02
+milestone,goal:build_house,0.08
+milestone,goal:build_storage,0.08
+milestone,storage,0.08
+milestone,house,0.11
+milestone,resident1,0.25
+milestone,goal:plant_field,0.26
+milestone,field,0.26
+milestone,goal:need_food,0.94
+milestone,caravan,1.07
+milestone,first_sale,1.07
+milestone,village,3.27
+milestone,goal:become_village,3.27
+milestone,town_hall,3.27
+milestone,sawmill,3.28
+milestone,stonecutter,3.28
+milestone,barracks,3.3
+milestone,pop5,4.25
+milestone,goal:staff_sawmill,4.26
+milestone,level2,5.25
+milestone,goal:need_farmer,5.26
+milestone,forge,5.26
+milestone,smelter,5.26
+milestone,mine,5.29
+milestone,outpost,5.29
+milestone,made_ore,5.38
+milestone,have_ore,5.62
+milestone,pop10,7.25
+milestone,goal:need_fields,7.26
+milestone,bakery,7.26
+milestone,mill,7.26
+milestone,wheat_field,7.26
+milestone,tower,7.27
+milestone,wall,7.27
+milestone,made_bow,7.4
+milestone,have_bow,7.56
+milestone,archer1,7.56
+milestone,goal:prepare_raid,7.57
+milestone,gate,8.37
+milestone,first_purchase,8.98
+milestone,goal:need_house,9.26
+milestone,well,11.26
+milestone,level3,12.25
+milestone,goal:bread_chain,12.26
+milestone,scout_lodge,12.63
+milestone,pop20,13.25
+milestone,made_ingot,13.37
+milestone,have_ingot,13.49
+milestone,made_sword,13.78
+milestone,guard1,13.79
+milestone,camp_scouted,13.8
+milestone,stand_pitched,14.08
+milestone,raid_warning,14.17
+milestone,raid_arrived,14.29
+milestone,goal:raid_militia,14.34
+milestone,raid_repelled,14.38
+milestone,town,15.87
+milestone,goal:house_limit,15.87
+milestone,goal:storage_two,15.87
+milestone,goal:become_town,15.87
+milestone,milestone1,15.88
+milestone,goal:found_town,15.88
+milestone,player_raid,15.9
+milestone,campaign_set_out,15.91
+milestone,campaign_camped,15.95
+milestone,campaign_storm,15.95
+milestone,storm_with:unit_guard,15.95
+milestone,storm_with:unit_archer,15.95
+milestone,resident_killed,15.96
+milestone,campaign_home:losses,16.04
+milestone,player_raid_ended:losses,16.04
+milestone,campaign_home:timed_out,17.19
+milestone,player_raid_ended:timed_out,17.19
+milestone,siege_workshop,17.58
+milestone,blueprint:siege_catapult,17.77
+milestone,level4,19.25
+milestone,goal:spare_house,19.26
+milestone,have_sword,19.82
+milestone,milestone2,20.16
+milestone,milestone3,20.16
+milestone,goal:beat_raid,20.16
+milestone,goal:find_camp,20.16
+milestone,ram_built,20.21
+milestone,engine_siege_mantlet,20.21
+milestone,engine_orc_ram,20.24
+milestone,smith_at_forge,21
+milestone,engine_siege_ballista,31.07
+milestone,storm_with:siege_mantlet,31.27
+milestone,storm_with:orc_ram,31.27
+milestone,own_ladder,31.3
+milestone,enemy_gate_broken,31.31
+milestone,raid_lost,31.53
+milestone,captives_taken,38.73
+milestone,level5,38.73
+milestone,raid_with_engine,44.13
+milestone,horde_announced,46.79
+milestone,level6,49.25
+milestone,horde_marched,51.79
+milestone,horde_beaten,52.17
+milestone,pop40,52.25
+milestone,market,52.33
+milestone,tavern,52.34
+milestone,chapel,52.35
+milestone,storm_with:siege_ballista,52.54
+milestone,plunder_started,52.59
+milestone,camp_plundered,52.76
+milestone,milestone4,52.76
+milestone,milestone5,52.76
+milestone,goal:winter_wood,52.76
+milestone,goal:punish_camp,52.76
+milestone,goal:beat_horde,52.76
+milestone,level7,53.05
+milestone,campaign_home:plundered,53.17
+milestone,campaign_took_camp,53.17
+milestone,player_raid_ended:plundered,53.17
+milestone,camp_destroyed,54.6
+milestone,milestone6,54.6
+milestone,victory,54.6
+milestone,goal:take_stronghold,54.6
+milestone,stronghold_taken,54.6
+milestone,stand_left,54.63
+milestone,campaign_home:destroyed,54.89
+milestone,player_raid_ended:destroyed,54.89
+milestone,retaliation_warning,58.56
+milestone,level8,58.85
+milestone,track_set_out,63.52
+milestone,track_found,63.76
+milestone,stand_taken,63.86
+milestone,goal:no_lumberjacks,69.25
+milestone,healer_busy,72.74
+milestone,level9,72.87
+milestone,healer_treated,72.88
+milestone,fortress,73.14
+milestone,goal:houses_three,73.14
+milestone,goal:become_fortress,73.14
+milestone,goal:no_stonemasons,75.25
+raid,0,14.17;14.29;3;14.38;0;False;5;20;True;0;0;False
+raid,1,19.92;20.04;3;20.16;0;False;6;22;True;0;0;False
+raid,2,31.08;31.21;8;31.53;8;False;13;33;False;0;0;False
+raid,3,38.46;38.58;6;38.73;0;False;10;29;True;3;0;False
+raid,4,44.13;44.25;7;44.52;1;False;13;33;True;4;0;False
+raid,5,51.84;51.97;15;52.16;0;False;16;39;True;12;0;False
+raid,6,58.56;58.68;7;58.85;0;False;16;37;True;5;0;False
+raid,7,63.13;63.25;5;63.52;0;False;16;41;True;4;0;False
+raid,8,72.38;72.5;6;72.72;0;False;20;49;True;4;0;False
+raid,9,85.72;85.85;6;86.13;0;False;23;60;True;3;0;False
+payback,field,12;36;10617;1
+payback,wheat_field,1;3;1113;8
+payback,mine,1;7;530;6
+payback,sawmill,1;6;628;5
+payback,stonecutter,1;7;676;5
+payback,mill,1;6;885;9
+payback,bakery,1;7;679;10
+payback,smelter,1;10;169;19
+payback,forge,2;23;109;20
+payback,house,31;124;8317;5
+note,0.81,hero: no reachable BerryBush within 48 tiles
+note,5.27,mine: the vein is outside the territory (78 tiles); an outpost goes first
+note,14.08,stand: camp 5 pitches stand 8 to the South on day 14; garrison 120
+note,14.17,search: investigation 1 reached level 1 on day 14 after 0 game hours
+note,14.17,search: investigation 1 reached level 2 on day 14 after 0 game hours
+note,14.17,search: investigation 1 reached level 3 on day 14 after 0 game hours
+note,14.17,search: investigation 1 closed (known) at level 3 on day 14 after 0 game hours
+note,15.9,stand: the campaign on stand 8 (camp 5) is called on day 15 with 5 fighters; the card says Even
+note,16.04,stand: the campaign on stand 8 is home on day 16; the stand stands (losses)
+note,16.04,stand: the campaign on stand 8 (camp 5) is called on day 16 with 2 fighters; the card says Advantage
+note,17.19,stand: the campaign on stand 8 is home on day 17; the stand stands (timed_out)
+note,19.81,scout sent to camp 5 on day 19
+note,19.92,search: investigation 2 reached level 1 on day 19 after 0 game hours
+note,19.92,search: investigation 2 reached level 2 on day 19 after 0 game hours
+note,19.92,search: investigation 2 reached level 3 on day 19 after 0 game hours
+note,19.92,search: investigation 2 reached level 4 on day 19 after 0 game hours
+note,19.92,search: investigation 2 closed (known) at level 4 on day 19 after 0 game hours
+note,20.16,campaign: a orc_ram is ordered at the barracks on day 20
+note,20.16,campaign: a siege_mantlet is ordered at the siege_workshop on day 20
+note,20.16,campaign: a siege_ballista is ordered at the siege_workshop on day 20
+note,25.99,scout sent to camp 5 on day 25
+note,31,campaign: a siege_ballista is ordered at the siege_workshop on day 31
+note,31.08,search: investigation 3 reached level 1 on day 31 after 0 game hours
+note,31.08,search: investigation 3 reached level 2 on day 31 after 0 game hours
+note,31.08,search: investigation 3 reached level 3 on day 31 after 0 game hours
+note,31.08,search: investigation 3 reached level 4 on day 31 after 0 game hours
+note,31.08,search: investigation 3 closed (known) at level 4 on day 31 after 0 game hours
+note,31.63,campaign: home on day 31 (losses)
+note,37.63,scout sent to camp 5 on day 37
+note,38.46,search: investigation 4 reached level 1 on day 38 after 0 game hours
+note,38.46,search: investigation 4 reached level 2 on day 38 after 0 game hours
+note,38.46,search: investigation 4 reached level 3 on day 38 after 0 game hours
+note,38.46,search: investigation 4 reached level 4 on day 38 after 0 game hours
+note,38.46,search: investigation 4 closed (known) at level 4 on day 38 after 0 game hours
+note,43.81,scout sent to camp 5 on day 43
+note,44.13,search: investigation 5 reached level 1 on day 44 after 0 game hours
+note,44.13,search: investigation 5 reached level 2 on day 44 after 0 game hours
+note,44.13,search: investigation 5 reached level 3 on day 44 after 0 game hours
+note,44.13,search: investigation 5 reached level 4 on day 44 after 0 game hours
+note,44.13,search: investigation 5 closed (known) at level 4 on day 44 after 0 game hours
+note,49.99,scout sent to camp 5 on day 49
+note,51.84,search: investigation 6 reached level 1 on day 51 after 0 game hours
+note,51.84,search: investigation 6 reached level 2 on day 51 after 0 game hours
+note,51.84,search: investigation 6 reached level 3 on day 51 after 0 game hours
+note,51.84,search: investigation 6 reached level 4 on day 51 after 0 game hours
+note,51.84,search: investigation 6 closed (known) at level 4 on day 51 after 0 game hours
+note,53.18,campaign: home on day 53 (plundered)
+note,54.6,scout sent to camp 6 on day 54
+note,54.63,stand: stand 8 of camp 5 is left (camp_gone) on day 54
+note,54.89,campaign: home on day 54 (destroyed)
+note,58.56,search: investigation 7 reached level 1 on day 58 after 0 game hours
+note,58.56,search: investigation 7 reached level 2 on day 58 after 0 game hours
+note,58.56,search: investigation 7 reached level 3 on day 58 after 0 game hours
+note,58.56,search: investigation 7 reached level 4 on day 58 after 0 game hours
+note,58.56,search: investigation 7 closed (gone) at level 4 on day 58 after 0 game hours
+note,60.86,scout sent to camp 6 on day 60
+note,63.04,stand: camp 6 pitches stand 9 to the SouthWest on day 63; garrison 120
+note,63.13,search: investigation 8 reached level 1 on day 63 after 0 game hours
+note,63.13,search: investigation 8 reached level 2 on day 63 after 0 game hours
+note,63.52,track: somebody went on the track of camp 9 on day 63
+note,63.76,track: camp 9 found by the scout on day 63 after 5 game hours
+note,63.76,search: investigation 8 reached level 3 on day 63 after 15 game hours
+note,63.76,search: investigation 8 closed (found) at level 3 on day 63 after 15 game hours
+note,63.76,stand: the campaign on stand 9 (camp 6) is called on day 63 with 16 fighters; the card says Advantage
+note,63.86,stand: stand 9 of camp 6 is taken (destroyed) on day 63; 7 days of peace
+note,63.91,stand: the campaign on stand 9 is home on day 63; the stand taken (destroyed)
+note,67.12,scout sent to camp 6 on day 67
+note,72.29,stand: camp 6 pitches stand 10 to the SouthWest on day 72; garrison 120
+note,72.38,search: investigation 9 reached level 1 on day 72 after 0 game hours
+note,72.38,search: investigation 9 reached level 2 on day 72 after 0 game hours
+note,72.38,search: investigation 9 reached level 3 on day 72 after 0 game hours
+note,72.38,search: investigation 9 closed (known) at level 3 on day 72 after 0 game hours
+note,72.72,stand: the campaign on stand 10 (camp 6) is called on day 72 with 20 fighters; the card says Advantage
+note,72.82,stand: stand 10 of camp 6 is taken (destroyed) on day 72; 7 days of peace
+note,72.87,stand: the campaign on stand 10 is home on day 72; the stand taken (destroyed)
+note,73.38,scout sent to camp 6 on day 73
+note,79.64,scout sent to camp 6 on day 79
+note,85.72,search: investigation 10 reached level 1 on day 85 after 0 game hours
+note,85.72,search: investigation 10 reached level 2 on day 85 after 0 game hours
+note,85.72,search: investigation 10 reached level 3 on day 85 after 0 game hours
+note,85.72,search: investigation 10 reached level 4 on day 85 after 0 game hours
+note,85.72,search: investigation 10 closed (known) at level 4 on day 85 after 0 game hours
+note,86.13,scout sent to camp 6 on day 86
+wait,materials:town_hall_up,3004
+wait,materials:scout_lodge:lumber,1028
+wait,hero_rests_stock_full,995
+wait,materials:siege_workshop:lumber,302
+wait,stand_army_weak,272
+wait,materials:wall:wood,173
+wait,engine_materials,50
+wait,prosperity:town_hall_up,17
+wait,materials:storage:wood,9
+wait,materials:house:wood,5
+wait,mine_explore,4
+wait,food_low,2
+wait,hero_no_node:berries,1

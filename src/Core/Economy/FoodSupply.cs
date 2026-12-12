@@ -17,7 +17,10 @@ public static class FoodSupply
     /// <summary>Id of the item the tax is paid in.</summary>
     public const string TaxItem = "gold";
 
-    /// <summary>Residents who eat and pay tax: everyone but those leaving.</summary>
+    /// <summary>
+    /// Residents who eat and pay tax: everyone but those leaving and (step 3b, wave 3б.11, A2-19) those a raid carried off
+    /// (<see cref="Raids.AbductionRules.Count"/>: they eat at the clan's fire, if at all).
+    /// </summary>
     public static int Eaters(GameWorld world)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -27,7 +30,7 @@ public static class FoodSupply
             count += resident.State == ResidentState.Leaving ? 0 : 1;
         }
 
-        return count;
+        return count - Raids.AbductionRules.Count(world);
     }
 
     /// <summary>
@@ -71,6 +74,22 @@ public static class FoodSupply
         foreach (Resident resident in world.Residents.Values)
         {
             count += resident.State != ResidentState.Leaving && Jobs.WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)) ? 1 : 0;
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.5 (A3-22): the servicemen of the levy among the <see cref="Eaters"/> (not leaving): they eat and draw a soldier's pay, but
+    /// are no residents and pay no tax.
+    /// </summary>
+    public static int Servicemen(GameWorld world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        int count = 0;
+        foreach (EntityId serviceman in world.Levy.Servicemen)
+        {
+            count += world.Residents.TryGet(serviceman, out Resident r) && r.State != ResidentState.Leaving ? 1 : 0;
         }
 
         return count;
@@ -222,8 +241,9 @@ public static class FoodSupply
             return 0;
         }
 
-        // Wave 3 (К8): a soldier on service pays no tax.
-        int payers = Eaters(world) - (sim.Content.Economy.Army is { PaysTax: false } ? Soldiers(sim) : 0);
+        // Wave 3 (К8): a soldier on service pays no tax. Step 4, wave 4.5 (A3-22): nor does a serviceman of the levy, who is no resident.
+        int payers = Eaters(world) - (sim.Content.Economy.Army is { PaysTax: false } ? Soldiers(sim)
+            : world.Levy.Servicemen.Count == 0 ? 0 : Servicemen(world));
         // Wave 5a: the steward's levy adds thousandths of a coin a payer whatever the center (rounded down over all payers); wave 5b: a
         // decree may take some off (martial law), never below nothing.
         int paying = Math.Max(0, payers);

@@ -96,6 +96,13 @@ public enum ChiefEventKind : byte
 
     /// <summary>Wave 4b (Г7): the Horde of <see cref="ChiefEvent.Name"/> was not beaten off: the soft defeat (a <see cref="Setback"/> follows).</summary>
     HordeNotBeaten = 26,
+
+    /// <summary>
+    /// Step 4, wave 4.18 (A3-30): a trophy came into the hall — <see cref="ChiefEvent.Name"/> its kind (<see cref="WarTrophyRules.CampBanner"/>,
+    /// <see cref="WarTrophyRules.ChiefBanner"/>, <see cref="WarTrophyRules.Engine"/>, <see cref="WarTrophyRules.Tech"/>), <see cref="ChiefEvent.Reason"/>
+    /// the camp's faction, the stronghold's number, the engine's unit or the technology, <see cref="ChiefEvent.Amount"/> how many of the kind now.
+    /// </summary>
+    TrophyTaken = 27,
 }
 
 /// <summary>
@@ -135,6 +142,15 @@ public static class ChiefDeeds
 
     /// <summary>Step 3a, wave 3а.3 (A1-10): a request of the townsfolk came true (its fame is the request's own, <c>city_requests.json</c>).</summary>
     public const string Request = "request";
+
+    /// <summary>Step 3b, wave 3б.9 (A2-17): a raid's forward stand was plundered or burnt (its fame is <see cref="Content.StandDef.StandGlory"/>).</summary>
+    public const string StandTaken = "stand_taken";
+
+    /// <summary>
+    /// Step 4, wave 4.15 (A3-04): a stage of the player's campaign met (its fame is the stage's own, <see cref="Content.CampaignStagesDef"/>;
+    /// <see cref="Raids.CampaignPlanRules"/>).
+    /// </summary>
+    public const string CampaignStage = "campaign_stage";
 }
 
 /// <summary>What the chief adds to the hero: the levels, the talents and the worn gear together.</summary>
@@ -178,7 +194,7 @@ public static class ChiefRules
         (TalentEffects.BannerDefense, Combine.Sum, 0),
         (TalentEffects.BannerRadius, Combine.Max, 0),
         (TalentEffects.StandInAlarm, Combine.Max, 0),
-        (TalentEffects.TrainCycles, Combine.Sum, 0),
+        (TalentEffects.RegimentStars, Combine.Sum, 0),
         (TalentEffects.MilitiaShare, Combine.Sum, 0),
         (TalentEffects.MilitiaAttack, Combine.Sum, 0),
         (TalentEffects.MilitiaDefense, Combine.Sum, 0),
@@ -204,7 +220,10 @@ public static class ChiefRules
     public static int Level(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.Content.Chief.LevelOf(Fame(sim));
+        // Step 4, wave 4.18 (A3-30): every banner of a stronghold's chief adds its levels, up to the top.
+        int bonus = WarTrophyRules.LevelBonus(sim);
+        int level = sim.Content.Chief.LevelOf(Fame(sim));
+        return bonus == 0 ? level : Math.Min(sim.Content.Chief.LevelFame.Count, level + bonus);
     }
 
     /// <summary>Talents the chief may still choose: one per level past the first, less those chosen, at most the untaken ones.</summary>
@@ -398,10 +417,16 @@ public static class ChiefRules
     }
 
     /// <summary>The fame of a deed from the data (<see cref="FameDef"/>) for <paramref name="deed"/>.</summary>
-    internal static void OnDeed(Simulation sim, string deed)
+    internal static void OnDeed(Simulation sim, string deed) => AddFame(sim, FameOf(sim.Content, deed), deed);
+
+    /// <summary>
+    /// The fame of deed <paramref name="deed"/> in the data (<see cref="FameDef"/>; step 3b, wave 3б.9: a stand taken,
+    /// <see cref="StandDef.StandGlory"/>, 0 without the stands' data). Throws for a deed with no fame of its own.
+    /// </summary>
+    internal static int FameOf(ContentCatalog content, string deed)
     {
-        FameDef fame = sim.Content.Chief.Fame;
-        int amount = deed switch
+        FameDef fame = content.Chief.Fame;
+        return deed switch
         {
             ChiefDeeds.Resident => fame.ResidentArrived,
             ChiefDeeds.Raid => fame.RaidRepelled,
@@ -409,9 +434,9 @@ public static class ChiefRules
             ChiefDeeds.Point => fame.PointOpened,
             ChiefDeeds.CampPlundered => fame.CampPlundered,
             ChiefDeeds.CampDestroyed => fame.CampDestroyed,
+            ChiefDeeds.StandTaken => content.Raids.Stands?.StandGlory ?? 0,
             _ => throw new ArgumentOutOfRangeException(nameof(deed), deed, "Unknown deed."),
         };
-        AddFame(sim, amount, deed);
     }
 
     /// <summary>
@@ -490,7 +515,8 @@ public static class ChiefRules
     public static int FameForNext(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.Content.Chief.FameForNext(Level(sim));
+        // Step 4, wave 4.18: the next level comes with the fame of the next level of fame (the chiefs' banners add on top), none at the top.
+        return Level(sim) >= sim.Content.Chief.LevelFame.Count ? -1 : sim.Content.Chief.FameForNext(sim.Content.Chief.LevelOf(Fame(sim)));
     }
 
     /// <summary>
@@ -518,7 +544,7 @@ public static class ChiefRules
         }
 
         if (!saved.Talents.All(Is<TalentDef>) || saved.Talents.Distinct().Count() != saved.Talents.Count
-            || saved.Talents.Count > content.Chief.LevelOf(saved.Fame) - 1)
+            || saved.Talents.Count > content.Chief.LevelOf(saved.Fame) + WarTrophyRules.LevelBonus(content, saved.Trophies?.ChiefBanners ?? 0) - 1)
         {
             throw new ArgumentException("The chief's talents are unknown, repeated or more than the levels give.", nameof(state));
         }
@@ -556,6 +582,16 @@ public static class ChiefRules
             throw new ArgumentException("The party's mode, milestones, outcome or ruin clock are invalid.", nameof(state));
         }
 
+        // Step 4, wave 4.18 (A3-30): the camps' banners are distinct, the arsenal holds engines, the technologies are the masters' and distinct.
+        if (saved.Trophies is { } trophies
+            && (trophies.CampBanners.Distinct().Count() != trophies.CampBanners.Count || trophies.CampBanners.Any(c => c <= 0) || trophies.ChiefBanners < 0
+                || !trophies.FreeEngines.All(e => Is<UnitDef>(e) && content.Get<UnitDef>(e).Engine is not null)
+                || trophies.Techs.Distinct(StringComparer.Ordinal).Count() != trophies.Techs.Count
+                || !trophies.Techs.All(t => content.WarTrophies?.Tech(t) is not null)))
+        {
+            throw new ArgumentException("The chief's trophies are invalid.", nameof(state));
+        }
+
         world.Chief.Load(saved);
     }
 
@@ -576,6 +612,34 @@ public static class ChiefRules
         int[] values = Defaults(out bool[] seen);
         ApplyEdicts(sim, world.Chief, values, seen);
         return values[index];
+    }
+
+    /// <summary>
+    /// Step 4 wave 4.1 (AX29 (а), P-325): the newcomers (<see cref="TalentEffects.ArrivalPeople"/>, a sum) the decrees that are on
+    /// do not call this morning, because their <see cref="EdictDef.ArrivalEveryDays"/> skips today. A pure function of the decrees and
+    /// the day; 0 without a game.
+    /// </summary>
+    public static int RestingEdictArrivals(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return 0;
+        }
+
+        int resting = 0;
+        foreach (string id in world.Chief.Edicts)
+        {
+            if (sim.Content.Chief.EdictOf(id) is { ArrivalEveryDays: > 1 } edict && sim.Now.Day % edict.ArrivalEveryDays != 0)
+            {
+                foreach (TalentEffectDef effect in edict.Effects)
+                {
+                    resting += effect.Kind == TalentEffects.ArrivalPeople ? effect.Value : 0;
+                }
+            }
+        }
+
+        return resting;
     }
 
     // The effects of the chosen talents, of the decrees that are on and of the era's feast in force (wave 5b), cached on the state until

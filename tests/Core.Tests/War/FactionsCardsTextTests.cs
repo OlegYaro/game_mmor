@@ -38,6 +38,25 @@ public sealed class FactionsCardsTextTests
         return (sim, camp);
     }
 
+    // Step 4, wave 4.4 (A3-01): the camp's card says how ready for war the player is, of what, and the camps' next step; nothing without the data.
+    [Fact]
+    [Trait("Req", "FR-UI-09")]
+    public void TheCampsCardSaysTheReadinessForWarAndTheNextStep()
+    {
+        (Simulation sim, _) = NewWorld();
+        ReadinessParts parts = WarReadiness.PartsOf(sim);
+        string line = FactionsText.ReadinessLine(sim, Ru);
+        string expected = Ru("ui.readiness.line").Replace("{0}", $"{parts.Total}", StringComparison.Ordinal).Replace("{1}", "1000", StringComparison.Ordinal)
+            .Replace("{2}", $"{parts.Era}", StringComparison.Ordinal).Replace("{3}", $"{parts.Residents}", StringComparison.Ordinal)
+            .Replace("{4}", $"{parts.Soldiers}", StringComparison.Ordinal).Replace("{5}", "0", StringComparison.Ordinal);
+        Assert.StartsWith(expected, line, StringComparison.Ordinal);
+        Assert.EndsWith(Ru("ui.readiness.next").Replace("{0}", Ru("ui.readiness.step.warcamp"), StringComparison.Ordinal).Replace("{1}", "350", StringComparison.Ordinal),
+            line, StringComparison.Ordinal);
+        sim.World!.ReachedEra = sim.Content.TryGetId("fortress", out Core.Content.DefId fortress) ? fortress : throw new InvalidOperationException();
+        Assert.Contains(En("ui.readiness.step.envoy"), FactionsText.ReadinessLine(sim, En), StringComparison.Ordinal);
+        Assert.Equal(string.Empty, FactionsText.ReadinessLine(Factions.FactionTestWorld.NewSmallGame(content: Sim.SimTestData.WarReady), Ru));
+    }
+
     [Fact]
     [Trait("Req", "FR-UI-09")]
     public void TheRelationBarRunsFromHostileToAllied()

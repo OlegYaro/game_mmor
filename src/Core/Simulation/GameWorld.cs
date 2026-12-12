@@ -308,6 +308,24 @@ public sealed class GameWorld
     public Raids.ScoutingState Scouting { get; } = new();
 
     /// <summary>
+    /// The investigations of the raids on the player (concept rework step 3b, A2-03, subsystem <see cref="Simulation.CombatHashName"/>, after
+    /// <see cref="Scouting"/>); a v105 tail block of the save.
+    /// </summary>
+    public Raids.Investigations Investigations { get; } = new();
+
+    /// <summary>
+    /// The levy of the countryside (concept rework step 4, wave 4.5, A3-22, subsystem <see cref="Simulation.ResidentsHashName"/>, after the
+    /// residents): the pool of recruits, the recruits in training and the servicemen; a v105 tail block of the save.
+    /// </summary>
+    public Army.LevyState Levy { get; } = new();
+
+    /// <summary>
+    /// The wounded of the player (concept rework step 4, wave 4.17, A3-29, subsystem <see cref="Simulation.ResidentsHashName"/>, after the levy):
+    /// the fighters carried off the field who rise again; a v105 tail block of the save.
+    /// </summary>
+    public Army.WoundedState Wounded { get; } = new();
+
+    /// <summary>
     /// The feast of a new era of wave 4b (Г9, subsystem <see cref="Simulation.PoisHashName"/>, after the chief): the last era whose feast was
     /// held; a v25 tail block of the save.
     /// </summary>
@@ -568,9 +586,9 @@ public sealed class GameWorld
 
     /// <summary>Appends a faction event (dropping the oldest beyond <see cref="FactionEventCapacity"/>) and returns it.</summary>
     internal FactionEvent AddFactionEvent(long tick, FactionEventKind kind, byte faction, int settlement, string reason, int shift, int total,
-        Raids.CompassDirection direction, long atTick)
+        Raids.CompassDirection direction, long atTick, string tier = "")
     {
-        var added = new FactionEvent(++LastFactionEventSequence, tick, kind, faction, settlement, reason, shift, total, direction, atTick);
+        var added = new FactionEvent(++LastFactionEventSequence, tick, kind, faction, settlement, reason, shift, total, direction, atTick, tier);
         if (_factionEvents.Count == FactionEventCapacity)
         {
             _factionEvents.RemoveAt(0);
@@ -804,6 +822,8 @@ public sealed class GameWorld
     {
         writer.WriteInt32(ReachedEra.Value);
         Residents.WriteState(writer);
+        Levy.WriteState(writer, Residents); // step 4, wave 4.5 (A3-22): only once the levy was used
+        Wounded.WriteState(writer); // step 4, wave 4.17 (A3-29): only while anybody lies wounded
     }
 
     /// <summary>

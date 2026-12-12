@@ -52,6 +52,9 @@ public sealed partial class Atmosphere : Node
     /// <summary>Z of the morning mist: just under the fog.</summary>
     public const int MistZ = 99;
 
+    /// <summary>Step 3b (VIS-25): Z of what must show over the unknown land: the parchment of the fog (<see cref="FogPaper.PaperZ"/>, 101) and under the grade (105): the dust and the column of a raid coming.</summary>
+    public const int OverFogZ = 103;
+
     /// <summary>Z of the colour grade: after the fog (100), before the territory (109), footprint and floating text (110) overlays.</summary>
     public const int PostFxZ = 105;
 

@@ -89,7 +89,7 @@ internal static partial class JobRules
         IdleReason? found = null;
         foreach (JobKind kind in JobKinds.WorkTypes)
         {
-            if (resident.Priorities.Get(kind) != 1 || kind is JobKind.Train or JobKind.Plant)
+            if (resident.Priorities.Get(kind) != 1 || kind is JobKind.Service or JobKind.Plant)
             {
                 continue;
             }

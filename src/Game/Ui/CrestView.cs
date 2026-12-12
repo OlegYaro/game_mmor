@@ -8,6 +8,7 @@ namespace Game.Ui;
 public partial class CrestView : Control
 {
     private ClanHeraldry? _arms;
+    private FamilyArms? _family;
 
     /// <summary>A shield <paramref name="height"/> design pixels high, hidden until it has arms.</summary>
     public CrestView(float height)
@@ -24,14 +25,29 @@ public partial class CrestView : Control
     {
     }
 
-    /// <summary>The arms shown, or null (hidden).</summary>
+    /// <summary>The arms shown, or null (hidden unless the family's seal shows).</summary>
     public ClanHeraldry? Arms
     {
         get => _arms;
         set
         {
             _arms = value;
-            Visible = value is not null;
+            Visible = value is not null || _family is not null;
+            QueueRedraw();
+        }
+    }
+
+    /// <summary>
+    /// Step 4 wave 4.8 (VIS-15): the seal of the player's family, shown when no clan's arms are (a letter of the town rather than of a
+    /// raid); null hides it.
+    /// </summary>
+    public FamilyArms? Family
+    {
+        get => _family;
+        set
+        {
+            _family = value;
+            Visible = value is not null || _arms is not null;
             QueueRedraw();
         }
     }
@@ -41,6 +57,10 @@ public partial class CrestView : Control
         if (_arms is { } arms)
         {
             ClanShield.Draw(this, Size / 2, Size.Y - 2, arms);
+        }
+        else if (_family is { } family)
+        {
+            FamilyShield.Draw(this, Size / 2, Size.Y - 2, family);
         }
     }
 }

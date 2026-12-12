@@ -31,9 +31,11 @@ public enum CampGrowthReason : byte
 /// part of the factions, its share of the day's <see cref="RaceDef.GrowthPermille"/> and <see cref="RaceDef.CraftPermille"/> thousandths
 /// of its level's <see cref="SettlementLevelDef.TreasuryPerDay"/> as growth and craft points (<see cref="FactionRules.HourlyCredit"/>,
 /// so a day credits exactly its amount); might adds as many growth points, at most <see cref="RaceDef.MightGrowthCapPerDay"/> a day
-/// (крит. М10). The level is the highest of the one it has, the calendar's ceiling (<see cref="SettlementLevelDef.FromDay"/>) and the
-/// last level whose <see cref="SettlementLevelDef.GrowthPoints"/> it has and whose <see cref="SettlementLevelDef.FloorDay"/> has come
-/// (<see cref="LevelOfPoints"/>). A plundered settlement loses half its growth and craft points once per plunder. A settlement first seen
+/// (крит. М10). The level is the highest of the one it has, the calendar's (<see cref="SettlementLevelDef.FromDay"/>, at most one level above
+/// the player's readiness for war, <see cref="Raids.WarReadiness.CalendarCap"/>) and the last level whose <see cref="SettlementLevelDef.GrowthPoints"/>
+/// it has and whose <see cref="SettlementLevelDef.MinReadiness"/> the player's readiness reached (<see cref="LevelOfPoints"/>; step 4, wave 4.4,
+/// A3-01: in the place of the floor day). Technologies of the order with a player's era or readiness (<see cref="TechOrderDef.MinPlayerEra"/>,
+/// <see cref="TechOrderDef.MinReadiness"/>) wait for them. A plundered settlement loses half its growth and craft points once per plunder. A settlement first seen
 /// (a new game, or a save without the block, <see cref="CampGrowthState"/>) starts with the growth points of the level it has.</para>
 /// <para><b>Technologies</b> (<see cref="Research"/>): with its craft points the settlement learns the technologies of its race's
 /// <see cref="RaceDef.TechOrder"/> one by one: of those its level opens, whose requirements it knows and whose condition holds, it saves
@@ -78,6 +80,7 @@ public static class CampGrowth
             return false;
         }
 
+        settlement = StrategicSettlements.HomeOf(world, settlement); // step 3b, wave 3б.8: a stand's raids grow its camp
         List<SettlementRecord> settlements = world.Factions.SettlementsList;
         for (int i = 0; i < settlements.Count; i++)
         {
@@ -139,17 +142,18 @@ public static class CampGrowth
     }
 
     /// <summary>
-    /// Index of the last level of <paramref name="race"/> that <paramref name="points"/> growth points reach on <paramref name="day"/>: its
-    /// <see cref="SettlementLevelDef.GrowthPoints"/> are set and at most the points, and its <see cref="SettlementLevelDef.FloorDay"/> has come.
+    /// Index of the last level of <paramref name="race"/> that <paramref name="points"/> growth points reach at the player's readiness for war
+    /// <paramref name="readiness"/> (step 4, wave 4.4, A3-01: it took the place of the floor day): its <see cref="SettlementLevelDef.GrowthPoints"/> are
+    /// set and at most the points, and its <see cref="SettlementLevelDef.MinReadiness"/> has come.
     /// </summary>
-    public static int LevelOfPoints(RaceDef race, long points, long day)
+    public static int LevelOfPoints(RaceDef race, long points, int readiness)
     {
         ArgumentNullException.ThrowIfNull(race);
         int level = 0;
         for (int i = 1; i < race.SettlementLevels.Count; i++)
         {
             SettlementLevelDef def = race.SettlementLevels[i];
-            if (def.GrowthPoints > 0 && def.GrowthPoints <= points && def.FloorDay <= day)
+            if (def.GrowthPoints > 0 && def.GrowthPoints <= points && def.MinReadiness <= readiness)
             {
                 level = i;
             }
@@ -171,7 +175,7 @@ public static class CampGrowth
             return true;
         }
 
-        if (sim.World is not { } world || !world.Factions.CampGrowth.TryGet(settlement, out CampGrowthRecord record))
+        if (sim.World is not { } world || !world.Factions.CampGrowth.TryGet(StrategicSettlements.HomeOf(world, settlement), out CampGrowthRecord record))
         {
             return false;
         }
@@ -203,7 +207,7 @@ public static class CampGrowth
 
         world.Factions.CampGrowth.TryGet(settlement.Id, out CampGrowthRecord? record);
         world.Factions.Intel.TryGet(settlement.Faction, Building.PlayerSettlement, out IntelRecord? intel);
-        int at = Target(sim, race, settlement, record?.Known ?? 0, intel);
+        int at = Target(sim, race, settlement, record?.Known ?? 0, intel, Construction.CurrentEra(sim).Order, WarReadiness.Of(sim));
         return at < 0 ? null : race.TechOrderList[at];
     }
 
@@ -276,9 +280,11 @@ public static class CampGrowth
 
     /// <summary>
     /// The hour's research of settlement <paramref name="s"/> of <paramref name="race"/> (wired in the hourly part of the factions, after its
-    /// level): it learns the technology it saves for once its craft points reach the cost. True when it learned one.
+    /// level): it learns the technology it saves for once its craft points reach the cost; only one the player's era of order
+    /// <paramref name="era"/> and readiness for war <paramref name="readiness"/> allow (step 4, wave 4.4, <see cref="WarReadiness.Allows(ContentCatalog,
+    /// TechOrderDef, int, int)"/>). True when it learned one.
     /// </summary>
-    internal static bool Research(Simulation sim, GameWorld world, SettlementRecord s, RaceDef race)
+    internal static bool Research(Simulation sim, GameWorld world, SettlementRecord s, RaceDef race, int era, int readiness)
     {
         if (!GrowsByPoints(race) || s.State == SettlementState.Destroyed || s.IsSubjugated || !world.Factions.CampGrowth.TryGet(s.Id, out CampGrowthRecord record))
         {
@@ -286,7 +292,7 @@ public static class CampGrowth
         }
 
         world.Factions.Intel.TryGet(s.Faction, Building.PlayerSettlement, out IntelRecord? intel);
-        int at = Target(sim, race, s, record.Known, intel);
+        int at = Target(sim, race, s, record.Known, intel, era, readiness);
         if (at < 0 || record.Craft < race.TechOrderList[at].Cost)
         {
             return false;
@@ -327,8 +333,8 @@ public static class CampGrowth
         return add;
     }
 
-    // The index of the technology of the highest weight a settlement may learn now, or −1.
-    private static int Target(Simulation sim, RaceDef race, SettlementRecord s, ulong known, IntelRecord? intel)
+    // The index of the technology of the highest weight a settlement may learn now (step 4, wave 4.4: the player's era and readiness allow it), or −1.
+    private static int Target(Simulation sim, RaceDef race, SettlementRecord s, ulong known, IntelRecord? intel, int era, int readiness)
     {
         IReadOnlyList<TechOrderDef> order = race.TechOrderList;
         int best = -1;
@@ -336,7 +342,8 @@ public static class CampGrowth
         for (int i = 0; i < order.Count && i < CampGrowthState.MaxTechnologies; i++)
         {
             TechOrderDef tech = order[i];
-            if ((known & (1UL << i)) != 0 || tech.MinLevel > s.Level + 1 || !NeedHolds(sim, tech.Needs) || race.Knows(s.Level, tech.Id) || !RequirementsKnown(race, s.Level, order, known, tech))
+            if ((known & (1UL << i)) != 0 || tech.MinLevel > s.Level + 1 || !NeedHolds(sim, tech.Needs) || race.Knows(s.Level, tech.Id)
+                || !WarReadiness.Allows(sim.Content, tech, era, readiness) || !RequirementsKnown(race, s.Level, order, known, tech))
             {
                 continue;
             }

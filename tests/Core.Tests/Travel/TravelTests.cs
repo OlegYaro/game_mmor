@@ -150,7 +150,7 @@ public sealed class TravelTests
         long day = sim.Now.Day;
 
         // The guard left at home walks where the player sends it, and the clock and the factions' hours go on.
-        sim.Enqueue(new CommandMoveCommand(new UnitSelection([guard]), tx, ty));
+        sim.EnqueueMove(new UnitSelection([guard]), tx, ty);
         sim.Step((int)(travel.ArriveTick - sim.Tick - 1));
 
         Assert.NotNull(world.Factions.Travel);
@@ -211,6 +211,51 @@ public sealed class TravelTests
         Assert.Contains(stopped.Reason, new[] { TravelRules.AlarmReason, TravelRules.RaidReason });
         Assert.NotNull(TravelRules.ThreatAtHome(sim, world));
         Assert.True(AlarmRules.IsOn(sim));
+    }
+
+    // Step 4 wave 4.9 removed the screen «В пути» and the battle mode's guard of a travel (review of 12.12.2026, ADR 0043): a battle during the march is
+    // safe because Core never has a theatre the mode shows and a travel at once — the warning that opens the city's defence stops the trip in its own
+    // tick, no trip starts while the defence is open, and the mode opens on the deployment with the hero back on the map.
+    [Fact]
+    [Trait("Req", "FR-WORLD-16")]
+    [Trait("Req", "FR-COMBAT")]
+    public void ABattleDuringTheMarchOpensOnlyWithTheHeroBackOnTheMap()
+    {
+        (Simulation sim, _, EntityId guard) = NewTown();
+        (int x, int y) = Target(sim);
+        GameWorld world = sim.World!;
+        RaidTestWorld.EndGrace(sim);
+        TravelRecord travel = Start(sim, (x, y), guard);
+        Battle.BattleTestWorld.Step(sim, 5);
+
+        // A full raid (12 fighters): its deployment opens the mode by itself.
+        sim.Enqueue(new DevTestRaidCommand(12, "auto", false));
+        Battle.BattleTestWorld.Step(sim);
+        Core.Battle.BattleTheatre theatre = Assert.IsType<Core.Battle.BattleTheatre>(Core.Battle.BattleRules.CityTheatre(world));
+        Assert.Equal(Core.Battle.BattleScale.Full, theatre.Scale);
+        Assert.False(TravelRules.IsTravelling(sim));
+        Assert.True(sim.Tick < travel.ArriveTick);
+        Assert.Equal(TravelEventKind.Interrupted, LastEvent(sim).Kind);
+        Assert.Equal(TravelRefusal.Threat, TravelRules.Plan(sim, x, y, []).Refusal);
+
+        // Every tick to the end of the battle: whenever the mode would show a theatre, nobody travels and the hero stands on the map.
+        int shownTicks = 0;
+        for (int i = 0; i < 20_000 && theatre.IsOpen; i++)
+        {
+            if (Game.Battle.BattleModeRules.Shown(world) is not null)
+            {
+                shownTicks++;
+                Assert.False(TravelRules.IsTravelling(sim));
+                Assert.NotEqual(HeroActivity.Travelling, world.Heroes.Get(world.HeroEntity).Activity);
+                Assert.False(world.Residents.TryGet(guard, out Resident companion) && companion.State == ResidentState.Travelling); // he may fall
+            }
+
+            sim.Enqueue(new TravelCommand(x, y, default)); // the player tries to set out again: refused while the defence is open
+            Battle.BattleTestWorld.Step(sim);
+        }
+
+        Assert.True(shownTicks > 0);
+        Assert.DoesNotContain(world.TravelEvents, e => e.Kind == TravelEventKind.Started && e.Tick > travel.StartTick);
     }
 
     [Fact]

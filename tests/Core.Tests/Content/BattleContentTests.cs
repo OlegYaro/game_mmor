@@ -154,6 +154,10 @@ public sealed class BattleContentTests
             ["unit_archer"] = 350, ["orc_archer"] = 350, ["human_archer"] = 350, ["wolf"] = 0, ["human_townsfolk"] = 0, ["orc_peon"] = 0, ["orc_ram"] = 3000,
             // Wave 4a (step 4a-0): the machines; the bolt and the mantlet harm no building, the stone breaks walls and towers.
             ["siege_mantlet"] = 0, ["siege_ballista"] = 0, ["siege_catapult"] = 3000,
+            ["unit_levy"] = 350, // step 4, wave 4.5 (A3-22): the levy's spearman strikes a building like any melee fighter
+            ["unit_wagon"] = 0, // step 4, wave 4.10 (A3-19): the train's wagon strikes nothing
+            ["siege_trebuchet"] = 3000, ["siege_tower"] = 0, // step 4, wave 4.12 (A3-09): the platform's stone breaks walls, its tower only bridges them
+            ["orc_chief"] = 350, // step 4, wave 4.14 (A3-33): the stronghold's chief strikes a building like any melee fighter
         };
         Assert.Equal(before.Keys.Order(StringComparer.Ordinal), catalog.Units.Select(u => u.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Units, u => Assert.Equal(before[u.Id], counters.Permille(u.AttackTag, counters.StructureTag)));
@@ -227,8 +231,14 @@ public sealed class BattleContentTests
     {
         AssertSingleError(LoadWith("balance/assault.json", a => a["playerPersonality"] = "reckless"),
             ContentErrorKind.Validation, "balance/assault.json", "$.items[0].playerPersonality");
-        AssertSingleError(LoadWith("balance/assault.json", a => a["personalities"]![1]!["id"] = "furious"),
-            ContentErrorKind.Validation, "balance/assault.json", "$.items[0].personalities[1].id");
+        // The renamed personality is listed twice, and the clan's hand of the search (step 3b, A2-15) and the clan that lies at the
+        // interrogation (wave 3б.6, A2-20) name the one gone.
+        ContentLoadResult twice = LoadWith("balance/assault.json", a => a["personalities"]![1]!["id"] = "furious");
+        Assert.Equal(3, twice.Errors.Count);
+        Assert.Contains(twice.Errors, e => e.Kind == ContentErrorKind.Reference && e.File == "balance/captives.json" && e.JsonPath == "$.items[0].cunningPersonality");
+        Assert.Contains(twice.Errors, e => e.Kind == ContentErrorKind.Validation && e.File == "balance/assault.json" && e.JsonPath == "$.items[0].personalities[1].id");
+        Assert.Contains(twice.Errors, e => e.Kind == ContentErrorKind.Reference && e.File == "balance/campaign.json"
+            && e.JsonPath == "$.items[0].scouting.search.personalityStrength[1].personality");
         AssertSingleError(LoadWith("balance/assault.json", a => a["personalities"]![1]!["habit"] = "direct"),
             ContentErrorKind.Validation, "balance/assault.json", "$.items[0].personalities[1].habit");
         AssertSingleError(LoadWith("balance/assault.json", a => a["personalities"]![0]!["habit"] = "sneaky"),

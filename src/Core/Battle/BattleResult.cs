@@ -134,6 +134,12 @@ public sealed record BattleResult(
     int Adapt,
     IReadOnlyList<string> RoutCauses)
 {
+    /// <summary>
+    /// Step 4, wave 4.17 (A3-29, <c>Army.WoundedRules</c>): the fighters of the player carried off the field wounded — they left it like the fallen,
+    /// but are not among <see cref="Fallen"/> and rise again in a few days.
+    /// </summary>
+    public IReadOnlyList<Casualty> Carried { get; init; } = [];
+
     /// <summary>True when the attackers won the place (<see cref="BattleOutcome.Taken"/> or the defenders fled).</summary>
     public bool AttackersWon => Outcome is BattleOutcome.Taken or BattleOutcome.DefendersRouted;
 }

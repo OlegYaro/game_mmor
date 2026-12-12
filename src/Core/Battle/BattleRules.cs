@@ -187,13 +187,53 @@ public static class BattleRules
             half = Math.Max(half, Chebyshev(territory.CenterX, territory.CenterY, record.EntryTile % size, record.EntryTile / size) + 1);
         }
 
+        // Step 3b (VIS-25): the fighters appear and leave further out, at the approach tile: the field takes them in from there.
+        if (record.ApproachTile >= 0)
+        {
+            int around = Chebyshev(territory.CenterX, territory.CenterY, record.ApproachTile % size, record.ApproachTile / size) + RaidParty.SpawnRings + 1;
+            half = (int)Math.Min(size, Math.Max(half, around));
+        }
+
         int center = (territory.CenterY * size) + territory.CenterX;
         long lead = sim.Content.Battle.DeployLeadTicks;
         BattlePhase phase = record.State == PartyState.Engaged ? BattlePhase.Fight
             : sim.Tick >= record.ArriveTick - lead ? BattlePhase.Deploy : BattlePhase.Threat;
         int defenderIntel = sim.Tick >= record.WarnTick ? (int)Math.Min(int.MaxValue, sim.Tick - record.WarnTick) : -1;
-        return Open(sim, world, BattleKind.Defense, center, half, half, record.EntryTile, record.Faction, FactionIds.Player, BattleSetup.None, record,
-            phase, -1, defenderIntel);
+        BattleTheatre? theatre = Open(sim, world, BattleKind.Defense, center, half, half, record.EntryTile, record.Faction, FactionIds.Player, BattleSetup.None,
+            record, phase, -1, defenderIntel);
+        if (theatre is not null)
+        {
+            theatre.Scale = ScaleOf(sim.Content, record); // step 4, wave 4.3 (CUT-20): set once, at the opening
+        }
+
+        return theatre;
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.3 (CUT-20, Р15): how big the defence against raid <paramref name="party"/> is — <see cref="BattleScale.Small"/> when it brings
+    /// at most <c>battle.json smallRaidMaxFighters</c> fighters (those that entered the map once it is on it, else its composition) and no siege engine;
+    /// <see cref="BattleScale.Full"/> otherwise, and always with the line at 0.
+    /// </summary>
+    public static BattleScale ScaleOf(ContentCatalog content, PartyRecord party)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(party);
+        int most = content.Battle.SmallRaidMaxFighters;
+        int fighters = party.InitialCount > 0 ? party.InitialCount : RaidParty.CountOf(party.Composition);
+        if (most <= 0 || fighters > most)
+        {
+            return BattleScale.Full;
+        }
+
+        foreach (PartyUnitCount entry in party.Composition)
+        {
+            if (content.Get<UnitDef>(entry.Unit).Engine is not null)
+            {
+                return BattleScale.Full;
+            }
+        }
+
+        return BattleScale.Small;
     }
 
     /// <summary>
@@ -228,24 +268,48 @@ public static class BattleRules
     /// A fighter fell (to be called by <see cref="CombatRules"/> where it kills, before the body leaves, step 3a-1): the theatre whose
     /// bounds hold it, or in whose ledger it stands, writes it with its unit, side, name and cause. The hero only goes down: never a fall.
     /// </summary>
-    public static void OnFell(Simulation sim, EntityId entity, EntityId killer, HitKind cause)
+    public static void OnFell(Simulation sim, EntityId entity, EntityId killer, HitKind cause) => OnFell(sim, entity, killer, cause, wounded: false);
+
+    /// <summary>
+    /// <see cref="OnFell(Simulation, EntityId, EntityId, HitKind)"/>; step 4, wave 4.17 (A3-29): <paramref name="wounded"/> marks a fighter of the player
+    /// carried off wounded (<see cref="Army.WoundedRules"/>): it leaves the field like the fallen, its line has <see cref="BattleLedgerLine.Value"/> 1
+    /// and the result counts it among <see cref="BattleResult.Carried"/>.
+    /// </summary>
+    internal static void OnFell(Simulation sim, EntityId entity, EntityId killer, HitKind cause, bool wounded)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || world.Combat.Battles.Theatres.Count == 0 || world.Heroes.Has(entity) || !world.Combatants.TryGet(entity, out Combatant c))
+        if (TheatreOf(sim, entity) is not { } found)
         {
             return;
+        }
+
+        (BattleTheatre theatre, BattleSide side, Combatant c) = found;
+        theatre.Ledger.Add(new BattleLedgerLine(sim.Tick, BattleLedgerKind.Fell, entity, killer, c.Unit, 0, wounded ? 1 : 0, side, cause, City(sim).NameOf(entity)));
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.17 (A3-29): true when an open theatre would write the fall of <paramref name="entity"/> (it joined that battle or stands within
+    /// its bounds) — the battles where a fighter of the player may be carried off wounded.
+    /// </summary>
+    internal static bool InTheatre(Simulation sim, EntityId entity) => TheatreOf(sim, entity) is not null;
+
+    // The open theatre whose bounds hold `entity` or in whose ledger it stands, its side and its fighter; null for none (no theatre, the hero).
+    private static (BattleTheatre Theatre, BattleSide Side, Combatant Fighter)? TheatreOf(Simulation sim, EntityId entity)
+    {
+        if (sim.World is not { } world || world.Combat.Battles.Theatres.Count == 0 || world.Heroes.Has(entity) || !world.Combatants.TryGet(entity, out Combatant c))
+        {
+            return null;
         }
 
         foreach (BattleTheatre theatre in world.Combat.Battles.Theatres)
         {
-            if (!theatre.IsOpen || SideOf(theatre, c.Faction) is not { } side || (!theatre.Ledger.HasJoined(entity) && !InBounds(sim, theatre, entity)))
+            if (theatre.IsOpen && SideOf(theatre, c.Faction) is { } side && (theatre.Ledger.HasJoined(entity) || InBounds(sim, theatre, entity)))
             {
-                continue;
+                return (theatre, side, c);
             }
-
-            theatre.Ledger.Add(new BattleLedgerLine(sim.Tick, BattleLedgerKind.Fell, entity, killer, c.Unit, 0, 0, side, cause, City(sim).NameOf(entity)));
-            return;
         }
+
+        return null;
     }
 
     /// <summary>A captive was taken (wave 6 rules, both ways): the open theatre of either faction writes it.</summary>
@@ -458,6 +522,22 @@ public static class BattleRules
     {
         theatre.FightTick = sim.Tick;
         Morale.OnFightBegins(sim, world, theatre.Setup.Kind == BattleKind.Defense ? SquadRecord.NoParty : theatre.Setup.Party);
+        DeployWings(sim, world, theatre);
+    }
+
+    // Step 4 wave 4.6 (A3-25): the player's regiments of the theatre's side take their wings, looking from the field camp at the target (an
+    // assault) or from the city at the raid's entry (a defence).
+    private static void DeployWings(Simulation sim, GameWorld world, BattleTheatre theatre)
+    {
+        BattleSetup setup = theatre.Setup;
+        if (setup.Kind == BattleKind.Defense)
+        {
+            Wings.Assign(sim, world, SquadRecord.NoParty, setup.CenterTile, setup.EntryTile);
+        }
+        else
+        {
+            Wings.Assign(sim, world, setup.Party, setup.EntryTile, setup.CenterTile);
+        }
     }
 
     private static bool TimedOut(Simulation sim, BattleTheatre theatre) =>
@@ -540,6 +620,12 @@ public static class BattleRules
             {
                 AlarmRules.End(sim, ResultReason);
             }
+        }
+
+        if (theatre.FightTick >= 0)
+        {
+            Veterans.OnBattleFought(sim, world, theatre.Ledger); // step 4 wave 4.6 (A3-28): a battle fought counts for every regiment in it
+            Regiments.OnBattleClosed(sim, world, theatre, outcome); // step 4 wave 4.18 (A3-28): a won battle brings banners back and titles
         }
 
         theatre.Outcome = outcome;
@@ -628,7 +714,7 @@ public static class BattleRules
             }
 
             UnitDef unit = content.Get<UnitDef>(c.Unit);
-            if (unit.Engine is not null)
+            if (unit.Engine is not null && !Raids.WagonRules.IsWagon(content, unit)) // step 4, wave 4.10: a train's wagon is no engine of the report
             {
                 engines.Add(fighters[i]);
             }
@@ -666,6 +752,10 @@ public static class BattleRules
         if (phase is BattlePhase.Fight or BattlePhase.Assault)
         {
             BeginFight(sim, world, theatre);
+        }
+        else
+        {
+            DeployWings(sim, world, theatre); // step 4 wave 4.6: the wings stand from the opening, and again when the fight begins
         }
 
         state.Add(theatre);
@@ -758,6 +848,7 @@ public static class BattleRules
         ContentCatalog content = sim.Content;
         BattleLedger ledger = theatre.Ledger;
         var fallen = new List<Casualty>();
+        var carried = new List<Casualty>();
         var wounded = new List<EntityId>();
         var captives = new List<CaptiveMove>();
         var loot = new List<StackMove>();
@@ -775,7 +866,7 @@ public static class BattleRules
                     joined.Add(line);
                     break;
                 case BattleLedgerKind.Fell:
-                    fallen.Add(new Casualty(line.Subject, line.Item, line.Side, line.Name, line.Cause));
+                    (line.Value == 1 ? carried : fallen).Add(new Casualty(line.Subject, line.Item, line.Side, line.Name, line.Cause)); // wave 4.17: 1 is wounded
                     break;
                 case BattleLedgerKind.Captive:
                     captives.Add(new CaptiveMove(line.Subject, line.Count, line.Value));
@@ -867,6 +958,9 @@ public static class BattleRules
 
         ItemSpend[] spends = [.. spent.Select(s => new ItemSpend(new DefId(s.Key), s.Value))];
         (int fame, IReadOnlyList<RelationDelta> relations, int might, int adapt) = BattleOutcomeRules.Compute(sim, theatre, outcome);
-        return new BattleResult(theatre.Id, outcome, endTick, fallen, wounded, captives, loot, damage, engines, spends, fame, relations, might, adapt, routs);
+        return new BattleResult(theatre.Id, outcome, endTick, fallen, wounded, captives, loot, damage, engines, spends, fame, relations, might, adapt, routs)
+        {
+            Carried = carried,
+        };
     }
 }

@@ -363,51 +363,6 @@
                 "minimum": 1,
                 "maximum": 100
               },
-              "trackTripMinTicks": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000000
-              },
-              "trackTripMaxTicks": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000000
-              },
-              "trackLostMinTicks": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000000
-              },
-              "trackLostMaxTicks": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000000
-              },
-              "trackRetreatedPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000
-              },
-              "trackRepelledPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000
-              },
-              "trackDecayPermillePerDay": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000
-              },
-              "trackMinPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000
-              },
-              "trackFledPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 900
-              },
               "trackLaborerPacePermille": {
                 "type": "integer",
                 "minimum": 1000,
@@ -427,6 +382,255 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 10000000
+              },
+              "tracking": {
+                "type": "object",
+                "properties": {
+                  "lodgeSkillPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000,
+                    "description": "Skill of a scout of the lodge, in thousandths."
+                  },
+                  "aloneSkillPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000,
+                    "description": "Skill of a resident who goes by himself, in thousandths."
+                  },
+                  "readHoursMin": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 48,
+                    "description": "Fewest game hours the reading of a mark takes (besides the walk to it)."
+                  },
+                  "readHoursMax": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 48,
+                    "description": "Most game hours the reading of a mark takes."
+                  },
+                  "circleRadii": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Radius in tiles of each circle walked after a miss, widening; the last one repeats."
+                  },
+                  "circleChancePermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "A circle finds the track with this share of the reading's chance, in thousandths."
+                  },
+                  "missesToLose": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16,
+                    "description": "Circles in vain in a row after which the track is lost."
+                  },
+                  "fogRadiusTiles": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 64,
+                    "description": "Tiles explored around every mark read."
+                  },
+                  "woundHpPermille": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "A scout wounded at the camp comes home with this share of his most health, in thousandths."
+                  },
+                  "terrain": {
+                    "type": "object",
+                    "properties": {
+                      "meadow": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      "forest": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      "mountain": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      "stone": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      "wasteland": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      "ford": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      }
+                    },
+                    "required": [
+                      "meadow",
+                      "forest",
+                      "mountain",
+                      "stone",
+                      "wasteland",
+                      "ford"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The ground of a mark's tile, in thousandths of the chance."
+                  },
+                  "warPathBonusPermille": {
+                    "type": "integer",
+                    "default": 0,
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Step 3b (WLD-11): a mark on its camp's worn war path is read with this many thousandths more of the chance; 0: no help."
+                  }
+                },
+                "required": [
+                  "lodgeSkillPermille",
+                  "aloneSkillPermille",
+                  "readHoursMin",
+                  "readHoursMax",
+                  "circleRadii",
+                  "circleChancePermille",
+                  "missesToLose",
+                  "fogRadiusTiles",
+                  "woundHpPermille",
+                  "terrain"
+                ],
+                "additionalProperties": false,
+                "description": "Step 3b (A2-06, A2-05): how the scout reads the trail hour by hour."
+              },
+              "search": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "maxOpen": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "Investigations kept at once (the newest raids')."
+                  },
+                  "areaMax": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 64,
+                    "description": "Places left at which the camp's area is known (level 2)."
+                  },
+                  "directionCosPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "The watchman's side: half its sector as a cosine in thousandths."
+                  },
+                  "trailCosPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "The trail's first marks: half their sector as a cosine in thousandths."
+                  },
+                  "lostSectorCosPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Where a scout lost the trail: half the sector as a cosine in thousandths."
+                  },
+                  "trailMarks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 64,
+                    "description": "The mark of the trail (from the town's end) whose direction the watchmen read when the raid ends."
+                  },
+                  "personalityStrength": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "personality": {
+                          "type": "string",
+                          "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                        },
+                        "strength": {
+                          "type": "integer",
+                          "minimum": -1000,
+                          "maximum": 1000
+                        }
+                      },
+                      "required": [
+                        "personality",
+                        "strength"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "A camp's character adds this to the strength of its raids' trails; one not listed adds nothing."
+                  },
+                  "distanceBandPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "The band of a captive's distance, in thousandths of the distance it names."
+                  },
+                  "smoke": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "rangeTiles": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4096,
+                        "description": "Tiles from a tower or the chief within which a camp's smoke is seen over the fog."
+                      },
+                      "gatherRangeTiles": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4096,
+                        "description": "The same while the camp gathers a raid (at least rangeTiles)."
+                      },
+                      "bearingCosPermille": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000,
+                        "description": "Half the sector of a bearing, as a cosine in thousandths."
+                      }
+                    },
+                    "required": [
+                      "rangeTiles",
+                      "gatherRangeTiles",
+                      "bearingCosPermille"
+                    ],
+                    "additionalProperties": false,
+                    "default": null,
+                    "description": "Step 3b, wave 3б.15 (A2-39): the smoke of the camps over the fog, seen from the player's towers and chief; none: no bearings."
+                  }
+                },
+                "required": [
+                  "maxOpen",
+                  "areaMax",
+                  "directionCosPermille",
+                  "trailCosPermille",
+                  "lostSectorCosPermille",
+                  "trailMarks",
+                  "personalityStrength",
+                  "distanceBandPermille"
+                ],
+                "additionalProperties": false,
+                "default": null,
+                "description": "Step 3b (A2-03, A2-15): the circle of the search, its places and clues. Omitted: no investigation is kept."
               }
             },
             "required": [
@@ -437,19 +641,11 @@
               "lossPermille",
               "gatheringLossPermille",
               "trackTicksPerTile",
-              "trackTripMinTicks",
-              "trackTripMaxTicks",
-              "trackLostMinTicks",
-              "trackLostMaxTicks",
-              "trackRetreatedPermille",
-              "trackRepelledPermille",
-              "trackDecayPermillePerDay",
-              "trackMinPermille",
-              "trackFledPermille",
               "trackLaborerPacePermille",
               "trackLaborerLossPermille",
               "trackHintTicks",
-              "trackGuaranteeTicks"
+              "trackGuaranteeTicks",
+              "tracking"
             ],
             "additionalProperties": false,
             "default": null,
@@ -463,6 +659,513 @@
             "default": null,
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
             "description": "Step 3a (A1-19): the army musters by the player's finished building of this type nearest to the center (the well on the square) instead of the banner tiles out. Omitted: the banner only."
+          },
+          "wagon": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sizes": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "foodDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100
+                    },
+                    "stock": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "foodDays",
+                    "stock"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The sizes the player picks from, small to large (the command's Wagon 1, 2, 3)."
+              },
+              "stockItems": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "item": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "units": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "units"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The goods the siege stock is loaded from, in loading order, and how many stock units one item is worth."
+              },
+              "unit": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                "description": "The unit of a wagon in the field camp."
+              },
+              "fightersPerWagon": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "One wagon for every this many of the campaign's fighters (at least one)."
+              },
+              "hunger": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "hours": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "moralePermille": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "hours",
+                    "moralePermille"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The steps of the hunger: from so many hours without food the start morale of the regiments is this much lower."
+              },
+              "desertFromHours": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Hours without food from which the fighters desert."
+              },
+              "desertEveryHours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "One fighter deserts every this many hours from then on."
+              },
+              "marchCampHours": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 23,
+                "description": "Hours the train's march stops for every day of marching off the map (a night camp); 0: none."
+              },
+              "marchCampMoralePermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The start morale of the regiments is this much higher, in thousandths, once the army made a night camp and while it has food."
+              },
+              "plunderFoodDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Days of food for the army the plunder of a camp loads onto the train (at most its size)."
+              }
+            },
+            "required": [
+              "sizes",
+              "stockItems",
+              "unit",
+              "fightersPerWagon",
+              "hunger",
+              "desertFromHours",
+              "desertEveryHours",
+              "marchCampHours",
+              "marchCampMoralePermille",
+              "plunderFoodDays"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 4, wave 4.10 (A3-19): the wagon train a campaign may take (sizes, siege stock, hunger, night camps). Omitted: no train, every campaign as before."
+          },
+          "siege": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "siegeDayHour": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 23,
+                "description": "The hour a siege day begins: the order of the day before is settled then and a new one may be given."
+              },
+              "blockadePermillePerDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A day of blockade takes this share of the garrison on the map, in thousandths, rounded up."
+              },
+              "blockadeMoralePerDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A day of blockade lowers the garrison's morale by this much, in thousandths."
+              },
+              "bombardMoralePerDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A day of bombardment lowers the garrison's morale by this much, in thousandths."
+              },
+              "mineDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 30,
+                "description": "Days of digging after which the mine brings the wall down."
+              },
+              "mineTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32,
+                "description": "Wall tiles nearest the field camp the mine brings down."
+              },
+              "mineStock": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Units of the train's siege stock the mine's timbering costs, paid when the digging starts."
+              },
+              "mineSpottedPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The chance, in thousandths, that the garrison finds the mine on a day of digging."
+              },
+              "mineMorale": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A wall brought down by the mine lowers the garrison's morale by this much, in thousandths."
+              },
+              "parleyMoraleBelow": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The garrison surrenders to the envoys only with its morale below this, in thousandths."
+              },
+              "parleyPowerRatio": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 100000,
+                "description": "...and only when the army's power is at least this many thousandths of the garrison's."
+              },
+              "maxSiegeDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Siege days the army stays before the camp without a storm; then it goes home."
+              }
+            },
+            "required": [
+              "siegeDayHour",
+              "blockadePermillePerDay",
+              "blockadeMoralePerDay",
+              "bombardMoralePerDay",
+              "mineDays",
+              "mineTiles",
+              "mineStock",
+              "mineSpottedPermille",
+              "mineMorale",
+              "parleyMoraleBelow",
+              "parleyPowerRatio",
+              "maxSiegeDays"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 4, wave 4.11 (A3-05): the days of the siege before the field camp — the order of the day (bombard, blockade, mine, parley) and its numbers. Omitted: no orders of the day, no limit of the siege."
+          },
+          "campBeyondWallsTiles": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 64,
+            "description": "Step 4, wave 4.12 (A3-09): the field camp stands at least this far beyond the target's outermost wall, tower or gate (its template's), when that is farther than campDistanceTiles from its center (the stronghold's wide ring). 0: the center's distance only."
+          },
+          "chiefHall": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "unit": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                "description": "The chief's unit (units.json)."
+              },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "The settlement levels (races' settlementLevels) whose layout has a chief in its hall."
+              },
+              "rallyBelowPermille": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Under this share of his health, in thousandths, the chief rallies the garrison to the hall."
+              },
+              "fleeBelowPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Under this share of his health he runs for the back gate."
+              },
+              "auraTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "The garrison's fighters within this many tiles of the chief strike harder."
+              },
+              "auraDamagePermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "How much harder, in thousandths of the counter of their blow."
+              },
+              "rallyAuraDamagePermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "How much harder after the rally."
+              },
+              "rallyTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 128,
+                "description": "The rally calls the garrison's melee fighters within this many tiles of the hall to it."
+              },
+              "fleeTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128,
+                "description": "The chief runs for a tile this far behind the hall, away from the field camp."
+              },
+              "escapeTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "A chief on the run is gone after this many ticks, or once he reaches that tile."
+              },
+              "duelRadiusTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32,
+                "description": "The hall is surrounded when enough of the campaign stand within this many tiles of the chief."
+              },
+              "duelFighters": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "How many of the campaign surround the hall for a duel."
+              },
+              "duelBasePermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The chance of the player's chief in a duel of equals, in thousandths."
+              },
+              "duelPointPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Per point of attack plus defence the player's chief has over the stronghold's."
+              },
+              "duelLevelPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Per level the player's chief has over the stronghold's."
+              },
+              "duelWoundPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Per thousandth of his health the stronghold's chief lost, this many thousandths of a thousandth."
+              },
+              "duelMinPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The chance is at least this, in thousandths."
+              },
+              "duelMaxPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The chance is at most this, in thousandths."
+              },
+              "chiefLevel": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "The level of the stronghold's chief."
+              },
+              "botDuelPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The bots call the chief out from this chance on, in thousandths."
+              }
+            },
+            "required": [
+              "unit",
+              "levels",
+              "rallyBelowPermille",
+              "fleeBelowPermille",
+              "auraTiles",
+              "auraDamagePermille",
+              "rallyAuraDamagePermille",
+              "rallyTiles",
+              "fleeTiles",
+              "escapeTicks",
+              "duelRadiusTiles",
+              "duelFighters",
+              "duelBasePermille",
+              "duelPointPermille",
+              "duelLevelPermille",
+              "duelWoundPermille",
+              "duelMinPermille",
+              "duelMaxPermille",
+              "chiefLevel",
+              "botDuelPermille"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 4, wave 4.14 (A3-33): the chief of a stronghold in its hall — his unit, the phases by his health, his aura, his flight and the duel. Omitted: no chief, the stronghold falls like any camp."
+          },
+          "stages": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "scoutingGlory": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Fame for setting out with the camp scouted to scoutDetail."
+              },
+              "preparationGlory": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Fame for setting out prepared: with a train (when the data have one) and an engine when the camp has a gate."
+              },
+              "siegeGlory": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Fame for siegeDays siege days with an order (or a surrender to the envoys)."
+              },
+              "stormGlory": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Fame for the walls passed: a gate or wall of the camp broken, or its garrison fallen."
+              },
+              "hallGlory": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Fame for the chief's hall won (he fell, fled or yielded); a stronghold only."
+              },
+              "detailLooks": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "Looks at a camp for each detail of its mock-up, from the first (garrison, gate and walls), ascending."
+              },
+              "scoutDetail": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16,
+                "description": "The detail of the mock-up the scouting asks for (at most the count of detailLooks)."
+              },
+              "lookGapHours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "A camp seen again after this many game hours unseen counts as a new look."
+              },
+              "siegeDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Siege days with an order the siege stage asks for."
+              },
+              "fightersPerLadder": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "What to take: one ladder for this many of the garrison (its high end), at least one for a camp with walls."
+              },
+              "mostLadders": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "What to take: at most this many ladders."
+              },
+              "adviceFoodDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "What to take: the train has food for at least this many days."
+              }
+            },
+            "required": [
+              "scoutingGlory",
+              "preparationGlory",
+              "siegeGlory",
+              "stormGlory",
+              "hallGlory",
+              "detailLooks",
+              "scoutDetail",
+              "lookGapHours",
+              "siegeDays",
+              "fightersPerLadder",
+              "mostLadders",
+              "adviceFoodDays"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 4, wave 4.15 (A3-04): the campaign by stages — scouting, preparation, siege, storm, the chief's hall — their fame, the camp's mock-up by the looks and «what to take». Omitted: no stages, no looks counted."
           }
         },
         "required": [

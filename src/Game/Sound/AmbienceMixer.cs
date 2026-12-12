@@ -110,7 +110,7 @@ public partial class AmbienceMixer : Node
         Samples++;
         WorldCamera? camera = GetViewport()?.GetCamera2D() as WorldCamera;
         Listener? ear = GetViewport() is { } viewport ? Listener.Of(viewport) : null;
-        if (_host is not { IsRunning: true } || _host.Simulation is not { World: { } world } sim || camera is null || ear is null || _host.IsTravelling)
+        if (_host is not { IsRunning: true } || _host.Simulation is not { World: { } world } sim || camera is null || ear is null)
         {
             foreach (Bed bed in _beds)
             {

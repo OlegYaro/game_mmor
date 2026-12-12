@@ -83,9 +83,11 @@ public sealed class CombatFeedTests
         Assert.Equal(
             [CombatEventKind.SquadCharged, CombatEventKind.SquadWavering, CombatEventKind.SquadRouted, CombatEventKind.SquadRallied,
                 CombatEventKind.EngineFired, CombatEventKind.WallBreached, CombatEventKind.EnginePacked, CombatEventKind.EngineAssembled,
-                CombatEventKind.BattleOpened, CombatEventKind.BattlePhaseChanged, CombatEventKind.BattleClosed],
+                CombatEventKind.BattleOpened, CombatEventKind.BattlePhaseChanged, CombatEventKind.BattleClosed,
+                CombatEventKind.ResidentWounded, // step 4, wave 4.17 (A3-29)
+                CombatEventKind.RegimentTitled, CombatEventKind.RegimentBannerLost, CombatEventKind.RegimentFallen], // step 4, wave 4.18 (A3-28)
             Enum.GetValues<CombatEventKind>().Where(k => k > CombatEventKind.Sortie));
         // 12 (everyone to the defence) and 15 (out of arrows) were cut on 03.12.2026 and their numbers stay free.
-        Assert.Equal(Enumerable.Range(0, 34).Where(k => k is not (12 or 15)), Enum.GetValues<CombatEventKind>().Select(k => (int)k));
+        Assert.Equal(Enumerable.Range(0, 38).Where(k => k is not (12 or 15)), Enum.GetValues<CombatEventKind>().Select(k => (int)k));
     }
 }

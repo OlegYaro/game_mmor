@@ -117,6 +117,116 @@ public enum FactionEventKind : byte
     /// where the raid came from, <see cref="FactionEvent.AtTick"/> the tick the scout is back (set out, lost trail) or the hunters' word (cooling).
     /// </summary>
     RaidTrack = 27,
+
+    /// <summary>
+    /// A clue joined the investigation of a raid (concept rework step 3b, A2-03, <see cref="SearchRules"/>): <see cref="FactionEvent.Reason"/> is
+    /// its kind (<see cref="InvestigationNames.Kinds"/>), <see cref="FactionEvent.Shift"/> the investigation's number, <see cref="FactionEvent.Total"/>
+    /// its level now (0–4), <see cref="FactionEvent.Direction"/> where a sector clue points (else north).
+    /// </summary>
+    ClueFound = 28,
+
+    /// <summary>
+    /// The investigation of a raid closed (step 3b, A2-03, <see cref="SearchRules"/>): <see cref="FactionEvent.Reason"/> why
+    /// (<see cref="SearchRules.ClosedFound"/>, <see cref="SearchRules.ClosedHunters"/>, <see cref="SearchRules.ClosedKnown"/>,
+    /// <see cref="SearchRules.ClosedGone"/>, <see cref="SearchRules.ClosedSuperseded"/>), <see cref="FactionEvent.Settlement"/> the raid's camp once
+    /// it is found (else 0), <see cref="FactionEvent.Shift"/> the investigation's number, <see cref="FactionEvent.Total"/> its level,
+    /// <see cref="FactionEvent.AtTick"/> the tick it opened.
+    /// </summary>
+    InvestigationClosed = 29,
+
+    /// <summary>
+    /// A captive answered (step 3b, wave 3б.6, A2-20, <see cref="Interrogation"/>): <see cref="FactionEvent.Settlement"/> the camp it came from,
+    /// <see cref="FactionEvent.Reason"/> how it was asked (<see cref="CaptiveOrderNames.Ways"/>), <see cref="FactionEvent.Shift"/> the game hours of the
+    /// raiders' march it named (0: it said nothing of the way, its camp is gone), <see cref="FactionEvent.Total"/> the fighters it named (−1: it did not
+    /// say), <see cref="FactionEvent.AtTick"/> the captive's number.
+    /// </summary>
+    CaptiveAnswered = 30,
+
+    /// <summary>
+    /// A camp pitched a forward stand for its raids (step 3b, wave 3б.8, A2-17, <see cref="StandRules"/>): <see cref="FactionEvent.Settlement"/> the
+    /// stand, <see cref="FactionEvent.Shift"/> its camp, <see cref="FactionEvent.Total"/> its garrison, <see cref="FactionEvent.Direction"/> where it
+    /// stands from the town's center.
+    /// </summary>
+    StandPitched = 31,
+
+    /// <summary>
+    /// A stand was left (step 3b, wave 3б.8, <see cref="StandRules"/>): <see cref="FactionEvent.Settlement"/> the stand, <see cref="FactionEvent.Shift"/>
+    /// its camp, <see cref="FactionEvent.Reason"/> why (<see cref="StandRules.LeftIdle"/>, <see cref="StandRules.LeftCampGone"/>).
+    /// </summary>
+    StandLeft = 32,
+
+    /// <summary>
+    /// The player's campaign (or raid) plundered or burnt a stand (step 3b, wave 3б.9, A2-17, <see cref="StandRules.OnTaken"/>): it is left for good.
+    /// <see cref="FactionEvent.Settlement"/> the stand, <see cref="FactionEvent.Shift"/> its camp, <see cref="FactionEvent.Reason"/> how
+    /// (<see cref="PlunderRules.Plundered"/>, <see cref="PlunderRules.Destroyed"/>), <see cref="FactionEvent.Total"/> the clan's days of peace,
+    /// <see cref="FactionEvent.AtTick"/> the tick its raids may come again.
+    /// </summary>
+    StandTaken = 33,
+
+    /// <summary>
+    /// A raid carried a resident of the player off (step 3b, wave 3б.11, A2-19, <see cref="AbductionRules"/>): <see cref="FactionEvent.Reason"/>
+    /// <see cref="AbductionRules.Seized"/> (a raider seized him on the map) or <see cref="AbductionRules.TakenAway"/> (the raid left with him),
+    /// <see cref="FactionEvent.Settlement"/> where he is taken (the raid's source), <see cref="FactionEvent.Shift"/> the record's number,
+    /// <see cref="FactionEvent.Total"/> his name index (−1: none).
+    /// </summary>
+    ResidentAbducted = 34,
+
+    /// <summary>
+    /// A resident carried off is back (wave 3б.11, <see cref="AbductionRules"/>): <see cref="FactionEvent.Reason"/> <see cref="AbductionRules.Rescued"/>
+    /// (his carrier fell, or the raid was broken) or <see cref="AbductionRules.Returned"/> (the player took the place that held him),
+    /// <see cref="FactionEvent.Settlement"/> where he was held, <see cref="FactionEvent.Shift"/> the whole days he was away, <see cref="FactionEvent.Total"/>
+    /// his name index (−1: none), <see cref="FactionEvent.AtTick"/> the tick he was seized.
+    /// </summary>
+    ResidentFreed = 35,
+
+    /// <summary>
+    /// The player took back the loads a camp or stand held (step 3b, wave 3б.13, A2-18, <see cref="LootRules.OnHolderTaken"/>): <see cref="FactionEvent.Settlement"/>
+    /// the holder, <see cref="FactionEvent.Shift"/> the loads, <see cref="FactionEvent.Total"/> the items and coins that came into the storages and treasury
+    /// (the bonus counted).
+    /// </summary>
+    LootRecovered = 36,
+
+    /// <summary>
+    /// A scout watching a camp or stand saw a raid gather there (step 3b, wave 3б.13, A2-24, <see cref="CampWatch"/>): <see cref="FactionEvent.Settlement"/>
+    /// the place it sets out from, <see cref="FactionEvent.Shift"/> the raid's number, <see cref="FactionEvent.Total"/> its fighters,
+    /// <see cref="FactionEvent.Direction"/> the side it will come from, <see cref="FactionEvent.AtTick"/> the tick it arrives, <see cref="FactionEvent.Tier"/>
+    /// its step of the ladder.
+    /// </summary>
+    RaidWatched = 37,
+
+    /// <summary>
+    /// A raid of a clan whose camp or stand the player found is told <see cref="SearchRewardsDef.KnownWarnBonusTicks"/> before its warning (step 3b,
+    /// wave 3б.13, A2-24, <see cref="CampWatch.Foresee"/>; the alarm still at the warning): the fields as <see cref="RaidWatched"/>.
+    /// </summary>
+    RaidForeseen = 38,
+
+    /// <summary>
+    /// The player's readiness for war first reached a step of the data (step 4, wave 4.4, A3-01, <see cref="WarReadiness.Hour"/>): <see cref="FactionEvent.Faction"/>
+    /// the first faction that raids (the letter speaks of it), <see cref="FactionEvent.Reason"/> the step's id, <see cref="FactionEvent.Shift"/> its number
+    /// from 1, <see cref="FactionEvent.Total"/> the readiness.
+    /// </summary>
+    WarReadinessStep = 39,
+
+    /// <summary>
+    /// Step 4, wave 4.13 (A3-21, <see cref="Raids.TakeRules"/>): the faction of a camp the player took plans its retaliation to win it back:
+    /// <see cref="FactionEvent.Settlement"/> the camp, <see cref="FactionEvent.AtTick"/> the tick the retaliation is decided.
+    /// </summary>
+    RetakePlanned = 40,
+
+    /// <summary>
+    /// Step 4, wave 4.13: the retaliation for a taken camp was not repelled — the camp is its faction's again: <see cref="FactionEvent.Settlement"/> the
+    /// camp, <see cref="FactionEvent.Total"/> the income it paid while taken.
+    /// </summary>
+    CampRetaken = 41,
+
+    /// <summary>Step 4, wave 4.13: the retaliation for a taken camp was repelled — the camp stays the player's: <see cref="FactionEvent.Settlement"/> the camp.</summary>
+    RetakeRepelled = 42,
+
+    /// <summary>
+    /// Step 4, wave 4.18 (A3-30, <see cref="Raids.CaptiveRules.Apprentice"/>): the player made a captive of the faction a master: <see cref="FactionEvent.Reason"/>
+    /// the technology it teaches, <see cref="FactionEvent.Total"/> the captive's number.
+    /// </summary>
+    CaptiveApprenticed = 43,
 }
 
 /// <summary>
@@ -133,6 +243,10 @@ public enum FactionEventKind : byte
 /// <param name="Total">The relation after the change, or another total of the kind.</param>
 /// <param name="Direction">Where a raid comes from.</param>
 /// <param name="AtTick">Tick a raid arrives, or 0.</param>
+/// <param name="Tier">
+/// Concept rework step 3b, wave 3б.7 (A2-26): the id of the raid's step of the ladder of threats (<see cref="RaidTiers"/>) for
+/// <see cref="FactionEventKind.RaidWarning"/> and <see cref="FactionEventKind.RaidArrived"/>; empty off the ladder and for other kinds.
+/// </param>
 public sealed record FactionEvent(
     long Sequence,
     long Tick,
@@ -143,4 +257,5 @@ public sealed record FactionEvent(
     int Shift,
     int Total,
     CompassDirection Direction,
-    long AtTick);
+    long AtTick,
+    string Tier = "");

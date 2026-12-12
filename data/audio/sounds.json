@@ -50,6 +50,34 @@
       "duck": true
     },
     {
+      "id": "horn_raid_cunning",
+      "bus": "ui",
+      "files": [
+        "horn_raid_cunning.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.02,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    },
+    {
+      "id": "horn_raid_cautious",
+      "bus": "ui",
+      "files": [
+        "horn_raid_cautious.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.02,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    },
+    {
       "id": "fanfare_era",
       "bus": "ui",
       "files": [

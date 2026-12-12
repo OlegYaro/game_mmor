@@ -1,0 +1,18 @@
+{
+  "$schema": "../schema/trophies.schema.json",
+  "items": [
+    {
+      "id": "war_trophies",
+      "campBannerMoralePermille": 50,
+      "campBannerMoraleMaxPermille": 300,
+      "chiefBannerLevels": 1,
+      "freeEngines": true,
+      "apprentice": {
+        "units": ["orc_warrior", "orc_archer", "wolf_rider"],
+        "techs": [
+          { "id": "mine_shoring", "mineDaysPermille": 500 }
+        ]
+      }
+    }
+  ]
+}

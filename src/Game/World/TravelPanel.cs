@@ -32,6 +32,8 @@ public partial class TravelPanel : PanelContainer
     private Button _go = null!;
     private Button _camera = null!;
     private Button _clear = null!;
+    private Button _cancel = null!;
+    private bool _focused;
     private double _sinceRefresh;
     private TravelPlan _plan;
 
@@ -90,6 +92,11 @@ public partial class TravelPanel : PanelContainer
         buttons.AddChild(_go);
         buttons.AddChild(_camera);
         buttons.AddChild(_clear);
+
+        // Step 4 wave 4.9 (A3-17, UX-28): «Отменить» of the trip on the way (it was on the screen «В пути»).
+        _cancel = new Button { Text = "ui.travel.cancel", FocusMode = FocusModeEnum.None, Visible = false };
+        _cancel.Pressed += CancelTravel;
+        buttons.AddChild(_cancel);
         column.AddChild(buttons);
         Show(null);
     }
@@ -97,9 +104,23 @@ public partial class TravelPanel : PanelContainer
     public override void _Process(double delta)
     {
         _sinceRefresh += delta;
-        if (_sinceRefresh >= RefreshSeconds && HasTarget)
+        if (_sinceRefresh >= RefreshSeconds && (HasTarget || OnTheWay))
         {
             Refresh();
+        }
+    }
+
+    /// <summary>True while the hero's party is on its way (the panel shows the trip's progress and «Отменить» in place of the plan).</summary>
+    public bool OnTheWay => Window?.Simulation?.World?.Factions.Travel is not null;
+
+    /// <summary>The «Отменить» button of the trip on the way (step 4 wave 4.9).</summary>
+    public Button CancelButton => _cancel;
+
+    private void CancelTravel()
+    {
+        if (OnTheWay)
+        {
+            Window?.Send(new TravelCancelCommand());
         }
     }
 
@@ -127,6 +148,18 @@ public partial class TravelPanel : PanelContainer
     public void Refresh()
     {
         _sinceRefresh = 0;
+        if (Window?.Simulation is { World: { } world } travelling && world.Factions.Travel is { } travel)
+        {
+            ShowTrip(travelling, travel);
+            Window.Redraw();
+            return;
+        }
+
+        _focused = false;
+        _cancel.Visible = false;
+        _go.Visible = true;
+        _camera.Visible = true;
+        _clear.Visible = true;
         if (Window?.Simulation is not { World: not null } sim || !HasTarget)
         {
             Show(null);
@@ -138,7 +171,8 @@ public partial class TravelPanel : PanelContainer
         Window?.Redraw();
     }
 
-    // Sends the travel and closes the map; the host then runs the trip fast behind the travel screen.
+    // Sends the travel. Step 4 wave 4.9 (A3-17, UX-28): the map stays open and shows the trip as a banner on its route; the time runs by the
+    // speeds (×8 when the travel sets out) and every message stops it. No screen «В пути».
     private void Go()
     {
         Refresh();
@@ -148,7 +182,33 @@ public partial class TravelPanel : PanelContainer
         }
 
         Window.Send(new TravelCommand(Target.X, Target.Y, new UnitSelection(Picked)));
-        Window.Close();
+        Window.Redraw();
+    }
+
+    // The trip on its way: the target, the share gone and the time left in place of the plan; «Отменить» only.
+    private void ShowTrip(CoreSimulation sim, TravelRecord travel)
+    {
+        int size = sim.World!.Size;
+
+        // The map shows the whole route when the trip sets out (once), so the banner is seen going.
+        if (!_focused)
+        {
+            _focused = true;
+            Window?.FocusOn([(travel.StartTile % size, travel.StartTile / size), (travel.TargetTile % size, travel.TargetTile / size)]);
+        }
+
+        long whole = Math.Max(1, travel.ArriveTick - travel.StartTick);
+        long gone = Math.Clamp(sim.Tick - travel.StartTick, 0, whole);
+        (long hours, long minutes) = GameTime(sim, whole - gone);
+        _target.Text = BuildingText.Format(this, "ui.travel.target", travel.TargetTile % size, travel.TargetTile / size, travel.Members.Count - 1);
+        _status.Text = BuildingText.Format(this, "ui.map.travel.on_way", gone * 100 / whole, hours, minutes);
+        _status.ThemeTypeVariation = string.Empty;
+        _companionsTitle.Visible = false;
+        _companions.GetParent<Control>().Visible = false;
+        _go.Visible = false;
+        _camera.Visible = false;
+        _clear.Visible = false;
+        _cancel.Visible = true;
     }
 
     private void FillCompanions()

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Core.Buildings;
 using Core.Economy;
 using Core.Sim;
 using Game.Sim;
@@ -56,7 +57,7 @@ public partial class MorningNews : Node
             // A new game or a load: today's morning is past already, or still to come.
             _seen = sim;
             _lastDay = now.Hour >= hour ? now.Day : now.Day - 1;
-            _residents = world.Residents.Count;
+            _residents = Construction.SettlementPopulation(sim);
             return;
         }
 
@@ -66,7 +67,7 @@ public partial class MorningNews : Node
         }
 
         _lastDay = now.Day;
-        int residents = world.Residents.Count;
+        int residents = Construction.SettlementPopulation(sim); // step 4, wave 4.5: the levy's servicemen are no residents
         string change = (residents - _residents).ToString("+0;−0;±0", CultureInfo.InvariantCulture);
         _residents = residents;
         long food = FoodSupply.DaysLeft(sim);

@@ -33,6 +33,7 @@ public partial class ArmyPane : HubPane
     private readonly List<SquadCard> _cards = [];
     private readonly List<string> _squadRows = [];
     private StatusLine _summary = null!;
+    private Label _levy = null!;
     private Label _noSquads = null!;
     private VBoxContainer _squadList = null!;
     private Label _squadsTitle = null!;
@@ -64,6 +65,9 @@ public partial class ArmyPane : HubPane
     /// <summary>The summary line as shown.</summary>
     public string SummaryText => _summary.Text;
 
+    /// <summary>Step 4, wave 4.5: the levy's line as shown (empty without a levy in the data).</summary>
+    public string LevyText => _levy.Visible ? _levy.Text : string.Empty;
+
     /// <summary>The campaign's lines as shown (the muster's count, the phase).</summary>
     public string CampaignLines => _campaign.Text;
 
@@ -92,6 +96,14 @@ public partial class ArmyPane : HubPane
 
         _summary = new StatusLine("ArmySummary", wrap: true);
         left.AddChild(_summary);
+
+        // Step 4, wave 4.5 (A3-22): the levy — the pool, the servicemen, the recruits in training.
+        _levy = UiTheme.Label(string.Empty, UiTheme.Muted);
+        _levy.Name = "ArmyLevy";
+        _levy.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _levy.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _levy.Visible = false;
+        left.AddChild(_levy);
         left.AddChild(new KitHeader("ArmyCampaignHead", "ui.army.campaign"));
         _campaign = UiTheme.Label(string.Empty);
         _campaign.Name = "Campaign";
@@ -174,6 +186,13 @@ public partial class ArmyPane : HubPane
         long power = going.Sum(f => (long)CampaignEstimate.FighterPower(sim, f, onWalls: false));
         _summary.Set(FoodSupply.Soldiers(sim) > 0 ? StatusKind.Info : StatusKind.Warn, string.Format(CultureInfo.InvariantCulture, Tr("ui.army.summary"),
             FoodSupply.Soldiers(sim), FoodSupply.WagesPerDay(sim), power, CampaignRules.StayHome(sim, going)));
+        _levy.Visible = sim.Content.Combat.Levy is not null;
+        if (_levy.Visible)
+        {
+            _levy.Text = string.Format(CultureInfo.InvariantCulture, Tr("ui.army.levy"), Core.Army.LevyRules.Pool(sim), Core.Army.LevyRules.PoolMax(sim),
+                Core.Army.LevyRules.WeeklyGain(sim).Total, Core.Army.LevyRules.Servicemen(sim), world.Levy.Trainees.Count);
+        }
+
         UpdateSquads(sim, world);
         if (!IsVisibleInTree())
         {
@@ -316,6 +335,8 @@ public partial class ArmyPane : HubPane
         string text = StrategicSettlements.TryGet(world, party.Target, out SettlementRecord camp)
             ? string.Format(CultureInfo.InvariantCulture, Tr("ui.army.target"), TargetName(sim, world, party.Target)) + "\n"
                 + CampaignText.Out(sim, world, party, camp, key => Tr(key))
+                + (party.Plan is null ? string.Empty // step 4, wave 4.15 (A3-04): the stages
+                    : "\n" + Tr("ui.stage.title") + ": " + CampaignText.StageStrip(sim, party.Target, party.Plan, key => Tr(key)))
             : string.Empty;
         if (CampaignRules.MusterOf(sim) is { } muster)
         {

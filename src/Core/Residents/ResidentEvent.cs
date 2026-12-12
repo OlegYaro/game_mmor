@@ -34,6 +34,30 @@ public enum ResidentEventKind : byte
     /// <see cref="ResidentEvent.Change"/> says why ("Farmer Eilin is a stonemason now, as you wanted").
     /// </summary>
     ProfessionChanged = 7,
+
+    /// <summary>
+    /// Step 4, wave 4.5 (A3-22): a recruit of the levy came out of its barracks as a serviceman (<see cref="Army.LevyRules"/>): a soldier who is
+    /// no resident of the town.
+    /// </summary>
+    Levied = 8,
+
+    /// <summary>
+    /// Step 4, wave 4.5 (Р1): a soldier was disbanded (<see cref="Combat.UnitOrder.Disband"/>): a serviceman went back into the levy's pool, a
+    /// resident back to work (<see cref="ResidentEvent.Profession"/> is the trade it took again).
+    /// </summary>
+    Disbanded = 9,
+
+    /// <summary>
+    /// Step 4, wave 4.17 (A3-29, <see cref="Army.WoundedRules"/>): the fighter fell in a battle and was carried off wounded: its entity left the
+    /// field like a fallen one (<see cref="ResidentEvent.Resident"/> is no longer alive), the wounded keep its place until it rises again.
+    /// </summary>
+    Wounded = 10,
+
+    /// <summary>Step 4, wave 4.17: a wounded fighter rose again (a new entity, the same person) and goes back to its barracks or its work.</summary>
+    Recovered = 11,
+
+    /// <summary>Step 4, wave 4.17: a wounded fighter lying at home died of its wounds (<see cref="ResidentEvent.Resident"/> is none).</summary>
+    DiedOfWounds = 12,
 }
 
 /// <summary>Why a resident changed its trade (<see cref="ResidentEventKind.ProfessionChanged"/>, wave 1b). Append only.</summary>

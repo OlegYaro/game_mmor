@@ -68,10 +68,15 @@ public static partial class CommandOrders
         }
 
         bool carrier = false;
+        bool? train = null;
         foreach (EntityId unit in units)
         {
-            carrier |= WhyNot(sim, world, unit) is null && world.Combatants.TryGet(unit, out Combatant c) && !world.Heroes.Has(unit)
+            bool carries = WhyNot(sim, world, unit) is null && world.Combatants.TryGet(unit, out Combatant c) && !world.Heroes.Has(unit)
                 && sim.Content.Get(c.Unit) is UnitDef { PlacesLadders: true };
+            carrier |= carries;
+
+            // Step 4, wave 4.10 (A3-19): a carrier of a campaign with a wagon train pays out of the train's siege stock.
+            train ??= carries ? Raids.WagonRules.TryPay(sim, unit, sim.Content.Siege.LadderCost!, spend: false) : null;
         }
 
         if (!carrier)
@@ -79,7 +84,7 @@ public static partial class CommandOrders
             return NoLadderCarrier;
         }
 
-        return Construction.CanPay(sim, sim.Content.Siege.LadderCost!) ? null : NoLadderWood;
+        return (train ?? Construction.CanPay(sim, sim.Content.Siege.LadderCost!)) ? null : NoLadderWood;
     }
 
     /// <summary>

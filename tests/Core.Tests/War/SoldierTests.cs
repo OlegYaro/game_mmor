@@ -13,9 +13,8 @@ using static Core.Tests.War.CombatTestWorld;
 namespace Core.Tests.War;
 
 /// <summary>
-/// Soldiers (24.10.2026, owner's notes after play): guards and archers take no ordinary work, they train at their garrison
-/// building and their skill grows; a garrison recruits by itself up to its target; taking a soldier off gives it its former
-/// profession back.
+/// Soldiers (24.10.2026, owner's notes after play): guards and archers take no ordinary work, they serve at their garrison
+/// building (step 4 wave 4.6, CUT-16: no training, the skill grows no more); a garrison takes whom the player hires.
 /// </summary>
 public sealed class SoldierTests
 {
@@ -35,7 +34,7 @@ public sealed class SoldierTests
         // Without a garrison a guard has nothing to do: trees and storage are there, but it takes no work.
         EntityId guard = JobTestWorld.Spawn(sim, "guard");
         Resident fresh = world.Residents.Get(guard);
-        Assert.All(JobKinds.WorkTypes, k => Assert.Equal(k == JobKind.Train ? 1 : 0, fresh.Priorities.Get(k)));
+        Assert.All(JobKinds.WorkTypes, k => Assert.Equal(k == JobKind.Service ? 1 : 0, fresh.Priorities.Get(k)));
         for (int i = 0; i < 300; i++)
         {
             sim.Step();
@@ -46,15 +45,15 @@ public sealed class SoldierTests
         EntityId farmer = JobTestWorld.Spawn(sim, "farmer");
         sim.Step();
         Assert.Equal(0, world.Residents.Get(guard).Priorities.Get(JobKind.Chop));
-        Assert.Equal(0, world.Residents.Get(farmer).Priorities.Get(JobKind.Train));
+        Assert.Equal(0, world.Residents.Get(farmer).Priorities.Get(JobKind.Service));
         Assert.False(WorkPriorities.Allows(sim.Content.Get<Core.Content.ProfessionDef>(world.Residents.Get(guard).Profession), JobKind.Chop));
-        Assert.False(WorkPriorities.Allows(sim.Content.Get<Core.Content.ProfessionDef>(world.Residents.Get(farmer).Profession), JobKind.Train));
+        Assert.False(WorkPriorities.Allows(sim.Content.Get<Core.Content.ProfessionDef>(world.Residents.Get(farmer).Profession), JobKind.Service));
 
         // In the garrison it walks to its drill tile next to the barracks and trains there.
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
         Assert.Equal([guard], WorkCrews.Of(world, barracks));
         Assert.Equal(default, world.Residents.Get(guard).FormerProfession); // it was a guard already
-        JobTestWorld.StepUntil(sim, () => JobTestWorld.JobOf(sim, guard) is { Kind: JobKind.Train, Phase: JobPhase.Working }, 2000);
+        JobTestWorld.StepUntil(sim, () => JobTestWorld.JobOf(sim, guard) is { Kind: JobKind.Service, Phase: JobPhase.Working }, 2000);
         Assert.Equal((ResidentState.Working, barracks), (world.Residents.Get(guard).State, JobTestWorld.JobOf(sim, guard).Building));
         Assert.Equal(1, DistanceToFootprint(sim, barracks, guard));
 
@@ -64,7 +63,7 @@ public sealed class SoldierTests
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
         EntityId second = WorkCrews.Of(world, barracks)[1];
         Assert.Equal(Id(sim, "farmer"), world.Residents.Get(second).FormerProfession);
-        JobTestWorld.StepUntil(sim, () => JobTestWorld.JobOf(sim, second) is { Kind: JobKind.Train, Phase: JobPhase.Working }, 2000);
+        JobTestWorld.StepUntil(sim, () => JobTestWorld.JobOf(sim, second) is { Kind: JobKind.Service, Phase: JobPhase.Working }, 2000);
         Assert.Equal(1, DistanceToFootprint(sim, barracks, second));
         Assert.NotEqual(TileOf(sim, guard), TileOf(sim, second));
     }
@@ -72,49 +71,33 @@ public sealed class SoldierTests
     [Fact]
     [Trait("Req", "FR-NPC-09")]
     [Trait("Req", "FR-SAVE-04")]
-    public void TrainingRaisesTheSkillEveryFewCyclesUpToTheCapAndASaveKeepsTheCount()
+    public void ServiceTeachesNothingAndASaveInTheMiddleOfARoundGoesOnAlike()
     {
+        // Step 4 wave 4.6 (CUT-16, A3-28): no training cycles; a soldier grows only in battles, through its regiment's stars.
         (Simulation sim, EntityId barracks) = Barracks();
         GameWorld world = sim.World!;
         EntityId guard = JobTestWorld.Spawn(sim, "guard");
-        int cap = Balance.TrainSkillCap;
         ref Resident set = ref world.Residents.Get(guard);
-        set = set with { Skills = set.Skills.With(_melee, cap - 2) };
+        set = set with { Skills = set.Skills.With(_melee, 3) };
         Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1));
         JobTestWorld.StepUntil(sim, () => JobTestWorld.JobOf(sim, guard).Phase == JobPhase.Working, 2000);
+        int attack = WeaponTiers.StatsOf(sim, guard, CombatantOf(sim, guard), 0).Attack;
 
-        // Drill and patrol take turns (24.10.2026, P-67): a level takes trainCyclesPerLevel counted cycles, a drill cycle is
-        // one, a patrol counts more slowly, so a level takes at least that many cycles of time and at most a few turns.
-        int cycle = Balance.TrainCycleTicks;
-        SoldierRulesDef rules = Balance.SoldierRules;
-        int turn = (rules.DrillCycles + rules.PatrolCycles) * cycle;
-        int most = Balance.TrainCyclesPerLevel * turn * 2;
-        JobTestWorld.StepUntil(sim, () => world.Residents.Get(guard).Skills.Get(_melee) == cap - 1, most);
-        long first = sim.Tick;
-        Assert.Equal(0, world.Residents.Get(guard).TrainCycles);
-        int attackBefore = WeaponTiers.StatsOf(sim, guard, CombatantOf(sim, guard), 0).Attack;
-
-        // Halfway to the next level: the count of cycles is in the save, and the loaded game goes on like the running one.
-        JobTestWorld.StepUntil(sim, () => world.Residents.Get(guard).TrainCycles == 2, most);
-        sim.Step(7);
+        // Half a round in: the loaded game goes on like the running one.
+        sim.Step(Balance.ServiceTicks / 2);
         Simulation twin = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content).Simulation!;
-        Assert.Equal(2, twin.World!.Residents.Get(guard).TrainCycles);
-        JobTestWorld.StepUntil(sim, () => world.Residents.Get(guard).Skills.Get(_melee) == cap, most);
-        Assert.True(sim.Tick - first >= Balance.TrainCyclesPerLevel * cycle, $"A level took {sim.Tick - first} ticks.");
-        twin.Step((int)(sim.Tick - twin.Tick));
+        sim.Step(5 * Balance.ServiceTicks);
+        twin.Step(5 * Balance.ServiceTicks);
         Assert.Equal(sim.ComputeHashes().Entries, twin.ComputeHashes().Entries);
-        Assert.Equal(cap, twin.World.Residents.Get(guard).Skills.Get(_melee));
-        Assert.Equal(attackBefore + (cap / Balance.SkillDivisor) - ((cap - 1) / Balance.SkillDivisor),
-            WeaponTiers.StatsOf(sim, guard, CombatantOf(sim, guard), 0).Attack);
 
-        // At the cap it keeps drilling and patrolling, but neither the skill nor the count grows.
-        sim.Step(3 * Balance.TrainCyclesPerLevel * cycle);
-        Assert.Equal((cap, 0, JobKind.Train), (world.Residents.Get(guard).Skills.Get(_melee), world.Residents.Get(guard).TrainCycles, JobTestWorld.JobOf(sim, guard).Kind));
+        // Five rounds later the skill, the cycle count and the attack are what they were; it is still on service.
+        Assert.Equal((3, 0, JobKind.Service), (world.Residents.Get(guard).Skills.Get(_melee), world.Residents.Get(guard).TrainCycles, JobTestWorld.JobOf(sim, guard).Kind));
+        Assert.Equal(attack, WeaponTiers.StatsOf(sim, guard, CombatantOf(sim, guard), 0).Attack);
     }
 
     [Fact]
     [Trait("Req", "FR-NPC-09")]
-    public void AnArcherStandsAtItsTowerAndItsShootingGrowsMoreSlowly()
+    public void AnArcherStandsAtItsTowerAndItsShootingDoesNotGrowThere()
     {
         (Simulation sim, _) = Barracks();
         GameWorld world = sim.World!;
@@ -128,12 +111,9 @@ public sealed class SoldierTests
         Assert.Equal((spawned, Id(sim, "archer")), (archer, world.Residents.Get(archer).Profession));
         ref Resident set = ref world.Residents.Get(archer);
         set = set with { Skills = set.Skills.With(_shooting, 0) };
-        JobTestWorld.StepUntil(sim, () => JobTestWorld.JobOf(sim, archer) is { Kind: JobKind.Train, Phase: JobPhase.Working }, 2000);
-        long start = sim.Tick;
-        Assert.True(Balance.PostCyclesPerLevel > Balance.TrainCyclesPerLevel);
-
-        JobTestWorld.StepUntil(sim, () => world.Residents.Get(archer).Skills.Get(_shooting) == 1, (Balance.PostCyclesPerLevel * Balance.TrainCycleTicks) + 10);
-        Assert.Equal(start + (Balance.PostCyclesPerLevel * Balance.TrainCycleTicks), sim.Tick);
+        JobTestWorld.StepUntil(sim, () => JobTestWorld.JobOf(sim, archer) is { Kind: JobKind.Service, Phase: JobPhase.Working }, 2000);
+        sim.Step(12 * Balance.ServiceTicks);
+        Assert.Equal(0, world.Residents.Get(archer).Skills.Get(_shooting)); // step 4 wave 4.6: the post teaches nothing
         Assert.Equal(0, DistanceToFootprint(sim, tower, archer)); // on the tower, not beside it (P-65)
     }
 

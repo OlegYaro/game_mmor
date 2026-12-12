@@ -329,26 +329,62 @@ public sealed class AssaultScenarioTests(ITestOutputHelper output)
             ("withdrawal", () => world.Factions.Parties.Any(p => p.Id == party.Id && p.State == PartyState.Retreating)),
         };
 
+        // A save is loaded into a copy that goes on GoOnTicks beside the two runs and is compared with them then. The copies go on while the
+        // next point is looked for: a point reached within GoOnTicks of the one before is saved at its first tick, not missed. (The withdrawal
+        // is such a point: the raid takes the undefended center after the breach, turns back on its own before the rout point, and is off the
+        // map within ≈ 160 ticks. Run one after the other, the withdrawal point was looked for only 100 ticks after the rout's save and caught
+        // the raid 6 ticks before it left; since the archers walk to a place to shoot from, step 3b wave 3б.2 CombatRules.FiringPosition, the
+        // last guard falls 10 ticks earlier and the raid was gone.) The pushes of the script count from the previous save plus GoOnTicks, as
+        // when the copies went on first.
+        const int GoOnTicks = 100;
         var saved = new List<string>();
+        var going = new List<(string Name, Simulation Copy, long Until)>();
+
+        // Every run gets the same push: the two runs and the copies going on (a copy replays the inputs of the first run).
+        IEnumerable<Simulation> Every() => new[] { first, second }.Concat(going.Select(g => g.Copy));
+
+        // One tick of the runs and the copies; a copy GoOnTicks after its save is compared with both runs.
+        void Step()
+        {
+            foreach (Simulation sim in Every().ToArray())
+            {
+                sim.Step();
+            }
+
+            for (int i = 0; i < going.Count; i++)
+            {
+                if (first.Tick < going[i].Until)
+                {
+                    continue;
+                }
+
+                Assert.Null(first.ComputeHashes().FindFirstMismatch(going[i].Copy.ComputeHashes()));
+                Assert.Null(first.ComputeHashes().FindFirstMismatch(second.ComputeHashes()));
+                saved.Add(going[i].Name);
+                going.RemoveAt(i--);
+            }
+        }
+
         foreach ((string name, Func<bool> reached) in points)
         {
-            for (int t = 0; t < 2 * first.Content.Raids.MaxSiegeTicks && !reached() && world.Factions.Parties.Any(p => p.Id == party.Id); t++)
+            for (int t = 0; t < GoOnTicks + (2 * first.Content.Raids.MaxSiegeTicks) && !reached() && world.Factions.Parties.Any(p => p.Id == party.Id); t++)
             {
-                if (name == "rout" && t == 0)
+                if (name == "rout" && t == GoOnTicks)
                 {
-                    // Two guards holding the center rarely break a raid of eight: its first squad breaks as a lost fight would break it.
-                    BreakFirstSquad(first, party.Id);
-                    BreakFirstSquad(second, party.Id);
+                    // Five guards rarely break a raid of eight: its first squad breaks as a lost fight would break it.
+                    foreach (Simulation sim in Every())
+                    {
+                        BreakFirstSquad(sim, party.Id);
+                    }
                 }
 
-                if (name == "withdrawal" && t == 300 && world.Factions.Parties.Any(p => p.Id == party.Id && p.State == PartyState.Engaged))
+                if (name == "withdrawal" && t == GoOnTicks + 300 && world.Factions.Parties.Any(p => p.Id == party.Id && p.State == PartyState.Engaged))
                 {
-                    // The defence of two guards does not turn the raid back by itself: the horn sounds as a lost fight would sound it.
-                    Assert.True(RaidRules.BeginRetreat(first, party.Id) && RaidRules.BeginRetreat(second, party.Id));
+                    // A raid that did not take the center and was not turned back: the horn sounds as a lost fight would sound it.
+                    Assert.All(Every().ToArray(), sim => Assert.True(RaidRules.BeginRetreat(sim, party.Id)));
                 }
 
-                first.Step();
-                second.Step();
+                Step();
             }
 
             if (!reached())
@@ -361,17 +397,13 @@ public sealed class AssaultScenarioTests(ITestOutputHelper output)
             Assert.Null(first.ComputeHashes().FindFirstMismatch(second.ComputeHashes()));
             SaveLoadResult loaded = SaveGame.Read(SaveGame.ToBytes(first), first.Content);
             Assert.True(loaded.Succeeded, loaded.Error?.Message);
-            Simulation copy = loaded.Simulation!;
-            for (int t = 0; t < 100; t++)
-            {
-                first.Step();
-                second.Step();
-                copy.Step();
-            }
+            output.WriteLine($"{name} saved at tick {first.Tick}: the raid {world.Factions.Parties.FirstOrDefault(p => p.Id == party.Id)?.State}");
+            going.Add((name, loaded.Simulation!, first.Tick + GoOnTicks));
+        }
 
-            Assert.Null(first.ComputeHashes().FindFirstMismatch(copy.ComputeHashes()));
-            Assert.Null(first.ComputeHashes().FindFirstMismatch(second.ComputeHashes()));
-            saved.Add(name);
+        while (going.Count > 0)
+        {
+            Step();
         }
 
         output.WriteLine($"saved and went on at: {string.Join(", ", saved)}");

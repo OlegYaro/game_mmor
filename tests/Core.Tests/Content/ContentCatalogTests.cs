@@ -77,15 +77,20 @@ public sealed class ContentCatalogTests
         Assert.True(catalog.TryGetId("time", out DefId time));
         Assert.True(catalog.TryGetId("wood", out DefId wood));
         Assert.True(catalog.TryGetId("world", out DefId world));
-        // Step 3a, wave 3а.3: "city_requests" (before "fog") and "prosperity" (before "stone") came in; wave 3а.6: "steward" (before "stone").
-        Assert.Equal(new DefId(29), fog);
+        // Step 3a, wave 3а.3: "city_requests" (before "fog") and "prosperity" (before "stone") came in; wave 3а.6: "steward" (before "stone");
+        // step 3b, wave 3б.6: the relation reasons "captive_fed" and "captive_intimidated" (before "fog"); wave 3б.8: "template_orc_stand" (before "time");
+        // step 4, wave 4.5: the levy's profession "levy" (before "stone") and its unit "unit_levy" (before "wood"); wave 4.10: the train's
+        // wagon "unit_wagon" (before "wood"); wave 4.12: the platform's "siege_tower" and "siege_trebuchet" (before "stone"); wave 4.14: the chief of
+        // the hall "orc_chief" (before "stone"); wave 4.17: the building "infirmary" (before "stone"); wave 4.18: "regiment_titles" (before "stone")
+        // and "war_trophies" (before "wood").
+        Assert.Equal(new DefId(31), fog);
         Assert.Equal(catalog.Loot, catalog.Get(loot));
-        Assert.Equal(new DefId(105), stone);
-        Assert.Equal(new DefId(119), time);
-        Assert.Equal(new DefId(150), wood);
-        Assert.Equal(new DefId(151), world);
+        Assert.Equal(new DefId(113), stone);
+        Assert.Equal(new DefId(128), time);
+        Assert.Equal(new DefId(162), wood);
+        Assert.Equal(new DefId(163), world);
         Assert.Equal("wood", catalog.Get(wood).Id);
-        Assert.Equal(151, catalog.Count);
+        Assert.Equal(163, catalog.Count);
         Assert.False(catalog.TryGetId("nope", out _));
         Assert.Throws<KeyNotFoundException>(() => catalog.Get(new DefId(0)));
         Assert.Throws<InvalidCastException>(() => catalog.Get<ItemDef>(time));

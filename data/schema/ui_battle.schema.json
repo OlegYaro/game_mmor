@@ -55,6 +55,21 @@
       "minimum": 1000,
       "maximum": 100000
     },
+    "aimGreenAbovePermille": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "aimYellowAbovePermille": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999
+    },
+    "wallBarMaxZoom": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 16
+    },
     "$schema": {
       "type": [
         "string",
@@ -74,7 +89,10 @@
     "slowStartScale",
     "delegateMaxSpeed",
     "resultAutoCloseSeconds",
-    "fastFrameBudgetMicroseconds"
+    "fastFrameBudgetMicroseconds",
+    "aimGreenAbovePermille",
+    "aimYellowAbovePermille",
+    "wallBarMaxZoom"
   ],
   "additionalProperties": false
 }

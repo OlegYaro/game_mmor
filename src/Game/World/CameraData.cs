@@ -26,6 +26,14 @@ namespace Game.World;
 /// Below zoom 1 the camera stops where the void beyond the map edge would take more than this share of the screen (at zoom 1 and
 /// closer the centre only stays inside the map).
 /// </param>
+/// <param name="MapFadeSeconds">
+/// Step 4, wave 4.9 (UX-28): seconds the window «Мир» takes to come up when the camera zooms out past its widest step (the world dissolves into
+/// the paper); 0 for no fade.
+/// </param>
+/// <param name="TravelSpeed">
+/// Step 4, wave 4.9 (A3-17): the speed (1, 2, 4 or 8) the time takes when the hero's travel sets out; the player may change it, and every
+/// message of the town stops it (the fast time's brakes).
+/// </param>
 /// <param name="Schema">Optional <c>$schema</c> reference.</param>
 public sealed record CameraFile(
     [property: MinLength(1)] IReadOnlyList<float> Steps,
@@ -38,6 +46,8 @@ public sealed record CameraFile(
     [property: Range(0.001, 1.0)] float PanZoomPerUnit,
     [property: Range(0.0, 16.0)] float LodBelow,
     [property: Range(0.0, 0.5)] float EdgeVoidShare,
+    [property: Range(0.0, 2.0)] float MapFadeSeconds,
+    [property: Range(1, 8)] int TravelSpeed,
     [property: JsonPropertyName("$schema")] string? Schema = null)
 {
     /// <summary>Folder of the file under <c>data/</c>: not content.</summary>
@@ -64,6 +74,7 @@ public sealed record CameraFile(
         }
 
         AudioJson.Require(file.Steps.Contains(file.DefaultStep), $"camera: the default step {file.DefaultStep} is not one of the steps.");
+        AudioJson.Require(file.TravelSpeed is 1 or 2 or 4 or 8, $"camera: the travel speed {file.TravelSpeed} is not 1, 2, 4 or 8.");
         return file;
     }
 }

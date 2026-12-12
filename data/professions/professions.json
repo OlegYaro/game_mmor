@@ -10,6 +10,7 @@
     { "id": "archer", "kind": "ordinary", "skill": "shooting", "jobTypes": [ "train" ] },
     { "id": "craftsman", "kind": "ordinary", "skill": "crafting", "jobTypes": [ "craft" ] },
     { "id": "blacksmith", "kind": "specialist", "skill": "smithing", "jobTypes": [], "school": "forge", "learnDays": 4 },
-    { "id": "healer", "kind": "specialist", "skill": "medicine", "jobTypes": [], "school": "barracks", "learnDays": 4 }
+    { "id": "healer", "kind": "specialist", "skill": "medicine", "jobTypes": [], "school": "barracks", "learnDays": 4 },
+    { "id": "levy", "kind": "ordinary", "skill": "melee", "jobTypes": [ "train" ] }
   ]
 }

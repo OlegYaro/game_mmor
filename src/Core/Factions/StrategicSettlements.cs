@@ -30,6 +30,39 @@ public static class StrategicSettlements
         return world.Factions.Settlements;
     }
 
+    /// <summary>True when <paramref name="settlement"/> is a raid's forward stand (step 3b, wave 3б.8, A2-17), standing or left.</summary>
+    public static bool IsStand(SettlementRecord settlement) => settlement.IsStand;
+
+    /// <summary>
+    /// The camp settlement <paramref name="id"/> belongs to (step 3b, wave 3б.8): a stand's owner, else <paramref name="id"/> itself (the clan, its
+    /// character, its might and its crafts are the camp's).
+    /// </summary>
+    public static int HomeOf(GameWorld world, int id)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return TryGet(world, id, out SettlementRecord s) && s.IsStand ? s.Owner : id;
+    }
+
+    /// <summary>
+    /// The stand of camp <paramref name="camp"/> that still stands (not left: <see cref="SettlementState.Destroyed"/>), or false (step 3b, wave 3б.8;
+    /// a camp has at most one).
+    /// </summary>
+    public static bool TryGetStand(GameWorld world, int camp, out SettlementRecord stand)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        foreach (SettlementRecord candidate in world.Factions.Settlements)
+        {
+            if (candidate.IsStand && candidate.Owner == camp && candidate.State != SettlementState.Destroyed)
+            {
+                stand = candidate;
+                return true;
+            }
+        }
+
+        stand = default;
+        return false;
+    }
+
     /// <summary>The settlement with number <paramref name="id"/>, or false.</summary>
     public static bool TryGet(GameWorld world, int id, out SettlementRecord settlement)
     {

@@ -159,12 +159,12 @@
                   "maximum": 1000000,
                   "description": "Wave 4a (Г6): growth points at which the settlement reaches this level (200 and 600 for the orcs' second and third); 0 for the first level and for races that do not grow by points (provisional)."
                 },
-                "floorDay": {
+                "minReadiness": {
                   "type": "integer",
                   "default": 0,
                   "minimum": 0,
-                  "maximum": 100000,
-                  "description": "Wave 4a (Г6): the first day the settlement may reach this level by points (18 and 36); fromDay is then the ceiling it reaches by the calendar at the latest; 0: no floor (provisional)."
+                  "maximum": 1000,
+                  "description": "Step 4 (A3-01): the player's readiness for war (0…1000) at which the settlement may reach this level by points (350 and 650 for the orcs' second and third); fromDay then lifts it at most one level above the last level whose readiness has come; 0: no condition (provisional)."
                 }
               },
               "required": [
@@ -266,6 +266,22 @@
                   },
                   "default": null,
                   "description": "Scouting signals that raise the weight with which the technology is chosen."
+                },
+                "minPlayerEra": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null,
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                  "description": "Step 4 (CUT-22): the era the player's town must have reached before a settlement learns it or fields its units in a raid; omitted: none (provisional)."
+                },
+                "minReadiness": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "Step 4 (A3-01): the player's readiness for war (0…1000) before a settlement learns it or fields its units in a raid; 0: none (provisional)."
                 }
               },
               "required": [

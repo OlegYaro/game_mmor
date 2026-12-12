@@ -75,125 +75,80 @@ public readonly struct UnitSelection : IEquatable<UnitSelection>, IReadOnlyList<
 }
 
 /// <summary>
-/// Orders the <paramref name="Units"/> to walk to tile (<paramref name="X"/>, <paramref name="Y"/>) and hold there, each
-/// on its own cell (command mode; slice C5, <see cref="CommandOrders.Move"/>).
+/// An order of command mode to the fighters <paramref name="Units"/> (slice C5, <see cref="CommandOrders"/>; step 4 wave 4.1: one command in
+/// place of <c>command_move</c>, <c>command_attack</c>, <c>command_hold</c>, <c>command_release</c> and <c>command_follow</c>, so the game's
+/// commands make room for the big army): walk to <paramref name="Tile"/> and hold there each on its own cell, attack <paramref name="Target"/>,
+/// stand and fight, drop the order, or follow the hero. A field the order does not use is -1 or <see cref="EntityId.None"/>.
 /// </summary>
 /// <param name="Units">The fighters, at most <see cref="Content.CombatBalanceDef.MaxCommandUnits"/>.</param>
-/// <param name="X">Tile column.</param>
-/// <param name="Y">Tile row.</param>
-public sealed record CommandMoveCommand(UnitSelection Units, int X, int Y) : ISimCommand
+/// <param name="Order">What to do.</param>
+/// <param name="Tile">The tile index (row × map size + column) of <see cref="UnitOrder.Move"/>; -1 for the others.</param>
+/// <param name="Target">The enemy of <see cref="UnitOrder.Attack"/>; <see cref="EntityId.None"/> for the others.</param>
+public sealed record UnitOrderCommand(UnitSelection Units, UnitOrder Order, int Tile, EntityId Target) : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "command_move";
+    public const string KindName = "unit_order";
 
     /// <inheritdoc />
     public string Kind => KindName;
+
+    /// <summary>Walk to tile index <paramref name="tile"/> and hold there.</summary>
+    public static UnitOrderCommand Move(UnitSelection units, int tile) => new(units, UnitOrder.Move, tile, EntityId.None);
+
+    /// <summary>Go for <paramref name="target"/>.</summary>
+    public static UnitOrderCommand Attack(UnitSelection units, EntityId target) => new(units, UnitOrder.Attack, -1, target);
+
+    /// <summary>Stand and fight whoever comes.</summary>
+    public static UnitOrderCommand Hold(UnitSelection units) => new(units, UnitOrder.Hold, -1, EntityId.None);
+
+    /// <summary>Drop the order.</summary>
+    public static UnitOrderCommand Release(UnitSelection units) => new(units, UnitOrder.Release, -1, EntityId.None);
+
+    /// <summary>Follow the hero.</summary>
+    public static UnitOrderCommand Follow(UnitSelection units) => new(units, UnitOrder.Follow, -1, EntityId.None);
+
+    /// <summary>Step 4, wave 4.5 (Р1): leave the army.</summary>
+    public static UnitOrderCommand Disband(UnitSelection units) => new(units, UnitOrder.Disband, -1, EntityId.None);
 
     /// <inheritdoc />
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        CommandOrders.Move(sim, Units, X, Y);
+        switch (Order)
+        {
+            case UnitOrder.Move:
+                CommandOrders.Move(sim, Units, Tile);
+                break;
+            case UnitOrder.Attack:
+                CommandOrders.Attack(sim, Units, Target);
+                break;
+            case UnitOrder.Hold:
+                CommandOrders.Hold(sim, Units);
+                break;
+            case UnitOrder.Release:
+                CommandOrders.Release(sim, Units);
+                break;
+            case UnitOrder.Follow:
+                CommandOrders.Follow(sim, Units);
+                break;
+            case UnitOrder.Disband:
+                CommandOrders.Disband(sim, Units);
+                break;
+            default:
+                CommandOrders.RefuseUnknown(sim);
+                break;
+        }
     }
 
-    /// <summary>Writes the fighters, then X and Y as Int32.</summary>
+    /// <summary>Writes the fighters, the order as one byte, the tile and the target.</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
         Units.WriteState(writer);
-        writer.WriteInt32(X);
-        writer.WriteInt32(Y);
-    }
-}
-
-/// <summary>Orders the <paramref name="Units"/> to attack <paramref name="Target"/> (slice C5, <see cref="CommandOrders.Attack"/>).</summary>
-/// <param name="Units">The fighters.</param>
-/// <param name="Target">The enemy.</param>
-public sealed record CommandAttackCommand(UnitSelection Units, EntityId Target) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "command_attack";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        CommandOrders.Attack(sim, Units, Target);
-    }
-
-    /// <summary>Writes the fighters, then the target.</summary>
-    public void WriteState(StateWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        Units.WriteState(writer);
+        writer.WriteByte((byte)Order);
+        writer.WriteInt32(Tile);
         Target.WriteState(writer);
     }
-}
-
-/// <summary>Orders the <paramref name="Units"/> to stand and fight whoever comes (slice C5, <see cref="CommandOrders.Hold"/>).</summary>
-/// <param name="Units">The fighters.</param>
-public sealed record CommandHoldCommand(UnitSelection Units) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "command_hold";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        CommandOrders.Hold(sim, Units);
-    }
-
-    /// <summary>Writes the fighters.</summary>
-    public void WriteState(StateWriter writer) => Units.WriteState(writer);
-}
-
-/// <summary>Takes the order off the <paramref name="Units"/>: back to their posts (slice C5, <see cref="CommandOrders.Release"/>).</summary>
-/// <param name="Units">The fighters.</param>
-public sealed record CommandReleaseCommand(UnitSelection Units) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "command_release";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        CommandOrders.Release(sim, Units);
-    }
-
-    /// <summary>Writes the fighters.</summary>
-    public void WriteState(StateWriter writer) => Units.WriteState(writer);
-}
-
-/// <summary>Orders the <paramref name="Units"/> to follow the hero (slice C5 with C6, <see cref="CommandOrders.Follow"/>).</summary>
-/// <param name="Units">The fighters.</param>
-public sealed record CommandFollowCommand(UnitSelection Units) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "command_follow";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        CommandOrders.Follow(sim, Units);
-    }
-
-    /// <summary>Writes the fighters.</summary>
-    public void WriteState(StateWriter writer) => Units.WriteState(writer);
 }
 
 /// <summary>Rings the bell or calls the alarm off (slice C3, <see cref="AlarmRules.SetManual"/>).</summary>
@@ -243,33 +198,6 @@ public sealed record HeroShelterCommand(bool On) : ISimCommand
     {
         ArgumentNullException.ThrowIfNull(writer);
         writer.WriteBool(On);
-    }
-}
-
-/// <summary>Sets what the player's assault on a faction settlement aims at (slice C6, <see cref="PlayerRaidRules.SetMode"/>).</summary>
-/// <param name="Settlement">Settlement number.</param>
-/// <param name="Mode"><c>plunder</c> or <c>destroy</c> (<see cref="FactionNames.AssaultModes"/>).</param>
-public sealed record SetRaidModeCommand(int Settlement, string Mode) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "set_raid_mode";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        PlayerRaidRules.SetMode(sim, Settlement, Mode);
-    }
-
-    /// <summary>Writes the settlement and the mode.</summary>
-    public void WriteState(StateWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        writer.WriteInt32(Settlement);
-        writer.WriteString(Mode);
     }
 }
 

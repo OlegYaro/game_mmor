@@ -52,6 +52,25 @@ internal static class RaidTestWorld
         return (sim, storage);
     }
 
+    /// <summary>
+    /// Step 3b (VIS-25): a quiet 128² game of its own seed with a built campfire and storage near the hero and an orc camp in the corner farthest
+    /// from the center: on 64² the land of the town reaches the camp's corner, so a raid there has no way to come along; here it has.
+    /// </summary>
+    public static (Simulation Sim, EntityId Storage) NewOpenTown(int villagers = 1)
+    {
+        Simulation sim = Simulation.CreateNewGame(Buildings.BuildingTestWorld.WithoutAutoWants(JobTestWorld.Quiet), new NewGameOptions(0x5A5E_0019, 128, Difficulty.Normal));
+        Buildings.BuildingTestWorld.Build(sim, "campfire");
+        EntityId storage = Buildings.BuildingTestWorld.Build(sim, "storage");
+        for (int i = 0; i < villagers; i++)
+        {
+            JobTestWorld.SpawnIdle(sim, "farmer");
+        }
+
+        AddCamp(sim, Orc);
+        EndGrace(sim);
+        return (sim, storage);
+    }
+
     /// <summary>Puts a camp of <paramref name="faction"/> into the table in the map corner farthest from the center; returns its number.</summary>
     public static int AddCamp(Simulation sim, byte faction, int garrison = 240, int level = 0)
     {

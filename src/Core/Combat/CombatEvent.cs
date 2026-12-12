@@ -142,6 +142,30 @@ public enum CombatEventKind : byte
 
     /// <summary>Iteration 2 (Б21): a battle theatre closed with its result (<see cref="CombatEvent.Name"/> the outcome, <see cref="CombatEvent.Reason"/> its id, as text).</summary>
     BattleClosed = 33,
+
+    /// <summary>
+    /// Step 4, wave 4.17 (A3-29): a fighter of the player fell and was carried off wounded instead of dying (<see cref="CombatEvent.Name"/> its name,
+    /// <see cref="CombatEvent.Other"/> who struck it, <see cref="CombatEvent.Reason"/> <c>wagon</c>, <c>infirmary</c> or <c>home</c>).
+    /// </summary>
+    ResidentWounded = 34,
+
+    /// <summary>
+    /// Step 4, wave 4.18 (A3-28): a regiment of the player earned its title (<see cref="CombatEvent.Subject"/> its leader, <see cref="CombatEvent.Name"/>
+    /// the title's id, <see cref="CombatEvent.Reason"/> the regiment's number (<see cref="SquadRecord.RegimentId"/>) as text).
+    /// </summary>
+    RegimentTitled = 35,
+
+    /// <summary>
+    /// Step 4, wave 4.18 (A3-28): a regiment of the player broke and lost its banner until its next won battle (<see cref="CombatEvent.Subject"/> its
+    /// leader, <see cref="CombatEvent.Name"/> its title's id or empty, <see cref="CombatEvent.Reason"/> the regiment's number as text).
+    /// </summary>
+    RegimentBannerLost = 36,
+
+    /// <summary>
+    /// Step 4, wave 4.18 (A3-28): a fighter of a regiment of the player fell for good (<see cref="CombatEvent.Subject"/> the fighter, <see cref="CombatEvent.Other"/>
+    /// who struck it, <see cref="CombatEvent.Name"/> its name, <see cref="CombatEvent.Reason"/> the regiment's number as text).
+    /// </summary>
+    RegimentFallen = 37,
 }
 
 /// <summary>

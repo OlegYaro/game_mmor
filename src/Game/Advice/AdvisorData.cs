@@ -128,6 +128,37 @@ public enum AdviceConditionKind
     /// to an army that can take it.
     /// </summary>
     ArmyStrength = 34,
+
+    /// <summary>
+    /// Step 3b, wave 3б.9 (A2-17): at least <see cref="AdviceCondition.Count"/> forward stands of the evil races stand where the player knows them (Core's
+    /// <c>StandRules.Found</c>: seen, or scouted). In a plan's <c>when</c>: the stand is offered to burn once it is found.
+    /// </summary>
+    StandFound = 35,
+
+    /// <summary>Step 3b, wave 3б.9: the player plundered or burnt at least <see cref="AdviceCondition.Count"/> stands (Core's <c>StandRules.Taken</c>).</summary>
+    StandTaken = 36,
+
+    /// <summary>
+    /// Step 3b, wave 3б.11 (A2-19): no more than <see cref="AdviceCondition.Count"/> residents are held by a raid's camp (Core's
+    /// <c>AbductionRules.HeldAt</c>; one still in a raider's hands on the map is the fight's, not the search's). As a problem with <c>count</c> 0: «a
+    /// resident is carried off — find where they hold him».
+    /// </summary>
+    Abducted = 37,
+
+    /// <summary>
+    /// Step 4, wave 4.3 (A2-28, the first raid's lesson): at least <see cref="AdviceCondition.Count"/> soldiers (guards and archers), or a militia stands
+    /// at the posts.
+    /// </summary>
+    Defenders = 38,
+
+    /// <summary>Step 4, wave 4.3 (A2-28): the bell rings — the alarm is on (the watchman's word raises it). The count is unused.</summary>
+    Bell = 39,
+
+    /// <summary>
+    /// Step 4, wave 4.3 (A2-28): at least <see cref="AdviceCondition.Count"/> finished buildings of type <see cref="AdviceCondition.Id"/> stand inside the
+    /// player's fortifications (Core's <c>Enclosure.Walled</c>; not in the «посад»). No ring closed fails it.
+    /// </summary>
+    Walled = 40,
 }
 
 /// <summary>What the «Исправить» button of a problem does (<see cref="AdvisorFixes"/>).</summary>
@@ -171,6 +202,9 @@ public enum FixKind
     /// the prosperity's lifts the town lacks (the well first), a road from a house without one to the center, the next lifts. Takes no id.
     /// </summary>
     Prosperity = 8,
+
+    /// <summary>Step 3b, wave 3б.11 (A2-19): opens the board of the clues (the search for a camp). Takes no id.</summary>
+    Search = 9,
 }
 
 /// <summary>One condition of a problem or a step.</summary>
@@ -241,16 +275,33 @@ public sealed record AdvisorAlerts(
     [property: Range(0, 1000)] int StorageRearmPermille,
     [property: Range(0, 3600)] double StorageToastGapSeconds);
 
+/// <summary>One tick of the first raid's lesson (step 4, wave 4.3, A2-28): its text is <c>goal.first_raid.&lt;id&gt;</c>.</summary>
+/// <param name="Id">Id of the tick.</param>
+/// <param name="Condition">What ticks it.</param>
+public sealed record LessonTickDef(
+    [property: RegularExpression(AudioJson.IdPattern)] string Id,
+    AdviceCondition Condition);
+
+/// <summary>
+/// The first raid's lesson (step 4, wave 4.3, A2-28, owner's decision Р15): from the hunter's rumour until the first raid on the player ends, the goals'
+/// column and the raid's banner show these ticks — what to do before the thieves come. Advice only: no problem of the list, so the novice's measure
+/// stays as it was.
+/// </summary>
+/// <param name="Ticks">The ticks in their order.</param>
+public sealed record FirstRaidLessonDef([property: MinLength(1)] IReadOnlyList<LessonTickDef> Ticks);
+
 /// <summary>The file <c>data/ui/advisor.json</c>.</summary>
 /// <param name="Alerts">The storage thresholds.</param>
 /// <param name="Problems">The problems in priority order: the prologue's first, then the others.</param>
 /// <param name="Steps">The way in order (the arc's milestones are Core's, <c>PartyRules</c>).</param>
 /// <param name="Schema">Optional <c>$schema</c> reference.</param>
+/// <param name="FirstRaid">Step 4, wave 4.3 (A2-28): the ticks of the first raid's lesson; none: no lesson's ticks.</param>
 public sealed record AdvisorFile(
     AdvisorAlerts Alerts,
     [property: MinLength(1)] IReadOnlyList<ProblemDef> Problems,
     [property: MinLength(1)] IReadOnlyList<StepDef> Steps,
-    [property: JsonPropertyName("$schema")] string? Schema = null)
+    [property: JsonPropertyName("$schema")] string? Schema = null,
+    FirstRaidLessonDef? FirstRaid = null)
 {
     /// <summary>Folder of the file under <c>data/</c>: not content.</summary>
     public const string Folder = "ui";
@@ -264,10 +315,10 @@ public sealed record AdvisorFile(
     /// <summary>True for a condition kind that names an id.</summary>
     public static bool IsNamed(AdviceConditionKind kind) => kind is AdviceConditionKind.Item or AdviceConditionKind.Building or AdviceConditionKind.Era
         or AdviceConditionKind.Workers or AdviceConditionKind.Places or AdviceConditionKind.BelowLimit or AdviceConditionKind.Blueprint or AdviceConditionKind.Trade
-        or AdviceConditionKind.StockShort;
+        or AdviceConditionKind.StockShort or AdviceConditionKind.Walled;
 
     /// <summary>True for a fix kind that names an id (an item, a building or a stock limit).</summary>
-    public static bool IsNamed(FixKind kind) => kind is not (FixKind.Militia or FixKind.Alarm or FixKind.Prosperity);
+    public static bool IsNamed(FixKind kind) => kind is not (FixKind.Militia or FixKind.Alarm or FixKind.Prosperity or FixKind.Search);
 
     /// <summary>Reads and checks the file; throws <see cref="InvalidDataException"/> or a JSON exception when it is invalid.</summary>
     public static AdvisorFile Parse(string json)
@@ -290,6 +341,16 @@ public sealed record AdvisorFile(
         foreach (StepDef step in file.Steps)
         {
             CheckConditions(step.Id, [.. step.Conditions, .. step.When ?? []]);
+        }
+
+        if (file.FirstRaid is { } lesson)
+        {
+            AudioJson.Require(lesson.Ticks.Select(t => t.Id).Distinct(StringComparer.Ordinal).Count() == lesson.Ticks.Count, "advisor: a tick of the first raid is listed twice.");
+            foreach (LessonTickDef tick in lesson.Ticks)
+            {
+                AudioJson.Require(tick.Condition is not null, $"advisor: the tick '{tick.Id}' of the first raid has no condition.");
+                CheckConditions("first_raid." + tick.Id, [tick.Condition!]);
+            }
         }
 
         AdvisorAlerts a = file.Alerts;

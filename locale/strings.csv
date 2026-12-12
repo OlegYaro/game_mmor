@@ -313,7 +313,7 @@ ui.residents.work.forage,Собирает ягоды,Foraging
 ui.residents.work.farm,Работает в поле,Farming
 ui.residents.work.craft,Работает в мастерской,Working in a workshop
 ui.residents.work.mine,Работает в руднике,Working in a mine
-ui.residents.work.train,Учится,Drilling
+ui.residents.work.train,На службе,On duty
 ui.residents.work_format,{0}: {1},{0}: {1}
 ui.residents.phase.none,ждёт,waiting
 ui.residents.phase.to_target,идёт на место,on the way there
@@ -376,8 +376,8 @@ ui.build.result.not_a_wall,Линией улучшаются только сте
 ui.recruit.empty,"Некого нанять: все жители уже служат, уходят или мастера","Nobody to recruit: every resident serves already, is leaving or is a specialist"
 ui.recruit.role.guard,Мечник (мечей: {0}),Swordsman (swords: {0})
 ui.recruit.role.archer,Лучник (луков: {0}),Archer (bows: {0})
-ui.recruit.role_tip.guard,"Мечник: ближний бой, тренируется у казармы и ходит в патруль. Стоит меч со склада","Swordsman: melee, drills at the barracks and patrols. Costs a sword from a storage"
-ui.recruit.role_tip.archer,"Лучник: стреляет, тренируется у казармы, «+» на башне поднимает его наверх. Стоит лук со склада","Archer: shoots, drills at the barracks, «+» on a tower takes it up. Costs a bow from a storage"
+ui.recruit.role_tip.guard,"Мечник: ближний бой, несёт службу у казармы, растёт в боях со своим полком. Стоит меч со склада","Swordsman: melee, serves at the barracks, grows in battles with its regiment. Costs a sword from a storage"
+ui.recruit.role_tip.archer,"Лучник: стреляет, несёт службу у казармы, «+» на башне поднимает его наверх. Стоит лук со склада","Archer: shoots, serves at the barracks, «+» on a tower takes it up. Costs a bow from a storage"
 ui.recruit.role_name.guard,мечника,a swordsman
 ui.recruit.role_name.archer,лучника,an archer
 ui.inspector.garrison.add_tower,Поднять на башню лучника из казармы,Take an archer of the barracks up the tower
@@ -417,6 +417,9 @@ unit.orc_peon.name,Батрак,Peon
 unit.siege_mantlet.name,Щит-мантелет,Mantlet
 unit.siege_ballista.name,Баллиста,Ballista
 unit.siege_catapult.name,Катапульта,Catapult
+unit.siege_trebuchet.name,Требушет,Trebuchet
+unit.siege_tower.name,Осадная башня,Siege tower
+unit.orc_chief.name,Вождь твердыни,Stronghold chief
 relation.raid_loot.name,Грабёж,Plunder
 relation.settlement_destroyed.name,Уничтоженное поселение,Destroyed settlement
 relation.trade.name,Торговля,Trade
@@ -464,9 +467,8 @@ ui.player_raid.state.strategic,вдали,far away
 ui.player_raid.state.active,на карте,on the map
 ui.player_raid.state.plundered,разграблен,plundered
 ui.player_raid.state.destroyed,уничтожен,destroyed
-ui.player_raid.state.subjugated,покорён,subjugated
-ui.player_raid.go_plunder,В поход: грабёж,March: plunder
-ui.player_raid.go_destroy,В поход: уничтожить,March: destroy
+ui.player_raid.state.subjugated,взят,taken
+ui.player_raid.go_plunder,В поход: разорить,March: ravage
 ui.player_raid.call_off,Отозвать,Call off
 ui.player_raid.hero_fights,Герой дерётся сам,Hero fights
 ui.player_raid.hero_commands,Герой командует издали,Hero commands from afar
@@ -474,9 +476,8 @@ ui.player_raid.hint,Бойцы с приказом «за мной» идут в
 ui.player_raid.friendly,"Это поселение не враждебно: грабёж испортит отношения на 50, уничтожение — на 80 и вызовет ответный поход","This settlement is not hostile: a plunder costs 50 relation, a destruction 80 and brings a retaliation"
 ui.player_raid.marching,Отряд идёт к лагерю,The party marches to the camp
 ui.player_raid.engaged,Штурм,Assault
-ui.player_raid.mode.plunder,грабёж,plunder
-ui.player_raid.mode.destroy,уничтожение,destroy
-ui.player_raid.mode.subjugate,подчинение,subjugation
+ui.player_raid.mode.plunder,разорить,ravage
+ui.player_raid.mode.take,взять,take
 ui.player_raid.mode.none,без цели,no aim
 ui.player_raid.party,"Отряд: герой и {0} бойц.: {1}","Party: the hero and {0} fighters: {1}"
 ui.player_raid.garrison,Гарнизон лагеря: {0},Camp garrison: {0}
@@ -488,7 +489,6 @@ ui.player_raid.refused.unknown_mode,Неизвестная цель похода
 ui.player_raid.refused.no_hero,Герой не может вести отряд,The hero cannot lead a party
 ui.player_raid.refused.busy,Отряд уже идёт на другое поселение,The party already goes for another settlement
 ui.player_raid.refused.no_raid,Похода на это поселение нет,No raid goes for this settlement
-ui.player_raid.refused.already_plundered,Лагерь ещё не оправился после грабежа,The camp has not recovered from the plunder
 ui.player_raid.refused.no_fighters,"Нет бойцов: прикажите хотя бы одному «За героем» (кольцо приказов или ПКМ по вождю), один герой в поход не идёт","No fighters: order at least one to «Follow» (the ring of orders or a right click on the chief); the hero does not march alone"
 ui.player_raid.confirm.friendly_plunder,"Вы нападаете на дружественное поселение ({0}, отношение {1}): грабёж даст {2} к отношению. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a plunder costs {2} relation. Go on?"
 ui.player_raid.confirm.friendly_destroy,"Вы нападаете на дружественное поселение ({0}, отношение {1}): уничтожение даст {2} к отношению и вызовет ответный поход. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a destruction costs {2} relation and brings a retaliation. Go on?"
@@ -502,7 +502,7 @@ event.faction.player_raid_ended.beaten,Отряд разбит,The party is beat
 event.faction.player_raid_ended.gone,Цели похода больше нет,The raid's target is gone
 event.faction.player_raid_ended.timed_out,"Отряд отступил: штурм слишком затянулся","The party falls back: the assault has dragged on too long"
 event.faction.player_raid_ended.no_hall,"Поход окончен: в поселении нет главного здания, жечь нечего","The raid is over: the settlement has no hall to burn"
-event.faction.player_raid_ended.subjugated,"Лагерь покорён: он платит дань",The camp is subjugated: it pays tribute
+event.faction.player_raid_ended.subjugated,"Лагерь взят: он приносит доход",The camp is taken: it brings income
 ui.hud.hints,"Клавиши: пока указатель здесь (или зажата F1), видна шпаргалка того, что работает сейчас","Keys: while the pointer is here (or F1 is held) the sheet of what works now is shown"
 ui.hud.pause_tooltip,Пауза (Пробел),Pause (Space)
 ui.hud.speed_tooltip,"Скорость игры (клавиши [ и ] до ×4); ×8 — только в мирное время, сама тормозит до ×1 на важной вести","Game speed (keys [ and ] up to ×4); ×8 only in peace, it brakes to ×1 by itself on important news"
@@ -650,6 +650,20 @@ ui.map.poi.lair,Место силы,Place of power
 ui.map.start,Ваше поселение,Your settlement
 ui.map.legend.raid,Набег,Raid
 ui.map.legend.view,Обзор камеры,Camera view
+ui.map.site.abandoned,Брошенный лагерь,Abandoned camp
+ui.map.place.known.abandonedsites,Разведано: орки здесь больше не живут — остались старые кострища.,Explored: no orcs live here any more — only old fire pits are left.
+ui.map.search.candidate,"Может быть, лагерь налётчиков",Perhaps the raiders' camp
+ui.map.search.alive,Розыск: это место не исключено. Пошлите следопыта по следу.,Search: this place is not ruled out. Send a tracker on the trail.
+ui.map.search.excluded.direction,Исключено: дозорный видел набег с другой стороны.,Ruled out: the watchman saw the raid come from another side.
+ui.map.search.excluded.trail_direction,Исключено: след налётчиков уходит в другую сторону.,Ruled out: the raiders' trail leads another way.
+ui.map.search.excluded.distance,Исключено: пленный назвал другое расстояние до лагеря.,Ruled out: the captive named another distance to the camp.
+ui.map.search.excluded.biome,Исключено: грязь на трофеях с другой земли.,Ruled out: the mud on the trophies is from other ground.
+ui.map.search.excluded.brand,Исключено: клеймо на трофеях — другого клана.,Ruled out: the brand on the trophies is another clan's.
+ui.map.search.excluded.lost_sector,Исключено: следопыт потерял след в другой стороне.,Ruled out: the tracker lost the trail in another direction.
+ui.map.search.excluded.site_empty,Исключено: там пусто — брошенная стоянка.,Ruled out: nothing is there — an abandoned camp.
+ui.map.search.excluded.site_other,Исключено: там стоит лагерь другого клана.,Ruled out: another clan's camp stands there.
+ui.map.search.excluded.stand_map,Исключено: по карте со стоянки лагерь не здесь.,Ruled out: the map from the stand puts the camp elsewhere.
+ui.map.search.excluded.bearing,Исключено: дым их лагеря поднимается в другой стороне.,Ruled out: the smoke of their camp rises another way.
 building.campfire.desc,"Центр первого лагеря. Задаёт территорию поселения: остальные здания ставятся вокруг него. Позже его заменит ратуша.","The heart of the first camp. It sets the settlement territory: every other building goes around it. Later a town hall replaces it."
 building.house.desc,"Дом для жителей. Новые жители приходят, только если в домах есть свободные места. Зимой каждый житель сжигает полено дров в два дня.",A home for residents. Newcomers come only while the houses have free places. In winter every resident burns a log of firewood every two days.
 building.storage.desc,"Склад: сюда жители относят добычу и изделия, отсюда берут материалы для стройки и сырьё для мастерских. Фильтр выбирает, что он принимает.","A storage: residents bring their yield and goods here and take building materials and workshop inputs from it. Its filter chooses what it accepts."
@@ -667,7 +681,7 @@ building.wall.desc,"Участок стены. Тянется линией: за
 building.gate.desc,"Ворота в линии стены: свои проходят, враги должны их выбить.","A gate in the wall line: your people pass, enemies have to break it."
 building.tower.desc,"Башня у стены. Лучники в ней стреляют дальше и прячутся за зубцами.","A tower by the wall. Archers in it shoot farther and take cover behind the battlements."
 building.wall_stairs.desc,"Лестница вплотную к стене: по ней защитники поднимаются наверх.","Stairs right next to a wall: defenders climb up the wall by them."
-building.barracks.desc,"Казарма. Кнопкой «+» нанимается мечник (меч со склада) или лучник (лук со склада); солдат не распускают. Солдаты тренируются, патрулируют и защищают поселение по тревоге.","Barracks. “+” recruits a swordsman (a sword from a storage) or an archer (a bow from a storage); soldiers are never disbanded. Soldiers drill, patrol and defend the settlement on alarm."
+building.barracks.desc,"Казарма. Кнопкой «+» нанимается мечник (меч со склада) или лучник (лук со склада); солдат не распускают. Солдаты несут службу у казармы, защищают поселение по тревоге и растут в боях (звёзды полка).","Barracks. “+” recruits a swordsman (a sword from a storage) or an archer (a bow from a storage); soldiers are never disbanded. Soldiers serve at the barracks, defend the settlement on alarm and grow in battles (the regiment's stars)."
 building.siege_workshop.desc,"Осадная мастерская собирает мантелеты, баллисты и катапульты для штурма лагерей и стен. Машины изготавливаются здесь из дерева и камня и ждут приказа у мастерской.","The siege workshop builds mantlets, ballistas and catapults for assaulting camps and walls. Engines are made here from wood and stone and wait for orders by the workshop."
 building.scout_lodge.desc,"Дом разведчиков: здесь живут один-два следопыта из жителей. Они разведывают известный лагерь по метке и приносят свежие сведения, но могут не вернуться.","The scout lodge houses one or two scouts taken from the residents. They scout a known camp by its mark and bring back fresh intelligence, but may not return."
 building.outpost.desc,"Аванпост за пределами территории: закрепляет за поселением дальний участок земли и его ресурсы. Склад — только для шахты на его земле; раз в сутки он сам отправляет повозку с рудой по дороге на главный склад. Гарнизон только для обороны.","An outpost beyond the territory: it claims a distant piece of land and its resources. Its stock is for the mine on its land only; once a day it sends a cart with the ore along the road to the main storage. The garrison is for defence only."
@@ -706,6 +720,7 @@ ui.command.reason.no_units,никто не выбран,nobody is selected
 ui.command.reason.too_many_units,выбрано больше 64 бойцов,more than 64 fighters selected
 ui.command.reason.no_world,игра не запущена,no game is running
 ui.command.reason.off_map,точка за краем карты,the spot is beyond the map edge
+ui.command.reason.unknown_order,такого приказа нет,there is no such order
 ui.command.reason.not_an_enemy,цель — не враг,the target is not an enemy
 ui.command.reason.no_hero,"нет героя и нет ратуши, у которой собраться",no hero and no town hall to gather at
 ui.command.reason.not_implemented_yet,ещё не сделано,not made yet
@@ -722,7 +737,7 @@ ui.command.group_disbanded,"Отряд {0} распущен: бойцы оста
 ui.command.squads,Отряды:,Squads:
 ui.command.squads_tip,"Ваши отряды: ЛКМ — выбрать, Ctrl+ЛКМ или Shift+ЛКМ — добавить к выбору или убрать, двойной щелчок — показать на карте, ПКМ — распустить (с вопросом). Запомнить отряд: выбрать бойцов и Ctrl+1…9.","Your squads: LMB — select, Ctrl+LMB or Shift+LMB — add to the selection or remove, double click — show on the map, RMB — disband (asks first). Save a squad: select fighters and press Ctrl+1…9."
 ui.command.squad_badge_count,×{0},×{0}
-ui.command.squad_badge_tip,"Отряд {0} (бойцов: {1}). ЛКМ — выбрать, Ctrl+ЛКМ или Shift+ЛКМ — добавить к выбору или убрать, двойной щелчок — показать на карте, ПКМ — распустить (с вопросом).","Squad {0} ({1} fighters). LMB — select, Ctrl+LMB or Shift+LMB — add to the selection or remove, double click — show on the map, RMB — disband (asks first)."
+ui.command.squad_badge_tip,"Полк {0} (бойцов: {1}). ЛКМ — выбрать, Ctrl+ЛКМ или Shift+ЛКМ — добавить к выбору или убрать, двойной щелчок — показать на карте, ПКМ — распустить (с вопросом).","Regiment {0} ({1} fighters). LMB — select, Ctrl+LMB or Shift+LMB — add to the selection or remove, double click — show on the map, RMB — disband (asks first)."
 ui.command.hint.fighter_squad,ЛКМ: весь отряд {0} · Alt+ЛКМ: только этого · Ctrl+ЛКМ: добавить или убрать отряд,LMB: the whole squad {0} · Alt+LMB: only this one · Ctrl+LMB: add or remove the squad
 ui.command.hint.tower,ПКМ: на башню ({0}/{1}),RMB: onto the tower ({0}/{1})
 ui.command.hint.wall,ПКМ: на стену ({0}/{1}),RMB: onto the wall ({0}/{1})
@@ -750,7 +765,7 @@ ui.command.bar_paused,пауза,paused
 ui.command.tip.shelter_out,Герой выходит из укрытия.,The hero leaves the shelter.
 ui.command.tip.alarm_off,Отбой тревоги: жители возвращаются к делам.,Stand down: the residents go back to their work.
 ui.command.disband_question,Распустить отряд {0} (бойцов: {1})? Бойцы останутся на местах и с прежними приказами.,"Disband squad {0} ({1} fighters)? The fighters stay where they are, with their orders."
-ui.map.hint2,"Колесо или +/− — масштаб · перетаскивание — сдвиг · клик — цель пути · Esc или M — закрыть","Wheel or +/- zoom · drag pans · click picks a travel target · Esc or M closes"
+ui.map.hint2,"Колесо или +/− — масштаб (до упора вперёд — назад в город) · перетаскивание — сдвиг · клик — цель пути · Esc или M — закрыть","Wheel or +/- zoom (all the way in goes back to the city) · drag pans · click picks a travel target · Esc or M closes"
 ui.map.zoom_out,Отдалить (−),Zoom out (-)
 ui.map.zoom_in,Приблизить (+),Zoom in (+)
 ui.map.zoom_reset,Вся карта (0),Whole map (0)
@@ -804,12 +819,9 @@ event.trade.refused.no_gold,Не хватает золота: нужно {0},Not
 event.trade.refused.no_room,На складах нет места,No room in the storages
 event.trade.refused.no_items,У вас столько нет,You do not have that many
 ui.residents.state.travelling,В пути с героем,Travelling with the hero
-ui.travel.title,В пути,Travelling
 ui.travel.target,"Цель: {0}, {1} · спутников: {2}","Target: {0}, {1} · companions: {2}"
-ui.travel.eta,До прибытия: {0} ч {1} мин игрового времени,Arrival in {0} h {1} min of game time
-ui.travel.hint,"Время идёт быстро, мир не рисуется. Дом живёт своей жизнью; тревога или набег прервут путь.",Time runs fast and the world is not drawn. The settlement goes on; an alarm or a raid stops the travel.
-ui.travel.paused,Пауза: Пробел — продолжить,Paused: Space resumes
 ui.travel.cancel,Отменить,Cancel
+ui.map.travel.on_way,"В пути: {0} %, до прибытия {1} ч {2} мин. Вести города остановят время","On the way: {0} %, arrival in {1} h {2} min. News of the town stops the time"
 ui.map.travel.title,Путешествие,Travel
 ui.map.travel.pick,Клик по разведанному месту — выбрать цель пути,Click explored land to pick a travel target
 ui.map.travel.target,"Цель: {0}, {1}","Target: {0}, {1}"
@@ -921,6 +933,16 @@ chronicle.raid_warning,Дозорный принёс весть: {0} идут {1
 letter.raid_warning.title,Дым на горизонте,Smoke on the horizon
 letter.retaliation.title,Идут мстить,They come for revenge
 letter.raid_warning.body,"{0}, {1} тянет дымом. {2} идут — {6}. Будут через {3} ч. Я насчитал: {4}. {5} {7}Вели звонить в колокол и запирать ворота.","{0}, smoke rises {1}. {2} are coming — {6}. They will be here in {3} h. I counted: {4}. {5} {7}Bid them ring the bell and bar the gates."
+letter.raid_warning.body_tier,"{0}, {1} тянет дымом. {2} идут — {6}. Будут через {3} ч. Я насчитал: {4}. {8} {5} {7}Вели звонить в колокол и запирать ворота.","{0}, smoke rises {1}. {2} are coming — {6}. They will be here in {3} h. I counted: {4}. {8} {5} {7}Bid them ring the bell and bar the gates."
+letter.raid_warning.body_tier_target,"{0}, {1} тянет дымом. {2} идут — {6}. Будут через {3} ч. Я насчитал: {4}. {8} {7}Вели звонить в колокол.","{0}, smoke rises {1}. {2} are coming — {6}. They will be here in {3} h. I counted: {4}. {8} {7}Bid them ring the bell."
+letter.raid_tier.theft.title,Воры у полей,Thieves at the fields
+letter.raid_tier.foray.title,Налёт на склад,A foray on the storage
+letter.raid_tier.raid.title,Набег,A raid
+letter.raid_tier.assault.title,Штурм,An assault
+cinema.raid_tier.theft.hint,"Это воры: ищут, что плохо лежит с краю, и бегут, едва завидят стражу.","These are thieves: they look for what lies loose at the edge and run once they see a guard."
+cinema.raid_tier.foray.hint,"Это налёт: метят на самый богатый склад. По тревоге стража встанет у него. Удержите склад, и они уйдут ни с чем.","This is a foray: they aim at the richest storage. At the alarm the guards take post by it. Hold the storage and they leave empty-handed."
+cinema.raid_tier.raid.hint,"Это набег: несут лестницы и пойдут на площадь.","This is a raid: they carry ladders and will go for the square."
+cinema.raid_tier.assault.hint,"Это штурм: с ними осадные машины.","This is an assault: they bring siege engines."
 cinema.habit.direct,Идут прямо на ворота.,They are heading straight for the gate.
 cinema.habit.weak_wall,"Несут лестницы и высматривают, где стена слабее.",They carry ladders and look for where the wall is weakest.
 cinema.habit.none,"Чего замышляют, не разобрать.","What they are up to, I cannot tell."
@@ -950,8 +972,8 @@ letter.victory.body_none,"{0}, набег отбит: {1} бежали от на
 herald.raid_retreated,"{0} ушли, унеся {1} возов добра.",{0} are gone with {1} cartloads of goods.
 chronicle.raid_retreated,"Набег: {0} ушли, унеся {1} возов добра.",A raid: {0} left with {1} cartloads of goods.
 letter.retreated.title,Враг ушёл,The enemy is gone
-letter.retreated.body,"{0}, {1} ушли, унеся {2} возов добра. Пали: {3}. Мы живы, но закрома опустели.","{0}, {1} are gone with {2} cartloads of goods. Fallen: {3}. We live, but the granaries are bare."
-letter.retreated.body_none,"{0}, {1} ушли, унеся {2} возов добра. Мы живы, но закрома опустели.","{0}, {1} are gone with {2} cartloads of goods. We live, but the granaries are bare."
+letter.retreated.body,"{0}, {1} ушли, унеся {2} возов добра. Пали: {3}. Мы живы, но закрома опустели.{4}","{0}, {1} are gone with {2} cartloads of goods. Fallen: {3}. We live, but the granaries are bare.{4}"
+letter.retreated.body_none,"{0}, {1} ушли, унеся {2} возов добра. Мы живы, но закрома опустели.{4}","{0}, {1} are gone with {2} cartloads of goods. We live, but the granaries are bare.{4}"
 title.era.camp,Разбит лагерь,A camp is pitched
 title.era.camp.sub,Люди зовут тебя вождём,People call you chief
 title.era.village,Лагерь стал деревней,The camp became a village
@@ -1072,6 +1094,10 @@ goal.become_village.opens,Откроет: {0},Opens: {0}
 goal.prepare_raid.title,Подготовьтесь к набегу орков,Get ready for the orcs' raid
 goal.prepare_raid.why,"Поселение из пяти жителей орки уже замечают и придут за добычей. Двух бойцов хватит на первый набег. Бойцу нужно оружие (меч из кузницы или лук); нанимают в казарме кнопкой «+».","A settlement of five residents is noticed by the orcs, and they will come for loot. Two fighters hold the first raid. A fighter needs a weapon (a sword from the forge or a bow); recruit at the barracks with «+»."
 goal.prepare_raid.opens,"Откроет: оборону; свой поход — замысел на потом, когда войско вырастет","Opens: the defence; a march of your own is a plan for later, once the army has grown"
+goal.first_raid.title,Урок первого набега: {0},The first raid's lesson: {0}
+goal.first_raid.defenders,2 стража или ополчение,2 guards or the militia
+goal.first_raid.bell,колокол при вести дозорного,the bell at the watchman's word
+goal.first_raid.storage_walled,частокол у склада,a palisade round the storage
 goal.become_town.title,Станьте городом,Become a town
 goal.become_town.why,"Нужны жители, доски, блоки, золото и ратуша II. Отныне вас зовут господином.","You need residents, boards, blocks, gold and town hall II. From then on you are called lord."
 goal.become_town.opens,Откроет: {0},Opens: {0}
@@ -1085,8 +1111,11 @@ goal.build_siege_workshop.title,Постройте осадную мастерс
 goal.build_siege_workshop.why,"Против частокола и башен боевого лагеря нужны мантелеты и баллиста.","The palisade and towers of a war camp call for mantlets and a ballista."
 goal.build_siege_workshop.opens,"Откроет: мантелеты и баллисту для похода","Opens: mantlets and a ballista for the march"
 goal.take_warcamp.title,Возьмите боевой лагерь,Take a war camp
-goal.take_warcamp.why,"Замысел для войска из шести бойцов и больше, когда карточка лагеря говорит «равные силы» или «перевес»: разграбьте, сожгите или подчините лагерь второго уровня. Возьмите машины из мастерской.","A plan for an army of six fighters or more once the camp's card says «even» or «advantage»: plunder, burn or subdue a camp of the second level. Take engines from the workshop."
+goal.take_warcamp.why,"Замысел для войска из шести бойцов и больше, когда карточка лагеря говорит «равные силы» или «перевес»: разорите или возьмите лагерь второго уровня. Возьмите машины из мастерской.","A plan for an army of six fighters or more once the camp's card says «even» or «advantage»: ravage or take a camp of the second level. Take engines from the workshop."
 goal.take_warcamp.opens,Откроет: его добычу и чертежи его машин,Opens: its loot and the blueprints of its engines
+goal.burn_stand.title,Сожгите стоянку клана,Burn the clan's stand
+goal.burn_stand.why,"Следопыт нашёл передовую стоянку: с неё клан ходит в набеги. Это не лагерь: хватит малого войска без машин. Выступайте, когда карточка стоянки говорит «равные силы» или «перевес»: стоянку можно только разорить.","The scout found the clan's forward stand: its raids set out from there. It is no camp: a small army without engines will do. March once the stand's card says «even» or «advantage»: a stand can only be ravaged."
+goal.burn_stand.opens,"Откроет: славу, неделю тишины от клана и карту к его главному лагерю","Opens: fame, a week of quiet from the clan and a map to its main camp"
 goal.find_catapult_blueprint.title,Найдите чертёж катапульты,Find the catapult blueprint
 goal.find_catapult_blueprint.why,"Чертёж лежит в руинах или у взятого лагеря. Руины ищите в тумане: их открывает герой в походе.","The blueprint lies in ruins or in a taken camp. Look for the ruins in the fog: the hero finds them on his travels."
 goal.find_catapult_blueprint.opens,Откроет: катапульту против камня твердыни,Opens: the catapult against the stone of a stronghold
@@ -1094,7 +1123,7 @@ goal.beat_horde.title,Отбейте Великую орду,Beat off the Great 
 goal.beat_horde.why,"Вождь орков с твердыней соберёт свои лагеря и пришлёт письмо за несколько дней. Держите стены, лучников и ополчение.","An orc chief with a stronghold gathers his camps and sends a letter days ahead. Hold the walls, the archers and the militia."
 goal.beat_horde.opens,"Откроет: твердыню вождя, ослабленную на несколько дней","Opens: the chief's stronghold, weakened for some days"
 goal.take_stronghold.title,Возьмите твердыню вождя,Take the chief's stronghold
-goal.take_stronghold.why,"После Орды твердыня ослаблена. Сожгите её или подчините: катапульта ломает камень.","After the Horde the stronghold is weak. Burn it or subdue it: the catapult breaks the stone."
+goal.take_stronghold.why,"После Орды твердыня ослаблена. Разорите её или возьмите: катапульта ломает камень.","After the Horde the stronghold is weak. Ravage it or take it: the catapult breaks the stone."
 goal.take_stronghold.opens,Это конец летописи: орки покорены,This ends the chronicle: the orcs are conquered
 goal.found_town.title,Станьте городом,Become a town
 goal.found_town.why,"Ратуша II и шестнадцать жителей.","Town hall II and sixteen residents."
@@ -1103,16 +1132,34 @@ goal.beat_raid.title,Отбейте набег орков,Beat off an orc raid
 goal.beat_raid.why,"Набег отбит, когда пали все налётчики. Помогут стены, башни и бойцы у ворот.","A raid is beaten when every raider has fallen. Walls, towers and fighters at the gate help."
 goal.beat_raid.opens,"Дальше: найти, откуда пришли налётчики","Next: find where the raiders came from"
 goal.find_camp.title,Найдите лагерь налётчиков,Find the raiders' camp
-goal.find_camp.why,"После набега нажмите «Пойти по следу»: следопыт найдёт лагерь за день-два. Лагерь виден и рядом с героем или бойцом.","After a raid press «Follow the track»: a scout finds the camp in a day or two. A camp is also seen when the hero or a fighter is near."
+goal.find_camp.why,"После набега нажмите «Пойти по следу»: следопыт найдёт лагерь или передовую стоянку клана за день-два. Лагерь виден и рядом с героем или бойцом.","After a raid press «Follow the track»: a scout finds the camp or the clan's forward stand in a day or two. A camp is also seen when the hero or a fighter is near."
 goal.find_camp.opens,Откроет: поход на этот лагерь,Opens: a march on that camp
 goal.punish_camp.title,Накажите лагерь,Punish the camp
-goal.punish_camp.why,"Соберите поход и разграбьте или сожгите лагерь орков. Выступайте, когда карточка лагеря говорит «равные силы» или «перевес»: при «опасно» и «безнадёжно» поход теряет бойцов, нужны ещё.","Gather a march and plunder or burn an orc camp. March once the camp's card says «even» or «advantage»: on «risky» or «hopeless» the march loses its fighters, more are needed."
+goal.punish_camp.why,"Соберите поход и разорите лагерь орков или их стоянку (на стоянку хватит малого войска). Выступайте, когда карточка лагеря говорит «равные силы» или «перевес»: при «опасно» и «безнадёжно» поход теряет бойцов, нужны ещё.","Gather a march and ravage an orc camp or their stand (a small army will do for a stand). March once the camp's card says «even» or «advantage»: on «risky» or «hopeless» the march loses its fighters, more are needed."
 goal.punish_camp.opens,"Дальше: акт войны — Великая орда","Next: the act of war, the Great Horde"
 herald.raid_rumour,Слух с границы: {0} собираются в набег — дня через {1},Word from the border: {0} gather for a raid — in about {1} days
 chronicle.raid_rumour,С границы пришли слухи: {0} собираются в набег.,Rumours came from the border: {0} gather for a raid.
 letter.raid_rumour.title,Слухи с границы,Rumours from the border
 letter.raid_rumour.body,"{0}, охотники видели у границы костры: {1} собираются в набег. Ждать их дня через {2}. Успей поставить казарму и вооружить хотя бы двоих; стена и башня у ворот тоже не помешают.","{0}, the hunters saw fires at the border: {1} gather for a raid. Expect them in about {2} days. Build a barracks and arm at least two in time; a wall and a tower at the gate will not hurt either."
 letter.raid_rumour.sign,Охотник с границы,A hunter from the border
+herald.first_raid_lesson,Капитан пишет о первом набеге,The captain writes about the first raid
+chronicle.first_raid_lesson,Первый набег ({0}) позади: капитан записал его уроки.,The first raid ({0}) is over: the captain wrote down its lessons.
+letter.first_raid.title,Уроки первого набега,The first raid's lessons
+letter.first_raid.body_held,"{0}, {1} ушли ни с чем. Что сработало: {2}. Что поправить до следующего раза: {3}. Набег побольше откроет режим боя сам.","{0}, the {1} left empty-handed. What worked: {2}. What to mend before the next time: {3}. A bigger raid will open the battle mode by itself."
+letter.first_raid.body_carried,"{0}, {1} ушли, но не пустыми. Что сработало: {2}. Что поправить до следующего раза: {3}. Набег побольше откроет режим боя сам.","{0}, the {1} left, but not empty-handed. What worked: {2}. What to mend before the next time: {3}. A bigger raid will open the battle mode by itself."
+letter.first_raid.worked_none,почти ничего,almost nothing
+letter.first_raid.mend_none,"всё сделано, так держать","all is done, keep it so"
+letter.first_raid.worked.bell,колокол собрал {0} чел. на посты,the bell gathered {0} at the posts
+letter.first_raid.worked.militia,ополчение вышло: {0},the militia came out: {0}
+letter.first_raid.worked.walled,склад стоял за частоколом,the storage stood behind the palisade
+letter.first_raid.worked.fallen,пало врагов: {0},enemies fallen: {0}
+letter.first_raid.mend.bell,ударить в колокол при вести дозорного,ring the bell at the watchman's word
+letter.first_raid.mend.defenders,поставить двух стражей или собрать ополчение,post two guards or call the militia
+letter.first_raid.mend.walled,обнести склад частоколом,put a palisade round the storage
+letter.first_raid.mend.loads,стеречь добро: унесли {0},guard the goods: they carried off {0}
+herald.raid_rumour_first,"Охотник: {0} придут {1}, к {2}","Hunter: {0} will come {1}, by {2}"
+letter.raid_rumour.first_title,Охотник видел воров,The hunter saw thieves
+letter.raid_rumour.first_body,"{0}, я видел их своими глазами: {1} идут {2}: {3}. Будут через {4} ч, к {5}. Метят в склад у края — унесут, что лежит без присмотра. Успей три дела: поставь стражу или собери ополчение, ударь в колокол, как дозорный крикнет, и обнеси склад частоколом.","{0}, I saw them with my own eyes: {1} are coming {2}: {3}. They will be here in {4} h, by {5}. They aim at the storage at the edge and will carry off whatever lies unguarded. Do three things in time: post guards or call the militia, ring the bell when the watchman cries, and put a palisade round the storage."
 goal.need_farmer.title,Поле стоит без работника,The field has no worker
 goal.need_farmer.why,Поле само не растёт: щёлкните по полю и нажмите «+» — житель станет фермером.,A field does not tend itself: click the field and press «+» — a resident becomes its farmer.
 goal.need_farmer.opens,Откроет: урожай — еду для всех,Opens: a harvest — food for everyone
@@ -1234,6 +1281,8 @@ ui.raid.intent.cover,прикрывают стрелки: {0},{0} shooters cover
 ui.raid.intent.reserve,в резерве {0},{0} in reserve
 ui.raid.intent.center,идут к центру {0},{0} head for the centre
 ui.raid.intent.retreat,отходят,withdrawing
+ui.raid.intent.edge,"воры ищут, что плохо лежит с краю, и бегут от стражи",thieves look for what lies loose at the edge and run from the guards
+ui.raid.intent.storage,"налёт идёт на самый богатый склад, не на ворота","the foray goes for the richest storage, not the gate"
 event.combat.militia_on,Ополчение созвано: {0} жителей у постов,The militia is called: {0} villagers at the posts
 event.combat.militia_off,Ополчение разошлось: вернулись {0} из {1},The militia went home: {0} of {1} came back
 herald.militia_called,Ополчение! {0} жителей взяли вилы и встали к постам (не дольше {1} ч).,"To arms, neighbours! {0} villagers took up pitchforks and stand at the posts (for {1} h at most)."
@@ -1349,6 +1398,8 @@ ui.build.reason.need_hero_level,"Нужна слава: уровень вожд�
 ui.advisor.count.herolevel,слава вождя (уровень),chief's fame (level)
 ui.advisor.count.scouted,лагеря разведаны,camps scouted
 ui.advisor.count.camptaken,лагеря взяты,camps taken
+ui.advisor.count.standfound,стоянки найдены,stands found
+ui.advisor.count.standtaken,стоянки сожжены,stands burnt
 ui.advisor.count.blueprint,чертёж,blueprint
 ui.hero.header,{0} · уровень {1} из {2},{0} · level {1} of {2}
 ui.hero.fame,Слава: {0} — до следующего уровня {1},Fame: {0} — next level at {1}
@@ -1360,6 +1411,7 @@ ui.hero.deed.point,открытый сундук или руины: +{0},a chest
 ui.hero.deed.resident,новый житель: +{0},a newcomer: +{0}
 ui.hero.deed.camp_plundered,разграбленный лагерь: +{0},a camp plundered: +{0}
 ui.hero.deed.camp_destroyed,сожжённый лагерь: +{0},a camp destroyed: +{0}
+ui.hero.deed.stand_taken,разграбленная или сожжённая стоянка: +{0},a raiders' stand plundered or burnt: +{0}
 ui.hero.deed.deal,"большая сделка ({1} зол. и больше): +{0}, не чаще {2} в день","a big deal ({1} gold or more): +{0}, at most {2} a day"
 ui.hero.stats,Атака {0} · Защита {1} · Здоровье {2} · Обзор {3} · Шаг {4}%,Attack {0} · Defense {1} · Health {2} · Sight {3} · Pace {4}%
 ui.hero.tip.base,"Свои: атака {0}, защита {1}, здоровье {2}","His own: attack {0}, defense {1}, health {2}"
@@ -1400,8 +1452,8 @@ talent.warlord_banner.style,"Вождь ведёт строй сам: выход
 talent.warlord_front.name,В первых рядах,In the front ranks
 talent.warlord_front.desc,"По тревоге вождь не прячется, а остаётся в поле; его атака +2, защита +2.","At the alarm the chief does not take shelter but stays in the field; his attack +2, defense +2."
 talent.warlord_front.style,Оборона с вождём: он сам встречает набег — и сам рискует пасть.,A defence with the chief: he meets the raid himself — and risks falling himself.
-talent.warlord_drill.name,Муштра,Drill
-talent.warlord_drill.desc,Солдаты учатся вдвое быстрее: за каждую тренировку — два занятия.,Soldiers learn twice as fast: two lessons for each drill.
+talent.warlord_drill.name,Выучка,Seasoned ranks
+talent.warlord_drill.desc,Каждый новый полк выходит со звездой: +6 % к атаке и +10 % к боевому духу.,Every new regiment starts with a star: +6 % attack and +10 % morale.
 talent.warlord_drill.style,Небольшая армия ветеранов вместо толпы новобранцев.,A small army of veterans instead of a crowd of recruits.
 talent.warlord_horn.name,Рог сбора,The horn of muster
 talent.warlord_horn.desc,"Ополчение берёт ещё пятую часть жителей; ополченцы: атака +1, защита +1.","The militia takes another fifth of the residents; militiamen: attack +1, defense +1."
@@ -1482,7 +1534,7 @@ edict.feast.desc,"Столы на площади и музыка: утром п�
 edict.call_wanderers.name,Призыв странников,Call of the wanderers
 edict.call_wanderers.desc,Гонцы по дорогам зовут людей в ваш край: утром приходит на одного странника больше.,Messengers on the roads call people to your land: one more wanderer comes each morning.
 edict.martial_law.name,Военное положение,Martial law
-edict.martial_law.desc,"Муштра каждый день: обучение солдат вдвое быстрее, ополчение больше и крепче (+15 % жителей, +1/+1).","Drill every day: soldiers train twice as fast, the militia is larger and sturdier (+15 % of the villagers, +1/+1)."
+edict.martial_law.desc,"Город под ружьём: ополчение больше и крепче (+15 % жителей, +1/+1).","The town under arms: the militia is larger and sturdier (+15 % of the villagers, +1/+1)."
 ui.hero.party_line,{0} · режим: {1},{0} · mode: {1}
 ui.hero.milestone_done,✓ {0},✓ {0}
 ui.hero.milestone_next,→ {0}{1},→ {0}{1}
@@ -1598,8 +1650,7 @@ herald.sortie,Ворота открылись — враг вышел на вы�
 chronicle.sortie,Враг вышел из ворот на вылазку против тарана.,The enemy sortied against the ram.
 herald.cauldron_ready,Котёл над воротами готов.,The cauldron over the gate is ready.
 chronicle.cauldron_ready,Над воротами повесили котёл с маслом.,A cauldron of oil was hung over the gate.
-ui.campaign.go_plunder,В поход: грабить,Campaign: plunder
-ui.campaign.go_destroy,В поход: сжечь,Campaign: burn
+ui.campaign.go_plunder,В поход: разорить,Campaign: ravage
 ui.campaign.storm,Штурм!,Storm!
 ui.campaign.storm.tip,"Трубить штурм: войско идёт на ворота, ваши приказы (лестница, таран) остаются в силе","Sound the storm: the army goes for the gate; your orders (ladder, ram) stand"
 ui.campaign.to_camp,В лагерь,To camp
@@ -1631,6 +1682,10 @@ ui.campaign.help.army_away_now,войско лагеря сейчас в наб�
 ui.campaign.due,через {0},in {0}
 ui.campaign.hungry,"Еда кончилась: никто не лечится, через сутки войско повернёт домой","The food is gone: nobody heals, in a day the army turns home"
 ui.campaign.food_left,Припасов на {0} дн. ({1} ед.),Food for {0} days ({1} units)
+ui.campaign.wagon,"{0}: еда на {1} дн. ({2} ед.), осадный запас до {3}, повозок {4}","{0}: food for {1} days ({2} units), siege stock up to {3}, {4} wagons"
+ui.campaign.stripes.food,"Еда: {0},{1} из {2} дн.","Food: {0}.{1} of {2} days"
+ui.campaign.stripes.hungry,"Голод {0} ч: мораль падает, бойцы бегут","Hungry for {0} h: morale falls, fighters desert"
+ui.campaign.stripes.stock,"Запас: {0} из {1}","Stock: {0} of {1}"
 ui.campaign.phase.muster,Сбор у знамени,Mustering at the banner
 ui.campaign.phase.trip,На марше,On the march
 ui.campaign.phase.walk,Подходят к цели строем,"Closing in, in formation"
@@ -1658,13 +1713,12 @@ ui.campaign.outcome.gone,цели больше нет,the target is gone
 cinema.campaign.outcome.gone,цели больше нет,the target is gone
 ui.campaign.outcome.no_hall,жечь нечего,nothing to burn
 cinema.campaign.outcome.no_hall,жечь нечего,nothing to burn
-ui.campaign.outcome.subjugated,лагерь покорён,the camp is subjugated
-cinema.campaign.outcome.subjugated,лагерь покорён,the camp is subjugated
+ui.campaign.outcome.subjugated,лагерь взят,the camp is taken
+cinema.campaign.outcome.subjugated,лагерь взят,the camp is taken
 ui.campaign.refused.disabled,Походы выключены,Campaigns are switched off
 ui.campaign.refused.no_settlement,Такого поселения нет,No such settlement
 ui.campaign.refused.not_attackable,На это поселение не сходить в поход,This settlement cannot be attacked
 ui.campaign.refused.unknown_mode,Неизвестная цель похода,Unknown aim
-ui.campaign.refused.already_plundered,Лагерь ещё не оправился после грабежа — можно только сжечь,The camp has not recovered from the plunder: only burning it is possible
 ui.campaign.refused.unexplored,Лагерь не разведан: сначала увидьте его героем,The camp is unexplored: let the hero see it first
 ui.campaign.refused.no_hero,"Нет героя, чтобы вести войско",No hero to lead the army
 ui.campaign.refused.hero_busy,"Вождь занят: без сознания, в укрытии или в пути","The chief is busy: down, sheltering or away"
@@ -1678,11 +1732,125 @@ ui.campaign.refused.not_now,Сейчас этого не сделать,Not now
 ui.campaign.refused.unknown_order,Неизвестный приказ,Unknown order
 ui.campaign.refused.bad_tile,"Здесь лагерь не поставить: перед целью, вне её стен, на разведанной земле","No camp here: it stands before the target, outside its walls, on explored land"
 ui.campaign.refused.hero_down,Вождь пал: войско возвращается без него,The chief is down: the army goes home without him
-ui.campaign.refused.no_aim,"Лагерь разграблен — выберите «сжечь», чтобы штурмовать снова",The camp is plundered: choose «burn» to storm again
+ui.campaign.refused.siege_disabled,Осадные дни выключены,Siege days are switched off
+ui.campaign.refused.ordered_today,Приказ на этот день уже отдан,Today's order is already given
+ui.campaign.refused.no_guns,"Нечем обстреливать: нужна катапульта с камнем",Nothing to bombard with: a catapult with stone is needed
+ui.campaign.refused.no_wall,"Под лагерем нет стены, подкоп не нужен",The camp has no wall to mine under
+ui.campaign.refused.no_stock,"В обозе не хватает осадного запаса (камня на обстрел, крепи на подкоп)","The train has too little siege stock (stone to bombard, timber to mine)"
+ui.siege.line,"День осады {0} из {1} · гарнизон {2}, блокада −{6} % в сутки · мораль {3} · приказ: {4} · до утра {5} ч","Siege day {0} of {1} · garrison {2}, blockade −{6} % a day · morale {3} · order: {4} · {5} h to morning"
+ui.siege.line_tip,"Раз в осадные сутки (с утра до утра) полевой лагерь получает приказ дня. Мораль гарнизона из 1000: блокада, обстрел и обвал стены её снижают, потери гарнизона тоже","Once a siege day (morning to morning) the field camp gets its order. The garrison's morale is out of 1000: the blockade, the bombardment and a fallen wall lower it, and so do its losses"
+ui.siege.mine," · подкоп {0} из {1}"," · mine {0} of {1}"
+ui.siege.no_order,не отдан,not given
+ui.siege.today,Это сегодняшний приказ,This is today's order
+ui.siege.order.bombard,Обстрел,Bombard
+ui.siege.order.bombard.tip,"Катапульты с расчётами весь день бьют ближнюю стену, камень идёт из обоза; урон остаётся. Мораль гарнизона падает","The catapults and their crews pound the nearest wall all day, the stone comes from the train; the damage stays. The garrison's morale falls"
+ui.siege.order.blockade,Блокада,Blockade
+ui.siege.order.blockade.tip,"Никто не входит и не выходит: к утру гарнизон теряет долю людей (голод и беглецы), мораль падает. Войско ест из обоза","Nobody gets in or out: by morning the garrison loses a share of its men (hunger and deserters), its morale falls. The army eats from the train"
+ui.siege.order.mine,Подкоп,Mine
+ui.siege.order.mine.tip,"Копать под стену несколько дней, крепь берётся из осадного запаса обоза. Гарнизон может найти подкоп; иначе обрушится участок стены","Dig under the wall for some days, the timbering comes from the train's siege stock. The garrison may find the mine; otherwise a stretch of wall falls"
+ui.siege.order.parley,Переговоры,Parley
+ui.siege.order.parley.tip,"Послы предлагают сдаться. Сломленный гарнизон сдаётся намного более сильному войску; лагерь берётся по цели похода без штурма","Envoys offer surrender. A broken garrison gives in to a far stronger army; the camp is taken by the campaign's aim without a storm"
+ui.siege.order.none,нет приказа,no order
+ui.siege.event.day,"Осадный день прошёл ({0}): гарнизон −{1}, мораль {2}","The siege day is over ({0}): garrison −{1}, morale {2}"
+ui.siege.event.mine_spotted,"Гарнизон нашёл подкоп и засыпал его: крепь потеряна",The garrison found the mine and filled it in: the timbering is lost
+ui.siege.event.mine_collapsed,"Подкоп обрушил стену: пало участков — {0}",The mine brought the wall down: {0} stretches fell
+ui.siege.event.surrendered,"Гарнизон сложил оружие: лагерь взят без штурма",The garrison laid down its arms: the camp is taken without a storm
+ui.siege.event.parley_refused.morale,"Послов прогнали: гарнизон ещё держится",The envoys were sent away: the garrison still holds
+ui.siege.event.parley_refused.power,"Послов прогнали: наше войско для них не страшно",The envoys were sent away: our army does not frighten them
+ui.platform.title,Площадка,Platform
+ui.platform.line_tip,"Осадная площадка у полевого лагеря: большие машины строят из дерева обоза. Работают четверо и больше рукопашных у места; враг рядом разоряет стройку","The siege platform by the field camp: big engines are built from the train's timber. Four or more melee fighters by the site work on it; an enemy close by ruins the work"
+ui.platform.work,"{0} — стадия {1} из {2}, у места {3}","{0}: stage {1} of {2}, {3} by the site"
+ui.platform.built,"{0} — построено","{0}: ready"
+ui.platform.build.siege_trebuchet,Требушет,Trebuchet
+ui.platform.build.siege_trebuchet.tip,"Требушет за лагерем: 90 дерева из обоза, час работы. Бьёт на 6–22 клетки, сперва башни; выстрел — 3 камня из обоза","A trebuchet behind the camp: 90 timber from the train, an hour of work. It throws 6 to 22 tiles, towers first; a shot takes 3 stones from the train"
+ui.platform.build.siege_tower,Осадная башня,Siege tower
+ui.platform.build.siege_tower.tip,"Осадная башня: 60 дерева, полтора часа работы. На штурме катится к стене и перекидывает мостки — лестницы, которые не сбросить","A siege tower: 60 timber, an hour and a half of work. In the storm it rolls to the wall and lays its bridges: ladders that cannot be pushed off"
+ui.platform.refused.platform_disabled,Осадной площадки нет,There is no siege platform
+ui.platform.refused.no_campaign,Нет похода,No campaign
+ui.platform.refused.not_a_platform_engine,Эту машину на площадке не построить,This engine is not built on the platform
+ui.platform.refused.not_now,Строить можно только в полевом лагере,Only in the field camp
+ui.platform.refused.engine_limit,"За поход больше не построить: требушетов 2, башня 1","No more this campaign: 2 trebuchets, 1 tower"
+ui.platform.refused.bad_tile,Нет свободного места у лагеря,No free site by the camp
+ui.platform.refused.no_builders,Нужно четверо рукопашных у места,Four melee fighters are needed by the site
+ui.platform.refused.no_stock,В обозе не хватает дерева,The train has too little timber
+ui.platform.event.ordered,"Площадка: начата стройка — {0}","Platform: work begun on the {0}"
+ui.platform.event.built,"Площадка: построено — {0}","Platform: the {0} is built"
+ui.platform.event.ruined,"Вылазка разорила площадку: стройка ({0}) и дерево потеряны","A sortie ruined the platform: the {0} and its timber are lost"
+ui.platform.event.bridge,"Осадная башня у стены: мостков — {0}","The siege tower is at the wall: {0} bridges"
+ui.chief_hall.event.rallied,"Вождь твердыни сплотил гарнизон: к залу бегут {0}","The stronghold's chief rallies the garrison: {0} run to his hall"
+ui.chief_hall.event.fleeing,"Вождь твердыни бежит к задним воротам — перехватите его!","The stronghold's chief runs for the back gate: cut him off!"
+ui.chief_hall.event.escaped,"Вождь твердыни ушёл: его знамени нам не видать","The stronghold's chief got away: his banner is lost to us"
+ui.chief_hall.event.fell,"Вождь твердыни пал в своём зале — его знамя наше","The stronghold's chief fell in his hall: his banner is ours"
+ui.chief_hall.event.yielded,"Вождь твердыни сложил оружие вместе с гарнизоном","The stronghold's chief laid down his arms with his garrison"
+ui.chief_hall.event.duel_won,"Поединок выигран (шанс был {0} %): вождь твердыни сдаётся, гарнизон с ним","The duel is won (the chance was {0} %): the stronghold's chief yields, and his garrison with him"
+ui.chief_hall.event.duel_lost,"Поединок проигран (шанс был {0} %): наш вождь повержен, бой идёт без него","The duel is lost (the chance was {0} %): our chief is down, the battle goes on without him"
+ui.chief_hall.line,"Вождь твердыни: {0} из {1}{2}","Stronghold chief: {0} of {1}{2}"
+ui.chief_hall.rallied,· сплотил гарнизон,· rallied the garrison
+ui.chief_hall.fleeing,· бежит!,· on the run!
+ui.chief_hall.fate.fallen,Вождь твердыни пал,The stronghold's chief fell
+ui.chief_hall.fate.fled,Вождь твердыни ушёл,The stronghold's chief got away
+ui.chief_hall.fate.yielded,Вождь твердыни сдался,The stronghold's chief yielded
+ui.chief_hall.duel,Поединок,Duel
+ui.chief_hall.duel.chance,Поединок · {0} %,Duel · {0} %
+ui.chief_hall.duel.tip,"Ваш вождь вызывает вождя твердыни. Победа — гарнизон сдаётся; поражение — ваш вождь повержен, бой идёт дальше. Шанс: атака и защита обоих, уровни, раны врага","Your chief calls the stronghold's out. Won: the garrison yields; lost: your chief goes down and the battle goes on. The chance: both chiefs' attack and defence, their levels, the foe's wounds"
+ui.stage.title,Этапы,Stages
+ui.stage.scouting,Разведка,Scouting
+ui.stage.preparation,Подготовка,Preparation
+ui.stage.siege,Осада,Siege
+ui.stage.storm,Штурм,Storm
+ui.stage.hall,Зал вождя,Chief's hall
+ui.stage.goal.scouting,"Цель этапа: макет лагеря подробностью {0} из {1} (сейчас {2}) — осмотрите лагерь ещё",Stage goal: a mock-up of the camp at detail {0} of {1} (now {2}): look at the camp again
+ui.stage.goal.preparation,"Цель этапа: выступить с обозом и с тем, что велит «Что взять» (машина у ворот)","Stage goal: set out with a train and what «What to take» asks for (an engine at a gate)"
+ui.stage.goal.siege,"Цель этапа: {0} дн. осады с приказом дня (или сдача гарнизона)",Stage goal: {0} siege days with an order of the day (or the garrison's surrender)
+ui.stage.goal.storm,"Цель этапа: пройти стены — выбить ворота, проломить стену или сломить гарнизон","Stage goal: get past the walls: break the gate, breach the wall or break the garrison"
+ui.stage.goal.hall,"Цель этапа: вождь твердыни пал или сдался (ушёл — этап без цели)","Stage goal: the stronghold's chief falls or yields (got away: the stage is missed)"
+ui.stage.goal.done,"Все этапы позади: {0} из {1}, слава +{2}","Every stage is behind: {0} of {1}, fame +{2}"
+ui.stage.glory,"слава за этап: {0}",fame for the stage: {0}
+ui.stage.tip,"Поход идёт по этапам: Разведка → Подготовка → Осада → Штурм → Зал вождя (у твердыни). Этап с выполненной целью даёт немного славы; сорванный поход сохраняет то, что успел. ✓ — цель выполнена, ✗ — этап пройден без цели.","A campaign goes by stages: Scouting → Preparation → Siege → Storm → Chief's hall (at a stronghold). A stage whose goal is met gives a little fame; a campaign that fails keeps what it earned. ✓: goal met, ✗: stage passed without its goal."
+ui.stage.event.met,"Этап «{0}» пройден: слава +{1}","Stage «{0}» done: fame +{1}"
+ui.mockup.none,"Макет лагеря: не разведан — осмотрите лагерь (герой, боец, башня или следопыт)","Camp mock-up: not scouted: look at the camp (the hero, a fighter, a tower or a scout)"
+ui.mockup.title,"Макет лагеря (осмотров {0}, подробность {1} из {2})","Camp mock-up ({0} looks, detail {1} of {2})"
+ui.mockup.garrison,гарнизон ~{0}–{1},garrison ~{0}–{1}
+ui.mockup.gate,ворота ур. {0},gate level {0}
+ui.mockup.no_gate,без ворот,no gate
+ui.mockup.walls,стены ур. {0},walls level {0}
+ui.mockup.no_walls,без стен,no walls
+ui.mockup.towers,башен {0},{0} towers
+ui.mockup.cauldron,котёл над воротами,a cauldron over the gate
+ui.mockup.shooters,стрелков {0},{0} shooters
+ui.mockup.weak,слабый участок — {0},weak side: {0}
+ui.mockup.engines,машин {0},{0} engines
+ui.mockup.more.2,"ещё осмотр — башни, котёл, стрелки","one more look: towers, cauldron, shooters"
+ui.mockup.more.3,ещё осмотр — слабый участок и машины,one more look: the weak side and the engines
+ui.take.title,Что взять,What to take
+ui.take.scout,ещё осмотр лагеря,another look at the camp
+ui.take.ram,таран или катапульту,a ram or a catapult
+ui.take.engine,машина идёт,an engine goes
+ui.take.ladders,лестниц {0} ({1} запаса),{0} ladders ({1} stock)
+ui.take.mantlets,мантелеты от стрел,mantlets against the arrows
+ui.take.cauldron,у ворот котёл — лезьте на стены,a cauldron at the gate: go over the walls
+ui.take.cauldron_weak,у ворот котёл — лезьте на стену: {0},a cauldron at the gate: go over the wall: {0}
+ui.take.more_fighters,больше бойцов,more fighters
+ui.take.tip,"«Что взять» читается по макету лагеря: ворота — нужна машина; стены — лестницы из осадного запаса обоза; много стрелков — мантелеты; котёл над воротами — лезьте на стену. ✓ — уже есть, ✗ — не хватает.","«What to take» is read off the camp's mock-up: a gate needs an engine; walls, ladders out of the train's siege stock; many shooters, mantlets; a cauldron over the gate, go over the wall. ✓: you have it, ✗: missing."
+ui.target.regiments,Полки,Regiments
+ui.target.regiment,Полк {0} ({1}),Regiment {0} ({1})
+ui.target.regiment_kind,{0} ({1}),{0} ({1})
+ui.target.regiments.tip,"Снимите галочку — полк останется дома","Untick a regiment to keep it at home"
+ui.target.engines,Машины: {0},Engines: {0}
+ui.target.engines.none,Машин нет,No engines
+ui.hero.deed.campaign_stage,"этап похода: +{0}…{1} (разведка, подготовка, осада, штурм, зал вождя)","a campaign stage: +{0}…{1} (scouting, preparation, siege, storm, the chief's hall)"
+herald.stage_met,"Этап похода «{0}» пройден: слава +{1}","Campaign stage «{0}» done: fame +{1}"
+chronicle.stage_met,"Поход на клан {0}: этап «{1}» пройден, слава +{2}.","The campaign on the clan {0}: stage «{1}» done, fame +{2}."
+ui.campaign.refused.no_chief,"В зале нет вождя: он пал, ушёл или бежит","There is no chief in the hall: he fell, got away or is on the run"
+ui.campaign.refused.dueled,Вождь твердыни уже вызван на поединок,The stronghold's chief was already called out
+ui.campaign.refused.not_surrounded,"Окружите зал: рядом с вождём нужно четверо наших","Surround the hall: four of ours must stand by the chief"
+ui.campaign.refused.no_aim,"Лагерь разграблен — выберите «разорить» снова, чтобы сжечь его",The camp is plundered: choose «ravage» again to burn it
 ui.campaign.refused.final,Этот отход не отменить,This withdrawal cannot be called off
-ui.campaign.refused.subjugated,"Лагерь покорён и платит дань — сначала отпустите его","The camp is subjugated and pays tribute: release it first"
+ui.campaign.refused.taken,"Лагерь уже ваш и приносит доход — сначала отпустите его","The camp is already yours and brings income: release it first"
+ui.campaign.refused.stand_not_taken,Стоянку не взять: её можно только разорить,A raiders' stand cannot be taken: it can only be ravaged
+ui.campaign.refused.stand_left,"Стоянка брошена: клан ушёл, а пепелище не взять","The stand is abandoned: the clan is gone, there is nothing to take"
 ui.campaign.refused.release_off,Отпускать лагеря нельзя,Camps cannot be released
-ui.campaign.refused.not_subjugated,Этот лагерь не покорён,This camp is not subjugated
+ui.campaign.refused.not_taken,Этот лагерь не взят,This camp is not taken
 ui.campaign.refused.no_army,Нет солдат: наймите их в казарме,No soldiers: hire them at the barracks
 ui.campaign.held.before,"Дома тревога: сбор можно начать, выступим, когда она минует","Alarm at home: the muster may begin, the army sets out once it is over"
 ui.campaign.held.muster,"Ждём у знамени: выступим, когда минует тревога дома",Waiting at the banner: the army sets out once the alarm at home is over
@@ -1719,13 +1887,12 @@ letter.campaign_home_threat.sign,Гонец с северной дороги,The
 herald.campaign_hungry,Припасы кончились: раненые больше не лечатся,The food is gone: the wounded heal no more
 chronicle.campaign_hungry,У войска кончилась еда,The army ran out of food
 ui.campaign.title,Поход,Campaign
-ui.campaign.aim_plunder,Цель: грабить,Aim: plunder
-ui.campaign.aim_destroy,Цель: сжечь,Aim: burn
+ui.campaign.aim_plunder,Цель: разорить,Aim: ravage
 ui.factions.tier.friend,Друг (от {0}): скидка {1} % на товары их каравана.,Friend (from {0}): {1} % off the goods of their caravan.
-ui.factions.state.subjugated,"покорён, дань {0} золота в день","subjugated, pays {0} gold a day"
-ui.factions.camp.line,"{1} №{0}, клетка {2},{3}: покорён, платит {4} золота в день.","{1} #{0}, tile {2},{3}: subjugated, pays {4} gold a day."
+ui.factions.state.subjugated,"взят, доход {0} золота в день","taken, brings {0} gold a day"
+ui.factions.camp.line,"{1} №{0}, клетка {2},{3}: взят, приносит {4} золота в день.","{1} #{0}, tile {2},{3}: taken, brings {4} gold a day."
 ui.factions.camp.release,Отпустить лагерь,Release the camp
-ui.factions.camp.release.tip,Лагерь станет свободным и перестанет платить дань. Отношение само не изменится.,The camp becomes free and pays no more tribute. The relation does not change by itself.
+ui.factions.camp.release.tip,Лагерь станет свободным и перестанет приносить доход; клан больше не придёт его отбивать. Отношение само не изменится.,The camp becomes free and brings no more income; its clan will not come to win it back. The relation does not change by itself.
 ui.factions.captive.line,"Пленный: {0}. Держим {1} дн., без выкупа его отпустят сами через {2} дн.",Captive: {0}. Held {1} days; he is let go without a bonus in {2} days.
 ui.factions.captive.release,Отпустить,Set free
 ui.factions.captive.release.tip,"Пленного отпустят домой: отношение с его народом {0}, со временем это затухает. Связка со злыми и добрыми сработает сама.","The captive goes home: the relation with his people {0}, fading with time. The link between good and evil works by itself."
@@ -1734,12 +1901,36 @@ ui.factions.captive.ransom.tip,Его народ платит {0} золота �
 ui.factions.refused.no_captive,Такого пленного нет,No such captive
 ui.factions.refused.faction_poor,В казне этого народа нет столько золота: выкупа не будет,This people has not that much gold in its treasury: no ransom
 ui.factions.refused.release_off,Отпускать лагеря нельзя,Camps cannot be released
-ui.factions.refused.not_subjugated,Этот лагерь не покорён,This camp is not subjugated
+ui.factions.refused.not_taken,Этот лагерь не взят,This camp is not taken
 ui.factions.refused.no_settlement,Такого поселения нет,No such settlement
+ui.factions.refused.answering,"Пленный ещё не ответил: ждём его слов",The captive has not answered yet: we wait for his words
+ui.factions.refused.already_asked,Этого пленного уже допрашивали: второй раз он ничего не скажет,This captive was asked already: he says nothing a second time
+ui.factions.refused.no_gold,В казне нет столько золота,The treasury has not that much gold
+ui.factions.refused.no_time,"Не успеем: его отпустят раньше, чем он заговорит",No time: he is let go before he would talk
+ui.factions.refused.unknown_order,Такого приказа нет,No such order
+ui.factions.captive.ask,Допросить ▾,Interrogate ▾
+ui.factions.captive.ask.close,Допросить ▴,Interrogate ▴
+ui.factions.captive.ask.tip,"Как спросить пленного, где их лагерь: запугать, подкупить или накормить. Каждого спрашивают один раз.","How to ask the captive where their camp is: intimidate, bribe or feed him. Each is asked once."
+ui.factions.captive.ask.intimidate,Запугать,Intimidate
+ui.factions.captive.ask.bribe,Подкупить ({0} золота),Bribe ({0} gold)
+ui.factions.captive.ask.feed,Накормить,Feed
+ui.factions.captive.ask.intimidate.tip,"Ответит сразу. Верно примерно в {0}% случаев. Отношение с его народом {1}.","Answers at once. True about {0}% of the time. Relation with his people {1}."
+ui.factions.captive.ask.bribe.tip,"{0} золота из казны. Ответит через {1} ч. Верно примерно в {2}% случаев.","{0} gold from the treasury. Answers in {1} h. True about {2}% of the time."
+ui.factions.captive.ask.feed.tip,"Ответит через {0} дн. Верно примерно в {1}% случаев. Отношение с его народом {2}.","Answers in {0} days. True about {1}% of the time. Relation with his people {2}."
+ui.factions.captive.way.none,без допроса,not asked
+ui.factions.captive.way.intimidate,под угрозой,under threat
+ui.factions.captive.way.bribe,за золото,for gold
+ui.factions.captive.way.feed,за хлеб,for bread
+ui.factions.captive.asked,Уже допрошен ({0}).,Asked already ({0}).
+ui.factions.captive.answering,Допрошен {0}: ответит примерно через {1} ч.,Asked {0}: answers in about {1} h.
+ui.factions.captive.follow,Отпустить и проследить,Release and follow
+ui.factions.captive.follow.tip,"Пленного отпустят, и по его следу пойдут к лагерю. {0}. Если он не заметит хвоста, отношение с его народом {1}.","The captive is set free and somebody follows his track to the camp. {0}. Unless he notices the tail, the relation with his people {1}."
 ui.factions.deeds.title,Дела с этим народом:,Dealings with this people:
-relation.subjugate_camp.name,Покорённый лагерь,Subjugated camp
+relation.subjugate_camp.name,Взятый лагерь,Camp taken
 relation.captive_released.name,Отпущенный пленный,Captive set free
 relation.captive_ransomed.name,Выкуп пленного,Captive ransomed
+relation.captive_intimidated.name,Запуганный пленный,Captive intimidated
+relation.captive_fed.name,Накормленный пленный,Captive fed
 ui.trade.friend_discount,Вы друг этого народа: товары каравана на {0} % дешевле.,You are a friend of this people: the caravan's goods are {0} % cheaper.
 ui.trade.col.item,Товар,Goods
 ui.trade.col.have,У нас,We have
@@ -1763,20 +1954,35 @@ ui.factions.gives.next_friend,"Торгуете по обычным ценам. 
 ui.factions.horde.beaten,Великая орда отбита: твердыня ослаблена.,The Great Horde is beaten off: its stronghold is weakened.
 ui.factions.horde.badge,Орда,Horde
 ui.factions.settlement.garrison,", гарнизон {0}",", garrison {0}"
-ui.player_raid.go_subjugate,В поход: подчинить,March: subjugate
-ui.campaign.go_subjugate,В поход: подчинить,Campaign: subjugate
-ui.campaign.aim_subjugate,Цель: подчинить,Aim: subjugate
-ui.campaign.subjugate.tip,"Подчинить: когда гарнизон падёт, держите лагерь {2} ч, и он станет данником: {0} золота в день в казну. Отношение с ним {1}. Лагерь не ходит в набеги и не растёт.","Subjugate: when the garrison falls, hold the camp for {2} h and it becomes a tributary: {0} gold a day into the treasury. Relation with it {1}. The camp raids no more and does not grow."
-ui.player_raid.refused.subjugated,Лагерь покорён и платит дань: сначала отпустите его в окне «Фракции»,The camp is subjugated and pays tribute: release it in the Factions window first
-herald.subjugation_started,"Гарнизон пал! Держим лагерь ещё {1} ч, и он покорится. Лагерь: {0}.",The garrison has fallen! We hold the camp for {1} more hours and it will submit. The camp: {0}.
+ui.player_raid.go_take,В поход: взять,March: take
+ui.campaign.go_take,В поход: взять,Campaign: take
+ui.campaign.aim_take,Цель: взять,Aim: take
+ui.campaign.take.tip,"Взять: когда гарнизон падёт, держите лагерь {2} ч, и он станет вашим: {0} золота в день в казну, новобранцы и земля вокруг под стройку. Отношение с кланом {1}. Через {3}–{4} дн. клан придёт его отбить: отобьёте набег — лагерь останется вашим.","Take: when the garrison falls, hold the camp for {2} h and it is yours: {0} gold a day into the treasury, recruits and the land around it to build on. Relation with the clan {1}. In {3}–{4} days the clan comes to win it back: beat its raid off and the camp stays yours."
+ui.player_raid.refused.taken,Лагерь уже ваш и приносит доход: сначала отпустите его в окне «Фракции»,The camp is already yours and brings income: release it in the Factions window first
+ui.player_raid.refused.stand_not_taken,Стоянку не взять: её можно только разорить,A raiders' stand cannot be taken: it can only be ravaged
+ui.player_raid.refused.stand_left,"Стоянка брошена: клан ушёл, а пепелище не взять","The stand is abandoned: the clan is gone, there is nothing to take"
+herald.subjugation_started,"Гарнизон пал! Держим лагерь ещё {1} ч, и он наш. Лагерь: {0}.",The garrison has fallen! We hold the camp for {1} more hours and it is ours. The camp: {0}.
 chronicle.subjugation_started,"Гарнизон лагеря пал, отряд удерживает его. Лагерь: {0}.",The garrison of the camp fell and the squad holds it. The camp: {0}.
-herald.camp_subjugated,Лагерь покорён! Дань: {1} золота в день. Лагерь: {0}.,The camp is subjugated! Tribute: {1} gold a day. The camp: {0}.
-chronicle.camp_subjugated,Лагерь покорён и платит дань: {1} золота в день. Лагерь: {0}.,The camp is subjugated and pays tribute: {1} gold a day. The camp: {0}.
-letter.camp_subjugated.title,Лагерь покорён,The camp is subjugated
-letter.camp_subjugated.body,"{0}, лагерь покорён: гарнизон сложил оружие, над частоколом наше знамя. Отныне {1} платят дань: {2} золота каждое утро. Отношение с ними {3}. Лагерь больше не пошлёт набегов и не вырастет; отпустить его можно в окне «Фракции».","{0}, the camp is subjugated: the garrison laid down its arms and our banner flies over the palisade. From now on {1} pay tribute: {2} gold every morning. The relation with them {3}. The camp will send no more raids and will not grow; you can release it in the Factions window."
-herald.tribute_paid,Дань: {0} золота в казне.,Tribute: {0} gold in the treasury.
+herald.camp_subjugated,Лагерь взят! Доход: {1} золота в день. Лагерь: {0}.,The camp is taken! Income: {1} gold a day. The camp: {0}.
+chronicle.camp_subjugated,Лагерь взят и приносит доход: {1} золота в день. Лагерь: {0}.,The camp is taken and brings income: {1} gold a day. The camp: {0}.
+letter.camp_subjugated.title,Лагерь взят,The camp is taken
+letter.camp_subjugated.body,"{0}, лагерь взят: гарнизон сложил оружие, над частоколом наше знамя. Отныне он наш: {2} золота каждое утро, новобранцы и земля вокруг под стройку. Отношение с кланом {3}. {1} придут его отбить — держите войско наготове; отпустить лагерь можно в окне «Фракции».","{0}, the camp is taken: the garrison laid down its arms and our banner flies over the palisade. It is ours now: {2} gold every morning, recruits and the land around it to build on. The relation with the clan {3}. {1} will come to win it back: keep the army ready; you can release the camp in the Factions window."
+herald.tribute_paid,Доход взятых лагерей: {0} золота в казне.,Income of the taken camps: {0} gold in the treasury.
 herald.camp_released,Лагерь отпущен на волю и больше не платит. Лагерь: {0}.,The camp is released and pays no more. The camp: {0}.
-chronicle.camp_released,Покорённый лагерь отпущен на волю; он успел заплатить {1} золота. Лагерь: {0}.,The subjugated camp was released; it had paid {1} gold. The camp: {0}.
+chronicle.camp_released,Взятый лагерь отпущен на волю; он успел принести {1} золота. Лагерь: {0}.,The taken camp was released; it had brought {1} gold. The camp: {0}.
+herald.retake_planned,"Клан не смирился: через {1} дн. придёт отбивать лагерь. Клан: {0}.",The clan has not given in: in {1} days it comes to win the camp back. The clan: {0}.
+chronicle.retake_planned,Клан собирается отбить взятый у него лагерь. Клан: {0}.,The clan means to win back the camp we took. The clan: {0}.
+herald.camp_retaken,Клан отбил свой лагерь! Он больше не наш. Клан: {0}.,The clan won its camp back! It is ours no more. The clan: {0}.
+chronicle.camp_retaken,"Набег не отбили, и клан вернул себе лагерь; он успел принести {1} золота. Клан: {0}.","The raid was not beaten off and the clan won its camp back; it had brought {1} gold. The clan: {0}."
+herald.retake_repelled,Клан не отбил лагерь: он остаётся нашим! Клан: {0}.,The clan failed to win the camp back: it stays ours! The clan: {0}.
+chronicle.retake_repelled,"Набег клана за своим лагерем отбит, лагерь остаётся нашим. Клан: {0}.","The clan's raid for its camp was beaten off, the camp stays ours. The clan: {0}."
+herald.chief_duel_won,"Поединок выигран (шанс был {0} %): вождь твердыни сдаётся!","The duel is won (the chance was {0} %): the stronghold's chief yields!"
+herald.chief_duel_lost,"Поединок проигран (шанс был {0} %): наш вождь повержен.","The duel is lost (the chance was {0} %): our chief is down."
+chronicle.chief_duel_won,"Наш вождь одолел вождя твердыни в поединке, гарнизон сдался. Клан: {0}, шанс {1} %.","Our chief beat the stronghold's chief in a duel and the garrison yielded. The clan: {0}, chance {1} %."
+chronicle.chief_duel_lost,"Наш вождь пал в поединке с вождём твердыни, бой шёл без него. Клан: {0}, шанс {1} %.","Our chief fell in a duel with the stronghold's chief and the battle went on without him. The clan: {0}, chance {1} %."
+title.chief_duel,Поединок вождей,The chiefs' duel
+subtitle.chief_duel_won,"Вождь твердыни повержен — гарнизон бросает оружие (шанс {0} %)","The stronghold's chief is beaten: the garrison lays down its arms (chance {0} %)"
+subtitle.chief_duel_lost,"Наш вождь повержен — войско бьётся без него (шанс {0} %)","Our chief is down: the army fights on without him (chance {0} %)"
 herald.captives_taken,Взято пленных: {0}. Народ: {1}.,Captives taken: {0}. The people: {1}.
 chronicle.captives_taken,После отбитого набега взято пленных: {0}. Народ: {1}.,After the beaten raid {0} captives were taken. The people: {1}.
 herald.captive_released,Пленного отпустили домой. Народ: {0}.,A captive is sent home. The people: {0}.
@@ -1784,10 +1990,10 @@ chronicle.captive_released,"Пленного отпустили без выку�
 herald.captive_ransomed,Пленного выкупили: {1} золота в казне. Народ: {0}.,A captive is ransomed: {1} gold in the treasury. The people: {0}.
 chronicle.captive_ransomed,Пленного выкупили за {1} золота. Народ: {0}.,A captive was ransomed for {1} gold. The people: {0}.
 chronicle.captive_let_go,"Пленного отпустили сами после {1} дн. плена, без бонуса. Народ: {0}.","A captive was let go after {1} days, without a bonus. The people: {0}."
-herald.player_raid.subjugated,Лагерь покорён и платит дань!,The camp is subjugated and pays tribute!
-chronicle.player_raid.subjugated,Наш отряд покорил лагерь: он платит дань. Враг: {0}.,Our band subjugated a camp: it pays tribute. The foe: {0}.
-letter.player_raid.subjugated,"{0}, лагерь покорён: {1} платят нам дань. Знамя над частоколом наше.","{0}, the camp is subjugated: {1} pay us tribute. Our banner flies over the palisade."
-ui.campaign.subjugate.line,"Подчинить: дань {0} золота в день, отношение {1}, держать лагерь {2} ч.","Subjugate: tribute {0} gold a day, relation {1}, hold the camp {2} h."
+herald.player_raid.subjugated,Лагерь взят и приносит доход!,The camp is taken and brings income!
+chronicle.player_raid.subjugated,Наш отряд взял лагерь: он приносит доход. Враг: {0}.,Our band took a camp: it brings income. The foe: {0}.
+letter.player_raid.subjugated,"{0}, лагерь взят: он наш и приносит доход, а {1} придут его отбивать. Знамя над частоколом наше.","{0}, the camp is taken: it is ours and brings income, and {1} will come to win it back. Our banner flies over the palisade."
+ui.campaign.take.line,"Взять: доход {0} золота в день, отношение {1}, держать лагерь {2} ч, клан придёт отбить через {3}–{4} дн.","Take: income {0} gold a day, relation {1}, hold the camp {2} h, the clan comes back in {3}–{4} days."
 ui.storage.tab.stock,Запасы,Stock
 ui.storage.tab.storages,Склады,Storages
 ui.storage.help,"Запасы поселения: сколько лежит на складах, как это меняется за день и сколько держать. Наведите на предмет: откуда он берётся и куда уходит.","The settlement's stock: how much the storages hold, how it changes per day and how much to hold. Point at an item to see where it comes from and where it goes."
@@ -1850,9 +2056,9 @@ ui.news.fold_tip,"Щелчок снова сворачивает мелкие в
 ui.news.morning,"Утро, день {0}: жителей {1} ({2}), еда на {3} дн.","Morning, day {0}: {1} residents ({2}), food for {3} d."
 ui.news.morning.short,"Утро, день {0}: жителей {1} ({2})","Morning, day {0}: {1} residents ({2})"
 ui.hint.raid_threat,Набег! Следите за врагом на карте.,Raid! Keep an eye on the enemy.
-ui.hint.raid_deploy,Расставьте отряды на стенах и у ворот.,Place squads on the walls and at the gate.
-ui.hint.raid_battle,ПКМ - приказ отряду. Пробел - пауза.,Right click orders a squad. Space pauses.
-ui.hint.raid_result,"Итог боя: потери и добыча. «Пойти по следу» найдёт, откуда пришёл враг.","Result: losses and loot. «Follow the track» finds where the enemy came from."
+ui.hint.raid_deploy,"ЛКМ выбор, ПКМ приказ, ПКМ-протяжка строй, Пробел пауза","Left: select, right: order, right-drag: line, Space: pause"
+ui.hint.raid_battle,"ПКМ - приказ, ПКМ-протяжка - строй. Пробел - пауза.","Right click orders, right drag sets the line. Space pauses."
+ui.hint.raid_result,"Итог боя: потери и добыча. Посмотрите, куда ушли налётчики: щёлкните по следу у края посёлка, и следопыт найдёт их лагерь.","Result: losses and loot. Look where the raiders went: click the trail at the edge of the town and a scout will find their camp."
 ui.window.trade_here_badge,{0} ч,{0} h
 ui.battle.kind.defense,НАБЕГ,RAID
 ui.battle.kind.assault,ШТУРМ,ASSAULT
@@ -1877,10 +2083,15 @@ ui.battle.deploy_notice,"Расстановка: игра на паузе, жи�
 ui.battle.start,В бой,To battle
 ui.battle.prepare,К обороне,To the defence
 ui.battle.prepare_tooltip,"Жители сразу уходят в укрытие, игра переходит в режим боя","The villagers take shelter now and the game goes into the battle mode"
+ui.battle.expand,К бою,To battle
+ui.battle.expand_tooltip,"Малый набег: стража справится сама, окна города открыты. «К бою» — взять бой в свои руки в режиме боя","A small raid: the guards will manage by themselves and the town's windows stay open. «To battle» takes the fight into your hands in the battle mode"
+ui.battle.small_result,"{0}: врагов пало {1}, ушло {2}; наших пало {3}; унесли {4}","{0}: {1} enemies fell, {2} got away; {3} of ours fell; {4} loads carried off"
+ui.battle.small_details,Подробнее,Details
+ui.battle.small_details_tooltip,Карточка «Итог боя»,The card «Battle result»
 ui.battle.result.title,Итог боя,Battle result
 ui.battle.result.fallen,Наши павшие,Our fallen
 ui.battle.result.none,нет,none
-ui.battle.result.wounded,Раненые: {0},Wounded: {0}
+ui.battle.result.wounded,Легко ранены (на ногах): {0},Lightly wounded (on their feet): {0}
 ui.battle.result.enemy,"У врага пало: {0}, ушло: {1}","Enemy fallen: {0}, got away: {1}"
 ui.battle.result.damage,"Постройки: повреждено {0}, разрушено {1}","Buildings: {0} damaged, {1} destroyed"
 ui.battle.result.fame,Слава: {0},Fame: {0}
@@ -1926,6 +2137,14 @@ ui.squad.role.ranged,лучники,archers
 ui.squad.role.militia,ополчение,militia
 ui.squad.role.mounted,всадники,riders
 ui.squad.role.engine,машина,engine
+ui.squad.regiment_count,{0}/{1},{0}/{1}
+ui.wing.none,Без крыла,No wing
+ui.wing.left,Левое крыло,Left wing
+ui.wing.center,Центр,Center
+ui.wing.right,Правое крыло,Right wing
+ui.wing.reserve,Резерв,Reserve
+ui.wing.engines,Машины,Engines
+ui.wing.banner_tip,"Щелчок — выбрать всё крыло (приказ уйдёт каждому полку крыла, строй сохранится), двойной — раскрыть крыло: показать только его полки","Click: select the whole wing (an order goes to each of its regiments, keeping the line); double click: open the wing, showing its regiments alone"
 ui.squad.order_button.attack,Атака,Attack
 ui.squad.order_button.hold,Держать,Hold
 ui.squad.order_button.retreat,Отступить,Fall back
@@ -1938,9 +2157,14 @@ ui.squad.refused.no_squad,Выбранные бойцы не в отряде,The
 ui.target.title,{0} · {1},{0} · {1}
 ui.target.hostile,Враждебны · отношение {0},Hostile · relation {0}
 ui.target.peaceful,Мирные · отношение {0},Peaceful · relation {0}
-ui.target.aim.plunder,Грабить,Plunder
-ui.target.aim.destroy,Сжечь,Burn
-ui.target.aim.subjugate,Подчинить,Subjugate
+ui.target.aim.plunder,Разорить,Ravage
+ui.target.aim.plunder.tip,"Разорить: когда гарнизон падёт, отряд выносит добро, и лагерь несколько дней не шлёт набегов. Разорите его снова, пока он не оправился, — и он сгорит.","Ravage: when the garrison falls the squad carries off the goods and the camp sends no raid for some days. Ravage it again before it recovers and it burns."
+ui.target.aim.plunder.burn_tip,"Разорить: лагерь ещё не оправился после прошлого разорения — в этот раз его сожгут. Бойцы ломают главный шатёр; клан ответит походом.","Ravage: the camp has not recovered from the last time, so now it burns. The fighters break the chief's tent; the clan will answer with a campaign."
+ui.target.aim.take,Взять,Take
+ui.target.wagon.small,Малый обоз,Small train
+ui.target.wagon.medium,Средний обоз,Medium train
+ui.target.wagon.large,Большой обоз,Large train
+ui.target.wagon.tip,"Обоз везёт еду на дни похода и осадный запас (камень, дерево, доски) для катапульты и лестниц. Больше обоз — дольше поход, но больше берёт со складов","The train carries food for the days out and a siege stock (stone, wood, planks) for the catapult and the ladders. A bigger train stays out longer but takes more from the storages"
 ui.target.go,Выступить,Set out
 ui.target.scout_first,"Сначала разведайте: лагерь не виден","Scout it first: the camp is unseen"
 ui.campaign.intel.unknown,"Гарнизон: неизвестно (обычно ~{0}–{1})","Garrison: unknown (usually ~{0}–{1})"
@@ -2101,6 +2325,9 @@ goal.no_lumberjacks.why,"Лесорубом становится только л
 goal.no_lumberjacks.opens,"Что делать: пока дерево рубит вождь (ПКМ по дереву); свободные места в домах приводят новых жителей","What to do: meanwhile the chief chops (right-click a tree); free places in the houses bring newcomers"
 goal.no_stonemasons.title,Нет каменщиков — камень не идёт,No stonemasons — no stone comes in
 goal.no_stonemasons.why,"Каменщиком становится только лишний разнорабочий: несколько всегда остаются строить. Сейчас все руки заняты — на полях, в мастерских, в казарме. Новый житель идёт в то ремесло, чьего запаса меньше всего: камня — значит, в каменщики.","Only a spare laborer becomes a stonemason: a few always stay to build. Every hand is busy now — in the fields, the workshops, the barracks. A newcomer takes the trade whose stock is lowest: short of stone, he becomes a stonemason."
+goal.abducted.title,"Уведён житель — найдите, где его держат",A resident was carried off — find where they hold him
+goal.abducted.why,"Налётчики ушли с пленником. Его держат в лагере, откуда пришёл набег, без срока: сами не отпустят. Пока он там, он не ест и не работает, а место в доме ждёт его.","The raiders left with a captive. He is held in the camp the raid came from, with no term: they will not let him go. While he is there he neither eats nor works, and his place in the house waits for him."
+goal.abducted.opens,"Что делать: «Исправить» откроет доску розыска. Найдите лагерь, затем разорите или возьмите его — житель вернётся домой","What to do: «Fix» opens the board of the search. Find the camp, then ravage or take it: the resident comes home"
 goal.no_stonemasons.opens,"Что делать: пока камень добывает вождь (ПКМ по камню); свободные места в домах приводят новых жителей","What to do: meanwhile the chief quarries (right-click a rock); free places in the houses bring newcomers"
 goal.houses_three.title,Улучшите три дома до III,Upgrade three houses to III
 goal.houses_three.why,"Крепости нужно сорок жителей, а город даёт не больше двадцати четырёх домов. Дом III — ещё место в каждом.","A fortress needs forty residents, and a town allows at most twenty-four houses. A house III adds a place in each."
@@ -2168,7 +2395,7 @@ ui.res.card.people,"{0} жителей · мест в домах {1}","{0} resid
 ui.res.card.storage,"Склад: {0} из {1}","Storage: {0} of {1}"
 ui.res.card.click_storage,Клик: открыть склад на группе «{0}»,Click: open the storage on «{0}»
 ui.res.card.click_residents,Клик: открыть «Жители»,Click: open «Residents»
-ui.command.squad_name,Отряд {0},Squad {0}
+ui.command.squad_name,Полк {0},Regiment {0}
 ui.raid.look,Взглянуть,Look
 ui.raid.look_tip,"Показать на карте, откуда войдёт набег","Show on the map where the raid comes in"
 ui.confirm.cancel,Отмена,Cancel
@@ -2201,9 +2428,9 @@ ui.card.change.tip,Открыть «Назначения» на этом мес�
 ui.card.hire,Нанять {0},Hire {0}
 ui.card.hire_none,Нанять,Hire
 ui.card.hire_full,"Казарма полна: мест нет","The barracks is full: no free place"
-ui.card.hire.tip,"Нанять столько жителей в выбранной роли. Назад нельзя: солдат не распускают, оружие со склада не вернётся","Hire this many residents in the chosen role. There is no way back: soldiers are not disbanded, the weapons do not return to the storage"
+ui.card.hire.tip,"Нанять столько жителей в выбранной роли. Они бросят свою работу; оружие берётся со склада. Уволить можно в панели отряда","Hire this many residents in the chosen role. They leave their work; the weapons come from a storage. They can be disbanded in the group panel"
 ui.card.hire.who,Пойдут: {0},Going: {0}
-ui.card.hire.forever,"Назад нельзя: солдат не распускают, они бросят свою работу, а оружие со склада не вернётся.","There is no way back: soldiers are not disbanded, they leave their work and the weapons do not return to the storage."
+ui.card.hire.forever,"Солдата можно уволить в панели отряда («Уволить»): новобранец уйдёт домой в набор, житель вернётся к работе, оружие — на склад.","A soldier can be disbanded in the group panel («Disband»): a recruit goes home into the levy, a resident back to work, the weapon to the storage."
 ui.card.add.tip,Поставить свободного разнорабочего; если нет — выбрать в «Назначениях»,Place a free laborer; without one — choose in «Assignments»
 ui.card.remove.tip,Снять последнего поставленного: вернётся в разнорабочие,Take off the last one placed: back to the laborers
 ui.card.crew.workers,Работники · {0} из {1},Workers · {0} of {1}
@@ -2477,6 +2704,10 @@ ui.tip.9,"K — склад, M — карта мира, C — вождь, H — �
 ui.tip.10,"Одно зерно — один и тот же мир: поделитесь зерном, чтобы другой сыграл на той же земле.","One seed, one and the same world: share the seed and another player gets the same land."
 ui.tip.11,"F2 переключает язык игры между русским и английским.","F2 switches the language of the game between Russian and English."
 ui.raid.incoming_head,"Набег, направление: {0}","Raid from the {0}"
+ui.raid.tier.theft.head,"Воры у полей ({1}–{2}), направление: {0}",Thieves at the fields ({1}–{2}) from the {0}
+ui.raid.tier.foray.head,"Налёт на склад ({1}–{2}), направление: {0}",Foray on the storage ({1}–{2}) from the {0}
+ui.raid.tier.raid.head,"Набег ({1}–{2}), направление: {0}",Raid ({1}–{2}) from the {0}
+ui.raid.tier.assault.head,"Штурм ({1}+), направление: {0}",Assault ({1}+) from the {0}
 ui.raid.countdown,через {0},in {0}
 ui.map.minimap_title,Окрестности,Surroundings
 ui.track.why.no_scouting,Разведка в этой игре не предусмотрена,Scouting is not part of this game
@@ -2487,15 +2718,28 @@ ui.track.why.scout_out,По следу уже идут,Somebody is on the track 
 ui.track.why.scout_out_hours,"По следу уже идут: вернутся примерно через {0} ч","Somebody is on the track already: back in about {0} h"
 ui.track.why.alarm,"Тревога: по следу сейчас никто не выйдет","Alarm: nobody goes out on the track now"
 ui.track.why.no_scout,"Некого послать: нет свободного жителя","Nobody to send: no free resident"
+ui.track.why.no_trip,Этот следопыт не в пути,This scout is not out
+ui.track.why.camp_look,"Он разведывает лагерь, а не идёт по следу: вернётся сам","He looks at a camp, not on a track: he comes back by himself"
+ui.track.why.scout_returning,Он уже возвращается,He is coming back already
+ui.scout_card.recall,Вернуть,Call back
+ui.scout_card.title,Следопыт {0},Scout {0}
+ui.scout_card.line,{0} · вернётся примерно через {1} ч,{0} · back in about {1} h
+ui.scout_card.recall.tip,"Следопыт бросит след и пойдёт домой с тем, что успел прочитать.","The scout leaves the track and walks home with what he has read."
+ui.search.ask,Допросить пленного,Interrogate the captive
+ui.search.ask.tip,"У нас пленный из этого набега: его слова станут уликами розыска.","We hold a captive of this raid: his words become clues of the search."
+ui.search.clue.distance_band,"Лагерь примерно в {0} клетках от города (±{1}%).","The camp is about {0} tiles from the town (±{1}%)."
+ui.search.clue.unverified,"(слова пленного хитрого клана, не проверены)","(the words of a cunning clan's captive, not checked)"
+ui.search.clue.brand_captive,"Пленный назвал свой клан: «{0}».","The captive named his clan: «{0}»."
+ui.search.clue.brand_captive_plain,Пленный назвал свой клан.,The captive named his clan.
+ui.search.clue.biome_captive,Вокруг их лагеря — {0}.,Around their camp: {0}.
 ui.track.who.scout,"Пойдёт следопыт из хижины: день-два пути","A scout of the lodge goes: a day or two"
 ui.track.who.alone,"Свободных следопытов нет: пойдёт житель, медленнее и с большим риском","No scout is free: a villager goes, slower and at more risk"
 ui.track.trip,{0} · {1} · вернётся примерно через {2} ч,{0} · {1} · back in about {2} h
-ui.track.phase.searching,ищет след набега,searching the raid's track
-ui.track.phase.returning,возвращается со следа,coming back from the track
 ui.track.sent,Ушли по следу,On the track
 ui.battle.result.track,Пойти по следу,Follow the track
-letter.button.track,Пойти по следу,Follow the track
+letter.button.track,Послать разведчика по следу,Send a scout on the track
 ui.target.track_first,"Лагерь не найден: пошлите по следу","The camp is not found: send somebody on the track"
+ui.target.stand_only_burn,"Стоянку можно только разорить: войско до {0} бойцов, без машин. Награда — {1} дней тишины от клана и карта к его лагерю.","A stand can only be ravaged: an army of up to {0} fighters, no engines. The reward: {1} days of quiet from the clan and a map to its camp."
 ui.target.clan,{0} клана «{1}» (вождь {2}),{0} of the {1} clan (chief {2})
 ui.battle.result.clan,"Это был клан «{0}», вождь — {1}","It was the {0} clan, led by {1}"
 ui.newgame.scouting,Разведка,Scouting
@@ -2553,13 +2797,25 @@ letter.track.sign_alone,"{0}, житель","{0}, a villager"
 letter.track.sign_anon,Следопыт,The scout
 herald.track.set_out,"{0} ушёл по следу набега: вернётся примерно через {1} ч.","{0} went on the raid's track: back in about {1} h."
 chronicle.track.set_out,"{0} ушёл по следу: {1} пришли не из ниоткуда.","{0} went on the track: the {1} came from somewhere."
-herald.track.lost_trail,"{0} потерял след и ищет дальше: ещё около {1} ч.","{0} lost the track and searches on: about {1} h more."
-chronicle.track.lost_trail,"{0} потерял след набега, но не сдался.","{0} lost the raid's track but did not give up."
-letter.track.lost_trail,"{0}, след оборвался у ручья: дождь его смыл. Ищу дальше, по кострищам и сломанным веткам. Вернусь примерно через {1} ч.","{0}, the track broke off at a stream: the rain washed it away. I search on, by old fires and broken twigs. I will be back in about {1} h."
+herald.track.lost_trail,"{0} потерял след и идёт домой: вернётся примерно через {1} ч.","{0} lost the track and walks home: back in about {1} h."
+chronicle.track.lost_trail,"{0} потерял след набега и вернулся ни с чем.","{0} lost the raid's track and came back empty-handed."
+letter.track.lost_trail,"{0}, след оборвался на {1} стороне: я обошёл округу кругами — и ничего. Вернусь примерно через {2} ч. Пошлите снова — продолжит с места, где я остановился.","{0}, the track broke off on the {1} side: I walked circles all around and found nothing. I will be back in about {2} h. Send someone again — he goes on from where I stopped."
+herald.track.wounded,"{0} попал в засаду у стоянки и идёт домой раненым.","{0} was ambushed at the camp and walks home wounded."
+chronicle.track.wounded,"{0} дошёл по следу до стоянки, но попал в засаду.","{0} followed the track to the camp but was ambushed."
+letter.track.wounded,"{0}, {1} дошёл до их стоянки, но угодил в засаду. Жив, но изранен: вернётся примерно через {2} ч, лекарю будет работа. Пошлите снова — след ведёт прямо туда.","{0}, {1} reached their camp but ran into an ambush. He lives, but he is badly hurt: back in about {2} h, work for the healer. Send someone again — the trail leads right there."
+ui.track.mode.to_trail,идёт к следу,walking to the trail
+ui.track.mode.reading,читает след: отметка {0} из {1},reading the trail: mark {0} of {1}
+ui.track.mode.circling,"сбился со следа, ищет кругами",off the trail and searching in circles
+ui.track.mode.returning,возвращается со следа,coming back from the trail
+ui.track.mode.wounded,"ранен, возвращается",wounded and coming back
+ui.track.mode.found_returning,"нашёл стоянку, возвращается",found the camp and coming back
+ui.trail.sign,Следы уходят на {0},Tracks lead away to the {0}
+ui.trail.sign.tip,"Щёлкните: следопыт пойдёт по следу налётчиков и найдёт их лагерь.","Click: a scout follows the raiders' trail and looks for their camp."
 herald.track.found,"{0} нашёл стоянку: {1} у нас на карте!","{0} found their camp: the {1} are on our map!"
 chronicle.track.found,"{0} нашёл по следу стоянку: {1}.","{0} found the camp on the track: {1}."
 letter.track.found.title,Лагерь найден,The camp is found
-letter.track.found,"{0}, я нашёл их стоянку: {1} сидят там, откуда пришли. {2}Лагерь отмечен на карте: можно разведать его и идти походом.","{0}, I found their camp: the {1} are back where they came from. {2}The camp is marked on the map: you can scout it and march on it."
+letter.track.found,"{0}, я нашёл их лагерь: {1} сидят там, откуда пришли. {2}Лагерь отмечен на карте: можно разведать его и идти походом.","{0}, I found their camp: the {1} are back where they came from. {2}The camp is marked on the map: you can scout it and march on it."
+letter.track.found_stand,"{0}, я нашёл их стоянку: {1} ушли туда после набега. {2}Стоянка отмечена на карте: можно разведать её и идти походом.","{0}, I found their stand: the {1} went there after the raid. {2}The stand is marked on the map: you can scout it and march on it."
 herald.track.scout_lost,{0} не вернулся со следа.,{0} did not come back from the track.
 chronicle.track.scout_lost,{0} ушёл по следу и не вернулся.,{0} went on the track and never came back.
 letter.track.scout_lost,"{0}, {1} не вернулся со следа. Пошли другого — или жди: охотники рано или поздно принесут весть.","{0}, {1} did not come back from the track. Send another — or wait: sooner or later the hunters will bring word."
@@ -2572,6 +2828,23 @@ letter.track.hunters.title,Весть от охотников,Word from the hunt
 letter.track.hunters,"{0}, мы видели их костры: {1} стоят там, откуда пришёл набег. {2}Стоянку мы отметили на карте.","{0}, we saw their fires: the {1} camp where the raid came from. {2}We marked it on the map."
 herald.track.nothing,"{0} вернулся ни с чем: лагеря на месте нет.","{0} came back with nothing: the camp is gone."
 chronicle.track.nothing,{0} вернулся со следа ни с чем.,{0} came back from the track with nothing.
+herald.track.follow,"{0} крадётся за отпущенным пленным: вернётся примерно через {1} ч.","{0} sneaks after the captive we set free: back in about {1} h."
+chronicle.track.follow,"Пленного отпустили, и {0} пошёл за ним следом к стоянке: {1}.","The captive was set free, and {0} followed him to their camp: {1}."
+letter.track.follow,"{0}, отпущенный пленный идёт домой, я держусь позади. Вернусь примерно через {1} ч.","{0}, the captive we set free walks home, and I keep behind him. I will be back in about {1} h."
+herald.track.deceived,"Пленный заметил хвост: {0} пришёл на пустое место.","The captive noticed the tail: {0} came to an empty place."
+chronicle.track.deceived,"Отпущенный пленный заметил {0} за собой и увёл его к пустому месту.","The captive we set free noticed {0} behind him and led him to an empty place."
+letter.track.deceived.title,Он нас обманул,He fooled us
+letter.track.deceived,"{0}, пленный заметил меня и водил кругами, а потом привёл к пустому месту на {1} стороне. Его лагеря там нет — хотя бы это место можно вычеркнуть. Вернусь примерно через {2} ч.","{0}, the captive noticed me and led me in circles, then to an empty place on the {1} side. Their camp is not there — at least that place is crossed out. I will be back in about {2} h."
+herald.track.recalled,"{0} возвращается со следа по приказу: будет примерно через {1} ч.","{0} comes back from the track as ordered: home in about {1} h."
+chronicle.track.recalled,"{0} вернули со следа: он принёс то, что успел прочитать.","{0} was called back from the track with what he had read."
+herald.captive_answered,"Пленный заговорил: до лагеря около {1} ч пути. Народ: {0}.","The captive talked: the camp is about {1} h away. The people: {0}."
+chronicle.captive_answered,"Пленный ({1}) сказал, что до их лагеря около {2} ч пути. Народ: {0}.","The captive ({1}) said their camp is about {2} h away. The people: {0}."
+herald.captive_answered.silent,"Пленный молчит: его лагеря больше нет. Народ: {0}.","The captive is silent: his camp is gone. The people: {0}."
+chronicle.captive_answered.silent,"Пленного допросили, но его лагеря больше нет. Народ: {0}.","The captive was asked, but his camp is gone. The people: {0}."
+letter.captive_answered.title,Пленный заговорил,The captive talked
+letter.captive_answered.body,"{0}, пленный заговорил ({1}). До их лагеря, по его словам, около {2} ч пути тех, кто ходит набегами. {3}{4}Слова его — в розыске.","{0}, the captive talked ({1}). Their camp, he says, is about {2} h of a raiders' march away. {3}{4}His words are in the search."
+letter.captive_answered.body_fighters,"{0}, пленный заговорил ({1}). До их лагеря, по его словам, около {2} ч пути тех, кто ходит набегами; бойцов там около {5}. {3}{4}Слова его — в розыске.","{0}, the captive talked ({1}). Their camp, he says, is about {2} h of a raiders' march away, with about {5} fighters. {3}{4}His words are in the search."
+letter.captive_answered.doubt,"Это хитрый клан: может и врать — его слова ничего не вычёркивают, пока не проверим. ","This is a cunning clan: he may lie — his words cross nothing out until we check them. "
 ui.battle2.delegate,Доверить командиру (R),Leave it to the commander (R)
 ui.battle2.delegate_back,Взять командование (R),Take command (R)
 ui.battle2.delegate_tip,"Командир ведёт бой сам по тем же правилам: держит посты, зовёт ополчение, штурмует или уводит войско. Ваши приказы бойцам снимаются. С выбранными бойцами R отдаёт командиру только их отряды.","The commander fights the battle by the same rules: keeps the posts, calls the militia, storms or leads the army home. Your orders to the fighters are dropped. With fighters selected, R hands over only their squads."
@@ -2588,6 +2861,8 @@ ui.battle2.stop.routed,Быстрый бой остановлен: наш отр
 ui.battle2.stop.chief_down,Быстрый бой остановлен: вождь пал,Fast battle stopped: the chief is down
 ui.battle2.stop.city_threat,Быстрый бой остановлен: враг идёт на город,Fast battle stopped: an enemy marches on the town
 ui.battle2.stop.taken_back,Быстрый бой остановлен: вы снова командуете,Fast battle stopped: you command again
+ui.battle2.stop.sortie,Осадный день остановлен: гарнизон пошёл на вылазку,Siege day stopped: the garrison sallies out
+ui.battle2.stop.siege_day,"Осадный день прошёл: отдайте новый приказ или трубите штурм",The siege day is over: give a new order or sound the storm
 ui.battle2.confirm.title,Подтвердите приказ,Confirm the order
 ui.battle2.confirm.no,Отмена,Cancel
 ui.battle2.confirm.militia,Созвать ополчение,Call the militia
@@ -2598,6 +2873,9 @@ ui.fx.callout.engine.ram,ТАРАН РАЗБИТ!,THE RAM IS SMASHED!
 ui.fx.callout.engine.catapult,КАТАПУЛЬТА РАЗБИТА!,THE CATAPULT IS SMASHED!
 ui.fx.callout.engine.ballista,БАЛЛИСТА РАЗБИТА!,THE BALLISTA IS SMASHED!
 ui.fx.callout.engine.mantlet,МАНТЕЛЕТ РАЗБИТ!,THE MANTLET IS SMASHED!
+ui.fx.callout.engine.wagon,ОБОЗ ГОРИТ!,A WAGON IS LOST!
+ui.fx.callout.engine.trebuchet,ТРЕБУШЕТ РАЗБИТ!,THE TREBUCHET IS SMASHED!
+ui.fx.callout.engine.tower,ОСАДНАЯ БАШНЯ РАЗБИТА!,THE SIEGE TOWER IS SMASHED!
 ui.fx.keys.title.city,Клавиши города (отпустите F1),Town keys (let go of F1)
 ui.fx.keys.title.battle,Клавиши боя (отпустите F1),Battle keys (let go of F1)
 ui.fx.keys.title.map,Клавиши карты мира (отпустите F1),World map keys (let go of F1)
@@ -2608,6 +2886,10 @@ ui.fx.keys.action.retreat,отступить,retreat
 ui.fx.keys.action.take_wall,на стену,onto the wall
 ui.fx.keys.action.order_ring,круг приказов,ring of orders
 ui.fx.keys.action.squad,выбрать отряд,select a squad
+ui.fx.keys.action.hero_up,вождь вверх (Shift — бегом; в укрытии — камера),chief up (Shift: run; in the shelter: camera)
+ui.fx.keys.action.hero_left,вождь влево,chief left
+ui.fx.keys.action.hero_down,вождь вниз,chief down
+ui.fx.keys.action.hero_right,вождь вправо,chief right
 ui.fx.keys.action.camera_up,камера вверх,camera up
 ui.fx.keys.action.camera_left,камера влево,camera left
 ui.fx.keys.action.camera_down,камера вниз,camera down
@@ -2779,3 +3061,392 @@ ui.steward.pin.building_on,"Закреплено вами: ни староста
 ui.steward.pin.building_off,"Ведёт староста: пустая мастерская сама берёт разнорабочего, простаивающего староста отпускает. Нажмите — закрепить.","The steward leads it: an empty workshop takes a laborer by itself, the steward lets an idle one go. Press to pin it."
 ui.steward.pin.building_quiet,"Пустая мастерская сама берёт разнорабочего. Нажмите — закрепить работников как есть.","An empty workshop takes a laborer by itself. Press to pin its workers as they are."
 chronicle.steward,"Староста (курс «{0}»): {1} простаивающих вернул в разнорабочие, «держать» поменял у {2} товаров.","The steward (course «{0}»): sent {1} idle hands back to the laborers, changed «hold» of {2} goods."
+ui.search.header,Розыск,Search
+ui.search.title,Кто напал на нас {0}-го дня?,Who raided us on day {0}?
+ui.search.title.found,"Налёт {0}-го дня: клан «{1}», вождь {2}","The raid of day {0}: clan «{1}», chief {2}"
+ui.search.title.found_plain,Налёт {0}-го дня: {1},The raid of day {0}: {1}
+ui.search.level_of,Знание {0} из 4: {1},Knowledge {0} of 4: {1}
+ui.search.level.0,ничего не известно,nothing is known
+ui.search.level.1,известна сторона,the side is known
+ui.search.level.2,круг сужен,the circle is narrow
+ui.search.level.3,лагерь найден,the camp is found
+ui.search.level.4,лагерь разведан,the camp is scouted
+ui.search.left,Осталось мест: {0} из {1},Places left: {0} of {1}
+ui.search.next.0,Дальше: узнаем сторону набега — круг мест сузится.,Next: we learn the raid's side and the circle of places narrows.
+ui.search.next.1,Дальше: останется не больше {0} мест. Пошлите следопыта по следу.,Next: no more than {0} places left. Send a tracker on the trail.
+ui.search.next.2,Дальше: найдём лагерь — сможем выступить.,Next: we find the camp and can march on it.
+ui.search.next.3,Дальше: разведайте лагерь — узнаете его силу.,Next: scout the camp to learn its strength.
+ui.search.next.4,Лагерь разведан: можно выступать.,The camp is scouted: you can march on it.
+ui.search.clues,Улики,Clues
+ui.search.no_clues,Улик пока нет: их принесут дозорные и следопыты.,No clues yet: the watchmen and trackers will bring them.
+ui.search.clue.line,"{0}, день {1}: {2}","{0}, day {1}: {2}"
+ui.search.clue.direction,Набег пришёл {0}.,The raid came {0}.
+ui.search.clue.trail_direction,Следы налётчиков уходят на {0}.,The raiders' tracks lead away to the {0}.
+ui.search.clue.lost_sector,Следопыт потерял след: налётчики ушли на {0}.,The tracker lost the trail: the raiders went to the {0}.
+ui.search.clue.distance,Лагерь примерно в {0} клетках от города.,The camp is about {0} tiles from the town.
+ui.search.clue.biome,Грязь на трофеях: {0}.,Mud on the trophies: {0}.
+ui.search.clue.brand,На трофеях клеймо клана «{0}».,The trophies bear the brand of the «{0}» clan.
+ui.search.clue.brand_plain,На трофеях чужое клеймо.,The trophies bear a strange brand.
+ui.search.clue.found,Лагерь найден: клан «{0}».,The camp is found: the «{0}» clan.
+ui.search.clue.found_plain,Лагерь найден.,The camp is found.
+ui.search.clue.site_empty,"Туман разошёлся: там пусто, брошенные стоянки (мест: {0}).","The fog lifted: nothing is there, abandoned camps (places: {0})."
+ui.search.clue.site_other,Туман разошёлся: там стоит лагерь другого клана (мест: {0}).,The fog lifted: another clan's camp stands there (places: {0}).
+ui.search.clue.stand_map,"Карта со стоянки: главный лагерь клана где-то рядом с отмеченным (вычеркнуто мест: {0}).","The map from the stand: the clan's main camp is near the marks (places ruled out: {0})."
+ui.search.from.watchman,Дозорный,The watchman
+ui.search.from.scout,Следопыт,The tracker
+ui.search.from.trophy,Трофеи,The trophies
+ui.search.from.captive,Пленный,The captive
+ui.search.from.hunters,Охотники,The hunters
+ui.search.from.chief,Вождь,The chief
+ui.search.clue.bearing,"Над туманом видно дым их костров: пеленг на {0}.","Smoke of their fires over the fog: a bearing to the {0}."
+ui.smoke.sign,Дым над туманом,Smoke over the fog
+ui.smoke.sign.tip,"Щёлкните: показать на доске улик. С вышки или с пути вождя видно, где жгут костры налётчики.","Click: show it on the board of the clues. From a tower or the chief's way you see where the raiders' fires burn."
+ui.smoke.none,"Чей это дым, пока не знаем: розыска сейчас нет.","Whose smoke it is we do not know yet: no search is open."
+ui.search.biome.none,неизвестная земля,unknown ground
+ui.search.biome.water,вода,water
+ui.search.biome.meadow,луга,meadows
+ui.search.biome.forest,лес,forest
+ui.search.biome.mountain,горы,mountains
+ui.search.biome.wasteland,пустоши,wasteland
+ui.search.crossed,Вычеркнуто мест: {0} ({1}),Places crossed out: {0} ({1})
+ui.search.side_times,{0} ×{1},{0} ×{1}
+ui.search.show,Показать,Show
+ui.search.show.tip,Камера карты идёт к местам этой улики.,The map camera goes to the places of this clue.
+ui.search.show.none,У этой улики нет места на карте.,This clue has no place on the map.
+ui.search.track,Послать по следу,Send on the trail
+ui.search.map,Показать на карте,Show on the map
+ui.search.map.tip,"Камера карты идёт к местам, которые ещё не исключены.",The map camera goes to the places not yet crossed out.
+ui.search.map.found,Камера карты идёт к найденному лагерю.,The map camera goes to the camp that was found.
+ui.search.map.none,На карте нечего показать.,Nothing to show on the map.
+letter.button.search,Розыск,Search
+ui.advisor.search,Розыск,Search
+ui.advisor.search.tip,Открыть доску улик в окне «Мир»,Open the board of clues in the window «World»
+chronicle.search.found,Розыск клана «{0}»: лагерь найден за {1} ч.,The search for the «{0}» clan: the camp was found in {1} h.
+chronicle.search.found_scout,Розыск клана «{0}»: {1} нашёл лагерь за {2} ч.,The search for the «{0}» clan: {1} found the camp in {2} h.
+chronicle.search.found_plain,Розыск набега {0}-го дня: лагерь найден за {1} ч.,The search for the raid of day {0}: the camp was found in {1} h.
+chronicle.search.found_scout_plain,Розыск набега {0}-го дня: {1} нашёл лагерь за {2} ч.,The search for the raid of day {0}: {1} found the camp in {2} h.
+chronicle.search.hunters,Розыск клана «{0}»: охотники принесли весть через {1} ч.,The search for the «{0}» clan: the hunters brought word after {1} h.
+chronicle.search.hunters_plain,Розыск набега {0}-го дня: охотники принесли весть через {1} ч.,The search for the raid of day {0}: the hunters brought word after {1} h.
+chronicle.search.gone,Розыск набега {0}-го дня прекращён: лагеря больше нет.,The search for the raid of day {0} is over: the camp is gone.
+chronicle.search.superseded,Розыск набега {0}-го дня оставлен: пришёл новый набег.,The search for the raid of day {0} is dropped: a new raid came.
+ui.map.site.stand,Стоянка клана,Clan's stand
+ui.map.site.stand_ashes,Пепелище стоянки,Ashes of a stand
+ui.target.stand_of,Стоянка клана «{0}» (вождь {1}),Stand of the {0} clan (chief {1})
+ui.target.stand_of_plain,Стоянка: {0},Stand: {0}
+ui.target.state.ashes,пепелище,ashes
+ui.target.stand_what,"Передовой лагерь набегов. Сожгите: {0} дней тишины от клана и путь к главному лагерю.","A forward camp of the raids. Burn it: {0} days of quiet from the clan and the way to its main camp."
+ui.target.stand_ashes_taken,"Пепелище: стоянку разграбили или сожгли. Идти здесь больше не на что.","Ashes: the stand was plundered or burnt. There is nothing left to march on."
+ui.target.stand_ashes_left,"Пепелище: клан снял стоянку и ушёл. Идти здесь больше не на что.","Ashes: the clan struck the stand and left. There is nothing left to march on."
+ui.target.no_burners,"Сжечь нечем: стрелки и машины зал не жгут, а вождь ведёт поход под знаменем. Возьмите бойцов ближнего боя или ополчение, или дайте лагерю оправиться — тогда его снова ограбят.","Nothing to burn with: shooters and engines do not burn a hall, and the chief leads the march under the banner. Take melee fighters or the militia, or let the camp recover: then it is plundered again."
+cinema.stand.how.destroyed,сожжена,burnt
+cinema.stand.how.plundered,разграблена,plundered
+herald.stand_found,"Клан поставил стоянку на {0} стороне, в {1} клетках от города.","A clan pitched a stand on the {0} side, {1} tiles from town."
+chronicle.stand_found,"Найдена стоянка налётчиков на {0} стороне, в {1} клетках от города. {2}","A raiders' stand was found on the {0} side, {1} tiles from town. {2}"
+letter.stand_found.title,Клан поставил стоянку,A clan has pitched a stand
+letter.stand_found.body,"{0}, разведка видела: клан поставил передовую стоянку на {1} стороне, в {2} клетках от города. Набеги пойдут с неё. {3}Разорить её можно малым войском (до {5} бойцов, без машин): {4} дней тишины от клана и путь к главному лагерю.","{0}, the scouts saw it: a clan has pitched a forward stand on the {1} side, {2} tiles from town. Its raids will come from there. {3}A small army (up to {5} fighters, no engines) can ravage it: {4} days of quiet from the clan and the way to its main camp."
+herald.stand_taken,"Стоянка {0}: клан не нападёт {1} дней.","The stand is {0}: the clan will not raid for {1} days."
+chronicle.stand_taken,"Стоянка клана {0}; клан не нападает {1} дней. {2}","The clan's stand is {0}; the clan does not raid for {1} days. {2}"
+letter.stand_taken.title.destroyed,Стоянка сожжена,The stand is burnt
+letter.stand_taken.title.plundered,Стоянка разграблена,The stand is plundered
+letter.stand_taken.body,"{0}, стоянка {1}. Клан не нападёт {2} дней; карта из её шатра сужает поиск главного лагеря — смотрите доску розыска. {3}","{0}, the stand is {1}. The clan will not raid for {2} days; the map from its tent narrows the search for the main camp: see the board of the search. {3}"
+herald.resident_seized,"Налётчик схватил жителя: {0}! Отбейте, пока не ушли.","A raider has seized {0}! Take them back before they leave."
+herald.resident_abducted,"Они увели жителя: {0}.","They have carried off {0}."
+chronicle.resident_abducted,"Налётчики увели жителя: {0}. {1}","The raiders carried off {0}. {1}"
+letter.resident_abducted.title,"Они увели: {0}","They took {0}"
+letter.resident_abducted.body,"{0}, налётчики ушли не с пустыми руками: {1} у них. Держат в лагере, откуда пришёл набег, и держат без срока — сами не отпустят. {2}Найдите лагерь на доске розыска; разорите или возьмите его — и {1} вернётся домой.","{0}, the raiders did not leave empty-handed: they have {1}. They keep them in the camp the raid came from, and keep them with no term: they will not let them go. {2}Find the camp on the board of the search; ravage or take it, and {1} comes home."
+herald.resident_rescued,"Отбили! {0} снова дома.","Taken back! {0} is home again."
+chronicle.resident_rescued,"{0} отбит у налётчиков.","{0} was taken back from the raiders."
+letter.resident_rescued.title,"Отбили: {0}","Taken back: {0}"
+letter.resident_rescued.body,"{0}, налётчики не донесли добычу: {1} отбит и снова в городе.","{0}, the raiders did not get away with it: {1} was taken back and is in town again."
+herald.resident_returned,"{0} вернулся домой!","{0} is back home!"
+chronicle.resident_returned,"{0} вернулся из плена через {1} дн.","{0} came back from captivity after {1} days."
+letter.resident_returned.title,"Вернулся: {0}","Back home: {0}"
+letter.resident_returned.body,"{0}, лагерь, где держали пленника, пал — {1} вернулся домой, проведя у них {2} дн.","{0}, the camp that held them has fallen: {1} is back home after {2} days with them."
+ui.target.abducted,"У них: {0}. Возьмите лагерь — и они вернутся.","They hold: {0}. Take the camp and they come home."
+letter.retreated.heavy," След тяжёлый: с такой ношей они далеко не уйдут. Найдите, где они осели, и возьмите это место, пока добро не проели, — вернём своё с лихвой."," The trail is heavy: with such a load they will not get far. Find where they settle and take the place before the goods are eaten, and we get ours back with interest."
+ui.target.loot,"У них наше: {0} возов. Возьмите это место в ближайшие {1} дн. — вернём с лихвой.","They hold our goods: {0} cartloads. Take the place within {1} days and we get them back with interest."
+ui.target.watch,Оставить наблюдать,Leave a watch
+ui.target.watch.tip,"Следопыт засядет у них на несколько дней: о сборе набега узнаете сразу, с его силой. Может угодить в засаду.","A scout lies hidden by them for a few days: you hear of a raid gathering at once, with its strength. He may be ambushed."
+ui.target.watching,"Наблюдает {0}: ещё примерно {1} ч.","{0} is watching: about {1} h more."
+ui.watch.why.no_scouting,Разведка в этой игре не предусмотрена,Scouting is not part of this game
+ui.watch.why.camp_unfound,"Место не найдено: следить не за чем","The place is not found: there is nothing to watch"
+ui.watch.why.scout_out,За этим местом уже следят,Somebody watches this place already
+ui.watch.why.no_trip,"Остаться может только тот, кто нашёл это место","Only the one who found this place may stay"
+ui.watch.why.alarm,"Тревога: следопыт сейчас не выйдет","Alarm: a scout will not go out now"
+ui.watch.why.no_scout,"Некого послать: нет свободного жителя","Nobody to send: no free resident"
+ui.track.mode.watching,наблюдает,watching
+herald.watch.set_out,"{0} ушёл наблюдать за врагом: вернётся примерно через {1} ч.","{0} went to watch the enemy: back in about {1} h."
+chronicle.watch.set_out,"{0} засел наблюдать за врагом. {1}","{0} lay hidden to watch the enemy. {1}"
+herald.watch.ended,"{0} кончил наблюдать и идёт домой: будет примерно через {1} ч.","{0} is done watching and walks home: back in about {1} h."
+chronicle.watch.ended,"{0} вернулся с дозора у вражеского стана.","{0} came back from the watch by the enemy's camp."
+herald.watch.ambushed,"{0} выследили у вражеского стана: ранен, идёт домой.","{0} was spotted by the enemy's camp: wounded, he walks home."
+chronicle.watch.ambushed,"{0} попал в засаду, наблюдая за врагом.","{0} was ambushed while watching the enemy."
+letter.watch.ambushed.title,Дозор раскрыт,The watch is found out
+letter.watch.ambushed,"{0}, наш дозорный {1} выдал себя — пришлось уходить с боем. Жив, но изранен: вернётся примерно через {2} ч. Пошлите другого, если хотите и дальше знать, что у них затевается.","{0}, they spotted {1}: he had to fight his way out. He lives, but he is badly hurt: back in about {2} h. Send another if you still want to know what they are up to."
+herald.raid_watched,"Дозор: {0} собираются в набег — пойдут {1}, будут через {2} ч.","The watch: {0} are gathering for a raid — coming {1}, here in {2} h."
+chronicle.raid_watched,"Дозор увидел, как {0} собираются в набег. {1}","The watch saw {0} gather for a raid. {1}"
+letter.raid_watched.title,Они собираются,They are gathering
+letter.raid_watched.body,"{0}, я лежу у их стана и вижу всё: {1} собираются в набег, {5}. {6}Насчитал: {4}. Выйдут {2} и будут у нас примерно через {3} ч. Гонец вам не понадобится — готовьтесь сейчас.","{0}, I lie by their camp and see it all: {1} are gathering for a raid, {5}. {6}I counted: {4}. They will come {2} and reach us in about {3} h. You will not need the messenger: get ready now."
+letter.raid_watched.sign,"Ваш дозорный у их стана","Your watch by their camp"
+herald.raid_foreseen,"Охотники: {0} вышли на знакомую тропу — пойдут {1}, будут через {2} ч.","The hunters: {0} took the road we know — coming {1}, here in {2} h."
+chronicle.raid_foreseen,"Охотники заметили {0} на знакомой тропе раньше гонца. {1}","The hunters saw {0} on the road we know before the messenger came. {1}"
+letter.raid_foreseen.title,Они на тропе,They are on the road
+letter.raid_foreseen.body,"{0}, тропу этого клана мы знаем, и я видел их на ней: {1} идут в набег, {5}. {6}Насчитал: {4}. Придут {2} примерно через {3} ч. Гонец ещё в пути — колокол пока молчит, но готовьтесь.","{0}, we know this clan's road, and I saw them on it: {1} are out raiding, {5}. {6}I counted: {4}. They will come {2} in about {3} h. The messenger is still on his way — the bell is quiet yet, but get ready."
+letter.raid_foreseen.sign,Охотник с дальней тропы,A hunter from the far road
+herald.loot_recovered,"Наше вернулось: {0} возов добра снова в закромах!","Ours is back: {0} cartloads of goods in the stores again!"
+chronicle.loot_recovered,"Отбили у врага {0} возов унесённого добра. {1}","Took back {0} cartloads of stolen goods. {1}"
+letter.loot_recovered.title,Наше вернулось,Ours is back
+letter.loot_recovered.body,"{0}, что они унесли, лежало там — {1} возов. Мы забрали всё и сверх того: в закрома легло {2} мер добра. {3}","{0}, what they carried off lay there: {1} cartloads. We took it all and more besides: {2} measures of goods went to the stores. {3}"
+cinema.to.north,на север,north
+cinema.to.north_east,на северо-восток,north-east
+cinema.to.east,на восток,east
+cinema.to.south_east,на юго-восток,south-east
+cinema.to.south,на юг,south
+cinema.to.south_west,на юго-запад,south-west
+cinema.to.west,на запад,west
+cinema.to.north_west,на северо-запад,north-west
+letter.track.fork.title,След раздваивается,The trail forks
+letter.track.fork,"{0}, на {1} стороне след раздваивается: {2} ушли {3} {4}, {5} — {6} {7}. Куда идти? Если не ответите, через {8} ч пойду сам по более сильному следу. Поклажа тяжелее — их след держится дольше.","{0}, on the {1} side the trail forks: {3} went {2} {4}, {6} {5} {7}. Which way? If you do not answer, in {8} h I will take the stronger trail myself. Packs are heavier — their trail holds longer."
+letter.track.fork_bare,"{0}, на {1} стороне след раздваивается. Куда идти? Если не ответите, через {2} ч пойду сам по более сильному следу.","{0}, on the {1} side the trail forks. Which way? If you do not answer, in {2} h I will take the stronger trail myself."
+letter.track.fork.packs,с поклажей,with packs
+letter.track.fork.light,налегке,travelling light
+letter.button.fork_way,Идти {0} ({1}),Go {0} ({1})
+letter.button.fork_self,Решай сам,Your call
+herald.track.fork,"{0} у развилки следа ждёт вашего слова: решит сам через {1} ч.","{0} waits at a fork of the trail for your word: will decide himself in {1} h."
+chronicle.track.fork,"У развилки следа {0} спросил, куда идти.","At a fork of the trail {0} asked which way to go."
+herald.track.fork_taken,"{0} не дождался ответа и сам пошёл по более сильному следу — {1}.","{0} had no answer and took the stronger trail himself — {1}."
+chronicle.track.fork_taken,"У развилки {0} сам выбрал более сильный след — {1}.","At the fork {0} chose the stronger trail himself — {1}."
+herald.track.fork_site,"{0}: ветка следа увела к брошенной стоянке, он возвращается к развилке.","{0}: the side trail led to an abandoned camp; he walks back to the fork."
+chronicle.track.fork_site,Ветка следа увела {0} к брошенной стоянке.,A side trail led {0} to an abandoned camp.
+herald.track.fork_camp,"{0}: ветка следа увела к другому их лагерю, он возвращается к развилке.","{0}: the side trail led to another camp of theirs; he walks back to the fork."
+chronicle.track.fork_camp,Ветка следа вывела {0} к другому их лагерю.,A side trail led {0} to another camp of theirs.
+letter.track.fork_astray.title,Ветка увела в сторону,The side trail led astray
+letter.track.fork_site,"{0}, ветка привела к брошенной стоянке на {1} стороне — их там нет, это место можно вычеркнуть. Возвращаюсь к развилке, буду там примерно через {2} ч.","{0}, the side trail led to an abandoned camp on the {1} side — they are not there, that place can be crossed out. I am walking back to the fork, there in about {2} h."
+letter.track.fork_camp,"{0}, ветка привела к другому их лагерю на {1} стороне. Набег шёл не оттуда, но этот лагерь теперь на карте. Возвращаюсь к развилке, буду там примерно через {2} ч.","{0}, the side trail led to another camp of theirs on the {1} side. The raid did not come from there, yet that camp is on the map now. I am walking back to the fork, there in about {2} h."
+ui.track.mode.awaiting_branch,ждёт ответа у развилки,waiting at a fork for your word
+ui.track.mode.reading_branch,читает ветку следа: отметка {0} из {1},reading a side trail: mark {0} of {1}
+ui.track.why.not_at_fork,Он не стоит у развилки,He is not at a fork
+ui.track.why.unknown_way,Такой дороги у развилки нет,There is no such way at the fork
+letter.button.review,Разбор,Review
+ui.review.title,Разбор набега,Review of the raid
+ui.review.summary,"Набег {0}: убито {1}, ушло живыми {2}.","The raid came {0}: {1} killed, {2} walked home alive."
+ui.review.legend,"Красные стрелки: путь налётчиков по городу. Синие точки: ваши защитники.","Red arrows: the raiders' way through the town. Blue dots: your defenders."
+ui.review.legend.loot,"Красные стрелки: путь налётчиков по городу. Мешок: откуда унесли добычу. Синие точки: ваши защитники.","Red arrows: the raiders' way through the town. Sack: where the loot was carried from. Blue dots: your defenders."
+ui.review.nothing,"Подсказок нет: подходы прикрыты, лишнего строить не нужно.","No tips: the ways in are covered, nothing more needs building."
+ui.review.tip.tower,"Башня здесь закрыла бы подход {0}.","A tower here would cover the way in {0}."
+ui.review.tip.wall,"Стена здесь перекрыла бы короткий путь от подхода к складу.","A wall here would cut the short way from the way in to the storage."
+ui.review.build,Построить здесь,Build here
+ui.review.close,Закрыть,Close
+title.clues,Следы у ворот,Tracks at the gate
+title.clues.sub,Они ушли {0},They went {0}
+title.clues.shield,"Брошенный щит клана {0}","A shield dropped by clan {0}"
+title.clues.shield_plain,Брошенный щит,A dropped shield
+title.clues.crows,Вороны летят вслед,The crows fly after them
+title.found,Лагерь найден,The camp is found
+title.found.sub,"{0} вышел на их лагерь: {1}.","{0} has found their camp: {1}."
+title.found.lost,здесь потерял след,lost the track here
+letter.button.show_map,Показать на карте,Show on the map
+letter.button.muster,Собрать войско,Muster the army
+cinema.clan.line_sign,"Это клан «{0}», вождь — {1}; на их щитах {2}. ","It is the {0} clan, led by {1}; their shields bear {2}. "
+clan.sign.skull,череп,a skull
+clan.sign.wolf,волчья голова,a wolf's head
+clan.sign.redhand,красная рука,a red hand
+clan.sign.tusks,два клыка,two tusks
+clan.sign.crow,ворон,a crow
+clan.sign.axe,топор,an axe
+clan.sign.moon,полумесяц,a crescent moon
+clan.sign.eye,глаз,an eye
+ui.readiness.line,"Готовность к войне: {0} из {1} (эпоха {2}, жители {3}, воины {4}, стены и башни {5}).","Readiness for war: {0} of {1} (era {2}, residents {3}, soldiers {4}, walls and towers {5})."
+ui.readiness.next,"Следующий шаг лагерей — {0}, при {1}.","The camps' next step: {0}, at {1}."
+ui.readiness.all,"Лагеря видят в вас равного врага: больше шагов нет.","The camps see you as an equal foe: no steps are left."
+ui.readiness.step.warcamp,военный лагерь,a war camp
+ui.readiness.step.ram,таран,the ram
+ui.readiness.step.envoy,посланник вождя,the chief's envoy
+herald.readiness.warcamp,"Слух с границы: {0} стягивают воинов — их стан растёт в военный лагерь.","Word from the border: {0} are gathering warriors — their camp grows into a war camp."
+chronicle.readiness.warcamp,"Слух с границы: {0} заметили, как вырос наш город, и строят военный лагерь.","Word from the border: {0} have seen our town grow and are building a war camp."
+letter.readiness.warcamp.title,Нас заметили,We have been noticed
+letter.readiness.warcamp.body,"{0}, купцы с границы рассказывают: {1} видят, как растёт наш город, и стягивают воинов. Их стан становится военным лагерем, и набеги будут крупнее прежних. Пора крепить стены и учить дружину.","{0}, the merchants from the border say {1} see our town grow and are gathering warriors. Their camp is becoming a war camp, and the raids will be bigger than before. Time to strengthen the walls and train the guard."
+letter.readiness.warcamp.sign,Купец с границы,A merchant from the border
+herald.readiness.ram,"Слух: {0} тешут таран у своего лагеря.","A rumour: {0} are hewing a ram by their camp."
+chronicle.readiness.ram,"{0} тешут таран у своего лагеря: наши ворота им больше не преграда.","{0} are hewing a ram by their camp: our gate is no longer enough to stop them."
+letter.readiness.ram.title,Тешут таран,They are hewing a ram
+letter.readiness.ram.body,"{0}, я слышал стук топоров у их лагеря: {1} тешут таран — для наших ворот. С ним они придут к стенам, а не к частоколу. Стрелки на стене и вылазка к тарану решат дело.","{0}, I heard axes by their camp: {1} are hewing a ram — for our gate. With it they will come to the walls, not to the palisade. Archers on the wall and a sally against the ram will decide it."
+letter.readiness.ram.sign,Ваш лазутчик,Your spy
+herald.readiness.envoy,"У ворот посланник: {0} больше не шлют малых шаек.","An envoy at the gate: {0} will send no more small bands."
+chronicle.readiness.envoy,"Посланник вождя: {0} считают нас равным врагом.","The chief's envoy: {0} hold us an equal foe."
+letter.readiness.envoy.title,Посланник вождя,The chief's envoy
+letter.readiness.envoy.body,"{0}, к воротам пришёл посланник: {1} говорят его устами. «Твой город стал крепостью. Наш вождь больше не шлёт мальчишек за зерном — теперь он придёт за стенами». Посланник ушёл, не взяв даров.","{0}, an envoy came to the gate, speaking for {1}: “Your town has become a fortress. Our chief sends no more boys for grain — now he will come for the walls.” The envoy left without taking any gifts."
+letter.readiness.envoy.sign,Привратник,The gatekeeper
+profession.levy.name,Копейщик,Spearman
+unit.unit_levy.name,Копейщик,Spearman
+build.reason.no_levy,Набор пуст,No recruits in the levy
+ui.build.result.no_levy,"Набор пуст: новобранцы приходят из округи по понедельникам утром","No recruits in the levy: the countryside sends them on Monday mornings"
+ui.command.reason.disband_in_alarm,во время тревоги из войска не уходят,nobody leaves the army during the alarm
+ui.command.reason.in_campaign,в походе,on the campaign
+ui.command.reason.not_a_soldier,это не солдат,not a soldier
+ui.recruit.role.levy,Копейщик (в наборе: {0}),Spearman (levy: {0})
+ui.recruit.role_name.levy,копейщика,a spearman
+ui.recruit.role_tip.levy,"Копейщик из набора: оружия со склада не нужно, слабее мечника. Не житель: дом и налог ему не нужны, ест и получает жалованье как солдат","Spearman of the levy: needs no weapon from a storage, weaker than a swordsman. No resident: needs no house and pays no tax, eats and is paid as a soldier"
+ui.card.levy.line,"Набор: {0} из {1} · +{2} в неделю","Levy: {0} of {1} · +{2} a week"
+ui.card.levy.training," · обучаются: {0}"," · in training: {0}"
+ui.card.levy.train,Обучить {0},Train {0}
+ui.card.levy.train_none,Обучить,Train
+ui.card.levy.train.tip,"Взять столько новобранцев из набора: казарма обучит их и даст им место. Мечнику и лучнику нужно оружие со склада. Жители остаются на своей работе","Take this many recruits of the levy: the barracks trains them and gives them a place. A swordsman and an archer need a weapon from a storage. The residents stay at their work"
+ui.card.levy.who,"Из набора: {0}, выйдут из казармы через {1} дн.","From the levy: {0}, out of the barracks in {1} d."
+ui.card.levy.residents,"Набор пуст: нанимаем жителей — город потеряет работников. Новобранцы придут в понедельник утром","The levy is empty: residents are hired — the town loses workers. Recruits come on Monday morning"
+ui.army.levy,"Набор: {0} из {1}, +{2} в неделю · служивых: {3} · обучаются: {4}","Levy: {0} of {1}, +{2} a week · servicemen: {3} · in training: {4}"
+ui.group.disband,Уволить,Disband
+ui.group.disband.tip,"Уволить выбранных солдат: новобранец уйдёт домой в набор, житель вернётся к работе, оружие — на склад. Не во время тревоги и не в походе","Disband the selected soldiers: a recruit goes home into the levy, a resident back to work, the weapon to the storage. Not during the alarm, not on a campaign"
+ui.gesture.select,Выбрать: ЛКМ или рамка,Select: left button or a box
+ui.gesture.act,Приказать: ПКМ по цели,Order: right button on the target
+ui.gesture.face,Строй лицом туда: ПКМ с протяжкой,Face the line: right button dragged
+ui.gesture.pause,Пауза: Пробел,Pause: Space
+ui.gesture.line,ЛКМ или рамка — выбрать · ПКМ — приказ · ПКМ с протяжкой — строй лицом туда · Пробел — пауза,Left button or box: select · right button: order · right drag: face the line · Space: pause
+ui.command.hint.face,ПКМ с протяжкой: строй лицом туда,Right drag: the line faces the drag
+ui.sign.button,Знак!,Sign!
+ui.sign.tip,"Полки, которым велели ждать знака, идут на врага все вместе","The regiments told to wait for the sign go at the enemy together"
+ui.sign.await_toast,Ждём вашего знака: полки держат место,Waiting for your sign: the regiments hold their ground
+ui.sign.nobody,Некому подавать знак: никто не ждёт,Nobody waits for the sign
+ui.ring.order.await,Ждать знака,Wait for the sign
+ui.ring.tip.await,"Ждать знака: полки держат место, пока вы не нажмёте «Знак!» — тогда все идут на врага вместе.","Wait for the sign: the regiments hold until you press «Sign!» — then all go at the enemy together."
+ui.battle.news,Вести,News
+ui.advice.title,Советник: что держит войско,Advisor: what holds the army up
+ui.battle.result.tile.fallen,Наши павшие,Our fallen
+ui.battle.result.tile.enemy,Врагов пало,Enemies fallen
+ui.battle.result.tile.fame,Слава,Fame
+ui.why.engine.title,Почему машина не работает,Why the engine does not work
+ui.why.building.title,Почему не работает,Why it does not work
+ui.why.arrivals.title,Почему не идут новые жители,Why no newcomers come
+ui.why.campaign.title,Почему поход не выступает,Why the march does not set out
+ui.why.engine.gone,Машины больше нет,The engine is gone
+ui.why.engine.crew,Расчёт: {0} из {1},Crew: {0} of {1}
+ui.why.engine.set_up,Собрана к бою,Set up for battle
+ui.why.engine.shot,Камни для выстрела на складе,Stones for a shot in the storage
+ui.why.engine.target,Есть цель,There is a target
+ui.why.engine.reach,Цель не ближе наименьшей дальности: {0} из {1} клеток,The target is not closer than the least reach: {0} of {1} tiles
+ui.why.building.gone,Здания нет,The building is gone
+ui.why.building.built,Построено: {0}%,Built: {0}%
+ui.why.building.crew,Работники: {0} из {1},Workers: {0} of {1}
+ui.why.building.input,Сырьё на складе,The materials in the storage
+ui.why.building.hold,Запас продукции ещё не дошёл до «держать»,The stock of the product has not reached its hold yet
+ui.why.building.room,На складах есть место для продукции,The storages have room for the product
+ui.why.building.garrison,Гарнизон: {0} из {1},Garrison: {0} of {1}
+ui.why.building.road,Дорога подходит ко входу,A road reaches the entrance
+ui.why.arrivals.center,Есть ратуша или костёр,There is a hall or a campfire
+ui.why.arrivals.room,Свободные места в домах: {0} (нужно {1}),Free places in houses: {0} ({1} wanted)
+ui.why.arrivals.limit,Жителей {0} из {1} (предел эпохи),Residents {0} of {1} (the era's limit)
+ui.why.arrivals.food,Еда на ближайшие дни: {0} из {1},Food for the coming days: {0} of {1}
+ui.why.arrivals.quiet,Спокойно: набегов нет,Quiet: no raids
+ui.why.campaign.target,Цель можно атаковать,The target can be attacked
+ui.why.campaign.scouted,Лагерь разведан,The camp is scouted
+ui.why.campaign.hero,Вождь свободен,The chief is free
+ui.why.campaign.busy,Другого похода нет,No other march is out
+ui.why.campaign.army,Есть кого вести,There is somebody to lead
+ui.why.campaign.route,Путь к лагерю найден,A way to the camp is found
+ui.why.campaign.other,Поход не может выступить,The march cannot set out
+ui.why.campaign.home,"Дома угроза: выступят, когда она минёт",A threat at home: they set out when it is over
+ui.why.advice.sign,Полков ждёт знака: {0},Regiments waiting for the sign: {0}
+ui.why.fix.crew,К машине,To the engine
+ui.why.fix.stock,Подвезти,Bring
+ui.why.fix.order,Дать приказ,Give an order
+ui.why.fix.assign,Назначить,Assign
+ui.why.fix.hold,Изменить,Change
+ui.why.fix.storage,Склад,Storage
+ui.why.fix.recruit,Нанять,Recruit
+ui.why.fix.road,Дорога,Road
+ui.why.fix.hall,Ратуша,Hall
+ui.why.fix.houses,Дома,Houses
+ui.why.fix.era,Эпоха,Era
+ui.why.fix.food,Еда,Food
+ui.why.fix.target,Цель,Target
+ui.why.fix.scout,Разведать,Scout
+ui.why.fix.hero,Вождь,Chief
+ui.why.fix.party,Поход,March
+ui.why.fix.army,Войско,Army
+ui.why.fix.sign,Знак!,Sign!
+ui.why.hint.crew,Расчёт — бойцы рядом с машиной: подведите к ней полк правой кнопкой.,The crew are fighters beside the engine: bring a regiment to it with the right button.
+ui.why.hint.stock,Нужных припасов нет на складах: привезите их или изготовьте.,The supplies are not in the storages: bring or make them.
+ui.why.hint.order,Дайте машине цель правой кнопкой: она бьёт не ближе наименьшей дальности.,Give the engine a target with the right button: it does not strike closer than its least reach.
+ui.why.hint.assign,Поставьте работника кнопкой «+» на карточке здания.,Put a worker on with the «+» of the building's card.
+ui.why.hint.hold,Запас продукции дошёл до «держать»: поднимите предел или потратьте запас.,The stock reached its hold: raise the limit or spend the stock.
+ui.why.hint.storage,Складам не хватает места: постройте ещё склад или улучшите имеющийся.,The storages are full: build another or upgrade one.
+ui.why.hint.recruit,В гарнизоне никого: наймите солдат кнопкой на карточке здания.,Nobody garrisons it: hire soldiers with the button on the building's card.
+ui.why.hint.road,Проложите дорогу к входу: дома у дороги живут лучше.,Lay a road to the entrance: houses by a road do better.
+ui.why.hint.hall,Без ратуши или костра никто не придёт: поставьте её.,Nobody comes without a hall or a campfire: build one.
+ui.why.hint.houses,Свободных мест в домах нет: постройте дом.,There are no free places in the houses: build a house.
+ui.why.hint.era,Дома и эпоха держат число жителей: улучшите ратушу.,The era caps the residents: upgrade the hall.
+ui.why.hint.food,Еды не хватит на новых жителей: засейте поля или запаситесь.,The food will not feed newcomers: sow fields or lay in stores.
+ui.why.hint.target,Выберите другую цель: эту сейчас нельзя атаковать.,Choose another target: this one cannot be attacked now.
+ui.why.hint.scout,"Разведайте лагерь: пока его центр не виден, поход не выступит.",Scout the camp: the march does not set out until its centre is seen.
+ui.why.hint.hero,"Вождь занят или пал: дождитесь, когда он освободится.",The chief is busy or down: wait until he is free.
+ui.why.hint.party,Другой поход ещё в пути: дождитесь его возвращения.,Another march is still out: wait for it to come back.
+ui.why.hint.army,Нет солдат: наймите их в казарме или возьмите из набора.,No soldiers: hire them at the barracks or take them from the levy.
+ui.why.hint.sign,Нажмите «Знак!» внизу: полки пойдут вместе.,Press «Sign!» below: the regiments go together.
+ui.newgame.arms,Герб рода,Family arms
+ui.newgame.arms_hint,Герб и цвета на ратуше и знамёнах. По умолчанию их выбирает зерно.,The arms and colours on the hall and banners. The seed picks them unless you do.
+ui.newgame.arms_other,Другой герб,Other arms
+ui.aim.hit,Попадёт {0} %,Hit chance {0} %
+ui.aim.too_close,Слишком близко: бьёт от {0},Too close: shoots from {0}
+ui.aim.too_far,Не достаёт: дальность {0},Out of reach: range {0}
+ui.aim.strength,Прочность {0} из {1},Strength {0} of {1}
+building.infirmary.name,Лазарет,Infirmary
+building.infirmary.desc,"Лазарет — длинный белёный дом с койками для раненых. Раненый на койке встаёт за несколько дней, при лекаре — вдвое быстрее. Без свободной койки он лежит дома дольше и может умереть от ран.","The infirmary is a long whitewashed house with beds for the wounded. A wounded fighter in a bed rises in a few days, twice as fast while a healer works. Without a free bed he lies at home longer and may die of his wounds."
+event.combat.resident_wounded,"{0} ранен, его унесли с поля","{0} is wounded and carried off the field"
+event.combat.resident_recovered,{0} встал после ран,{0} rose from his wounds
+event.combat.resident_died_of_wounds,{0} умер от ран,{0} died of his wounds
+ui.battle.result.losses,Пали {0} · Ранены {1},Fallen {0} · Wounded {1}
+ui.card.slot.wounded,ранен {0}ч,hurt {0}h
+ui.card.beds,Койки · {0} из {1},Beds · {0} of {1}
+ui.card.beds.healer,Койки · {0} из {1} · с лекарем вдвое быстрее,Beds · {0} of {1} · twice as fast with the healer
+ui.campaign.stripes.wounded,Носилки: {0} из {1},Stretchers: {0} of {1}
+ui.battle.stretchers,Носилки {0}/{1},Stretchers {0}/{1}
+ui.battle.stretchers_tip,"Раненые в обозе и места на носилках (по повозкам). Раненый встанет дома через несколько дней; без места павший гибнет","Wounded in the train and places on stretchers (by wagons). A wounded rises at home in a few days; without a place the fallen dies"
+herald.regiment_titled,"Полк №{1} заслужил имя: «{0}»!","Regiment No. {1} has earned a name: «{0}»!"
+chronicle.regiment_titled,"Полк №{1} получил имя «{0}».","Regiment No. {1} was given the name «{0}»."
+herald.regiment_banner_lost,"Полк №{0} бежал и бросил знамя: до победы дух его ниже.","Regiment No. {0} broke and left its banner: its spirit is lower until a victory."
+chronicle.regiment_banner_lost,"Полк №{0} бежал с поля и потерял знамя.","Regiment No. {0} fled the field and lost its banner."
+chronicle.regiment_fallen,"{0} из полка №{1} пал в бою.","{0} of regiment No. {1} fell in battle."
+herald.trophy.camp_banner,"Знамя лагеря ({0}) повешено в зале трофеев: знамён {1}.","The banner of a camp ({0}) hangs in the hall of trophies: {1} banners."
+chronicle.trophy.camp_banner,"Знамя лагеря ({0}) взято и повешено в зале трофеев. Знамён: {1}.","The banner of a camp ({0}) was taken and hung in the hall of trophies. Banners: {1}."
+herald.trophy.chief_banner,"Знамя вождя твердыни — в нашем зале: наш вождь выше на уровень!","The banner of the stronghold's chief is in our hall: our chief rises a level!"
+chronicle.trophy.chief_banner,"Знамя вождя твердыни повешено в зале трофеев. Знамён вождей: {1}.","The banner of the stronghold's chief was hung in the hall of trophies. Chiefs' banners: {1}."
+herald.trophy.engine,"{0} — в арсенале: следующая постройка даром.","A {0} is in the arsenal: the next one is built for free."
+chronicle.trophy.engine,"{0} взят у врага и записан в арсенал.","A {0} was taken from the enemy and entered in the arsenal."
+herald.trophy.tech,"Пленный мастер научил нас: {0}.","A captive master taught us: {0}."
+chronicle.trophy.tech,"Пленный мастер остался у нас и научил: {0}.","A captive master stayed with us and taught: {0}."
+ui.chronicle.tab.regiments,Полки,Regiments
+ui.regiment.none,"Полков пока нет: полк — это отряд воинов, не ополчение.","No regiments yet: a regiment is a squad of fighters, not the militia."
+ui.regiment.unnamed,Полк №{0},Regiment No. {0}
+ui.regiment.record,"Воинов: {0} · битв: {1} · убито врагов: {2} · {3}","Fighters: {0} · battles: {1} · enemies killed: {2} · {3}"
+ui.regiment.no_stars,без звёзд,no stars
+ui.regiment.titled,"Имя «{0}»: {1}","Name «{0}»: {1}"
+ui.regiment.no_title,"Имени пока нет: его дают за {0} волков, удержанные ворота, первыми на стене, взятый зал вождя или выстоянную Орду.","No name yet: it is earned by {0} wolves, a gate held, first on the wall, a chief's hall taken or the Horde withstood."
+ui.regiment.banner_lost,"Знамя потеряно: дух полка ниже на {0} % до следующей победы.","The banner is lost: the regiment's spirit is {0} % lower until its next victory."
+ui.regiment.fallen,Павшие: {0},The fallen: {0}
+ui.regiment.fallen_none,Павших по именам нет.,No fallen by name.
+ui.regiment.rename_hint,Своё имя полка,Your name for the regiment
+ui.regiment.rename,Назвать,Name it
+ui.regiment.title.wolf_pelts,Волчьи шкуры,Wolf Pelts
+ui.regiment.title.wolf_pelts.how,"убили {0} волков и всадников на волках","killed {0} wolves and wolf riders"
+ui.regiment.title.gate_keepers,Привратники,Gatekeepers
+ui.regiment.title.gate_keepers.how,"удержали ворота в отбитом набеге","held the gate in a beaten-off raid"
+ui.regiment.title.wall_first,Первые на стене,First on the Wall
+ui.regiment.title.wall_first.how,"первыми взошли на вражескую стену во взятом штурме","were first on the enemy's wall in a won storm"
+ui.regiment.title.hall_breakers,Ломатели залов,Hall Breakers
+ui.regiment.title.hall_breakers.how,"бились при взятии зала вождя твердыни","fought when the chief's hall of a stronghold was taken"
+ui.regiment.title.horde_survivors,Пережившие Орду,Horde Survivors
+ui.regiment.title.horde_survivors.how,"выстояли против Великой Орды","withstood the Great Horde"
+ui.trophy.hall,Зал трофеев,Hall of trophies
+ui.trophy.empty,"Зал пуст: знамёна берут в разграбленных и взятых лагерях и у вождей твердынь, мастеров — среди пленных.","The hall is empty: banners are taken in plundered and taken camps and from the strongholds' chiefs, masters among the captives."
+ui.trophy.camp_banners,"Знамён лагерей: {0} — дух полков +{1} % (предел +{2} %)","Camp banners: {0}, regiments' spirit +{1} % (at most +{2} %)"
+ui.trophy.chief_banners,"Знамён вождей: {0} — вождь выше на {1} ур.","Chiefs' banners: {0}, the chief is {1} level(s) higher"
+ui.trophy.engine,"Арсенал: {0} ×{1} — следующая постройка даром и сразу","Arsenal: {0} ×{1}, the next one is free and ready at once"
+ui.trophy.tech,"Мастер научил: {0} — {1}","A master taught: {0}: {1}"
+ui.trophy.tech.mine_shoring,Крепь подкопа,Mine shoring
+ui.trophy.tech.mine_shoring.tip,"подкоп роется вдвое быстрее","a siege mine is dug twice as fast"
+ui.factions.captive.apprentice,В ученики,Make a master
+ui.factions.captive.apprentice.tip,"Пленный останется у нас мастером и научит: {0} ({1}). Без выкупа, отношение не меняется.","The captive stays with us as a master and teaches: {0} ({1}). No ransom; the relation does not change."
+ui.factions.refused.no_master,Этот пленный ничему не научит,This captive has nothing to teach
+ui.factions.refused.nothing_to_learn,Мастера уже научили всему,The masters have taught everything already
+ui.command.reason.no_master,этот пленный ничему не научит,this captive has nothing to teach
+ui.command.reason.nothing_to_learn,мастера уже научили всему,the masters have taught everything already

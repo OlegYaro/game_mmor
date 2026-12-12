@@ -34,6 +34,9 @@ public partial class AdvisorPanel : PanelContainer
     public const double DoneSeconds = 1.6;
 
     private const double RefreshSeconds = 0.25;
+
+    // Step 3b wave 3б.5: the step of the way whose line offers the board of the clues while a search is open (data/ui/advisor.json).
+    private const string ScoutStepId = "scout_camp";
     private const double SaveEverySeconds = 5;
     private const float FadeSeconds = 0.35f;
 
@@ -47,6 +50,7 @@ public partial class AdvisorPanel : PanelContainer
     private Line _next = null!;
     private Line _arc = null!;
     private KitButton _fix = null!;
+    private KitButton _search = null!;
     private VBoxContainer _more = null!;
     private VBoxContainer _others = null!;
     private Label _waiting = null!;
@@ -65,6 +69,7 @@ public partial class AdvisorPanel : PanelContainer
     private Label _founding = null!;
     private Label _requests = null!;
     private Label _prosperity = null!;
+    private Label _lesson = null!;
     private long _foundingLeft;
     private Label _caps = null!;
     private Label _count = null!;
@@ -81,6 +86,12 @@ public partial class AdvisorPanel : PanelContainer
 
     /// <summary>The hero should be the one the orders go to and the camera should follow him (the fix of a problem that asks to gather).</summary>
     public event Action? HeroRequested;
+
+    /// <summary>Step 3b wave 3б.5 (A2-04): the window «Мир» should open on the board of the clues (the step «Разведайте лагерь орков» while a search is open).</summary>
+    public event Action? SearchRequested;
+
+    /// <summary>The «Розыск» button under the way's line (smoke tests).</summary>
+    public KitButton SearchButton => _search;
 
     /// <summary>The advisor's logic, or null without the data.</summary>
     public Advisor? Advisor => _advisor;
@@ -221,6 +232,17 @@ public partial class AdvisorPanel : PanelContainer
         nextTitle.CustomMinimumSize = new Vector2(inner, 0);
         _next = new Line(nextTitle, nextTitle, string.Empty);
         _body.AddChild(nextTitle);
+
+        // Step 4, wave 4.3 (A2-28): the ticks of the first raid's lesson, from the hunter's rumour until the raid is over.
+        _lesson = Small(inner);
+        _lesson.Name = "Lesson";
+        _lesson.Visible = false;
+        _body.AddChild(_lesson);
+
+        // Step 3b wave 3б.5 (A2-04): the step of scouting a camp, while a search is open, opens the board of the clues.
+        _search = new KitButton("AdvisorSearch", ButtonKind.Ghost, "ui.advisor.search") { TooltipText = "ui.advisor.search.tip", Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        _search.Pressed += PressSearch;
+        _body.AddChild(_search);
         Label arcTitle = LineLabel(UiTheme.Muted);
         arcTitle.CustomMinimumSize = new Vector2(inner, 0);
         _arc = new Line(arcTitle, arcTitle, UiTheme.Muted);
@@ -320,9 +342,21 @@ public partial class AdvisorPanel : PanelContainer
             case FixIntent.Select:
                 SelectRequested?.Invoke(action.Target);
                 break;
+            case FixIntent.Search:
+                SearchRequested?.Invoke(); // step 3b, wave 3б.11 (A2-19): where they hold the resident is what the board looks for
+                break;
         }
 
         _sinceRefresh = RefreshSeconds;
+    }
+
+    /// <summary>«Розыск»: asks for the board of the clues in the window «Мир» (step 3b wave 3б.5; smoke tests press it).</summary>
+    public void PressSearch()
+    {
+        if (_search.Visible)
+        {
+            SearchRequested?.Invoke();
+        }
     }
 
     public override void _Notification(int what)
@@ -484,6 +518,14 @@ public partial class AdvisorPanel : PanelContainer
             _next.Set(null, string.Empty, string.Empty);
         }
 
+        _search.Visible = advisor.Next?.Def.Id == ScoutStepId && SearchText.HasOpen(sim);
+        string? lesson = LessonText(this, sim, advisor.Data.FirstRaid);
+        _lesson.Visible = lesson is not null;
+        if (lesson is not null && _lesson.Text != lesson)
+        {
+            _lesson.Text = lesson;
+            _lesson.ThemeTypeVariation = UiTheme.WarnText;
+        }
         ShowArc(advisor);
         ShowHead(sim, advisor);
         ShowFounding(sim);
@@ -791,6 +833,26 @@ public partial class AdvisorPanel : PanelContainer
         4 => "IV",
         _ => level.ToString(CultureInfo.InvariantCulture),
     };
+
+    /// <summary>The lesson's line as shown, or empty (smoke tests and the review shots read it).</summary>
+    public string LessonLine => _lesson.Visible ? _lesson.Text : string.Empty;
+
+    /// <summary>
+    /// Step 4, wave 4.3 (A2-28): «Урок первого набега: ✓ стража или ополчение · ✗ колокол при вести дозорного · ✗ частокол у склада» while the first
+    /// raid's lesson is pending (<see cref="Advisor.Lesson"/>), or null; the raid's banner shows the same line.
+    /// </summary>
+    public static string? LessonText(Node node, Simulation sim, FirstRaidLessonDef? lesson)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        IReadOnlyList<LessonTickState> ticks = Advisor.Lesson(sim, lesson);
+        if (ticks.Count == 0)
+        {
+            return null;
+        }
+
+        string parts = string.Join("  ·  ", ticks.Select(t => (t.State.Met ? "✓ " : "✗ ") + node.Tr("goal.first_raid." + t.Id)));
+        return string.Format(CultureInfo.InvariantCulture, node.Tr("goal.first_raid.title"), parts);
+    }
 
     private static void Apply(Label label, StateLine line)
     {

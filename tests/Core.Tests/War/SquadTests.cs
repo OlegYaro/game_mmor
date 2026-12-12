@@ -26,7 +26,8 @@ public sealed class SquadTests
     {
         Simulation sim = NewSiege();
         GameWorld world = sim.World!;
-        (int x, int y) = FlatArea(sim, 12, 4, level: false);
+        Assert.Equal(24, Rules.SquadMax); // step 4 wave 4.6 (A3-25): a regiment of 24
+        (int x, int y) = FlatArea(sim, Rules.SquadMax + 2, 4, level: false);
         var warriors = new List<EntityId>();
         for (int i = 0; i < Rules.SquadMax + 1; i++)
         {
@@ -90,7 +91,7 @@ public sealed class SquadTests
     {
         Simulation sim = NewSiege();
         GameWorld world = sim.World!;
-        (int x, int y) = FlatArea(sim, 12, 4, level: false);
+        (int x, int y) = FlatArea(sim, Rules.SquadMax + 2, 4, level: false);
         List<EntityId> guards = [.. Enumerable.Range(0, Rules.SquadMax + 1).Select(i => Posted(sim, x + i, y))];
         sim.Step(sim.Content.Combat.ThinkIntervalTicks);
         int index = world.Combat.SquadIndexOf(guards[0]);
@@ -160,6 +161,59 @@ public sealed class SquadTests
         Assert.Equal(squad.Morale >= MoraleRules.SteadyMin ? MoraleState.Steady : MoraleState.Wavering, squad.State);
         Assert.All(living, m => Assert.False(Core.Combat.Morale.Waits(world, m, world.CombatOrders.Get(m))));
         StepUntil(sim, () => living.All(m => TileOf(sim, m) == (posts[m].Tile % world.Size, posts[m].Tile / world.Size)), 600);
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.2 (AX65): a fighter of a broken squad that no way leads home from (a search that gives only a part of the way) walks
+    /// that part with its rally point itself as the goal, so it counts as on its way home and searches again only every
+    /// <c>approachRepathTicks</c>; it used to take the part's end as its goal and search again in every tick.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-COMBAT")]
+    [Trait("Req", "NFR-02")]
+    public void AFighterFleeingFartherThanOneSearchWalksThePartOfTheWayWithItsRallyPointAsTheGoal()
+    {
+        // The storm stand's map (ArmyScaleBenchmarkTests): the town at the hero's start, the guards 40 tiles short of the nearest orc
+        // camp, about 750 tiles from home, where one search (AgentMovement.NodeLimit) finds only a part of the way.
+        int size = 2048;
+        Simulation sim = Simulation.CreateNewGame(Core.Tests.Jobs.JobTestWorld.Quiet, new NewGameOptions(1001, size, Difficulty.Normal), null,
+            Core.Tests.Sim.Strategies.StrategyRunner.Map(1001, size));
+        sim.Step();
+        GameWorld world = sim.World!;
+        Buildings.BuildingTestWorld.Build(sim, "campfire");
+        (int sx, int sy) = TileOf(sim, world.HeroEntity);
+        SettlementRecord camp = world.Factions.SettlementsList.Where(s => s.Faction == Orc)
+            .OrderBy(s => ((long)(s.X - sx) * (s.X - sx)) + ((long)(s.Y - sy) * (s.Y - sy))).First();
+        List<EntityId> guards = [.. Enumerable.Range(0, 6).Select(i => Posted(sim, camp.X - 40 + (i % 3), camp.Y + (i / 3)))];
+        sim.Step(sim.Content.Combat.ThinkIntervalTicks);
+        Assert.True(Squads.TryGet(world, guards[0], out SquadRecord squad));
+        int rally = Squads.RallyTile(sim, world, squad);
+        (int rx, int ry) = (rally % world.Size, rally / world.Size);
+        Core.Pathfinding.Pathfinder pathfinder = world.PathfinderFor(Core.Pathfinding.PathSide.Player);
+        Assert.Equal(Core.Pathfinding.PathStatus.Partial, AgentMovement.FindPath(pathfinder, Tile(sim, TileOf(sim, guards[0]).X, TileOf(sim, guards[0]).Y), rally,
+            MoraleRules.RallyReachTiles, []).Status);
+
+        // Three fall: the squad breaks and flees.
+        foreach (EntityId fallen in squad.Members.Where(m => m != squad.Leader).Take(2).Append(squad.Leader).ToList())
+        {
+            CombatRules.Damage(sim, fallen, 10_000, EntityId.None);
+        }
+
+        Assert.True(Squads.TryGetById(world, squad.Id, out squad));
+        Assert.Equal(MoraleState.Routing, squad.State);
+        EntityId runner = squad.Members.First(m => CombatRules.IsAlive(sim, m));
+        int before = AgentMovement.Distance(TileOf(sim, runner).X, TileOf(sim, runner).Y, rx, ry);
+        sim.Step(2);
+        Core.Heroes.Mover mover = world.Movers.Get(runner);
+        Assert.True(mover.IsMoving, "the runner sets off");
+        Assert.Equal(rally, mover.Goal);
+        int end = mover.Path[^1];
+        Assert.True(AgentMovement.Distance(end % size, end / size, rx, ry) > MoraleRules.RallyReachTiles, "its way is a part of the way home");
+
+        // It goes on towards home.
+        sim.Step(60);
+        (int ax, int ay) = TileOf(sim, runner);
+        Assert.True(AgentMovement.Distance(ax, ay, rx, ry) < before, $"the runner came nearer home ({ax},{ay}; rally {rx},{ry})");
     }
 
     [Fact]
@@ -450,7 +504,7 @@ public sealed class SquadTests
         sim.Step();
         Assert.Equal(Rules.QueueMax, Squads.Of(sim).Single().Queue.Count);
         Assert.Contains(world.CombatEvents, e => e.Kind == CombatEventKind.CommandRejected && e.Reason == SquadOrders.QueueFull);
-        sim.Enqueue(new CommandHoldCommand(new UnitSelection([guards[0]])));
+        sim.Enqueue(UnitOrderCommand.Hold(new UnitSelection([guards[0]])));
         sim.Step();
         Assert.Equal(SquadOrder.None, Squads.Of(sim).Single().Order);
         Assert.Empty(Squads.Of(sim).Single().Queue);

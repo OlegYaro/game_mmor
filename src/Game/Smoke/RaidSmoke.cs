@@ -19,7 +19,8 @@ namespace Game.Smoke;
 /// farmer; the console forces an orc raid. At the warning the HUD's raid panel shows the alarm and the arrow of the
 /// warning's direction, a toast comes, the minimap marks the entry; the farmer shelters and is not drawn; at the arrival the
 /// minimap marks the raiders; the bell ends the alarm. The sound (ADR 0017) plays the warning: the voice pool starts at least
-/// one sound and the music turns to the threat. Returns null when everything passed, otherwise the reason.
+/// one sound and the music turns to the threat. Then a raid the camps decide (step 3b, wave 3б.7) comes on the ladder of threats: at a campfire the
+/// thieves, and the raid block's head names the step and its band of fighters. Returns null when everything passed, otherwise the reason.
 /// </summary>
 public static class RaidSmoke
 {
@@ -184,6 +185,38 @@ public static class RaidSmoke
         }
 
         GD.Print($"Smoke raid: warning from the {direction} with the arrow, alarm, minimap marks, {raiders} raiders, bell OK");
+        return LadderStep(sim, world, panel, party.Faction);
+    }
+
+    // Step 3b, wave 3б.7 (A2-26): a raid the camps decide (not the console's) climbs the ladder of threats; at a campfire it is the thieves, and
+    // the raid block names the step and its band of fighters at the warning.
+    private static string? LadderStep(CoreSimulation sim, GameWorld world, RaidPanel panel, byte faction)
+    {
+        if (!RaidParty.TryLaunch(sim, world, faction, PartyKind.Raid, 0, 0, out PartyRecord? party, out string? why, ladder: true) || party is null)
+        {
+            return "raid: the camps' raid was not decided: " + why;
+        }
+
+        if (RaidTiers.Of(sim.Content, party.Tier) is not { Id: "theft" } tier)
+        {
+            return $"raid: the camps' raid at a campfire is on step {party.Tier}, not the thieves";
+        }
+
+        while (sim.Tick < party.WarnTick)
+        {
+            sim.Step();
+        }
+
+        panel.Refresh(0.1);
+        CompassDirection direction = RaidParty.DirectionFromCenter(sim, world, party.EntryTile);
+        string head = RaidPanel.ArrowOf(direction) + " " + string.Format(System.Globalization.CultureInfo.InvariantCulture, panel.Tr(EnemyIntent.TierHeadKey(tier.Id)),
+            panel.DirectionName(direction), tier.MinFighters, tier.MaxFighters);
+        if (!panel.IncomingText.StartsWith(head, StringComparison.Ordinal))
+        {
+            return $"raid: the raid block reads '{panel.IncomingText}', not the step '{head}'";
+        }
+
+        GD.Print($"Smoke raid: the camps' raid names its step: '{head}'");
         return null;
     }
 }

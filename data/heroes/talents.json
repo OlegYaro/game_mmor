@@ -3,7 +3,7 @@
   "items": [
     { "id": "warlord_banner", "branch": "warlord", "rank": 1, "effects": [ { "kind": "banner_attack", "value": 2 }, { "kind": "banner_defense", "value": 2 }, { "kind": "banner_radius", "value": 6 } ] },
     { "id": "warlord_front", "branch": "warlord", "rank": 2, "effects": [ { "kind": "stand_in_alarm", "value": 1 }, { "kind": "hero_attack", "value": 2 }, { "kind": "hero_defense", "value": 2 } ] },
-    { "id": "warlord_drill", "branch": "warlord", "rank": 3, "effects": [ { "kind": "train_cycles", "value": 1 } ] },
+    { "id": "warlord_drill", "branch": "warlord", "rank": 3, "effects": [ { "kind": "regiment_stars", "value": 1 } ] },
     { "id": "warlord_horn", "branch": "warlord", "rank": 4, "effects": [ { "kind": "militia_share", "value": 200 }, { "kind": "militia_attack", "value": 1 }, { "kind": "militia_defense", "value": 1 } ] },
     { "id": "steward_tax", "branch": "steward", "rank": 1, "effects": [ { "kind": "tax_per_resident", "value": 500 } ] },
     { "id": "steward_builder", "branch": "steward", "rank": 2, "effects": [ { "kind": "build_permille", "value": 500 } ] },

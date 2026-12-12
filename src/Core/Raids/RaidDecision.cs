@@ -45,6 +45,7 @@ public static class RaidDecision
     {
         ContentCatalog content = sim.Content;
         FactionTable table = world.Factions;
+        WarReadiness.Hour(sim, world); // step 4, wave 4.4 (A3-01): a step of the readiness for war first reached is told
         int interval = content.Raids.DifficultyOf(sim.Difficulty).IntervalPermille;
         bool grace = IsInGrace(sim, world);
         bool retaliation = RetaliationPending(world);
@@ -60,9 +61,23 @@ public static class RaidDecision
                 continue;
             }
 
-            if (interval == 0 || grace || retaliation || quiet || sim.Tick < state.CooldownUntilTick || HasPartyOut(world, state.Faction)
+            if (interval == 0 || retaliation || quiet || sim.Tick < state.CooldownUntilTick || HasPartyOut(world, state.Faction)
                 || !HasSettlement(world, state.Faction))
             {
+                continue;
+            }
+
+            if (grace)
+            {
+                // Step 4, wave 4.3 (AX66 (в)): the first raid's lesson is decided a day before the ordinary first raid would come, the grace
+                // or not (the grace only holds the anger); the threshold the cycle will roll once the grace is over is looked at, and rolled
+                // only when the lesson is decided (the same draw, in the same order before the raid's own).
+                if (FirstRaidLesson.Plans(content, world) && RelationRules.Get(sim, FactionIds.Player, state.Faction) <= content.Factions.HostileRelation)
+                {
+                    wealth = wealth < 0 ? GoodsWealth(sim) : wealth;
+                    TryLesson(sim, world, i, state, wealth);
+                }
+
                 continue;
             }
 
@@ -92,11 +107,37 @@ public static class RaidDecision
             state = state with { Anger = (int)Math.Min(int.MaxValue, anger) };
             table.StatesList[i] = state;
             if (state.Anger >= state.CycleThreshold && !RaidUnderway(world)
-                && RaidParty.TryLaunch(sim, world, state.Faction, PartyKind.Raid, 0, 0, out _, out _))
+                && RaidParty.TryLaunch(sim, world, state.Faction, PartyKind.Raid, 0, 0, out _, out _, ladder: true)) // step 3b (A2-26): on the ladder of threats
             {
                 table.StatesList[i] = state with { Anger = 0, CycleThreshold = FactionTable.NoThreshold };
             }
+            else if (FirstRaidLesson.Plans(content, world))
+            {
+                TryLesson(sim, world, i, state, wealth); // step 4, wave 4.3 (AX66 (в)): a day before the ordinary first raid would come
+            }
         }
+    }
+
+    // Step 4, wave 4.3 (A2-28, AX66 (в)): the first raid's lesson is decided in the hour that lets it arrive, a day later, at its hour nearest to the
+    // ordinary first raid's arrival (RaidForecast.OrdinaryArrival): the raids' calendar stays where it was. The cycle ends as with a raid decided.
+    private static void TryLesson(Simulation sim, GameWorld world, int index, FactionState state, long wealth)
+    {
+        int relation = RelationRules.Get(sim, FactionIds.Player, state.Faction);
+        bool unrolled = state.CycleThreshold == FactionTable.NoThreshold;
+        FactionState seen = unrolled ? state with { CycleThreshold = PeekThreshold(sim) } : state;
+        if (RaidUnderway(world) || !FirstRaidLesson.DueNow(sim, RaidForecast.OrdinaryArrival(sim, world, seen, relation, wealth)))
+        {
+            return;
+        }
+
+        if (unrolled)
+        {
+            RollThreshold(sim); // the cycle's draw, as the grace's end would take it
+        }
+
+        world.Factions.StatesList[index] = RaidParty.TryLaunch(sim, world, state.Faction, PartyKind.Raid, 0, 0, out _, out _, ladder: true, lessonOnly: true)
+            ? state with { Anger = 0, CycleThreshold = FactionTable.NoThreshold }
+            : seen;
     }
 
     /// <summary>
@@ -344,6 +385,33 @@ public static class RaidDecision
         return true;
     }
 
+    /// <summary>
+    /// Step 4, wave 4.13 (A3-21): the player took <paramref name="settlement"/> of <paramref name="faction"/> (<see cref="TakeRules"/>): the clan comes to
+    /// win it back — a <see cref="PartyKind.Retaliation"/> named after the taken camp, decided <see cref="TakeDef.RetakeMinDays"/>..<see cref="TakeDef.RetakeMaxDays"/>
+    /// days ahead (a hash roll, <see cref="TakeRules.RetakeDelay"/>: no stream draw) and from then on a retaliation like any other. Its end decides
+    /// the camp (<see cref="TakeRules.OnRetaliationEnd"/>). The decision tick, or <see cref="FactionTable.Never"/> (nothing planned) on the
+    /// peaceful difficulty, for a faction whose race does not retaliate, or without a world.
+    /// </summary>
+    public static long ScheduleRetake(Simulation sim, byte faction, int settlement)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !world.Factions.IsSetUp || !FactionIds.IsAi(sim.Content, faction)
+            || !FactionIds.RaceOf(sim.Content, faction).Retaliates || sim.Content.Raids.DifficultyOf(sim.Difficulty).IntervalPermille == 0)
+        {
+            return FactionTable.Never;
+        }
+
+        long tick = sim.Tick + TakeRules.RetakeDelay(sim, settlement, sim.Tick);
+        FactionTable table = world.Factions;
+        int id = table.NextPartyId;
+        table.NextPartyId = id + 1;
+        table.PartiesList.Add(new PartyRecord(id, faction, PartyKind.Retaliation, settlement, Building.PlayerSettlement, 0, [], PartyState.Scheduled,
+            tick, FactionTable.Never, FactionTable.Never, FactionTable.Never, -1, 0, FactionTable.Never));
+        sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{faction} plans to win settlement {settlement} back at tick {tick}",
+            LogField.Of("faction", FactionIds.NameOf(sim.Content, faction)), LogField.Of("settlement", settlement), LogField.Of("tick", tick));
+        return tick;
+    }
+
     /// <summary>True while any party is on its way to the player or on the player's map (not yet home): one raid at a time.</summary>
     public static bool RaidUnderway(GameWorld world)
     {
@@ -402,11 +470,16 @@ public static class RaidDecision
     }
 
     // The threshold of a new cycle: angerThreshold × (1000 + r) / 1000, r uniform in ±thresholdSpreadPermille.
-    private static int RollThreshold(Simulation sim)
+    private static int RollThreshold(Simulation sim) => RollThreshold(sim, sim.Rng[RngStreamId.Factions]);
+
+    // The threshold the next roll will give, the stream untouched (step 4, wave 4.3: the lesson looks ahead in the grace).
+    private static int PeekThreshold(Simulation sim) => RollThreshold(sim, new Xoshiro256StarStar(sim.Rng[RngStreamId.Factions].GetState()));
+
+    private static int RollThreshold(Simulation sim, Xoshiro256StarStar rng)
     {
         RaidBalanceDef raids = sim.Content.Raids;
         int spread = raids.ThresholdSpreadPermille;
-        int r = sim.Rng[RngStreamId.Factions].NextInt((2 * spread) + 1) - spread;
+        int r = rng.NextInt((2 * spread) + 1) - spread;
         return (int)Math.Max(1, (long)raids.AngerThreshold * (Permille + r) / Permille);
     }
 }

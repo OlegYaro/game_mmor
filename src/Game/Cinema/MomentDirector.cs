@@ -3,6 +3,7 @@ using Core.Combat;
 using Core.Content;
 using Core.Factions;
 using Core.Geometry;
+using Core.Raids;
 using Core.Sim;
 using Game.Gameplay;
 using Game.Sim;
@@ -41,6 +42,18 @@ public partial class MomentDirector : Node
     private const float ClueGlideSeconds = 0.7f;
     private const float ClueHoldSeconds = 0.3f;
 
+    // Step 3b wave 3б.17 (VIS-31) [на глаз]: the share of the map's seconds the scout's way is inked in; the rest it stands finished.
+    private const float MapInkShare = 0.75f;
+
+    // [на глаз] The parchment the album's sketch is inked on.
+    private static readonly Color SketchPaper = new(0.87f, 0.79f, 0.60f);
+
+    private SubViewport? _sketchPort;
+    private long _sketchTick;
+    private int _sketchFrames;
+    private readonly Dictionary<MomentCard, FoundMap> _foundMaps = new(ReferenceEqualityComparer.Instance);
+    private float _sceneMax;
+    private float _mapSeconds;
     private readonly MomentWatcher _watcher = new();
     private readonly List<Moment> _moments = [];
     private readonly List<(MomentCard Card, Presentation How)> _pending = [];
@@ -68,6 +81,9 @@ public partial class MomentDirector : Node
 
     /// <summary>When false the director does nothing (the smoke test and the review shots, unless a check turns it on).</summary>
     public bool Enabled { get; set; } = !GameSettings.IsAutomatedRun;
+
+    /// <summary>Step 3b wave 3б.17: the scout's way the scene «Лагерь найден» shows instead of the one read from the trip (smoke tests and review screenshots).</summary>
+    public FoundMap? ForcedFoundMap { get; set; }
 
     /// <summary>True while a scene plays.</summary>
     public bool IsPlaying => _scene is not null;
@@ -107,6 +123,9 @@ public partial class MomentDirector : Node
 
     /// <summary>The family album (VIS-34): a picture at a new era and at a beaten raid, and the photo mode's pictures.</summary>
     public PhotoAlbum Album { get; private set; } = null!;
+
+    /// <summary>The names the player gave the regiments (step 4, wave 4.18; a companion file like the chronicle).</summary>
+    public RegimentNames Names { get; } = new();
 
     /// <summary>The photo mode (VIS-34, F12).</summary>
     public PhotoMode Photo { get; private set; } = null!;
@@ -178,6 +197,7 @@ public partial class MomentDirector : Node
         AddChild(Photo);
         Book.Album = Album;
         Book.Book = _chronicle;
+        Book.Names = Names; // step 4, wave 4.18 (A3-28): the regiments' names of the player
         Book.Letters = () => _letters;
         Book.LetterShowRequested += (x, y) =>
         {
@@ -244,7 +264,47 @@ public partial class MomentDirector : Node
         SaveChronicle();
     }
 
-    public override void _Process(double delta) => Advance(delta);
+    public override void _Process(double delta)
+    {
+        PumpSketch();
+        Advance(delta);
+    }
+
+    // Step 3b wave 3б.17 (VIS-31): the sketch of a camp found goes to the family album, drawn in ink on a sheet of parchment in a viewport of its own
+    // (the picture of the letter's sketch, a page of the album). Nothing in a window without a screen to draw to (the headless smoke).
+    private void KeepSketch(Moment m)
+    {
+        if (!PhotoAlbum.CanCapture || m.Numbers.Count == 0 || LetterCard.SketchOf?.Invoke((int)m.Numbers[0]) is not { } sketch || _sketchPort is not null)
+        {
+            return;
+        }
+
+        var port = new SubViewport
+        {
+            Name = "SketchPort",
+            Size = new Vector2I(AlbumRules.Width, AlbumRules.Height),
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
+            TransparentBg = false,
+        };
+        var view = new CampSketchView { Paper = SketchPaper, Sketch = sketch, Size = new Vector2(AlbumRules.Width, AlbumRules.Height) };
+        port.AddChild(view);
+        AddChild(port);
+        _sketchPort = port;
+        _sketchTick = m.Tick;
+        _sketchFrames = 3;
+    }
+
+    private void PumpSketch()
+    {
+        if (_sketchPort is null || --_sketchFrames > 0)
+        {
+            return;
+        }
+
+        Album.Save(_sketchPort.GetTexture().GetImage(), _sketchTick);
+        _sketchPort.QueueFree();
+        _sketchPort = null;
+    }
 
     /// <summary>
     /// One frame (smoke tests call it directly): reads the new moments, runs the scene or starts the next one, shows the next
@@ -370,6 +430,7 @@ public partial class MomentDirector : Node
         _seen = sim;
         _lastBreach = sim.World?.LastCombatEventSequence ?? 0;
         _watcher.RumourTicks = (_data?.RaidRumourHours ?? 0) * TicksPerHour(sim);
+        _watcher.Lesson = Ui.AdvisorConfig.Shared?.FirstRaid; // step 4, wave 4.3 (A2-28): the lesson's letter says whether the storage stood walled
         _pending.Clear();
         Letter.Close();
         Herald.Clear();
@@ -379,6 +440,7 @@ public partial class MomentDirector : Node
             ? System.IO.Path.Combine(host.SaveDirectory, Chronicle.FileName(sim.Seed, world.Size))
             : string.Empty;
         _pictureDue = -1;
+        Names.Open(_chroniclePath.Length > 0 ? System.IO.Path.Combine(_host!.SaveDirectory, RegimentNames.FileName(sim.Seed, sim.World!.Size)) : string.Empty);
         Album.Open(_chroniclePath.Length > 0 ? System.IO.Path.Combine(_host!.SaveDirectory, AlbumRules.FolderName(sim.Seed, sim.World!.Size)) : string.Empty, sim.Tick);
         if (sim.Tick > 0 && _chroniclePath.Length > 0 && System.IO.File.Exists(_chroniclePath))
         {
@@ -445,6 +507,12 @@ public partial class MomentDirector : Node
                 _pending.Add((card, how));
                 break;
             case Presentation.Scene:
+                if (MomentText.IsCampFound(m) && (ForcedFoundMap ?? FoundMapOf(sim, m)) is { } way)
+                {
+                    // The scout's way is read now, while he is still on it: by the time the scene plays he may be home.
+                    _foundMaps[card] = way;
+                }
+
                 // A scene goes before the letters waiting (the horde does not wait behind a caravan).
                 int at = _pending.FindIndex(p => p.How != Presentation.Scene);
                 _pending.Insert(at < 0 ? _pending.Count : at, (card, how));
@@ -456,7 +524,9 @@ public partial class MomentDirector : Node
     {
         (MomentCard card, Presentation how) = _pending[0];
         _pending.RemoveAt(0);
-        if (how == Presentation.Scene && Camera is not null)
+        // Step 3b wave 3б.17: the quiet scenes of the search never take the screen in a battle: its letter comes at once instead.
+        bool inBattle = _root?.InputState.BattleActive == true && card.Moment.Kind is MomentKind.RaidRetreated or MomentKind.CampaignReport;
+        if (how == Presentation.Scene && Camera is not null && !inBattle)
         {
             StartScene(card);
         }
@@ -482,8 +552,14 @@ public partial class MomentDirector : Node
             or MomentKind.RaidRetreated && _host?.Simulation is { } raidSim
             ? ClanCrest.OfRaidOnPlayer(raidSim, card.Moment.Tick, card.Moment.AtTick)
             : null;
+        Letter.Crest.Family = FamilyArmsStore.Current; // step 4 wave 4.8 (VIS-15): the seal of the family on every letter
         Letter.Present(card, extra, UserSettings.InstantText, _data!.Timing.TypeCharsPerSecond);
         LettersShown++;
+        if (MomentText.IsCampFound(card.Moment))
+        {
+            KeepSketch(card.Moment);
+        }
+
         if (_host?.Simulation is { } sim)
         {
             CalendarDate date = sim.Calendar.At(Math.Max(0, card.Moment.Tick));
@@ -522,6 +598,8 @@ public partial class MomentDirector : Node
         _sceneElapsed = 0;
         _nextStep = 0;
         _endRequested = false;
+        _sceneMax = t.MaxSceneSeconds;
+        _mapSeconds = 0f;
         _steps.Clear();
         ScenesPlayed++;
         _sceneWasPaused = host.Scheduler.IsPaused;
@@ -553,6 +631,27 @@ public partial class MomentDirector : Node
                 _steps.Add((t.ShotInSeconds + t.ShotHoldSeconds, () => camera.EndShots(t.ShotOutSeconds)));
                 _sceneLength = t.ShotInSeconds + t.ShotHoldSeconds + t.ShotOutSeconds;
                 SetSceneTone(atmosphere, AtmosphereState.Siege);
+                break;
+            case MomentKind.RaidRetreated:
+                // Step 3b wave 3б.17 (VIS-27): the clues of the raid that went away — the gate and its footprints, the dropped shield, the crows.
+                PlayClues(card, camera, t);
+                SetSceneTone(atmosphere, AtmosphereState.Victory);
+                break;
+            case MomentKind.CampaignReport:
+                // Step 3b wave 3б.17 (VIS-31): the camp is found — the scout's way on a sheet, then the camp at dawn.
+                PlayFound(card, camera, t, place);
+                SetSceneTone(atmosphere, AtmosphereState.Victory);
+                break;
+            case MomentKind.ChiefDuel:
+                // Step 4, wave 4.14 (A3-33): close on the hall where the two chiefs fight, held to the scene's length, then back (a click skips it).
+                CinemaScenes duel = _data!.Scenes;
+                _sceneMax = duel.DuelSeconds;
+                float hold = duel.DuelSeconds - duel.DuelGlideSeconds - t.ShotOutSeconds;
+                _steps.Add((0f, () => camera.PlayShot(place, duel.DuelZoom, duel.DuelGlideSeconds)));
+                _steps.Add((duel.DuelGlideSeconds + hold, () => camera.EndShots(t.ShotOutSeconds)));
+                _sceneLength = duel.DuelSeconds;
+                camera.AddTrauma(_planner!.TraumaOf(m.Kind));
+                SetSceneTone(atmosphere, m.Reason == Core.Factions.ChiefHallRules.WonReason ? AtmosphereState.Victory : AtmosphereState.Siege);
                 break;
             case MomentKind.EraReached:
                 float orbit = t.OrbitPoints * t.OrbitSecondsPerPoint;
@@ -610,12 +709,107 @@ public partial class MomentDirector : Node
         StepScene(0f);
     }
 
+    // Step 3b wave 3б.17 (VIS-27): the clues scene. The camera goes to the footprints at the gate (the title says which way they lead), to the dropped
+    // shield (when one lies there) and after the crows, a line of its own over each; then home. Without clues to look at (the lowest quality draws no
+    // small things) it stays on the town for as long as the gate would have been held.
+    private void PlayClues(MomentCard card, WorldCamera camera, CinemaTiming t)
+    {
+        CinemaScenes s = _data!.Scenes;
+        _sceneMax = s.ClueSeconds;
+        AmbientFx? ambient = _root?.View?.Ambient;
+        ambient?.LookAtClues();
+        Moment m = card.Moment;
+        TextLine heading = TextLine.Of("title.clues.sub", TextArg.Key(MomentText.ToKey(ambient?.Clues is { } at ? ClueSceneRules.Heading(at) : m.Direction)));
+        if (ambient?.ClueGatePoint is not { } gate || ambient.Clues is not { } site)
+        {
+            Vector2 town = m.HasPlace ? TileWorld(m.X, m.Y) : camera.Position;
+            _steps.Add((0f, () => camera.PlayShot(town, 1f, s.ClueGlideSeconds)));
+            _steps.Add((s.ClueGlideSeconds + s.ClueGateSeconds, () => camera.EndShots(t.ShotOutSeconds)));
+            _sceneLength = s.ClueGlideSeconds + s.ClueGateSeconds + t.ShotOutSeconds;
+            return;
+        }
+
+        bool shield = ambient.ClueShieldPoint is not null;
+        IReadOnlyList<ClueShot> shots = ClueSceneRules.Shots(s, shield);
+        foreach (ClueShot shot in shots)
+        {
+            (Vector2 target, TextLine line) = shot.Frame switch
+            {
+                ClueFrame.Gate => (gate, heading),
+                ClueFrame.Shield => (ambient.ClueShieldPoint!.Value, m.Clan.Length > 0
+                    ? TextLine.Of("title.clues.shield", TextArg.Key(MomentText.ClanKey(m.Clan))) : TextLine.Of("title.clues.shield_plain")),
+                _ => (ambient.ClueFlightPoint(s.ClueFlightTiles) ?? gate, TextLine.Of("title.clues.crows")),
+            };
+            _steps.Add((shot.At, () =>
+            {
+                camera.PlayShot(target, s.ClueZoom, shot.Glide);
+                Screen.ShowTitle(LineText.Of(card.Title), LineText.Of(line), shot.Glide + shot.Stay);
+            }));
+        }
+
+        float end = ClueSceneRules.EndOfShots(shots);
+        _steps.Add((end, () => camera.EndShots(t.ShotOutSeconds)));
+        _sceneLength = end + t.ShotOutSeconds;
+        _ = site;
+    }
+
+    // Step 3b wave 3б.17 (VIS-31): the scene «Лагерь найден». First the sheet with the way of the scout (when his way was read when the word came),
+    // inked in while the title stands; then the camera glides to the camp, whose shield stands over it, in the gold of the morning.
+    private void PlayFound(MomentCard card, WorldCamera camera, CinemaTiming t, Vector2 camp)
+    {
+        CinemaScenes s = _data!.Scenes;
+        _sceneMax = s.FoundSeconds;
+        float at = 0f;
+        if (_foundMaps.Remove(card, out FoundMap? way))
+        {
+            _mapSeconds = s.FoundMapSeconds;
+            at = s.FoundMapSeconds;
+            _steps.Add((0f, () => Screen.Map.Present(way, Tr("title.found.lost"))));
+            _steps.Add((at, Screen.Map.Clear));
+        }
+
+        _steps.Add((at, () =>
+        {
+            camera.PlayShot(camp, s.FoundZoom, s.FoundGlideSeconds);
+            Screen.ShowTitle(LineText.Of(card.Title), LineText.Of(card.Subtitle), s.FoundGlideSeconds + s.FoundCampSeconds);
+        }));
+        float end = at + s.FoundGlideSeconds + s.FoundCampSeconds;
+        _steps.Add((end, () => camera.EndShots(t.ShotOutSeconds)));
+        _sceneLength = end + t.ShotOutSeconds;
+    }
+
+    // The scout's way for the map: his tiles from where he walks on the track, home and the camp; null when his trip is gone or has no way.
+    private static FoundMap? FoundMapOf(Simulation sim, Moment m)
+    {
+        if (sim.World is not { } world || m.Numbers.Count == 0)
+        {
+            return null;
+        }
+
+        int camp = (int)m.Numbers[0];
+        ScoutTrip? trip = world.Scouting.Trips.FirstOrDefault(x => x.Settlement == camp && x.PathTiles.Count > 0);
+        if (trip is null || !StrategicSettlements.TryGet(world, camp, out SettlementRecord record))
+        {
+            return null;
+        }
+
+        int size = world.Size;
+        int home = Construction.GetTerritory(sim) is { } territory ? (territory.CenterY * size) + territory.CenterX : trip.PathTiles[0];
+        bool lost = world.FactionEvents.Any(e => e.Kind == FactionEventKind.RaidTrack && e.Reason == Scouting.TrackLostTrail && e.Settlement == camp);
+        return FoundSceneRules.Layout(trip.PathTiles, home, (record.Y * size) + record.X, size, lost);
+    }
+
     private void StepScene(float delta)
     {
         _sceneElapsed += delta;
         while (_nextStep < _steps.Count && _steps[_nextStep].At <= _sceneElapsed)
         {
             _steps[_nextStep++].Do();
+        }
+
+        if (_mapSeconds > 0f && Screen.Map.Visible)
+        {
+            Screen.Map.Progress = _sceneElapsed / (_mapSeconds * MapInkShare);
         }
 
         WorldCamera? camera = Camera;
@@ -628,7 +822,7 @@ public partial class MomentDirector : Node
             return;
         }
 
-        if (done || _sceneElapsed >= _data!.Timing.MaxSceneSeconds + SceneGrace)
+        if (done || _sceneElapsed >= _sceneMax + SceneGrace)
         {
             FinishScene(skipped: false);
         }
@@ -641,6 +835,8 @@ public partial class MomentDirector : Node
         MomentCard card = _scene!;
         _scene = null;
         _steps.Clear();
+        _mapSeconds = 0f;
+        Screen.Map.Clear();
         if (Camera is { } camera)
         {
             if (camera.InScene || camera.IsShotPlaying)

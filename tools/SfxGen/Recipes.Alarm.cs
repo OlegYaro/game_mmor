@@ -81,6 +81,45 @@ public static partial class Recipes
         return Dsp.Reverb(x, room: 0.85, damp: 0.5, wet: 0.3, tail: 1.2);
     }
 
+    // Step 3b, wave 3б.18 (VIS-26): the same war horn blown in the voice of a camp's character. The cunning blow high and thin through a muffled
+    // bell, in short stabs and a last long note that sags; the cautious blow low and soft, with a slow swell, two long calls and no breath.
+    private static float[] HornCunning(Rng rng, int variant) => HornVoice(rng, 3.9, [(0.0, 0.32, 1.0), (0.5, 0.32, 1.0), (1.0, 0.32, 1.12), (1.65, 2.0, 0.9)],
+        baseHz: 137, lowHz: 700, highHz: 1650, highGain: 0.7, lowPass: 2300, attack: 0.05, breath: 0.09, reverb: 0.2);
+
+    private static float[] HornCautious(Rng rng, int variant) => HornVoice(rng, 5.4, [(0.0, 2.1, 1.0), (2.5, 2.4, 0.89)],
+        baseHz: 73, lowHz: 330, highHz: 820, highGain: 0.35, lowPass: 1500, attack: 0.55, breath: 0.01, reverb: 0.4);
+
+    private static float[] HornVoice(Rng rng, double length, (double Start, double Dur, double Pitch)[] calls, double baseHz, double lowHz, double highHz, double highGain,
+        double lowPass, double attack, double breath, double reverb)
+    {
+        var x = Dsp.Silence(length);
+        foreach ((double start, double dur, double pitch) in calls)
+        {
+            double hz = baseHz * pitch;
+            float[] tone = Dsp.Saw(dur, t =>
+            {
+                double glide = t < 0.12 ? 0.95 + (0.05 * t / 0.12) : 1.0;
+                double vibrato = t > 0.5 ? 1 + (0.005 * Math.Sin(2 * Math.PI * 5.0 * t) * Math.Min(1, (t - 0.5) / 0.4)) : 1;
+                return hz * glide * vibrato;
+            });
+            float[] low = Dsp.Filter((float[])tone.Clone(), FilterKind.BandPass, lowHz, 1.6);
+            float[] high = Dsp.Filter((float[])tone.Clone(), FilterKind.BandPass, highHz, 2.5);
+            var voice = new float[tone.Length];
+            for (int i = 0; i < voice.Length; i++)
+            {
+                voice[i] = (low[i] * 1.0f) + (high[i] * (float)highGain) + (tone[i] * 0.1f);
+            }
+
+            float[] air = Dsp.Filter(Dsp.White(rng, dur), FilterKind.BandPass, 1500, 0.8);
+            Dsp.Mix(voice, air, 0, breath);
+            Dsp.Filter(voice, FilterKind.LowPass, lowPass, 0.7);
+            Dsp.Shape(voice, t => Math.Min(1, t / attack) * Math.Min(1, (dur - t) / 0.3));
+            Dsp.Mix(x, voice, start);
+        }
+
+        return Dsp.Reverb(x, room: 0.8, damp: 0.5, wet: reverb, tail: 1.0);
+    }
+
     /// <summary>A big low drum hit: a falling sine, a low-passed noise thump and the skin's slap.</summary>
     internal static float[] Drum(Rng rng, double fromHz, double toHz, double seconds, double tau)
     {

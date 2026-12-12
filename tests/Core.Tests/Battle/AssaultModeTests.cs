@@ -52,9 +52,12 @@ public sealed class AssaultModeTests
             Step(sim);
         }
 
+        // Step 4, wave 4.3 (CUT-20): four raiders are a small raid — the storm stays shown until the player expands the defence with «К бою».
         Assert.Equal(BattlePhase.Deploy, defence.Phase);
-        Assert.Same(defence, BattleModeRules.Shown(world));
-        Assert.Same(defence, BattleModeRules.Shown(world, dismissed: assault.Id));
+        Assert.Equal(BattleScale.Small, defence.Scale);
+        Assert.Same(assault, BattleModeRules.Shown(world));
+        Assert.Same(defence, BattleModeRules.Shown(world, expanded: defence.Id));
+        Assert.Same(defence, BattleModeRules.Shown(world, dismissed: assault.Id, expanded: defence.Id));
         Assert.Same(assault, BattleModeRules.Other(world, defence));
         Assert.False(BattleModeRules.MayLeave(defence));
     }

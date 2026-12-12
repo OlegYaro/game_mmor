@@ -6,6 +6,7 @@ using Core.Entities;
 using Core.Factions;
 using Core.Heroes;
 using Core.Logging;
+using Core.Pathfinding;
 using Core.Residents;
 using Core.Sim;
 using Core.Siege;
@@ -16,14 +17,20 @@ namespace Core.Raids;
 /// <summary>
 /// A raid party on the map (FR-WAR-05, FR-WAR-16, G5, ADR 0014; slice C3): the <c>raid</c> system's part for the parties.
 /// Its fighters get their objective, fight on contact (the <c>combat</c> system does the fighting: an objective order
-/// engages enemies within <see cref="CombatBalanceDef.ContactTiles"/>), retreat with loot and leave the map at the entry
-/// tile; the party then walks home on the strategic layer (<see cref="RaidParty"/>).
+/// engages enemies within <see cref="CombatBalanceDef.ContactTiles"/>), retreat with loot and leave the map where they came onto it (the
+/// party's approach tile, step 3b VIS-25, else the entry tile: <see cref="RaidParty.ExitTileOf"/>); the party then walks home on the strategic
+/// layer (<see cref="RaidParty"/>). Step 3b (A2-12): while they walk out, the town stretch of the way back is written (<see cref="TrailRules"/>).
 /// </summary>
 /// <remarks>
 /// <para><b>Objective.</b> Iteration 2 (Б4): against a fortified settlement the commander of the assault leads the party
 /// (<see cref="AssaultCommander"/>: fronts, tactics, roles, the withdrawal by the power at its fronts); without walls the fighters
 /// spread over the meeting tiles next to the settlement center they can get to, nearest to the entry first. At most <see cref="OrdersPerTick"/>
-/// path searches a tick over all parties, in entity order, so the paths of a large party are planned over a few ticks.</para>
+/// path searches a tick over all parties, in entity order, so the paths of a large party are planned over a few ticks. Step 3b, wave 3б.7
+/// (A2-26, <see cref="RaidTiers"/>): a raid on a step of the ladder whose objective is not the center goes for its target instead
+/// (<see cref="TargetTile"/>) and needs no commander: the thieves (<c>edge</c>) turn back once one of them stands at it, once a soldier comes within
+/// <see cref="RaidBalanceDef.FleeAtSoldierTiles"/> (a chased thief runs home without loot) or when nothing outside the walls is theirs to take; the
+/// foray (<c>storage</c>) holds its storage as a raid holds the center (the settlement does not fall) and, with no storage to walk up to, storms the
+/// center as before. A step turns back by its own <see cref="RaidTierDef.RetreatAtPermille"/>.</para>
 /// <para><b>Retreat.</b> A party retreats once its living fighters are at most
 /// <see cref="RaidBalanceDef.RetreatAtPermille"/> of those that came, once it has been on the map for
 /// <see cref="RaidBalanceDef.MaxSiegeTicks"/>, or once no defender is left (no fighter of the player that can fight is on
@@ -35,7 +42,7 @@ namespace Core.Raids;
 /// nearer one, then entity order (step 3a, wave 3а.5, A1-26: the load of a storage in the posad — outside the walls that close the center
 /// in, <see cref="Enclosure.Walled"/> — counts <see cref="RaidBalanceDef.PosadLootPermille"/> of its value, so the posad is robbed first; no
 /// fire). It takes one load (step 2 wave 2.3г: at most <see cref="RaidBalanceDef.LootPerFighter"/>
-/// items of the good whose load is worth the most) or its gold, walks to the entry tile and leaves the map; a fighter that cannot get there
+/// items of the good whose load is worth the most) or its gold, walks to the tile it came onto the map at and leaves the map; a fighter that cannot get there
 /// leaves at once. A retreating fighter does not fight. The loot leaves the economy (<see cref="LedgerFlow.Lost"/>) when its
 /// carrier leaves the map; when the carrier dies, the loot goes back into the storages and the treasury (MOT-021: kill the
 /// thief, get the goods back). After twice <see cref="RaidBalanceDef.MaxSiegeTicks"/> on the map the rest leaves at once. The
@@ -66,6 +73,13 @@ public static class RaidTactics
 
     // The retreat of a party that stands at the settlement's center with no defender left (wave 5b: the center falls).
     private const string UndefendedReason = "undefended";
+
+    // Step 3b, wave 3б.7 (A2-26): the thieves saw a soldier (and head straight out, without loot), reached their target, or found nothing outside
+    // the walls; the foray took its storage unguarded.
+    private const string SpottedReason = "spotted";
+    private const string StolenReason = "stolen";
+    private const string NothingReason = "nothing";
+    private const string TakenReason = "taken";
 
     /// <summary>True while a party (any) is on the map: engaged or retreating.</summary>
     public static bool AnyOnMap(GameWorld world)
@@ -164,6 +178,8 @@ public static class RaidTactics
 
             RaidBalanceDef raids = sim.Content.Raids;
             bool overdue = sim.Tick >= party.ArriveTick + (2L * raids.MaxSiegeTicks);
+            TrailRules.RecordTown(sim, world, party, members); // step 3b (A2-12): where they walk out of the town
+            AbductionRules.Seize(sim, world, i, members); // step 3b, wave 3б.11 (A2-19): one of them may seize a resident
             foreach (EntityId member in members)
             {
                 if (overdue)
@@ -238,7 +254,7 @@ public static class RaidTactics
         int stacks = party.StacksTaken;
         CompassDirection direction = RaidParty.DirectionFromCenter(sim, world, party.EntryTile);
         int fallen = RaidParty.CountOf(party.FallenList);
-        bool repelled = party.InitialCount > 0 && (long)fallen * Permille >= (long)party.InitialCount * (Permille - raids.RetreatAtPermille);
+        bool repelled = IsBroken(sim, party);
         if (!party.Booked)
         {
             int fled = party.State == PartyState.Retreating ? RaidParty.CountOf(party.Composition) : 0;
@@ -248,6 +264,7 @@ public static class RaidTactics
         if (repelled)
         {
             int trophies = LeaveTrophies(sim, world, party);
+            SearchRules.OnTrophies(sim, world, party, trophies); // step 3b (A2-15): the clan's brand on the trophies
             world.AddFactionEvent(sim.Tick, FactionEventKind.RaidRepelled, party.Faction, party.Source, string.Empty, fallen, trophies, direction, 0);
 
             // Wave 5a: the glory of the defence is the chief's fame, and the raid leaves a trophy for the chief.
@@ -260,11 +277,20 @@ public static class RaidTactics
             Heroes.PartyRules.OnRaidRepelled(sim); // wave 5b: a milestone of the goal
             CaptiveRules.OnRaidRepelled(sim, world, party); // wave 6 (К18): a share of the fallen is taken captive
         }
+        else if (FledEmptyHanded(sim, party, stacks))
+        {
+            Heroes.PartyRules.OnRaidRepelled(sim); // step 3b, wave 3б.12 (AX53): thieves that ran from the soldiers with nothing: the defence held, only the milestone counts
+        }
 
+        AbductionRules.OnRaidEnd(sim, world, party, repelled); // step 3b, wave 3б.11 (A2-19): who they carried off goes with them, or stays
+        TakeRules.OnRetaliationEnd(sim, world, party, repelled); // step 4, wave 4.13 (A3-21): a retake decides the taken camp
         if (party.State == PartyState.Retreating && party.Composition.Count > 0)
         {
-            long home = sim.Tick + RaidParty.TravelTicks(sim, world, party.Source, party.EntryTile);
+            long home = sim.Tick + WarPathRules.MarchTicks(sim, world, party.Source, party.EntryTile); // step 3b (WLD-11): home along the war path
             parties[index] = party with { State = PartyState.Returning, ReturnTick = home };
+            TrailRules.LayRetreat(sim, world, party, repelled); // step 3b (A2-01): the way back, stronger
+            SearchRules.OnRaidEnd(sim, world, party); // step 3b (A2-03): the watchmen read where the trail leads
+
             world.AddFactionEvent(sim.Tick, FactionEventKind.RaidRetreated, party.Faction, party.Source, string.Empty, party.Id, stacks, direction, 0);
             sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Raid {id} of {faction} left with {stacks} loads; {survivors} survivors walk home",
                 LogField.Of("id", party.Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, party.Faction)), LogField.Of("stacks", stacks),
@@ -277,12 +303,31 @@ public static class RaidTactics
             HordeRules.OnPartyVanished(sim, world, party.Id); // stream 7-F: a party that never stood on the map was not beaten off
         }
 
+        TrailRules.EndTown(world, party.Id); // step 3b (A2-12): nobody walks home; the town stretch stays when it has a tile
+        SearchRules.OnRaidEnd(sim, world, party); // step 3b (A2-03): nobody walked home, the way there names the side
         parties.RemoveAt(index);
         world.AddFactionEvent(sim.Tick, FactionEventKind.RaidDefeated, party.Faction, party.Source, string.Empty, party.Id, stacks, direction, 0);
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Raid {id} of {faction} is beaten: no fighter got away",
             LogField.Of("id", party.Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, party.Faction)));
         return true;
     }
+
+    /// <summary>
+    /// True when <paramref name="party"/>'s fallen reached the line at which its end counts as repelled: at least
+    /// <c>1000 − <see cref="RaidBalanceDef.RetreatAtPermille"/></c> thousandths of the fighters that came.
+    /// </summary>
+    internal static bool IsBroken(Simulation sim, PartyRecord party) =>
+        party.InitialCount > 0
+        && (long)RaidParty.CountOf(party.FallenList) * Permille >= (long)party.InitialCount * (Permille - sim.Content.Raids.RetreatAtPermille);
+
+    /// <summary>
+    /// True when <paramref name="party"/> is a theft (the step of the ladder whose objective is the edge, A2-26) on the player's town that ran from the
+    /// soldiers with nothing in its hands (<paramref name="stacks"/> 0): not broken, yet the defence held. Only the goal's milestone counts it as repelled
+    /// (step 3b, wave 3б.12, AX53); the glory, the trophies and the captives stay with a raid that was broken.
+    /// </summary>
+    private static bool FledEmptyHanded(Simulation sim, PartyRecord party, int stacks) =>
+        stacks == 0 && party.Kind != PartyKind.Player && party.Target == Building.PlayerSettlement && party.State == PartyState.Retreating
+        && party.Composition.Count > 0 && RaidTiers.ObjectiveOf(sim.Content, party.Tier) == RaidObjective.Edge;
 
     // Iteration 2 И4: the raid that just ended becomes the faction table's last raid (with the fighters that fled, A2-37). Concept rework
     // step 1 (Р5): its camp is found on its track (Scouting); only a party with easy scouting (A2-38) explores the circle of
@@ -314,6 +359,12 @@ public static class RaidTactics
             }
         }
 
+        // Step 3b, wave 3б.11 (A2-19): the resident he carried is dropped (whether or not he still stands in his party's list).
+        if (world.Factions.CaptivesList.Count > 0)
+        {
+            AbductionRules.OnCarrierKilled(sim, world, entity);
+        }
+
         if (world.Heroes.Has(entity) || !world.Inventories.TryGet(entity, out Inventory carried) || carried.UsedStacks == 0)
         {
             return;
@@ -322,6 +373,11 @@ public static class RaidTactics
         Position at2 = sim.Positions.TryGet(entity, out Position position) ? position : Position.FromTile(-1, -1);
         int x = sim.Positions.Has(entity) ? at2.TileX : -1;
         int y = sim.Positions.Has(entity) ? at2.TileY : -1;
+        if (x >= 0 && world.PartyMembers.TryGet(entity, out PartyMember carrier))
+        {
+            TrailRules.RecordDrop(sim, world, carrier.Party, x, y); // step 3b (A2-12): where the loot fell, in the town stretch
+        }
+
         Battle.IBattleCity city = Battle.BattleRules.City(sim);
         foreach (ItemSlot slot in carried.Backpack)
         {
@@ -425,7 +481,7 @@ public static class RaidTactics
     {
         PartyRecord party = world.Factions.PartiesList[index];
         RaidBalanceDef raids = sim.Content.Raids;
-        if ((long)members.Count * Permille <= (long)party.InitialCount * raids.RetreatAtPermille)
+        if ((long)members.Count * Permille <= (long)party.InitialCount * RaidTiers.RetreatAtPermille(sim.Content, party.Tier))
         {
             return "losses";
         }
@@ -433,6 +489,28 @@ public static class RaidTactics
         if (sim.Tick >= party.ArriveTick + raids.MaxSiegeTicks)
         {
             return "time";
+        }
+
+        // Step 3b, wave 3б.7 (A2-26): the thieves and the foray go for their target, not the center (until the assault's commander took over).
+        RaidObjective objective = RaidTiers.ObjectiveOf(sim.Content, party.Tier);
+        if (objective != RaidObjective.Center && party.Assault is null)
+        {
+            if (objective == RaidObjective.Edge && RaidTiers.SoldierNear(sim, world, members))
+            {
+                return SpottedReason;
+            }
+
+            int target = TargetTile(sim, world, party, objective);
+            if (target >= 0)
+            {
+                budget = GiveObjectives(sim, world, members, target, budget);
+                return AtTarget(sim, world, members, target, objective);
+            }
+
+            if (objective == RaidObjective.Edge)
+            {
+                return NothingReason; // nothing to take outside the walls: thieves do not storm
+            }
         }
 
         List<int> center = CenterTiles(sim, world, party);
@@ -490,6 +568,140 @@ public static class RaidTactics
         return budget;
     }
 
+    // Step 3b, wave 3б.7 (A2-26): fighters without an order, or with an objective elsewhere, get the step's target tile, within the tick's budget;
+    // returns the budget left.
+    private static int GiveObjectives(Simulation sim, GameWorld world, List<EntityId> members, int target, int budget)
+    {
+        for (int k = 0; k < members.Count && budget > 0; k++)
+        {
+            if (world.CombatOrders.TryGet(members[k], out CombatOrder order) && (order.Kind != CombatOrderKind.Objective || order.Tile == target))
+            {
+                continue;
+            }
+
+            CombatRules.SetOrder(sim, members[k], new CombatOrder(CombatOrderKind.Objective, target, EntityId.None, CombatStance.Aggressive, sim.Tick));
+            budget--;
+        }
+
+        return budget;
+    }
+
+    // Step 3b, wave 3б.7 (A2-26): a fighter stands at the step's target (within contact of it, on its way there): the thieves have stolen; the
+    // foray has taken its storage once no soldier of the player stands within RaidBalanceDef.FleeAtSoldierTiles of that fighter. A guarded
+    // storage is fought for until the step's losses turn the foray back («удержите склад»: the alarm posts the guards there, AlarmRules);
+    // either way the settlement does not fall, and what they carry off they grab on the way out (RetreatStep).
+    private static string? AtTarget(Simulation sim, GameWorld world, List<EntityId> members, int target, RaidObjective objective)
+    {
+        int contact = sim.Content.Combat.ContactTiles;
+        int size = world.Size;
+        foreach (EntityId member in members)
+        {
+            if (world.CombatOrders.TryGet(member, out CombatOrder order) && order.Kind == CombatOrderKind.Objective && order.Tile == target
+                && sim.Positions.TryGet(member, out Position p) && AgentMovement.Distance(p.TileX, p.TileY, target % size, target / size) <= contact)
+            {
+                return objective == RaidObjective.Edge ? StolenReason : RaidTiers.SoldierNear(sim, world, [member]) ? null : TakenReason;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.7 (A2-26): the tile next to the target a raid of a step with the objective <paramref name="objective"/> goes for, or -1 when it
+    /// has none it can walk up to from its entry tile (the AI factions' path search: a wall without a gate shuts a storage off). <c>edge</c>: the
+    /// storage nearest to the entry that holds something a raider may take, else the nearest field; <c>storage</c>: the storage whose most valuable
+    /// load is worth the most to the raiders (<see cref="LootValue"/>: the posad first), ties to the nearer. Ties by entity order.
+    /// </summary>
+    public static int TargetTile(Simulation sim, GameWorld world, PartyRecord party, RaidObjective objective)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(party);
+        if (objective == RaidObjective.Center || party.EntryTile < 0)
+        {
+            return -1;
+        }
+
+        RaidBalanceDef raids = sim.Content.Raids;
+        Battle.IBattleCity city = Battle.BattleRules.City(sim);
+        int size = world.Size;
+        int ex = party.EntryTile % size;
+        int ey = party.EntryTile / size;
+        WalledArea? walled = objective == RaidObjective.Storage && raids.PosadLootPermille != Permille ? Enclosure.Walled(sim) : null;
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        int best = -1;
+        (long Value, long Distance) bestKey = (long.MinValue, long.MaxValue);
+        int field = -1;
+        long fieldDistance = long.MaxValue;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Building building = buildings[i];
+            long load = 0;
+            bool store = city.IsStorage(owners[i]) && MostValuable(sim, world, owners[i], Math.Max(1, raids.LootPerFighter), out load);
+            long value = store && objective == RaidObjective.Storage ? LootValue(sim, walled, building, load) : 0;
+            if ((store && value < bestKey.Value) || (!store && (objective != RaidObjective.Edge || best >= 0 || !city.IsField(owners[i]))))
+            {
+                continue;
+            }
+
+            // The distance is the one from the entry to where they would stand: the way in, not the building's middle.
+            int tile = StandNextTo(world, RaidParty.ApproachTile(sim.Content, world, PathSide.Ai, building, ex, ey), party.EntryTile);
+            if (tile < 0)
+            {
+                continue;
+            }
+
+            long distance = Squared((tile % size) - ex, (tile / size) - ey);
+            if (store && (value > bestKey.Value || distance < bestKey.Distance))
+            {
+                (best, bestKey) = (tile, (value, distance));
+            }
+            else if (!store && distance < fieldDistance)
+            {
+                (field, fieldDistance) = (tile, distance);
+            }
+        }
+
+        return best >= 0 ? best : objective == RaidObjective.Edge ? field : -1;
+    }
+
+    // The passable tile next to footprint tile `footprint` (8 neighbours) a walker from `from` can reach in the AI factions' path search, nearest to
+    // `from` by squared distance, ties by tile index; -1 without one (or for footprint -1).
+    private static int StandNextTo(GameWorld world, int footprint, int from)
+    {
+        if (footprint < 0)
+        {
+            return -1;
+        }
+
+        Pathfinder ai = world.PathfinderFor(PathSide.Ai);
+        PassabilityGrid grid = ai.Grid;
+        int size = world.Size;
+        int fx = footprint % size;
+        int fy = footprint / size;
+        int best = -1;
+        long bestDistance = long.MaxValue;
+        for (int y = fy - 1; y <= fy + 1; y++)
+        {
+            for (int x = fx - 1; x <= fx + 1; x++)
+            {
+                if ((x == fx && y == fy) || !grid.Contains(x, y) || !grid.IsPassable(x, y) || !ai.IsReachable(from, grid.Index(x, y)))
+                {
+                    continue;
+                }
+
+                long distance = Squared(x - (from % size), y - (from / size));
+                if (distance < bestDistance)
+                {
+                    (best, bestDistance) = (grid.Index(x, y), distance);
+                }
+            }
+        }
+
+        return best;
+    }
+
     // The meeting tiles next to the settlement center the party can get to from its entry tile (not one shut in next to the center), by
     // squared distance to the entry tile (ties by tile index): where the fighters go once a ladder stands, over the wall into the settlement.
     private static List<int> CenterTiles(Simulation sim, GameWorld world, PartyRecord party)
@@ -539,9 +751,13 @@ public static class RaidTactics
         List<PartyRecord> parties = world.Factions.PartiesList;
         PartyRecord party = parties[index] with { State = PartyState.Retreating, Composition = [] };
         parties[index] = party;
+        TrailRules.BeginRetreat(sim, world, party); // step 3b (A2-12): the way back starts in the town
+
+        // Step 3b, wave 3б.7 (A2-26): thieves who saw a soldier make for the way out at once, past every storage.
+        int tile = why == SpottedReason ? RaidParty.ExitTileOf(party) : -1;
         foreach (EntityId member in members)
         {
-            Order(sim, world, member, new CombatOrder(CombatOrderKind.Retreat, -1, EntityId.None, CombatStance.Hold, sim.Tick), world.Movers.Get(member).Halt());
+            Order(sim, world, member, new CombatOrder(CombatOrderKind.Retreat, tile, EntityId.None, CombatStance.Hold, sim.Tick), world.Movers.Get(member).Halt());
         }
 
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Raid {id} of {faction} retreats ({why}): {count} fighters left of {initial}",
@@ -571,7 +787,10 @@ public static class RaidTactics
             if (budget > 0)
             {
                 budget--;
-                if (!TrySendToLoot(sim, world, index, member) && !SendHome(sim, world, party, member))
+
+                // Step 3b, wave 3б.7 (A2-26): a thief with a soldier at its heels runs home without stopping for loot.
+                bool chased = RaidTiers.ObjectiveOf(sim.Content, party.Tier) == RaidObjective.Edge && RaidTiers.SoldierNear(sim, world, [member]);
+                if ((chased || !TrySendToLoot(sim, world, index, member)) && !SendHome(sim, world, party, member))
                 {
                     Leave(sim, world, index, member);
                 }
@@ -582,7 +801,8 @@ public static class RaidTactics
 
         Position p = sim.Positions.Get(member);
         int size = world.Size;
-        if (order.Tile != party.EntryTile && order.Target != EntityId.None)
+        int exit = RaidParty.ExitTileOf(party); // step 3b (VIS-25): out the way they came
+        if (order.Tile != exit && order.Target != EntityId.None)
         {
             if (AgentMovement.Distance(p.TileX, p.TileY, order.Tile % size, order.Tile / size) <= 1)
             {
@@ -596,10 +816,10 @@ public static class RaidTactics
                 }
             }
 
-            world.CombatOrders.Set(member, order with { Tile = party.EntryTile, Target = EntityId.None, IssuedTick = sim.Tick });
+            world.CombatOrders.Set(member, order with { Tile = exit, Target = EntityId.None, IssuedTick = sim.Tick });
         }
 
-        if (AgentMovement.Distance(p.TileX, p.TileY, party.EntryTile % size, party.EntryTile / size) <= 1)
+        if (AgentMovement.Distance(p.TileX, p.TileY, exit % size, exit / size) <= 1)
         {
             Leave(sim, world, index, member);
             return;
@@ -628,7 +848,8 @@ public static class RaidTactics
     private static bool TrySendToLoot(Simulation sim, GameWorld world, int index, EntityId member)
     {
         RaidBalanceDef raids = sim.Content.Raids;
-        if (raids.LootPerFighter <= 0 || !sim.Positions.TryGet(member, out Position p))
+        if (raids.LootPerFighter <= 0 || !sim.Positions.TryGet(member, out Position p)
+            || FirstRaidLesson.LoadsFull(sim, world, world.Factions.PartiesList[index])) // step 4, wave 4.3 (A2-28): the lesson takes one load at most
         {
             return false;
         }
@@ -682,22 +903,24 @@ public static class RaidTactics
         return true;
     }
 
-    // Orders the fighter to the entry tile; false when it cannot get there (it stands within a tile of it: true).
+    // Orders the fighter to the tile it leaves the map at (the approach tile, else the entry tile); false when it cannot get there (it stands
+    // within a tile of it: true).
     private static bool SendHome(Simulation sim, GameWorld world, PartyRecord party, EntityId member)
     {
-        if (!AgentMovement.TryPlan(sim, world, member, party.EntryTile, 1, sprint: false, out Mover planned))
+        int exit = RaidParty.ExitTileOf(party);
+        if (!AgentMovement.TryPlan(sim, world, member, exit, 1, sprint: false, out Mover planned))
         {
             return false;
         }
 
-        Order(sim, world, member, new CombatOrder(CombatOrderKind.Retreat, party.EntryTile, EntityId.None, CombatStance.Hold, sim.Tick), planned);
+        Order(sim, world, member, new CombatOrder(CombatOrderKind.Retreat, exit, EntityId.None, CombatStance.Hold, sim.Tick), planned);
         if (planned.IsMoving)
         {
             return true;
         }
 
         Position p = sim.Positions.Get(member);
-        return AgentMovement.Distance(p.TileX, p.TileY, party.EntryTile % world.Size, party.EntryTile / world.Size) <= 1;
+        return AgentMovement.Distance(p.TileX, p.TileY, exit % world.Size, exit / world.Size) <= 1;
     }
 
     private static void Order(Simulation sim, GameWorld world, EntityId member, CombatOrder order, Mover planned)
@@ -822,13 +1045,14 @@ public static class RaidTactics
     // The item id of gold, for the loot's event.
     private static string GoldId(Simulation sim) => Treasury.TryGetGold(sim.Content, out DefId gold) ? sim.Content.Get(gold).Id : string.Empty;
 
-    // The fighter leaves the map (through the buffer: the stores are being iterated): its loot is lost to the settlement and
-    // it counts among the survivors that walk home.
+    // The fighter leaves the map (through the buffer: the stores are being iterated): its loot is lost to the settlement (step 3b, wave 3б.13: the
+    // raid's camp holds it a while, LootRules) and it counts among the survivors that walk home.
     private static void Leave(Simulation sim, GameWorld world, int index, EntityId member)
     {
         List<PartyRecord> parties = world.Factions.PartiesList;
         PartyRecord party = parties[index];
         int carried = world.Inventories.TryGet(member, out Inventory pack) ? pack.UsedStacks : 0;
+        LootRules.OnLeave(sim, world, party, member); // step 3b, wave 3б.13 (A2-18): the loads go with the raid to its camp
         LoseLoot(sim, world, member);
         party = party with { StacksTaken = party.StacksTaken + carried };
         DefId unit = world.Combatants.Get(member).Unit;
@@ -845,6 +1069,7 @@ public static class RaidTactics
         }
 
         parties[index] = party with { Composition = survivors };
+        AbductionRules.OnCarrierLeft(world, member); // step 3b, wave 3б.11 (A2-19): the resident he carries goes with the raid
         world.PartyMembers.Remove(member);
         sim.Buffer.Destroy(member);
     }

@@ -128,7 +128,7 @@ public sealed class MilitiaTests
         // The player moves one member; the posting does not take the order back.
         EntityId moved = militia.Members[0];
         (int x, int y) = CombatTestWorld.PassableAt(sim, CombatTestWorld.TileOf(sim, moved).X, CombatTestWorld.TileOf(sim, moved).Y, 3);
-        sim.Enqueue(new CommandMoveCommand(new UnitSelection([moved]), x, y));
+        sim.EnqueueMove(new UnitSelection([moved]), x, y);
         sim.Step(3);
         Assert.True(world.CombatOrders.Get(moved).ByPlayer);
 
@@ -315,7 +315,7 @@ public sealed class MilitiaTests
         sim.Enqueue(new CallMilitiaCommand(true));
         sim.Step();
         EntityId member = Militia(sim).Members[0];
-        sim.Enqueue(new CommandFollowCommand(new UnitSelection([member])));
+        sim.Enqueue(UnitOrderCommand.Follow(new UnitSelection([member])));
         sim.Step();
         Assert.Equal(CombatOrderKind.Follow, sim.World!.CombatOrders.Get(member).Kind);
         Assert.Equal(0, PlayerRaidRules.CountFollowers(sim, sim.World));

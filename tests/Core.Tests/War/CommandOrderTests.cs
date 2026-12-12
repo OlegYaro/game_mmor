@@ -49,14 +49,14 @@ public sealed class CommandOrderTests
             long pausedAt = sim.Tick;
 
             // On pause the game only queues: every order gets the next tick and the next number.
-            ISimCommand move = new CommandMoveCommand(Units(a, b), goal.X, goal.Y);
-            ISimCommand hold = new CommandHoldCommand(Units(a));
+            ISimCommand move = UnitOrderTestExtensions.MoveOf(sim, Units(a, b), goal.X, goal.Y);
+            ISimCommand hold = UnitOrderCommand.Hold(Units(a));
             foreach (ISimCommand command in holdFirst ? new[] { hold, move } : new[] { move, hold })
             {
                 sim.Enqueue(command);
             }
 
-            sim.Enqueue(new CommandReleaseCommand(Units(b)));
+            sim.Enqueue(UnitOrderCommand.Release(Units(b)));
             Assert.Equal(0, scheduler.AdvanceMilliseconds(500));
             Assert.Equal(pausedAt, sim.Tick);
             Assert.All(sim.PendingCommands, p => Assert.Equal(pausedAt + 1, p.ExecuteTick));
@@ -90,7 +90,7 @@ public sealed class CommandOrderTests
         }
 
         (int gx, int gy) = PassableAt(sim, mx, my, 9);
-        sim.Enqueue(new CommandMoveCommand(new UnitSelection(guards), gx, gy));
+        sim.EnqueueMove(new UnitSelection(guards), gx, gy);
         sim.Step();
 
         GameWorld world = sim.World!;
@@ -104,7 +104,7 @@ public sealed class CommandOrderTests
         // A second group sent to the same goal does not take the cells of the first.
         (int x2, int y2) = PassableAt(sim, mx, my, 2);
         EntityId late = Soldier(sim, "guard", x2, y2);
-        sim.Enqueue(new CommandMoveCommand(Units(late), gx, gy));
+        sim.EnqueueMove(Units(late), gx, gy);
         sim.Step();
         Assert.DoesNotContain(OrderOf(sim, late).Tile, cells);
 
@@ -141,14 +141,33 @@ public sealed class CommandOrderTests
     {
         (Simulation sim, EntityId a, EntityId b, _) = TwoGuards();
         long seen = sim.World!.LastCombatEventSequence;
-        sim.Enqueue(new CommandMoveCommand(Units(a, b), -1, 3));
-        sim.Enqueue(new CommandMoveCommand(Units(a, b), 0, 0));
+        int size = sim.World.Size;
+        sim.Enqueue(UnitOrderCommand.Move(Units(a, b), -1));
+        sim.Enqueue(UnitOrderCommand.Move(Units(a, b), size * size));
+        sim.EnqueueMove(Units(a, b), 0, 0);
+        sim.Step();
+
+        CombatEvent[] rejected = [.. EventsSince(sim.World, seen).Where(e => e.Kind == CombatEventKind.CommandRejected)];
+        Assert.Equal(2, rejected.Length);
+        Assert.All(rejected, e => Assert.Equal((UnitOrderCommand.KindName, CommandOrders.OffMap), (e.Name, e.Reason)));
+        Assert.All(new[] { a, b }, g => Assert.True(sim.World.CombatOrders.Has(g)));
+        Assert.All(new[] { a, b }, g => Assert.InRange(AgentMovementDistance(sim, OrderOf(sim, g).Tile, (0, 0)), 0, CommandOrders.FormationRadius));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-02")]
+    public void AnOrderOutsideTheFiveIsRefusedAndChangesNothing()
+    {
+        // Step 4 wave 4.1: one unit_order carries the five orders; a value past them (a hand-made replay) is refused as a whole.
+        (Simulation sim, EntityId a, EntityId b, (int X, int Y) goal) = TwoGuards();
+        long seen = sim.World!.LastCombatEventSequence;
+        sim.Enqueue(new UnitOrderCommand(Units(a, b), (UnitOrder)99, (goal.Y * sim.World.Size) + goal.X, EntityId.None));
         sim.Step();
 
         CombatEvent rejected = Assert.Single(EventsSince(sim.World, seen), e => e.Kind == CombatEventKind.CommandRejected);
-        Assert.Equal((CommandMoveCommand.KindName, CommandOrders.OffMap), (rejected.Name, rejected.Reason));
-        Assert.All(new[] { a, b }, g => Assert.True(sim.World.CombatOrders.Has(g)));
-        Assert.All(new[] { a, b }, g => Assert.InRange(AgentMovementDistance(sim, OrderOf(sim, g).Tile, (0, 0)), 0, CommandOrders.FormationRadius));
+        Assert.Equal((UnitOrderCommand.KindName, CommandOrders.UnknownOrder), (rejected.Name, rejected.Reason));
+        Assert.Equal(0, sim.World.CombatOrders.Count);
+        Assert.Equal(UnitOrderNames.Orders.Count, Enum.GetValues<UnitOrder>().Length);
     }
 
     [Fact]
@@ -164,21 +183,21 @@ public sealed class CommandOrderTests
         }
 
         long seen = sim.World!.LastCombatEventSequence;
-        sim.Enqueue(new CommandMoveCommand(new UnitSelection(tooMany), goal.X, goal.Y));
-        sim.Enqueue(new CommandHoldCommand(new UnitSelection(tooMany)));
-        sim.Enqueue(new CommandAttackCommand(new UnitSelection(tooMany), a));
-        sim.Enqueue(new CommandReleaseCommand(new UnitSelection(tooMany)));
-        sim.Enqueue(new CommandFollowCommand(new UnitSelection(tooMany)));
-        sim.Enqueue(new CommandHoldCommand(default));
+        sim.EnqueueMove(new UnitSelection(tooMany), goal.X, goal.Y);
+        sim.Enqueue(UnitOrderCommand.Hold(new UnitSelection(tooMany)));
+        sim.Enqueue(UnitOrderCommand.Attack(new UnitSelection(tooMany), a));
+        sim.Enqueue(UnitOrderCommand.Release(new UnitSelection(tooMany)));
+        sim.Enqueue(UnitOrderCommand.Follow(new UnitSelection(tooMany)));
+        sim.Enqueue(UnitOrderCommand.Hold(default));
         sim.Step();
 
         CombatEvent[] events = EventsSince(sim.World, seen);
         Assert.Equal(limit + 1, tooMany.Count);
         Assert.Equal(
             [
-                (CommandMoveCommand.KindName, CommandOrders.TooManyUnits), (CommandHoldCommand.KindName, CommandOrders.TooManyUnits),
-                (CommandAttackCommand.KindName, CommandOrders.TooManyUnits), (CommandReleaseCommand.KindName, CommandOrders.TooManyUnits),
-                (CommandFollowCommand.KindName, CommandOrders.TooManyUnits), (CommandHoldCommand.KindName, CommandOrders.NoUnits),
+                (UnitOrderCommand.KindName, CommandOrders.TooManyUnits), (UnitOrderCommand.KindName, CommandOrders.TooManyUnits),
+                (UnitOrderCommand.KindName, CommandOrders.TooManyUnits), (UnitOrderCommand.KindName, CommandOrders.TooManyUnits),
+                (UnitOrderCommand.KindName, CommandOrders.TooManyUnits), (UnitOrderCommand.KindName, CommandOrders.NoUnits),
             ],
             events.Select(e => (e.Name, e.Reason)));
         Assert.All(events, e => Assert.Equal(CombatEventKind.CommandRejected, e.Kind));
@@ -187,7 +206,7 @@ public sealed class CommandOrderTests
         // Exactly the limit is carried out: the guards take it, every stale id is skipped.
         tooMany.RemoveAt(tooMany.Count - 1);
         seen = sim.World.LastCombatEventSequence;
-        sim.Enqueue(new CommandHoldCommand(new UnitSelection(tooMany)));
+        sim.Enqueue(UnitOrderCommand.Hold(new UnitSelection(tooMany)));
         sim.Step();
         Assert.True(sim.World.CombatOrders.Has(a) && sim.World.CombatOrders.Has(b));
         Assert.Equal(Math.Min(limit - 2, GameWorld.CombatEventCapacity), EventsSince(sim.World, seen).Count(e => e.Reason == CommandOrders.Stale));
@@ -211,7 +230,7 @@ public sealed class CommandOrderTests
         // b dies on the very tick the order runs (the kill comes first): it is skipped as dead, the rest carry on.
         long seen = world.LastCombatEventSequence;
         sim.Enqueue(new DevKillCommand(b));
-        sim.Enqueue(new CommandMoveCommand(Units(gone, b, orc, farmer, a, a, new EntityId(9999, 1)), goal.X, goal.Y));
+        sim.EnqueueMove(Units(gone, b, orc, farmer, a, a, new EntityId(9999, 1)), goal.X, goal.Y);
         sim.Step();
 
         Assert.True(world.CombatOrders.Has(a));
@@ -224,7 +243,7 @@ public sealed class CommandOrderTests
                 (a, CommandOrders.Duplicate), (new EntityId(9999, 1), CommandOrders.Stale),
             ],
             skipped.Select(e => (e.Subject, e.Reason)));
-        Assert.All(skipped, e => Assert.Equal(CommandMoveCommand.KindName, e.Name));
+        Assert.All(skipped, e => Assert.Equal(UnitOrderCommand.KindName, e.Name));
         Assert.Equal((ox, oy), (skipped[2].X, skipped[2].Y));
         Assert.Equal(-1, skipped[0].X);
     }
@@ -239,7 +258,7 @@ public sealed class CommandOrderTests
         EntityId hero = world.HeroEntity;
         Assert.True(CommandOrders.IsCommandable(sim, hero));
 
-        sim.Enqueue(new CommandMoveCommand(Units(hero, a), goal.X, goal.Y));
+        sim.EnqueueMove(Units(hero, a), goal.X, goal.Y);
         sim.Step();
         Assert.Equal(CombatOrderKind.Move, OrderOf(sim, hero).Kind);
         Assert.True(world.Movers.Get(hero).IsMoving);
@@ -248,7 +267,7 @@ public sealed class CommandOrderTests
         c = c with { Flags = CombatantConditions.Sheltered };
         Assert.False(CommandOrders.IsCommandable(sim, hero));
         long seen = world.LastCombatEventSequence;
-        sim.Enqueue(new CommandHoldCommand(Units(hero)));
+        sim.Enqueue(UnitOrderCommand.Hold(Units(hero)));
         sim.Step();
         Assert.Equal(CommandOrders.Sheltered, Assert.Single(EventsSince(world, seen)).Reason);
         Assert.Equal(CombatOrderKind.Move, OrderOf(sim, hero).Kind);
@@ -258,8 +277,8 @@ public sealed class CommandOrderTests
         sim.Step();
         Assert.False(CommandOrders.IsCommandable(sim, hero));
         seen = world.LastCombatEventSequence;
-        sim.Enqueue(new CommandHoldCommand(Units(hero)));
-        sim.Enqueue(new CommandFollowCommand(Units(a)));
+        sim.Enqueue(UnitOrderCommand.Hold(Units(hero)));
+        sim.Enqueue(UnitOrderCommand.Follow(Units(a)));
         sim.Step();
         CombatEvent[] events = EventsSince(world, seen);
 
@@ -289,10 +308,10 @@ public sealed class CommandOrderTests
 
         // "Follow me" with the hero sheltered is carried out, with a note on the hero instead of a silent refusal.
         long seen = world.LastCombatEventSequence;
-        sim.Enqueue(new CommandFollowCommand(Units(a, b)));
+        sim.Enqueue(UnitOrderCommand.Follow(Units(a, b)));
         sim.Step();
         CombatEvent note = Assert.Single(EventsSince(world, seen));
-        Assert.Equal((CombatEventKind.OrderSkipped, hero, CommandFollowCommand.KindName, CommandOrders.HeroSheltered),
+        Assert.Equal((CombatEventKind.OrderSkipped, hero, UnitOrderCommand.KindName, CommandOrders.HeroSheltered),
             (note.Kind, note.Subject, note.Name, note.Reason));
         Assert.All(new[] { a, b }, g => Assert.Equal(CombatOrderKind.Follow, OrderOf(sim, g).Kind));
 
@@ -316,11 +335,11 @@ public sealed class CommandOrderTests
         Assert.False(CombatRules.IsAlive(sim, hero));
 
         long seen = world.LastCombatEventSequence;
-        sim.Enqueue(new CommandFollowCommand(Units(a, hero, b)));
+        sim.Enqueue(UnitOrderCommand.Follow(Units(a, hero, b)));
         sim.Step();
         CombatEvent[] events = EventsSince(world, seen);
         Assert.Equal([(hero, CommandOrders.HeroDown), (hero, CommandOrders.IsHero)], events.Select(e => (e.Subject, e.Reason)));
-        Assert.All(events, e => Assert.Equal((CombatEventKind.OrderSkipped, CommandFollowCommand.KindName), (e.Kind, e.Name)));
+        Assert.All(events, e => Assert.Equal((CombatEventKind.OrderSkipped, UnitOrderCommand.KindName), (e.Kind, e.Name)));
 
         // Both walk to their own cells around the middle of the center.
         EntityId center = Core.Buildings.Construction.FindCenter(sim);
@@ -333,7 +352,7 @@ public sealed class CommandOrderTests
         // Without a center there is nowhere to gather: the order is turned down with a reason.
         world.Buildings.Remove(center);
         seen = world.LastCombatEventSequence;
-        sim.Enqueue(new CommandFollowCommand(Units(a)));
+        sim.Enqueue(UnitOrderCommand.Follow(Units(a)));
         sim.Step();
         CombatEvent rejected = Assert.Single(EventsSince(world, seen));
         Assert.Equal((CombatEventKind.CommandRejected, CommandOrders.NoHero), (rejected.Kind, rejected.Reason));
@@ -350,9 +369,9 @@ public sealed class CommandOrderTests
         EntityId orc = Spawn(sim, "orc_warrior", Orc, ox, oy);
 
         long seen = world.LastCombatEventSequence;
-        sim.Enqueue(new CommandAttackCommand(Units(a), b));
-        sim.Enqueue(new CommandAttackCommand(Units(a), new EntityId(9999, 1)));
-        sim.Enqueue(new CommandAttackCommand(Units(a, b), orc));
+        sim.Enqueue(UnitOrderCommand.Attack(Units(a), b));
+        sim.Enqueue(UnitOrderCommand.Attack(Units(a), new EntityId(9999, 1)));
+        sim.Enqueue(UnitOrderCommand.Attack(Units(a, b), orc));
         sim.Step();
 
         Assert.Equal([CommandOrders.NotAnEnemy, CommandOrders.NotAnEnemy], EventsSince(world, seen).Select(e => e.Reason));
@@ -372,11 +391,11 @@ public sealed class CommandOrderTests
     {
         (Simulation sim, EntityId a, EntityId b, (int X, int Y) goal) = TwoGuards();
         GameWorld world = sim.World!;
-        sim.Enqueue(new CommandMoveCommand(Units(a, b), goal.X, goal.Y));
+        sim.EnqueueMove(Units(a, b), goal.X, goal.Y);
         sim.Step(3);
         Assert.True(world.Movers.Get(a).IsMoving);
 
-        sim.Enqueue(new CommandHoldCommand(Units(a)));
+        sim.Enqueue(UnitOrderCommand.Hold(Units(a)));
         sim.Step();
         CombatOrder hold = OrderOf(sim, a);
         Assert.Equal((CombatOrderKind.Hold, CombatStance.Hold, sim.Tick), (hold.Kind, hold.Stance, hold.IssuedTick));
@@ -387,8 +406,8 @@ public sealed class CommandOrderTests
 
         // Release: the order is gone and the walk under it stops; a fighter without an order is left alone.
         long seen = world.LastCombatEventSequence;
-        sim.Enqueue(new CommandReleaseCommand(Units(a, b)));
-        sim.Enqueue(new CommandReleaseCommand(Units(a)));
+        sim.Enqueue(UnitOrderCommand.Release(Units(a, b)));
+        sim.Enqueue(UnitOrderCommand.Release(Units(a)));
         sim.Step();
         Assert.False(world.CombatOrders.Has(a) || world.CombatOrders.Has(b));
         Assert.Empty(EventsSince(world, seen));
@@ -405,7 +424,7 @@ public sealed class CommandOrderTests
         GameWorld world = sim.World!;
         EntityId hero = world.HeroEntity;
         long seen = world.LastCombatEventSequence;
-        sim.Enqueue(new CommandFollowCommand(Units(a, b, hero)));
+        sim.Enqueue(UnitOrderCommand.Follow(Units(a, b, hero)));
         sim.Enqueue(new MoveHeroCommand(goal.X, goal.Y));
         sim.Step();
 
@@ -431,7 +450,7 @@ public sealed class CommandOrderTests
         (int ox, int oy) = PassableAt(sim, mx, my, 14);
         EntityId orc = Spawn(sim, "orc_warrior", Orc, ox, oy);
         world.Combatants.Get(b) = world.Combatants.Get(b) with { Hp = 20 };
-        sim.Enqueue(new CommandMoveCommand(Units(a), goal.X, goal.Y));
+        sim.EnqueueMove(Units(a), goal.X, goal.Y);
         sim.Step();
 
         var squad = new List<SquadMember>(16);
@@ -471,7 +490,7 @@ public sealed class CommandOrderTests
     {
         (ReplayFile replay, SubsystemHashes recorded) = RecordTwentyOrders();
         ReplayFile parsed = ReplayFile.Parse(replay.ToJson());
-        Assert.Equal(20, parsed.Commands.Count(c => c.Command.Kind.StartsWith("command_", StringComparison.Ordinal)));
+        Assert.Equal(20, parsed.Commands.Count(c => c.Command.Kind == UnitOrderCommand.KindName));
 
         ReplayPlayer first = ReplayPlayer.Start(parsed, SimTestData.Real);
         first.RunToEnd();
@@ -524,39 +543,39 @@ public sealed class CommandOrderTests
         UnitSelection right = new(own.Skip(3));
 
         void Order(ISimCommand command) => recorder.Enqueue(command);
-        Order(new CommandMoveCommand(all, hx + 6, hy + 4));
+        Order(UnitOrderTestExtensions.MoveOf(sim, all, hx + 6, hy + 4));
         sim.Step(15);
-        Order(new CommandHoldCommand(left));
-        Order(new CommandMoveCommand(right, hx - 6, hy + 5)); // two orders on one pause
+        Order(UnitOrderCommand.Hold(left));
+        Order(UnitOrderTestExtensions.MoveOf(sim, right, hx - 6, hy + 5)); // two orders on one pause
         sim.Step(10);
-        Order(new CommandAttackCommand(left, orcs[0]));
+        Order(UnitOrderCommand.Attack(left, orcs[0]));
         sim.Step(15);
-        Order(new CommandReleaseCommand(right));
-        Order(new CommandFollowCommand(right));
-        Order(new CommandMoveCommand(new UnitSelection([world.HeroEntity]), hx + 2, hy + 2));
+        Order(UnitOrderCommand.Release(right));
+        Order(UnitOrderCommand.Follow(right));
+        Order(UnitOrderTestExtensions.MoveOf(sim, new UnitSelection([world.HeroEntity]), hx + 2, hy + 2));
         sim.Step(20);
-        Order(new CommandHoldCommand(all));
+        Order(UnitOrderCommand.Hold(all));
         sim.Step(5);
-        Order(new CommandMoveCommand(all, hx - 4, hy - 4));
-        Order(new CommandAttackCommand(right, orcs[1]));
-        Order(new CommandHoldCommand(new UnitSelection([own[0]])));
+        Order(UnitOrderTestExtensions.MoveOf(sim, all, hx - 4, hy - 4));
+        Order(UnitOrderCommand.Attack(right, orcs[1]));
+        Order(UnitOrderCommand.Hold(new UnitSelection([own[0]])));
         sim.Step(20);
-        Order(new CommandReleaseCommand(left));
+        Order(UnitOrderCommand.Release(left));
         sim.Step(10);
-        Order(new CommandMoveCommand(left, hx, hy + 8));
-        Order(new CommandFollowCommand(left));
+        Order(UnitOrderTestExtensions.MoveOf(sim, left, hx, hy + 8));
+        Order(UnitOrderCommand.Follow(left));
         sim.Step(30);
-        Order(new CommandReleaseCommand(all));
-        Order(new CommandMoveCommand(all, hx + 3, hy - 6));
+        Order(UnitOrderCommand.Release(all));
+        Order(UnitOrderTestExtensions.MoveOf(sim, all, hx + 3, hy - 6));
         sim.Step(20);
         recorder.Enqueue(new DevKillCommand(own[1]));
         sim.Step();
-        Order(new CommandMoveCommand(all, hx - 2, hy + 2)); // own[1] is stale by now
-        Order(new CommandAttackCommand(all, orcs[0]));
+        Order(UnitOrderTestExtensions.MoveOf(sim, all, hx - 2, hy + 2)); // own[1] is stale by now
+        Order(UnitOrderCommand.Attack(all, orcs[0]));
         sim.Step(30);
-        Order(new CommandReleaseCommand(all));
+        Order(UnitOrderCommand.Release(all));
         sim.Step(30);
-        Order(new CommandHoldCommand(right));
+        Order(UnitOrderCommand.Hold(right));
         sim.Step(30);
 
         ReplayFile replay = recorder.ToReplay();

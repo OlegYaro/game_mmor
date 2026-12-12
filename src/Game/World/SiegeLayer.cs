@@ -128,6 +128,7 @@ public partial class SiegeLayer : Node2D
         CalloutsShown = 0;
         LastCallout = string.Empty;
         BindWorks(art);
+        BindAim(art);
     }
 
     /// <summary>Removes every sprite and forgets the simulation.</summary>
@@ -155,6 +156,7 @@ public partial class SiegeLayer : Node2D
         _callouts.Clear();
         UnbindCollapses();
         UnbindWorks();
+        UnbindAim();
         _cauldrons.Clear();
         _carried.Clear();
         _effects.Clear();

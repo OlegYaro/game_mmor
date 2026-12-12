@@ -54,6 +54,9 @@ internal sealed class BotContext
     private readonly Dictionary<string, long> _noSpaceUntil = new(StringComparer.Ordinal);
     private readonly HashSet<EntityId> _pendingRecruits = [];
 
+    // Step 4, wave 4.5: recruits of the levy's pool ordered in this decision (the pool shrinks when the command runs).
+    private int _pendingLevy;
+
     // The command kinds this decision gave already (a decision that places three houses is one decision to build).
     private readonly HashSet<string> _decisionKinds = new(StringComparer.Ordinal);
 
@@ -149,7 +152,7 @@ internal sealed class BotContext
 
     public int Gold => Stock(FoodSupply.TaxItem);
 
-    public int Population => World.Residents.Count;
+    public int Population => Construction.SettlementPopulation(Sim); // step 4, wave 4.5: the levy's servicemen are no residents
 
     public EraDef Era => Construction.CurrentEra(Sim);
 
@@ -233,6 +236,12 @@ internal sealed class BotContext
             count += r.Profession == id && r.State != ResidentState.Leaving ? 1 : 0;
         }
 
+        // Step 4, wave 4.5 (A3-22): the levy's recruits in training count as the soldiers they will be.
+        foreach (Core.Army.LevyTrainee trainee in World.Levy.Trainees)
+        {
+            count += trainee.Profession == id ? 1 : 0;
+        }
+
         return count;
     }
 
@@ -294,6 +303,7 @@ internal sealed class BotContext
         _blueprintPlaced = false;
         _pendingRects.Clear();
         _pendingRecruits.Clear();
+        _pendingLevy = 0;
         _decisionKinds.Clear();
     }
 
@@ -756,8 +766,9 @@ internal sealed class BotContext
     private bool IsStarving(EntityId building) => Content.Get<RecipeDef>(World.Workshops.Get(building).Recipe).Inputs.Any(i => ShortItems.Contains(i.Item));
 
     /// <summary>
-    /// Recruits a free resident into <paramref name="garrison"/> as <paramref name="profession"/> (guard: sword, archer: bow)
-    /// when the game would accept it; false otherwise.
+    /// Recruits into <paramref name="garrison"/> as <paramref name="profession"/> (guard: sword, archer: bow) when the game would accept it: a
+    /// recruit of the levy's pool first (step 4, wave 4.5, A3-22: the town keeps its residents at work), a free resident when the pool is
+    /// empty; false otherwise.
     /// </summary>
     public bool Recruit(EntityId garrison, string profession)
     {
@@ -769,6 +780,11 @@ internal sealed class BotContext
         // A post (tower, outpost) takes soldiers who have their weapon; a barracks arms ordinary residents out of the storage.
         bool post = JobBoard.IsPostGarrison(Sim, garrison);
         string? weapon = Content.Combat.SoldierRules.WeaponFor(profession);
+        if (!post && TrainLevy(garrison, profession, weapon))
+        {
+            return true;
+        }
+
         if (weapon is null || (!post && Stored(weapon) - _reserved.GetValueOrDefault(weapon) < 1))
         {
             return false;
@@ -795,6 +811,29 @@ internal sealed class BotContext
         return false;
     }
 
+    /// <summary>Recruits of the levy waiting in the pool and not yet ordered in this decision.</summary>
+    public int LevyPool => World.Levy.Pool - _pendingLevy;
+
+    // A recruit of the pool trained in barracks `garrison` as `profession` (its weapon reserved), when the pool has one and the game takes it.
+    private bool TrainLevy(EntityId garrison, string profession, string? weapon)
+    {
+        if (LevyPool <= 0 || (weapon is not null && Stored(weapon) - _reserved.GetValueOrDefault(weapon) < 1)
+            || Core.Army.LevyRules.Check(Sim, garrison, profession) != BuildResult.Ok
+            || JobBoard.GarrisonCount(Sim, garrison) + _pendingLevy >= Construction.LevelOf(Content, World.Buildings.Get(garrison)).Garrison!.Slots)
+        {
+            return false;
+        }
+
+        Enqueue(new RecruitSoldierCommand(garrison, EntityId.None, profession));
+        _pendingLevy++;
+        if (weapon is not null)
+        {
+            Reserve(weapon, 1);
+        }
+
+        return true;
+    }
+
     /// <summary>The "hold N" of limit <paramref name="limit"/> now (-1: no limit or no such limit).</summary>
     public int Hold(string limit)
     {
@@ -815,10 +854,10 @@ internal sealed class BotContext
         return true;
     }
 
-    /// <summary>Soldiers (guards and archers) of the player.</summary>
+    /// <summary>Soldiers (guards, archers, the levy's spearmen) of the player, the levy's recruits in training included.</summary>
     public int Soldiers()
     {
-        int count = 0;
+        int count = World.Levy.Trainees.Count;
         foreach (Resident r in World.Residents.Values)
         {
             count += WorkPriorities.IsSoldier(Content.Get<ProfessionDef>(r.Profession)) ? 1 : 0;

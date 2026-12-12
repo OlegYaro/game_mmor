@@ -83,8 +83,8 @@ public sealed class BattleLifecycleTests
         BattleResult result = Assert.IsType<BattleResult>(theatre.Result);
         Assert.Equal(result, BattleRules.ResultOf(sim, theatre));
         Assert.Equal((theatre.Id, closed, theatre.Outcome), (result.Id, result.EndTick, (BattleOutcome?)result.Outcome));
-        Assert.Equal(theatre.Ledger.CountOf(BattleLedgerKind.Fell), result.Fallen.Count);
-        Assert.All(result.Fallen, f => Assert.False(CombatRules.IsAlive(sim, f.Entity)));
+        Assert.Equal(theatre.Ledger.CountOf(BattleLedgerKind.Fell), result.Fallen.Count + result.Carried.Count); // wave 4.17: the wounded carried off fell too
+        Assert.All(result.Fallen.Concat(result.Carried), f => Assert.False(CombatRules.IsAlive(sim, f.Entity)));
         Assert.All(result.Wounded, w => Assert.True(CombatRules.IsAlive(sim, w)));
         Assert.Equal(theatre.Ledger.Sum(BattleLedgerKind.Spent), result.Spent.Sum(s => (long)s.Count));
         Assert.Equal(theatre.Ledger.CountOf(BattleLedgerKind.LootTaken) + theatre.Ledger.CountOf(BattleLedgerKind.GoldTaken)
@@ -187,6 +187,7 @@ public sealed class BattleLifecycleTests
         Assert.Equal(-1, theatre.FightTick);
 
         int fameBefore = world.Chief.Fame;
+        long assaultTick = sim.Tick;
         sim.Enqueue(new CampaignOrderCommand(CampaignRules.AssaultOrder, -1));
         Step(sim);
         Assert.Equal((BattlePhase.Assault, sim.Tick), (theatre.Phase, theatre.FightTick));
@@ -200,7 +201,9 @@ public sealed class BattleLifecycleTests
         Assert.Equal(BattleOutcome.Taken, result.Outcome);
         Assert.True(result.AttackersWon);
         Assert.Equal(sim.Content.Chief.Fame.CampPlundered, result.Fame);
-        Assert.Equal(fameBefore + result.Fame, world.Chief.Fame); // once: the plunder left it to the result
+        // Once: the plunder left it to the result; step 4, wave 4.15 (A3-04): the stages met meanwhile give their own fame besides.
+        int stages = (int)world.CampaignEvents.Where(e => e.Kind == CampaignEventKind.StageMet && e.Tick >= assaultTick).Sum(e => e.Ticks);
+        Assert.Equal(fameBefore + result.Fame + stages, world.Chief.Fame);
         RelationDelta delta = Assert.Single(result.Relations);
         Assert.Equal(((int)camp.Faction, sim.Content.Factions.PlunderReason), (delta.Faction, delta.Reason));
         Assert.True(sim.Content.TryGetId(sim.Content.Factions.PlunderReason, out DefId plunder));

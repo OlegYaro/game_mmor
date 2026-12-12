@@ -83,7 +83,10 @@ public partial class SquadStrip : HBoxContainer
         var signature = new StringBuilder();
         for (int n = 1; n <= CommandMode.GroupCount; n++)
         {
-            signature.Append(mode.GroupSize(n)).Append(':').Append((int)mode.GroupPresence(n)).Append(':').Append(HealthPermille(mode, n)).Append(',');
+            Regiment regiment = RegimentOf(mode, n);
+            signature.Append(mode.GroupSize(n)).Append(':').Append((int)mode.GroupPresence(n)).Append(':').Append(HealthPermille(mode, n))
+                .Append(':').Append(regiment.Start).Append(':').Append(regiment.Stars).Append(':').Append(regiment.Icon).Append(':')
+                .Append(regiment.BannerLost ? 1 : 0).Append(',');
         }
 
         signature.Append(TranslationServer.GetLocale());
@@ -124,11 +127,36 @@ public partial class SquadStrip : HBoxContainer
             int size = mode.GroupSize(n);
             if (size > 0)
             {
-                AddChild(Banner(n, size, mode.GroupPresence(n), HealthPermille(mode, n)));
+                AddChild(Banner(n, size, mode.GroupPresence(n), HealthPermille(mode, n), RegimentOf(mode, n)));
             }
         }
 
         Place();
+    }
+
+    // Step 4 wave 4.6: the regiment of hotkey `number` in Core — the fighters it had at the start and its stars; (0, 0) without one.
+    // Wave 4.18 (A3-28): its title's mark (empty without) and whether it lost its banner.
+    private static Regiment RegimentOf(CommandMode mode, int number)
+    {
+        if (mode.Simulation is not { World: { } world } sim)
+        {
+            return default;
+        }
+
+        foreach (SquadRecord squad in world.Combat.Squads)
+        {
+            if (squad.Number == number && squad.Faction == Core.Factions.FactionIds.Player)
+            {
+                return new Regiment(squad.StartCount, squad.Stars, Regiments.TitleOf(sim, squad)?.Icon ?? string.Empty, squad.BannerLost);
+            }
+        }
+
+        return default;
+    }
+
+    private readonly record struct Regiment(int Start, int Stars, string Icon, bool BannerLost)
+    {
+        public string Icon { get; init; } = Icon ?? string.Empty;
     }
 
     // The squad's health in thousandths: the sum of its fighters' points over the sum of their maximums.
@@ -208,7 +236,7 @@ public partial class SquadStrip : HBoxContainer
     }
 
     // One squad's banner: a flat button (the clicks) carrying the drawn banner.
-    private Button Banner(int number, int size, SquadPresence presence, int health)
+    private Button Banner(int number, int size, SquadPresence presence, int health, Regiment regiment)
     {
         var button = new Button
         {
@@ -218,7 +246,7 @@ public partial class SquadStrip : HBoxContainer
             MouseDefaultCursorShape = CursorShape.PointingHand,
             TooltipText = string.Format(CultureInfo.InvariantCulture, Tr("ui.command.squad_badge_tip"), number, size),
         };
-        var art = new SquadBanner(number, size, presence, health / 1000f) { Name = "Banner" };
+        var art = new SquadBanner(number, size, presence, health / 1000f, regiment.Start, regiment.Stars, regiment.Icon, regiment.BannerLost) { Name = "Banner" };
         button.AddChild(art);
         button.CustomMinimumSize = art.GetCombinedMinimumSize();
         art.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);

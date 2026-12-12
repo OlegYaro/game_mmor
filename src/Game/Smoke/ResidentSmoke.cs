@@ -490,7 +490,7 @@ public static class ResidentSmoke
     }
 
     private static bool IsDrilling(GameWorld world, EntityId resident) =>
-        resident != EntityId.None && world.Jobs.TryGet(resident, out Core.Jobs.ResidentJob job) && job.Kind == Core.Jobs.JobKind.Train && job.Phase == Core.Jobs.JobPhase.Working;
+        resident != EntityId.None && world.Jobs.TryGet(resident, out Core.Jobs.ResidentJob job) && job.Kind == Core.Jobs.JobKind.Service && job.Phase == Core.Jobs.JobPhase.Working;
 
     private static EntityId Place(SimulationHost host, string building)
     {

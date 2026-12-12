@@ -61,9 +61,9 @@ public partial class UiShots
             }
 
             Step(sim, () => sim.Tick >= raid.WarnTick + 20, 40_000);
-            var prepare = new RaidBattleButton { HostSource = () => _host };
-            _root.Hud.AlertColumn.AddChild(prepare);
-            _root.RaidPanel?.Refresh(0.1);
+            // Step 4, wave 4.3 (CUT-20): a raid of a few is small — the block's «К бою» expands it into the mode.
+            RaidBattleButton prepare = _root.RaidPanel?.BattleButton ?? throw new InvalidOperationException("no raid block");
+            _root.RaidPanel.Refresh(0.1);
             view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(cx, cy);
             await Frames(8);
@@ -72,7 +72,6 @@ public partial class UiShots
             // «К обороне»: the deployment opens the mode, the intro plays its 0.6 s.
             prepare.Press();
             sim.Step();
-            prepare.QueueFree();
             await Frames(2);
             await Shot("b22_02_deploy_intro");
             await Seconds(1);

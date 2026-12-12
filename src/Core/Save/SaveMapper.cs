@@ -171,7 +171,10 @@ internal static class SaveMapper
         chief.RuinSinceTick == -1 ? null : chief.RuinSinceTick,
         chief.Setbacks == 0 ? null : chief.Setbacks,
         chief.EasyScouting ? true : null,
-        chief.FeastUntilTick == -1 ? null : chief.FeastUntilTick);
+        chief.FeastUntilTick == -1 ? null : chief.FeastUntilTick,
+        chief.Trophies is { } trophies
+            ? new WarTrophiesDto([.. trophies.CampBanners], trophies.ChiefBanners, [.. trophies.FreeEngines.Select(e => content.Get(e).Id)], [.. trophies.Techs])
+            : null);
 
     // The saved chief: ids must name the content's kinds (the simulation checks the rest on restore).
     private static Heroes.ChiefSnapshot ToChief(ChiefDto? dto, ContentCatalog content)
@@ -199,7 +202,14 @@ internal static class SaveMapper
             dto.RuinTick ?? -1,
             dto.Setbacks ?? 0,
             dto.EasyScouting ?? false,
-            dto.FeastUntil ?? -1);
+            dto.FeastUntil ?? -1,
+            dto.WarTrophies is { } trophies
+                ? new Heroes.WarTrophies(
+                    [.. (trophies.CampBanners ?? throw new InvalidDataException("The trophies have no camp banners."))],
+                    trophies.ChiefBanners,
+                    [.. (trophies.FreeEngines ?? throw new InvalidDataException("The trophies have no arsenal.")).Select(e => Id(e, "engine"))],
+                    [.. (trophies.Techs ?? throw new InvalidDataException("The trophies have no technologies.")).Select(t => t ?? throw new InvalidDataException("A technology has no id."))])
+                : null);
     }
 
     private static CombatantEntryDto ToDto(ComponentEntry<Combatant> entry, ContentCatalog content)
@@ -220,7 +230,8 @@ internal static class SaveMapper
             FactionIds.RaceOf(content, s.Faction).SettlementLevels[s.Level].Id, s.Garrison, s.Treasury,
             NameOf(FactionNames.SettlementStates, (int)s.State, "settlement state"), s.StateUntilTick,
             NameOf(FactionNames.AssaultModes, (int)s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might,
-            s.HasSubjugationDefaults ? null : new SubjugationDto(s.SubjugatedSinceTick, s.TributePaid))).ToArray(),
+            s.HasSubjugationDefaults ? null : new SubjugationDto(s.SubjugatedSinceTick, s.TributePaid),
+            s.HasStandDefaults ? null : new StandDto(NameOf(FactionNames.SettlementKinds, (int)s.Kind, "settlement kind"), s.Owner, s.LeaveTick))).ToArray(),
         table.Parties.Select(p => new PartyDto(p.Id, FactionIds.NameOf(content, p.Faction), NameOf(FactionNames.PartyKinds, (int)p.Kind, "party kind"),
             p.Source, p.Target, p.Points, p.Composition.Select(c => new UnitCountDto(content.Get(c.Unit).Id, c.Count)).ToArray(),
             NameOf(FactionNames.PartyStates, (int)p.State, "party state"), p.DecisionTick, p.DepartTick, p.ArriveTick, p.WarnTick, p.EntryTile,
@@ -232,7 +243,17 @@ internal static class SaveMapper
             p.HasCampaignDefaults ? null : new CampaignDto(NameOf(FactionNames.CampaignOutcomes, (int)p.Outcome, "campaign outcome"), p.FoodTaken,
                 p.Slain, p.AutoRetreatOff, p.HungryTick), p.Booked ? true : null,
             p.Assault is not { } assault ? null : new AssaultDto(assault.Fronts.Select(f => new AssaultFrontDto(f.Tile, Siege.Assault.AssaultTactics.NameOf(f.Tactic))).ToArray(),
-                assault.SinceTick, assault.ReviewTick, assault.ReviewCount, assault.Ladders, assault.Switches))).ToArray(),
+                assault.SinceTick, assault.ReviewTick, assault.ReviewCount, assault.Ladders, assault.Switches),
+            p.ApproachTile >= 0 ? p.ApproachTile : null, p.Tier > 0 ? Raids.RaidTiers.IdOf(content, p.Tier) : null, p.Seized > 0 ? p.Seized : null,
+            p.Train is not { } train ? null : new WagonTrainDto(Raids.WagonRules.NameOf(train.Size), train.Wagons, train.Hp, train.FoodDays, train.SiegeStock,
+                train.Nights, train.Deserted, train.Lost, train.CartList.Select(c => c.Index).ToArray(), train.CartList.Select(c => c.Generation).ToArray(),
+                train.Hungry),
+            p.Siege is not { } siege ? null : new SiegeDaysDto(siege.OrderDay, Raids.SiegeDayRules.NameOf(siege.Order), siege.Mine, siege.Morale, siege.Garrison,
+                siege.Starved, siege.Spotted, siege.Days, siege.Surrendered),
+            p.Platform is not { } platform ? null : new SiegePlatformDto(platform.Works.Select(w => new PlatformWorkDto(content.Get(w.Unit).Id, w.Tile, w.Progress,
+                w.IsBuilt ? w.Engine.Index : -1, w.Engine.Generation, w.Goal, w.BridgeList.Select(b => b.Index).ToArray(),
+                w.BridgeList.Select(b => b.Generation).ToArray())).ToArray(), platform.Ruined),
+            p.Plan is not { } plan ? null : Raids.CampaignPlanRules.ToDto(plan))).ToArray(),
         table.NextPartyId,
         table.CaravanList.Select(c => new CaravanDto(c.Id, FactionIds.NameOf(content, c.Faction), c.Source,
             NameOf(CaravanNames.States, (int)c.State, "caravan state"), c.DepartTick, c.ArriveTick, c.LeaveTick, c.Tile)).ToArray(),
@@ -245,7 +266,13 @@ internal static class SaveMapper
                 t.Members.Select(m => m.Generation).ToArray(), t.Route.ToArray())]
             : [],
         table.CaptiveList.Select(c => new CaptiveDto(c.Id, FactionIds.NameOf(content, c.Holder), FactionIds.NameOf(content, c.Origin), c.Settlement,
-            content.Get(c.Unit).Id, c.TakenTick)).ToArray(),
+            content.Get(c.Unit).Id, c.TakenTick, c.Source > 0 ? c.Source : null,
+            c.Way != Raids.InterrogationWay.None ? Raids.CaptiveOrderNames.Ways[(int)c.Way] : null,
+            c.AnswerTick != FactionTable.Never ? c.AnswerTick : null,
+            c.IsAbducted
+                ? new AbductedDto(c.Resident.Index, c.Resident.Generation, c.Party, c.Carrier == EntityId.None ? null : c.Carrier.Index,
+                    c.Carrier == EntityId.None ? null : c.Carrier.Generation)
+                : null)).ToArray(),
         table.NextCaptiveId,
         table.LastRaid is { } r
             ? new LastRaidDto(r.Source, FactionIds.NameOf(content, r.Faction), r.EntryTile, r.EndTick, NameOf(LastRaidNames.Outcomes, (int)r.Outcome, "raid outcome"),
@@ -260,7 +287,9 @@ internal static class SaveMapper
         combat.SquadList.Select(s => new SquadDto(s.Id, FactionIds.NameOf(content, s.Faction), s.Party, s.Number, NameOf(CombatNames.SquadRoles, (int)s.Role, "squad role"),
             NameOf(CombatNames.Formations, (int)s.Formation, "formation"), s.Facing, s.Members.Select(u => u.Index).ToArray(), s.Members.Select(u => u.Generation).ToArray(),
             ToDto(s.Order), s.Morale, NameOf(CombatNames.MoraleStates, (int)s.State, "morale state"), s.StartCount, s.StateTick, s.TurnFacing, s.TurnTick,
-            s.ChargedTick, s.StruckTick, s.ChargeTick, s.Queue.Select(ToDto).ToArray())).ToArray(),
+            s.ChargedTick, s.StruckTick, s.ChargeTick, s.Queue.Select(ToDto).ToArray(),
+            s.Wing == WingKind.None ? null : NameOf(CombatNames.Wings, (int)s.Wing, "wing"), s.Stars == 0 ? null : s.Stars, s.Battles == 0 ? null : s.Battles,
+            s.Kills == 0 ? null : s.Kills, s.Title, s.Hunted == 0 ? null : s.Hunted, s.BannerLost ? true : null, s.Origin == 0 ? null : s.Origin)).ToArray(),
         combat.NextSquadId,
         combat.BurningList.Select(b => new BurningDto(b.Building.Index, b.Building.Generation, b.StartTick, b.UntilTick)).ToArray(),
         combat.Militia is { } m
@@ -571,7 +600,7 @@ internal static class SaveMapper
         && (chief.Wounds?.Count ?? 0) == 0 && chief.BigDealDay == -1 && chief.BigDeals == 0
         && chief.Trophies == 0 && (chief.Edicts?.Count ?? 0) == 0 && chief.Mode == Heroes.ChiefState.DefaultMode && chief.Milestone == 0
         && chief.Outcome == "none" && chief.OutcomeTick == -1 && chief.RuinTick is null && chief.Setbacks is null && chief.EasyScouting is null
-        && chief.FeastUntil is null;
+        && chief.FeastUntil is null && chief.WarTrophies is null;
 
     // Wave 1b: the treasury and the holds in data order.
     private static SettlementDto ToDto(WorldState? world, ContentCatalog content)
@@ -767,7 +796,9 @@ internal static class SaveMapper
             settlements[i] = new SettlementRecord(s.Id, faction, s.X, s.Y, level, s.Garrison, s.Treasury,
                 (SettlementState)ValueOf(FactionNames.SettlementStates, s.State, "settlement state"), s.StateUntilTick,
                 (AssaultMode)ValueOf(FactionNames.AssaultModes, s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might,
-                s.Subjugation?.SinceTick ?? FactionTable.Never, s.Subjugation?.TributePaid ?? 0);
+                s.Subjugation?.SinceTick ?? FactionTable.Never, s.Subjugation?.TributePaid ?? 0,
+                s.Stand is { } stand ? (SettlementKind)ValueOf(FactionNames.SettlementKinds, stand.Kind, "settlement kind") : SettlementKind.Camp,
+                s.Stand?.Owner ?? 0, s.Stand?.LeaveTick ?? FactionTable.Never);
         }
 
         var parties = new PartyRecord[dto.Parties.Count];
@@ -811,6 +842,83 @@ internal static class SaveMapper
             if (p.Booked is { } booked)
             {
                 parties[i] = parties[i] with { Booked = booked };
+            }
+
+            if (p.ApproachTile is { } approach)
+            {
+                parties[i] = parties[i] with { ApproachTile = approach };
+            }
+
+            if (p.Tier is { } tier)
+            {
+                int step = Raids.RaidTiers.NumberOf(content, tier);
+                parties[i] = parties[i] with { Tier = step > 0 ? step : throw new InvalidDataException($"Unknown raid step '{tier}'.") };
+            }
+
+            if (p.Seized is { } seized)
+            {
+                parties[i] = parties[i] with { Seized = seized };
+            }
+
+            if (p.Train is { } train)
+            {
+                // Step 4, wave 4.10 (A3-19): the campaign's wagon train; FactionTable.Check judges the numbers.
+                Raids.WagonSize size = Raids.WagonRules.Parse(train.Size);
+                if (size == Raids.WagonSize.None || train.CartIndices is null || train.CartGenerations is null || train.CartIndices.Count != train.CartGenerations.Count)
+                {
+                    throw new InvalidDataException($"The wagon train of party {p.Id} is invalid.");
+                }
+
+                parties[i] = parties[i] with
+                {
+                    Train = new Raids.WagonTrain(size, train.Wagons, train.Hp, train.FoodDays, train.SiegeStock, train.Nights, train.Deserted, train.Lost,
+                        train.CartIndices.Zip(train.CartGenerations, (index, generation) => new EntityId(index, generation)).ToArray(), train.Hungry),
+                };
+            }
+
+            if (p.Siege is { } siege)
+            {
+                // Step 4, wave 4.11 (A3-05): the campaign's days of the siege; FactionTable.Check judges the numbers.
+                if (!Raids.SiegeDayRules.TryParse(siege.Order, out Raids.SiegeOrder order))
+                {
+                    throw new InvalidDataException($"Unknown siege order '{siege.Order}' of party {p.Id}.");
+                }
+
+                parties[i] = parties[i] with
+                {
+                    Siege = new Raids.SiegeDays(siege.OrderDay, order, siege.Mine, siege.Morale, siege.Garrison, siege.Starved, siege.Spotted, siege.Days,
+                        siege.Surrendered),
+                };
+            }
+
+            if (p.Platform is { } platform)
+            {
+                // Step 4, wave 4.12 (A3-09): the campaign's siege platform; FactionTable.Check judges the numbers.
+                NotNull(platform.Works, "platform works");
+                parties[i] = parties[i] with
+                {
+                    Platform = new Raids.SiegePlatform(platform.Works.Select(w =>
+                    {
+                        NotNull(w, "platform work");
+                        if (!content.TryGetId(w.Unit ?? string.Empty, out DefId unit) || w.BridgeIndices is null || w.BridgeGenerations is null
+                            || w.BridgeIndices.Count != w.BridgeGenerations.Count)
+                        {
+                            throw new InvalidDataException($"The siege platform of party {p.Id} is invalid.");
+                        }
+
+                        return new Raids.PlatformWork(unit, w.Tile, w.Progress, w.EngineIndex < 0 ? EntityId.None : new EntityId(w.EngineIndex, w.EngineGeneration), w.Goal,
+                            w.BridgeIndices.Count == 0 ? null : w.BridgeIndices.Zip(w.BridgeGenerations, (index, generation) => new EntityId(index, generation)).ToArray());
+                    }).ToArray(), platform.Ruined),
+                };
+            }
+
+            if (p.Plan is { } plan)
+            {
+                // Step 4, wave 4.15 (A3-04): the campaign's stages; FactionTable.Check judges the numbers.
+                parties[i] = parties[i] with
+                {
+                    Plan = Raids.CampaignPlanRules.FromDto(plan) ?? throw new InvalidDataException($"The stages of party {p.Id} are invalid."),
+                };
             }
 
             if (p.Assault is { } assault)
@@ -869,7 +977,22 @@ internal static class SaveMapper
             CaptiveDto? c = dto.Captives[i];
             NotNull(c, "captive");
             captives[i] = new CaptiveRecord(c.Id, ToFaction(c.Holder, content), ToFaction(c.Origin, content), c.Settlement, ToDef<UnitDef>(c.Unit, content, "unit"),
-                c.TakenTick);
+                c.TakenTick, c.Source ?? 0, c.Way is null ? Raids.InterrogationWay.None : (Raids.InterrogationWay)ValueOf(Raids.CaptiveOrderNames.Ways, c.Way, "captive's way"),
+                c.AnswerTick ?? FactionTable.Never);
+            if (c.Abducted is { } a)
+            {
+                if (a.CarrierIndex.HasValue != a.CarrierGeneration.HasValue)
+                {
+                    throw new InvalidDataException($"Captive {c.Id} names a carrier's index without its generation, or the other way round.");
+                }
+
+                captives[i] = captives[i] with
+                {
+                    Resident = new EntityId(a.ResidentIndex, a.ResidentGeneration),
+                    Carrier = a.CarrierIndex is { } carrier ? new EntityId(carrier, a.CarrierGeneration!.Value) : EntityId.None,
+                    Party = a.Party,
+                };
+            }
         }
 
         LastRaidRecord? lastRaid = dto.LastRaid is { } last
@@ -917,7 +1040,17 @@ internal static class SaveMapper
                 (FormationKind)ValueOf(CombatNames.Formations, s.Formation, "formation"), (byte)s.Facing,
                 s.UnitIndices.Select((index, k) => new EntityId(index, s.UnitGenerations[k])).ToArray(), ToSquadOrder(s.Order), s.Morale,
                 (MoraleState)ValueOf(CombatNames.MoraleStates, s.State, "morale state"), s.StartCount, s.StateTick, (byte)s.TurnFacing, s.TurnTick, s.ChargedTick,
-                s.StruckTick, s.ChargeTick, s.Queue.Select(ToSquadOrder).ToArray());
+                s.StruckTick, s.ChargeTick, s.Queue.Select(ToSquadOrder).ToArray())
+            {
+                Wing = s.Wing is null ? WingKind.None : (WingKind)ValueOf(CombatNames.Wings, s.Wing, "wing"),
+                Stars = s.Stars ?? 0,
+                Battles = s.Battles ?? 0,
+                Kills = s.Kills ?? 0,
+                Title = s.Title,
+                Hunted = s.Hunted ?? 0,
+                BannerLost = s.BannerLost ?? false,
+                Origin = s.Origin ?? 0,
+            };
         }
 
         NotNull(dto.Burning, "burning buildings");

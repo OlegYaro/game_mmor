@@ -109,7 +109,10 @@ public sealed record BuildingLevelDef(
     [property: Description("Outposts only (P-58): radius in tiles of the territory around the building; other buildings may stand in it. 0 for every other building. Provisional.")]
     int TerritoryRadius = 0,
     [property: Description("Step 3a (A1-19): service and decor points the finished level gives the houses within its radius, for the coming «Достаток» (A1-09). Omitted: none. Provisional.")]
-    AmenityDef? Amenity = null) : IContentSection;
+    AmenityDef? Amenity = null,
+    [property: Range(0, 100)]
+    [property: Description("Step 4, wave 4.17 (A3-29): beds for the wounded (an infirmary); 0 for every other building. Provisional.")]
+    int Beds = 0) : IContentSection;
 
 /// <summary>
 /// Step 3a (A1-19): what a building gives the houses around it — a well water, a market goods, both a place to meet — counted for the
@@ -146,7 +149,7 @@ public sealed record DefenseDef(
 /// <summary>
 /// Soldiers of a building level (M4): residents assigned to it (<c>assign_worker</c>, <c>recruit_soldier</c>) are of one of
 /// these professions. A barracks takes guards and archers (25.10.2026, owner's decision: the archer belongs to the barracks
-/// and drills there), a tower archers, an outpost guards.
+/// and serves there), a tower archers, an outpost guards.
 /// </summary>
 /// <param name="Professions">
 /// The soldiers' profession ids it takes (<c>guard</c>, <c>archer</c>), at least one; the first is the one <c>assign_worker</c>

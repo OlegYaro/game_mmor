@@ -44,7 +44,7 @@ namespace Core.Content;
 /// The player's raid in which only the hero is left ends as beaten once the hero has kept away from the camp (beyond the
 /// plunder radius) this many game hours (AE1, P-126).
 /// </param>
-/// <param name="Subjugation">Holding a camp after its garrison fell, to make it pay tribute (wave 6, step 1: data only).</param>
+/// <param name="Take">«Взять»: holding a camp after its garrison fell makes it the player's (step 4, wave 4.13; the subjugation of wave 6 before).</param>
 /// <param name="FriendPerks">What a friendly faction gives the player (wave 6).</param>
 public sealed record FactionBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
@@ -66,12 +66,12 @@ public sealed record FactionBalanceDef(
     [property: Range(0, 1000000)] int DematerializeQuietTicks,
     [property: RegularExpression(ContentId.Pattern)] string FriendOfEvilReason,
     [property: RegularExpression(ContentId.Pattern)] string DebugReason,
-    [property: Range(0, 64)] int PlayerRaidFighters,
+    [property: Range(0, 1024)] int PlayerRaidFighters,
     [property: RegularExpression(ContentId.Pattern)] string PlunderReason,
     [property: RegularExpression(ContentId.Pattern)] string DestroyReason,
     [property: Range(1, 1000)] int PlayerRaidMaxEngagedHours,
     [property: Range(1, 1000)] int PlayerRaidAloneHours,
-    [property: Description("Subjugating a camp: the hold, the daily tribute by camp level, the relation reason (wave 6).")] SubjugationDef Subjugation,
+    [property: Description("Taking a camp (step 4, wave 4.13, A3-21): the hold, the daily income by camp level, the relation reason, the territory, the retake.")] TakeDef Take,
     [property: Description("Perks of a friendly faction: a cheaper caravan (wave 6; step 2 wave 2.4б: no town market).")] FriendPerksDef FriendPerks,
     [property: Description("Iteration 2 (Б18): most fighters of a campaign by the settlement's era (index 0: the first era; the last entry for a later one), never above playerRaidFighters. Omitted: playerRaidFighters in every era.")]
     IReadOnlyList<int>? PlayerRaidFightersByEra = null) : IContentDef
@@ -104,41 +104,44 @@ public sealed record FactionBalanceDef(
             }
         }
 
-        for (int i = 1; i < Subjugation.TributeGoldPerDayByLevel.Count; i++)
+        for (int i = 1; i < Take.IncomeGoldPerDayByLevel.Count; i++)
         {
-            if (Subjugation.TributeGoldPerDayByLevel[i] < Subjugation.TributeGoldPerDayByLevel[i - 1])
+            if (Take.IncomeGoldPerDayByLevel[i] < Take.IncomeGoldPerDayByLevel[i - 1])
             {
-                yield return ($"subjugation.tributeGoldPerDayByLevel[{i}]", "The tribute must not fall with the camp's level.");
+                yield return ($"take.incomeGoldPerDayByLevel[{i}]", "The income must not fall with the camp's level.");
             }
+        }
+
+        if (Take.RetakeMinDays > Take.RetakeMaxDays)
+        {
+            yield return ("take.retakeMinDays", "retakeMinDays must not be above retakeMaxDays.");
         }
     }
 }
 
 /// <summary>
-/// Subjugation of a camp (wave 6, step 1; plan «pacify_realm»): once the garrison has fallen the squad holds the camp for
-/// <see cref="SubjugateTicks"/>; the camp then pays <see cref="TributeGoldPerDayByLevel"/> a day and its race's relation takes
-/// <see cref="Reason"/>. The tribute list is indexed by the camp's level (index 0 is the race's first level).
+/// Step 4, wave 4.13 (A3-21, P-341; the subjugation of wave 6 reused): «Взять» a camp. Once the garrison has fallen the campaign holds the camp for
+/// <see cref="TakeTicks"/>; the camp is then the player's — it pays <see cref="IncomeGoldPerDayByLevel"/> a day in full (no hold, no decay), the
+/// player may build within <see cref="TerritoryTiles"/> of its center, the levy gets <c>combat.json levy.perTakenCamp</c> a week, and its race's
+/// relation takes <see cref="Reason"/>. Its faction answers with a retaliation to win it back (<c>raids.json retaliationPermille</c> strong) after
+/// <see cref="RetakeMinDays"/>…<see cref="RetakeMaxDays"/>: a raid that is not repelled wins the camp back. The income list is indexed by the
+/// camp's level (index 0 is the race's first level).
 /// </summary>
-/// <param name="SubjugateTicks">Ticks the squad must hold the camp after the garrison falls.</param>
-/// <param name="TributeGoldPerDayByLevel">Daily tribute gold by camp level (index 0: the first level); at least as long as the longest level list of a race.</param>
-/// <param name="Reason">Relation reason of a subjugated camp.</param>
-/// <param name="ReleaseCampAllowed">True: the player may release a subjugated camp (it stops paying and keeps the relation).</param>
-/// <param name="HoldRelation">
-/// Iteration 2 (Б20, К5): a subjugated camp is held while its faction's relation is at least this, or while the player's outpost or a
-/// soldier of the player stands within <see cref="HoldTiles"/> of its center.
-/// </param>
-/// <param name="HoldTiles">Radius of that hold in tiles; 0: every subjugated camp counts as held (the rule of wave 6).</param>
-/// <param name="UnheldDecayPermille">An unheld camp's tribute falls by this many thousandths of the full tribute each day it is not held; a held one pays in full again.</param>
-public sealed record SubjugationDef(
-    [property: Range(1, 1000000)] int SubjugateTicks,
-    [property: MinLength(1)] IReadOnlyList<int> TributeGoldPerDayByLevel,
+/// <param name="TakeTicks">Ticks the campaign must hold the camp after the garrison falls.</param>
+/// <param name="IncomeGoldPerDayByLevel">Daily income gold by camp level (index 0: the first level); at least as long as the longest level list of a race.</param>
+/// <param name="Reason">Relation reason of a camp taken.</param>
+/// <param name="ReleaseCampAllowed">True: the player may release a taken camp (it stops paying and keeps the relation).</param>
+/// <param name="TerritoryTiles">Radius around a taken camp's center in which the player may build; 0: none.</param>
+/// <param name="RetakeMinDays">The faction's retaliation to win the camp back comes after at least this many days...</param>
+/// <param name="RetakeMaxDays">...and at most this many.</param>
+public sealed record TakeDef(
+    [property: Range(1, 1000000)] int TakeTicks,
+    [property: MinLength(1)] IReadOnlyList<int> IncomeGoldPerDayByLevel,
     [property: RegularExpression(ContentId.Pattern)] string Reason,
     bool ReleaseCampAllowed,
-    [property: Range(FactionBalanceDef.RelationMin, FactionBalanceDef.RelationMax)]
-    [property: Description("Iteration 2 (Б20): the camp is held while its faction's relation is at least this (or an outpost or soldier stands near).")]
-    int HoldRelation = FactionBalanceDef.RelationMin,
-    [property: Range(0, 4096)] [property: Description("Iteration 2 (Б20): an outpost or soldier of the player within this many tiles holds the camp; 0: every camp is held.")] int HoldTiles = 0,
-    [property: Range(0, 1000)] [property: Description("Iteration 2 (Б20): an unheld camp's tribute falls by this many thousandths of the full tribute a day.")] int UnheldDecayPermille = 0) : IContentSection;
+    [property: Range(0, 4096)] int TerritoryTiles,
+    [property: Range(0, 1000)] int RetakeMinDays,
+    [property: Range(0, 1000)] int RetakeMaxDays) : IContentSection;
 
 /// <summary>
 /// Perks of a friendly faction (relation at least <see cref="FactionBalanceDef.FriendlyMin"/>, wave 6, <see cref="Factions.FriendPerks"/>):
@@ -196,7 +199,11 @@ public sealed record TestRaidDef(
 /// settlement reaches this level before its day; 0 for the first level.
 /// </param>
 /// <param name="GrowthPoints">Wave 4a (Г6): growth points at which the settlement reaches this level; 0 for the first level and for races that do not grow by points.</param>
-/// <param name="FloorDay">Wave 4a (Г6): the first day the settlement may reach this level by points; <paramref name="FromDay"/> is then the ceiling; 0: no floor.</param>
+/// <param name="MinReadiness">
+/// Step 4, wave 4.4 (A3-01): the player's readiness for war (<see cref="Raids.WarReadiness"/>, 0…1000) at which a settlement may reach this level
+/// by points (it took the place of the floor day of wave 4a); the calendar's <paramref name="FromDay"/> lifts a settlement at most one level above
+/// the last level whose readiness has come. 0: no condition.
+/// </param>
 public sealed record SettlementLevelDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(0, 100000)] int FromDay,
@@ -211,8 +218,8 @@ public sealed record SettlementLevelDef(
     int Might = 0,
     [property: Range(0, 1000000)] [property: Description("Wave 4a (Г6): growth points at which the settlement reaches this level (200 and 600 for the orcs' second and third); 0 for the first level and for races that do not grow by points (provisional).")]
     int GrowthPoints = 0,
-    [property: Range(0, 100000)] [property: Description("Wave 4a (Г6): the first day the settlement may reach this level by points (18 and 36); fromDay is then the ceiling it reaches by the calendar at the latest; 0: no floor (provisional).")]
-    int FloorDay = 0) : IContentSection;
+    [property: Range(0, 1000)] [property: Description("Step 4 (A3-01): the player's readiness for war (0…1000) at which the settlement may reach this level by points (350 and 650 for the orcs' second and third); fromDay then lifts it at most one level above the last level whose readiness has come; 0: no condition (provisional).")]
+    int MinReadiness = 0) : IContentSection;
 
 /// <summary>One unit of a race's army table: raids pick units by weight among those the source settlement's level allows.</summary>
 /// <param name="Unit">Unit definition id.</param>
@@ -255,6 +262,10 @@ public sealed record ArmyEntryDef(
 /// Wave 5b-1: every gate of the layout has a ready cauldron of boiling oil (<see cref="OilDef"/>) while the settlement is on the map;
 /// false (the default): none.
 /// </param>
+/// <param name="Stand">
+/// Concept rework step 3b, wave 3б.8 (A2-17): the layout of a raid's forward stand of the race (<see cref="Factions.SettlementKind.Stand"/>), whatever
+/// the stand's level; a camp never takes it. False (the default): a camp's layout of its level.
+/// </param>
 public sealed record SettlementTemplateDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -277,7 +288,9 @@ public sealed record SettlementTemplateDef(
     [property: Description("Building the peaceful figures live in: they go home now and then and at night (omitted: the hall).")]
     string? CivilianHome = null,
     [property: Description("Wave 5b-1: every gate of the layout has a ready cauldron of boiling oil while the settlement is on the map (default false).")]
-    bool GateCauldrons = false) : IContentDef
+    bool GateCauldrons = false,
+    [property: Description("Step 3b (A2-17): the layout of a raid's forward stand of the race, whatever its level; a camp never takes it (default false).")]
+    bool Stand = false) : IContentDef
 {
     /// <summary>Half the side of the clearing the world generator keeps for a settlement site (17×17).</summary>
     public const int HalfSite = 8;

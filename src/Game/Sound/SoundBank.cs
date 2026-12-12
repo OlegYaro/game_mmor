@@ -79,6 +79,9 @@ public sealed class SoundBank
     /// <summary>The sound an event key plays, or null (not listed: silent).</summary>
     public string? SoundFor(string eventKey) => _events.TryGetValue(eventKey, out string? id) ? id : null;
 
+    /// <summary>The sound an event key plays in the voice of <paramref name="timbre"/> (wave 3б.18: the camp's horn), or null (not listed: silent).</summary>
+    public string? SoundFor(string eventKey, string timbre) => SoundFor(eventKey) is { } id && Config is { } config ? config.Sounds.InVoice(id, timbre) : SoundFor(eventKey);
+
     /// <summary>A loaded music track (a file of <see cref="MoodDef.Tracks"/>), or null.</summary>
     public AudioStream? Track(string file) => _tracks.TryGetValue(file, out AudioStream? stream) ? stream : null;
 

@@ -252,7 +252,27 @@
                   "horde_marched",
                   "horde_beaten",
                   "horde_not_beaten",
-                  "steward_report"
+                  "steward_report",
+                  "investigation",
+                  "captive_answered",
+                  "stand_found",
+                  "stand_taken",
+                  "resident_seized",
+                  "resident_abducted",
+                  "resident_freed",
+                  "loot_recovered",
+                  "raid_watched",
+                  "first_raid_lesson",
+                  "war_readiness",
+                  "retake_planned",
+                  "camp_retaken",
+                  "retake_repelled",
+                  "chief_duel",
+                  "campaign_stage",
+                  "regiment_titled",
+                  "regiment_banner_lost",
+                  "regiment_fallen",
+                  "trophy_taken"
                 ]
               },
               "value": {
@@ -373,7 +393,27 @@
               "horde_marched",
               "horde_beaten",
               "horde_not_beaten",
-              "steward_report"
+              "steward_report",
+              "investigation",
+              "captive_answered",
+              "stand_found",
+              "stand_taken",
+              "resident_seized",
+              "resident_abducted",
+              "resident_freed",
+              "loot_recovered",
+              "raid_watched",
+              "first_raid_lesson",
+              "war_readiness",
+              "retake_planned",
+              "camp_retaken",
+              "retake_repelled",
+              "chief_duel",
+              "campaign_stage",
+              "regiment_titled",
+              "regiment_banner_lost",
+              "regiment_fallen",
+              "trophy_taken"
             ]
           },
           "level": {
@@ -441,6 +481,110 @@
       "minimum": 0,
       "maximum": 48
     },
+    "scenes": {
+      "type": "object",
+      "properties": {
+        "clueSeconds": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "clueGlideSeconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 3
+        },
+        "clueZoom": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 4
+        },
+        "clueGateSeconds": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 5
+        },
+        "clueShieldSeconds": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 5
+        },
+        "clueCrowsSeconds": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 5
+        },
+        "clueFlightTiles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "foundSeconds": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 15
+        },
+        "foundMapSeconds": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "foundGlideSeconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 4
+        },
+        "foundCampSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10
+        },
+        "foundZoom": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 4
+        },
+        "campFoundLevel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "duelSeconds": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 15
+        },
+        "duelGlideSeconds": {
+          "type": "number",
+          "default": 1.2,
+          "minimum": 0.1,
+          "maximum": 4
+        },
+        "duelZoom": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0.5,
+          "maximum": 4
+        }
+      },
+      "required": [
+        "clueSeconds",
+        "clueGlideSeconds",
+        "clueZoom",
+        "clueGateSeconds",
+        "clueShieldSeconds",
+        "clueCrowsSeconds",
+        "clueFlightTiles",
+        "foundSeconds",
+        "foundMapSeconds",
+        "foundGlideSeconds",
+        "foundCampSeconds",
+        "foundZoom",
+        "campFoundLevel"
+      ],
+      "additionalProperties": false
+    },
     "$schema": {
       "type": [
         "string",
@@ -458,7 +602,8 @@
     "chronicleLimit",
     "menu",
     "raidRumourHours",
-    "sentinelHours"
+    "sentinelHours",
+    "scenes"
   ],
   "additionalProperties": false
 }

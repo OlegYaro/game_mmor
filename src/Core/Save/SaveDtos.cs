@@ -56,6 +56,18 @@ public sealed record SaveHeader(int FormatVersion, string GameVersion, int World
 /// Wave 4b (Г3): the scouts of the scout lodges out to a camp (<see cref="Core.Raids.ScoutingState"/>); a v25 tail block written only while
 /// a scout is out, a file without it reads as a game with none out.
 /// </param>
+/// <param name="Investigations">
+/// Concept rework step 3b (A2-03): the investigations of the raids on the player (<see cref="Core.Raids.Investigations"/>); a v105 tail block
+/// written only once one was opened, a file without it reads as a game with none.
+/// </param>
+/// <param name="Levy">
+/// Concept rework step 4, wave 4.5 (A3-22): the levy of the countryside — the pool, the recruits in training, the servicemen
+/// (<see cref="Core.Army.LevyState"/>); a v105 tail block written only once the levy was used, a file without it reads as a game without one.
+/// </param>
+/// <param name="Wounded">
+/// Concept rework step 4, wave 4.17 (A3-29): the fighters carried off wounded (<see cref="Core.Army.WoundedState"/>); a v105 tail block written
+/// only while anybody lies wounded, a file without it reads as a game with none.
+/// </param>
 public sealed record SaveBodyDto(
     long Tick,
     IReadOnlyList<RngStreamDto> Rng,
@@ -74,7 +86,10 @@ public sealed record SaveBodyDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Battle.BattleTheatresDto? Battles = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Siege.Engines.SiegeEnginesDto? Engines = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EraFeast = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.ScoutTripDto>? Scouting = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.ScoutTripDto>? Scouting = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Raids.InvestigationsDto? Investigations = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Army.LevyDto? Levy = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Army.WoundedDto>? Wounded = null);
 
 /// <summary>
 /// The hero as chief (format v24, frame K-3 «вождь», wave 5a, ADR 0026). Without a world, and in a v23 save, it is
@@ -107,12 +122,21 @@ public sealed record SaveBodyDto(
 /// Format v104 (step 2 wave 2.4b): the first tick the feast of an era in force is over; written only while one is, a file without it
 /// has none.
 /// </param>
+/// <param name="WarTrophies">Step 4, wave 4.18 (A3-30), format v105 without a bump: the war's trophies; written only when there is one.</param>
 public sealed record ChiefDto(int Fame, IReadOnlyList<string> Talents, IReadOnlyList<string> Armory, IReadOnlyList<PlaceWoundDto> Wounds, long BigDealDay, int BigDeals,
     int Trophies, IReadOnlyList<string> Edicts, string Mode, int Milestone, string Outcome, long OutcomeTick,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? RuinTick = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Setbacks = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EasyScouting = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? FeastUntil = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? FeastUntil = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WarTrophiesDto? WarTrophies = null);
+
+/// <summary>The war's trophies of the chief (step 4, wave 4.18, A3-30; <c>Core.Heroes.WarTrophies</c>).</summary>
+/// <param name="CampBanners">The camps whose banners were taken (settlement numbers), in the order taken.</param>
+/// <param name="ChiefBanners">The banners of the strongholds' chiefs.</param>
+/// <param name="FreeEngines">The engines of the arsenal (unit ids), in the order taken.</param>
+/// <param name="Techs">The technologies the masters taught, in the order learnt.</param>
+public sealed record WarTrophiesDto(IReadOnlyList<int> CampBanners, int ChiefBanners, IReadOnlyList<string> FreeEngines, IReadOnlyList<string> Techs);
 
 /// <summary>Guard points a place of power lost (format v24).</summary>
 /// <param name="Point">Index of the place of power.</param>
@@ -148,13 +172,29 @@ public sealed record PlaceWoundDto(int Point, int LostPoints, long UntilTick);
 /// Iteration 2 (Б10, ADR 0034): what each faction knows of the others' settlements (<see cref="Core.Raids.IntelState"/>), by observer then
 /// settlement; a tail block of v25 written only once something is known, a file without it reads as a game in which nobody saw anything.
 /// </param>
-/// <param name="TributeHolds">
-/// Iteration 2 (Б20): the shares of the subjugated camps that are not held (<see cref="Core.Raids.TributeHoldState"/>), by settlement; a tail
-/// block of v25 written only while one pays less than in full, a file without it reads as every subjugated camp paying in full.
-/// </param>
 /// <param name="Horde">
 /// Wave 4b (Г7): the Great Horde (<see cref="Core.Factions.HordeState"/>); a tail block of v25 written only once a Horde was declared, a file
 /// without it reads as a game without one.
+/// </param>
+/// <param name="Trails">
+/// Step 3b (A2-01): the raids' trails on the world map (<see cref="Core.Raids.RaidTrails"/>); a tail block of v105 written only once a trail
+/// was laid, a file without it reads as a game without one.
+/// </param>
+/// <param name="WarPaths">
+/// Step 3b (WLD-11): the camps' war paths (<see cref="Core.Raids.WarPaths"/>); a tail block of v105 written only once a camp has one, a file
+/// without it reads as a game without one.
+/// </param>
+/// <param name="LootHeld">
+/// Step 3b, wave 3б.13 (A2-18): the loads the raids carried off and their camps hold (<see cref="Core.Raids.LootHeld"/>); a tail block of v105 written
+/// only while one is held, a file without it reads as a game in which nothing is.
+/// </param>
+/// <param name="Readiness">
+/// Step 4, wave 4.4 (A3-01): the highest step of the player's readiness for war already told (<see cref="Core.Raids.WarReadinessState"/>); a tail block of
+/// v105 written only once a step was told, a file without it reads as a game in which none was.
+/// </param>
+/// <param name="ChiefHalls">
+/// Step 4, wave 4.14 (A3-33): the halls of the strongholds' chiefs (<see cref="Core.Factions.ChiefHallState"/>); a tail block of v105 written only once
+/// something happened in a hall, a file without it reads as a game in which nothing did.
 /// </param>
 public sealed record FactionsDto(
     long GraceUntilTick,
@@ -173,9 +213,13 @@ public sealed record FactionsDto(
     int NextCaptiveId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LastRaidDto? LastRaid = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.IntelRecordDto>? Intel = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.TributeHold>? TributeHolds = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Factions.CampGrowthRecordDto>? CampGrowth = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Factions.HordeDto? Horde = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Factions.HordeDto? Horde = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Raids.RaidTrailsDto? Trails = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.WarPathDto>? WarPaths = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.LootLotDto>? LootHeld = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Raids.WarReadinessDto? Readiness = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Factions.ChiefHallDto>? ChiefHalls = null);
 
 /// <summary>The last raid on the player that ended on the map (iteration 2 И4, format v24 with a defaulting field).</summary>
 /// <param name="Source">The settlement the raid came from.</param>
@@ -198,7 +242,25 @@ public sealed record LastRaidDto(int Source, string Faction, int EntryTile, long
 /// <param name="Settlement">Where the captive is held (1: the player's settlement).</param>
 /// <param name="Unit">The captive's unit id.</param>
 /// <param name="TakenTick">Tick the captive was taken.</param>
-public sealed record CaptiveDto(int Id, string Holder, string Origin, int Settlement, string Unit, long TakenTick);
+/// <param name="Source">Step 3b, wave 3б.6: the camp its raid came from; written only when above 0 (an older save reads as unknown).</param>
+/// <param name="Way">Wave 3б.6: how it was asked (<see cref="Core.Raids.CaptiveOrderNames.Ways"/>); written only once asked.</param>
+/// <param name="AnswerTick">Wave 3б.6: the tick it answers; written only while its answer is to come.</param>
+/// <param name="Abducted">Step 3b, wave 3б.11 (A2-19): the player's resident a raid carried off; written only for such a record.</param>
+public sealed record CaptiveDto(int Id, string Holder, string Origin, int Settlement, string Unit, long TakenTick,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Source = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Way = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? AnswerTick = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AbductedDto? Abducted = null);
+
+/// <summary>A resident of the player carried off by a raid (step 3b, wave 3б.11, A2-19).</summary>
+/// <param name="ResidentIndex">Entity index of the resident.</param>
+/// <param name="ResidentGeneration">Entity generation of the resident.</param>
+/// <param name="Party">The raid that carried him off.</param>
+/// <param name="CarrierIndex">Entity index of the raider carrying him on the map; written only while one does.</param>
+/// <param name="CarrierGeneration">Entity generation of that raider; written with <paramref name="CarrierIndex"/>.</param>
+public sealed record AbductedDto(int ResidentIndex, int ResidentGeneration, int Party,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CarrierIndex = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CarrierGeneration = null);
 
 /// <summary>The player's travelling party across the world map (format v21, M5 slice C5).</summary>
 /// <param name="StartTick">Tick it set out.</param>
@@ -268,7 +330,14 @@ public sealed record RelationModifierDto(string Reason, int Param, int Delta, lo
 /// </param>
 public sealed record SettlementRecordDto(int Id, string Faction, int X, int Y, string Level, int Garrison, int Treasury, string State,
     long StateUntilTick, string AssaultMode, long PlunderEndTick, int Might,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SubjugationDto? Subjugation = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SubjugationDto? Subjugation = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StandDto? Stand = null);
+
+/// <summary>The stand's fields of a settlement (concept rework step 3b, wave 3б.8, A2-17, format v105 with a defaulting field); null for a camp.</summary>
+/// <param name="Kind">The settlement's kind (<c>stand</c>).</param>
+/// <param name="Owner">The camp the stand belongs to.</param>
+/// <param name="LeaveTick">The tick the stand is left unless a raid sets out from it before.</param>
+public sealed record StandDto(string Kind, int Owner, long LeaveTick);
 
 /// <summary>The subjugation's fields of a settlement (wave 6, format v24 with a defaulting field).</summary>
 /// <param name="SinceTick">Tick the player subjugated it.</param>
@@ -314,13 +383,94 @@ public sealed record SubjugationDto(long SinceTick, int TributePaid);
 /// <param name="Assault">
 /// Iteration 2 (Б4): what the commander of its assault decided; a v24 field with a natural default, written only once it looked.
 /// </param>
+/// <param name="ApproachTile">
+/// Concept rework step 3b (VIS-25): where the raid appears on the map and leaves it; a v105 field with a natural default, written only when it
+/// has one (a file without it reads as -1: at the entry tile).
+/// </param>
+/// <param name="Tier">
+/// Concept rework step 3b, wave 3б.7 (A2-26): the id of the raid's step of the ladder of threats (<c>raids.json tiers</c>); a v105 field with a natural
+/// default, written only when the raid is on the ladder (a file without it reads as off the ladder).
+/// </param>
+/// <param name="Seized">
+/// Concept rework step 3b, wave 3б.11 (A2-19): how many residents the raid seized; a v105 field with a natural default, written only when it seized one.
+/// </param>
 public sealed record PartyDto(int Id, string Faction, string Kind, int Source, int Target, int Points, IReadOnlyList<UnitCountDto> Composition,
     string State, long DecisionTick, long DepartTick, long ArriveTick, long WarnTick, int EntryTile, int InitialCount, long ReturnTick, string Habit,
     int AssaultTile, int SoldiersLost, int ResidentsLost, int GoldTaken, int StacksTaken, IReadOnlyList<UnitCountDto> Fallen, string Phase, long PhaseTick, int CampTile, IReadOnlyList<CaravanGoodsDto> Supplies,
     int WagonIndex, int WagonGeneration,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CampaignDto? Campaign = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Booked = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AssaultDto? Assault = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AssaultDto? Assault = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ApproachTile = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tier = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Seized = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WagonTrainDto? Train = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SiegeDaysDto? Siege = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SiegePlatformDto? Platform = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CampaignPlanDto? Plan = null);
+
+/// <summary>
+/// The stages of the player's campaign (concept rework step 4, wave 4.15, A3-04; <c>Raids.CampaignPlan</c>): a v105 field with a natural default, written
+/// only while the campaign has them (a file without it reads as no stages).
+/// </summary>
+/// <param name="Stage">The stage now: <c>scouting</c>, <c>preparation</c>, <c>siege</c>, <c>storm</c>, <c>hall</c> or <c>done</c>.</param>
+/// <param name="Met">The stages whose goal was met, by name, in stage order.</param>
+/// <param name="Missed">The stages passed without their goal, by name, in stage order.</param>
+/// <param name="Glory">The fame the stages gave.</param>
+public sealed record CampaignPlanDto(string Stage, IReadOnlyList<string> Met, IReadOnlyList<string> Missed, int Glory);
+
+/// <summary>
+/// The siege platform of the player's campaign (concept rework step 4, wave 4.12, A3-09; <c>Raids.SiegePlatform</c>): a v105 field with a natural default,
+/// written only while the campaign has one (a file without it reads as no platform).
+/// </summary>
+/// <param name="Works">The works under way and finished, in order.</param>
+/// <param name="Ruined">Works an enemy ruined.</param>
+public sealed record SiegePlatformDto(IReadOnlyList<PlatformWorkDto> Works, int Ruined);
+
+/// <summary>A work of the siege platform (step 4, wave 4.12; <c>Raids.PlatformWork</c>).</summary>
+/// <param name="Unit">The engine's unit id.</param>
+/// <param name="Tile">The site's tile.</param>
+/// <param name="Progress">Ticks of work done.</param>
+/// <param name="EngineIndex">Slot index of the finished engine; -1 while it is built.</param>
+/// <param name="EngineGeneration">Its generation; 0 while it is built.</param>
+/// <param name="Goal">A siege tower's foot tile at the wall; -1 without one.</param>
+/// <param name="BridgeIndices">Slot index of each ladder the tower laid.</param>
+/// <param name="BridgeGenerations">Generation of each.</param>
+public sealed record PlatformWorkDto(string Unit, int Tile, int Progress, int EngineIndex, int EngineGeneration, int Goal, IReadOnlyList<int> BridgeIndices,
+    IReadOnlyList<int> BridgeGenerations);
+
+/// <summary>
+/// The days of the siege of the player's campaign (concept rework step 4, wave 4.11, A3-05; <c>Raids.SiegeDays</c>): a v105 field with a natural
+/// default, written only while the campaign has them (a file without it reads as no siege).
+/// </summary>
+/// <param name="OrderDay">The siege day the order was given for.</param>
+/// <param name="Order"><c>none</c>, <c>bombard</c>, <c>blockade</c>, <c>mine</c> or <c>parley</c>.</param>
+/// <param name="Mine">Days the mine has been dug.</param>
+/// <param name="Morale">The garrison's morale from the orders, in thousandths.</param>
+/// <param name="Garrison">Fighters of the garrison when the first order was given.</param>
+/// <param name="Starved">Fighters the blockade took.</param>
+/// <param name="Spotted">Mines the garrison found.</param>
+/// <param name="Days">Siege days settled with an order.</param>
+/// <param name="Surrendered">True once the garrison surrendered.</param>
+public sealed record SiegeDaysDto(int OrderDay, string Order, int Mine, int Morale, int Garrison, int Starved, int Spotted, int Days, bool Surrendered);
+
+/// <summary>
+/// The wagon train of the player's campaign (concept rework step 4, wave 4.10, A3-19; <c>Raids.WagonTrain</c>): a v105 field with a natural default,
+/// written only while the campaign has one (a file without it reads as no train).
+/// </summary>
+/// <param name="Size"><c>small</c>, <c>medium</c> or <c>large</c>.</param>
+/// <param name="Wagons">Wagons left.</param>
+/// <param name="Hp">Health of the wagons left, all together.</param>
+/// <param name="FoodDays">Days of food it was loaded with.</param>
+/// <param name="SiegeStock">Units of siege stock it was loaded with.</param>
+/// <param name="Nights">Night camps of the march out.</param>
+/// <param name="Deserted">Fighters that deserted for hunger.</param>
+/// <param name="Lost">Wagons lost in the field camp.</param>
+/// <param name="CartIndices">Slot index of each wagon in the field camp.</param>
+/// <param name="CartGenerations">Generation of each.</param>
+/// <param name="Hungry">True once the army's food ran out on this campaign.</param>
+public sealed record WagonTrainDto(string Size, int Wagons, int Hp, int FoodDays, int SiegeStock, int Nights, int Deserted, int Lost,
+    IReadOnlyList<int> CartIndices, IReadOnlyList<int> CartGenerations, bool Hungry);
 
 /// <summary>What the commander of a party's assault decided (iteration 2, Б4, format v24 with a defaulting field; <c>Factions.AssaultRecord</c>).</summary>
 /// <param name="Fronts">The fronts struck at, best first.</param>
@@ -426,9 +576,22 @@ public sealed record BurningDto(int Index, int Generation, long StartTick, long 
 /// <param name="StruckTick">Tick a member last struck in melee, or -1.</param>
 /// <param name="ChargeTick">Tick its last charge struck, or -1.</param>
 /// <param name="Queue">The orders queued behind its order (Shift), first next.</param>
+/// <param name="Wing">Step 4 wave 4.6: its wing (<c>left</c>, <c>center</c>, <c>right</c>, <c>reserve</c>, <c>engines</c>); absent: none.</param>
+/// <param name="Stars">Step 4 wave 4.6: its stars, 1 to 3; absent: 0.</param>
+/// <param name="Battles">Step 4 wave 4.6: the battles it fought; absent: 0.</param>
+/// <param name="Kills">Step 4 wave 4.6: the enemies its members killed; absent: 0.</param>
+/// <param name="Title">Step 4 wave 4.18: its title's id; absent: none.</param>
+/// <param name="Hunted">Step 4 wave 4.18: the kills of the hunting title's units; absent: 0.</param>
+/// <param name="BannerLost">Step 4 wave 4.18: true while its banner is lost; absent: false.</param>
+/// <param name="Origin">Step 4 wave 4.18: the regiment a detachment was split from; absent: 0 (its own).</param>
 public sealed record SquadDto(int Id, string Faction, int Party, int Number, string Role, string Formation, int Facing, IReadOnlyList<int> UnitIndices,
     IReadOnlyList<int> UnitGenerations, SquadOrderDto Order, int Morale, string State, int StartCount, long StateTick, int TurnFacing, long TurnTick,
-    long ChargedTick, long StruckTick, long ChargeTick, IReadOnlyList<SquadOrderDto> Queue);
+    long ChargedTick, long StruckTick, long ChargeTick, IReadOnlyList<SquadOrderDto> Queue, string? Wing = null, int? Stars = null, int? Battles = null,
+    int? Kills = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Hunted = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? BannerLost = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Origin = null);
 
 /// <summary>A squad's order (format v25, <c>Core.Combat.SquadOrder</c>).</summary>
 /// <param name="Kind">What to do (<c>none</c>, <c>attack</c>, <c>hold</c>, <c>retreat</c>, <c>flank</c>, <c>take_wall</c>).</param>
@@ -841,7 +1004,7 @@ public sealed record BuildingEntryDto(
 /// <param name="State">State name: <c>arriving</c>, <c>idle</c>, <c>walking</c>, <c>working</c> or <c>leaving</c>.</param>
 /// <param name="Priorities">The job types with a priority above 0, in job type order (chop, plant, quarry, forage, farm, craft, mine, train); never <c>deliver</c>.</param>
 /// <param name="FormerProfession">Profession id a garrison took away (since v11); empty when none.</param>
-/// <param name="TrainCycles">Training cycles since its skill last grew (since v11).</param>
+/// <param name="TrainCycles">Days an apprentice learned from its master (since v11; a soldier's drill cycles until step 4 wave 4.6).</param>
 /// <param name="HomeBarracksIndex">Slot index of the barracks a soldier belongs to (since v16); 0 with generation 0 when none.</param>
 /// <param name="HomeBarracksGeneration">Generation of that barracks; 0 when none.</param>
 public sealed record ResidentEntryDto(

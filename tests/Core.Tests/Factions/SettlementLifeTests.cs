@@ -40,7 +40,7 @@ public sealed class SettlementLifeTests(ITestOutputHelper output)
         ContentCatalog content = SimTestData.Real;
         RaceDef race = content.Races.Single(r => r.Id == raceId);
         SettlementTemplateDef[] layouts = race.SettlementLevels
-            .Select(l => content.SettlementTemplates.Single(t => t.Race == raceId && t.Level == l.Id)).ToArray();
+            .Select(l => content.SettlementTemplates.Single(t => t.Race == raceId && t.Level == l.Id && !t.Stand)).ToArray();
         Assert.Equal(3, layouts.Length);
 
         int[] half = layouts.Select(t => t.Buildings.Where(b => b.Building == "wall").Max(b => Math.Max(Math.Abs(b.Dx), Math.Abs(b.Dy)))).ToArray();
@@ -85,7 +85,7 @@ public sealed class SettlementLifeTests(ITestOutputHelper output)
     public void HumanTownsGetFieldsAndWorkshopsAndOrcsFiresByTheLevel()
     {
         ContentCatalog content = SimTestData.Real;
-        int Count(string level, string building) => content.SettlementTemplates.Single(t => t.Level == level).Buildings.Count(b => b.Building == building);
+        int Count(string level, string building) => content.SettlementTemplates.Single(t => t.Level == level && !t.Stand).Buildings.Count(b => b.Building == building);
 
         Assert.Equal([1, 2, 3], _humanLevels.Select(l => Count(l, "wheat_field")));
         Assert.Equal([0, 1, 2], _humanLevels.Select(l => Count(l, "forge") + Count(l, "smelter")));

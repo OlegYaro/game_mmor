@@ -17,8 +17,26 @@ public static class TrackText
         Scouting.NoScouting, Scouting.NoRaid, Scouting.CampGone, Scouting.CampFound, Scouting.AlreadyOut, Scouting.InAlarm, Scouting.NoScout,
     ];
 
+    /// <summary>Every refusal of «Вернуть» (wave 3б.6, A2-05; <see cref="Scouting.WhyNotRecall"/>).</summary>
+    public static readonly IReadOnlyList<string> RecallReasons = [Scouting.NoTrip, Scouting.LookTrip, Scouting.NotSearching];
+
     /// <summary>The key of a refusal.</summary>
     public static string WhyKey(string why) => "ui.track.why." + why;
+
+    /// <summary>Why «Вернуть» cannot turn <paramref name="scout"/> home now, in words, or null when it can.</summary>
+    public static string? RecallRefusal(Simulation sim, Core.Entities.EntityId scout, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(tr);
+        return Scouting.WhyNotRecall(sim, scout) is { } why ? tr(WhyKey(why)) : null;
+    }
+
+    /// <summary>The trip of <paramref name="scout"/> on a track, or null (the map's scout card).</summary>
+    public static ScoutTrip? TripOfScout(Simulation sim, Core.Entities.EntityId scout)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World?.Scouting.Trips.FirstOrDefault(t => t.Scout == scout && t.OnTrack);
+    }
 
     /// <summary>
     /// Why «Пойти по следу» cannot go now, in words, or null when it can. While somebody is on the track already, it says when he is back.
@@ -52,25 +70,46 @@ public static class TrackText
         return sim.World is { Factions.LastRaid: { } last } world ? Scouting.TrackTripTo(world, last.Source) : null;
     }
 
-    /// <summary>Game hours until <paramref name="trip"/> is back (as planned now), at least 1.</summary>
+    /// <summary>
+    /// About how many game hours until <paramref name="trip"/> is back, at least 1 (<see cref="TrackReading.EstimateHours"/>: while he searches,
+    /// as if the rest of the trail read at the first try).
+    /// </summary>
     public static int HoursLeft(Simulation sim, ScoutTrip trip)
     {
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(trip);
-        long perHour = Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
-        return (int)Math.Max(1, Math.Min(int.MaxValue, (trip.HomeTick - sim.Tick + perHour - 1) / perHour));
+        return TrackReading.EstimateHours(sim, trip);
     }
 
     /// <summary>
-    /// The line of a scout on the track (the lodge's panel, the hints): «Рэй · по следу набега · вернётся примерно через 14 ч» — the camp is not
-    /// named, it is what he looks for.
+    /// What a scout on the track does now (step 3b, <c>ui.track.mode.*</c>): walks to the trail, reads it («метка 4 из 15»), walks circles, or
+    /// comes back (with nothing, wounded, with the camp found).
+    /// </summary>
+    public static string ModeLine(Func<string, string> tr, Simulation sim, ScoutTrip trip)
+    {
+        ArgumentNullException.ThrowIfNull(tr);
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(trip);
+        string mode = ScoutModeNames.Names[(int)trip.Mode];
+        if (trip.Mode != ScoutMode.Reading)
+        {
+            return tr("ui.track.mode." + mode);
+        }
+
+        // Step 3b, wave 3б.14 (A2-07): on the side way of a fork the line counts its marks («по ветке: отметка 2 из 6»).
+        int marks = sim.World is { } world && world.Factions.Trails.TryGet(trip.TrailId, out RaidTrail trail) ? TrackReading.MarksOf(trail, trip).Count : trip.MarkIndex + 1;
+        return string.Format(CultureInfo.InvariantCulture, tr(trip.Branch ? "ui.track.mode.reading_branch" : "ui.track.mode." + mode), trip.MarkIndex + 1, marks);
+    }
+
+    /// <summary>
+    /// The line of a scout on the track (the lodge's panel, the hints): «Рэй · читает след: метка 4 из 15 · вернётся примерно через 14 ч» — the
+    /// camp is not named, it is what he looks for.
     /// </summary>
     public static string TripLine(Func<string, string> tr, Simulation sim, ScoutTrip trip, string name)
     {
         ArgumentNullException.ThrowIfNull(tr);
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(trip);
-        string phase = sim.Tick < trip.WatchEndTick ? "searching" : "returning";
-        return string.Format(CultureInfo.InvariantCulture, tr("ui.track.trip"), name, tr("ui.track.phase." + phase), HoursLeft(sim, trip));
+        return string.Format(CultureInfo.InvariantCulture, tr("ui.track.trip"), name, ModeLine(tr, sim, trip), HoursLeft(sim, trip));
     }
 }

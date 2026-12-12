@@ -10,7 +10,7 @@ namespace Core.Tests.War;
 
 /// <summary>
 /// NFR-02 for command mode (slice C5, <c>docs/research/command-mode.md</c> "Проверки"): 64 fighters given one
-/// <c>command_move</c> all set off within 3 ticks, and none of those ticks takes more than 8 ms. Excluded with
+/// <c>unit_order</c> move all set off within 3 ticks, and none of those ticks takes more than 8 ms. Excluded with
 /// <c>--filter "Category!=Benchmark"</c>; the budget is for Release.
 /// </summary>
 public sealed class CommandBenchmarkTests(ITestOutputHelper output)
@@ -41,14 +41,14 @@ public sealed class CommandBenchmarkTests(ITestOutputHelper output)
 
         // Warm-up order (JIT, path search buffers), then everyone stands again.
         (int wx, int wy) = PassableAt(sim, cx, cy, 6);
-        sim.Enqueue(new CommandMoveCommand(units, wx, wy));
+        sim.EnqueueMove(units, wx, wy);
         sim.Step(3);
-        sim.Enqueue(new CommandHoldCommand(units));
+        sim.Enqueue(UnitOrderCommand.Hold(units));
         StepUntil(sim, () => fighters.All(f => !world.Movers.Get(f).IsMoving), 50);
 
         (int gx, int gy) = PassableAt(sim, cx, cy, 24);
         Position[] start = fighters.Select(f => sim.Positions.Get(f)).ToArray();
-        sim.Enqueue(new CommandMoveCommand(units, gx, gy));
+        sim.EnqueueMove(units, gx, gy);
         double worst = 0;
         int ticksToSetOff = -1;
         for (int t = 1; t <= SetOffTicks; t++)

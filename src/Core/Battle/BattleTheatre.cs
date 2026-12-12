@@ -31,6 +31,20 @@ public enum BattlePhase : byte
 }
 
 /// <summary>
+/// How big a city's defence is (step 4, wave 4.3, CUT-20, Р15): a small raid (<c>battle.json smallRaidMaxFighters</c> fighters at most, no
+/// siege engine) keeps the city open — the game does not switch to the battle mode unless the player asks «К бою»; Core keeps its theatre all
+/// the same (the losses, the loot, the result). Saved by name; append only.
+/// </summary>
+public enum BattleScale : byte
+{
+    /// <summary>A full battle: the mode opens with the deployment (every assault, every raid above the line or with an engine).</summary>
+    Full = 0,
+
+    /// <summary>A small raid on the city: the theatre lives in Core, the city stays open.</summary>
+    Small = 1,
+}
+
+/// <summary>
 /// What the theatre knows of the party it follows (a raid on the city or the player's campaign), refreshed from the faction table in
 /// every tick of the <c>battle</c> system while the record lives: the result is built from it once the record is gone (a beaten raid
 /// leaves the table). Values, saved with the theatre.
@@ -132,8 +146,18 @@ public sealed class BattleTheatre : IStateHashable
     public const int DelegatedHashMarker = -383;
 
     /// <summary>
+    /// Step 4, wave 4.3 (CUT-20): how big the battle is, set once when the theatre opens (<see cref="BattleRules.OpenDefense"/>); an assault and
+    /// every theatre before the wave are <see cref="BattleScale.Full"/>.
+    /// </summary>
+    public BattleScale Scale { get; internal set; }
+
+    /// <summary>Marks a small raid in the hash; written with the scale only when it is not <see cref="BattleScale.Full"/>.</summary>
+    public const int ScaleHashMarker = -384;
+
+    /// <summary>
     /// Writes the setup's numbers and lists, the phase with its tick, the fortifications' health, the fight's tick, the party's view, the
-    /// outcome (255 for none) and the ledger; then, only while <see cref="Delegated"/>, <see cref="DelegatedHashMarker"/>.
+    /// outcome (255 for none) and the ledger; then, only while <see cref="Delegated"/>, <see cref="DelegatedHashMarker"/>; then, only for a scale
+    /// other than <see cref="BattleScale.Full"/>, <see cref="ScaleHashMarker"/> and the scale.
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -154,6 +178,12 @@ public sealed class BattleTheatre : IStateHashable
         if (Delegated)
         {
             writer.WriteInt32(DelegatedHashMarker);
+        }
+
+        if (Scale != BattleScale.Full)
+        {
+            writer.WriteInt32(ScaleHashMarker);
+            writer.WriteByte((byte)Scale);
         }
     }
 

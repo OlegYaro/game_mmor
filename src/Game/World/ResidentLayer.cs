@@ -29,7 +29,7 @@ namespace Game.World;
 /// it faces. The direction comes from the move between the last two sampled positions (the mover's current step when that is
 /// zero). A worker whose set has a cell for its job (<c>{set}_{job}_{dir}</c>, job names of <see cref="JobKinds.Names"/>: chop,
 /// quarry, farm, forage, plant, craft, mine, train) plays that one instead of the generic work cell. A soldier drilling at its
-/// garrison (<see cref="JobKind.Train"/>) faces away from the building (a guard cuts at the straw dummy of its train cell,
+/// garrison (<see cref="JobKind.Service"/>) faces away from the building (a guard cuts at the straw dummy of its train cell,
 /// which then stands outside); an archer of a tower's crew stands on the tower's deck (ADR 0010, «Стены, ворота, башня»:
 /// <see cref="TryTowerPost"/>, view only while the Core keeps it on its drill tile next to the tower). Craft and mine workers are
 /// hidden while they work (they are inside the building); a farmer working a field walks between the cells of the field
@@ -788,7 +788,7 @@ public partial class ResidentLayer : Node2D
         else if (world.Jobs.TryGet(entity, out ResidentJob job) && job.Phase == JobPhase.Working)
         {
             int target = job.TargetTile >= 0 ? job.TargetTile : job.GoalTile;
-            if (job.Kind == JobKind.Train && TryAwayFrom(sim, world, job.Building, position.TileX, position.TileY, out long awayX, out long awayY))
+            if (job.Kind == JobKind.Service && TryAwayFrom(sim, world, job.Building, position.TileX, position.TileY, out long awayX, out long awayY))
             {
                 slot.Facing = CellAnimation.FacingOf(awayX, awayY, slot.Facing);
             }
@@ -924,14 +924,14 @@ public partial class ResidentLayer : Node2D
 
     /// <summary>
     /// The tower tile a resident is drawn on although the Core keeps it next to the tower (view only, ADR 0010, «Стены, ворота,
-    /// башня»): a member of a tower's crew drilling at its post (<see cref="JobKind.Train"/>, working) on a tile outside the
+    /// башня»): a member of a tower's crew drilling at its post (<see cref="JobKind.Service"/>, working) on a tile outside the
     /// footprint stands on the deck instead, the k-th member of the crew on the k-th tile, front tiles first. False for
     /// anyone else, also once the Core puts the archer on the tower itself.
     /// </summary>
     public static bool TryTowerPost(Simulation sim, GameWorld world, EntityId resident, Core.Entities.Position position, out int x, out int y)
     {
         x = y = -1;
-        if (!world.Jobs.TryGet(resident, out ResidentJob job) || job.Kind != JobKind.Train || job.Phase != JobPhase.Working
+        if (!world.Jobs.TryGet(resident, out ResidentJob job) || job.Kind != JobKind.Service || job.Phase != JobPhase.Working
             || !world.Buildings.TryGet(job.Building, out Building tower) || tower.State is not (BuildingState.Active or BuildingState.Upgrading))
         {
             return false;

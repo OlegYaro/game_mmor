@@ -350,6 +350,13 @@
                   },
                   "default": null,
                   "description": "Wave 4a (Б14): what one shot of the finished engine takes out of the storages (the catapult: one stone); omitted: free."
+                },
+                "blueprintDiscountPermille": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "Step 4 (A3-06): the share of the cost the known blueprint takes off, in thousandths (500: half the price; each amount rounded up); 0: the blueprint gives nothing off (provisional)."
                 }
               },
               "required": [
@@ -495,6 +502,140 @@
             "additionalProperties": false,
             "default": null,
             "description": "Wave 4a (Б15): the ballista a tower of the second level is fitted with; omitted: no fits."
+          },
+          "platform": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "radiusTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32
+              },
+              "siteTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "buildersMin": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32
+              },
+              "ruinRadiusTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "bridgeWidthTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "timber": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "The items of the train's stock a work is paid with first (timber), the rest of the stock after them."
+              },
+              "engines": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "unit": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "stock": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10000
+                    },
+                    "buildTicks": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000000
+                    },
+                    "maxPerCampaign": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 16
+                    },
+                    "shotCost": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "$ref": "#/properties/items/items/properties/ladderCost/items"
+                      },
+                      "default": null,
+                      "description": "What one shot of the finished engine takes out of the train's stock; omitted: free."
+                    },
+                    "aimFirst": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null,
+                      "pattern": "^(wall|tower|gate)$",
+                      "description": "The kind of defense the finished engine strikes first when one is in its reach; omitted: the nearest."
+                    }
+                  },
+                  "required": [
+                    "unit",
+                    "stock",
+                    "buildTicks",
+                    "maxPerCampaign"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The engines the platform builds."
+              },
+              "repairHpPerHour": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Health an engine of the campaign by the field camp gets back an hour; 0: no repair."
+              },
+              "repairStockPerHour": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Units of the train's siege stock an hour of repair takes."
+              },
+              "reserveStock": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Units of the train's siege stock the platform's guns never shoot away: left for the storm's ladders. 0: they shoot it all."
+              }
+            },
+            "required": [
+              "radiusTiles",
+              "siteTiles",
+              "buildersMin",
+              "ruinRadiusTiles",
+              "bridgeWidthTiles",
+              "timber",
+              "engines"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 4, wave 4.12 (A3-09): the siege platform by the field camp of a campaign (trebuchet, siege tower) built from the train's stock; omitted: none."
           },
           "fireEnabled": {
             "type": "boolean"

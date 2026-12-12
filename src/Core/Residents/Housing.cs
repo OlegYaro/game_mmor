@@ -16,11 +16,14 @@ public static class Housing
     /// <summary>Resident places of <paramref name="building"/>'s current level (0 for anything but a house).</summary>
     public static int CapacityOf(ContentCatalog content, Building building) => Construction.LevelOf(content, building).Capacity;
 
-    /// <summary>Number of residents whose home is <paramref name="house"/>.</summary>
+    /// <summary>
+    /// Number of residents whose home is <paramref name="house"/>; step 4, wave 4.17 (A3-29): the wounded of the house keep their places in it
+    /// (<see cref="Army.WoundedState"/>).
+    /// </summary>
     public static int CountOccupants(GameWorld world, EntityId house)
     {
         ArgumentNullException.ThrowIfNull(world);
-        int count = 0;
+        int count = world.Wounded.Count == 0 ? 0 : world.Wounded.CountHome(house);
         foreach (Resident resident in world.Residents.Values)
         {
             count += resident.Home == house ? 1 : 0;
@@ -67,10 +70,14 @@ public static class Housing
     public static int CountHomeless(GameWorld world)
     {
         ArgumentNullException.ThrowIfNull(world);
+        // Step 4, wave 4.5 (A3-22): a serviceman of the levy lives at its barracks and waits for no house.
+        bool levy = world.Levy.Servicemen.Count > 0;
         int count = 0;
-        foreach (Resident resident in world.Residents.Values)
+        ReadOnlySpan<EntityId> owners = world.Residents.Entities;
+        Span<Resident> residents = world.Residents.Values;
+        for (int i = 0; i < owners.Length; i++)
         {
-            count += resident.Home == EntityId.None && resident.State != ResidentState.Leaving ? 1 : 0;
+            count += residents[i].Home == EntityId.None && residents[i].State != ResidentState.Leaving && !(levy && world.Levy.IsServiceman(owners[i])) ? 1 : 0;
         }
 
         return count;

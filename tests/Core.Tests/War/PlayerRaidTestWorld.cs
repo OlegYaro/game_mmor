@@ -124,15 +124,31 @@ internal static class PlayerRaidTestWorld
         }
 
         Assert.Equal(count, fighters.Count);
-        sim.Enqueue(new CommandFollowCommand(new UnitSelection(fighters)));
+        sim.Enqueue(UnitOrderCommand.Follow(new UnitSelection(fighters)));
         sim.Step();
         return fighters;
     }
 
-    /// <summary>Sets the raid's aim on <paramref name="camp"/> by the command (one tick).</summary>
+    /// <summary>
+    /// Step 4, wave 4.13 (A3-21): the aim «destroy» of before — <paramref name="camp"/> is made to recover from a plunder (a day ahead, unless it
+    /// does already) and the raid aims «Разорить», which burns it (<see cref="Core.Raids.PlunderRules.Burns"/>). One tick.
+    /// </summary>
+    public static void Burn(Simulation sim, int camp)
+    {
+        List<SettlementRecord> settlements = sim.World!.Factions.SettlementsList;
+        int index = settlements.FindIndex(s => s.Id == camp);
+        if (!Core.Raids.PlunderRules.Recovering(sim, settlements[index]))
+        {
+            settlements[index] = settlements[index] with { StateUntilTick = sim.Tick + sim.Calendar.TicksPerDay };
+        }
+
+        Aim(sim, camp, "plunder");
+    }
+
+    /// <summary>Sets the raid's aim on <paramref name="camp"/> by the command (one tick; step 4 wave 4.13: <c>campaign_set</c> with the hero's raid).</summary>
     public static void Aim(Simulation sim, int camp, string mode)
     {
-        sim.Enqueue(new SetRaidModeCommand(camp, mode));
+        sim.Enqueue(CampaignSetCommand.Raid(camp, mode));
         sim.Step();
     }
 }

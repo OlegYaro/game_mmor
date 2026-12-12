@@ -9,9 +9,11 @@ using static Core.Tests.Factions.FactionTestWorld;
 namespace Core.Tests.Factions;
 
 /// <summary>
-/// Wave 4a (Г6, Б16, Б17; 05_progression §4.2, 03_combat_design §8): the orcs' camps grow by the points of their own treasury between the
-/// floor and the ceiling of the days, learn technologies with their craft points in the order their scouting weighs, take engines into a
-/// raid by the plan, and show their intent by the engine yard and the gathering fire.
+/// Wave 4a (Г6, Б16, Б17; 05_progression §4.2, 03_combat_design §8): the orcs' camps grow by the points of their own treasury up to the
+/// ceiling of the days, learn technologies with their craft points in the order their scouting weighs, take engines into a raid by the plan,
+/// and show their intent by the engine yard and the gathering fire. Step 4, wave 4.4 (A3-01): the points wait for the player's readiness for
+/// war; the tests of the points, the craft and the plan run without its gates (<see cref="Sim.SimTestData.WarReady"/>), the gates have
+/// <see cref="War.WarReadinessTests"/>.
 /// </summary>
 public sealed class CampGrowthTests
 {
@@ -32,22 +34,27 @@ public sealed class CampGrowthTests
 
     [Fact]
     [Trait("Req", "FR-FAC-09")]
-    public void TheLevelOfPointsWaitsForItsFloorDayAndTheCalendarStaysTheCeiling()
+    public void TheLevelOfPointsWaitsForItsReadinessAndTheCalendarLiftsAtMostOneLevelAboveIt()
     {
         RaceDef orc = FactionIds.RaceOf(Data, Orc);
         RaceDef human = FactionIds.RaceOf(Data, Human);
         Assert.True(CampGrowth.GrowsByPoints(orc));
         Assert.False(CampGrowth.GrowsByPoints(human));
-        Assert.Equal([0, 0, 1, 1, 1, 2], new (long Points, long Day)[] { (0, 100), (200, 17), (200, 18), (599, 50), (600, 35), (600, 36) }
-            .Select(p => CampGrowth.LevelOfPoints(orc, p.Points, p.Day)));
+
+        // Step 4, wave 4.4 (A3-01): the war camp at the readiness 350, the stronghold at 650, instead of the floor days 18 and 36.
+        Assert.Equal([0, 0, 1, 1, 1, 2], new (long Points, int Readiness)[] { (0, 1000), (200, 349), (200, 350), (599, 1000), (600, 649), (600, 650) }
+            .Select(p => CampGrowth.LevelOfPoints(orc, p.Points, p.Readiness)));
 
         var camp = new SettlementRecord(5, Orc, 0, 0, 0, 240, 0, SettlementState.Strategic, FactionTable.Never, AssaultMode.None, FactionTable.Never);
-        Assert.Equal(0, FactionRules.LevelOf(orc, camp with { Might = 500 }, 20, 0)); // the might counts through the points only
-        Assert.Equal(1, FactionRules.LevelOf(orc, camp, 32, 0)); // the ceiling
-        Assert.Equal(2, FactionRules.LevelOf(orc, camp, 55, 0));
-        Assert.Equal(1, FactionRules.LevelOf(orc, camp, 20, 250));
-        Assert.Equal(2, FactionRules.LevelOf(orc, camp with { Level = 2 }, 0, 0)); // never falls
-        Assert.Equal(1, FactionRules.LevelOf(human, camp with { Faction = Human, Might = 60 }, 0, 0)); // the humans keep the might's levels
+        Assert.Equal(0, FactionRules.LevelOf(orc, camp with { Might = 500 }, 20, 0, 1000)); // the might counts through the points only
+        Assert.Equal(1, FactionRules.LevelOf(orc, camp, 32, 0, 0)); // the calendar, one level above the readiness's
+        Assert.Equal(1, FactionRules.LevelOf(orc, camp, 55, 0, 349)); // not two
+        Assert.Equal(2, FactionRules.LevelOf(orc, camp, 55, 0, 350));
+        Assert.Equal(1, FactionRules.LevelOf(orc, camp, 20, 250, 350));
+        Assert.Equal(0, FactionRules.LevelOf(orc, camp, 20, 250, 349)); // the points wait for the readiness
+        Assert.Equal(2, FactionRules.LevelOf(orc, camp with { Level = 2 }, 0, 0, 0)); // never falls
+        Assert.Equal(1, FactionRules.LevelOf(human, camp with { Faction = Human, Might = 60 }, 0, 0, 0)); // the humans keep the might's levels
+        Assert.Equal((0, 1, 1, 2), (WarReadiness.LevelOf(orc, 349), WarReadiness.LevelOf(orc, 649), WarReadiness.CalendarCap(orc, 0), WarReadiness.CalendarCap(orc, 650)));
     }
 
     [Fact]
@@ -55,7 +62,7 @@ public sealed class CampGrowthTests
     [Trait("Req", "FR-WAR-05")]
     public void CampsGrowByTheirTreasuryAndLearnTheRamFirstWithoutScouting()
     {
-        Simulation sim = NewSmallGame();
+        Simulation sim = NewSmallGame(content: Sim.SimTestData.WarReady); // step 4, wave 4.4: the points without the readiness's gates
         GameWorld world = sim.World!;
         int camp = world.Factions.Settlements.First(s => s.Faction == Orc).Id;
 
@@ -96,7 +103,7 @@ public sealed class CampGrowthTests
     [Trait("Req", "FR-WAR-05")]
     public void WhatTheRaidsSawOrdersTheTechnologies()
     {
-        Simulation sim = NewSmallGame();
+        Simulation sim = NewSmallGame(content: Sim.SimTestData.WarReady);
         GameWorld world = sim.World!;
         int camp = world.Factions.Settlements.First(s => s.Faction == Orc).Id;
         Assert.False(CampGrowth.SignalHolds("archers_on_wall_4", null));
@@ -177,7 +184,7 @@ public sealed class CampGrowthTests
     [Trait("Req", "FR-SAVE-04")]
     public void TheBlockGoesThroughItsSaveFormAndRefusesWhatIsWrong()
     {
-        Simulation sim = NewSmallGame();
+        Simulation sim = NewSmallGame(content: Sim.SimTestData.WarReady);
         GameWorld world = sim.World!;
         Assert.Null(world.Factions.CampGrowth.Write(sim)); // nothing before the first hour
         StepTo(sim, 21L * TicksPerDay);
@@ -211,7 +218,7 @@ public sealed class CampGrowthTests
     [Trait("Req", "FR-WAR-05")]
     public void TheRaidsPlanBuysTheEnginesItsScoutingAsksFor()
     {
-        (Simulation sim, _) = War.RaidTestWorld.NewTown(villagers: 3);
+        (Simulation sim, _) = War.RaidTestWorld.NewTown(villagers: 3, content: Sim.SimTestData.WarReadyNoFirstRaidFloor);
         GameWorld world = sim.World!;
         RaceDef orc = FactionIds.RaceOf(sim.Content, Orc);
         int camp = world.Factions.SettlementsList[0].Id;
@@ -243,7 +250,7 @@ public sealed class CampGrowthTests
     [Trait("Req", "FR-WAR-05")]
     public void TheGatheringFireBurnsUpAndTheForecastTellsTheEnginesOnceWarned()
     {
-        (Simulation sim, _) = War.RaidTestWorld.NewTown(villagers: 3);
+        (Simulation sim, _) = War.RaidTestWorld.NewTown(villagers: 3, content: Sim.SimTestData.WarReadyNoFirstRaidFloor);
         GameWorld world = sim.World!;
         Building center = world.Buildings.Get(Construction.FindCenter(sim));
         War.SiegeTestWorld.Fort(sim, "gate", center.X - 1, center.Y + 5);

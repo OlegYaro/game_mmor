@@ -52,14 +52,13 @@ public enum JobKind : byte
     Mine = 8,
 
     /// <summary>
-    /// A soldier's job (24.10.2026, save format v11): a resident of a soldier's profession (one that lists <c>train</c>,
-    /// <see cref="Content.JobTypes.Train"/>) assigned to a garrison building walks to its drill tile next to the building
-    /// and trains cycle after cycle (<see cref="Content.CombatBalanceDef.TrainCycleTicks"/>); a shooter at a tower only
-    /// stands at its post. Every few cycles its profession's skill grows by one, up to
-    /// <see cref="Content.CombatBalanceDef.TrainSkillCap"/> (<see cref="Residents.Resident.TrainCycles"/>). No reservation,
+    /// A soldier's service (24.10.2026, save format v11; saved by its old name <c>train</c>): a resident of a soldier's profession (one that
+    /// lists <c>train</c>, <see cref="Content.JobTypes.Train"/>) assigned to a garrison building walks to its place next to the building and
+    /// stands there round after round (<see cref="Content.CombatBalanceDef.ServiceTicks"/>); a shooter at a tower stands at its post on it.
+    /// Step 4, wave 4.6 (CUT-16): the service teaches nothing — a soldier grows in battles (<see cref="Combat.Veterans"/>). No reservation,
     /// no load.
     /// </summary>
-    Train = 9,
+    Service = 9,
 
     /// <summary>
     /// Hands work "build" (wave 1b, К12, save format v22): a resident without work of its own (a laborer, or a trade whose stock
@@ -110,15 +109,15 @@ public static class JobKinds
     /// The job types of the job board, the ones with a work priority (<see cref="WorkPriorities"/>), professions'
     /// <see cref="ProfessionDef.JobTypes"/> and building work: every kind but <see cref="JobKind.None"/>,
     /// <see cref="JobKind.Deliver"/> and <see cref="JobKind.Build"/>. Listed in <see cref="TierOrder"/>. No building work is
-    /// <see cref="JobKind.Train"/> (soldiers train at a garrison).
+    /// <see cref="JobKind.Service"/> (soldiers serve at a garrison).
     /// </summary>
     public static IReadOnlyList<JobKind> WorkTypes { get; } =
-        [JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant, JobKind.Train];
+        [JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant, JobKind.Service];
 
     /// <summary>
     /// Order of the job types inside one priority tier (ADR 0009: the type order comes right after the tier): food first
     /// (field, then berries), then the workshops (an order of the player waits), then the raw materials (the mine after
-    /// the nodes), planting, then training (only soldiers have it, and they have nothing else). Planting is the
+    /// the nodes), planting, then the service (only soldiers have it, and they have nothing else). Planting is the
     /// exception (P-70): it is only taken when owed (<see cref="ResidentJob.FelledTrees"/>), and then first in its tier.
     /// The same list as <see cref="WorkTypes"/>.
     /// </summary>
@@ -129,7 +128,7 @@ public static class JobKinds
         (int)kind < Names.Count ? Names[(int)kind] : throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown job kind.");
 
     /// <summary>True for a job type of the board (<see cref="WorkTypes"/>): not <see cref="JobKind.None"/>, <see cref="JobKind.Deliver"/> or <see cref="JobKind.Build"/>.</summary>
-    public static bool IsWorkType(JobKind kind) => kind is >= JobKind.Chop and <= JobKind.Train;
+    public static bool IsWorkType(JobKind kind) => kind is >= JobKind.Chop and <= JobKind.Service;
 
     /// <summary>The board job type (<see cref="WorkTypes"/>) named <paramref name="name"/>; false for anything else, <c>deliver</c> and <c>build</c> included.</summary>
     public static bool TryParseWorkType(string? name, out JobKind kind)

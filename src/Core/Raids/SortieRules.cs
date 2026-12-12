@@ -148,7 +148,8 @@ public static class SortieRules
             foreach (EntityId fighter in SettlementMaterializer.GarrisonOf(sim, world, camp))
             {
                 Combatant c = world.Combatants.Get(fighter);
-                if (c.Hp <= 0 || sim.Content.Get<UnitDef>(c.Unit) is not { IsRanged: false, StructuresOnly: false } || !world.CombatOrders.TryGet(fighter, out CombatOrder order)
+                if (c.Hp <= 0 || sim.Content.Get<UnitDef>(c.Unit) is not { IsRanged: false, StructuresOnly: false } || ChiefHallRules.IsChief(sim, world, fighter)
+                    || !world.CombatOrders.TryGet(fighter, out CombatOrder order)
                     || order.Kind != CombatOrderKind.Hold || !sim.Positions.TryGet(fighter, out Position p))
                 {
                     continue;
@@ -212,9 +213,9 @@ public static class SortieRules
         foreach (EntityId fighter in garrison)
         {
             Combatant c = world.Combatants.Get(fighter);
-            if (c.Hp <= 0 || sim.Content.Get<UnitDef>(c.Unit) is not { IsRanged: false, StructuresOnly: false })
+            if (c.Hp <= 0 || sim.Content.Get<UnitDef>(c.Unit) is not { IsRanged: false, StructuresOnly: false } || ChiefHallRules.IsChief(sim, world, fighter))
             {
-                continue;
+                continue; // step 4, wave 4.14 (A3-33): the chief keeps to his hall
             }
 
             melee++;

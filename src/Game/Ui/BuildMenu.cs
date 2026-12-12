@@ -303,6 +303,32 @@ public partial class BuildMenu : Control
         Fit();
     }
 
+    /// <summary>
+    /// Opens the shelf on the tab of building <paramref name="buildingId"/> and shows its hover card (step 3b wave 3б.16, A2-29: «Построить здесь» of the raid's
+    /// review); false when the shelf cannot open or the building is not on it.
+    /// </summary>
+    public bool OpenOn(string buildingId)
+    {
+        if (TabOf(buildingId) is not { } tab)
+        {
+            return false;
+        }
+
+        if (!Visible)
+        {
+            ToggleVisible();
+        }
+
+        if (!Visible)
+        {
+            return false;
+        }
+
+        SelectCategory(tab);
+        Preview(buildingId);
+        return true;
+    }
+
     /// <summary>Shows the buildings of <paramref name="category"/> (an unknown one changes nothing); the locked ones fold again.</summary>
     public void SelectCategory(string category)
     {

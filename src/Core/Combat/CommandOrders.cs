@@ -57,7 +57,7 @@ public readonly record struct SquadMember(
 
 /// <summary>
 /// The player's orders in command mode (FR-WAR-02, FR-WAR-14, <c>docs/research/command-mode.md</c>, ADR 0014 г; slice C5):
-/// <c>command_move</c>, <c>command_attack</c>, <c>command_hold</c>, <c>command_release</c> and <c>command_follow</c>, and the
+/// <c>unit_order</c> (move, attack, hold, release, follow; step 4 wave 4.1, the five <c>command_*</c> kinds before), and the
 /// read-only squad snapshot for the game.
 /// </summary>
 /// <remarks>
@@ -109,7 +109,7 @@ public static partial class CommandOrders
     /// <summary>Skip reason of a move: no free passable tile around the goal that the fighter can reach.</summary>
     public const string NoCell = "no_cell";
 
-    /// <summary>Skip reason of <c>command_follow</c>: the hero cannot follow itself.</summary>
+    /// <summary>Skip reason of a follow: the hero cannot follow itself.</summary>
     public const string IsHero = "is_hero";
 
     /// <summary>Rejection: the order names no fighter.</summary>
@@ -136,11 +136,14 @@ public static partial class CommandOrders
     /// <summary>Rejection of a move: the goal is off the map.</summary>
     public const string OffMap = "off_map";
 
+    /// <summary>Rejection (step 4 wave 4.1): the order of a <see cref="UnitOrderCommand"/> is none of <see cref="UnitOrder"/>.</summary>
+    public const string UnknownOrder = "unknown_order";
+
     /// <summary>Rejection of an attack: the target is not an enemy fighter that can be fought.</summary>
     public const string NotAnEnemy = "not_an_enemy";
 
     /// <summary>
-    /// Rejection of <c>command_follow</c>: there is no hero to follow (none in the game, or it is down and the settlement has
+    /// Rejection of a follow: there is no hero to follow (none in the game, or it is down and the settlement has
     /// no center to gather at).
     /// </summary>
     public const string NoHero = "no_hero";
@@ -224,24 +227,35 @@ public static partial class CommandOrders
     }
 
     /// <summary>
-    /// Executes <see cref="CommandMoveCommand"/>: every fighter walks to its own cell around (<paramref name="x"/>,
-    /// <paramref name="y"/>) and holds there. Returns how many fighters took the order.
+    /// Executes <see cref="UnitOrderCommand"/> with <see cref="UnitOrder.Move"/>: every fighter walks to its own cell around tile index
+    /// <paramref name="tile"/> and holds there. Returns how many fighters took the order.
     /// </summary>
-    internal static int Move(Simulation sim, UnitSelection units, int x, int y)
+    internal static int Move(Simulation sim, UnitSelection units, int tile)
     {
-        const string Kind = CommandMoveCommand.KindName;
+        const string Kind = UnitOrderCommand.KindName;
         if (!TryBegin(sim, Kind, units, out GameWorld world))
         {
             return 0;
         }
 
-        if ((uint)x >= (uint)world.Size || (uint)y >= (uint)world.Size)
+        int size = world.Size;
+        if (tile < 0 || tile >= size * size)
         {
             Reject(sim, world, Kind, OffMap);
             return 0;
         }
 
-        return Done(sim, Kind, units, MoveTo(sim, world, Kind, units, x, y, EntityId.None));
+        return Done(sim, Kind, units, MoveTo(sim, world, Kind, units, tile % size, tile / size, EntityId.None));
+    }
+
+    /// <summary>Refuses a <see cref="UnitOrderCommand"/> whose order is none of <see cref="UnitOrder"/> (a hand-made replay): a warning and the event.</summary>
+    internal static void RefuseUnknown(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is { } world)
+        {
+            Reject(sim, world, UnitOrderCommand.KindName, UnknownOrder);
+        }
     }
 
     /// <summary>
@@ -314,10 +328,10 @@ public static partial class CommandOrders
         return given;
     }
 
-    /// <summary>Executes <see cref="CommandAttackCommand"/>: every fighter goes for <paramref name="target"/>. Returns how many took the order.</summary>
+    /// <summary>Executes <see cref="UnitOrder.Attack"/>: every fighter goes for <paramref name="target"/>. Returns how many took the order.</summary>
     internal static int Attack(Simulation sim, UnitSelection units, EntityId target)
     {
-        const string Kind = CommandAttackCommand.KindName;
+        const string Kind = UnitOrderCommand.KindName;
         if (!TryBegin(sim, Kind, units, out GameWorld world))
         {
             return 0;
@@ -355,12 +369,12 @@ public static partial class CommandOrders
     }
 
     /// <summary>
-    /// Executes <see cref="CommandHoldCommand"/>: every fighter stops (finishing the step it is in) and fights whatever comes
+    /// Executes <see cref="UnitOrder.Hold"/>: every fighter stops (finishing the step it is in) and fights whatever comes
     /// within its reach there. Returns how many took the order.
     /// </summary>
     internal static int Hold(Simulation sim, UnitSelection units)
     {
-        const string Kind = CommandHoldCommand.KindName;
+        const string Kind = UnitOrderCommand.KindName;
         if (!TryBegin(sim, Kind, units, out GameWorld world))
         {
             return 0;
@@ -389,14 +403,14 @@ public static partial class CommandOrders
     }
 
     /// <summary>
-    /// Executes <see cref="CommandReleaseCommand"/>: every fighter loses its order and goes back to its behaviour without one
+    /// Executes <see cref="UnitOrder.Release"/>: every fighter loses its order and goes back to its behaviour without one
     /// (its post, its work); one that walked under the order stops first, a resident standing on a top of the player's walls
     /// or towers is put down at its foot (it may have been put up there, 25.10.2026), unless it is an archer of that tower's
     /// crew. A fighter without an order is left as it is. Returns how many lost an order.
     /// </summary>
     internal static int Release(Simulation sim, UnitSelection units)
     {
-        const string Kind = CommandReleaseCommand.KindName;
+        const string Kind = UnitOrderCommand.KindName;
         if (!TryBegin(sim, Kind, units, out GameWorld world))
         {
             return 0;
@@ -428,7 +442,7 @@ public static partial class CommandOrders
         && world.Combatants.TryGet(unit, out Combatant c) && c.Faction == FactionIds.Player && Combatants.IsVillager(sim, unit);
 
     /// <summary>
-    /// Executes <see cref="CommandFollowCommand"/>: every fighter keeps near the hero (<see cref="CombatBalanceDef.FollowTiles"/>)
+    /// Executes <see cref="UnitOrder.Follow"/>: every fighter keeps near the hero (<see cref="CombatBalanceDef.FollowTiles"/>)
     /// and fights enemies close to it; the hero itself is skipped. It never fails silently because of the hero (24.10.2026,
     /// the owner's check of command mode): a hero in a shelter (or on its way there) is followed all the same — the fighters
     /// gather by it at the settlement center — with a <see cref="HeroSheltered"/> note; a hero that is down cannot lead, so the
@@ -439,7 +453,7 @@ public static partial class CommandOrders
     /// </summary>
     internal static int Follow(Simulation sim, UnitSelection units)
     {
-        const string Kind = CommandFollowCommand.KindName;
+        const string Kind = UnitOrderCommand.KindName;
         if (!TryBegin(sim, Kind, units, out GameWorld world))
         {
             return 0;

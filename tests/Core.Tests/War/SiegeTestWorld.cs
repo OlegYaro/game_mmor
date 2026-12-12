@@ -139,7 +139,7 @@ internal static class SiegeTestWorld
         return path;
     }
 
-    private static bool IsFlat(Simulation sim, int x, int y, int width, int height, bool level)
+    internal static bool IsFlat(Simulation sim, int x, int y, int width, int height, bool level)
     {
         GameWorld world = sim.World!;
         PassabilityGrid grid = world.Pathfinder.Grid;

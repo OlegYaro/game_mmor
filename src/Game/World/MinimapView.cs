@@ -2,7 +2,9 @@ using Core.Buildings;
 using Core.DevConsole;
 using Core.Fog;
 using Core.Geometry;
+using Core.Raids;
 using Core.Sim;
+using Core.Travel;
 using Core.WorldGen;
 using Game.Sim;
 using Game.Ui.Kit;
@@ -62,6 +64,20 @@ public partial class MinimapView : Control
     private readonly List<MinimapMark> _marks = [];
     private long _marksStretch = -1;
     private Simulation? _marksOf;
+    private readonly List<MapArmy> _armies = [];
+
+    /// <summary>
+    /// Step 4 wave 4.9 (A3-17, UX-28): the armies on the way the map draws now — the hero's travel, the campaign off the map and the columns
+    /// of raids on tiles the player sees — read once a stretch of game time like the marks.
+    /// </summary>
+    public IReadOnlyList<MapArmy> Armies
+    {
+        get
+        {
+            RefreshMarks();
+            return _armies;
+        }
+    }
 
     // Q19: the colours of the marks of the fighters and of the problems.
     private static readonly Color _ownColor = new(0.4f, 0.68f, 1f);
@@ -397,6 +413,39 @@ public partial class MinimapView : Control
         }
     }
 
+    /// <summary>
+    /// Step 4 wave 4.9 (UX-28, P-337): the world camera zoomed out past its widest step; the window «Мир» opens (nothing when it is open or
+    /// the battle mode holds the screen) and comes up out of the world over <c>camera.json</c>'s <c>mapFadeSeconds</c>.
+    /// </summary>
+    public void OpenWorldByZoom()
+    {
+        if (_window is not null)
+        {
+            return;
+        }
+
+        OpenWorld();
+        _window?.FadeIn(WorldCamera.Settings.MapFadeSeconds);
+    }
+
+    /// <summary>
+    /// Step 4 wave 4.9 (UX-28): the map zoomed in past its closest zoom: the camera goes to <paramref name="world"/> on its widest step and
+    /// the window closes — the city comes back where the player was looking.
+    /// </summary>
+    public void CloseToCity(Vector2 world)
+    {
+        if (ResolveCamera() is { } camera)
+        {
+            camera.CenterOnWorld(world);
+            camera.SetZoom(WorldCamera.Steps[0]);
+        }
+
+        if (_window is not null)
+        {
+            ToggleExpanded();
+        }
+    }
+
     /// <summary>Centres the camera on a world point (the big map's click).</summary>
     public void CenterCamera(Vector2 world) => ResolveCamera()?.CenterOnWorld(world);
 
@@ -524,18 +573,47 @@ public partial class MinimapView : Control
         // Markers of the important categories are first in the list, so they are drawn last (on top).
         for (int i = markers.Count - 1; i >= 0; i--)
         {
-            DrawMarker(canvas, markers[i].At, markers[i].Radius * k, markers[i].Color);
+            MapMarker marker = markers[i];
+            if (marker.Shape == MarkShape.Dot)
+            {
+                DrawMarker(canvas, marker.At, marker.Radius * k, marker.Color);
+                if (detailed && marker.Layer == MapLayer.Start && FamilyArmsStore.Current is { } family)
+                {                    // Step 4 wave 4.8 (VIS-15): the family's banner over the player's own town on the big map.
+                    FamilyShield.Draw(canvas, marker.At + new Vector2(0, -(marker.Radius * k) - 9f), 13f, family);
+                }
+
+                continue;
+            }
+
+            DrawTent(canvas, marker.At, marker.Radius * k, marker.Color, marker.Shape == MarkShape.Ashes);
+
+            // The clan's shield over a stand standing (the big map only): the same arms the camp bears, so the stand is told from any camp.
+            if (detailed && marker.Arms is { } arms && marker.Shape == MarkShape.Tent)
+            {
+                ClanShield.Draw(canvas, marker.At + new Vector2(0, -(marker.Radius * k) - 9f), 11f, arms);
+            }
         }
 
         // Names go in priority order and are skipped where they would cover a name already placed; the minor categories get
         // names only when zoomed in. Text size never follows the zoom.
+        // Step 4 wave 4.1 (P-324): a name never covers another place's tent and shield either (a camp's or a stand's): it goes above its mark,
+        // else below it, else not at all.
         LabelsDrawn = 0;
         if (detailed)
         {
             var placed = new List<Rect2>();
-            foreach (MapMarker marker in markers)
+            var icons = new Rect2?[markers.Count];
+            for (int i = 0; i < markers.Count; i++)
             {
-                if ((marker.Major || zoom >= MinorLabelZoom) && DrawName(canvas, font, marker.At, canvas.Tr(marker.LabelKey), placed))
+                icons[i] = IconRect(markers[i], k, detailed);
+            }
+
+            for (int i = 0; i < markers.Count; i++)
+            {
+                MapMarker marker = markers[i];
+                if ((marker.Major || zoom >= MinorLabelZoom)
+                    && DrawName(canvas, font, marker.At, marker.Radius * k, canvas.Tr(marker.LabelKey), placed,
+                        icons.Where((r, j) => (j != i || marker.Layer == MapLayer.Start) && r is not null).Select(r => r!.Value))) // the own town's name keeps off its banner too
                 {
                     LabelsDrawn++;
                 }
@@ -581,8 +659,16 @@ public partial class MinimapView : Control
             }
         }
 
+        // Step 3b (A2-01, A2-06): the raid's trail where explored, and the scout on it with the way he walked, with the raids.
+        if (!detailed || UserSettings.IsMapLayerShown(MapLayer.Raids))
+        {
+            DrawTrack(canvas, layout, size, k, detailed);
+            DrawSearch(canvas, layout, size, k, detailed);
+        }
+
         // Q19 (UX-27): the problems of the town, the player's fighters, the enemies it sees and the hero on top.
         DrawFighterMarks(canvas, layout, size, k, detailed);
+        DrawArmies(canvas, layout, size, k, detailed);
 
         // The caravan standing at the storage (M5 slice C2): a gold diamond, with the settlement's markers.
         if ((!detailed || UserSettings.IsMapLayerShown(MapLayer.Start)) && CaravanTile(world) is int caravan)
@@ -619,6 +705,7 @@ public partial class MinimapView : Control
         if (Simulation is not { World: not null } sim)
         {
             _marks.Clear();
+            _armies.Clear();
             return;
         }
 
@@ -628,6 +715,53 @@ public partial class MinimapView : Control
             _marksStretch = stretch;
             _marksOf = sim;
             MinimapMarks.Collect(sim, _marks);
+            _armies.Clear();
+            _armies.AddRange(MapArmyRules.Seen(sim));
+        }
+    }
+
+    // Step 4 wave 4.9 (A3-17, UX-28): the armies on their way — the route still to go as a dashed line, the place it goes to, the banner with
+    // its number where the army stands now; a column of the enemy (on a tile the player sees) is red and goes to the settlement's entry.
+    private void DrawArmies(CanvasItem canvas, MapLayout layout, int size, float k, bool detailed)
+    {
+        RefreshMarks();
+        bool enemies = !detailed || UserSettings.IsMapLayerShown(MapLayer.Raids);
+        double clock = Time.GetTicksMsec() / 1000.0;
+        foreach (MapArmy army in _armies)
+        {
+            // The player's own armies are always on the map (no layer hides them); a column of the enemy follows the layer of the raids.
+            if (army.Kind == MapArmyKind.Enemy && !enemies)
+            {
+                continue;
+            }
+
+            Vector2 At(int tile) => layout.ToLocal(TileCenter(tile % size, tile / size));
+            Color color = ArmyBanner.LineColor(army.Kind);
+            IReadOnlyList<int> ahead = army.Remaining(size);
+            for (int i = 1; i < ahead.Count; i++)
+            {
+                canvas.DrawDashedLine(At(ahead[i - 1]), At(ahead[i]), color, 1.6f * k, 4f * k);
+            }
+
+            if (army.Kind != MapArmyKind.Enemy)
+            {
+                Vector2 end = At(army.ToTile);
+                canvas.DrawArc(end, 4.5f * k, 0, Mathf.Tau, 18, color, 1.4f * k);
+                canvas.DrawCircle(end, 1.4f * k, color);
+            }
+
+            // Step 4 wave 4.10 (A3-19): the campaign's banner carries the two stripes of its train (food, siege stock).
+            WagonStripes? stripes = army.Kind == MapArmyKind.Campaign && _marksOf is { } sim ? WagonRules.StripesOf(sim) : null;
+            // Step 4, wave 4.15 (A3-04): and the pips of its stages above the flag.
+            CampaignPlan? plan = null;
+            int stages = 0;
+            if (army.Kind == MapArmyKind.Campaign && _marksOf is { World: { } world } of && CampaignRules.TryGet(world, out Core.Factions.PartyRecord party) && party.Plan is { } p)
+            {
+                plan = p;
+                stages = CampaignPlanRules.StagesOf(of, party.Target).Count;
+            }
+
+            ArmyBanner.Draw(canvas, At(army.Tile), detailed ? 30f : 16f, army, clock, stripes, plan, stages);
         }
     }
 
@@ -679,6 +813,149 @@ public partial class MinimapView : Control
             }
         }
     }
+
+    // Step 3b: faint dots at the explored marks of the last raid's trail; for every scout on it the dashed way he walked and his token,
+    // coloured by what he does (a ring while he circles, a cross when wounded, a diamond when he found the camp; step 3b, wave 3б.13: a double
+    // ring and, on the big map, «наблюдает» while he watches a place).
+    private void DrawTrack(CanvasItem canvas, MapLayout layout, int size, float k, bool detailed)
+    {
+        if (Simulation is not { } sim)
+        {
+            return;
+        }
+
+        Vector2 At(int tile) => layout.ToLocal(TileCenter(tile % size, tile / size));
+
+        // Step 3b wave 3б.3 (WLD-11): the war paths worn by the raids of a camp, a brown dashed line over the explored tiles, under the trail's marks.
+        foreach (IReadOnlyList<int> run in MinimapMarks.WornWarPaths(sim))
+        {
+            for (int i = 1; i < run.Count; i++)
+            {
+                canvas.DrawDashedLine(At(run[i - 1]), At(run[i]), _warPathColor, 1.4f * k, 4f * k);
+            }
+        }
+
+        foreach ((int mark, int strength) in MinimapMarks.TrailMarksSeen(sim))
+        {
+            // A fresh mark at the trail colour's full alpha, a cold one barely there.
+            float alpha = 0.15f + (0.7f * Math.Clamp(strength, 0, 1000) / 1000f);
+            canvas.DrawCircle(At(mark), 1.2f * k, _trailColor with { A = alpha });
+        }
+
+        foreach (MinimapScout scout in MinimapMarks.Scouts(sim))
+        {
+            for (int i = 1; i < scout.Path.Count; i++)
+            {
+                canvas.DrawDashedLine(At(scout.Path[i - 1]), At(scout.Path[i]), _scoutColor, 1f * k, 3f * k);
+            }
+
+            Vector2 at = At(scout.Tile);
+            Color color = ScoutColor(scout.Mode);
+            DrawMarker(canvas, at, 2f * k, color);
+            float r = 2f * k;
+            switch (scout.Mode)
+            {
+                case ScoutMode.Circling:
+                    canvas.DrawArc(at, 4.5f * k, 0, Mathf.Tau, 16, color, 1.2f * k);
+                    break;
+                case ScoutMode.Wounded:
+                    canvas.DrawLine(at - new Vector2(r, 0), at + new Vector2(r, 0), Colors.White, 1f * k);
+                    canvas.DrawLine(at - new Vector2(0, r), at + new Vector2(0, r), Colors.White, 1f * k);
+                    break;
+                case ScoutMode.FoundReturning:
+                    canvas.DrawColoredPolygon([at + new Vector2(0, -r - 3), at + new Vector2(r, -3), at + new Vector2(0, r - 3), at + new Vector2(-r, -3)], CaravanColor);
+                    break;
+                case ScoutMode.Watching:
+                    canvas.DrawArc(at, 4f * k, 0, Mathf.Tau, 16, color, 1f * k);
+                    canvas.DrawArc(at, 6.5f * k, 0, Mathf.Tau, 20, color with { A = 0.5f }, 1f * k);
+                    if (detailed)
+                    {
+                        Font font = ThemeDB.FallbackFont;
+                        string label = Tr("ui.track.mode.watching");
+                        const int labelSize = 13;
+                        Vector2 text = font.GetStringSize(label, HorizontalAlignment.Left, -1, labelSize);
+                        Vector2 pos = at + new Vector2(-text.X / 2, (7f * k) + text.Y); // under the token: the place's name stands over it
+                        canvas.DrawStringOutline(font, pos, label, HorizontalAlignment.Left, -1, labelSize, 4, Colors.Black with { A = 0.7f });
+                        canvas.DrawString(font, pos, label, HorizontalAlignment.Left, -1, labelSize, color);
+                    }
+
+                    break;
+                case ScoutMode.AwaitingBranch:
+                    // Step 3b, wave 3б.14 (A2-07): he waits at a fork for the player's word — a ring and, on the big map, «?» over the token.
+                    canvas.DrawArc(at, 4.5f * k, 0, Mathf.Tau, 16, color, 1.4f * k);
+                    if (detailed)
+                    {
+                        Font font = ThemeDB.FallbackFont;
+                        const int glyphSize = 16;
+                        Vector2 text = font.GetStringSize("?", HorizontalAlignment.Left, -1, glyphSize);
+                        Vector2 pos = at + new Vector2(-text.X / 2, -6f * k);
+                        canvas.DrawStringOutline(font, pos, "?", HorizontalAlignment.Left, -1, glyphSize, 4, Colors.Black with { A = 0.7f });
+                        canvas.DrawString(font, pos, "?", HorizontalAlignment.Left, -1, glyphSize, color);
+                    }
+
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    // Step 3b (A2-03): the places of the open investigations under the fog — on the big map a pale «?» for a place still left and a grey struck one
+    // for a place a clue crossed out; on the minimap a small pale dot for a place left (the crossed ones are not worth its room).
+    private void DrawSearch(CanvasItem canvas, MapLayout layout, int size, float k, bool detailed)
+    {
+        if (Simulation is not { } sim)
+        {
+            return;
+        }
+
+        Font font = ThemeDB.FallbackFont;
+        const int glyphSize = 16;
+        foreach (MinimapSearchMark mark in MinimapMarks.SearchMarks(sim))
+        {
+            Vector2 at = layout.ToLocal(TileCenter(mark.Tile % size, mark.Tile / size));
+            if (!detailed)
+            {
+                if (mark.Alive)
+                {
+                    DrawMarker(canvas, at, 1f, _searchColor);
+                }
+
+                continue;
+            }
+
+            Color color = mark.Alive ? _searchColor : _searchStruck;
+            Vector2 text = font.GetStringSize("?", HorizontalAlignment.Left, -1, glyphSize);
+            Vector2 pos = at + new Vector2(-text.X / 2, text.Y / 3);
+            canvas.DrawStringOutline(font, pos, "?", HorizontalAlignment.Left, -1, glyphSize, 4, Colors.Black with { A = 0.7f });
+            canvas.DrawString(font, pos, "?", HorizontalAlignment.Left, -1, glyphSize, color);
+            if (!mark.Alive)
+            {
+                float r = 2.5f * k;
+                canvas.DrawLine(at + new Vector2(-r - 2, r), at + new Vector2(r + 2, -r - 2), Colors.Black with { A = 0.6f }, 2f);
+                canvas.DrawLine(at + new Vector2(-r - 2, r), at + new Vector2(r + 2, -r - 2), _raidColor with { A = 0.75f }, 1.1f);
+            }
+        }
+    }
+
+    /// <summary>Step 3b: the colour of a scout's token on the track by what he does.</summary>
+    public static Color ScoutColor(ScoutMode mode) => mode switch
+    {
+        ScoutMode.Circling => Ui.UiTheme.Warn,
+        ScoutMode.Wounded => _raidColor,
+        ScoutMode.FoundReturning => CaravanColor,
+        ScoutMode.Returning => new Color(0.7f, 0.7f, 0.7f),
+        ScoutMode.Watching => new Color(0.55f, 0.8f, 0.95f), // step 3b, wave 3б.13: a watch's token, a cold sky blue
+        ScoutMode.AwaitingBranch => new Color(1f, 0.82f, 0.35f), // wave 3б.14: waiting at a fork, a candle's amber
+        _ => _scoutColor,
+    };
+
+    // Step 3b: the scout's way and token (a hunter's green) and the trail's faint marks (dried earth).
+    private static readonly Color _scoutColor = new(0.45f, 0.85f, 0.45f);
+    private static readonly Color _trailColor = new(0.55f, 0.35f, 0.2f);
+
+    // Step 3b wave 3б.3 (WLD-11): the worn war path of a camp (trodden earth, browner and stronger than the trail's faint marks).
+    private static readonly Color _warPathColor = new(0.72f, 0.46f, 0.20f, 0.9f);
 
     // The camera frame of the minimap on a layer of its own: a camera move redraws only this rectangle, not the map under it.
     private sealed partial class CameraFrameLayer : Control
@@ -799,7 +1076,7 @@ public partial class MinimapView : Control
         MapPlace? best = null;
         long bestDistance = ((long)radius * radius) + 1;
 
-        void Consider(MapLayer layer, int px, int py, string labelKey)
+        void Consider(MapLayer layer, int px, int py, string labelKey, string? knownKey = null)
         {
             long dx = px - x;
             long dy = py - y;
@@ -807,7 +1084,7 @@ public partial class MinimapView : Control
             if (distance < bestDistance)
             {
                 bestDistance = distance;
-                best = new MapPlace(layer, px, py, labelKey);
+                best = new MapPlace(layer, px, py, labelKey, knownKey);
             }
         }
 
@@ -816,10 +1093,31 @@ public partial class MinimapView : Control
         Consider(MapLayer.Start, start.X, start.Y, StartKey);
         foreach (SettlementSite site in map.SettlementSites)
         {
-            if (world.Fog.IsExplored(site.X, site.Y))
+            if (!WorldNames.IsEvil(site.Faction) && world.Fog.IsExplored(site.X, site.Y))
             {
-                Consider(WorldNames.IsEvil(site.Faction) ? MapLayer.OrcSites : MapLayer.HumanSites, site.X, site.Y, SiteKey(site.Faction));
+                Consider(MapLayer.HumanSites, site.X, site.Y, SiteKey(site.Faction));
             }
+        }
+
+        // Step 3b (WLD-05): camps by the faction table, empty sites as abandoned camps; A2-03: the places of the search under the fog.
+        foreach (int camp in MinimapMarks.CampsSeen(sim))
+        {
+            Consider(MapLayer.OrcSites, camp % world.Size, camp / world.Size, SiteKey(Faction.Orc));
+        }
+
+        foreach (int site in MinimapMarks.AbandonedSeen(sim))
+        {
+            Consider(MapLayer.AbandonedSites, site % world.Size, site / world.Size, AbandonedKey);
+        }
+
+        foreach (MinimapStand stand in MinimapMarks.StandsSeen(sim))
+        {
+            Consider(MapLayer.Stands, stand.Tile % world.Size, stand.Tile / world.Size, stand.Ashes ? MinimapMarks.StandAshesKey : MinimapMarks.StandKey);
+        }
+
+        foreach (MinimapSearchMark mark in MinimapMarks.SearchMarks(sim))
+        {
+            Consider(MapLayer.Raids, mark.Tile % world.Size, mark.Tile / world.Size, SearchKey, mark.Excluded is { } kind ? MinimapMarks.ExcludedKey(kind) : SearchAliveKey);
         }
 
         for (int i = 0; i < map.PointsOfInterest.Count; i++)
@@ -856,19 +1154,46 @@ public partial class MinimapView : Control
             list.Add(new MapMarker(MapLayer.Start, layout.ToLocal(TileCenter(settlement.X, settlement.Y)), 3.5f, _startColor, StartKey, true));
         }
 
-        foreach (MapLayer layer in new[] { MapLayer.HumanSites, MapLayer.OrcSites })
+        if (!detailed || UserSettings.IsMapLayerShown(MapLayer.HumanSites))
         {
-            if (detailed && !UserSettings.IsMapLayerShown(layer))
-            {
-                continue;
-            }
-
             foreach (SettlementSite site in map.SettlementSites)
             {
-                if ((WorldNames.IsEvil(site.Faction) ? MapLayer.OrcSites : MapLayer.HumanSites) == layer && fog.IsExplored(site.X, site.Y))
+                if (!WorldNames.IsEvil(site.Faction) && fog.IsExplored(site.X, site.Y))
                 {
-                    list.Add(new MapMarker(layer, layout.ToLocal(TileCenter(site.X, site.Y)), 2.5f, SiteColor(site.Faction), SiteKey(site.Faction), true));
+                    list.Add(new MapMarker(MapLayer.HumanSites, layout.ToLocal(TileCenter(site.X, site.Y)), 2.5f, SiteColor(site.Faction), SiteKey(site.Faction), true));
                 }
+            }
+        }
+
+        // Step 3b (WLD-05): an orc camp is marked where a camp of the faction table stands, never on an empty site of the generator.
+        if (!detailed || UserSettings.IsMapLayerShown(MapLayer.OrcSites))
+        {
+            foreach (int camp in MinimapMarks.CampsSeen(Simulation!))
+            {
+                list.Add(new MapMarker(MapLayer.OrcSites, layout.ToLocal(TileCenter(camp % world.Size, camp / world.Size)), 2.5f, SiteColor(Faction.Orc),
+                    SiteKey(Faction.Orc), true));
+            }
+        }
+
+        // Step 3b, wave 3б.10 (A2-17): a raid's stand is a tent with the clan's shield, never a camp's dot; left or burnt, the same tent in ash.
+        if (!detailed || UserSettings.IsMapLayerShown(MapLayer.Stands))
+        {
+            foreach (MinimapStand stand in MinimapMarks.StandsSeen(Simulation!))
+            {
+                Vector2 at = layout.ToLocal(TileCenter(stand.Tile % world.Size, stand.Tile / world.Size));
+                list.Add(stand.Ashes
+                    ? new MapMarker(MapLayer.Stands, at, 2f, StandAshesColor, MinimapMarks.StandAshesKey, false, MarkShape.Ashes)
+                    : new MapMarker(MapLayer.Stands, at, 2.5f, StandColor, MinimapMarks.StandKey, true, MarkShape.Tent, ClanCrest.Of(Simulation!.Seed, stand.Camp)));
+            }
+        }
+
+        // Step 3b (WLD-05): an explored empty site of the orcs is an abandoned camp, a grey mark.
+        if (!detailed || UserSettings.IsMapLayerShown(MapLayer.AbandonedSites))
+        {
+            foreach (int site in MinimapMarks.AbandonedSeen(Simulation!))
+            {
+                list.Add(new MapMarker(MapLayer.AbandonedSites, layout.ToLocal(TileCenter(site % world.Size, site / world.Size)), 2f, AbandonedColor,
+                    AbandonedKey, false));
             }
         }
 
@@ -914,21 +1239,38 @@ public partial class MinimapView : Control
         return world.Fog.IsExplored(poi.X, poi.Y) && (poi.Kind is not (PoiKind.Chest or PoiKind.Ruins) || !world.Pois.IsOpened(index));
     }
 
-    // Draws a name above a marker unless it would overlap one already placed; returns whether it was drawn.
-    private static bool DrawName(CanvasItem canvas, Font font, Vector2 at, string text, List<Rect2> placed)
+    // Step 4 wave 4.1 (P-324): the screen box a tent mark (a camp, a stand, its ashes) takes with the clan's shield over a stand standing; null
+    // for a dot. Names keep off it (DrawName).
+    private static Rect2? IconRect(MapMarker marker, float k, bool detailed)
+    {
+        float r = (marker.Radius * k) + 2f;
+        if (marker.Shape == MarkShape.Dot)
+        {
+            // Step 4 wave 4.8 (VIS-15): the family's banner over the own town takes its box too (13 px, centre radius + 9 px above).
+            return detailed && marker.Layer == MapLayer.Start && FamilyArmsStore.Current is not null
+                ? new Rect2(marker.At.X - 7f, marker.At.Y - (marker.Radius * k) - 9f - 7f, 14f, (marker.Radius * k) + 9f + 7f + r)
+                : null;
+        }
+
+        // The shield: 11 px a side, its centre radius + 9 px above the mark (DrawMapOn).
+        float top = detailed && marker.Arms is not null && marker.Shape == MarkShape.Tent ? (marker.Radius * k) + 9f + 7f : r;
+        return new Rect2(marker.At.X - r, marker.At.Y - top, 2f * r, top + r);
+    }
+
+    // Draws a name above a marker (else below it, MinimapMarks.NamePlace) unless it would overlap a name already placed or another mark;
+    // returns whether it was drawn.
+    private static bool DrawName(CanvasItem canvas, Font font, Vector2 at, float radius, string text, List<Rect2> placed, IEnumerable<Rect2> icons)
     {
         const int FontSize = 15;
         Vector2 size = font.GetStringSize(text, HorizontalAlignment.Left, -1, FontSize);
-        Vector2 pos = at + new Vector2(-size.X / 2, -9);
-        var box = new Rect2(pos.X, pos.Y - size.Y + 4, size.X, size.Y).Grow(2f);
-        foreach (Rect2 other in placed)
+        (float X, float Y, float W, float H)[] blocking = [.. placed.Concat(icons).Select(r => (r.Position.X, r.Position.Y, r.Size.X, r.Size.Y))];
+        if (MinimapMarks.NamePlace(at.X, at.Y, radius, size.X, size.Y, blocking) is not { } place)
         {
-            if (other.Intersects(box))
-            {
-                return false;
-            }
+            return false;
         }
 
+        var box = new Rect2(place.Box.X, place.Box.Y, place.Box.W, place.Box.H);
+        Vector2 pos = new(place.TextX, place.TextY);
         placed.Add(box);
 
         // Iteration 2 (В11): the name stands on a parchment plate with an edge, so it reads over any ground and the fog. The map is
@@ -943,10 +1285,63 @@ public partial class MinimapView : Control
     // Wave 4: a place of power the player has taken (its banner's blue).
     private static readonly Color _heldColor = new(0.35f, 0.6f, 1f);
 
-    /// <summary>A place of the big map: its layer, its tile and the translation key (or text) of its name.</summary>
-    public readonly record struct MapPlace(MapLayer Layer, int X, int Y, string LabelKey);
+    /// <summary>
+    /// A place of the big map: its layer, its tile and the translation key (or text) of its name; <paramref name="KnownKey"/> what the player knows
+    /// of it (null: the layer's line; step 3b, a place of the search says whether it is left or why it was crossed out).
+    /// </summary>
+    public readonly record struct MapPlace(MapLayer Layer, int X, int Y, string LabelKey, string? KnownKey = null);
 
-    private readonly record struct MapMarker(MapLayer Layer, Vector2 At, float Radius, Color Color, string LabelKey, bool Major);
+    /// <summary>Step 3b (WLD-05): the colour of an abandoned camp's mark (ash grey).</summary>
+    public static Color AbandonedColor { get; } = new(0.62f, 0.6f, 0.56f);
+
+    /// <summary>Step 3b (WLD-05): translation key of an abandoned camp's name on the big map.</summary>
+    public const string AbandonedKey = MinimapMarks.AbandonedKey;
+
+    /// <summary>Step 3b (A2-03): translation key of the name of a place of the search.</summary>
+    public const string SearchKey = MinimapMarks.SearchKey;
+
+    /// <summary>Step 3b (A2-03): translation key of what is known of a place of the search still left.</summary>
+    public const string SearchAliveKey = MinimapMarks.SearchAliveKey;
+
+    // Step 3b (A2-03): the «?» of a place of the search (a pale parchment) and the strike over one crossed out.
+    private static readonly Color _searchColor = new(0.93f, 0.88f, 0.74f, 0.85f);
+    private static readonly Color _searchStruck = new(0.74f, 0.71f, 0.66f, 0.8f);
+
+    /// <summary>Step 3b, wave 3б.10 (A2-17): the colour of a standing raid stand's mark (amber: not the camp's red).</summary>
+    public static Color StandColor { get; } = new(0.97f, 0.62f, 0.16f);
+
+    /// <summary>Step 3b, wave 3б.10 (A2-17): the colour of the mark of a stand's ashes (dark ash).</summary>
+    public static Color StandAshesColor { get; } = new(0.5f, 0.47f, 0.43f);
+
+    // What a mark is drawn as: a dot (the places), a tent (a raid stand standing), a hollow tent with a cross (a stand's ashes).
+    private enum MarkShape
+    {
+        Dot,
+        Tent,
+        Ashes,
+    }
+
+    private readonly record struct MapMarker(MapLayer Layer, Vector2 At, float Radius, Color Color, string LabelKey, bool Major, MarkShape Shape = MarkShape.Dot,
+        ClanHeraldry? Arms = null);
+
+    // A tent: a triangle with a dark outline, a dark doorway; ashes: the outline only, a cross over it.
+    private static void DrawTent(CanvasItem canvas, Vector2 at, float radius, Color color, bool ashes)
+    {
+        float r = radius + 1.5f;
+        Vector2[] outer = [at + new Vector2(0, -r - 1.5f), at + new Vector2(r + 1.5f, r * 0.8f), at + new Vector2(-r - 1.5f, r * 0.8f)];
+        canvas.DrawColoredPolygon(outer, Colors.Black);
+        Vector2[] inner = [at + new Vector2(0, -r), at + new Vector2(r, r * 0.7f), at + new Vector2(-r, r * 0.7f)];
+        if (!ashes)
+        {
+            canvas.DrawColoredPolygon(inner, color);
+            canvas.DrawLine(at + new Vector2(0, -r * 0.1f), at + new Vector2(0, r * 0.7f), Colors.Black, 1f);
+            return;
+        }
+
+        canvas.DrawColoredPolygon(inner, color with { A = 0.55f });
+        canvas.DrawLine(at + new Vector2(-r * 0.7f, -r * 0.3f), at + new Vector2(r * 0.7f, r * 0.7f), Colors.Black, 1.5f);
+        canvas.DrawLine(at + new Vector2(r * 0.7f, -r * 0.3f), at + new Vector2(-r * 0.7f, r * 0.7f), Colors.Black, 1.5f);
+    }
 
     private static Vector2 TileCenter(int x, int y)
     {

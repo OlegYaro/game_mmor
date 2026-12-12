@@ -99,11 +99,13 @@ public sealed record FitCauldronCommand(EntityId Gate) : ISimCommand
 /// <summary>
 /// Wave 5b-1 (06_siege_research §2.2 «Таран»; 07_critic_siege С2, С30): the player's building <paramref name="Building"/> (the
 /// barracks) builds the siege engine <paramref name="Unit"/> for its cost (<see cref="Content.EngineDef"/>); it stands next to the
-/// building when ready (<see cref="SiegeWorks"/>).
+/// building when ready (<see cref="SiegeWorks"/>). Step 4, wave 4.12 (A3-09): with no building and a <paramref name="Tile"/> it is a work of the siege
+/// platform by the field camp of the player's campaign, paid from the train's stock (<see cref="Raids.SiegePlatformRules"/>).
 /// </summary>
-/// <param name="Building">The building that builds it.</param>
+/// <param name="Building">The building that builds it; <see cref="EntityId.None"/> for the siege platform.</param>
 /// <param name="Unit">The engine's unit id.</param>
-public sealed record BuildEngineCommand(EntityId Building, string Unit) : ISimCommand
+/// <param name="Tile">Step 4, wave 4.12: the platform's site; -1 (the default) for an engine of a building.</param>
+public sealed record BuildEngineCommand(EntityId Building, string Unit, int Tile = -1) : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
     public const string KindName = "build_engine";
@@ -115,14 +117,24 @@ public sealed record BuildEngineCommand(EntityId Building, string Unit) : ISimCo
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
+        if (Building == EntityId.None && Tile >= 0)
+        {
+            Raids.SiegePlatformRules.Order(sim, Unit, Tile);
+            return;
+        }
+
         SiegeWorks.OrderEngine(sim, Building, Unit);
     }
 
-    /// <summary>Writes the building, then the unit id.</summary>
+    /// <summary>Writes the building, then the unit id; the platform's tile only when it has one (a command of before hashes as before).</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
         Building.WriteState(writer);
         writer.WriteString(Unit ?? string.Empty);
+        if (Tile >= 0)
+        {
+            writer.WriteInt32(Tile);
+        }
     }
 }

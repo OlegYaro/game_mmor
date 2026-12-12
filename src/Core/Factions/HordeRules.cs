@@ -20,9 +20,8 @@ namespace Core.Factions;
 /// anger reached this cycle's threshold, or the stronghold's might reached its level's, or his scouts saw stone walls at the player's town
 /// («the chief saw the castle»; the player's town hall III matters only this way). The letter comes then (<see cref="ChiefEventKind.HordeDeclared"/>);
 /// it marches <see cref="HordeDef.WarnDays"/> days later.</para>
-/// <para><b>Who joins</b> (<see cref="Joiners"/>): the chief's camps that are not destroyed and not on the map, the free ones and the
-/// subjugated ones that are not held (<see cref="SubjugationRules.IsHeld"/>) while the relation is below
-/// <see cref="HordeDef.SubjectRelationBelow"/>. Each sends <see cref="HordeDef.GarrisonSharePermille"/> of its garrison.</para>
+/// <para><b>Who joins</b> (<see cref="Joiners"/>): the chief's free camps that are not destroyed and not on the map (step 4, wave 4.13: a taken
+/// camp never joins). Each sends <see cref="HordeDef.GarrisonSharePermille"/> of its garrison.</para>
 /// <para><b>March</b> (the first hour at or after the march tick, the stronghold off the map): the shares make the Horde's points; it is composed
 /// like a raid of the stronghold's level (its engines by the plan, <see cref="RaidParty.Compose"/>) but with at most <see cref="HordeDef.Cap"/>
 /// fighters, each joiner gives what was spent in proportion to its share, and the party marches on the town from the stronghold with the raids'
@@ -89,14 +88,14 @@ public static class HordeRules
     {
         ArgumentNullException.ThrowIfNull(sim);
         var joiners = new List<int>();
-        if (sim.World is not { } world || sim.Content.Chief.Horde is not { } rules)
+        if (sim.World is not { } world || sim.Content.Chief.Horde is null)
         {
             return joiners;
         }
 
         foreach (SettlementRecord s in world.Factions.Settlements)
         {
-            if (Joins(sim, rules, faction, s))
+            if (Joins(faction, s))
             {
                 joiners.Add(s.Id);
             }
@@ -117,7 +116,7 @@ public static class HordeRules
         long points = 0;
         foreach (SettlementRecord s in world.Factions.Settlements)
         {
-            points += Joins(sim, rules, faction, s) ? ShareOf(rules, s) : 0;
+            points += Joins(faction, s) ? ShareOf(rules, s) : 0;
         }
 
         return (int)Math.Min(int.MaxValue, points);
@@ -190,7 +189,7 @@ public static class HordeRules
         int top = race.SettlementLevels.Count - 1;
         foreach (SettlementRecord s in world.Factions.Settlements)
         {
-            if (s.Faction == faction && s.Level == top && s.State is SettlementState.Strategic or SettlementState.Active && !s.IsSubjugated)
+            if (s.Faction == faction && !s.IsStand && s.Level == top && s.State is SettlementState.Strategic or SettlementState.Active && !s.IsSubjugated)
             {
                 return s;
             }
@@ -232,7 +231,7 @@ public static class HordeRules
         long points = 0;
         foreach (SettlementRecord s in settlements)
         {
-            points += Joins(sim, rules, horde.Faction, s) ? ShareOf(rules, s) : 0;
+            points += Joins(horde.Faction, s) ? ShareOf(rules, s) : 0;
         }
 
         List<PartyUnitCount> composition = RaidParty.Compose(sim, race, stronghold.Level, (int)Math.Min(int.MaxValue, points),
@@ -249,7 +248,7 @@ public static class HordeRules
         for (int i = 0; i < settlements.Count; i++)
         {
             SettlementRecord s = settlements[i];
-            if (Joins(sim, rules, horde.Faction, s))
+            if (Joins(horde.Faction, s))
             {
                 long given = Math.Min(s.Garrison, (long)ShareOf(rules, s) * spent / Math.Max(1, points));
                 settlements[i] = s with { Garrison = (int)(s.Garrison - given) };
@@ -358,9 +357,10 @@ public static class HordeRules
         }
     }
 
-    private static bool Joins(Simulation sim, HordeDef rules, int faction, SettlementRecord s) =>
-        s.Faction == faction && s.State != SettlementState.Destroyed && s.State != SettlementState.Active
-        && (!s.IsSubjugated || (RelationRules.Get(sim, FactionIds.Player, faction) < rules.SubjectRelationBelow && !SubjugationRules.IsHeld(sim, s)));
+    // Step 3b, wave 3б.8: a raid's stand never joins the Horde (its camp does). Step 4, wave 4.13 (A3-21): a taken camp is the player's and never
+    // joins (the unheld subjugated camp of iteration 2 did below SubjectRelationBelow; the hold is gone).
+    private static bool Joins(int faction, SettlementRecord s) =>
+        s.Faction == faction && !s.IsStand && s.State != SettlementState.Destroyed && s.State != SettlementState.Active && !s.IsSubjugated;
 
     private static int ShareOf(HordeDef rules, SettlementRecord s) => (int)((long)Math.Max(0, s.Garrison) * rules.GarrisonSharePermille / Permille);
 }

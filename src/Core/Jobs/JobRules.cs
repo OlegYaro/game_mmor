@@ -200,7 +200,7 @@ internal static partial class JobRules
             return;
         }
 
-        if (job.Kind == JobKind.Train && !IsTrainingValid(sim, world, entity, job))
+        if (job.Kind == JobKind.Service && !IsServiceValid(sim, world, entity, job))
         {
             End(sim, world, entity, ref job, "it is no longer a soldier of that garrison");
             return;
@@ -263,8 +263,8 @@ internal static partial class JobRules
             case JobKind.Plant:
                 job = job with { Phase = JobPhase.Working, WorkLeft = sim.Content.Regrowth.PlantActionTicks * JobBoard.BaseSpeedPermille };
                 return;
-            case JobKind.Train:
-                ArriveTrain(sim, world, entity, ref job);
+            case JobKind.Service:
+                ArriveService(sim, world, entity, ref job);
                 return;
             case JobKind.Build:
                 job = job with { Phase = JobPhase.Working, WorkLeft = sim.Content.Labor.BuildActionTicks * JobBoard.BaseSpeedPermille };
@@ -296,7 +296,7 @@ internal static partial class JobRules
         int speed = job.Kind switch
         {
             JobKind.Craft => CraftSpeedPermille(sim, world, resident, job.Building),
-            JobKind.Train => JobBoard.SkillSpeedPermille(sim, resident, -1), // a drill takes its time whatever the skill
+            JobKind.Service => JobBoard.SkillSpeedPermille(sim, resident, -1), // a round of the service takes its time whatever the skill
             _ => JobBoard.WorkSpeedPermille(sim, resident, job.Kind),
         };
         int left = job.WorkLeft - speed;
@@ -306,9 +306,9 @@ internal static partial class JobRules
             return;
         }
 
-        if (job.Kind == JobKind.Train)
+        if (job.Kind == JobKind.Service)
         {
-            FinishTrainCycle(sim, world, entity, ref job);
+            FinishServiceRound(sim, ref job);
             return;
         }
 
@@ -590,7 +590,7 @@ internal static partial class JobRules
                     // Step 3a (A1-16): the nodes to clear come before the trade's other nodes, whatever its stock limit says.
                     JobKind.Chop or JobKind.Quarry or JobKind.Forage => TryStartClear(sim, world, entity, kind, at, ref job)
                         || TryStartGather(sim, world, entity, kind, at, ref job, ref checkedTiles),
-                    JobKind.Train => TryStartTrain(sim, world, entity, at, ref job),
+                    JobKind.Service => TryStartService(sim, world, entity, at, ref job),
                     _ => false, // planting was tried above
                 };
                 if (started)
@@ -1011,9 +1011,9 @@ internal static partial class JobRules
                 && Mines.VeinUnder(sim.Content, world, mine).Kind != WorldGen.ResourceKind.None;
         }
 
-        if (job.Kind == JobKind.Train)
+        if (job.Kind == JobKind.Service)
         {
-            return TryGetTrainingGround(sim, world, job.Building, out _);
+            return TryGetGarrisonGround(sim, world, job.Building, out _);
         }
 
         if (job.Kind == JobKind.Build)
@@ -1047,7 +1047,7 @@ internal static partial class JobRules
 
     private static ReservationTarget TargetOf(ResidentJob job) => job.Kind switch
     {
-        JobKind.Farm or JobKind.Craft or JobKind.Mine or JobKind.Train or JobKind.Build => ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, job.Building),
+        JobKind.Farm or JobKind.Craft or JobKind.Mine or JobKind.Service or JobKind.Build => ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, job.Building),
         _ => ReservationTarget.OfTile(job.TargetTile),
     };
 
@@ -1120,7 +1120,7 @@ internal static partial class JobRules
                 && TryGetWorkplace(sim, world, job.Building, JobKind.Mine, out _, out _)
                 && (job.CarryCount == 0 || Mines.IsMineItem(sim.Content, job.CarryItem)),
             JobKind.Deliver => job.Phase == JobPhase.ToStorage && job.Building == EntityId.None && job.TargetTile == -1,
-            JobKind.Train => IsTrainShapeValid(sim, world, job, resident),
+            JobKind.Service => IsServiceShapeValid(sim, world, job, resident),
             // A site may have been finished in the tick of the save; the job ends in the next tick then.
             JobKind.Build => job.Phase is JobPhase.ToTarget or JobPhase.Working && job.TargetTile == -1 && world.Buildings.TryGet(job.Building, out Building site)
                 && site.Settlement == Building.PlayerSettlement,

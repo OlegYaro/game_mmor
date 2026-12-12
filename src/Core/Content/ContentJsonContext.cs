@@ -50,6 +50,8 @@ namespace Core.Content;
 [JsonSerializable(typeof(ProsperityBalanceFile))]
 [JsonSerializable(typeof(CityRequestsBalanceFile))]
 [JsonSerializable(typeof(StewardBalanceFile))]
+[JsonSerializable(typeof(RegimentTitlesFile))]
+[JsonSerializable(typeof(WarTrophiesFile))]
 public sealed partial class ContentJsonContext : JsonSerializerContext
 {
 }

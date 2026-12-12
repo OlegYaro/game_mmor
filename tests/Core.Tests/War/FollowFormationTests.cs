@@ -32,7 +32,7 @@ public sealed class FollowFormationTests
             squad[i] = Soldier(sim, i % 3 == 2 ? "archer" : "guard", x, y);
         }
 
-        sim.Enqueue(new CommandFollowCommand(new UnitSelection(squad)));
+        sim.Enqueue(UnitOrderCommand.Follow(new UnitSelection(squad)));
         sim.Step();
         Assert.All(squad, s => Assert.Equal(CombatOrderKind.Follow, world.CombatOrders.Get(s).Kind));
         return (sim, squad, PassableAt(sim, hx, hy, 20));
@@ -70,7 +70,7 @@ public sealed class FollowFormationTests
         Assert.True((long)rate * hero.StepTicks * 1000 >= (long)sprint * stepTicks * sim.Content.Combat.FollowSpeedPermille);
 
         // Without the order the same resident walks at its own (slower) pace again.
-        sim.Enqueue(new CommandReleaseCommand(new UnitSelection([walker])));
+        sim.Enqueue(UnitOrderCommand.Release(new UnitSelection([walker])));
         sim.Step();
         Assert.True(AgentMovement.TryPlan(sim, world, walker, (goal.Y * world.Size) + goal.X, 0, sprint: false, out Mover planned));
         world.Movers.Get(walker) = planned;
@@ -167,7 +167,7 @@ public sealed class FollowFormationTests
         int firstCell = CommandOrders.FollowCell(sim, world, first, heroTile);
 
         // Released, the first follower no longer counts: the next one takes its cell.
-        sim.Enqueue(new CommandReleaseCommand(new UnitSelection([first])));
+        sim.Enqueue(UnitOrderCommand.Release(new UnitSelection([first])));
         sim.Step();
         Assert.Equal(firstCell, CommandOrders.FollowCell(sim, world, second, heroTile));
         Assert.Equal(-1, CommandOrders.FollowCell(sim, world, second, -1));

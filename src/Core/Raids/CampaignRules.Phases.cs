@@ -19,10 +19,12 @@ public static partial class CampaignRules
     /// <summary>The campaign's part of the <c>raid</c> system (called by <see cref="PlayerRaidRules.Update"/>; see the class remarks).</summary>
     internal static void Update(Simulation sim, GameWorld world, int index)
     {
+        CampaignPlanRules.Update(sim, world, index); // step 4, wave 4.15 (A3-04): the stage changes by itself with the state
         PartyRecord party = world.Factions.PartiesList[index];
         if (party.Phase != CampaignPhase.Muster)
         {
             EatOnTheWay(sim, world, index);
+            WagonRules.UpdateHunger(sim, world, index); // step 4, wave 4.10 (A3-19): a hungry army with a train deserts
             TellThreatAtHome(sim, world, party);
         }
 
@@ -54,6 +56,20 @@ public static partial class CampaignRules
         }
 
         party = world.Factions.PartiesList[index];
+        if (party.Phase is CampaignPhase.Camp or CampaignPhase.Assault)
+        {
+            // Step 4, wave 4.11 (A3-05): the day's order settles at the turn of a siege day; the limit of the siege may send the army home.
+            SiegeDayRules.Update(sim, world, index);
+            party = world.Factions.PartiesList[index];
+
+            // Step 4, wave 4.12 (A3-09): the siege platform's works, its tower and its repairs.
+            if (party.IsCampaign && party.Phase is CampaignPhase.Camp or CampaignPhase.Assault)
+            {
+                SiegePlatformRules.Update(sim, world, index);
+                party = world.Factions.PartiesList[index];
+            }
+        }
+
         switch (party.Phase)
         {
             case CampaignPhase.March:
@@ -144,7 +160,15 @@ public static partial class CampaignRules
             composition[unit] = composition.GetValueOrDefault(unit) + 1;
         }
 
-        (IReadOnlyList<Trade.CaravanGoods> supplies, int food) = TakeFood(sim, going.Count(world.Residents.Has));
+        // Step 4, wave 4.10 (A3-19): with a train the food is its size's days, and the siege stock is loaded too.
+        (IReadOnlyList<Trade.CaravanGoods> supplies, int food) = TakeFood(sim, going.Count(world.Residents.Has), party.Train?.FoodDays ?? SupplyDays(sim));
+        WagonTrain? train = party.Train;
+        if (train is not null)
+        {
+            (List<Trade.CaravanGoods> stock, train) = WagonRules.Load(sim, train, going.Count);
+            supplies = WagonRules.Merge(supplies, stock);
+        }
+
         Position heroAt = sim.Positions.Get(hero);
         int heroTile = (heroAt.TileY * world.Size) + heroAt.TileX;
         party = party with
@@ -157,6 +181,7 @@ public static partial class CampaignRules
             Supplies = supplies,
             FoodTaken = food,
             HungryTick = food == 0 && going.Exists(world.Residents.Has) ? sim.Tick : FactionTable.Never,
+            Train = train is not null && food == 0 && going.Exists(world.Residents.Has) ? train with { Hungry = true } : train,
         };
 
         StrategicSettlements.TryGet(world, party.Target, out SettlementRecord camp);
@@ -179,7 +204,15 @@ public static partial class CampaignRules
                 TravelRules.TakeOff(sim, world, member);
             }
 
+            // Step 4, wave 4.10 (A3-19): the train's march stops for the night camps.
+            (int nights, long stops) = WagonRules.NightCamps(sim, train, ticks);
+            ticks += stops;
+            party = nights > 0 ? party with { Train = party.Train! with { Nights = nights } } : party;
             world.Factions.PartiesList[index] = party with { ArriveTick = sim.Tick + ticks, EntryTile = arrival };
+            if (nights > 0)
+            {
+                world.AddCampaignEvent(sim.Tick, CampaignEventKind.NightCamps, party.Target, string.Empty, arrival, nights);
+            }
         }
         else
         {
@@ -228,6 +261,7 @@ public static partial class CampaignRules
         world.AddCampaignEvent(sim.Tick, kind, party.Target, string.Empty, party.CampTile, 0);
         sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The campaign ({id}) camps at {tile}", LogField.Of("id", party.Id),
             LogField.Of("tile", party.CampTile));
+        WagonRules.SetUpCarts(sim, world, index); // step 4, wave 4.10 (A3-19): the wagons stand in the field camp
         OpenTheatre(sim, world, party.Id);
     }
 
@@ -291,7 +325,7 @@ public static partial class CampaignRules
             return; // the camp comes onto the map in the next factions tick
         }
 
-        if (camp.AssaultMode == AssaultMode.Destroy && PlunderRules.HallOf(sim, world, camp.Id) == EntityId.None)
+        if (PlunderRules.Burns(sim, camp) && PlunderRules.HallOf(sim, world, camp.Id) == EntityId.None)
         {
             Withdraw(sim, world, index, CampaignOutcome.NoHall);
             return;
@@ -416,6 +450,10 @@ public static partial class CampaignRules
         SettlementRecord camp = world.Factions.SettlementsList[IndexOfSettlement(world, party.Target)];
         world.Factions.SettlementsList[IndexOfSettlement(world, party.Target)] = camp with { PlunderEndTick = FactionTable.Never };
         CallEveryoneBack(sim, world, party);
+        if (moved)
+        {
+            WagonRules.MoveCarts(sim, world, party); // step 4, wave 4.10 (A3-19): the wagons follow the camp
+        }
         world.AddCampaignEvent(sim.Tick, moved ? CampaignEventKind.CampMoved : CampaignEventKind.FellBack, party.Target, string.Empty, party.CampTile, 0);
     }
 
@@ -500,6 +538,8 @@ public static partial class CampaignRules
     // leaves the party. Nobody left: home at once.
     private static void GoHome(Simulation sim, GameWorld world, int index)
     {
+        WagonRules.PackCarts(sim, world, index); // step 4, wave 4.10 (A3-19): the wagons leave the field camp with the army
+        SiegePlatformRules.Dismantle(sim, world, index); // step 4, wave 4.12 (A3-09): the platform's engines stay behind as firewood
         PartyRecord party = world.Factions.PartiesList[index];
         EntityId hero = world.HeroEntity;
         bool heroGoes = HeroStands(sim, world);
@@ -545,8 +585,15 @@ public static partial class CampaignRules
             TravelRules.TakeOff(sim, world, traveller);
         }
 
-        ticks = Math.Max(1, ticks);
+        // Step 4, wave 4.10 (A3-19): the train's march home stops for the night camps too.
+        (int nights, long stops) = WagonRules.NightCamps(sim, party.Train, ticks);
+        ticks = Math.Max(1, ticks + stops);
         world.Factions.PartiesList[index] = party with { ReturnTick = sim.Tick + ticks, EntryTile = arrival };
+        if (nights > 0)
+        {
+            world.AddCampaignEvent(sim.Tick, CampaignEventKind.NightCamps, party.Target, string.Empty, arrival, nights);
+        }
+
         world.AddCampaignEvent(sim.Tick, CampaignEventKind.HomeBound, party.Target, string.Empty, arrival, ticks);
     }
 
@@ -554,6 +601,9 @@ public static partial class CampaignRules
     // the report is told.
     private static void Finish(Simulation sim, GameWorld world, int index)
     {
+        WagonRules.PackCarts(sim, world, index); // step 4, wave 4.10: nobody went home the long way (nobody left), the wagons go too
+        SiegePlatformRules.Dismantle(sim, world, index); // step 4, wave 4.12 (A3-09)
+        CampaignPlanRules.Update(sim, world, index); // step 4, wave 4.15 (A3-04): the last stages settle before the party ends
         PartyRecord party = world.Factions.PartiesList[index];
         List<EntityId> members = HeroFirst(world, party);
         List<EntityId> away = [.. members.Where(m => IsTravelling(sim, world, m))];
@@ -562,6 +612,9 @@ public static partial class CampaignRules
             TravelRules.PutDownAround(sim, world, away, party.EntryTile, party.EntryTile, party.EntryTile, HeroStopReason.Arrived);
         }
 
+        // Step 4, wave 4.10 (A3-19): the days of food the train brings back for those who came home, before the food goes to the storages.
+        long perDay = (long)Math.Max(1, members.Count(m => world.Residents.Has(m) && sim.Entities.IsAlive(m))) * sim.Content.Campaign.FoodPerFighterPerDay;
+        int daysLeft = party.Train is null || perDay <= 0 ? -1 : (int)Math.Min(int.MaxValue, FoodLeft(sim.Content, party) * 10 / perDay);
         int returned = ReturnFood(sim, party);
         foreach (EntityId member in members)
         {
@@ -583,7 +636,11 @@ public static partial class CampaignRules
         }
 
         string outcome = NameOf(party.Outcome);
-        var report = new CampaignReport(party.Target, faction, outcome, party.InitialCount, party.SoldiersLost, party.Slain, party.GoldTaken, party.StacksTaken, party.FoodTaken, Math.Max(0, party.FoodTaken - returned), party.DepartTick == FactionTable.Never ? 0 : sim.Tick - party.DepartTick);
+        var report = new CampaignReport(party.Target, faction, outcome, party.InitialCount, party.SoldiersLost, party.Slain, party.GoldTaken, party.StacksTaken, party.FoodTaken, Math.Max(0, party.FoodTaken - returned), party.DepartTick == FactionTable.Never ? 0 : sim.Tick - party.DepartTick,
+            daysLeft, party.Train?.Hungry ?? false, party.Train?.Deserted ?? 0, party.Train?.Lost ?? 0,
+            party.Siege is { } siege ? siege.Days + (siege.Order != SiegeOrder.None ? 1 : 0) : 0, party.Siege?.Surrendered ?? false,
+            SiegePlatformRules.BuiltOf(party), party.Plan is { } plan ? System.Numerics.BitOperations.PopCount((uint)plan.Met) : -1,
+            party.Plan is null ? 0 : CampaignPlanRules.StagesOf(sim, party.Target).Count, party.Plan?.Glory ?? 0); // step 4, wave 4.15 (A3-04)
         world.AddCampaignEvent(sim.Tick, CampaignEventKind.Report, party.Target, outcome, party.EntryTile, report.Ticks, report);
         world.AddFactionEvent(sim.Tick, FactionEventKind.PlayerRaidEnded, faction, party.Target, outcome, 0, members.Count, CompassDirection.North, 0);
         sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory,
@@ -633,9 +690,9 @@ public static partial class CampaignRules
             return CampaignOutcome.Gone;
         }
 
-        if (!HeroStands(sim, world))
+        if (!HeroStands(sim, world) && !ChiefHallRules.LostDuelAt(world, party.Target))
         {
-            return CampaignOutcome.HeroDown;
+            return CampaignOutcome.HeroDown; // step 4, wave 4.14 (A3-33): a chief downed in the duel leaves the storm going on
         }
 
         int living = LivingFighters(sim, world, party).Count;
@@ -749,7 +806,7 @@ public static partial class CampaignRules
     }
 
     // The fighters of the campaign alive on the map (not the hero), in entity order.
-    private static List<EntityId> LivingFighters(Simulation sim, GameWorld world, PartyRecord party)
+    internal static List<EntityId> LivingFighters(Simulation sim, GameWorld world, PartyRecord party)
     {
         var living = new List<EntityId>();
         foreach (EntityId member in RaidTactics.MembersOf(world, party.Id))

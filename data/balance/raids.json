@@ -35,7 +35,7 @@
         "normal": { "sizePermille": 1000, "intervalPermille": 1000 },
         "hard": { "sizePermille": 1300, "intervalPermille": 750 }
       },
-      "firstRaid": { "minDay": 14, "belowResidents": 5 },
+      "firstRaid": { "minDay": 14, "belowResidents": 5, "composition": [ { "unit": "orc_warrior", "count": 2 }, { "unit": "orc_archer", "count": 1 } ], "maxStacks": 1, "rumourHours": 24, "tier": "theft" },
       "populationCaps": [
         { "residents": 0, "points": 90 },
         { "residents": 5, "points": 150 },
@@ -76,7 +76,26 @@
       "testRaid": { "count": 6, "distanceTiles": 40, "archerPermille": 340, "warrior": "orc_warrior", "archer": "orc_archer", "ram": "orc_ram", "catapult": "siege_catapult", "maxCatapults": 3, "warningTicks": 300 },
       "trackRevealTiles": 12,
       "intel": { "agePermillePerDay": 25, "scoutAngerPermille": 500, "awayRaidWeightPermille": 1500 },
-      "posadLootPermille": 3000
+      "posadLootPermille": 3000,
+      "trail": { "baseStrength": 600, "perFighter": 25, "maxStrength": 900, "retreatBonus": 100, "lootBonus": 200, "fledBonus": 150, "decayPermillePerDay": 55, "coldBelow": 100, "maxTrails": 3, "maxMarks": 16, "haltEveryMarks": 4, "townStepTicks": 20, "townMaxTiles": 64, "townSpacingTiles": 4 },
+      "warPaths": { "wearPerRaid": 30, "wearPerSurvivor": 10, "fadeDays": 20, "wornAt": 60 },
+      "approachTiles": 48,
+      "tiers": [
+        { "id": "theft", "minFighters": 1, "maxFighters": 3, "engines": false, "objective": "edge", "retreatAtPermille": 667, "minPlayerEra": "camp", "minCampLevel": 1 },
+        { "id": "foray", "minFighters": 3, "maxFighters": 8, "engines": false, "objective": "storage", "retreatAtPermille": 500, "minPlayerEra": "village", "minCampLevel": 2 },
+        { "id": "raid", "minFighters": 8, "maxFighters": 20, "engines": false, "objective": "center", "retreatAtPermille": 500, "minPlayerEra": "town", "minCampLevel": 2 },
+        { "id": "assault", "minFighters": 20, "maxFighters": 40, "engines": true, "objective": "center", "retreatAtPermille": 500, "minPlayerEra": "town", "minCampLevel": 3 }
+      ],
+      "fleeAtSoldierTiles": 8,
+      "stands": { "standMinTiles": 110, "standMaxTiles": 170, "standClearance": 48, "standGarrison": 120, "standGrowthPermillePerDay": 100, "standGarrisonMax": 240, "standLeaveDays": 20, "noPitchInWinter": true, "standCampaignCap": 24, "standGlory": 30, "standPeaceDays": 7 },
+      "abduction": { "abductPerRaid": 1, "abductReachTiles": 1, "clothBonus": 150, "firstRaidSafe": true },
+      "searchRewards": { "lootKeepDays": 7, "lootReturnBonusPermille": 200, "watchDays": 3, "watchAmbushPermilleHour": 15, "knownWarnBonusTicks": 1125 },
+      "fork": { "minSurvivors": 4, "permille": 300, "waitHours": 4, "maxLetters": 2 },
+      "warReadiness": {
+        "eras": [ { "era": "camp", "points": 0 }, { "era": "village", "points": 100 }, { "era": "town", "points": 250 }, { "era": "fortress", "points": 450 } ],
+        "perResident": 5, "maxResidents": 40, "perSoldier": 10, "maxSoldiers": 15, "stoneWalls": 100, "perTower": 25, "maxTowers": 4,
+        "steps": [ { "id": "warcamp", "readiness": 350 }, { "id": "ram", "readiness": 400 }, { "id": "envoy", "readiness": 650 } ]
+      }
     }
   ]
 }

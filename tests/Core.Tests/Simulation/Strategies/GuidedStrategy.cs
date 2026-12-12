@@ -40,6 +40,12 @@ internal sealed class GuidedStrategy : StrategyBase
 
     private readonly bool _sells;
 
+    /// <summary>
+    /// Step 3b, wave 3б.9: true for a novice who leaves the stands alone (the advisor's «burn_stand» unheeded) — the stand's own life of wave 3б.8
+    /// is measured with it (<c>StandSimulationTests</c>: the second raid sets out from the first stand while nobody took it).
+    /// </summary>
+    public bool LeavesStands { get; init; }
+
     public override string Name => (_course, _sells) switch
     {
         (null, false) => "novice_hints",
@@ -61,6 +67,9 @@ internal sealed class GuidedStrategy : StrategyBase
 
     // Concept rework step 1 (Р5): the letter of a raid's end says «пошли следопыта» with its button «Пойти по следу»: the novice presses it.
     protected override bool FollowsTracks => true;
+
+    // Step 3b, wave 3б.14 (A2-07): the novice answers the scout at a fork «Решай сам».
+    protected override bool LeavesTheForkToTheScout => true;
 
     protected override void Decide(BotContext bot)
     {
@@ -107,6 +116,8 @@ internal sealed class GuidedStrategy : StrategyBase
         {
             case MilestoneKinds.CampFound:
                 return ScoutACamp(bot);
+            case MilestoneKinds.CampPlundered when milestone.Stands && Core.Raids.StandRules.Found(bot.Sim).Count > 0 && GoalTargetsAStand(bot):
+                return true; // step 3b, wave 3б.9: «punish_camp» counts a stand burnt, and a stand found is the nearer deed
             case MilestoneKinds.CampPlundered or MilestoneKinds.StrongholdTaken:
                 return GoalTargetsAnArmy(bot);
             default:
@@ -257,6 +268,14 @@ internal sealed class GuidedStrategy : StrategyBase
                     }
 
                     continue;
+                case AdviceConditionKind.StandTaken:
+                    // Step 3b, wave 3б.9 (A2-17, «burn_stand»): "a small army without engines; march once the card says «равные силы»".
+                    if (GoalTargetsAStand(bot))
+                    {
+                        return true;
+                    }
+
+                    continue;
                 case AdviceConditionKind.Blueprint:
                     // Wave 4b (Г8): "the blueprint lies in the ruins, or a friend sells it": the hero opens ruins and chests.
                     if (SeekFame(bot, maxTiles: 400))
@@ -340,6 +359,29 @@ internal sealed class GuidedStrategy : StrategyBase
 
         RunCampaign(bot, CampaignTactic.Auto);
         return true;
+    }
+
+    // Step 3b, wave 3б.9 (A2-17, «burn_stand»): six soldiers, then the campaign on the found stand once its card says «равные силы»
+    // (StrategyBase.BurnTheStand); while it is out, the novice waits for it. False when no stand is found or the army is too weak for it.
+    private bool GoalTargetsAStand(BotContext bot)
+    {
+        if (StandCampaignOut)
+        {
+            bot.Wait("hint_stand_campaign_out");
+            return true;
+        }
+
+        if (LeavesStands || Core.Raids.StandRules.Found(bot.Sim).Count == 0 || RaidState is not RaidStage.None and not RaidStage.Done)
+        {
+            return false;
+        }
+
+        if (bot.Soldiers() < 6)
+        {
+            return GetSoldier(bot, 6 - bot.Soldiers());
+        }
+
+        return BurnTheStand(bot);
     }
 
     /// <summary>Step 3a wave 3а.3б (AX14): the days the novice held a campaign back because the camp's card told less than <see cref="MarchBand"/>.</summary>

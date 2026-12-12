@@ -51,6 +51,8 @@ internal static class ResidentRules
         }
 
         Wants.Balance(sim);
+        Army.LevyRules.Update(sim); // step 4, wave 4.5 (A3-22): Monday's recruits, the trained ones come out
+        Army.WoundedRules.Update(sim); // step 4, wave 4.17 (A3-29): the wounded are cared for, rise again or die
     }
 
     /// <summary>One tick of a resident's walking (the movement system calls it for each resident in entity order).</summary>
@@ -158,7 +160,53 @@ internal static class ResidentRules
     /// load it carried is lost, and the entity is removed after the running system (the stores may be iterated). Reported
     /// as <see cref="ResidentEventKind.Killed"/>.
     /// </summary>
-    public static void Die(Simulation sim, EntityId entity)
+    public static void Die(Simulation sim, EntityId entity) => Remove(sim, entity, ResidentEventKind.Killed);
+
+    /// <summary>
+    /// Step 4, wave 4.17 (A3-29, <see cref="Army.WoundedRules"/>): <paramref name="entity"/> fell and is carried off wounded — its entity leaves
+    /// exactly like a killed one's (<see cref="Die"/>: job, assignment, load, the levy's list), but its house stays kept by the wounded record;
+    /// reported as <see cref="ResidentEventKind.Wounded"/>.
+    /// </summary>
+    internal static void CarryOff(Simulation sim, EntityId entity)
+    {
+        if (sim.World!.Residents.Has(entity))
+        {
+            // The record keeps the place in the barracks from now on: the leaving entity no longer counts there (RosterCount) in this tick.
+            ref Resident resident = ref sim.World.Residents.Get(entity);
+            resident = resident with { HomeBarracks = EntityId.None };
+        }
+
+        Remove(sim, entity, ResidentEventKind.Wounded);
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.17 (A3-29): a wounded fighter rises again as <paramref name="resident"/> on <paramref name="tile"/>, waiting for work (a new
+    /// entity, the same person). No arrival: the chief's fame does not move; reported as <see cref="ResidentEventKind.Recovered"/>.
+    /// </summary>
+    internal static EntityId Rise(Simulation sim, GameWorld world, int tile, Resident resident)
+    {
+        PassabilityGrid grid = world.Pathfinder.Grid;
+        EntityId entity = sim.Entities.Create();
+        sim.Positions.Add(entity, Simulation.TileCenter(grid.XOf(tile), grid.YOf(tile)));
+        world.Revealers.Add(entity, new Revealer(RevealerKind.Villager));
+        world.Movers.Add(entity, Mover.Idle);
+        world.Residents.Add(entity, resident);
+        world.Jobs.Add(entity, ResidentJob.Idle(sim.Tick));
+        world.Combatants.Add(entity, Combat.Combatants.ForResident(sim.Content, resident.Profession));
+        Report(sim, world, ResidentEventKind.Recovered, entity, resident);
+        return entity;
+    }
+
+    /// <summary>Step 4, wave 4.17 (A3-29): reports that a wounded fighter, <paramref name="resident"/>, died of its wounds at home.</summary>
+    internal static void ReportDiedOfWounds(Simulation sim, GameWorld world, Resident resident)
+    {
+        string name = NameOf(sim.Content, resident);
+        string profession = sim.Content.Get(resident.Profession).Id;
+        world.AddResidentEvent(sim.Tick, ResidentEventKind.DiedOfWounds, EntityId.None, name, profession, resident.Home, -1, -1);
+        sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "{name} ({profession}) died of the wounds", LogField.Of("name", name), LogField.Of("profession", profession));
+    }
+
+    private static void Remove(Simulation sim, EntityId entity, ResidentEventKind kind)
     {
         GameWorld world = sim.World!;
         if (!world.Residents.Has(entity))
@@ -178,9 +226,58 @@ internal static class ResidentRules
         world.Movers.Get(entity) = Mover.Idle;
         ref Resident resident = ref world.Residents.Get(entity);
         resident = resident with { Home = EntityId.None };
-        Report(sim, world, ResidentEventKind.Killed, entity, resident);
+        Report(sim, world, kind, entity, resident);
+        world.Levy.Forget(entity); // step 4, wave 4.5: a fallen serviceman serves no more
         sim.Buffer.Destroy(entity);
     }
+
+    /// <summary>
+    /// Step 4, wave 4.5 (A3-22, <see cref="Army.LevyRules"/>): a serviceman of <paramref name="profession"/> appears on <paramref name="tile"/>,
+    /// waiting for work, without a house. Its name and skills come from <paramref name="roll"/> (a hash of the seed and the recruit, not the events
+    /// stream). No arrival: the town's population, era and the chief's fame do not move; reported as <see cref="ResidentEventKind.Levied"/>.
+    /// </summary>
+    internal static EntityId SpawnServiceman(Simulation sim, GameWorld world, int tile, DefId profession, ulong roll)
+    {
+        int name = (int)(roll % (ulong)NameList(sim.Content).Names.Count);
+        int[] skills = new int[SkillSet.Count];
+        for (int i = 0; i < skills.Length; i++)
+        {
+            roll = SplitMix64.Mix(roll + SplitMix64.Gamma);
+            skills[i] = (int)(roll % (ulong)(sim.Content.Economy.InitialSkillMax + 1));
+        }
+
+        PassabilityGrid grid = world.Pathfinder.Grid;
+        var resident = new Resident(name, profession, SkillSet.From(skills), EntityId.None, ResidentState.Idle,
+            WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(profession)));
+        EntityId entity = sim.Entities.Create();
+        sim.Positions.Add(entity, Simulation.TileCenter(grid.XOf(tile), grid.YOf(tile)));
+        world.Revealers.Add(entity, new Revealer(RevealerKind.Villager));
+        world.Movers.Add(entity, Mover.Idle);
+        world.Residents.Add(entity, resident);
+        world.Jobs.Add(entity, ResidentJob.Idle(sim.Tick));
+        world.Combatants.Add(entity, Combat.Combatants.ForResident(sim.Content, profession));
+        Report(sim, world, ResidentEventKind.Levied, entity, resident);
+        return entity;
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.5 (Р1, <see cref="Combat.UnitOrder.Disband"/>): serviceman <paramref name="entity"/> goes home into the levy's pool: its job
+    /// and assignment end, its load goes to the storages, and the entity is removed after the running system. Reported as
+    /// <see cref="ResidentEventKind.Disbanded"/>.
+    /// </summary>
+    internal static void Dismiss(Simulation sim, GameWorld world, EntityId entity)
+    {
+        JobRules.CancelForLeaving(sim, world, entity);
+        Travel.TravelRules.LeaveParty(world, entity);
+        world.Movers.Get(entity) = Mover.Idle;
+        Report(sim, world, ResidentEventKind.Disbanded, entity, world.Residents.Get(entity));
+        world.Levy.Forget(entity);
+        sim.Buffer.Destroy(entity);
+    }
+
+    /// <summary>Reports that resident <paramref name="entity"/> left the army and went back to work (<see cref="ResidentEventKind.Disbanded"/>).</summary>
+    internal static void ReportDisbanded(Simulation sim, GameWorld world, EntityId entity) =>
+        Report(sim, world, ResidentEventKind.Disbanded, entity, world.Residents.Get(entity));
 
     /// <summary>
     /// The residents of a demolished <paramref name="house"/> lose their home; each moves into the nearest house with a
@@ -331,17 +428,20 @@ internal static class ResidentRules
     private static void Gone(Simulation sim, GameWorld world, EntityId entity, Resident resident)
     {
         Report(sim, world, ResidentEventKind.Left, entity, resident);
+        world.Levy.Forget(entity); // step 4, wave 4.5
         sim.Buffer.Destroy(entity);
     }
 
-    // Homeless residents, in entity order, move into the nearest house with a free place; leaving ones stay homeless.
+    // Homeless residents, in entity order, move into the nearest house with a free place; leaving ones stay homeless. Step 4, wave 4.5: a
+    // serviceman of the levy takes no house (it lives at its barracks).
     private static void HouseHomeless(Simulation sim, GameWorld world)
     {
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         Span<Resident> residents = world.Residents.Values;
+        bool levy = world.Levy.Servicemen.Count > 0;
         for (int i = 0; i < owners.Length; i++)
         {
-            if (residents[i].Home != EntityId.None || residents[i].State == ResidentState.Leaving)
+            if (residents[i].Home != EntityId.None || residents[i].State == ResidentState.Leaving || (levy && world.Levy.IsServiceman(owners[i])))
             {
                 continue;
             }

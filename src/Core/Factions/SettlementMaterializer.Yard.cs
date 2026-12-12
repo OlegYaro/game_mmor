@@ -30,9 +30,9 @@ public static partial class SettlementMaterializer
     public static EngineYard? EngineYardOf(Simulation sim, SettlementRecord settlement)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || settlement.State == SettlementState.Destroyed || settlement.IsSubjugated)
+        if (sim.World is not { } world || settlement.State == SettlementState.Destroyed || settlement.IsSubjugated || settlement.IsStand)
         {
-            return null;
+            return null; // step 3b, wave 3б.8: a stand builds no engines (its camp does)
         }
 
         RaceDef race = FactionIds.RaceOf(sim.Content, settlement.Faction);

@@ -61,6 +61,8 @@ public static class ContentCategories
         new("races", "races.schema.json", ContentJsonContext.Default.RaceFile),
         new("recipes", "recipes.schema.json", ContentJsonContext.Default.RecipeFile),
         new("settlements", "templates.schema.json", ContentJsonContext.Default.SettlementTemplateFile, "templates.json"),
+        new("war", "regiment_titles.schema.json", ContentJsonContext.Default.RegimentTitlesFile, "regiment_titles.json"), // step 4, wave 4.18 (A3-28)
+        new("war", "trophies.schema.json", ContentJsonContext.Default.WarTrophiesFile, "trophies.json"), // step 4, wave 4.18 (A3-30)
         new("worldgen", "worldgen.schema.json", ContentJsonContext.Default.WorldGenFile),
     ];
 

@@ -29,15 +29,211 @@ internal abstract class StrategyBase : IStrategy
     /// </summary>
     protected virtual bool FollowsTracks => false;
 
+    /// <summary>
+    /// Step 4, wave 4.10 (A3-19): the wagon train every campaign of the bots takes. Small: its three days of food are the supplies a campaign took
+    /// before; the medium train's six days and hundred of stock took the town's stone and wood away longer and raised the design bot's gold of the
+    /// quick gauge from 2527,8 to 2540,5 (the small 2534,3), see AX76.
+    /// </summary>
+    protected virtual Core.Raids.WagonSize CampaignWagon => Core.Raids.WagonSize.Small;
+
+    /// <summary>Step 4, wave 4.11 (A3-05): the orders of the siege days given in the field camp before the first storm (none: the storm at once).</summary>
+    protected virtual IReadOnlyList<string> SiegeDays => [];
+
+    /// <summary>Step 4, wave 4.11: the orders of the siege days the bot gave over the run.</summary>
+    protected int SiegeDaysOrdered { get; private set; }
+
+    /// <summary>
+    /// Step 4, wave 4.12 (A3-09): the engines of the siege platform a campaign on the orcs' stronghold builds by its field camp before its siege days
+    /// (with the large train); empty: none, as before.
+    /// </summary>
+    protected virtual IReadOnlyList<string> StrongholdPlatform => [];
+
+    /// <summary>Step 4, wave 4.12: the orders of the siege days before the storm of the stronghold when <see cref="StrongholdPlatform"/> is given.</summary>
+    protected virtual IReadOnlyList<string> StrongholdSiegeDays => [];
+
+    /// <summary>Step 4, wave 4.12: the platform's engines the bot ordered over the run.</summary>
+    protected int PlatformOrdered { get; private set; }
+
+    /// <summary>Step 4, wave 4.14 (A3-33): true for a strategy whose chief calls a stronghold's out in its hall (<see cref="CallTheChiefOut"/>).</summary>
+    protected virtual bool ChiefDuel => false;
+
+    /// <summary>
+    /// Step 4, wave 4.15 (A3-04): true for a strategy that reads «что взять» before it calls a campaign (<see cref="Core.Raids.CampaignPlanRules.Advise"/>):
+    /// it takes the train the advice names when that is larger than <see cref="CampaignWagon"/> and notes the advice.
+    /// </summary>
+    protected virtual bool ReadsAdvice => false;
+
+    /// <summary>Step 4, wave 4.15: the campaigns whose train the advice made larger.</summary>
+    protected int AdviceWagons { get; private set; }
+
+    /// <summary>Step 4, wave 4.14: the duels the bot called over the run.</summary>
+    protected int DuelsCalled { get; private set; }
+
+    /// <summary>Step 3b, wave 3б.8: true for a strategy whose hero walks on from a found stand to its camp (<see cref="ScoutTheStandsCamp"/>).</summary>
+    protected virtual bool ScoutsTheStandsCamp => false;
+
+    /// <summary>
+    /// Step 3b, wave 3б.14 (A2-07): true for a strategy that answers the scout at a fork «Решай сам» (the novice); the others name the stronger way
+    /// themselves (<see cref="Core.Raids.TrackFork.Stronger"/>).
+    /// </summary>
+    protected virtual bool LeavesTheForkToTheScout => false;
+
+    /// <summary>Step 3b, wave 3б.14: answers given at forks.</summary>
+    public int ForksAnswered { get; private set; }
+
+    private long _forkAnsweredTick = -1;
+
     public void Act(BotContext bot)
     {
         ChooseTalent(bot);
         if (FollowsTracks)
         {
             FollowTheTrack(bot, 0);
+            AnswerTheFork(bot);
+            if (ScoutsTheStandsCamp)
+            {
+                ScoutTheStandsCamp(bot);
+            }
         }
 
+        LeadTheStandCampaign(bot);
         Decide(bot);
+    }
+
+    // ------------------------------------------------------------ the stands (step 3b, wave 3б.9, A2-17)
+
+    private int _standTarget;
+    private long _standSince;
+    private bool _standStormed;
+    private readonly Dictionary<int, int> _standFailures = [];
+
+    /// <summary>Step 3b, wave 3б.9: true while the bot's campaign on a stand is called or out (its own raid waits).</summary>
+    protected bool StandCampaignOut => _standTarget != 0;
+
+    /// <summary>
+    /// Step 3b, wave 3б.13 (A2-24): the nearest found stand nobody watches gets a watcher — «Оставить наблюдать» — while a scout lodge has a scout to spare
+    /// (never a resident on his own: he works) and no alarm is on. True when the order goes now.
+    /// </summary>
+    protected static bool WatchTheStand(BotContext bot)
+    {
+        if (bot.AlarmOn || !Core.Raids.Scouting.TrackFromLodge(bot.Sim))
+        {
+            return false;
+        }
+
+        foreach (SettlementRecord stand in Core.Raids.StandRules.Found(bot.Sim))
+        {
+            if (Core.Raids.CampWatch.WhyNot(bot.Sim, EntityId.None, stand.Id) is null)
+            {
+                bot.Enqueue(new Core.Raids.ScoutOrderCommand(EntityId.None, Core.Raids.ScoutOrder.Stay, stand.Id));
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.9 (A2-17, P-314): the nearest stand the player knows (<see cref="Core.Raids.StandRules.Found"/>) is burnt when the card of a
+    /// campaign of the default fighters for a stand (no engine, at most <c>standCampaignCap</c>) tells at least «равные силы» (as P-294: the army is
+    /// up to its garrison by the estimate the player sees): «Выступить» with «сжечь», and «Штурм!» at the field camp (<see cref="LeadTheStandCampaign"/>).
+    /// True when the campaign is called now; false when there is no such stand, the army is too weak, the hero is busy or another party is out.
+    /// </summary>
+    protected bool BurnTheStand(BotContext bot)
+    {
+        GameWorld world = bot.World;
+        // Not while a raid is on its way (a stand is pitched as the raid sets out from it, before the warning: the army would leave the town
+        // to the raid) — the stand is burnt between the raids.
+        if (_standTarget != 0 || bot.AlarmOn || !bot.HeroFree || Core.Raids.PlayerRaidRules.HasParty(world) || Core.Raids.RaidDecision.RaidUnderway(world))
+        {
+            return false;
+        }
+
+        (int cx, int cy) = bot.CenterTile;
+        SettlementRecord stand = Core.Raids.StandRules.Found(bot.Sim).Where(s => _standFailures.GetValueOrDefault(s.Id) < 2)
+            .OrderBy(s => ((long)(s.X - cx) * (s.X - cx)) + ((long)(s.Y - cy) * (s.Y - cy))).ThenBy(s => s.Id).FirstOrDefault();
+        if (stand.Id == 0)
+        {
+            return false;
+        }
+
+        List<EntityId> fighters = Core.Raids.CampaignRules.DefaultFighters(bot.Sim, stand.Id);
+        if (fighters.Count == 0 || Core.Raids.CampaignEstimate.Of(bot.Sim, stand.Id, fighters) is not { } estimate || estimate.Band < Core.Raids.StrengthBand.Even)
+        {
+            bot.Wait("stand_army_weak");
+            return false;
+        }
+
+        // Step 4, wave 4.13 (A3-21): «Разорить» — a stand plundered is ashes (StandRules.OnTaken), whoever the army is (before: «Сжечь» with a
+        // fighter who could fell the chief's tent, «грабить» with archers only). After two campaigns that came home with the stand standing it
+        // is left alone.
+        string mode = FactionNames.AssaultModes[(int)AssaultMode.Plunder];
+        if (Core.Raids.CampaignRules.WhyNot(bot.Sim, stand.Id, mode, default) is { } why)
+        {
+            bot.Wait("stand_" + why);
+            return false;
+        }
+
+        bot.CancelTask();
+        bot.Enqueue(new CampaignSetCommand(stand.Id, mode, default, Wagon: CampaignWagon)); // step 4, wave 4.10 (A3-19)
+        (_standTarget, _standSince, _standStormed) = (stand.Id, bot.Tick, false);
+        bot.Note($"stand: the campaign on stand {stand.Id} (camp {stand.Owner}) is called on day {bot.Day} with {fighters.Count} fighters, the card says {estimate.Band}");
+        return true;
+    }
+
+    // The campaign on a stand, every decision while it is out: «Штурм!» once the field camp stands; done once it is home.
+    private void LeadTheStandCampaign(BotContext bot)
+    {
+        if (_standTarget == 0)
+        {
+            return;
+        }
+
+        if (!Core.Raids.CampaignRules.TryGet(bot.World, out PartyRecord party) || party.Target != _standTarget)
+        {
+            if (bot.Tick - _standSince >= StrategyRunner.DecisionTicks * 2)
+            {
+                bool taken = StrategicSettlements.TryGet(bot.World, _standTarget, out SettlementRecord stand) && Core.Raids.StandRules.IsTaken(stand);
+                bot.Note($"stand: the campaign on stand {_standTarget} is home on day {bot.Day}, the stand {(taken ? "taken" : "stands")} ({LastRaidEnd(bot.World)})");
+                if (!taken)
+                {
+                    _standFailures[_standTarget] = _standFailures.GetValueOrDefault(_standTarget) + 1;
+                }
+
+                _standTarget = 0;
+            }
+
+            return;
+        }
+
+        if (party.Phase != CampaignPhase.Muster)
+        {
+            bot.CancelTask(); // the campaign leads the hero
+        }
+
+        if (party.Phase == CampaignPhase.Camp && !_standStormed)
+        {
+            bot.Enqueue(new CampaignOrderCommand(Core.Raids.CampaignRules.AssaultOrder));
+            _standStormed = true;
+        }
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.8 (A2-17): the track of a raid from a stand finds the stand, not its camp, and the bots do not march on a stand yet; once
+    /// the stand is found the free hero walks on to its camp (as the player follows the clan's path further), so a campaign on the camp finds it
+    /// explored when its garrison is low — as when the track found the camp itself.
+    /// </summary>
+    private static void ScoutTheStandsCamp(BotContext bot)
+    {
+        GameWorld world = bot.World;
+        if (bot.AlarmOn || !bot.HeroFree || world.Factions.LastRaid is not { } last || !StrategicSettlements.TryGet(world, last.Source, out SettlementRecord stand)
+            || !stand.IsStand || !Core.Raids.Scouting.IsFound(world, stand) || !StrategicSettlements.TryGet(world, stand.Owner, out SettlementRecord camp)
+            || camp.State == SettlementState.Destroyed || Core.Raids.Scouting.IsFound(world, camp))
+        {
+            return;
+        }
+
+        bot.ExploreTo(camp.X, camp.Y, 20);
     }
 
     // Wave 5a: the chests and ruins the hero gave up on (unreachable) or opened, per bot.
@@ -562,8 +758,11 @@ internal abstract class StrategyBase : IStrategy
 
     // ------------------------------------------------------------ military
 
-    /// <summary>Recruits into every barracks while weapons last: <paramref name="guards"/> swordsmen and <paramref name="archers"/> archers at most.</summary>
-    protected static void Recruit(BotContext bot, int guards, int archers)
+    /// <summary>
+    /// Recruits into every barracks while weapons last: <paramref name="guards"/> swordsmen and <paramref name="archers"/> archers at most, and
+    /// <paramref name="most"/> recruits at most in this call.
+    /// </summary>
+    protected static void Recruit(BotContext bot, int guards, int archers, int most = int.MaxValue)
     {
         if (bot.AlarmOn)
         {
@@ -572,14 +771,14 @@ internal abstract class StrategyBase : IStrategy
 
         foreach (EntityId barracks in bot.Own("barracks"))
         {
-            if (bot.CountProfession("guard") < guards)
+            if (most > 0 && bot.CountProfession("guard") < guards && bot.Recruit(barracks, "guard"))
             {
-                bot.Recruit(barracks, "guard");
+                most--;
             }
 
-            if (bot.CountProfession("archer") < archers)
+            if (most > 0 && bot.CountProfession("archer") < archers && bot.Recruit(barracks, "archer"))
             {
-                bot.Recruit(barracks, "archer");
+                most--;
             }
         }
     }
@@ -788,11 +987,11 @@ internal abstract class StrategyBase : IStrategy
 
     /// <summary>
     /// The player's own raid on the nearest orc camp (FR-WAR-09/10): every fighter follows the hero, the raid sets out
-    /// (plunder; wave 5b: destroy when the camp is still plundered from the raid before — «ослабить, потом штурм», the goal's
-    /// milestones), the hero walks to the camp through the fog; afterwards the hero walks home and the fighters are released.
-    /// Call it every decision once the strategy wants to raid.
+    /// («Разорить»: wave 5b destroyed a camp still plundered from the raid before — «ослабить, потом штурм», the goal's milestones; step 4
+    /// wave 4.13 the same aim does it, <see cref="Core.Raids.PlunderRules.Burns"/>), the hero walks to the camp through the fog; afterwards the
+    /// hero walks home and the fighters are released. Call it every decision once the strategy wants to raid.
     /// </summary>
-    protected void RunRaid(BotContext bot, bool destroy = true, bool ram = false, bool ladders = false)
+    protected void RunRaid(BotContext bot, bool ram = false, bool ladders = false)
     {
         GameWorld world = bot.World;
         switch (_raid)
@@ -827,8 +1026,8 @@ internal abstract class StrategyBase : IStrategy
                 }
 
                 bot.CancelTask();
-                bot.Enqueue(new CommandFollowCommand(new UnitSelection(fighters.Take(bot.Content.Factions.PlayerRaidFighters))));
-                bot.Enqueue(new SetRaidModeCommand(camp.Id, destroy && camp.State == SettlementState.Plundered ? "destroy" : "plunder"));
+                bot.Enqueue(UnitOrderCommand.Follow(new UnitSelection(fighters.Take(bot.Content.Factions.PlayerRaidFighters))));
+                bot.Enqueue(CampaignSetCommand.Raid(camp.Id, "plunder"));
                 _raidCamp = camp.Id;
                 _raid = RaidStage.Marching;
                 _raidSince = bot.Tick;
@@ -852,12 +1051,6 @@ internal abstract class StrategyBase : IStrategy
                     return;
                 }
 
-                if (target.State == SettlementState.Plundered && destroy && target.AssaultMode != AssaultMode.Destroy)
-                {
-                    bot.Enqueue(new SetRaidModeCommand(_raidCamp, "destroy"));
-                    return;
-                }
-
                 MarchWithTheSquad(bot, target);
                 if (_raid == RaidStage.Assault && !_siegeOrdered && (ram || ladders))
                 {
@@ -867,7 +1060,7 @@ internal abstract class StrategyBase : IStrategy
                 if (bot.Tick - _raidSince > bot.TicksPerDay * 3)
                 {
                     bot.Note("raid: called off after three days");
-                    bot.Enqueue(new SetRaidModeCommand(_raidCamp, "none"));
+                    bot.Enqueue(CampaignSetCommand.Raid(_raidCamp, "none"));
                     _raid = RaidStage.Home;
                 }
 
@@ -893,7 +1086,7 @@ internal abstract class StrategyBase : IStrategy
                 List<EntityId> back = bot.Fighters();
                 if (back.Count > 0)
                 {
-                    bot.Enqueue(new CommandReleaseCommand(new UnitSelection(back)));
+                    bot.Enqueue(UnitOrderCommand.Release(new UnitSelection(back)));
                 }
 
                 _raid = RaidStage.Done;
@@ -1123,24 +1316,55 @@ internal abstract class StrategyBase : IStrategy
             bot.Note($"track: somebody went on the track of camp {source} on day {bot.Day}");
         }
 
-        return source == camp;
+        // Step 3b, wave 3б.8: a raid of the camp's stand leaves the stand's track; the bot waits for it all the same.
+        return source == camp || StrategicSettlements.HomeOf(bot.World, source) == camp;
+    }
+
+    // Step 3b, wave 3б.14 (A2-07): the letter of a scout at a fork is answered at once — «Решай сам», or the stronger way named (once per decision).
+    private void AnswerTheFork(BotContext bot)
+    {
+        if (_forkAnsweredTick == bot.Tick || Core.Raids.TrackFork.Waiting(bot.World) is not { } trip
+            || !bot.World.Factions.Trails.TryGet(trip.TrailId, out Core.Raids.RaidTrail trail))
+        {
+            return;
+        }
+
+        int way = LeavesTheForkToTheScout ? Core.Raids.TrackFork.Self : Core.Raids.TrackFork.Stronger(bot.Sim, trail);
+        if (Core.Raids.TrackFork.WhyNot(bot.Sim, trip.Scout, way) is null)
+        {
+            _forkAnsweredTick = bot.Tick;
+            bot.Enqueue(new Core.Raids.ScoutOrderCommand(trip.Scout, Core.Raids.ScoutOrder.Branch, way));
+            ForksAnswered++;
+            bot.Note($"track: answered the fork of trail {trail.Id} with way {way} on day {bot.Day}");
+        }
     }
 
     // ------------------------------------------------------------ the campaign (wave 5b-2, ADR 0029)
 
     private bool _stormOrdered;
+
+    // Step 4, wave 4.11: the next order of SiegeDays for this campaign.
+    private int _siegeDay;
     private bool _fellBack;
+
+    // Step 4, wave 4.12: this campaign goes for the stronghold with the platform; the next engine of StrongholdPlatform to order.
+    private bool _platformCampaign;
+    private int _platformWork;
+
+    // Step 4, wave 4.12: the orcs' settlement of their top level (the stronghold).
+    private static bool IsStronghold(BotContext bot, SettlementRecord camp) =>
+        FactionIds.TryOfRace(bot.Content, "orc", out byte orc) && camp.Faction == orc && camp.Level == FactionIds.RaceOf(bot.Content, orc).SettlementLevels.Count - 1;
 
     /// <summary>Wave 5b-2: «в лагерь» orders the kiting campaign gave (a strike, back to heal, again).</summary>
     protected int KiteCycles { get; private set; }
 
     /// <summary>
     /// Wave 5b-2: the player's campaign on the nearest orc camp «одним действием» (06_siege_research §3, 07_critic_siege С22): the hero
-    /// scouts the camp first when it is still unknown, then the campaign is called with the default fighters (plunder; destroy when
-    /// the camp is still plundered from the campaign before) and, once the field camp stands, the storm is sounded the
-    /// <paramref name="tactic"/>'s way; the campaign comes home by itself. Uses the raid's stages (<see cref="RaidState"/>).
+    /// scouts the camp first when it is still unknown, then the campaign is called with the default fighters («Разорить», which burns the
+    /// camp still plundered from the campaign before; «Взять» with <paramref name="take"/>, step 4 wave 4.13) and, once the field camp stands,
+    /// the storm is sounded the <paramref name="tactic"/>'s way; the campaign comes home by itself. Uses the raid's stages (<see cref="RaidState"/>).
     /// </summary>
-    protected void RunCampaign(BotContext bot, CampaignTactic tactic, bool subjugate = false)
+    protected void RunCampaign(BotContext bot, CampaignTactic tactic, bool take = false)
     {
         GameWorld world = bot.World;
         switch (_raid)
@@ -1175,8 +1399,7 @@ internal abstract class StrategyBase : IStrategy
                     return;
                 }
 
-                string mode = subjugate ? Core.Factions.FactionNames.AssaultModes[(int)AssaultMode.Subjugate]
-                    : camp.State == SettlementState.Plundered ? "destroy" : "plunder";
+                string mode = Core.Factions.FactionNames.AssaultModes[(int)(take ? AssaultMode.Take : AssaultMode.Plunder)];
                 if (Core.Raids.CampaignRules.WhyNot(bot.Sim, camp.Id, mode, default) is { } why)
                 {
                     bot.Wait("campaign_" + why);
@@ -1184,12 +1407,28 @@ internal abstract class StrategyBase : IStrategy
                 }
 
                 bot.CancelTask();
-                bot.Enqueue(new CampaignSetCommand(camp.Id, mode, default));
+                // Step 4, wave 4.12 (A3-09): against the stronghold the large train, for the platform's timber.
+                _platformCampaign = StrongholdPlatform.Count > 0 && IsStronghold(bot, camp);
+                Core.Raids.WagonSize wagon = _platformCampaign ? Core.Raids.WagonSize.Large : CampaignWagon;
+                if (ReadsAdvice && Core.Raids.CampaignPlanRules.Advise(bot.Sim, camp.Id, Core.Raids.CampaignRules.DefaultFighters(bot.Sim, camp.Id)) is { } advice)
+                {
+                    // Step 4, wave 4.15 (A3-04): «что взять» — the train it names when larger, and a note of the rest.
+                    bot.Note($"campaign advice on #{camp.Id}: detail {advice.Mockup.Detail}, {string.Join(' ', advice.Items)}, ladders {advice.Ladders}, train {advice.Wagon}");
+                    if (advice.Wagon > wagon)
+                    {
+                        wagon = advice.Wagon;
+                        AdviceWagons++;
+                    }
+                }
+
+                bot.Enqueue(new CampaignSetCommand(camp.Id, mode, default, Wagon: wagon)); // step 4, wave 4.10 (A3-19)
                 _raidCamp = camp.Id;
                 _raid = RaidStage.Marching;
                 _raidSince = bot.Tick;
                 _stormOrdered = false;
                 _fellBack = false;
+                _siegeDay = 0;
+                _platformWork = 0;
                 return;
             case RaidStage.Marching or RaidStage.Assault:
                 if (!Core.Raids.CampaignRules.TryGet(world, out PartyRecord party))
@@ -1217,6 +1456,11 @@ internal abstract class StrategyBase : IStrategy
                 else if (party.Phase == CampaignPhase.Assault)
                 {
                     _raid = RaidStage.Assault;
+                    if (ChiefDuel)
+                    {
+                        CallTheChiefOut(bot, party);
+                    }
+
                     if (tactic == CampaignTactic.Kite && TooManyWounded(bot, party, 400) && bot.Tick - party.PhaseTick >= 300)
                     {
                         bot.Enqueue(new CampaignOrderCommand(Core.Raids.CampaignRules.CampOrder));
@@ -1226,6 +1470,27 @@ internal abstract class StrategyBase : IStrategy
                 }
 
                 return;
+        }
+    }
+
+    // Step 4, wave 4.14 (A3-33): in the storm of a stronghold whose hall is surrounded, «Поединок» once the chief's chance is at least the data's
+    // botDuelPermille (the bot does not walk its fighters round the hall; the storm does).
+    private void CallTheChiefOut(BotContext bot, PartyRecord party)
+    {
+        GameWorld world = bot.World;
+        if (Core.Factions.ChiefHallRules.Def(bot.Sim) is not { } hall || Core.Raids.CampaignRules.WhyNotOrder(bot.Sim, Core.Factions.ChiefHallRules.DuelOrder, -1) is not null
+            || !StrategicSettlements.TryGet(world, party.Target, out SettlementRecord target))
+        {
+            return;
+        }
+
+        EntityId chief = Core.Factions.ChiefHallRules.ChiefOf(bot.Sim, world, target);
+        int chance = chief == EntityId.None ? 0 : Core.Factions.ChiefHallRules.DuelChance(bot.Sim, world, chief);
+        if (chance >= hall.BotDuelPermille)
+        {
+            bot.Enqueue(new CampaignOrderCommand(Core.Factions.ChiefHallRules.DuelOrder));
+            DuelsCalled++;
+            bot.Note($"campaign: the chief calls the chief of settlement {target.Id} out on day {bot.Day} (chance {chance})");
         }
     }
 
@@ -1242,6 +1507,40 @@ internal abstract class StrategyBase : IStrategy
         if (_fellBack && !TooManyWounded(bot, party, 100) && party.HungryTick == FactionTable.Never && bot.Tick - party.PhaseTick < bot.TicksPerDay / 2)
         {
             return; // healing in the camp
+        }
+
+        // Step 4, wave 4.12 (A3-09): before the stronghold the platform's engines first, one a decision; the siege days wait until they stand.
+        if (!_stormOrdered && _platformCampaign && (_platformWork < StrongholdPlatform.Count || Core.Raids.SiegePlatformRules.Sites(bot.Sim).Any(s => !s.Built)))
+        {
+            if (_platformWork < StrongholdPlatform.Count)
+            {
+                string unit = StrongholdPlatform[_platformWork++];
+                int site = Core.Raids.SiegePlatformRules.SiteFor(bot.Sim, unit);
+                if (Core.Raids.SiegePlatformRules.WhyNot(bot.Sim, unit, site) is null)
+                {
+                    bot.Enqueue(new BuildEngineCommand(EntityId.None, unit, site));
+                    PlatformOrdered++;
+                }
+            }
+
+            return;
+        }
+
+        // Step 4, wave 4.11 (A3-05): the siege days first — one order a siege day; the storm waits for the day of the last one to end.
+        IReadOnlyList<string> days = _platformCampaign ? StrongholdSiegeDays : SiegeDays;
+        if (!_stormOrdered && Core.Raids.SiegeDayRules.Of(bot.Sim) is { } siege && (_siegeDay < days.Count || siege.Order != Core.Raids.SiegeOrder.None))
+        {
+            if (siege.Order == Core.Raids.SiegeOrder.None && _siegeDay < days.Count)
+            {
+                string order = days[_siegeDay++];
+                if (Core.Raids.SiegeDayRules.WhyNot(bot.Sim, order) is null)
+                {
+                    bot.Enqueue(new CampaignOrderCommand(order));
+                    SiegeDaysOrdered++;
+                }
+            }
+
+            return;
         }
 
         // Iteration 2 (Б23): «Доверить командиру» — the battle of the approaches goes to the commander, who sounds the storm himself (or
@@ -1331,24 +1630,45 @@ internal abstract class StrategyBase : IStrategy
             && bot.World.Factions.Settlements.Count(IsFreeStronghold) <= 1;
         (int cx, int cy) = bot.CenterTile;
         return StrategicSettlements.TryGetNearest(bot.World, orc, cx, cy, out camp,
-            s => s.State != SettlementState.Destroyed && !s.IsSubjugated && !(spare && IsFreeStronghold(s)));
+            s => s.State != SettlementState.Destroyed && !s.IsSubjugated && !s.IsStand && !(spare && IsFreeStronghold(s))); // step 3b, wave 3б.8: no bot marches on a stand yet
     }
 
     // ------------------------------------------------------------ the living world (wave 6, ADR 0030)
 
-    /// <summary>Wave 6 (К18): sets free or ransoms every captive the player holds (a ransom the faction cannot pay becomes a release).</summary>
+    /// <summary>
+    /// Wave 6 (К18): sets free or ransoms every captive the player holds (a ransom the faction cannot pay becomes a release); step 3b, wave 3б.6
+    /// (A2-21): <see cref="CaptivePolicy.Follow"/> sets the first one free with a scout behind it once a scout can go — it is kept while the refusal
+    /// passes by itself (the alarm, a scout out already, nobody free) and set free plainly when it does not (the camp found or gone) — the others as
+    /// before. A captive whose answer is still to come is left alone.
+    /// </summary>
     protected static void HandleCaptives(BotContext bot, CaptivePolicy policy)
     {
+        bool first = true;
         foreach (CaptiveRecord captive in Core.Raids.CaptiveRules.Held(bot.World).ToList())
         {
+            if (captive.Answering)
+            {
+                continue;
+            }
+
+            Core.Raids.CaptiveOrder order = Core.Raids.CaptiveOrder.Release;
             if (policy == CaptivePolicy.Ransom && Core.Raids.CaptiveRules.WhyNotRansom(bot.Sim, captive.Id) is null)
             {
-                bot.Enqueue(new Core.Sim.CaptiveRansomCommand(captive.Id));
+                order = Core.Raids.CaptiveOrder.Ransom;
             }
-            else
+            else if (policy == CaptivePolicy.Follow && first)
             {
-                bot.Enqueue(new Core.Sim.CaptiveReleaseCommand(captive.Id));
+                first = false;
+                string? why = Core.Raids.CaptiveFollow.WhyNot(bot.Sim, captive.Id);
+                if (why is Core.Raids.Scouting.InAlarm or Core.Raids.Scouting.AlreadyOut or Core.Raids.Scouting.NoScout)
+                {
+                    continue; // kept for the scout: asked again on the next decision
+                }
+
+                order = why is null ? Core.Raids.CaptiveOrder.ReleaseFollow : Core.Raids.CaptiveOrder.Release;
             }
+
+            bot.Enqueue(new Core.Sim.CaptiveOrderCommand(captive.Id, order));
         }
     }
 }

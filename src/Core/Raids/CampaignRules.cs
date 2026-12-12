@@ -65,7 +65,7 @@ public sealed record CampaignMilitia(IReadOnlyList<EntityId> Villagers, int Room
 /// (<see cref="HealsOnCampaign"/>, С27). After <see cref="CampaignBalanceDef.CampSortieHours"/> near the target its garrison sorties
 /// against the camp (<see cref="SortieRules"/>). The strength is told in words (<see cref="CampaignEstimate"/>).</para>
 /// <para><b>Storm</b> (<see cref="CampaignPhase.Assault"/>, the order <c>assault</c>): the raid's assault (objectives on the gate, then the
-/// hall), its plunder, burning or (wave 6) the hold that subjugates the camp (<see cref="SubjugationRules"/>; a subjugated camp is no
+/// hall), its plunder, burning or (wave 6, step 4 wave 4.13) the hold that takes the camp (<see cref="TakeRules"/>; a taken camp is no
 /// target, <see cref="PlayerRaidRules.SubjugatedTarget"/>). <c>camp</c> falls back to the field camp (or moves it), <c>withdraw</c> sounds the horn.</para>
 /// <para><b>Withdrawal</b> (<see cref="CampaignPhase.Withdraw"/>, <see cref="PartyRecord.Outcome"/>): the horn sounds when the player
 /// orders it, when the camp is plundered, burnt or subjugated (that horn cannot be called off), when <see cref="CampaignBalanceDef.AutoRetreatPermille"/> of the fighters fell (the
@@ -141,8 +141,9 @@ public static partial class CampaignRules
     /// <summary>The reason of <see cref="CampaignEventKind.FellBack"/> when the army fell back by itself, broken (iteration 2, Б8).</summary>
     public const string ArmyRetreatReason = "army_retreat";
 
-    /// <summary>The orders of <see cref="CampaignOrderCommand"/>.</summary>
-    public static IReadOnlyList<string> Orders { get; } = [AssaultOrder, CampOrder, WithdrawOrder, MarchOrder];
+    /// <summary>The orders of <see cref="CampaignOrderCommand"/>; step 4, wave 4.11 (A3-05): with the orders of a siege day (<see cref="SiegeDayRules"/>).</summary>
+    public static IReadOnlyList<string> Orders { get; } = [AssaultOrder, CampOrder, WithdrawOrder, MarchOrder, "bombard", "blockade", "mine", "parley",
+        ChiefHallRules.DuelOrder];
 
     /// <summary>The player's campaign (a party of kind <see cref="PartyKind.Player"/> with a phase), or false.</summary>
     public static bool TryGet(GameWorld world, out PartyRecord party)
@@ -170,7 +171,13 @@ public static partial class CampaignRules
     /// in no party and no militia, are no archer of a tower or soldier of an outpost, then the player's engines; in entity order, at
     /// most <see cref="FactionBalanceDef.PlayerRaidFighters"/>.
     /// </summary>
-    public static List<EntityId> DefaultFighters(Simulation sim)
+    public static List<EntityId> DefaultFighters(Simulation sim) => DefaultFighters(sim, 0);
+
+    /// <summary>
+    /// The fighters a campaign on settlement <paramref name="settlement"/> without named fighters takes (<see cref="DefaultFighters(Simulation)"/>);
+    /// step 3b, wave 3б.9 (A2-17): on a stand no engine and at most <see cref="StandDef.StandCampaignCap"/> (<see cref="FighterCap(Simulation, int)"/>).
+    /// </summary>
+    public static List<EntityId> DefaultFighters(Simulation sim, int settlement)
     {
         ArgumentNullException.ThrowIfNull(sim);
         var soldiers = new List<EntityId>();
@@ -180,6 +187,7 @@ public static partial class CampaignRules
             return soldiers;
         }
 
+        bool stand = IsStand(world, settlement);
         ReadOnlySpan<EntityId> owners = world.Combatants.Entities;
         for (int i = 0; i < owners.Length; i++)
         {
@@ -191,7 +199,10 @@ public static partial class CampaignRules
 
             if (Siege.SiegeWorks.IsEngine(sim, unit))
             {
-                engines.Add(unit);
+                if (!stand)
+                {
+                    engines.Add(unit);
+                }
             }
             else if (!IsPosted(sim, world, unit))
             {
@@ -199,12 +210,30 @@ public static partial class CampaignRules
             }
         }
 
-        return [.. soldiers.Concat(engines).Take(FighterCap(sim))];
+        return [.. soldiers.Concat(engines).Take(FighterCap(sim, settlement))];
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.9 (A2-17, P-314): most fighters a campaign on settlement <paramref name="settlement"/> takes — <see cref="FighterCap(Simulation)"/>,
+    /// on a raid's stand at most <see cref="StandDef.StandCampaignCap"/>.
+    /// </summary>
+    public static int FighterCap(Simulation sim, int settlement)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        int cap = FighterCap(sim);
+        return sim.World is { } world && IsStand(world, settlement) && sim.Content.Raids.Stands is { } stands ? Math.Min(cap, stands.StandCampaignCap) : cap;
+    }
+
+    /// <summary>True when settlement <paramref name="settlement"/> is a raid's stand (step 3b, wave 3б.9: a campaign on it takes no engine).</summary>
+    public static bool IsStand(GameWorld world, int settlement)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return settlement > 0 && StrategicSettlements.TryGet(world, settlement, out SettlementRecord s) && s.IsStand;
     }
 
     /// <summary>
     /// Iteration 2 (Б18, К13): most fighters a campaign takes now — <see cref="FactionBalanceDef.PlayerRaidFightersByEra"/> by the settlement's
-    /// era (24 / 40 / 64 by the town hall, militia and crews counted), never above <see cref="FactionBalanceDef.PlayerRaidFighters"/>.
+    /// era (24 / 48 / 120 / 240 since step 4, wave 4.4, Р12; militia and crews counted), never above <see cref="FactionBalanceDef.PlayerRaidFighters"/>.
     /// </summary>
     public static int FighterCap(Simulation sim)
     {
@@ -238,20 +267,74 @@ public static partial class CampaignRules
     }
 
     /// <summary>
-    /// Executes <see cref="CampaignSetCommand"/>: the campaign is called (the muster), or the command is refused with an event; iteration 2
-    /// (Б11): up to <paramref name="militia"/> villagers go too (<see cref="MilitiaFor"/>, fewer when fewer may).
+    /// Step 4, wave 4.7 (UX-40): why a campaign on settlement <paramref name="settlement"/> with <paramref name="units"/> (empty: the default
+    /// fighters) does or does not start, as the stages <see cref="Plan"/> checks in its order: the target (<c>campaign.target</c>), the camp's
+    /// centre explored (<c>campaign.scouted</c>), the hero free (<c>campaign.hero</c>), no other campaign (<c>campaign.busy</c>), fighters
+    /// to take (<c>campaign.army</c>) and a way there (<c>campaign.route</c>). Every stage up to the first that refuses is listed, ✓ for
+    /// those that held and ✕ for that one; when none refuses, the threat at home that holds the muster at the banner is a ◆
+    /// (<c>campaign.home</c>). The mode does not matter for these stages (the plunder one is asked). Read only.
     /// </summary>
-    internal static void Start(Simulation sim, int settlement, string mode, UnitSelection units, int militia = 0)
+    public static IReadOnlyList<DiagnosisItem> Diagnose(Simulation sim, int settlement, UnitSelection units)
     {
         ArgumentNullException.ThrowIfNull(sim);
+        string? why = Plan(sim, settlement, FactionNames.AssaultModes[(int)AssaultMode.Plunder], units, out List<EntityId> fighters, out _, out _);
+        (string Key, string? Fix, Func<string, bool> Refuses)[] stages =
+        [
+            ("campaign.target", "target", r => r is Disabled or PlayerRaidRules.NoSettlement or PlayerRaidRules.NotAttackable or PlayerRaidRules.StandLeft
+                or PlayerRaidRules.UnknownMode or PlayerRaidRules.SubjugatedTarget),
+            ("campaign.scouted", "scout", r => r == Unexplored),
+            ("campaign.hero", "hero", r => r is PlayerRaidRules.NoHero or HeroBusy),
+            ("campaign.busy", "party", r => r == PlayerRaidRules.Busy),
+            ("campaign.army", "army", r => r is NoArmy or PlayerRaidRules.NoFighters or CommandOrders.TooManyUnits),
+            ("campaign.route", null, r => r == Unreachable),
+        ];
+        var list = new List<DiagnosisItem>();
+        foreach ((string key, string? fix, Func<string, bool> refuses) in stages)
+        {
+            if (why is not null && refuses(why))
+            {
+                list.Add(new DiagnosisItem(key, DiagnosisState.Fail, fix, key == "campaign.army" ? fighters.Count : 0));
+                return list;
+            }
+
+            list.Add(new DiagnosisItem(key, DiagnosisState.Ok));
+        }
+
+        if (why is not null)
+        {
+            // A refusal no stage names (a new one): keep the card honest with a failing catch-all.
+            list.Add(new DiagnosisItem("campaign.other", DiagnosisState.Fail, null));
+        }
+        else if (HeldAtHome(sim) is not null)
+        {
+            list.Add(new DiagnosisItem("campaign.home", DiagnosisState.Warn));
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// Executes <see cref="CampaignSetCommand"/>: the campaign is called (the muster), or the command is refused with an event; iteration 2
+    /// (Б11): up to <paramref name="militia"/> villagers go too (<see cref="MilitiaFor"/>, fewer when fewer may); step 4, wave 4.10 (A3-19): with a
+    /// wagon train of <paramref name="wagon"/> (<see cref="WagonRules"/>; refused with <see cref="WagonRules.UnknownSize"/> when the data has no such size).
+    /// </summary>
+    internal static void Start(Simulation sim, int settlement, string mode, UnitSelection units, int militia = 0, WagonSize wagon = WagonSize.None)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (WagonRules.WhyNot(sim, wagon) is { } size)
+        {
+            Refuse(sim, settlement, size);
+            return;
+        }
+
         if (Plan(sim, settlement, mode, units, out List<EntityId> fighters, out int banner, out int campTile) is { } why)
         {
             Refuse(sim, settlement, why);
             return;
         }
 
-        IReadOnlyList<EntityId> villagers = militia > 0 ? MilitiaFor(sim, fighters, militia).Villagers : [];
-        CallUp(sim, settlement, mode, [.. fighters, .. villagers], banner, campTile);
+        IReadOnlyList<EntityId> villagers = militia > 0 ? MilitiaFor(sim, fighters, militia, settlement).Villagers : [];
+        CallUp(sim, settlement, mode, [.. fighters, .. villagers], banner, campTile, WagonRules.Called(sim, wagon));
     }
 
     /// <summary>
@@ -327,9 +410,10 @@ public static partial class CampaignRules
     /// <paramref name="fighters"/> as its militia — the militia's call order (<see cref="MilitiaDef.ProfessionOrder"/>), not those in a shelter or
     /// already at the posts; at most the militia's share of the residents (<see cref="MilitiaDef.SharePermille"/>), at most
     /// <see cref="CampaignMilitiaDef.SharePermille"/> of all who go (<see cref="MilitiaPrice.CampaignRoom"/>) and within
-    /// <see cref="FighterCap"/> — with their work for the supply days in gold. None while the militia stands at home. Read only.
+    /// <see cref="FighterCap(Simulation, int)"/> of the campaign's target <paramref name="settlement"/> (0: none named) — with their work for the supply
+    /// days in gold. None while the militia stands at home. Read only.
     /// </summary>
-    public static CampaignMilitia MilitiaFor(Simulation sim, IReadOnlyCollection<EntityId> fighters, int wanted)
+    public static CampaignMilitia MilitiaFor(Simulation sim, IReadOnlyCollection<EntityId> fighters, int wanted, int settlement = 0)
     {
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(fighters);
@@ -347,15 +431,50 @@ public static partial class CampaignRules
         List<EntityId> candidates = AlarmRules.MilitiaCandidates(sim, world, rules)
             .FindAll(v => world.Residents.Get(v).State is not (ResidentState.Sheltering or ResidentState.Sheltered or ResidentState.Defending));
         int soldiers = fighters.Count(f => !Siege.SiegeWorks.IsEngine(sim, f));
-        int room = Math.Min(Math.Min(quote.Cap, candidates.Count), Math.Min(MilitiaPrice.CampaignRoom(sim.Content, soldiers), FighterCap(sim) - fighters.Count));
+        int room = Math.Min(Math.Min(quote.Cap, candidates.Count), Math.Min(MilitiaPrice.CampaignRoom(sim.Content, soldiers), FighterCap(sim, settlement) - fighters.Count));
         room = Math.Max(0, room);
         List<EntityId> going = candidates.GetRange(0, Math.Min(room, Math.Max(0, wanted)));
         long work = MilitiaPrice.WorkGold(sim, going, (long)SupplyDays(sim) * sim.Calendar.TicksPerDay);
         return new CampaignMilitia(going, room, work, room == 0 ? AlarmRules.MilitiaTooFew : null);
     }
 
+    /// <summary>
+    /// Step 4 wave 4.1 (AX54 (а), AX56 (б)): how many of those a campaign would take can set a hall on fire — the melee fighters among
+    /// <paramref name="units"/> (shooters, engines and units that only strike buildings cannot) and the <paramref name="militia"/> villagers
+    /// (<see cref="MilitiaFor"/>). The chief is not counted (AX64): it leads every march as a banner, not a fighter (Р8, ADR 0041), and
+    /// takes no assault order, so a march of archers and the chief comes back with the hall standing. 0 is what the card of a march to
+    /// burn calls «сжечь нечем». Read only; 0 without a world.
+    /// </summary>
+    public static int BurnersOf(Simulation sim, IReadOnlyCollection<EntityId> units, int militia)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(units);
+        if (sim.World is not { } world)
+        {
+            return 0;
+        }
+
+        int burners = Math.Max(0, militia);
+        foreach (EntityId unit in units)
+        {
+            if (unit != world.HeroEntity && CombatRules.IsAlive(sim, unit) && world.Combatants.TryGet(unit, out Combatant c)
+                && sim.Content.Get<UnitDef>(c.Unit) is { IsRanged: false, StructuresOnly: false, Engine: null })
+            {
+                burners++;
+            }
+        }
+
+        return burners;
+    }
+
     /// <summary>The fighters a campaign with <paramref name="units"/> would take (the default ones when none are named); empty without a world.</summary>
-    public static List<EntityId> FightersFor(Simulation sim, UnitSelection units)
+    public static List<EntityId> FightersFor(Simulation sim, UnitSelection units) => FightersFor(sim, units, 0);
+
+    /// <summary>
+    /// The fighters a campaign on settlement <paramref name="settlement"/> with <paramref name="units"/> would take (<see cref="FightersFor(Simulation, UnitSelection)"/>);
+    /// step 3b, wave 3б.9: on a stand an engine named stays home and at most <see cref="StandDef.StandCampaignCap"/> go.
+    /// </summary>
+    public static List<EntityId> FightersFor(Simulation sim, UnitSelection units, int settlement)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (sim.World is not { } world)
@@ -365,13 +484,15 @@ public static partial class CampaignRules
 
         if (units.Count == 0)
         {
-            return DefaultFighters(sim);
+            return DefaultFighters(sim, settlement);
         }
 
+        bool stand = IsStand(world, settlement);
+        int cap = FighterCap(sim, settlement);
         var picked = new List<EntityId>();
         foreach (EntityId unit in units)
         {
-            if (!picked.Contains(unit) && CanGo(sim, world, unit) && picked.Count < FighterCap(sim))
+            if (!picked.Contains(unit) && CanGo(sim, world, unit) && picked.Count < cap && !(stand && Siege.SiegeWorks.IsEngine(sim, unit)))
             {
                 picked.Add(unit);
             }
@@ -415,7 +536,7 @@ public static partial class CampaignRules
 
         if (camp.State == SettlementState.Destroyed || SettlementMaterializer.TemplateOf(sim.Content, camp) is null)
         {
-            return PlayerRaidRules.NotAttackable;
+            return camp.IsStand ? PlayerRaidRules.StandLeft : PlayerRaidRules.NotAttackable; // step 3b, wave 3б.9: the clan left it, or it burnt
         }
 
         AssaultMode aim = AimOf(mode);
@@ -426,14 +547,15 @@ public static partial class CampaignRules
 
         if (camp.IsSubjugated)
         {
-            return PlayerRaidRules.SubjugatedTarget; // wave 6: it pays tribute; release it first
+            return PlayerRaidRules.SubjugatedTarget; // wave 6, step 4 wave 4.13: it is the player's; release it first
         }
 
-        if (aim == AssaultMode.Plunder && camp.StateUntilTick != FactionTable.Never && sim.Tick < camp.StateUntilTick)
+        if (aim == AssaultMode.Take && TakeRules.WhyNotTake(camp) is { } never)
         {
-            return PlayerRaidRules.AlreadyPlundered;
+            return never; // step 3b, wave 3б.8: a stand is never taken
         }
 
+        // Step 4, wave 4.13 (A3-21): «Разорить» a camp still recovering burns it (PlunderRules.Burns) instead of the refusal of before.
         if (world.Fog.GetState(camp.X, camp.Y) == FogState.Unknown)
         {
             return Unexplored;
@@ -461,7 +583,7 @@ public static partial class CampaignRules
             return CommandOrders.TooManyUnits;
         }
 
-        fighters = FightersFor(sim, units);
+        fighters = FightersFor(sim, units, settlement); // step 3b, wave 3б.9: on a stand no engine, at most standCampaignCap
         if (fighters.Count == 0)
         {
             return units.Count == 0 && Economy.FoodSupply.Soldiers(sim) == 0 ? NoArmy : PlayerRaidRules.NoFighters;
@@ -483,12 +605,15 @@ public static partial class CampaignRules
             ? FreeTileToward(sim, world, place.X, place.Y, camp.X, camp.Y, place.OnSquare ? 0 : 1, component)
             : FreeTileToward(sim, world, homeX, homeY, camp.X, camp.Y, rules.BannerTiles, component);
         banner = banner >= 0 ? banner : heroTile;
-        campTile = FreeTileToward(sim, world, camp.X, camp.Y, banner % world.Size, banner / world.Size, rules.CampDistanceTiles, component);
+        // Step 4, wave 4.12 (A3-09): beyond the reach of a wide ring's towers (the stronghold's), not only so far from its center.
+        int distance = rules.CampDistanceFor(SettlementMaterializer.TemplateOf(sim.Content, camp),
+            id => sim.Content.TryGetId(id, out DefId def) && sim.Content.Get(def) is BuildingDef b && b.Levels.Any(l => l.Defense is not null));
+        campTile = FreeTileToward(sim, world, camp.X, camp.Y, banner % world.Size, banner / world.Size, distance, component);
         return campTile < 0 ? Unreachable : null;
     }
 
     // The campaign is called: the party, its members following the hero to the banner.
-    private static void CallUp(Simulation sim, int settlement, string mode, List<EntityId> fighters, int banner, int campTile)
+    private static void CallUp(Simulation sim, int settlement, string mode, List<EntityId> fighters, int banner, int campTile, WagonTrain? train)
     {
         GameWorld world = sim.World!;
         FactionTable table = world.Factions;
@@ -496,7 +621,8 @@ public static partial class CampaignRules
         SettlementRecord camp = table.SettlementsList[s];
         var party = new PartyRecord(table.NextPartyId, FactionIds.Player, PartyKind.Player, Building.PlayerSettlement, settlement, 0, [],
             PartyState.Marching, sim.Tick, FactionTable.Never, FactionTable.Never, FactionTable.Never, banner, 0, FactionTable.Never,
-            Phase: CampaignPhase.Muster, PhaseTick: sim.Tick, CampTile: campTile);
+            Phase: CampaignPhase.Muster, PhaseTick: sim.Tick, CampTile: campTile, Train: train,
+            Plan: CampaignPlanRules.Begin(sim, settlement)); // step 4, wave 4.15 (A3-04): the campaign by stages
         table.NextPartyId++;
         table.PartiesList.Add(party);
         world.PartyMembers.Set(world.HeroEntity, new PartyMember(party.Id, PartyRole.Fighter));
@@ -530,6 +656,11 @@ public static partial class CampaignRules
         if (!Orders.Contains(order))
         {
             return UnknownOrder;
+        }
+
+        if (SiegeDayRules.IsDayOrder(order))
+        {
+            return SiegeDayRules.WhyNot(sim, order); // step 4, wave 4.11 (A3-05): the order of a siege day
         }
 
         if (string.Equals(order, MarchOrder, StringComparison.Ordinal))
@@ -573,6 +704,8 @@ public static partial class CampaignRules
                 return tile < 0 ? (party.Phase == CampaignPhase.Camp ? NotNow : null) : CheckCampTile(sim, world, party, tile) < 0 ? BadTile : null;
             case WithdrawOrder:
                 return party.Phase == CampaignPhase.Withdraw ? NotNow : null;
+            case ChiefHallRules.DuelOrder:
+                return ChiefHallRules.WhyNotDuel(sim, world, party); // step 4, wave 4.14 (A3-33): the duel in the chief's hall
             default:
                 return UnknownOrder;
         }
@@ -591,6 +724,12 @@ public static partial class CampaignRules
 
         GameWorld world = sim.World!;
         int index = IndexOf(world);
+        if (SiegeDayRules.IsDayOrder(order))
+        {
+            SiegeDayRules.Give(sim, world, index, order);
+            return;
+        }
+
         switch (order)
         {
             case AssaultOrder:
@@ -601,6 +740,9 @@ public static partial class CampaignRules
                 break;
             case MarchOrder:
                 SetOut(sim, world, index);
+                break;
+            case ChiefHallRules.DuelOrder:
+                ChiefHallRules.Duel(sim, world, index);
                 break;
             default:
                 Withdraw(sim, world, index, CampaignOutcome.Withdrew);
@@ -676,7 +818,13 @@ public static partial class CampaignRules
     /// A fighter died (called by <see cref="CombatRules"/> before its removal; not the hero): a member of the campaign out counts
     /// among its fallen (a resident also in its soldiers lost), a fighter of the target's faction (no peaceful figure) among the slain.
     /// </summary>
-    internal static void OnKilled(Simulation sim, GameWorld world, EntityId entity, byte faction)
+    internal static void OnKilled(Simulation sim, GameWorld world, EntityId entity, byte faction) => OnKilled(sim, world, entity, faction, wounded: false);
+
+    /// <summary>
+    /// <see cref="OnKilled(Simulation, GameWorld, EntityId, byte)"/>; step 4, wave 4.17 (A3-29): a member carried off <paramref name="wounded"/> counts
+    /// among the campaign's fallen (it left the fight), not among its soldiers or residents lost.
+    /// </summary>
+    internal static void OnKilled(Simulation sim, GameWorld world, EntityId entity, byte faction, bool wounded)
     {
         int index = IndexOf(world);
         if (index < 0 || world.Factions.PartiesList[index] is not { Phase: not CampaignPhase.Muster } party)
@@ -684,9 +832,14 @@ public static partial class CampaignRules
             return;
         }
 
+        if (faction == FactionIds.Player && WagonRules.OnCartKilled(sim, world, entity))
+        {
+            return; // step 4, wave 4.10 (A3-19): a wagon of the field camp, no fighter
+        }
+
         if (world.PartyMembers.TryGet(entity, out PartyMember member) && member.Party == party.Id && world.Combatants.TryGet(entity, out Combatant c))
         {
-            bool resident = world.Residents.Has(entity);
+            bool resident = world.Residents.Has(entity) && !wounded;
             world.Factions.PartiesList[index] = party with
             {
                 Fallen = AddUnit(party.FallenList, c.Unit),
@@ -702,6 +855,31 @@ public static partial class CampaignRules
         {
             world.Factions.PartiesList[index] = party with { Slain = party.Slain + 1 };
         }
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.17 (A3-29): the id of the player's campaign out (set out, not mustering) whose member <paramref name="entity"/> is; -1 when it
+    /// is none.
+    /// </summary>
+    internal static int OutPartyOf(GameWorld world, EntityId entity)
+    {
+        int index = IndexOf(world);
+        return index >= 0 && world.Factions.PartiesList[index] is { Phase: not CampaignPhase.Muster } party && world.PartyMembers.TryGet(entity, out PartyMember member)
+            && member.Party == party.Id ? party.Id : -1;
+    }
+
+    /// <summary>Step 4, wave 4.17 (A3-29): true while campaign <paramref name="party"/> of the player is out (set out and not yet home).</summary>
+    internal static bool IsOutParty(GameWorld world, int party)
+    {
+        int index = IndexOf(world);
+        return index >= 0 && world.Factions.PartiesList[index] is { Phase: not CampaignPhase.Muster } record && record.Id == party;
+    }
+
+    /// <summary>Step 4, wave 4.17 (A3-29): the wagons of the player's campaign <paramref name="party"/> out; 0 without a train or such a campaign.</summary>
+    internal static int WagonsOf(GameWorld world, int party)
+    {
+        int index = IndexOf(world);
+        return index >= 0 && world.Factions.PartiesList[index] is { Phase: not CampaignPhase.Muster } record && record.Id == party ? record.Train?.Wagons ?? 0 : 0;
     }
 
     /// <summary>The campaign's plunder brought <paramref name="gold"/> gold and <paramref name="goods"/> units of goods home (for its report).</summary>
@@ -732,6 +910,16 @@ public static partial class CampaignRules
         if (party.Phase != CampaignPhase.Muster && party.CampTile < 0)
         {
             return "a campaign that has set out has no field camp";
+        }
+
+        if (WagonRules.CheckOnLoad(sim, party) is { } wagons)
+        {
+            return wagons; // step 4, wave 4.10 (A3-19)
+        }
+
+        if (SiegePlatformRules.CheckOnLoad(sim, party) is { } platform)
+        {
+            return platform; // step 4, wave 4.12 (A3-09)
         }
 
         if (!IsOffMap(sim, party))
@@ -847,8 +1035,7 @@ public static partial class CampaignRules
 
     private static AssaultMode AimOf(string mode) =>
         string.Equals(mode, FactionNames.AssaultModes[(int)AssaultMode.Plunder], StringComparison.Ordinal) ? AssaultMode.Plunder
-        : string.Equals(mode, FactionNames.AssaultModes[(int)AssaultMode.Destroy], StringComparison.Ordinal) ? AssaultMode.Destroy
-        : string.Equals(mode, FactionNames.AssaultModes[(int)AssaultMode.Subjugate], StringComparison.Ordinal) ? AssaultMode.Subjugate
+        : string.Equals(mode, FactionNames.AssaultModes[(int)AssaultMode.Take], StringComparison.Ordinal) ? AssaultMode.Take
         : AssaultMode.None;
 
     // The free tile nearest the point `distance` tiles from (fromX, fromY) towards (toX, toY), in `component`; -1 when none is near.
@@ -928,7 +1115,7 @@ public static partial class CampaignRules
 
     private static long HourTicks(Simulation sim) => Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
 
-    private static bool HeroStands(Simulation sim, GameWorld world)
+    internal static bool HeroStands(Simulation sim, GameWorld world)
     {
         EntityId hero = world.HeroEntity;
         return hero != EntityId.None && CombatRules.IsAlive(sim, hero) && sim.Positions.Has(hero) && world.PartyMembers.Has(hero)

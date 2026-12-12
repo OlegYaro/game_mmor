@@ -62,7 +62,11 @@ internal static class StepTwoGaugeThresholds
         // advisor ticks off — a problem that was the main one and holds again (the goals panel's warnings, the same rule), the prologue,
         // the steps of the way, the arc's milestones. Its measure before is the goals panel's on HEAD 3204cbdf (same bots and seeds, the
         // same rule): novice 5.2 | 9, design 6.4 | 5.2 days (the measure of wave 2.0 was 5.8 | 7.4 and 14.9 | 13.9).
-        new(StepTwoGauge.DecisionsPerHour, "novice_hints", Ceiling: false, Quick: 6, Full: 4.7),
+        // Step 4 milestone 4.14 (AX70, AX72, AX89; STEP2-GAUGE.md «Веха 4.14»): the novice's full bound is re-set by the same rule, 80 % of the
+        // measure after wave 4.14 — 4.5 (4.3 / 4.5 / 4.5 / 4.6) → 3.6 (was 4.7 = 80 % of step 2's 5.9): the levy (A3-22: fewer lost raids, fewer
+        // hirings after them) and no drill (CUT-16) cut it on purpose. The quick bound stays 6 (80 % of its 7.0 would be 5.6, a looser one).
+        // The plan's goal «80 % of step 2's measure» (4.72) is not met and stays open in AX89.
+        new(StepTwoGauge.DecisionsPerHour, "novice_hints", Ceiling: false, Quick: 6, Full: 3.6),
         new(StepTwoGauge.DecisionsPerHour, "design", Ceiling: false, Quick: 20.5, Full: 21.3),
         new(StepTwoGauge.GoalGap, "novice_hints", Ceiling: true, Quick: 8.2, Full: 12),
         new(StepTwoGauge.GoalGap, "design", Ceiling: true, Quick: 9.4, Full: 8.2),
@@ -72,8 +76,13 @@ internal static class StepTwoGaugeThresholds
         // 3003, 4004), the bound is the measure with a margin: worth 802.6 ‰ (24052 against 29968) | 1050 ‰ (90925 against 86583); gold
         // 1884 (1516–2391) | 15744 (14493–17937). The night audit sees the same two at 60 days: worth 839–871 ‰ against the goal 900 (AX26),
         // gold 6.2–7.6 thousand against the ceiling 5000 (AX28); the gauge only keeps them from getting worse unnoticed.
+        // Step 4 milestone 4.14 (AX70, AX87, AX89; STEP2-GAUGE.md «Веха 4.14»): the gold's bounds are re-set by the same rule — the measure
+        // after wave 4.14 with the margin of wave 2.9 (×1.327 quick, ×1.270 full), rounded down to a hundred: 2574.3 (2987 / 2611 / 2063 / 2636)
+        // → 3400 (was 2500, red since 4.5) | 19 994.3 (21 711 / 17 790 / 19 354 / 21 122) → 25 300 (was 20 000, red in 4.13, green now by
+        // 5.7 only). The soldiers out of the residents (A3-22) and the taken camp's income (A3-21) raise the gold on purpose; the sink is the
+        // mercenaries of wave 4.26. The night audit's goal (AX28, 5000 at 60 days) stays where it was.
         new(StepTwoGauge.WorthVsMaxPop, "design", Ceiling: false, Quick: 750, Full: 950),
-        new(StepTwoGauge.DesignGold, "design", Ceiling: true, Quick: 2500, Full: 20000),
+        new(StepTwoGauge.DesignGold, "design", Ceiling: true, Quick: 3400, Full: 25300),
 
         // Step 3a wave 3а.3б (AX14, STEP3A-GAUGE.md «Волна 3а.3б»): the novice's residents on the last day, the mean over the seeds. The
         // measure before wave 3а.3 (commit 263b4b52, a copy by git archive, same bots and seeds): 31.3 (32 / 32 / 28 / 33) | 48.3

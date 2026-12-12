@@ -73,6 +73,7 @@ public static partial class BuildingArt
         new("orc_hut", 2, 2, 1, 40),
         new("orc_hall", 3, 3, 1, 64),
         new("well", 1, 1, 1, 30), // step 3a (A1-19): the well on the square
+        new("infirmary", 3, 3, 2, 40), // step 4, wave 4.17 (A3-29): the infirmary
     ];
 
     /// <summary>Buildings drawn as a plot (no body, no scaffolding): the construction stages double as growth stages.</summary>
@@ -405,6 +406,7 @@ public static partial class BuildingArt
             case "outpost": Outpost(s, g); break;
             case "tavern": Tavern(s, g); break;
             case "chapel": Chapel(s, g); break;
+            case "infirmary": Infirmary(s, g, level); break;
             case "human_hall": HumanHall(s, g, level); break;
             case "market": Market(s, g); break;
             case "well": Well(s, g); break;

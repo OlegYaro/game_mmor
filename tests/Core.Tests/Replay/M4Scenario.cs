@@ -60,10 +60,10 @@ internal static class M4Scenario
     /// <summary>The stage the bot reached (for failure messages).</summary>
     public static string Stage { get; private set; } = string.Empty;
 
-    /// <summary>Plays the script on a new game and records it.</summary>
-    public static ReplayFile Record()
+    /// <summary>Plays the script on a new game (of <paramref name="content"/>, the real data by default) and records it.</summary>
+    public static ReplayFile Record(Core.Content.ContentCatalog? content = null)
     {
-        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, Options);
+        Simulation sim = Simulation.CreateNewGame(content ?? SimTestData.Real, Options);
         GameWorld world = sim.World!;
         SettlementRecord camp = world.Factions.Settlements.FirstOrDefault(s => s.Faction == OrcFaction(sim));
         if (camp.Id == 0)
@@ -124,8 +124,11 @@ internal static class M4Scenario
             StepUntil(sim, () => world.Buildings.Get(forge).State == BuildingState.Active);
         }
 
-        // 1. A raid on the village is beaten.
+        // 1. A raid on the village is beaten. Step 4 wave 4.6: with regiments of 24 the twelve guards would stand in one, so the eight
+        // that go with the hero are made regiment 1 first (squadMax 8 made them a squad of their own before) and fight the raid together.
         Stage = "first raid";
+        List<EntityId> regiment = [.. Soldiers(sim, "guard").Take(RaidFighters)];
+        Order(new SetSquadCommand(1, new UnitSelection(regiment)));
         Order(new DevForceRaidCommand("orc", RaidPoints));
         StepUntil(sim, () => world.Factions.Parties.Count > 0 && world.Factions.Parties.All(p => p.State == PartyState.Returning) || world.Factions.Parties.Count == 0
             && world.FactionEvents.Any(e => e.Kind is FactionEventKind.RaidDefeated or FactionEventKind.RaidRetreated));
@@ -133,9 +136,9 @@ internal static class M4Scenario
 
         // 2. The hero and eight guards go for the camp.
         Stage = "march";
-        List<EntityId> party = Soldiers(sim, "guard").Take(RaidFighters).ToList();
-        Order(new CommandFollowCommand(new UnitSelection(party)));
-        Order(new SetRaidModeCommand(camp.Id, "plunder"));
+        List<EntityId> party = Soldiers(sim, "guard").OrderBy(e => regiment.Contains(e) ? 0 : 1).Take(RaidFighters).ToList(); // the regiment first
+        Order(UnitOrderCommand.Follow(new UnitSelection(party)));
+        Order(CampaignSetCommand.Raid(camp.Id, "plunder")); // step 4, wave 4.13: set_raid_mode merged into campaign_set
         WalkTo(sim, Order, () => Target(sim, camp, 40), party);
         WalkTo(sim, Order, () => Target(sim, camp, 20), party);
 
@@ -147,9 +150,9 @@ internal static class M4Scenario
             throw new InvalidOperationException("The hero's raid ended without the plunder.");
         }
 
-        // 4. Then the hall.
+        // 4. Then the hall (step 4, wave 4.13: «Разорить» again while the camp recovers burns it).
         Stage = "destroy";
-        Order(new SetRaidModeCommand(camp.Id, "destroy"));
+        Order(CampaignSetCommand.Raid(camp.Id, "plunder"));
         StepUntil(sim, () => StrategicSettlements.TryGet(world, camp.Id, out SettlementRecord s) && s.State == SettlementState.Destroyed || !PlayerRaidRules.HasParty(world));
         if (!StrategicSettlements.TryGet(world, camp.Id, out SettlementRecord destroyed) || destroyed.State != SettlementState.Destroyed)
         {
@@ -163,7 +166,7 @@ internal static class M4Scenario
         back = back.Where(e => CombatRules.IsAlive(sim, e)).ToList();
         if (back.Count > 0)
         {
-            Order(new CommandReleaseCommand(new UnitSelection(back)));
+            Order(UnitOrderCommand.Release(new UnitSelection(back)));
         }
 
         // 6. The retaliation comes and is beaten.

@@ -14,15 +14,26 @@ namespace Game.Ui;
 /// The hire of a barracks' card (step 2 wave 2.4a, CUT-17, CUT-33: the one place where soldiers are hired): the roles of its garrison
 /// with the weapons in the storages, how many («−» N «+»: at most the free places that have a candidate and a weapon, all of them at
 /// first), who goes (the residents Core proposes, <see cref="SquadRecruit.Suggest"/>), «Нанять N», which sends one
-/// <see cref="RecruitSoldierCommand"/> per resident, and the standing line «назад нельзя». Shut with the reason when the barracks is full, nobody may be hired,
-/// there is no weapon or the alarm is on. Soldiers are never disbanded.
+/// <see cref="RecruitSoldierCommand"/> per resident, and the standing line about disbanding. Shut with the reason when the barracks is full,
+/// nobody may be hired, there is no weapon or the alarm is on.
 /// </summary>
+/// <remarks>
+/// Step 4, wave 4.5 (A3-22): the levy of the countryside. A line «Набор: 7 из 18 · +6 в неделю» over the roles, the levy's spearman as a third
+/// role, and while the pool has recruits the button trains them («Обучить N», one <see cref="RecruitSoldierCommand"/> without a resident each):
+/// the barracks and the button, two clicks. With the pool empty a swordsman or an archer is hired out of the residents as before, under a warning
+/// that the town loses its workers.
+/// </remarks>
 public partial class InspectorPanel
 {
     private readonly List<(KitButton Button, string Profession)> _hireRoles = [];
     private readonly List<EntityId> _hireProposal = [];
     private VBoxContainer _hireBox = null!;
-    private HBoxContainer _hireRoleRow = null!;
+    private Label _levyLine = null!;
+    private Label _levyWarning = null!;
+
+    // Step 4, wave 4.5: true while the button trains recruits of the levy's pool (not residents).
+    private bool _hireLevy;
+    private HFlowContainer _hireRoleRow = null!;
     private KitButton _hireLess = null!;
     private KitButton _hireMore = null!;
     private Label _hireCount = null!;
@@ -42,8 +53,14 @@ public partial class InspectorPanel
     /// <summary>«Нанять N» of a barracks.</summary>
     public KitButton HireButton => _hire;
 
-    /// <summary>The standing line «назад нельзя» under «Нанять N».</summary>
+    /// <summary>The standing line about disbanding under «Нанять N».</summary>
     public Label HireForeverLine => _hireForever;
+
+    /// <summary>Step 4, wave 4.5: the levy's line «Набор: …» over the roles (hidden without a levy in the data).</summary>
+    public Label LevyLine => _levyLine;
+
+    /// <summary>Step 4, wave 4.5: true while the button trains recruits of the levy's pool («Обучить N»).</summary>
+    public bool HireFromLevy => _hireLevy;
 
     /// <summary>«−» of the hire's count.</summary>
     public KitButton HireLessButton => _hireLess;
@@ -92,6 +109,19 @@ public partial class InspectorPanel
             return;
         }
 
+        if (_hireLevy)
+        {
+            // Step 4, wave 4.5: N recruits of the pool start their training in this barracks.
+            for (int i = 0; i < _hireShown; i++)
+            {
+                host.Send(new RecruitSoldierCommand(Selected, EntityId.None, _hireRole));
+            }
+
+            _hireWanted = -1;
+            _hireKey = default;
+            return;
+        }
+
         foreach (EntityId resident in _hireProposal.Take(_hireShown))
         {
             host.Send(new RecruitSoldierCommand(Selected, resident, _hireRole));
@@ -105,7 +135,14 @@ public partial class InspectorPanel
     private Control BuildHire()
     {
         _hireBox = new VBoxContainer { Name = "Hire", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, Visible = false };
-        _hireRoleRow = new HBoxContainer { Name = "Roles", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+        _levyLine = UiTheme.Label(string.Empty, UiTheme.Muted);
+        _levyLine.Name = "LevyLine";
+        _levyLine.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _levyLine.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _levyLine.Visible = false;
+        _hireBox.AddChild(_levyLine);
+        // Step 4, wave 4.5: three roles with their counts do not fit one line of the card — they wrap instead of being cut.
+        _hireRoleRow = new HFlowContainer { Name = "Roles", MouseFilter = MouseFilterEnum.Ignore };
         _hireBox.AddChild(_hireRoleRow);
         var row = new HBoxContainer { Name = "Count", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
         _hireLess = SquareButton("HireLess", "−", () => ChangeHireCount(-1));
@@ -128,6 +165,11 @@ public partial class InspectorPanel
         _hireWho.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         _hireWho.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _hireBox.AddChild(_hireWho);
+        _levyWarning = UiTheme.Label("ui.card.levy.residents", UiTheme.Muted);
+        _levyWarning.Name = "LevyWarning";
+        _levyWarning.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _levyWarning.Visible = false;
+        _hireBox.AddChild(_levyWarning);
         _hireForever = UiTheme.Label("ui.card.hire.forever", UiTheme.Muted);
         _hireForever.Name = "HireForever";
         _hireForever.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -147,20 +189,31 @@ public partial class InspectorPanel
             return;
         }
 
-        IReadOnlyList<RecruitDef> roles = JobBoard.RolesOf(sim, Selected);
-        if (_hireFor != Selected || _hireRoles.Count != roles.Count)
+        // Step 4, wave 4.5: the levy's spearman is a third role while the data has a levy.
+        LevyDef? levy = sim.Content.Combat.Levy;
+        List<string> roles = [.. JobBoard.RolesOf(sim, Selected).Select(r => r.Profession)];
+        if (levy is not null && Core.Army.LevyRules.Check(sim, Selected, levy.Profession) != BuildResult.NotAWorkplace)
         {
-            RebuildHireRoles(roles);
+            roles.Add(levy.Profession);
         }
 
+        if (_hireFor != Selected || _hireRoles.Count != roles.Count)
+        {
+            RebuildHireRoles(roles, levy is not null && Core.Army.LevyRules.Pool(sim) > 0 && roles.Contains(levy.Profession) ? levy.Profession : null);
+        }
+
+        int pool = Core.Army.LevyRules.Pool(sim);
         foreach ((KitButton button, string role) in _hireRoles)
         {
-            SetText(button, BuildingText.Format(this, "ui.recruit.role." + role, WeaponCount(sim, world, role)));
+            bool spearman = levy is not null && role == levy.Profession;
+            SetText(button, spearman ? BuildingText.Format(this, "ui.recruit.role.levy", pool) : BuildingText.Format(this, "ui.recruit.role." + role, WeaponCount(sim, world, role)));
             button.SetPressedNoSignal(role == _hireRole);
-            BuildResult check = JobBoard.RecruitCheck(sim, Selected, EntityId.None, role);
+            BuildResult check = spearman ? Core.Army.LevyRules.Check(sim, Selected, role) : JobBoard.RecruitCheck(sim, Selected, EntityId.None, role);
             button.TooltipText = check == BuildResult.Ok ? Tr("ui.recruit.role_tip." + role) : Tr(BuildingText.ResultKey(check));
         }
 
+        ShowLevyLine(sim, levy);
+        _hireLevy = levy is not null && (_hireRole == levy.Profession || pool > 0);
         (EntityId, string, long) key = (Selected, _hireRole, sim.Tick);
         if (key != _hireKey)
         {
@@ -168,27 +221,72 @@ public partial class InspectorPanel
             ProposeHire(sim, world);
         }
 
-        int most = _hireProposal.Count;
+        int most = _hireLevy ? LevyMost(sim, world) : _hireProposal.Count;
         _hireShown = most == 0 ? 0 : _hireWanted < 0 ? most : Math.Clamp(_hireWanted, 1, most);
         SetText(_hireCount, _hireShown.ToString(CultureInfo.InvariantCulture));
         _hireLess.Disabled = _hireShown <= 1;
         _hireMore.Disabled = _hireShown >= most;
+
+        // With a levy in the data and the pool empty, a resident hire takes the town's workers: the card says so.
+        _levyWarning.Visible = levy is not null && !_hireLevy && most > 0;
         if (most == 0)
         {
-            SetText(_hire, Tr("ui.card.hire_none"));
-            _hire.Disable(HireRefusal(sim));
+            SetText(_hire, Tr(_hireLevy ? "ui.card.levy.train_none" : "ui.card.hire_none"));
+            _hire.Disable(_hireLevy ? LevyRefusal(sim) : HireRefusal(sim));
             _hireWho.Visible = false;
             return;
         }
 
-        SetText(_hire, BuildingText.Format(this, "ui.card.hire", _hireShown));
         _hire.Enable();
-        _hire.TooltipText = "ui.card.hire.tip";
         _hireWho.Visible = true;
+        if (_hireLevy)
+        {
+            SetText(_hire, BuildingText.Format(this, "ui.card.levy.train", _hireShown));
+            _hire.TooltipText = "ui.card.levy.train.tip";
+            SetText(_hireWho, BuildingText.Format(this, "ui.card.levy.who", _hireShown, levy!.TrainDays));
+            return;
+        }
+
+        SetText(_hire, BuildingText.Format(this, "ui.card.hire", _hireShown));
+        _hire.TooltipText = "ui.card.hire.tip";
         SetText(_hireWho, BuildingText.Format(this, "ui.card.hire.who", string.Join(", ", _hireProposal.Take(_hireShown).Select(r => ResidentFaces.NameOf(sim, r)))));
     }
 
-    private void RebuildHireRoles(IReadOnlyList<RecruitDef> roles)
+    // Step 4, wave 4.5: «Набор: 7 из 18 · +6 в неделю · обучаются 2» (hidden without a levy).
+    private void ShowLevyLine(Simulation sim, LevyDef? levy)
+    {
+        _levyLine.Visible = levy is not null;
+        if (levy is null)
+        {
+            return;
+        }
+
+        int training = Core.Army.LevyRules.TrainingAt(sim, Selected);
+        string line = BuildingText.Format(this, "ui.card.levy.line", Core.Army.LevyRules.Pool(sim), Core.Army.LevyRules.PoolMax(sim), Core.Army.LevyRules.WeeklyGain(sim).Total);
+        SetText(_levyLine, training > 0 ? line + BuildingText.Format(this, "ui.card.levy.training", training) : line);
+    }
+
+    // The recruits of the pool «Обучить N» takes now: the pool, the free places and (a swordsman, an archer) the weapons at most; 0 when refused.
+    private int LevyMost(Simulation sim, GameWorld world)
+    {
+        if (Core.Army.LevyRules.Check(sim, Selected, _hireRole) != BuildResult.Ok)
+        {
+            return 0;
+        }
+
+        int places = SquadRecruit.FreePlaces(sim, Selected);
+        int most = Math.Min(Core.Army.LevyRules.Pool(sim), places);
+        return sim.Content.Combat.SoldierRules.WeaponFor(_hireRole) is null ? most : Math.Min(most, WeaponCount(sim, world, _hireRole));
+    }
+
+    // Why no recruit of the pool may train now: the barracks is full, the pool is empty, the alarm, no weapon.
+    private string LevyRefusal(Simulation sim)
+    {
+        BuildResult check = Core.Army.LevyRules.Check(sim, Selected, _hireRole);
+        return check == BuildResult.SlotsFull ? Tr("ui.card.hire_full") : Tr(BuildingText.ResultKey(check));
+    }
+
+    private void RebuildHireRoles(IReadOnlyList<string> roles, string? first)
     {
         foreach ((KitButton button, _) in _hireRoles)
         {
@@ -196,16 +294,14 @@ public partial class InspectorPanel
         }
 
         _hireRoles.Clear();
-        foreach (RecruitDef recruit in roles)
+        foreach (string recruit in roles)
         {
-            string profession = recruit.Profession;
+            string profession = recruit;
             var button = new KitButton("HireRole_" + profession, ButtonKind.Secondary)
             {
                 ToggleMode = true,
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 ThemeTypeVariation = UiTheme.CompactButton,
-                ClipText = true,
-                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             };
             button.Pressed += () => ChooseHireRole(profession);
             _hireRoles.Add((button, profession));
@@ -213,7 +309,7 @@ public partial class InspectorPanel
         }
 
         _hireFor = Selected;
-        _hireRole = _hireRoles.Count > 0 ? _hireRoles[0].Profession : string.Empty;
+        _hireRole = first ?? (_hireRoles.Count > 0 ? _hireRoles[0].Profession : string.Empty);
         _hireWanted = -1;
         _hireKey = default;
     }

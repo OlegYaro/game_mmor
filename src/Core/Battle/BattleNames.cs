@@ -12,6 +12,9 @@ public static class BattleNames
     /// <summary>Names of <see cref="BattleOutcome"/>.</summary>
     public static IReadOnlyList<string> Outcomes { get; } = ["held", "taken", "attackers_withdrew", "attackers_routed", "defenders_routed", "time_out"];
 
+    /// <summary>Names of <see cref="BattleScale"/> (step 4, wave 4.3).</summary>
+    public static IReadOnlyList<string> Scales { get; } = ["full", "small"];
+
     /// <summary>Names of <see cref="BattleSide"/>.</summary>
     public static IReadOnlyList<string> Sides { get; } = ["attacker", "defender"];
 
@@ -19,7 +22,7 @@ public static class BattleNames
     public static IReadOnlyList<string> LedgerKinds { get; } =
     [
         "joined", "fell", "loot_taken", "loot_returned", "gold_taken", "spent", "supplies_taken", "supplies_returned", "delivered", "shelter",
-        "drafted", "released", "building_hit", "building_lost", "captive", "rout_cause", "taken",
+        "drafted", "released", "building_hit", "building_lost", "captive", "rout_cause", "taken", "first_on_wall",
     ];
 
     /// <summary>Names of <see cref="Combat.HitKind"/>.</summary>

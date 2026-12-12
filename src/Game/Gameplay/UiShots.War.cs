@@ -73,7 +73,7 @@ public partial class UiShots
             mode.SetSelection([.. guards, .. archers], add: false);
             int gx = centre.X;
             int gy = area.Position.Y + area.Size.Y + 6;
-            _host.Send(new CommandMoveCommand(new UnitSelection([.. guards, .. archers]), gx, gy));
+            _host.Send(UnitOrderCommand.Move(new UnitSelection([.. guards, .. archers]), (gy * sim.World!.Size) + gx));
             sim.Step(2);
             for (int i = 0; i < 600 && guards.Concat(archers).Any(e => sim.World!.Movers.Get(e).IsMoving); i++)
             {
@@ -90,7 +90,7 @@ public partial class UiShots
             await Shot("w2b_01_line_banners");
 
             // The march: told to follow, the squads walk behind the hero in a column.
-            _host.Send(new CommandFollowCommand(new UnitSelection([.. guards, .. archers])));
+            _host.Send(UnitOrderCommand.Follow(new UnitSelection([.. guards, .. archers])));
             sim.Step();
             EntityId hero = sim.World!.HeroEntity;
             Position heroAt = sim.Positions.Get(hero);
@@ -112,7 +112,7 @@ public partial class UiShots
 
             await Frames(4);
             await Shot("w2b_02b_march_halt");
-            _host.Send(new CommandReleaseCommand(new UnitSelection([.. guards, .. archers])));
+            _host.Send(UnitOrderCommand.Release(new UnitSelection([.. guards, .. archers])));
             _host.Send(new MoveHeroCommand(centre.X, centre.Y + 3));
             sim.Step(200);
 

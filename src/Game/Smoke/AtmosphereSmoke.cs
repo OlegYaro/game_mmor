@@ -79,6 +79,14 @@ public static class AtmosphereSmoke
             }
         }
 
+        // Step 3b wave 3б.3 (VIS-25): the dust and the column of a raid coming show over the parchment of the fog and under the grade; the
+        // trail in the town lies on the ground, under every object.
+        if (Atmosphere.OverFogZ <= FogPaper.PaperZ || Atmosphere.OverFogZ >= view.PostFx.ZIndex || view.Ambient.Haze.ZIndex != Atmosphere.OverFogZ
+            || view.Column.ZIndex != Atmosphere.OverFogZ || view.Trails.GetParent() != view.GroundFx || view.Column.GetParent() != view || view.Ambient.Haze.GetParent() != view)
+        {
+            return $"atmosphere: dust at z {view.Ambient.Haze.ZIndex}, column at {view.Column.ZIndex} (parchment {FogPaper.PaperZ}, grade {view.PostFx.ZIndex}) or the trail layer is not under GroundFx";
+        }
+
         if (view.Ambient.ZIndex != Atmosphere.AirFxZ || FloatingText.ZLayer <= view.PostFx.ZIndex)
         {
             return $"atmosphere: particles at z {view.Ambient.ZIndex}, floating text at {FloatingText.ZLayer} (grade {view.PostFx.ZIndex})";
@@ -117,7 +125,7 @@ public static class AtmosphereSmoke
             return $"atmosphere: high quality has grade {view.PostFx.Visible}, clouds {clouds}, wind {wind}, water {RiverLayer.Styled}, particles {view.Ambient.Capacity}";
         }
 
-        if (CheckOmen(view) is { } omen)
+        if ((CheckOmen(view) ?? CheckCampSmoke(view) ?? CheckBurntAndFires(view)) is { } omen)
         {
             return omen;
         }
@@ -172,6 +180,84 @@ public static class AtmosphereSmoke
         }
 
         GD.Print($"Smoke atmosphere: a coming raid from the east smokes at the right edge ({smoke} puffs) and sends {crows} crows; the omen goes with the news");
+        return null;
+    }
+
+    // Step 3b wave 3б.15 (A2-39): a camp's smoke in view rises as a column over the fog (thicker while it gathers), crows circle over a fresh
+    // trail's place; both go when the news does.
+    private static string? CheckCampSmoke(WorldView view)
+    {
+        AmbientFx ambient = view.Ambient;
+        Vector2 middle = view.Camera.VisibleWorldRect.GetCenter();
+        (int x, int y) = Core.Geometry.IsoProjection.TileAtPixel((int)middle.X, (int)middle.Y);
+        ambient.ForcedColumns = [new SmokeColumn(99, x, y, Gathering: false, Investigation: 0), new SmokeColumn(98, x + 3, y, Gathering: true, Investigation: 1)];
+        ambient.ForcedRavens = [(x - 3, y)];
+        ambient.LookAtSmoke();
+        for (int i = 0; i < 60; i++)
+        {
+            ambient._Process(0.05);
+        }
+
+        (int puffs, int ravens) = ambient.SmokeCensus();
+        int columns = ambient.SmokeColumns.Count;
+        ambient.ForcedColumns = [];
+        ambient.ForcedRavens = [];
+        ambient.LookAtSmoke();
+        // The last puffs live 9 s at most, the crows 14 s.
+        for (int i = 0; i < 300; i++)
+        {
+            ambient._Process(0.05);
+        }
+
+        (int puffsAfter, int ravensAfter) = ambient.SmokeCensus();
+        ambient.ForcedColumns = null;
+        ambient.ForcedRavens = null;
+        if (columns != 2 || puffs < 8 || ravens < 3 || puffsAfter > 0 || ravensAfter > 0)
+        {
+            return $"atmosphere: {columns} camps' smoke rose as {puffs} puffs with {ravens} crows; {puffsAfter} puffs and {ravensAfter} crows after the news is gone";
+        }
+
+        GD.Print($"Smoke atmosphere: two camps' smoke rises over the fog ({puffs} puffs), {ravens} crows circle over the trail; both go with the news");
+        return null;
+    }
+
+    // Step 3b wave 3б.18 (VIS-37): over a burnt camp in view a black column rises and, once the news is gone, dies down; fires burn at the edge of the
+    // fog on the tiles they are given and go out with them.
+    private static string? CheckBurntAndFires(WorldView view)
+    {
+        AmbientFx ambient = view.Ambient;
+        Vector2 middle = view.Camera.VisibleWorldRect.GetCenter();
+        (int x, int y) = Core.Geometry.IsoProjection.TileAtPixel((int)middle.X, (int)middle.Y);
+        ambient.ForcedBurnt = [new BurntColumn(97, x, y, 1000)];
+        ambient.ForcedEdgeFires = [(x - 2, y), (x - 4, y), (x - 6, y)];
+        ambient.LookAtSmoke();
+        for (int i = 0; i < 60; i++)
+        {
+            ambient._Process(0.05);
+        }
+
+        int strong = ambient.BurntPuffs();
+        int fires = ambient.EdgeFires.Count;
+        int columns = ambient.BurntColumns.Count;
+        ambient.ForcedBurnt = [];
+        ambient.ForcedEdgeFires = [];
+        ambient.LookAtSmoke();
+        // The last puffs live 12 s at most, and the next look of the omens (a second) drops the fires.
+        for (int i = 0; i < 400; i++)
+        {
+            ambient._Process(0.05);
+        }
+
+        int after = ambient.BurntPuffs();
+        int firesAfter = ambient.EdgeFires.Count;
+        ambient.ForcedBurnt = null;
+        ambient.ForcedEdgeFires = null;
+        if (columns != 1 || strong < 8 || fires != 3 || after > 0 || firesAfter != 0)
+        {
+            return $"atmosphere: a burnt camp shows {columns} black columns of {strong} puffs, {fires} fires at the fog's edge; {after} puffs and {firesAfter} fires after the news is gone";
+        }
+
+        GD.Print($"Smoke atmosphere: a burnt camp's black column rises ({strong} puffs) and goes with the news; {fires} fires burn at the fog's edge");
         return null;
     }
 

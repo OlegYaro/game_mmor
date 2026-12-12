@@ -122,13 +122,13 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
 
     /// <summary>
     /// Wave 6: the determinism of the bots of the living world — the same seed played twice gives the same days, cell by cell
-    /// (<c>DESIGN_AUDIT_DAYS</c> days, default 45, of subjugate_auto on the first seed).
+    /// (<c>DESIGN_AUDIT_DAYS</c> days, default 45, of take_auto on the first seed; subjugate_auto before step 4 wave 4.13).
     /// </summary>
     [Fact]
-    public void TheSubjugatingBotPlaysTheSameGameTwice()
+    public void TheTakingBotPlaysTheSameGameTwice()
     {
         SkipUnlessAsked();
-        StrategyEntry entry = StrategyCatalog.All.Single(e => e.Name == "subjugate_auto");
+        StrategyEntry entry = StrategyCatalog.All.Single(e => e.Name == "take_auto");
         ulong seed = ulong.Parse(Env("DESIGN_AUDIT_SEEDS", "1001").Split(',')[0].Trim(), CultureInfo.InvariantCulture);
         int days = int.Parse(Env("DESIGN_AUDIT_DAYS", "45"), CultureInfo.InvariantCulture);
         int size = int.Parse(Env("DESIGN_AUDIT_SIZE", "512"), CultureInfo.InvariantCulture);
@@ -159,7 +159,7 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
         string[] read =
         [
             .. StepTwoGauge.Strategies, "design", "idle", "hero_solo", "max_pop", "design_naive", "design_nopost", "design_edicts", "design_call",
-            DesignAuditThresholds.DesignVictoryBot, "campaign_auto", "campaign_ladders", "subjugate_auto", "captives_release", "captives_keep",
+            DesignAuditThresholds.DesignVictoryBot, "campaign_auto", "campaign_ladders", "take_auto", "captives_release", "captives_keep",
         ];
         Assert.Equal(read.Distinct().Order(StringComparer.Ordinal), StrategyCatalog.Checked.Select(e => e.Name).Order(StringComparer.Ordinal));
         Assert.InRange(StrategyCatalog.Checked.Count, 12, 18);
@@ -185,6 +185,12 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
             if (run.Last.Long("pois_empty") > DesignAuditThresholds.MaxEmptyPointsOfInterest)
             {
                 failures.Add($"{run.Key}: {run.Last.Get("pois_empty")} points of interest opened without a find");
+            }
+
+            // Step 4, wave 4.4 (P12 rewritten for the era, AX67): no bot meets an enemy engine before its town.
+            if (run.Last.Long("enemy_engine_raids_before_town") > DesignAuditThresholds.MaxEnemyEngineRaidsBeforeTown)
+            {
+                failures.Add($"{run.Key}: {run.Last.Get("enemy_engine_raids_before_town")} raids with an engine before the town");
             }
         }
 

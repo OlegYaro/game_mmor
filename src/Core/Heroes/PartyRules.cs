@@ -243,16 +243,19 @@ public static class PartyRules
     /// <summary>A raid on the settlement was repelled (<see cref="Raids.RaidTactics"/>): a deed milestone of the arc.</summary>
     internal static void OnRaidRepelled(Simulation sim) => OnDeed(sim, MilestoneKinds.RaidRepelled, -1);
 
-    /// <summary>The player's raid plundered the camp of <paramref name="faction"/> (<see cref="Raids.PlunderRules"/>).</summary>
-    internal static void OnCampPlundered(Simulation sim, int faction) => OnDeed(sim, MilestoneKinds.CampPlundered, faction);
+    /// <summary>
+    /// The player's raid plundered the camp of <paramref name="faction"/> (<see cref="Raids.PlunderRules"/>); step 3b, wave 3б.9: a raid's forward stand
+    /// (<paramref name="stand"/>) counts only for a milestone that counts stands (<see cref="MilestoneDef.Stands"/>).
+    /// </summary>
+    internal static void OnCampPlundered(Simulation sim, int faction, bool stand = false) => OnDeed(sim, MilestoneKinds.CampPlundered, faction, stand);
 
     /// <summary>
-    /// The player's raid destroyed the camp of <paramref name="faction"/>: it counts as plundered too, and the state milestones are
-    /// counted at once (the stronghold taken wins the party in the tick it falls).
+    /// The player's raid destroyed the camp of <paramref name="faction"/> (a stand: <paramref name="stand"/>, as in <see cref="OnCampPlundered"/>): it
+    /// counts as plundered too, and the state milestones are counted at once (the stronghold taken wins the party in the tick it falls).
     /// </summary>
-    internal static void OnCampDestroyed(Simulation sim, int faction)
+    internal static void OnCampDestroyed(Simulation sim, int faction, bool stand = false)
     {
-        OnDeed(sim, MilestoneKinds.CampPlundered, faction);
+        OnDeed(sim, MilestoneKinds.CampPlundered, faction, stand);
         if (sim.World is { } world && world.Chief.Outcome == None)
         {
             CheckState(sim, world);
@@ -260,10 +263,22 @@ public static class PartyRules
     }
 
     /// <summary>
-    /// The player's raid subjugated a camp (<see cref="Raids.SubjugationRules"/>): the state milestones are counted at once (a stronghold
+    /// The player's raid took a camp (<see cref="Raids.TakeRules"/>): the state milestones are counted at once (a stronghold
     /// subjugated is taken), so a release later cannot take the milestone back (a reached milestone stays reached).
     /// </summary>
     internal static void OnCampSubjugated(Simulation sim)
+    {
+        if (sim.World is { } world && world.Chief.Outcome == None)
+        {
+            CheckState(sim, world);
+        }
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.14 (A3-33): a stronghold fell with its chief fallen, fled or yielded (<see cref="ChiefHallRules.OnFell"/>): the state milestones
+    /// are counted at once (the hall won is «stronghold taken»).
+    /// </summary>
+    internal static void OnHallWon(Simulation sim)
     {
         if (sim.World is { } world && world.Chief.Outcome == None)
         {
@@ -412,15 +427,16 @@ public static class PartyRules
         return true;
     }
 
-    // A deed: the next milestone is reached when it is of the deed's kind (and side); then the states that hold after it count too.
-    private static void OnDeed(Simulation sim, string kind, int faction)
+    // A deed: the next milestone is reached when it is of the deed's kind (and side; a deed on a stand only when it counts stands); then the states
+    // that hold after it count too.
+    private static void OnDeed(Simulation sim, string kind, int faction, bool stand = false)
     {
         if (sim.World is not { } world || world.Chief.Outcome != None || NextMilestone(sim) is not { } m)
         {
             return;
         }
 
-        if (string.Equals(m.Kind, kind, StringComparison.Ordinal) && (m.Side is null || (faction >= 0 && IsOfSide(sim.Content, faction, m.Side))))
+        if (string.Equals(m.Kind, kind, StringComparison.Ordinal) && (!stand || m.Stands) && (m.Side is null || (faction >= 0 && IsOfSide(sim.Content, faction, m.Side))))
         {
             Reach(sim, world, world.Chief.Milestone);
             CheckState(sim, world);
@@ -575,55 +591,90 @@ public static class PartyRules
                 // With every camp of a raiding race destroyed no raid comes any more, so the arc cannot stall on it.
                 return (NoRaiderLeft(sim) ? 1 : 0, 1);
             case MilestoneKinds.CampPlundered:
-                // With every camp of the side destroyed there is none to plunder, so the arc cannot stall on it.
-                return (NoCampLeft(sim, m.Side!) ? 1 : 0, 1);
+                // With every camp of the side destroyed there is none to plunder, so the arc cannot stall on it. Step 3b, wave 3б.9 (P-314): for a
+                // milestone that counts stands, a stand the player took stays taken — it counts even when it burnt before the milestone came next.
+                return (NoCampLeft(sim, m.Side!) || (m.Stands && StandTaken(sim, m.Side!)) ? 1 : 0, 1);
             case MilestoneKinds.Era:
                 int wanted = sim.Content.TryGet(m.Era!, out EraDef era) ? era.Order : int.MaxValue;
                 return (sim.World is null ? 0 : Construction.CurrentEra(sim).Order, wanted);
             case MilestoneKinds.CampFound:
-                return (CampFound(sim, m.Side!) ? 1 : 0, 1);
+                return (CampFound(sim, m.Side!, m.Stands) ? 1 : 0, 1);
             case MilestoneKinds.HordeBeaten:
                 // Step 2 wave 2.5: with no camp of the side left nobody calls a Horde, so that counts too (the arc never stalls on it).
                 return (HordeRules.IsBeaten(sim) || NoCampLeft(sim, m.Side!) ? 1 : 0, 1);
             case MilestoneKinds.StrongholdTaken:
                 // Wave 4b (Г7): the beaten Horde's stronghold taken; with no camp of the side left nobody calls a Horde, so that counts too.
-                return (HordeRules.StrongholdTaken(sim) || NoCampLeft(sim, m.Side!) ? 1 : 0, 1);
+                // Step 4, wave 4.14 (A3-33, small decision 24): a stronghold of the side plundered or taken with its chief fallen, fled or yielded.
+                return (HordeRules.StrongholdTaken(sim) || NoCampLeft(sim, m.Side!) || HallWon(sim, m.Side!) ? 1 : 0, 1);
             default:
                 return (0, 1);
         }
     }
 
-    // Every camp of `side` is destroyed, and there was one.
-    private static bool NoCampLeft(Simulation sim, string side)
+    // Step 4, wave 4.14 (A3-33): the hall of a stronghold of `side` is won (ChiefHallRules.OnFell).
+    private static bool HallWon(Simulation sim, string side)
     {
-        int camps = Camps(sim, side);
-        return camps > 0 && CampsDestroyed(sim, side) == camps;
-    }
-
-    // Every camp of a race that raids (races.json "raids") is destroyed, and there was one: nobody is left to send a raid.
-    private static bool NoRaiderLeft(Simulation sim)
-    {
-        int camps = 0;
-        int destroyed = 0;
-        foreach (SettlementRecord s in sim.World?.Factions.Settlements ?? [])
+        foreach (ChiefHall hall in sim.World?.Factions.ChiefHalls.Halls ?? [])
         {
-            if (FactionIds.IsAi(sim.Content, s.Faction) && FactionIds.RaceOf(sim.Content, s.Faction).Raids)
+            if (hall.Won && StrategicSettlements.TryGet(sim.World!, hall.Settlement, out SettlementRecord s) && IsOfSide(sim.Content, s.Faction, side))
             {
-                camps++;
-                destroyed += s.State == SettlementState.Destroyed ? 1 : 0;
+                return true;
             }
         }
 
-        return camps > 0 && destroyed == camps;
+        return false;
+    }
+
+    // Step 3b, wave 3б.9: the player plundered or burnt a stand of `side`.
+    private static bool StandTaken(Simulation sim, string side) =>
+        sim.World is { } world && world.Factions.Settlements.Any(s => Raids.StandRules.IsTaken(s) && IsOfSide(sim.Content, s.Faction, side));
+
+    // Every camp of `side` is destroyed or taken, and there was one. Step 4, wave 4.13 (A3-21): a taken camp never raids, calls or joins a
+    // Horde, so with the rest burnt nobody is left to do what the milestone waits for and the arc must not stall on it.
+    private static bool NoCampLeft(Simulation sim, string side)
+    {
+        int camps = 0;
+        int gone = 0;
+        foreach (SettlementRecord s in sim.World?.Factions.Settlements ?? [])
+        {
+            if (IsOfSide(sim.Content, s.Faction, side) && !s.IsStand)
+            {
+                camps++;
+                gone += s.State == SettlementState.Destroyed || s.IsSubjugated ? 1 : 0;
+            }
+        }
+
+        return camps > 0 && gone == camps;
+    }
+
+    // Every camp of a race that raids (races.json "raids") is destroyed or taken (wave 4.13), and there was one: nobody is left to send a raid.
+    private static bool NoRaiderLeft(Simulation sim)
+    {
+        int camps = 0;
+        int gone = 0;
+        foreach (SettlementRecord s in sim.World?.Factions.Settlements ?? [])
+        {
+            if (FactionIds.IsAi(sim.Content, s.Faction) && FactionIds.RaceOf(sim.Content, s.Faction).Raids && !s.IsStand)
+            {
+                camps++;
+                gone += s.State == SettlementState.Destroyed || s.IsSubjugated ? 1 : 0;
+            }
+        }
+
+        return camps > 0 && gone == camps;
     }
 
     // Step 2 wave 2.5: a camp of `side` the player knows (its mark on the map: a scout's report, the hunters' word, a sight), or one he
-    // destroyed already (a destroyed camp leaves the map but was found).
-    private static bool CampFound(Simulation sim, string side)
+    // destroyed already (a destroyed camp leaves the map but was found). Step 3b, wave 3б.8: a raid's stand is no camp of the arc (a left stand is
+    // «destroyed» without being found). Wave 3б.9 (P-314): for a milestone that counts stands (`stands`), a stand the player knows standing, or one
+    // he took (StandRules.IsTaken: he found it to take it), counts too.
+    private static bool CampFound(Simulation sim, string side, bool stands)
     {
         foreach (SettlementRecord s in sim.World?.Factions.Settlements ?? [])
         {
-            if (IsOfSide(sim.Content, s.Faction, side) && (s.State == SettlementState.Destroyed || Raids.Scouting.IsKnownCamp(sim, s.Id)))
+            bool counts = s.IsStand ? stands && (Raids.StandRules.IsTaken(s) || Raids.Scouting.IsKnownCamp(sim, s.Id))
+                : s.State == SettlementState.Destroyed || Raids.Scouting.IsKnownCamp(sim, s.Id);
+            if (IsOfSide(sim.Content, s.Faction, side) && counts)
             {
                 return true;
             }
@@ -639,7 +690,7 @@ public static class PartyRules
         int count = 0;
         foreach (SettlementRecord s in sim.World?.Factions.Settlements ?? [])
         {
-            if (IsOfSide(sim.Content, s.Faction, side) && (!destroyedOnly || s.State == SettlementState.Destroyed))
+            if (IsOfSide(sim.Content, s.Faction, side) && !s.IsStand && (!destroyedOnly || s.State == SettlementState.Destroyed))
             {
                 count++;
             }

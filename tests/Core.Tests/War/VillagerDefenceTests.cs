@@ -112,7 +112,7 @@ public sealed class VillagerDefenceTests
         Position p = sim.Positions.Get(farmer);
         CombatRules.SetOrder(sim, farmer, new CombatOrder(CombatOrderKind.Hold, (p.TileY * world.Size) + p.TileX, EntityId.None, CombatStance.Hold, sim.Tick, ByPlayer: true));
         Assert.False(AlarmRules.IsOn(sim));
-        sim.Enqueue(new CommandReleaseCommand(new UnitSelection([farmer])));
+        sim.Enqueue(UnitOrderCommand.Release(new UnitSelection([farmer])));
         sim.Step();
         Assert.False(world.CombatOrders.Has(farmer));
         Assert.False(CommandOrders.IsCommandable(sim, farmer)); // still takes no new orders in peace

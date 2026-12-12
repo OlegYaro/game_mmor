@@ -44,6 +44,7 @@ public partial class FactionsPane : HubPane
     private string _detailsShown = string.Empty;
     private bool _languageDirty = true;
     private int _selected = -1;
+    private int _asking = -1;
 
     /// <summary>
     /// Raised by the action of a faction that is not hostile (wave 1a, ONB-007): asks for the trade window. The owner opens it.
@@ -314,7 +315,7 @@ public partial class FactionsPane : HubPane
             Func<string, string> tr = key => Tr(key);
             foreach (FactionSettlementView s in chosen.Settlements.Where(s => s.State == "subjugated"))
             {
-                string? why = SubjugationRules.WhyNotRelease(sim, s.Id);
+                string? why = TakeRules.WhyNotRelease(sim, s.Id);
                 rows.Add(new DeedRow(FactionsText.SubjugatedLine(s, tr),
                 [
                     new DeedButton("release_camp_" + s.Id, Tr("ui.factions.camp.release"), why is null ? Tr("ui.factions.camp.release.tip") : FactionsText.ReleaseRefusal(why, tr), why is not null,
@@ -324,13 +325,40 @@ public partial class FactionsPane : HubPane
 
             foreach (FactionCaptiveView c in chosen.Captives)
             {
-                rows.Add(new DeedRow(FactionsText.CaptiveLine(c, tr),
+                // Step 3b, wave 3б.6 (A2-20, A2-21): «Допросить ▾» opens the three ways under the row, «Отпустить и проследить» sends a scout after it.
+                int id = c.Id;
+                string? release = CaptiveRules.WhyNotRelease(sim, id);
+                string? follow = CaptiveFollow.WhyNot(sim, id);
+                bool askable = FactionsText.CanBeAsked(sim, id);
+                bool open = askable && _asking == id;
+
+                // Step 4, wave 4.18 (A3-30): «В ученики» for a captive of a unit with masters while something is left to teach.
+                string? apprentice = CaptiveRules.WhyNotApprentice(sim, id);
+                DeedButton[] master = apprentice is CaptiveRules.NoMaster || Core.Heroes.WarTrophyRules.Rules(sim) is null
+                    ? []
+                    : [new DeedButton("captive_apprentice_" + id, Tr("ui.factions.captive.apprentice"),
+                        apprentice is null ? FactionsText.ApprenticeTip(sim, tr) : FactionsText.CaptiveRefusal(apprentice, tr), apprentice is not null,
+                        () => Host?.Send(new CaptiveOrderCommand(id, CaptiveOrder.Apprentice)))];
+                rows.Add(new DeedRow(FactionsText.CaptiveLineWithTalk(sim, c, tr),
                 [
-                    new DeedButton("captive_release_" + c.Id, Tr("ui.factions.captive.release"), FactionsText.ReleaseTip(sim, tr), false,
-                        () => Host?.Send(new CaptiveReleaseCommand(c.Id))),
-                    new DeedButton("captive_ransom_" + c.Id, FactionsText.RansomLabel(c, tr), FactionsText.RansomTip(c, tr, sim), c.RansomRefusal is not null,
-                        () => Host?.Send(new CaptiveRansomCommand(c.Id))),
+                    .. master,
+                    new DeedButton("captive_release_" + id, Tr("ui.factions.captive.release"),
+                        release is null ? FactionsText.ReleaseTip(sim, tr) : FactionsText.CaptiveRefusal(release, tr), release is not null,
+                        () => Host?.Send(new CaptiveOrderCommand(id, CaptiveOrder.Release))),
+                    new DeedButton("captive_ransom_" + id, FactionsText.RansomLabel(c, tr), FactionsText.RansomTip(c, tr, sim), c.RansomRefusal is not null,
+                        () => Host?.Send(new CaptiveOrderCommand(id, CaptiveOrder.Ransom))),
+                    new DeedButton("captive_ask_" + id, Tr(open ? "ui.factions.captive.ask.close" : "ui.factions.captive.ask"), FactionsText.AskTip(sim, id, tr), !askable,
+                        () => ToggleAsk(id)),
+                    new DeedButton("captive_follow_" + id, Tr("ui.factions.captive.follow"), FactionsText.FollowTip(sim, id, tr), follow is not null,
+                        () => Host?.Send(new CaptiveOrderCommand(id, CaptiveOrder.ReleaseFollow))),
                 ]));
+                if (open)
+                {
+                    rows.Add(new DeedRow(string.Empty, [.. new[] { (InterrogationWay.Intimidate, CaptiveOrder.Intimidate), (InterrogationWay.Bribe, CaptiveOrder.Bribe),
+                        (InterrogationWay.Feed, CaptiveOrder.Feed) }.Select(w => new DeedButton("captive_" + CaptiveOrderNames.Ways[(int)w.Item1] + "_" + id,
+                            FactionsText.WayLabel(sim, w.Item1, tr), FactionsText.WayTip(sim, id, w.Item1, tr), Interrogation.WhyNot(sim, id, w.Item1) is not null,
+                            () => Ask(id, w.Item2)))]));
+                }
             }
         }
 
@@ -356,12 +384,17 @@ public partial class FactionsPane : HubPane
 
         foreach (DeedRow row in rows)
         {
-            Label label = UiTheme.Label(row.Text);
-            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            _deeds.AddChild(label);
-            _deedLabels.Add(label);
-            var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+            if (row.Text.Length > 0)
+            {
+                Label label = UiTheme.Label(row.Text);
+                label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                _deeds.AddChild(label);
+                _deedLabels.Add(label);
+            }
+
+            // Wave 3б.6: a captive's row holds four orders, so the buttons wrap in the narrow column of the map's dossier.
+            var line = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore }; // the theme's flow spacing (SpaceS both ways) wraps the buttons
             foreach (DeedButton spec in row.Buttons)
             {
                 var button = new KitButton(spec.Name, ButtonKind.Secondary, spec.Text);
@@ -381,6 +414,36 @@ public partial class FactionsPane : HubPane
 
             _deeds.AddChild(line);
         }
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.6 (the search card's «Допросить пленного»): chooses <paramref name="faction"/> and opens the ways of asking of its captive
+    /// <paramref name="captive"/> under its row.
+    /// </summary>
+    public void AskCaptive(int faction, int captive)
+    {
+        _asking = captive;
+        Select(faction);
+    }
+
+    /// <summary>The captive whose ways of asking are open under its row, or −1 (smoke tests).</summary>
+    public int Asking => _asking;
+
+    // «Допросить ▾» opens (or closes) the ways of asking under the captive's row.
+    private void ToggleAsk(int captive)
+    {
+        _asking = _asking == captive ? -1 : captive;
+        if (IsOpen)
+        {
+            Refresh();
+        }
+    }
+
+    // A way was chosen: the order goes, the ways close.
+    private void Ask(int captive, CaptiveOrder order)
+    {
+        _asking = -1;
+        Host?.Send(new CaptiveOrderCommand(captive, order));
     }
 
     private sealed record DeedButton(string Name, string Text, string Tip, bool Disabled, Action Press);

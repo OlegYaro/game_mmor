@@ -45,7 +45,7 @@ public sealed class M4ScenarioTests(ITestOutputHelper output)
         Assert.Equal(M4Scenario.Options, golden.Replay.NewGame);
         Assert.InRange(golden.Replay.EndTick, 1, M4Scenario.TickBudget);
         Assert.Single(golden.Replay.Commands, c => c.Command is DevForceRaidCommand);
-        Assert.Equal(2, golden.Replay.Commands.Count(c => c.Command is SetRaidModeCommand));
+        Assert.Equal(2, golden.Replay.Commands.Count(c => c.Command is CampaignSetCommand { HeroRaid: true }));
 
         ReplayPlayer player = ReplayPlayer.Start(golden.Replay, SimTestData.Real);
         var events = new List<FactionEvent>();

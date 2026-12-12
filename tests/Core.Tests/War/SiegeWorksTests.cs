@@ -58,12 +58,12 @@ public sealed class SiegeWorksTests
         Assert.True(CommandOrders.TryGetSquadMember(sim, ram, out SquadMember member));
         Assert.Equal(SquadRole.Engine, member.Role);
 
-        sim.Enqueue(new CommandAttackCommand(new UnitSelection([ram]), orc));
+        sim.Enqueue(UnitOrderCommand.Attack(new UnitSelection([ram]), orc));
         sim.Step();
         Assert.Contains(world.CombatEvents, e => e.Kind == CombatEventKind.OrderSkipped && e.Subject == ram && e.Reason == CommandOrders.Engine);
         Assert.False(world.CombatOrders.Has(ram));
 
-        sim.Enqueue(new CommandMoveCommand(new UnitSelection([ram]), x + 5, y + 2));
+        sim.EnqueueMove(new UnitSelection([ram]), x + 5, y + 2);
         sim.Step();
         Assert.Equal(CombatOrderKind.Move, world.CombatOrders.Get(ram).Kind);
         StepUntil(sim, () => !world.Movers.Get(ram).IsMoving, 600);

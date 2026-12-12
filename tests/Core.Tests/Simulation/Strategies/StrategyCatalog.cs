@@ -30,6 +30,10 @@ internal static class StrategyCatalog
             Bows = true, // wave 2: the towers of the design need archers, archers need bows (a second forge on bows)
             Blueprints = true, // step 3a (A1-03): a building short of materials goes up as a blueprint
             Amenities = true, // step 3a, wave 3а.3 (A1-09, AX28): the treasury goes to the well, roads, tavern, market, chapel and paving
+            BurnsStands = true, // step 3b, wave 3б.9 (A2-17): a found stand is burnt once the army is up to its garrison
+            WatchesStands = true, // step 3b, wave 3б.13 (A2-24): a scout of a lodge with room watches a found stand
+            TakeWhenEven = true, // step 4, wave 4.13 (A3-21): a camp its card calls even is taken by a campaign instead of the hero's raid
+            Infirmary = true, // step 4, wave 4.17 (A3-29): an infirmary in the town
 
             // Step 3a, wave 3а.5 (A1-27): no ring order — with it the quick gauge repelled 714 ‰ of the raids (857 ‰ when the ring waited for its
             // whole price, 571 ‰ with the towers first) against 1000 ‰ by segments: the ring's blueprints take the wood in order and the
@@ -87,6 +91,15 @@ internal static class StrategyCatalog
             Scouts = true,
             Guards = 24,
             Archers = 8,
+            LevyArmy = true, // step 4, wave 4.5 (A3-22): the army grows out of the levy to the campaign's ceiling
+            SiegeDays = ["blockade", "bombard"], // step 4, wave 4.11 (A3-05): a day of blockade, a day of bombardment (with a catapult), then the storm
+            StrongholdPlatform = ["siege_trebuchet"], // step 4, wave 4.12 (A3-09): a trebuchet by the field camp before the stronghold
+            StrongholdSiegeDays = ["bombard", "bombard"], // and two days of its stones on the towers
+            ChiefDuel = true, // step 4, wave 4.14 (A3-33): the duel in the chief's hall from botDuelPermille on
+            ReadsAdvice = true, // step 4, wave 4.15 (A3-04): «что взять» — the train the advice names
+            Infirmary = true, // step 4, wave 4.17 (A3-29): an infirmary in the town
+            BurnsStands = true, // step 3b, wave 3б.9 (A2-17)
+            WatchesStands = true, // step 3b, wave 3б.13 (A2-24): its lodge has the scouts design lacks
         }, _all),
         Settler(new SettlerOptions
         {
@@ -94,6 +107,8 @@ internal static class StrategyCatalog
             Description = "Как design, но свой набег — поход одним действием (волна 5b-2): «Выступить» и, когда лагерь разбит, «Штурм!»; без лестниц, тарана и микро (07_critic_siege С22).",
             Bows = true,
             Campaign = CampaignTactic.Auto,
+            SiegeDays = ["blockade", "bombard"], // step 4, wave 4.11 (A3-05)
+            ReadsAdvice = true, // step 4, wave 4.15 (A3-04): «что взять» — the train the advice names
         }, _normal),
         Settler(new SettlerOptions
         {
@@ -101,14 +116,15 @@ internal static class StrategyCatalog
             Description = "Как campaign_auto, но перед штурмом половина мечников похода несёт лестницу к самому слабому участку стены и лезет по ней, остальные штурмуют ворота (06_siege_research §7.3, как assault_ladders).",
             Bows = true,
             Campaign = CampaignTactic.Ladders,
+            SiegeDays = ["blockade", "bombard"], // step 4, wave 4.11 (A3-05)
         }, _normal),
         Settler(new SettlerOptions
         {
-            Name = "subjugate_auto",
-            Description = "Подчинение лагерей (волна 6): как campaign_auto, но лагерь не грабит, а подчиняет и отпускает пленных (заказы соседей вырезаны в шаге 2, волна 2.4а; цель «Замирить край» вырезана в шаге 2, волна 2.5: одна летопись).",
+            Name = "take_auto",
+            Description = "«Взять» лагеря (волна 6 «подчинить»; шаг 4, волна 4.13): как campaign_auto, но лагерь не грабит, а берёт и отпускает пленных (заказы соседей вырезаны в шаге 2, волна 2.4а; цель «Замирить край» вырезана в шаге 2, волна 2.5: одна летопись).",
             Bows = true,
             Campaign = CampaignTactic.Auto,
-            Subjugate = true,
+            Take = true,
             Captives = CaptivePolicy.Release,
         }, _normal),
         Settler(new SettlerOptions
@@ -130,6 +146,16 @@ internal static class StrategyCatalog
         // ------------------------------------------------------------ journal: exploits and comparisons, no thresholds of their own
 
         new("greedy", () => new GreedyStrategy(), _normalPeaceful, Journal: true),
+
+        // Step 3b, wave 3б.6 (A2-21): captives_release, but the first captive of a repelled raid goes home with a scout behind it (no raid trail first).
+        Settler(new SettlerOptions
+        {
+            Name = "captives_follow",
+            Description = "Как captives_release, но по следу набега не ходит: первого пленного держит, пока следопыт свободен, и отпускает его со следопытом следом (волна 3б.6, A2-21: «Отпустить и проследить»); без порогов.",
+            Bows = true,
+            Raid = false,
+            Captives = CaptivePolicy.Follow,
+        }, _normal) with { Journal = true },
 
         // Step 3a, wave 3а.6 (UX-09): the novice who turns the steward to «строить» and otherwise follows the hints; compared with design
         // (STEP3A-GAUGE.md, «Волна 3а.6»).
@@ -278,12 +304,12 @@ internal static class StrategyCatalog
         }, _normal, journal: true),
         Settler(new SettlerOptions
         {
-            Name = "subjugate_all",
-            Description = "Сценарий 15 (итерация 2, Б20): как subjugate_auto, но лагеря не держит — ни отпущенных пленных, ни аванпостов у лагерей; дань без удержания гаснет. "
+            Name = "take_all",
+            Description = "Сценарий 15 (итерация 2, Б20; шаг 4, волна 4.13: «Взять всех»): как take_auto, но лагерям ничего не даёт — ни отпущенных пленных, ни аванпостов у лагерей; клан приходит отбить каждый. "
                 + "Выступает с 12-го дня: с волны 4a лагерь становится боевым к 20-му дню (очки роста), а боевой лагерь походом не берётся (_blockers W4A4-B3).",
             Bows = true,
             Campaign = CampaignTactic.Auto,
-            Subjugate = true,
+            Take = true,
             RaidDay = 12, // wave 4a (Г6): the camp grows into a warcamp by day 20 (200 growth points at 10 a day), before the old day 20 of the bot
         }, _normal, journal: true),
         Settler(new SettlerOptions

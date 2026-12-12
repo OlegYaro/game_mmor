@@ -249,6 +249,68 @@
                 "minimum": 0,
                 "maximum": 1000,
                 "description": "A settlement with fewer residents waits for its first raid until minDay."
+              },
+              "composition": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "unit": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 40
+                    }
+                  },
+                  "required": [
+                    "unit",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "default": null,
+                "description": "Step 4 (A2-28): the first raid's units (no engine); none: composed like any other raid."
+              },
+              "arrivalHour": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null,
+                "minimum": 0,
+                "maximum": 23,
+                "description": "Step 4 (A2-28): the clock hour the first raid arrives at, the first such hour once it may; none: whenever it may."
+              },
+              "maxStacks": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Step 4 (A2-28): most loads the first raid carries off the map in all; 0: as many as any raid."
+              },
+              "rumourHours": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 240,
+                "description": "Step 4 (A2-28): the first raid is decided at least this many game hours before it arrives (the rumour); 0: as any raid."
+              },
+              "tier": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null,
+                "description": "Step 4 (A2-28): the id of the step of the ladder the first raid takes (its objective); none: its step by the ladder."
               }
             },
             "required": [
@@ -665,6 +727,572 @@
             "minimum": 0,
             "maximum": 100000,
             "description": "Step 3a (A1-26): a load of a storage in the posad (outside the walls that close the center in) counts this many thousandths of its value when a raider picks its loot, so the posad is robbed first; 1000: no preference (provisional)."
+          },
+          "trail": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "baseStrength": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Strength of every trail, in thousandths of a sure read."
+              },
+              "perFighter": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Strength per fighter that walked it (the party on the way there, the survivors on the way back)."
+              },
+              "maxStrength": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "The base and the fighters together never exceed this; the bonuses come on top."
+              },
+              "retreatBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The way back is this much stronger."
+              },
+              "lootBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "...and this much more when the raiders carried loot off."
+              },
+              "fledBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "...and this much more when the player broke the raid and some fled."
+              },
+              "decayPermillePerDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Thousandths of the strength lost for every whole day since the trail was laid."
+              },
+              "coldBelow": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A trail weaker than this is cold."
+              },
+              "maxTrails": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16,
+                "description": "Trails the world keeps, the newest."
+              },
+              "maxMarks": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 64,
+                "description": "Most marks of one trail (a longer route is thinned evenly, its ends kept)."
+              },
+              "haltEveryMarks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64,
+                "description": "Every this many marks is a halt."
+              },
+              "townStepTicks": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Step 3b (A2-12): while a raid retreats, every this many ticks the tiles of its fighters inside the territory are written into the town stretch of its way back."
+              },
+              "townMaxTiles": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 256,
+                "description": "Most tiles of the town stretch of a way back; 0: none."
+              },
+              "townSpacingTiles": {
+                "type": "integer",
+                "default": 1,
+                "minimum": 1,
+                "maximum": 64,
+                "description": "A fighter's tile is written only this many tiles or more from every tile written before."
+              }
+            },
+            "required": [
+              "baseStrength",
+              "perFighter",
+              "maxStrength",
+              "retreatBonus",
+              "lootBonus",
+              "fledBonus",
+              "decayPermillePerDay",
+              "coldBelow",
+              "maxTrails",
+              "maxMarks",
+              "haltEveryMarks"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 3b (A2-01): the trail a raid leaves on the world map — how strong it is laid and how it cools. Omitted: raids leave no trail."
+          },
+          "warPaths": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "wearPerRaid": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Wear a raid adds to its camp's path when it is decided."
+              },
+              "wearPerSurvivor": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Wear every survivor adds when the raid is home."
+              },
+              "fadeDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "A path no raid walked for this many whole days is forgotten."
+              },
+              "wornAt": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "A path is worn (shown on the map, read more easily) from this wear on."
+              }
+            },
+            "required": [
+              "wearPerRaid",
+              "wearPerSurvivor",
+              "fadeDays",
+              "wornAt"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 3b (WLD-11): the camps' war paths — a raid marches along its camp's path and enters where it crosses into the territory. Omitted: raids come along the straight line."
+          },
+          "approachTiles": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 1024,
+            "description": "Step 3b (VIS-25): a raid's fighters appear this many tiles further out than its entry, along the way it came, walk in and leave there. 0: at the entry."
+          },
+          "tiers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "minFighters": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000,
+                  "description": "The fewest fighters the step is told as (the band in the letter); the points decide how many come."
+                },
+                "maxFighters": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000,
+                  "description": "Most fighters of a raid of this step (at most the raid's maxFighters)."
+                },
+                "engines": {
+                  "type": "boolean",
+                  "description": "True: the plan may buy siege engines; false: infantry only."
+                },
+                "objective": {
+                  "type": "string",
+                  "description": "Where it goes: edge (the storage nearest to its entry, else a field, outside the walls; flees from soldiers), storage (the richest storage it can reach), center (the settlement's center, storming walls)."
+                },
+                "retreatAtPermille": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "The raid turns back once its living fighters are at most this share of those that came, in thousandths."
+                },
+                "minPlayerEra": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                  "description": "The player's era (eras.json id) from which this step comes."
+                },
+                "minCampLevel": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16,
+                  "description": "The source camp's level (from 1) from which this step comes."
+                }
+              },
+              "required": [
+                "id",
+                "minFighters",
+                "maxFighters",
+                "engines",
+                "objective",
+                "retreatAtPermille",
+                "minPlayerEra",
+                "minCampLevel"
+              ],
+              "additionalProperties": false
+            },
+            "default": null,
+            "description": "Step 3b (A2-26): the ladder of threats, lowest first — theft, foray, raid, assault. A raid the camps decide takes the highest step both the player's era and its camp's level reached. Omitted: every raid as before."
+          },
+          "fleeAtSoldierTiles": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 64,
+            "description": "Step 3b (A2-26): thieves (a step with the objective edge) turn back once a soldier of the player is this many tiles from one of them."
+          },
+          "stands": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "standMinTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4096,
+                "description": "The stand stands at least this many tiles from the town's center."
+              },
+              "standMaxTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4096,
+                "description": "...and at most this many."
+              },
+              "standClearance": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4096,
+                "description": "...and at least this many from any other standing settlement and every site of the generator."
+              },
+              "standGarrison": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "The stand's garrison when it is pitched, in raid points."
+              },
+              "standGrowthPermillePerDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "The garrison grows by this share of standGarrison a day, in thousandths (hour by hour, off the map)."
+              },
+              "standGarrisonMax": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "The garrison never grows above this; survivors beyond it go home to the camp."
+              },
+              "standLeaveDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "A stand no raid set out from for this many whole days is left."
+              },
+              "noPitchInWinter": {
+                "type": "boolean",
+                "description": "True: no stand is pitched in winter (the raid comes from its camp); a stand pitched before stays."
+              },
+              "standCampaignCap": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Most fighters a campaign on a stand takes (militia counted), and no siege engine."
+              },
+              "standGlory": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "The chief's fame for a stand plundered or burnt."
+              },
+              "standPeaceDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A stand plundered or burnt keeps its clan's raids away this many whole days; no retaliation for it."
+              }
+            },
+            "required": [
+              "standMinTiles",
+              "standMaxTiles",
+              "standClearance",
+              "standGarrison",
+              "standGrowthPermillePerDay",
+              "standGarrisonMax",
+              "standLeaveDays",
+              "noPitchInWinter",
+              "standCampaignCap",
+              "standGlory",
+              "standPeaceDays"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 3b (A2-17): a camp's first raid pitches a forward stand on its war path, and its raids set out from there. Omitted: no stands, every raid from its camp."
+          },
+          "abduction": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "abductPerRaid": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16,
+                "description": "Most residents one raid carries off."
+              },
+              "abductReachTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8,
+                "description": "A retreating raider seizes a resident this many tiles (Chebyshev) from him."
+              },
+              "clothBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The way back of a raid that carries a resident off shows rags and is this much stronger."
+              },
+              "firstRaidSafe": {
+                "type": "boolean",
+                "description": "True: nobody is carried off before the first raid on the player has ended."
+              }
+            },
+            "required": [
+              "abductPerRaid",
+              "abductReachTiles",
+              "clothBonus",
+              "firstRaidSafe"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 3b (A2-19): a raid that leaves on its own carries a resident off; he waits at its camp or stand, without a term, until the player takes it. Omitted: nobody is carried off."
+          },
+          "searchRewards": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "lootKeepDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Whole days the loot lies at the raiders' camp or stand before it is eaten up."
+              },
+              "lootReturnBonusPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "The loot taken back from its holder in time comes with this many thousandths more."
+              },
+              "watchDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Most whole days a scout watches a found camp or stand."
+              },
+              "watchAmbushPermilleHour": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Chance per hour, in thousandths, that the watching scout is ambushed (wounded, he walks home)."
+              },
+              "knownWarnBonusTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000,
+                "description": "A raid from a camp or stand the player found is told this many ticks earlier."
+              }
+            },
+            "required": [
+              "lootKeepDays",
+              "lootReturnBonusPermille",
+              "watchDays",
+              "watchAmbushPermilleHour",
+              "knownWarnBonusTicks"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 3b (A2-18, A2-24): the rewards of the search — the loot lies at the raiders' camp for a while and comes back when the player takes it; a scout watches a found camp; a found clan's raid is told earlier. Omitted: none of them."
+          },
+          "fork": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "minSurvivors": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 1000,
+                "description": "A way back forks only when at least this many walk home."
+              },
+              "permille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The chance, in thousandths, that such a way back forks."
+              },
+              "waitHours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 72,
+                "description": "Game hours the scout waits at the fork for the player's word."
+              },
+              "maxLetters": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16,
+                "description": "Most letters about one fork; past them the scout takes the stronger way without asking."
+              }
+            },
+            "required": [
+              "minSurvivors",
+              "permille",
+              "waitHours",
+              "maxLetters"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 3b (A2-07): the way back of a raid may fork — some of the survivors walk off to an abandoned site (or, from a stand, to its camp); the scout at the fork writes and waits for the player's word. Omitted: no fork."
+          },
+          "warReadiness": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "eras": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "era": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "points": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "era",
+                    "points"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Points of each era of the player; an era not listed counts 0."
+              },
+              "perResident": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Points per resident of the player."
+              },
+              "maxResidents": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Most residents that count."
+              },
+              "perSoldier": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Points per soldier (guards and archers) of the player."
+              },
+              "maxSoldiers": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Most soldiers that count."
+              },
+              "stoneWalls": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Points once a finished wall of the player stands above its wooden level."
+              },
+              "perTower": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Points per finished tower of the player."
+              },
+              "maxTowers": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "Most towers that count."
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "readiness": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "readiness"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The steps of the readiness the letters tell, lowest first."
+              }
+            },
+            "required": [
+              "eras",
+              "perResident",
+              "maxResidents",
+              "perSoldier",
+              "maxSoldiers",
+              "stoneWalls",
+              "perTower",
+              "maxTowers",
+              "steps"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 4 (A3-01): the player's readiness for war, 0…1000, by the era, the residents, the soldiers, the stone walls and the towers; the camps grow and learn their engines by it, and its steps come as letters. Omitted: always ready (1000), no letters."
           },
           "testRaidRules": {
             "type": [

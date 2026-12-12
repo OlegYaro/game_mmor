@@ -18,8 +18,13 @@ public partial class LetterCard : PanelContainer
 {
     private const string OkKey = "letter.button.ok";
     private const string ShowKey = "letter.button.show";
+    private const string ShowMapKey = "letter.button.show_map";
+
+    // [на глаз] Height of the camp's sketch above the words of its letter, in design pixels.
+    private const float SketchHeight = 150f;
     private const string RetaliateKey = "letter.button.retaliate";
     private const string TrackKey = "letter.button.track";
+    private const string SearchKey = "letter.button.search";
 
     private TextureRect _seal = null!;
     private Label _title = null!;
@@ -29,8 +34,28 @@ public partial class LetterCard : PanelContainer
     private Button _extra = null!;
     private Button _retaliate = null!;
     private Button _track = null!;
+    private Button _search = null!;
+    private Button _review = null!;
+    private Button _muster = null!;
+    private CampSketchView _sketchView = null!;
+    private int _foundCamp;
     private Button _ok = null!;
+    private readonly Button[] _ways = new Button[2];
+    private readonly int[] _wayArgs = new int[2];
+    private Button _waySelf = null!;
     private TypeWriter _writer = null!;
+
+    /// <summary>Step 3b, wave 3б.14 (A2-07): true while a scout waits at a fork for the player's word; the game root sets it.</summary>
+    public static Func<bool>? ForkOpen { get; set; }
+
+    /// <summary>Step 3b, wave 3б.14 (A2-07): answers the scout at the fork (<c>ScoutOrderCommand</c> with the way); the game root sets it.</summary>
+    public static Action<int>? AnswerFork { get; set; }
+
+    /// <summary>True while the letter offers the ways of a fork (smoke tests and screenshots).</summary>
+    public bool ForkOffered => _waySelf.Visible;
+
+    /// <summary>The texts of the fork's buttons as shown, in order (the two ways, then «Решай сам»), or none (smoke tests).</summary>
+    public IReadOnlyList<string> ForkTexts => _waySelf.Visible ? [_ways[0].Text, _ways[1].Text, _waySelf.Text] : [];
 
     /// <summary>
     /// Iteration 2 И4: the camp an answer to the raid just ended would aim at (the last raid's source while it can be attacked), or 0; the
@@ -56,6 +81,45 @@ public partial class LetterCard : PanelContainer
 
     /// <summary>Concept rework step 1: who would go on the track now (the tooltip of an enabled «Пойти по следу»); the game root sets it.</summary>
     public static Func<string>? TrackNote { get; set; }
+
+    /// <summary>Step 3b wave 3б.5 (A2-04): true while there is an investigation to show on the board of the clues; the game root sets it.</summary>
+    public static Func<bool>? SearchAvailable { get; set; }
+
+    /// <summary>Step 3b wave 3б.5 (A2-04): opens the window «Мир» on the board of the clues; the game root sets it.</summary>
+    public static Action? Search { get; set; }
+
+    /// <summary>Step 3b wave 3б.16 (A2-29): true while the last raid can be reviewed; the game root sets it.</summary>
+    public static Func<bool>? ReviewAvailable { get; set; }
+
+    /// <summary>Step 3b wave 3б.16 (A2-29): lays the review of the last raid over the town; the game root sets it.</summary>
+    public static Action? Review { get; set; }
+
+    /// <summary>Step 3b wave 3б.17 (VIS-31): the sketch of the camp numbered so (null: none); the game root sets it.</summary>
+    public static Func<int, CampSketch?>? SketchOf { get; set; }
+
+    /// <summary>Step 3b wave 3б.17 (VIS-31): opens the card of the camp numbered so on the map for a march; the game root sets it.</summary>
+    public static Action<int>? Muster { get; set; }
+
+    /// <summary>The sketch of the camp the letter shows now, or null.</summary>
+    public CampSketch? ShownSketch => _sketchView.Sketch;
+
+    /// <summary>True while «Собрать войско» is offered.</summary>
+    public bool MusterOffered => _muster.Visible;
+
+    /// <summary>The button «Собрать войско».</summary>
+    public Button MusterButton => _muster;
+
+    /// <summary>True while the letter offers «Разбор» (smoke tests).</summary>
+    public bool ReviewOffered => _review.Visible;
+
+    /// <summary>«Разбор» itself (smoke tests press it as the player does).</summary>
+    public Button ReviewButton => _review;
+
+    /// <summary>True while the letter offers «Розыск» (smoke tests).</summary>
+    public bool SearchOffered => _search.Visible;
+
+    /// <summary>«Розыск» itself (smoke tests press it as the player does).</summary>
+    public Button SearchButton => _search;
 
     /// <summary>True while the letter offers «Ответный поход» (smoke tests).</summary>
     public bool RetaliationOffered => _retaliate.Visible;
@@ -127,6 +191,9 @@ public partial class LetterCard : PanelContainer
         head.AddChild(Crest);
         column.AddChild(head);
 
+        // Step 3b wave 3б.17 (VIS-31): the letter of a camp found carries its sketch in ink above the words.
+        _sketchView = new CampSketchView { Name = "CampSketch", CustomMinimumSize = new Vector2(0, SketchHeight), Visible = false };
+        column.AddChild(_sketchView);
         _body = new RichTextLabel
         {
             BbcodeEnabled = true,
@@ -155,11 +222,33 @@ public partial class LetterCard : PanelContainer
         _extra.ThemeTypeVariation = UiTheme.DangerButton;
         _retaliate = UiKit.Button(RetaliateKey, PressRetaliate);
         _track = UiKit.Button(TrackKey, PressTrack);
+        _search = UiKit.Button(SearchKey, PressSearch);
+        _review = UiKit.Button("letter.button.review", PressReview);
+        _muster = UiKit.Button("letter.button.muster", PressMuster);
         _ok = UiKit.Button(OkKey, Close);
         _ok.ThemeTypeVariation = UiTheme.AccentButton;
         _ok.CustomMinimumSize = new Vector2((2 * Tok.IconXl) + Tok.SpaceM, Tok.ButtonHeight);
+
+        // Step 3b, wave 3б.14 (A2-07): the fork's two ways and «Решай сам», a row of their own over the usual buttons.
+        var fork = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        for (int i = 0; i < _ways.Length; i++)
+        {
+            int index = i;
+            _ways[i] = UiKit.Button(string.Empty, () => PressFork(index));
+            _ways[i].AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+            _ways[i].Visible = false;
+            fork.AddChild(_ways[i]);
+        }
+
+        _waySelf = UiKit.Button("letter.button.fork_self", () => PressFork(-1));
+        _waySelf.Visible = false;
+        fork.AddChild(_waySelf);
+        column.AddChild(fork);
         buttons.AddChild(_show);
         buttons.AddChild(_extra);
+        buttons.AddChild(_review);
+        buttons.AddChild(_muster);
+        buttons.AddChild(_search);
         buttons.AddChild(_track);
         buttons.AddChild(_retaliate);
         buttons.AddChild(_ok);
@@ -185,16 +274,47 @@ public partial class LetterCard : PanelContainer
         _body.Text = DropCap(LineText.Of(card.LetterBody));
         _signature.Text = card.Signature is null ? string.Empty : "— " + LineText.Of(card.Signature);
         _show.Visible = card.Moment.HasPlace;
+
+        // Step 3b wave 3б.17 (VIS-31): the camp found — its sketch above, «Показать на карте» and «Собрать войско» (the card of that camp on the map).
+        bool found = MomentText.IsCampFound(card.Moment) && card.Moment.Numbers.Count > 0;
+        _foundCamp = found ? (int)card.Moment.Numbers[0] : 0;
+        _sketchView.Sketch = found ? SketchOf?.Invoke(_foundCamp) : null;
+        _show.Text = found ? ShowMapKey : ShowKey;
+        _muster.Visible = found && Muster is not null;
         _extra.Visible = extraKey.Length > 0;
         _extra.Text = extraKey;
         bool raidEnd = card.Moment.Kind is MomentKind.RaidDefeated or MomentKind.RaidRetreated;
         _retaliate.Visible = raidEnd && Retaliate is not null && (RetaliationTarget?.Invoke() ?? 0) != 0;
+
+        // Step 3b wave 3б.16 (A2-29): the letter of a raid's end offers the review of that raid, the diagram over the town.
+        _review.Visible = raidEnd && Review is not null && (ReviewAvailable?.Invoke() ?? false);
 
         // Concept rework step 1 (Р5): the camp is found on the track; the button says why it cannot go when it cannot (like the other buttons).
         _track.Visible = (raidEnd || MomentText.OffersTrack(card.Moment)) && Track is not null && (TrackTarget?.Invoke() ?? 0) != 0;
         string? refusal = _track.Visible ? TrackRefusal?.Invoke() : null;
         _track.Disabled = refusal is not null;
         _track.TooltipText = refusal ?? (_track.Visible ? TrackNote?.Invoke() ?? string.Empty : string.Empty);
+
+        // Step 3b wave 3б.5 (A2-04): the news of a raid and of its track offers the board of the clues (the search for the camp).
+        // Step 3b, wave 3б.11 (A2-19): so does the letter of a resident carried off (where they hold him is the camp the search looks for).
+        bool searchable = raidEnd || card.Moment.Kind is MomentKind.RaidWarning or MomentKind.ResidentAbducted || MomentText.IsTrack(card.Moment);
+        _search.Visible = searchable && Search is not null && (SearchAvailable?.Invoke() ?? false);
+
+        // Step 3b, wave 3б.14 (A2-07): the letter of a scout at a fork offers its ways while he still waits.
+        IReadOnlyList<(int Way, Core.Raids.CompassDirection Direction, int Walkers, bool Packs)> ways = MomentText.ForkWays(card.Moment);
+        bool fork = MomentText.IsFork(card.Moment) && ways.Count == _ways.Length && AnswerFork is not null && (ForkOpen?.Invoke() ?? false);
+        for (int i = 0; i < _ways.Length; i++)
+        {
+            _ways[i].Visible = fork;
+            if (fork)
+            {
+                _wayArgs[i] = ways[i].Way;
+                _ways[i].Text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Tr("letter.button.fork_way"), Tr(MomentText.ToKey(ways[i].Direction)),
+                    ways[i].Walkers);
+            }
+        }
+
+        _waySelf.Visible = fork;
         _writer.CharsPerSecond = charsPerSecond;
         Visible = true;
         _writer.Start(instant);
@@ -223,6 +343,56 @@ public partial class LetterCard : PanelContainer
         if ((TrackTarget?.Invoke() ?? 0) != 0 && TrackRefusal?.Invoke() is null)
         {
             Track?.Invoke();
+        }
+
+        Close();
+    }
+
+    /// <summary>
+    /// «Собрать войско» (step 3b wave 3б.17, VIS-31; smoke tests press it): the window «Мир» opens on the card of the camp that was found, and the letter
+    /// closes.
+    /// </summary>
+    public void PressMuster()
+    {
+        if (_foundCamp != 0)
+        {
+            Muster?.Invoke(_foundCamp);
+        }
+
+        Close();
+    }
+
+    /// <summary>«Разбор» (step 3b wave 3б.16, A2-29; smoke tests press it): the review of the last raid is laid over the town, and the letter closes.</summary>
+    public void PressReview()
+    {
+        if (ReviewAvailable?.Invoke() ?? false)
+        {
+            Review?.Invoke();
+        }
+
+        Close();
+    }
+
+    /// <summary>«Розыск» (step 3b wave 3б.5, A2-04; smoke tests press it): the window «Мир» opens on the board of the clues, and the letter closes.</summary>
+    public void PressSearch()
+    {
+        if (SearchAvailable?.Invoke() ?? false)
+        {
+            Search?.Invoke();
+        }
+
+        Close();
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.14 (A2-07; smoke tests and screenshots press it): the answer at the fork — way <paramref name="index"/> of the letter (−1: «Решай сам»)
+    /// — and the letter closes. Nothing while no scout waits.
+    /// </summary>
+    public void PressFork(int index)
+    {
+        if (_waySelf.Visible && (ForkOpen?.Invoke() ?? false))
+        {
+            AnswerFork?.Invoke(index >= 0 && index < _wayArgs.Length ? _wayArgs[index] : Core.Raids.TrackFork.Self);
         }
 
         Close();

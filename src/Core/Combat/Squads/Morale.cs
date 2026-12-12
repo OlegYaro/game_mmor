@@ -53,6 +53,9 @@ internal static class Morale
     /// <summary>Cause of a rout: a friendly squad broke near.</summary>
     internal const string CauseFriendRouted = "friend_routed";
 
+    /// <summary>Cause of a rout: the campaign's food ran out (step 4, wave 4.10, A3-19).</summary>
+    internal const string CauseHunger = "hunger";
+
     /// <summary>
     /// The judgement of this tick (the combat system, after <see cref="Squads.Update"/>, in peace too): the turns that are due complete;
     /// every squad whose turn it is weighs the odds around it, the hero and the quiet, and changes state; a broken squad rallies at its
@@ -89,6 +92,11 @@ internal static class Morale
             }
 
             Surroundings near = fighting ? Look(sim, world, squad, rules) : Surroundings.Quiet(world, squad);
+            if (near.OnWall && squad.Party != SquadRecord.NoParty && squad.Faction == FactionIds.Player && !squad.IsRouting)
+            {
+                Regiments.OnWall(sim, world, squad); // step 4 wave 4.18 (A3-28): a regiment of a campaign on the enemy's wall
+            }
+
             if (squad.IsRouting)
             {
                 TryRally(sim, world, i, near, rules);
@@ -128,10 +136,20 @@ internal static class Morale
                 }
 
                 // The quiet brings a squad back up to its start, the debt's lower start while the army is in debt (step 2 wave 2.4a).
-                int start = Math.Max(0, rules.StartOf(sim.Content.Get(world.Combatants.Get(squad.Leader).Unit).Id) - Squads.DebtPenalty(sim, squad.Leader));
+                // Step 4 wave 4.6: the start of a regiment with stars is higher.
+                // Step 4 wave 4.10 (A3-19): the hunger of its campaign lowers it, the night camps of a fed army raise it.
+                int own = Veterans.Morale(sim, squad.Stars, rules.StartOf(sim.Content.Get(world.Combatants.Get(squad.Leader).Unit).Id), squad.Faction,
+                    squad.BannerLost); // step 4 wave 4.18: the camps' banners and a lost banner of its own
+                int campaign = Squads.CampaignPenalty(sim, squad.Leader, own);
+                int start = Math.Clamp(own - Squads.DebtPenalty(sim, squad.Leader) - campaign, 0, MoraleDef.Max);
                 if (!near.Contact && sim.Tick - near.LastDamageTick >= rules.QuietTicks && squad.Morale < start)
                 {
                     delta += Math.Min(rules.QuietBonus, start - squad.Morale);
+                }
+                else if (campaign > 0 && squad.Morale + delta > start)
+                {
+                    delta = start - squad.Morale; // a hungry army loses heart at once
+                    cause = CauseHunger;
                 }
             }
 
@@ -166,13 +184,15 @@ internal static class Morale
                 continue;
             }
 
-            int penalty = Squads.DebtPenalty(sim, squad.Leader);
+            // Step 4 wave 4.10 (A3-19): a hungry campaign's regiments start the fight lower too (a fed one's night camps are no penalty here).
+            int own = Squads.StartMorale(sim, world, squad.Leader, sim.Content.Get<UnitDef>(leader.Unit), squad.Stars, squad.Faction, squad.BannerLost);
+            int penalty = Squads.DebtPenalty(sim, squad.Leader) + Math.Max(0, Squads.CampaignPenalty(sim, squad.Leader, own));
             if (penalty == 0)
             {
                 continue;
             }
 
-            int start = Math.Max(0, Squads.StartMorale(sim, world, squad.Leader, sim.Content.Get<UnitDef>(leader.Unit)) - penalty);
+            int start = Math.Max(0, own - penalty);
             if (squad.Morale > start)
             {
                 squads[i] = squad with { Morale = start };
@@ -398,6 +418,7 @@ internal static class Morale
         };
         squad = squad with { TurnFacing = squad.Facing };
         squads[index] = squad;
+        Regiments.OnRouted(sim, world, index); // step 4 wave 4.18 (A3-28): a regiment of the player that breaks loses its banner
         foreach (EntityId member in squad.Members)
         {
             // It stops what it walked to (the fight's next look at it, CombatRules.Flee, plans its way to the rally point).

@@ -51,6 +51,12 @@ public partial class GameRoot
     private bool _slowStart;
     private int _dismissedTheatre = BattleSetup.None;
 
+    // Step 4, wave 4.3 (CUT-20): the small raids the player expanded with «К бою» (by seed, id and opening tick, so a load of the same raid keeps it
+    // and another theatre or game never gets it), the small raid watched for its result while the city stays open, and that result for «Подробнее».
+    private readonly SmallRaidExpansion _expansion = new();
+    private readonly SmallRaidWatch _smallWatch = new();
+    private (CoreSimulation Sim, BattleTheatre Theatre, BattleResult Result)? _smallResult;
+
     /// <summary>The battle mode's view data (<c>data/ui/battle.json</c>), read once.</summary>
     public static BattleViewFile BattleView => _battleView ??= LoadBattleView();
 
@@ -84,6 +90,7 @@ public partial class GameRoot
         _battleHud.PaceChosen += () => _slowStart = false;
         _battleHud.Ordered += EndSlowStart;
         _battleHud.LeaveRequested += LeaveToCity;
+        _battleHud.DefenceExpandRequested += ExpandSmallRaid; // step 4, wave 4.3: «К бою» of a small defence on the storm's card
     }
 
     // The army control's side of the battle mode: the squad orders read the shown theatre; an order ends the slow start, a pace key too.
@@ -131,6 +138,65 @@ public partial class GameRoot
     /// <summary>«К войску» of the «Войско» window: the assault sent back to the city opens the mode again.</summary>
     public void ResumeBattle() => _dismissedTheatre = BattleSetup.None;
 
+    /// <summary>Step 4, wave 4.3 (CUT-20): the small theatre expanded with «К бою» in <paramref name="sim"/>, or <see cref="BattleSetup.None"/>.</summary>
+    public int ExpandedTheatre(CoreSimulation? sim) => _expansion.Of(sim);
+
+    /// <summary>
+    /// «К бою» of a small raid (step 4, wave 4.3, CUT-20; smoke tests call it): the battle mode opens with it once it deploys (at once in its fight) —
+    /// a switch of the game only, Core runs the same. It outlives a load of a save of the same game taken in that raid (<see cref="SmallRaidExpansion"/>).
+    /// </summary>
+    public void ExpandSmallRaid(int theatre)
+    {
+        if (_host is { IsRunning: true } host)
+        {
+            _expansion.Expand(host.Simulation, theatre);
+        }
+    }
+
+    /// <summary>The small raid's result as one line, or null (smoke tests and the review shots read it).</summary>
+    public BattleResult? SmallResult => _smallResult?.Result;
+
+    /// <summary>«Подробнее» of a small raid's result (smoke tests call it): the card «Итог боя» opens over the city; «В город» closes it.</summary>
+    public void OpenSmallResult()
+    {
+        if (_smallResult is not { } shown || _battleResult is null || _host is not { IsRunning: true } host || !ReferenceEquals(host.Simulation, shown.Sim))
+        {
+            return;
+        }
+
+        _resultSeconds = 0;
+        _battleResult.Open(shown.Sim, shown.Theatre, shown.Result);
+    }
+
+    private void WireSmallRaid(RaidPanel panel)
+    {
+        panel.DetailsRequested -= OpenSmallResult;
+        panel.DetailsRequested += OpenSmallResult;
+        if (panel.IsNodeReady())
+        {
+            panel.BattleButton.ExpandedSource = () => ExpandedTheatre(_host?.Simulation);
+            panel.BattleButton.ExpandRequested -= ExpandSmallRaid;
+            panel.BattleButton.ExpandRequested += ExpandSmallRaid;
+        }
+    }
+
+    // Step 4, wave 4.3 (CUT-20): the city's small defence the mode does not show is watched to its end; its result is told as one line in the raid
+    // block with «Подробнее». An expanded one is the mode's, which shows its own card.
+    private void WatchSmallRaid(CoreSimulation sim)
+    {
+        if (_smallWatch.Step(sim, _battleTheatre) is { } ended)
+        {
+            TellSmallResult(sim, ended.Theatre, ended.Result);
+        }
+    }
+
+    private void TellSmallResult(CoreSimulation sim, BattleTheatre theatre, BattleResult result)
+    {
+        _smallResult = (sim, theatre, result);
+        (string outcome, int ours, int theirs, int fled, int loads) = BattleModeRules.SmallSummary(theatre, result);
+        _raidPanel?.ShowSmallResult(string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.small_result"), Tr(outcome), theirs, fled, ours, loads));
+    }
+
     // The first-raid hint of the phase the theatre is in (once per game, kept in user://hints.cfg); each phase asks once. Wave 3b: the
     // assault's approaches and storm have their own (В16 for the storm).
     private void ShowBattleHint(BattlePhase phase, BattleKind kind)
@@ -140,7 +206,8 @@ public partial class GameRoot
             BattlePhase.Threat => HintPhase.Threat,
             BattlePhase.Deploy => HintPhase.Deploy,
             BattlePhase.Fight => HintPhase.Battle,
-            BattlePhase.Result when kind == BattleKind.Defense => HintPhase.Result,
+            // Step 4 wave 4.1 (AX48 (б)): «посмотрите, куда ушли налётчики» only when they left a trail in the town to look at.
+            BattlePhase.Result when kind == BattleKind.Defense && _host?.Simulation is { } sim && RaidTrailRules.HasTownTrail(sim) => HintPhase.Result,
             BattlePhase.Approach => HintPhase.Approach,
             BattlePhase.Assault => HintPhase.Storm,
             _ => null,
@@ -170,9 +237,14 @@ public partial class GameRoot
             LeaveBattle(); // a load or a new game: its own theatre, if any, opens the mode again below
         }
 
+        WatchSmallRaid(sim);
+        int expanded = ExpandedTheatre(sim);
         if (_battleTheatre is not { } theatre)
         {
-            if (!host.IsTravelling && BattleModeRules.Shown(world, _dismissedTheatre) is { } shown)
+            // No guard for the hero's travel (step 4 wave 4.9 removed the screen «В пути», ADR 0043): Core never lets a shown theatre and a travel be at
+            // once — the city's defence opens at the raid's warning, and the travel system stops the trip in that very tick (TravelRules.ThreatAtHome);
+            // an assault needs the player's campaign, which a travel refuses and which refuses a travel.
+            if (BattleModeRules.Shown(world, _dismissedTheatre, expanded) is { } shown)
             {
                 EnterBattle(host, shown);
             }
@@ -199,7 +271,7 @@ public partial class GameRoot
 
         // Two theatres (03 §17.2): the city's defence deployed while the assault was shown — the mode goes to the city; the assault's own
         // commander fights on, its card stays on top of the defence's HUD.
-        if (theatre.Kind == BattleKind.Assault && BattleModeRules.Shown(world, _dismissedTheatre) is { Kind: BattleKind.Defense } defence)
+        if (theatre.Kind == BattleKind.Assault && BattleModeRules.Shown(world, _dismissedTheatre, expanded) is { Kind: BattleKind.Defense } defence)
         {
             LeaveBattle();
             EnterBattle(host, defence);
@@ -298,6 +370,12 @@ public partial class GameRoot
     {
         if (_battleTheatre is null && !InputState.BattleActive)
         {
+            // Step 4, wave 4.3: the card of a small raid opened by «Подробнее» over the city closes with «В город».
+            if (_battleResult is { Visible: true })
+            {
+                _battleResult.Visible = false;
+            }
+
             return;
         }
 
@@ -383,6 +461,6 @@ public partial class GameRoot
             GD.PushError($"Battle mode: {path} is invalid ({e.Message}); the mode runs on its design numbers.");
         }
 
-        return new BattleViewFile(12, 40, 0.6f, 0.4f, true, false, true, 0.5f, 4, 10f, 12_000);
+        return new BattleViewFile(12, 40, 0.6f, 0.4f, true, false, true, 0.5f, 4, 10f, 12_000, 600, 300, 2f);
     }
 }

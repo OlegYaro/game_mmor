@@ -124,6 +124,13 @@ internal static class DesignAuditThresholds
     public const int MaxEmptyPointsOfInterest = 0;
 
     /// <summary>
+    /// Wave 4b's P12 («враг растёт сам: таран в набеге к дню 40») rewritten for the era in step 4, wave 4.4 (CUT-22, A3-01, AX67): the enemy grows
+    /// by the player's readiness for war, so no run of any bot meets a raid with an engine before the player's town — strict. The «soon after the
+    /// town» half is <see cref="War.EnemyGrowthScenarioTests"/>' (the ram within 15 days of the town on 3 of 4 seeds).
+    /// </summary>
+    public const int MaxEnemyEngineRaidsBeforeTown = 0;
+
+    /// <summary>
     /// Wave 4 (ECO-039, «кузнец … реально используется ботом»): the share (permille) of the design's seeds on normal where a smith
     /// works at a forge within 60 days (it is a find: a caravan's random offer the gold can pay, a town, a captive). Measured: 3 of 4.
     /// </summary>

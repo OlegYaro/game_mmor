@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WarTrophiesFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "campBannerMoralePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Thousandths of their start morale every camp's banner adds to the player's regiments (provisional)."
+          },
+          "campBannerMoraleMaxPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "The most thousandths the camps' banners add together (provisional)."
+          },
+          "chiefBannerLevels": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Levels of the chief every banner of a stronghold's chief adds (provisional)."
+          },
+          "freeEngines": {
+            "type": "boolean",
+            "description": "True when an engine taken in a camp waits in the arsenal for one free build of its kind."
+          },
+          "apprentice": {
+            "type": "object",
+            "properties": {
+              "units": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "The units a captive must be of to be made a master."
+              },
+              "techs": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "mineDaysPermille": {
+                      "type": "integer",
+                      "default": 1000,
+                      "minimum": 1,
+                      "maximum": 1000,
+                      "description": "Thousandths of the days of a siege's mine the technology leaves, rounded up (provisional)."
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The technologies the masters teach, one per master, in this order."
+              }
+            },
+            "required": [
+              "units",
+              "techs"
+            ],
+            "additionalProperties": false,
+            "description": "The captive masters: who may be made one and what they teach."
+          }
+        },
+        "required": [
+          "id",
+          "campBannerMoralePermille",
+          "campBannerMoraleMaxPermille",
+          "chiefBannerLevels",
+          "freeEngines",
+          "apprentice"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

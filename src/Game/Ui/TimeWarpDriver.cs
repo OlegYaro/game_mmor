@@ -16,6 +16,7 @@ public sealed class TimeWarpDriver
     private Simulation? _sim;
     private int _letters;
     private int _news;
+    private bool _travelling;
 
     /// <summary>Letters shown so far (the director's count); null: no letters are watched.</summary>
     public Func<int>? Letters { get; set; }
@@ -47,7 +48,7 @@ public sealed class TimeWarpDriver
             return false;
         }
 
-        FastBlock block = TimeWarp.WhyNotFast(host.Simulation);
+        FastBlock block = BlockOf(host.Simulation);
         if (block != FastBlock.None)
         {
             host.ShowToast("ui.warp.block." + TimeWarp.NameOf(block));
@@ -56,6 +57,16 @@ public sealed class TimeWarpDriver
 
         Start(host, WaitGoal.None);
         return true;
+    }
+
+    /// <summary>
+    /// <see cref="TimeWarp.WhyNotFast"/> for the player's ×8, except that the hero's travel does not block it (step 4 wave 4.9, A3-17,
+    /// UX-28: the travel runs at the player's speed, ×8 by default, and every message stops it).
+    /// </summary>
+    public static FastBlock BlockOf(Simulation sim)
+    {
+        FastBlock block = TimeWarp.WhyNotFast(sim);
+        return block == FastBlock.Travel ? FastBlock.None : block;
     }
 
     /// <summary>
@@ -100,12 +111,34 @@ public sealed class TimeWarpDriver
     public void Step(SimulationHost host, bool inBattle)
     {
         ArgumentNullException.ThrowIfNull(host);
-        if (!host.IsRunning || host.IsTravelling)
+        if (!host.IsRunning)
         {
             _watch = null;
+            _travelling = false;
             return;
         }
 
+        // Step 4 wave 4.9 (A3-17): a travel that sets out takes the speed of camera.json («travelSpeed», ×8) and lifts the pause; when it
+        // ends the time goes back to ×1 (the arrival is a toast of its own).
+        bool travelling = host.IsTravelling;
+        if (travelling && !_travelling)
+        {
+            GameSpeed speed = (GameSpeed)Game.World.WorldCamera.Settings.TravelSpeed;
+            if (host.Scheduler.Speed < speed || host.Scheduler.IsPaused)
+            {
+                host.Scheduler.IsPaused = false;
+                host.Scheduler.TrySetSpeed(speed);
+            }
+
+            _watch = null;
+        }
+        else if (!travelling && _travelling && host.Scheduler.Speed >= GameSpeed.X4)
+        {
+            _watch = null;
+            host.Scheduler.TrySetSpeed(GameSpeed.X1);
+        }
+
+        _travelling = travelling;
         bool fast = host.Scheduler.Speed == TimeWarp.FastSpeed;
         if (!fast)
         {
@@ -122,26 +155,39 @@ public sealed class TimeWarpDriver
 
         if (inBattle)
         {
-            Brake(host, "ui.warp.stop.battle", pause: false);
+            // Step 4, wave 4.11 (A3-05): a siege day runs at ×8 in the battle mode; its own stops are the battle HUD's (SiegeDayRun).
+            if (!Game.Battle.SiegeDayRun.Running(host.Simulation))
+            {
+                Brake(host, "ui.warp.stop.battle", pause: false);
+            }
+
             return;
         }
 
+        // A message on a travel pauses the time (step 4 wave 4.9, «автопауза на вести»): the player reads it, then goes on.
         if (Letters is { } letters && letters() > _letters)
         {
-            Brake(host, "ui.warp.stop.letter", pause: Goal == WaitGoal.News);
+            Brake(host, "ui.warp.stop.letter", pause: Goal == WaitGoal.News || travelling);
             return;
         }
 
-        if (Goal == WaitGoal.News && News is { } news && news() > _news)
+        if ((Goal == WaitGoal.News || travelling) && News is { } news && news() > _news)
         {
             Brake(host, "ui.warp.stop.news", pause: true);
             return;
         }
 
         TimeStop stop = _watch!.Check(host.Simulation);
+
+        // The travel itself is no «end of peace» for its own fast time.
+        if (stop == TimeStop.Danger && travelling && BlockOf(host.Simulation) == FastBlock.None)
+        {
+            stop = TimeStop.None;
+        }
+
         if (stop != TimeStop.None)
         {
-            Brake(host, TimeWarp.KeyOf(stop), pause: IsGoal(Goal, stop));
+            Brake(host, TimeWarp.KeyOf(stop), pause: IsGoal(Goal, stop) || travelling);
         }
     }
 

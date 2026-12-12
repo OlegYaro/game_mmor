@@ -24,6 +24,9 @@ public enum FixIntent
 
     /// <summary>The card of building <see cref="FixAction.Target"/> opens: it says what is missing (a worker to pick, the cost of an upgrade).</summary>
     Select = 4,
+
+    /// <summary>Step 3b, wave 3б.11 (A2-19): the board of the clues opens (the search for the camp that holds a resident).</summary>
+    Search = 5,
 }
 
 /// <summary>What the «Исправить» button does now.</summary>
@@ -67,6 +70,7 @@ public static class AdvisorFixes
             FixKind.Soldier => Soldier(sim, fix.Id!),
             FixKind.Hold => Hold(sim, fix.Id!, problem),
             FixKind.Prosperity => LiftProsperity(sim),
+            FixKind.Search => new FixAction(FixIntent.Search),
             _ => FixAction.Nothing,
         };
     }

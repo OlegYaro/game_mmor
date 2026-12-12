@@ -281,7 +281,7 @@ internal sealed class RandomStrategy : StrategyBase
 {
     private static readonly string[] _gatherable = ["wood", "stone", "berries"];
     private static readonly string[] _limits = ["wood", "stone", "food", "wheat", "ore"];
-    private static readonly string[] _modes = ["plunder", "destroy", "none"];
+    private static readonly string[] _modes = ["plunder", "take", "none"]; // step 4, wave 4.13: «destroy» is «plunder» on a plundered camp
 
     public override string Name => "random";
 
@@ -425,10 +425,10 @@ internal sealed class RandomStrategy : StrategyBase
                     (int fx, int fy) = RandomTile(30);
                     bot.Enqueue(rng.Next(4) switch
                     {
-                        0 => new CommandMoveCommand(units, fx, fy),
-                        1 => new CommandHoldCommand(units),
-                        2 => new CommandFollowCommand(units),
-                        _ => new CommandReleaseCommand(units),
+                        0 => UnitOrderCommand.Move(units, (fy * bot.World.Size) + fx),
+                        1 => UnitOrderCommand.Hold(units),
+                        2 => UnitOrderCommand.Follow(units),
+                        _ => UnitOrderCommand.Release(units),
                     });
                 }
 
@@ -440,7 +440,7 @@ internal sealed class RandomStrategy : StrategyBase
                 IReadOnlyList<SettlementRecord> all = StrategicSettlements.All(bot.World);
                 if (all.Count > 0)
                 {
-                    bot.Enqueue(new SetRaidModeCommand(rng.Pick(all).Id, rng.Pick(_modes)));
+                    bot.Enqueue(CampaignSetCommand.Raid(rng.Pick(all).Id, rng.Pick(_modes)));
                 }
 
                 break;

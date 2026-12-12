@@ -48,6 +48,73 @@
           "ransomedReason": {
             "type": "string",
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "intimidateAccuracy": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "bribeGold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "bribeHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 240
+          },
+          "bribeAccuracy": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "feedDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "feedAccuracy": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "cunningLiePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "releasedStrength": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "followBonusPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "noticePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "cunningNoticePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "intimidatedReason": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "fedReason": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "cunningPersonality": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
           }
         },
         "required": [
@@ -58,7 +125,21 @@
           "holdDays",
           "ransomGoldPerUnit",
           "releasedReason",
-          "ransomedReason"
+          "ransomedReason",
+          "intimidateAccuracy",
+          "bribeGold",
+          "bribeHours",
+          "bribeAccuracy",
+          "feedDays",
+          "feedAccuracy",
+          "cunningLiePermille",
+          "releasedStrength",
+          "followBonusPermille",
+          "noticePermille",
+          "cunningNoticePermille",
+          "intimidatedReason",
+          "fedReason",
+          "cunningPersonality"
         ],
         "additionalProperties": false
       }

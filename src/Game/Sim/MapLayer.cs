@@ -23,6 +23,12 @@ public enum MapLayer
 
     /// <summary>Announced raids and raiders.</summary>
     Raids,
+
+    /// <summary>Step 3b (WLD-05): explored settlement sites of the orcs where no camp stands (abandoned camps).</summary>
+    AbandonedSites,
+
+    /// <summary>Step 3b, wave 3б.10 (A2-17): the forward stands of the raiding clans the player has seen (a tent with the clan's shield) and their ashes.</summary>
+    Stands,
 }
 
 /// <summary>Names of <see cref="MapLayer"/> values for the settings file.</summary>
@@ -40,6 +46,8 @@ public static class MapLayers
         MapLayer.Lairs => "lairs",
         MapLayer.Ruins => "ruins",
         MapLayer.Chests => "chests",
+        MapLayer.AbandonedSites => "abandoned_sites",
+        MapLayer.Stands => "stands",
         _ => "raids",
     };
 }

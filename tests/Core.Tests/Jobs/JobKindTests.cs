@@ -39,8 +39,8 @@ public sealed class JobKindTests
         Assert.False(JobKinds.TryParse("tidy", out _)); // step 2 wave 2.3г: the yards and their unloading are gone
         Assert.DoesNotContain(JobKind.Deliver, JobKinds.WorkTypes);
         Assert.Equal(JobKinds.WorkTypes, JobKinds.TierOrder);
-        Assert.Equal([JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant, JobKind.Train], JobKinds.TierOrder); // food, then orders, then raw materials, soldiers last
-        Assert.Equal("train", JobKinds.NameOf(JobKind.Train)); // 24.10.2026, format v11
+        Assert.Equal([JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant, JobKind.Service], JobKinds.TierOrder); // food, then orders, then raw materials, soldiers last
+        Assert.Equal("train", JobKinds.NameOf(JobKind.Service)); // 24.10.2026, format v11
         Assert.Equal(Enum.GetValues<JobPhase>().Length, JobKinds.PhaseNames.Count);
     }
 
@@ -111,7 +111,7 @@ public sealed class JobKindTests
         Assert.Empty(smith.JobTypes);
         WorkPriorities any = WorkPriorities.ForProfession(smith);
         Assert.All(JobKinds.TierOrder, k => Assert.Equal(0, any.Get(k)));
-        Assert.Equal(0, any.Get(JobKind.Train)); // nobody trains as foreign work
+        Assert.Equal(0, any.Get(JobKind.Service)); // nobody trains as foreign work
         Assert.Equal(0, any.Get(JobKind.Farm)); // nobody but a farmer works a field
         Assert.True(SimTestData.Real.TryGet("lumberjack", out ProfessionDef lumberjack));
         Assert.True(SimTestData.Real.TryGet("stonemason", out ProfessionDef stonemason));
@@ -126,7 +126,7 @@ public sealed class JobKindTests
 
         Assert.True(WorkPriorities.IsFarmer(farmer));
         Assert.True(any.IsValid());
-        Assert.Equal(0, defaults.Get(JobKind.Train));
+        Assert.Equal(0, defaults.Get(JobKind.Service));
 
         // A soldier's profession (it lists train, 24.10.2026) does nothing else.
         Assert.True(SimTestData.Real.TryGet("guard", out ProfessionDef guard));
@@ -137,7 +137,7 @@ public sealed class JobKindTests
         foreach (ProfessionDef soldier in new[] { guard, archer })
         {
             WorkPriorities own = WorkPriorities.ForProfession(soldier);
-            Assert.All(JobKinds.TierOrder, k => Assert.Equal(k == JobKind.Train ? 1 : 0, own.Get(k)));
+            Assert.All(JobKinds.TierOrder, k => Assert.Equal(k == JobKind.Service ? 1 : 0, own.Get(k)));
         }
     }
 

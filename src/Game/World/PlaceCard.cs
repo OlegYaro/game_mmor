@@ -70,7 +70,7 @@ public partial class PlaceCard : KitPanel
 
         Visible = true;
         _title.Text = Tr(place.LabelKey);
-        _known.Text = Tr("ui.map.place.known." + place.Layer.ToString().ToLowerInvariant());
+        _known.Text = Tr(place.KnownKey ?? ("ui.map.place.known." + place.Layer.ToString().ToLowerInvariant()));
         _distance.Text = DistanceText(sim, place);
     }
 

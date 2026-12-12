@@ -212,12 +212,14 @@ public sealed class Simulation : IStateHashable
         });
 
         // Wave 4a (Б14): the siege engines' block follows the fight's own state and writes nothing while it is empty; wave 4b (Г3): the scouts
-        // out of the scout lodges follow it, likewise only while one is out.
+        // out of the scout lodges follow it, likewise only while one is out; step 3b (A2-03): the investigations of the raids follow the scouts,
+        // only once one was opened.
         _combatState = new StateWriterAdapter(w =>
         {
             World?.Combat.WriteState(w);
             World?.Engines.WriteState(w);
             World?.Scouting.WriteState(w); // wave 4b (Г3)
+            World?.Investigations.WriteState(w); // step 3b (A2-03)
         });
     }
 

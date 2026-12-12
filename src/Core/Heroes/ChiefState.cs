@@ -26,6 +26,33 @@ public sealed class ChiefState
     private readonly List<DefId> _armory = [];
     private readonly List<PlaceWound> _wounds = [];
     private readonly List<string> _edicts = [];
+    private readonly List<int> _campBanners = [];
+    private readonly List<DefId> _freeEngines = [];
+    private readonly List<string> _techs = [];
+
+    /// <summary>Marker of the war's trophies in the state hash (step 4, wave 4.18, A3-30), written only when there is one.</summary>
+    public const int TrophyHashMarker = -507;
+
+    /// <summary>Step 4, wave 4.18 (A3-30): the camps whose banners hang in the hall (their settlement numbers, in the order taken).</summary>
+    public IReadOnlyList<int> CampBanners => _campBanners;
+
+    /// <summary>Step 4, wave 4.18 (A3-30): the banners of the strongholds' chiefs who fell or yielded (4.14).</summary>
+    public int ChiefBanners { get; internal set; }
+
+    /// <summary>Step 4, wave 4.18 (A3-30): the engines of the arsenal, one free build each, in the order taken.</summary>
+    public IReadOnlyList<DefId> FreeEngines => _freeEngines;
+
+    /// <summary>Step 4, wave 4.18 (A3-30): the technologies the captive masters taught, in the order learnt.</summary>
+    public IReadOnlyList<string> Techs => _techs;
+
+    /// <summary>True when the war left any trophy (<see cref="CampBanners"/>, <see cref="ChiefBanners"/>, <see cref="FreeEngines"/>, <see cref="Techs"/>).</summary>
+    public bool HasTrophies => _campBanners.Count > 0 || ChiefBanners != 0 || _freeEngines.Count > 0 || _techs.Count > 0;
+
+    internal List<int> CampBannerList => _campBanners;
+
+    internal List<DefId> FreeEngineList => _freeEngines;
+
+    internal List<string> TechList => _techs;
 
     /// <summary>Fame earned (never falls).</summary>
     public int Fame { get; internal set; }
@@ -84,7 +111,8 @@ public sealed class ChiefState
     /// <summary>True while every field has its default (a new game, or a save before format v24): then it adds nothing to the state hash.</summary>
     public bool IsDefault => Fame == 0 && _talents.Count == 0 && _armory.Count == 0
         && _wounds.Count == 0 && BigDealDay == -1 && BigDeals == 0 && TrophiesGiven == 0 && _edicts.Count == 0 && FeastUntilTick == -1
-        && Mode == DefaultMode && Milestone == 0 && Outcome == PartyRules.None && OutcomeTick == -1 && RuinSinceTick == -1 && Setbacks == 0 && !EasyScouting;
+        && Mode == DefaultMode && Milestone == 0 && Outcome == PartyRules.None && OutcomeTick == -1 && RuinSinceTick == -1 && Setbacks == 0 && !EasyScouting
+        && !HasTrophies;
 
     internal List<DefId> TalentList => _talents;
 
@@ -130,11 +158,17 @@ public sealed class ChiefState
         RuinSinceTick = snapshot.RuinSinceTick;
         Setbacks = snapshot.Setbacks;
         EasyScouting = snapshot.EasyScouting;
+        WarTrophies trophies = snapshot.Trophies ?? WarTrophies.None;
+        Reset(_campBanners, trophies.CampBanners);
+        ChiefBanners = trophies.ChiefBanners;
+        Reset(_freeEngines, trophies.FreeEngines);
+        Reset(_techs, trophies.Techs);
     }
 
     /// <summary>A copy of everything for a save.</summary>
     public ChiefSnapshot Snapshot() => new(Fame, [.. _talents], [.. _armory], [.. _wounds], BigDealDay, BigDeals,
-        TrophiesGiven, [.. _edicts], Mode, Milestone, Outcome, OutcomeTick, RuinSinceTick, Setbacks, EasyScouting, FeastUntilTick);
+        TrophiesGiven, [.. _edicts], Mode, Milestone, Outcome, OutcomeTick, RuinSinceTick, Setbacks, EasyScouting, FeastUntilTick,
+        HasTrophies ? new WarTrophies([.. _campBanners], ChiefBanners, [.. _freeEngines], [.. _techs]) : null);
 
     /// <summary>
     /// Writes the state when it is not <see cref="IsDefault"/> (a marker, then every field in declaration order), nothing
@@ -188,6 +222,25 @@ public sealed class ChiefState
         {
             writer.WriteString("easy_scouting");
         }
+
+        // Step 4, wave 4.18 (A3-30): the war's trophies, only once there is one.
+        if (HasTrophies)
+        {
+            writer.WriteInt32(TrophyHashMarker);
+            writer.WriteInt32(_campBanners.Count);
+            foreach (int camp in _campBanners)
+            {
+                writer.WriteInt32(camp);
+            }
+
+            writer.WriteInt32(ChiefBanners);
+            WriteIds(writer, _freeEngines);
+            writer.WriteInt32(_techs.Count);
+            foreach (string tech in _techs)
+            {
+                writer.WriteString(tech);
+            }
+        }
     }
 
     private static void WriteIds(StateWriter writer, List<DefId> ids)
@@ -223,6 +276,7 @@ public sealed class ChiefState
 /// <param name="Setbacks">Times the settlement was set back (wave 5b).</param>
 /// <param name="EasyScouting">The party's «лёгкая разведка» (concept rework step 1, A2-38).</param>
 /// <param name="FeastUntilTick">The end of the era's feast in force; -1 without one (step 2 wave 2.4b).</param>
+/// <param name="Trophies">The war's trophies (step 4, wave 4.18), or null without any.</param>
 public sealed record ChiefSnapshot(
     int Fame,
     IReadOnlyList<DefId> Talents,
@@ -239,4 +293,16 @@ public sealed record ChiefSnapshot(
     long RuinSinceTick = -1,
     int Setbacks = 0,
     bool EasyScouting = false,
-    long FeastUntilTick = -1);
+    long FeastUntilTick = -1,
+    WarTrophies? Trophies = null);
+
+/// <summary>The war's trophies of <see cref="ChiefState"/> (step 4, wave 4.18, A3-30; a save, a restore); the fields mirror its properties.</summary>
+/// <param name="CampBanners">The camps whose banners were taken, in the order taken.</param>
+/// <param name="ChiefBanners">The banners of the strongholds' chiefs.</param>
+/// <param name="FreeEngines">The engines of the arsenal, in the order taken.</param>
+/// <param name="Techs">The technologies taught, in the order learnt.</param>
+public sealed record WarTrophies(IReadOnlyList<int> CampBanners, int ChiefBanners, IReadOnlyList<DefId> FreeEngines, IReadOnlyList<string> Techs)
+{
+    /// <summary>No trophy.</summary>
+    public static WarTrophies None { get; } = new([], 0, [], []);
+}

@@ -45,7 +45,7 @@ public static class Construction
         "not_in_wall_line", "foreign_territory", "too_far_from_center", "inside_outpost", "sapling_in_the_way", "no_weapon",
         "disband_forbidden", "not_skilled", "level_too_low", "no_archer", "no_bow", "not_recruitable", "no_disband",
         "not_a_wall", "no_soldier", "no_free_laborer", "seals_center", "recruit_in_alarm", "era_limit", "no_barracks_place", "blueprint_limit",
-        "nothing_to_clear", "on_road", "road_exists", "ring_size",
+        "nothing_to_clear", "on_road", "road_exists", "ring_size", "no_levy",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];
@@ -110,12 +110,18 @@ public static class Construction
 
     /// <summary>
     /// Number of residents of the player's settlement: every living resident, newcomers still walking in included. The
-    /// era (and with it the territory radius) follows it upwards (<see cref="CurrentEra"/>).
+    /// era (and with it the territory radius) follows it upwards (<see cref="CurrentEra"/>). Step 4, wave 4.5 (A3-22): the servicemen of the
+    /// levy are no residents (<see cref="Army.LevyState"/>): they count neither here nor, through here, in the limit, the era and the arrivals.
     /// </summary>
     public static int SettlementPopulation(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.World?.Residents.Count ?? 0;
+        if (sim.World is not { } world)
+        {
+            return 0;
+        }
+
+        return world.Levy.Servicemen.Count == 0 ? world.Residents.Count : world.Residents.Count - world.Levy.CountLiving(world.Residents);
     }
 
     /// <summary>
@@ -345,14 +351,16 @@ public static class Construction
             return true;
         }
 
-        return Outposts.HasAny(sim.Content, sim.World) && Outposts.Covered(now, target, Outposts.Zones(sim), x, y, width, height);
+        // Step 4, wave 4.13 (A3-21): the land of a taken camp is the player's too.
+        return (Outposts.HasAny(sim.Content, sim.World) && Outposts.Covered(now, target, Outposts.Zones(sim), x, y, width, height))
+            || Raids.TakeRules.Covers(sim, x, y, width, height);
     }
 
     /// <summary>
     /// True when tile (<paramref name="x"/>, <paramref name="y"/>) lies on the land of a faction settlement that is not
     /// destroyed (the square of <see cref="SettlementTemplateDef.HalfLand"/> around its center, room for its largest layout
     /// moved to fit the ground; slice 1d): foreign land, where the player does not build (slice C6). Iteration 2 (Б20): a subjugated
-    /// camp no longer holds its land either (<see cref="Raids.SubjugationRules.HoldsLand"/>).
+    /// camp no longer holds its land either (<see cref="Raids.TakeRules.HoldsLand"/>).
     /// </summary>
     public static bool IsForeignSite(Simulation sim, int x, int y)
     {
@@ -364,7 +372,7 @@ public static class Construction
 
         foreach (Factions.SettlementRecord settlement in world.Factions.Settlements)
         {
-            if (Raids.SubjugationRules.HoldsLand(settlement) && Math.Abs(x - settlement.X) <= SettlementTemplateDef.HalfLand
+            if (Raids.TakeRules.HoldsLand(settlement) && Math.Abs(x - settlement.X) <= SettlementTemplateDef.HalfLand
                 && Math.Abs(y - settlement.Y) <= SettlementTemplateDef.HalfLand)
             {
                 return true;

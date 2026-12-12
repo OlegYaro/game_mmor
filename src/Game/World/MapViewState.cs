@@ -70,6 +70,25 @@ public sealed class MapViewState(MinimapView minimap)
         Center = Clamp(Layout.ToWorld((ViewSize / 2) - delta));
     }
 
+    /// <summary>
+    /// Shows the world rectangle <paramref name="box"/> as large as the view lets it be, with <paramref name="margin"/> world pixels round it (step 3b
+    /// wave 3б.5: the board's «Показать»): the zoom that fits it (at most <see cref="MaxZoom"/>) and its middle in the view's middle; the whole map
+    /// when the box needs less than the least zoom.
+    /// </summary>
+    public void Fit(Rect2 box, float margin)
+    {
+        if (ViewSize.X <= 0 || ViewSize.Y <= 0)
+        {
+            return;
+        }
+
+        float fit = minimap.LayoutFor(new Rect2(Vector2.Zero, ViewSize), MinZoom, null).Scale;
+        Vector2 size = box.Size + new Vector2(2 * margin, 2 * margin);
+        float scale = Math.Min(ViewSize.X / size.X, ViewSize.Y / size.Y);
+        Zoom = Math.Clamp(scale / Math.Max(0.0001f, fit), MinZoom, MaxZoom);
+        Center = Zoom <= MinZoom ? null : Clamp(box.GetCenter());
+    }
+
     /// <summary>Back to the whole map.</summary>
     public void Reset()
     {

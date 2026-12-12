@@ -1,5 +1,5 @@
+using Core.Combat;
 using Core.Content;
-using Core.Determinism;
 using Core.Entities;
 using Core.Factions;
 using Core.Fog;
@@ -11,38 +11,45 @@ using Core.Tests.Jobs;
 using Game.Battle;
 using Game.Cinema;
 using Game.Ui;
+using Game.World;
 using static Core.Tests.Buildings.BuildingTestWorld;
 
 namespace Core.Tests.War;
 
 /// <summary>
-/// «Пойти по следу» (concept rework step 1, the owner's decision Р5, A2-02, CUT-21, A2-38, A2-37): the camp a raid came from is no longer
-/// explored when the raid ends; somebody goes on the raid's track (<see cref="TrackRaidCommand"/>) — a scout of the lodge, or without a lodge a
-/// resident on his own, slower and at more risk — and in a day or two (0.8–2.1 game days by a hash of the seed) comes home with the camp; a
-/// lost track is searched on longer; 72 game hours after the raid the hunters bring word of the camp whatever happened. «Лёгкая разведка» is a
-/// setting of the new game. The camps have clan names (A2-15).
+/// «Пойти по следу» (concept rework step 1, the owner's decision Р5, A2-02, CUT-21, A2-38, A2-37; step 3b, A2-06, A2-05): the camp a raid came
+/// from is no longer explored when the raid ends; somebody goes on the raid's track (<see cref="TrackRaidCommand"/>) — a scout of the lodge, or
+/// without a lodge a resident on his own, slower and with a weaker eye — and reads the raid's trail mark by mark (<see cref="TrackReading"/>):
+/// a miss sends him circling, three circles in vain lose the trail and he walks home (the next one goes on from the furthest mark read), at the
+/// camp an ambush wounds him or the camp is found at once; 72 game hours after the raid the hunters bring word of the camp whatever happened.
+/// «Лёгкая разведка» is a setting of the new game. The camps have clan names (A2-15).
 /// </summary>
 public sealed class TrackRaidTests
 {
-    private static readonly int[] _fledCounts = [0, 2];
+    private const string RealTerrain = "\"terrain\": { \"meadow\": 1000, \"forest\": 900, \"mountain\": 750, \"stone\": 800, \"wasteland\": 950, \"ford\": 600 }";
+    private const string EvenTerrain = "\"terrain\": { \"meadow\": 1000, \"forest\": 1000, \"mountain\": 1000, \"stone\": 1000, \"wasteland\": 1000, \"ford\": 1000 }";
 
     private static ScoutingDef Rules => Sim.SimTestData.Real.Campaign.Scouting!;
 
-    // The data with a track that always holds and scouts that always come back.
-    private static ContentCatalog Sure => Sim.SimTestData.WithFile("balance/campaign.json", json => NoLoss(json)
-        .Replace("\"trackRetreatedPermille\": 900", "\"trackRetreatedPermille\": 1000", StringComparison.Ordinal)
-        .Replace("\"trackRepelledPermille\": 750", "\"trackRepelledPermille\": 1000", StringComparison.Ordinal));
+    // The data with a trail always read (as strong as it gets, any ground alike) and scouts never ambushed.
+    private static ContentCatalog Sure => Sim.SimTestData.WithFiles(("balance/campaign.json", json => NoLoss(json).Replace(RealTerrain, EvenTerrain, StringComparison.Ordinal)),
+            ("balance/raids.json", json => json.Replace("\"retreatBonus\": 100", "\"retreatBonus\": 1000", StringComparison.Ordinal)));
 
-    // The data with a track that is always lost at first (and scouts that always come back).
-    private static ContentCatalog Lost => Sim.SimTestData.WithFile("balance/campaign.json", json => NoLoss(json)
-        .Replace("\"trackRetreatedPermille\": 900", "\"trackRetreatedPermille\": 0", StringComparison.Ordinal)
-        .Replace("\"trackRepelledPermille\": 750", "\"trackRepelledPermille\": 0", StringComparison.Ordinal)
-        .Replace("\"trackMinPermille\": 250", "\"trackMinPermille\": 0", StringComparison.Ordinal));
+    // The data with a trail never read past its first mark (no strength at all) and scouts never ambushed.
+    private static ContentCatalog Lost => Sim.SimTestData.WithFiles(("balance/campaign.json", NoLoss),
+            ("balance/raids.json", json => json.Replace("\"baseStrength\": 600", "\"baseStrength\": 0", StringComparison.Ordinal)
+                .Replace("\"perFighter\": 25", "\"perFighter\": 0", StringComparison.Ordinal)
+                .Replace("\"retreatBonus\": 100", "\"retreatBonus\": 0", StringComparison.Ordinal)));
+
+    // The sure trail with a camp that always ambushes the scout.
+    private static ContentCatalog Ambush => Sim.SimTestData.WithFiles(("balance/campaign.json", json => json.Replace(RealTerrain, EvenTerrain, StringComparison.Ordinal)
+                .Replace("\"lossPermille\": 100", "\"lossPermille\": 1000", StringComparison.Ordinal)),
+            ("balance/raids.json", json => json.Replace("\"retreatBonus\": 100", "\"retreatBonus\": 1000", StringComparison.Ordinal)));
 
     [Fact]
     [Trait("Req", "FR-WAR-07")]
     [Trait("Req", "FR-WAR-09")]
-    public void AScoutOfTheLodgeFindsTheRaidsCampOnItsTrackInADayOrTwo()
+    public void AScoutOfTheLodgeSetsOutForTheNearEndOfTheLastRaidsTrail()
     {
         (Simulation sim, EntityId lodge, SettlementRecord camp) = NewGame(Sure, withLodge: true);
         GameWorld world = sim.World!;
@@ -54,102 +61,189 @@ public sealed class TrackRaidTests
         Assert.True(Scouting.TrackFromLodge(sim));
         Assert.Equal((camp.Id, camp.Id, 0), (Scouting.TrackSource(sim), CampaignTargets.TrackTarget(sim), CampaignTargets.RetaliationOf(sim)));
         Assert.Equal(Scouting.UnknownCamp, Scouting.WhyNot(sim, lodge, camp.Id)); // «Разведать» stays for known camps only
+        Assert.True(world.Factions.Trails.IsDefault, "no trail is kept of a raid recorded by hand");
 
         sim.Enqueue(new TrackRaidCommand());
         sim.Step();
         ScoutTrip trip = Assert.Single(world.Scouting.Trips);
         Assert.Equal((laborer, lodge, camp.Id, ScoutPurpose.Track, true), (trip.Scout, trip.Lodge, trip.Settlement, trip.Purpose, trip.OnTrack));
         Assert.Equal(ResidentState.Travelling, world.Residents.Get(laborer).State);
-        long ticksPerDay = sim.Calendar.TicksPerDay;
-        Assert.InRange(trip.HomeTick - trip.StartTick, ticksPerDay * 8 / 10, ticksPerDay * 21 / 10); // the owner's «пара дней»
+
+        // The trail is laid from the raid's record: from its entry to the camp's center, a mark a travel cell, the scout bound for its near end.
+        RaidTrail trail = Assert.Single(world.Factions.Trails.All);
+        Assert.Equal((trail.Id, 0, ScoutMode.ToTrail, true), (trip.TrailId, trip.MarkIndex, trip.Mode, trip.Searching));
+        Assert.Equal((TrailLeg.Retreat, camp.Id, last.EntryTile, (camp.Y * world.Size) + camp.X), (trail.Leg, trail.Source, trail.Marks[0].Tile, trail.Marks[^1].Tile));
+        Assert.InRange(trail.Marks.Count, 3, sim.Content.Raids.Trail!.MaxMarks);
+        Assert.Equal((FactionTable.Never, FactionTable.Never), (trip.WatchEndTick, trip.HomeTick)); // searching: no tick he is back yet
+        Assert.True(trip.NextTick > sim.Tick);
+
         Assert.Equal(Scouting.AlreadyOut, Scouting.WhyNotTrack(sim));
         Assert.Equal(camp.Id, Scouting.TrackSource(sim)); // still offered, with the reason «already on the track»
-        Assert.Equal(TrackText.HoursLeft(sim, trip), (int)((trip.HomeTick - sim.Tick + (ticksPerDay / 24) - 1) / (ticksPerDay / 24)));
-        Assert.StartsWith("Bram · ui.track.phase.searching", TrackText.TripLine(k => k == "ui.track.trip" ? "{0} · {1} · {2}" : k, sim, trip, "Bram"), StringComparison.Ordinal);
+        int hours = TrackText.HoursLeft(sim, trip);
+        Assert.Equal(TrackReading.EstimateHours(sim, trip), hours);
+        Assert.InRange(hours, 6, 72);
+        Assert.Equal($"Bram · ui.track.mode.to_trail · {hours}", TrackText.TripLine(k => k == "ui.track.trip" ? "{0} · {1} · {2}" : k, sim, trip, "Bram"));
         FactionEvent setOut = Assert.Single(world.FactionEvents, e => e.Kind == FactionEventKind.RaidTrack);
-        Assert.Equal((Scouting.TrackSetOut, camp.Id, 1, trip.HomeTick), (setOut.Reason, setOut.Settlement, setOut.Shift, setOut.AtTick));
+        Assert.Equal((Scouting.TrackSetOut, camp.Id, 1), (setOut.Reason, setOut.Settlement, setOut.Shift));
+        Assert.True(setOut.AtTick > trip.NextTick, "the letter names about when he is back");
 
-        sim.Step((int)(trip.WatchEndTick - sim.Tick));
-        Assert.NotNull(Assert.Single(world.Scouting.Trips).Report);
-        Assert.Equal(FogState.Unknown, world.Fog.GetState(camp.X, camp.Y)); // told only once he is home
-        Assert.False(world.Factions.Intel.TryGet(FactionIds.Player, camp.Id, out _));
-
-        sim.Step((int)(trip.HomeTick - sim.Tick));
-        Assert.True(world.Scouting.IsDefault);
-        Assert.NotEqual(ResidentState.Travelling, world.Residents.Get(laborer).State);
-        Assert.NotEqual(FogState.Unknown, world.Fog.GetState(camp.X, camp.Y));
-        Assert.True(world.Factions.Intel.TryGet(FactionIds.Player, camp.Id, out IntelRecord known));
-        Assert.Equal(trip.WatchEndTick, known.SeenTick);
-        Assert.Equal(Scouting.TrackFound, world.FactionEvents.Last(e => e.Kind == FactionEventKind.RaidTrack).Reason);
-        Assert.Equal((Scouting.CampFound, camp.Id, 0), (Scouting.WhyNotTrack(sim), CampaignTargets.RetaliationOf(sim), Scouting.TrackSource(sim)));
+        // At the near end the fog opens around the mark and he reads; the line counts the marks.
+        sim.Step((int)(trip.NextTick - sim.Tick) + 1);
+        ScoutTrip reading = Assert.Single(world.Scouting.Trips);
+        Assert.Equal((ScoutMode.Reading, trail.Marks[0].Tile), (reading.Mode, reading.Tile));
+        Assert.NotEqual(FogState.Unknown, world.Fog.GetState(trail.Marks[0].Tile % world.Size, trail.Marks[0].Tile / world.Size));
+        Assert.Equal($"ui.track.mode.reading:1:{trail.Marks.Count}",
+            TrackText.ModeLine(k => k == "ui.track.mode.reading" ? "ui.track.mode.reading:{0}:{1}" : k, sim, reading));
         Assert.Equal(last, world.Factions.LastRaid); // the raid stays the track's record
+
+        // The map shows his token where he stands, the way he walked, and the marks of the trail explored.
+        MinimapScout token = Assert.Single(Game.World.MinimapMarks.Scouts(sim));
+        Assert.Equal((reading.Tile, ScoutMode.Reading), (token.Tile, token.Mode));
+        Assert.Equal(reading.PathTiles, token.Path);
+        var marks = new List<MinimapMark>();
+        Game.World.MinimapMarks.Collect(sim, marks);
+        Assert.Contains(new MinimapMark(reading.Tile, MinimapMarkKind.Scout), marks);
+        IReadOnlyList<(int Tile, int Strength)> seen = Game.World.MinimapMarks.TrailMarksSeen(sim);
+        Assert.Contains((trail.Marks[0].Tile, trail.Marks[0].Strength), seen); // fresh: at full strength
+        Assert.DoesNotContain(seen, m => m.Tile == trail.Marks[^1].Tile); // the camp's end stays in the fog
     }
 
     [Fact]
     [Trait("Req", "FR-WAR-07")]
-    [Trait("Req", "NFR-04")]
-    public void TheTripsLengthIsTheDatasPairOfDaysAndRepeatsForTheSeed()
+    [Trait("Req", "FR-WAR-09")]
+    public void TheScoutReadsTheTrailMarkByMarkAndTheCampIsFoundTheMomentHeStandsAtIt()
     {
-        // The data: 0.8 to 2.1 days a trip, the hunters' word after 72 hours.
-        (Simulation probe, _, _) = NewGame(Sim.SimTestData.Real, withLodge: false);
-        long ticksPerDay = probe.Calendar.TicksPerDay;
-        Assert.Equal((ticksPerDay * 8 / 10, ticksPerDay * 21 / 10, ticksPerDay * 3), (Rules.TrackTripMinTicks, Rules.TrackTripMaxTicks, Rules.TrackGuaranteeTicks));
-        Assert.Equal(Rules.TrackTripMinTicks, Scouting.TripTicks(Rules, 0, fromLodge: true, fugitives: false));
-        Assert.Equal(Rules.TrackTripMaxTicks, Scouting.TripTicks(Rules, 999, fromLodge: true, fugitives: false));
-        long middle = Scouting.TripTicks(Rules, 500, fromLodge: true, fugitives: false);
-        Assert.Equal(middle * Rules.TrackLaborerPacePermille / 1000, Scouting.TripTicks(Rules, 500, fromLodge: false, fugitives: false));
-        Assert.Equal(middle - (middle * Rules.TrackFledPermille / 1000), Scouting.TripTicks(Rules, 500, fromLodge: true, fugitives: true));
+        (Simulation sim, _, SettlementRecord camp) = NewGame(Sure, withLodge: true);
+        GameWorld world = sim.World!;
+        EntityId scout = JobTestWorld.SpawnIdle(sim, "farmer");
+        EndRaid(sim, camp, RaidOutcome.Retreated);
+        sim.Enqueue(new TrackRaidCommand());
+        sim.Step();
+        RaidTrail trail = Assert.Single(world.Factions.Trails.All);
 
-        // Two games of one seed send the same scout for the same time; the rolls spread over the range.
-        ScoutTrip[] trips = [.. Enumerable.Range(0, 2).Select(run =>
+        // Mark by mark, never circling on a sure trail; the trail remembers the furthest mark read; the camp stays unknown on the way.
+        int lastIndex = 0;
+        StepUntil(sim, () =>
         {
-            Assert.InRange(run, 0, 1);
-            (Simulation sim, _, SettlementRecord camp) = NewGame(Sim.SimTestData.Real, withLodge: true);
-            JobTestWorld.SpawnIdle(sim, "farmer");
-            EndRaid(sim, camp, RaidOutcome.Repelled);
-            sim.Enqueue(new TrackRaidCommand());
-            sim.Step();
-            return Assert.Single(sim.World!.Scouting.Trips);
-        })];
-        Assert.Equal(trips[0], trips[1]);
+            ScoutTrip on = Assert.Single(world.Scouting.Trips);
+            Assert.NotEqual(ScoutMode.Circling, on.Mode);
+            Assert.True(on.MarkIndex >= lastIndex, "he never walks back along the trail");
+            lastIndex = on.MarkIndex;
+            Assert.Equal(on.Searching, world.Fog.GetState(camp.X, camp.Y) == FogState.Unknown);
+            return !on.Searching;
+        });
 
-        var lengths = new HashSet<long>();
-        for (int i = 0; i < 200; i++)
-        {
-            lengths.Add(Scouting.TripTicks(Rules, i * 5, fromLodge: true, fugitives: false));
-        }
+        ScoutTrip found = Assert.Single(world.Scouting.Trips);
+        Assert.Equal((ScoutMode.FoundReturning, trail.LastMark, trail.Marks[^1].Tile), (found.Mode, found.MarkIndex, found.Tile));
+        Assert.True(world.Factions.Trails.TryGet(trail.Id, out RaidTrail read));
+        Assert.Equal(trail.LastMark, read.FurthestRead);
+        Assert.Equal(found.Tile, found.PathTiles[^1]);
+        Assert.True(found.PathTiles.Count >= 2, "the path he walked is kept for the map");
 
-        Assert.True(lengths.Count > 150, "the length is spread over the range");
+        // Found at once: the camp is explored and its letter goes now; his report waits until he is home.
+        Assert.NotEqual(FogState.Unknown, world.Fog.GetState(camp.X, camp.Y));
+        FactionEvent letter = world.FactionEvents.Last(e => e.Kind == FactionEventKind.RaidTrack);
+        Assert.Equal((Scouting.TrackFound, found.HomeTick), (letter.Reason, letter.AtTick));
+        Assert.Equal(Scouting.CampFound, Scouting.WhyNotTrack(sim));
+        Assert.NotNull(found.Report);
+        Assert.False(world.Factions.Intel.TryGet(FactionIds.Player, camp.Id, out _));
+        Assert.Equal((sim.Tick, found.HomeTick), (found.WatchEndTick, found.NextTick));
+
+        sim.Step((int)(found.HomeTick - sim.Tick) + 1);
+        Assert.True(world.Scouting.IsDefault);
+        Assert.NotEqual(ResidentState.Travelling, world.Residents.Get(scout).State);
+        Assert.True(world.Factions.Intel.TryGet(FactionIds.Player, camp.Id, out IntelRecord known));
+        Assert.Equal(found.Report!.SeenTick, known.SeenTick);
+        Assert.Equal(1, world.FactionEvents.Count(e => e.Kind == FactionEventKind.RaidTrack && e.Reason == Scouting.TrackFound)); // told once
+        Assert.Equal((Scouting.CampFound, camp.Id, 0), (Scouting.WhyNotTrack(sim), CampaignTargets.RetaliationOf(sim), Scouting.TrackSource(sim)));
     }
 
     [Fact]
     [Trait("Req", "FR-WAR-07")]
-    public void AFugitiveOfABrokenRaidShowsTheWayAndTheTripIsShorter()
+    public void AMissSendsHimCirclingAndThreeCirclesInVainLoseTheTrailAndTheNextOneGoesOnFromTheFurthestMarkRead()
     {
-        long[] lengths = [.. _fledCounts.Select(fled =>
-        {
-            (Simulation sim, _, SettlementRecord camp) = NewGame(Sure, withLodge: true);
-            JobTestWorld.SpawnIdle(sim, "farmer");
-            LastRaidRecord last = EndRaid(sim, camp, RaidOutcome.Repelled, fled);
-            Assert.Equal(fled > 0, last.BrokenWithFugitives);
-            sim.Enqueue(new TrackRaidCommand());
-            sim.Step();
-            ScoutTrip trip = Assert.Single(sim.World!.Scouting.Trips);
-            return trip.HomeTick - trip.StartTick;
-        })];
+        (Simulation sim, _, SettlementRecord camp) = NewGame(Lost, withLodge: true);
+        GameWorld world = sim.World!;
+        JobTestWorld.SpawnIdle(sim, "farmer");
+        JobTestWorld.SpawnIdle(sim, "farmer");
+        EndRaid(sim, camp, RaidOutcome.Retreated);
+        sim.Enqueue(new TrackRaidCommand());
+        sim.Step();
+        ScoutTrip trip = Assert.Single(world.Scouting.Trips);
+        RaidTrail trail = Assert.Single(world.Factions.Trails.All);
+        Assert.Equal(0, TrailRules.StrengthAt(sim.Content.Raids.Trail!, trail, trail.Marks[1], sim.Tick, sim.Calendar.TicksPerDay));
 
-        Assert.True(lengths[1] < lengths[0], $"the fugitives show the way: {lengths[1]} < {lengths[0]}");
+        // At the trail, the first reading misses: circles of 8, 16, 24 tiles, one game hour each, counted as misses.
+        long hour = sim.Calendar.TicksPerDay / Calendar.HoursPerDay;
+        StepUntil(sim, () => Assert.Single(world.Scouting.Trips).Mode == ScoutMode.Circling);
+        ScoutTrip circling = Assert.Single(world.Scouting.Trips);
+        Assert.Equal((0, trail.Marks[0].Tile, sim.Tick + hour), (circling.Misses, circling.Tile, circling.NextTick));
+        Assert.Equal("ui.track.mode.circling", TrackText.ModeLine(k => k, sim, circling));
+        sim.Step((int)(circling.NextTick - sim.Tick) + 1);
+        Assert.Equal((ScoutMode.Circling, 1), (Assert.Single(world.Scouting.Trips).Mode, world.Scouting.Trips[0].Misses));
+        sim.Step((int)hour);
+        Assert.Equal(2, Assert.Single(world.Scouting.Trips).Misses);
+
+        // The third circle in vain loses the trail: the letter names the side and when he is back, and he walks home with nothing.
+        sim.Step((int)hour);
+        ScoutTrip home = Assert.Single(world.Scouting.Trips);
+        Assert.Equal((ScoutMode.Returning, false, null), (home.Mode, home.Searching, home.Report));
+        FactionEvent lost = world.FactionEvents.Last(e => e.Kind == FactionEventKind.RaidTrack);
+        Assert.Equal((Scouting.TrackLostTrail, home.HomeTick), (lost.Reason, lost.AtTick));
+        Assert.Equal(RaidParty.DirectionFromCenter(sim, world, trail.Marks[0].Tile), lost.Direction);
+        Assert.Equal(Scouting.AlreadyOut, Scouting.WhyNotTrack(sim));
+        sim.Step((int)(home.HomeTick - sim.Tick) + 1);
+        Assert.True(world.Scouting.IsDefault);
+        Assert.Equal(FogState.Unknown, world.Fog.GetState(camp.X, camp.Y));
+        Assert.Null(Scouting.WhyNotTrack(sim));
+        Assert.True(trip.StartTick < sim.Tick);
+
+        // Somebody read further on before (the trail remembers it): the next one sent walks straight there.
+        Assert.True(world.Factions.Trails.TryGet(trail.Id, out RaidTrail kept));
+        world.Factions.Trails.Set(kept with { FurthestRead = 2 });
+        sim.Enqueue(new TrackRaidCommand());
+        sim.Step();
+        ScoutTrip again = Assert.Single(world.Scouting.Trips);
+        Assert.Equal((trail.Id, 2, ScoutMode.ToTrail), (again.TrailId, again.MarkIndex, again.Mode));
+        Assert.Single(world.Factions.Trails.All); // the same trail, not a new one
     }
 
     [Fact]
     [Trait("Req", "FR-WAR-07")]
-    public void WithoutALodgeAResidentGoesHimselfSlowerAndAtMoreRiskAndNobodyIsStuck()
+    public void AnAmbushAtTheCampWoundsTheScoutWhoComesHomeAliveForTheHealer()
     {
-        // A resident on his own: slower than a scout, and he comes home with the camp.
-        ContentCatalog sure = Sim.SimTestData.WithFile("balance/campaign.json", json => NoLoss(json)
-            .Replace("\"trackRetreatedPermille\": 900", "\"trackRetreatedPermille\": 1000", StringComparison.Ordinal)
-            .Replace("\"trackLaborerLossPermille\": 250", "\"trackLaborerLossPermille\": 0", StringComparison.Ordinal));
-        (Simulation sim, _, SettlementRecord camp) = NewGame(sure, withLodge: false);
+        (Simulation sim, _, SettlementRecord camp) = NewGame(Ambush, withLodge: true);
+        GameWorld world = sim.World!;
+        EntityId scout = JobTestWorld.SpawnIdle(sim, "farmer");
+        EndRaid(sim, camp, RaidOutcome.Retreated);
+        sim.Enqueue(new TrackRaidCommand());
+        sim.Step();
+        StepUntil(sim, () => !Assert.Single(world.Scouting.Trips).Searching);
+
+        ScoutTrip hurt = Assert.Single(world.Scouting.Trips);
+        Assert.Equal((ScoutMode.Wounded, null), (hurt.Mode, hurt.Report));
+        Assert.Equal(FogState.Unknown, world.Fog.GetState(camp.X, camp.Y)); // he never saw the camp
+        FactionEvent letter = world.FactionEvents.Last(e => e.Kind == FactionEventKind.RaidTrack);
+        Assert.Equal((Scouting.TrackWounded, hurt.HomeTick), (letter.Reason, letter.AtTick));
+        Assert.Equal("ui.track.mode.wounded", TrackText.ModeLine(k => k, sim, hurt));
+        Assert.True(world.Factions.Trails.TryGet(hurt.TrailId, out RaidTrail trail));
+        Assert.Equal(trail.LastMark, trail.FurthestRead); // the next one walks straight to the camp
+
+        sim.Step((int)(hurt.HomeTick - sim.Tick) + 1);
+        Assert.True(sim.Entities.IsAlive(scout), "nobody dies on the track");
+        Assert.True(world.Scouting.IsDefault);
+        Assert.NotEqual(ResidentState.Travelling, world.Residents.Get(scout).State);
+        int most = Combatants.MaxHp(sim, scout);
+        Assert.InRange(world.Combatants.Get(scout).Hp, 1, (most * Rules.Tracking.WoundHpPermille / 1000) + 1);
+        Assert.Equal(0, world.FactionEvents.Count(e => e.Kind == FactionEventKind.RaidTrack && e.Reason == Scouting.TrackScoutLost));
+        Assert.Null(Scouting.WhyNotTrack(sim)); // send another
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-07")]
+    public void WithoutALodgeAResidentGoesHimselfSlowerAndWithAWeakerEye()
+    {
+        (Simulation sim, _, SettlementRecord camp) = NewGame(Sure, withLodge: false);
         GameWorld world = sim.World!;
         EntityId farmer = JobTestWorld.SpawnIdle(sim, "farmer");
         EndRaid(sim, camp, RaidOutcome.Retreated);
@@ -159,62 +253,16 @@ public sealed class TrackRaidTests
         sim.Step();
         ScoutTrip trip = Assert.Single(world.Scouting.Trips);
         Assert.Equal((farmer, EntityId.None), (trip.Scout, trip.Lodge));
-        Assert.True(trip.HomeTick - trip.StartTick >= Scouting.TripTicks(Rules, 0, fromLodge: false, fugitives: false), "slower than a scout");
         Assert.Equal(0, Assert.Single(world.FactionEvents, e => e.Kind == FactionEventKind.RaidTrack).Shift); // the letter «иду сам»
-        sim.Step((int)(trip.HomeTick - sim.Tick));
+
+        // Slower on foot and with a weaker eye than a lodge's scout, by the data.
+        Assert.True(TrackReading.WalkTicks(Rules, 16, fromLodge: false) > TrackReading.WalkTicks(Rules, 16, fromLodge: true));
+        Assert.True(TrackReading.HomeTicks(Rules, 16, fromLodge: false) > TrackReading.HomeTicks(Rules, 16, fromLodge: true));
+        Assert.True(TrackReading.ChanceOf(Rules.Tracking, 800, fromLodge: false, 1000) < TrackReading.ChanceOf(Rules.Tracking, 800, fromLodge: true, 1000));
+
+        StepUntil(sim, () => world.Scouting.IsDefault);
         Assert.NotEqual(FogState.Unknown, world.Fog.GetState(camp.X, camp.Y));
         Assert.NotEqual(ResidentState.Travelling, world.Residents.Get(farmer).State);
-
-        // A resident who never comes back (the data's risk at its worst): the letter says so, he may be followed by another, and the hunters
-        // bring word 72 hours after the raid all the same.
-        ContentCatalog deadly = Sim.SimTestData.WithFile("balance/campaign.json", json => json
-            .Replace("\"trackLaborerLossPermille\": 250", "\"trackLaborerLossPermille\": 1000", StringComparison.Ordinal));
-        (sim, _, camp) = NewGame(deadly, withLodge: false);
-        world = sim.World!;
-        farmer = JobTestWorld.SpawnIdle(sim, "farmer");
-        LastRaidRecord last = EndRaid(sim, camp, RaidOutcome.Retreated);
-        sim.Enqueue(new TrackRaidCommand());
-        sim.Step();
-        trip = Assert.Single(world.Scouting.Trips);
-        sim.Step((int)(trip.WatchEndTick - sim.Tick) + 1);
-        Assert.False(sim.Entities.IsAlive(farmer), "the resident did not come back");
-        Assert.True(world.Scouting.IsDefault);
-        Assert.Equal(Scouting.TrackScoutLost, world.FactionEvents.Last(e => e.Kind == FactionEventKind.RaidTrack).Reason);
-        Assert.Equal(FogState.Unknown, world.Fog.GetState(camp.X, camp.Y));
-
-        sim.Step((int)(last.EndTick + Rules.TrackGuaranteeTicks - sim.Tick) + 1);
-        Assert.NotEqual(FogState.Unknown, world.Fog.GetState(camp.X, camp.Y));
-        Assert.True(world.Factions.Intel.TryGet(FactionIds.Player, camp.Id, out _));
-        Assert.Equal(Scouting.TrackHunters, world.FactionEvents.Last(e => e.Kind == FactionEventKind.RaidTrack).Reason);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-WAR-07")]
-    public void ALostTrackIsSearchedOnLongerAndThenTheCampIsFound()
-    {
-        (Simulation sim, _, SettlementRecord camp) = NewGame(Lost, withLodge: true);
-        GameWorld world = sim.World!;
-        JobTestWorld.SpawnIdle(sim, "farmer");
-        EndRaid(sim, camp, RaidOutcome.Retreated);
-        sim.Enqueue(new TrackRaidCommand());
-        sim.Step();
-        ScoutTrip trip = Assert.Single(world.Scouting.Trips);
-        Assert.Equal(0, Scouting.TrackChance(sim, sim.Content.Campaign.Scouting!, trip)); // this data's track never holds at first
-        Assert.Equal(Rules.TrackRetreatedPermille, Scouting.TrackChance(sim, Rules, trip)); // the real data's: a fresh track of a raid with loot
-
-        sim.Step((int)(trip.WatchEndTick - sim.Tick) + 1);
-        ScoutTrip on = Assert.Single(world.Scouting.Trips);
-        Assert.Equal(ScoutPurpose.TrackLost, on.Purpose);
-        Assert.Null(on.Report);
-        Assert.InRange(on.WatchEndTick - trip.WatchEndTick, sim.Content.Campaign.Scouting!.TrackLostMinTicks, sim.Content.Campaign.Scouting.TrackLostMaxTicks);
-        Assert.Equal(on.HomeTick - on.WatchEndTick, trip.HomeTick - trip.WatchEndTick); // the way home is the same
-        FactionEvent lost = world.FactionEvents.Last(e => e.Kind == FactionEventKind.RaidTrack);
-        Assert.Equal((Scouting.TrackLostTrail, on.HomeTick), (lost.Reason, lost.AtTick));
-
-        sim.Step((int)(on.HomeTick - sim.Tick));
-        Assert.True(world.Scouting.IsDefault);
-        Assert.NotEqual(FogState.Unknown, world.Fog.GetState(camp.X, camp.Y));
-        Assert.Equal(Scouting.TrackFound, world.FactionEvents.Last(e => e.Kind == FactionEventKind.RaidTrack).Reason);
     }
 
     [Fact]
@@ -243,49 +291,48 @@ public sealed class TrackRaidTests
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "NFR-04")]
-    public void ASaveInTheMiddleOfTheSearchAndAfterALostTrackGoesOnTickForTick()
+    public void ASaveInTheMiddleOfTheSearchGoesOnTickForTickAndTheSameSeedReadsTheSame()
     {
-        (Simulation sim, _, SettlementRecord camp) = NewGame(Lost, withLodge: true);
+        (Simulation sim, _, SettlementRecord camp) = NewGame(Sim.SimTestData.Real, withLodge: false);
         GameWorld world = sim.World!;
         JobTestWorld.SpawnIdle(sim, "farmer");
         EndRaid(sim, camp, RaidOutcome.Repelled, fled: 2);
         sim.Enqueue(new TrackRaidCommand());
-        sim.Step(100);
+        sim.Step();
+        StepUntil(sim, () => Assert.Single(world.Scouting.Trips).Mode != ScoutMode.ToTrail);
+        sim.Step(5);
         ScoutTrip trip = Assert.Single(world.Scouting.Trips);
-        Assert.Equal("track", Assert.Single(world.Scouting.Write(sim.Content)!).Purpose);
+        ScoutTripDto dto = Assert.Single(world.Scouting.Write(sim.Content)!);
+        Assert.Equal("track", dto.Purpose);
+        Assert.NotNull(dto.Track);
+        Assert.NotNull(world.Factions.Trails.Write());
         Simulation copy = SiegeWorksTests.RoundTrip(sim);
         Assert.Equal(trip, Assert.Single(copy.World!.Scouting.Trips));
-        Assert.Equal(sim.World!.Factions.LastRaid, copy.World.Factions.LastRaid);
-
-        sim.Step((int)(trip.WatchEndTick - sim.Tick) + 10);
-        copy.Step((int)(trip.WatchEndTick - copy.Tick) + 10);
+        Assert.Equal(world.Factions.Trails.All, copy.World.Factions.Trails.All);
         Assert.Null(sim.ComputeHashes().FindFirstMismatch(copy.ComputeHashes()));
-        Assert.Equal("track_lost", Assert.Single(world.Scouting.Write(sim.Content)!).Purpose);
-        Simulation again = SiegeWorksTests.RoundTrip(sim);
-        long end = world.Scouting.Trips[0].HomeTick + 5;
-        while (sim.Tick < end)
+
+        Simulation? again = null;
+        while (!world.Scouting.IsDefault)
         {
-            int step = (int)Math.Min(500, end - sim.Tick);
-            sim.Step(step);
-            copy.Step(step);
-            again.Step(step);
+            sim.Step(250);
+            copy.Step(250);
+            again?.Step(250);
             Assert.True(sim.ComputeHashes().FindFirstMismatch(copy.ComputeHashes()) is null, $"Tick {sim.Tick} differs after the first load.");
-            Assert.True(sim.ComputeHashes().FindFirstMismatch(again.ComputeHashes()) is null, $"Tick {sim.Tick} differs after the second load.");
+            if (again is null && world.Scouting.Trips.Count == 1 && !world.Scouting.Trips[0].Searching)
+            {
+                again = SiegeWorksTests.RoundTrip(sim); // once more on the way home
+            }
+
+            Assert.True(again is null || sim.ComputeHashes().FindFirstMismatch(again.ComputeHashes()) is null, $"Tick {sim.Tick} differs after the second load.");
+            Assert.True(sim.Tick < 200_000, "the trip ends");
         }
 
-        Assert.NotEqual(FogState.Unknown, again.World!.Fog.GetState(camp.X, camp.Y));
-        Assert.True(again.World.Scouting.IsDefault);
+        Assert.True(copy.World.Scouting.IsDefault);
 
-        // A purpose the save does not know, or «camp» written out, is refused.
-        (Simulation fresh, _, SettlementRecord other) = NewGame(Sure, withLodge: true);
-        JobTestWorld.SpawnIdle(fresh, "farmer");
-        EndRaid(fresh, other, RaidOutcome.Retreated);
-        fresh.Enqueue(new TrackRaidCommand());
-        fresh.Step();
-        ScoutTripDto good = Assert.Single(fresh.World!.Scouting.Write(fresh.Content)!);
-        Assert.NotNull(ScoutingState.Read(fresh, [good with { Purpose = "camp" }]));
-        Assert.NotNull(ScoutingState.Read(fresh, [good with { Purpose = "hunt" }]));
-        Assert.Null(ScoutingState.Read(fresh, [good]));
+        // A track without its block, a camp's look with one, or a mode the save does not know, is refused.
+        Assert.NotNull(ScoutingState.Read(sim, [dto with { Track = null }]));
+        Assert.NotNull(ScoutingState.Read(sim, [dto with { Purpose = "camp" }]));
+        Assert.NotNull(ScoutingState.Read(sim, [dto with { Track = dto.Track! with { Mode = "hunt" } }]));
     }
 
     [Fact]
@@ -307,6 +354,7 @@ public sealed class TrackRaidTests
         sim.Enqueue(new TrackRaidCommand());
         sim.Step();
         Assert.True(world.Scouting.IsDefault);
+        Assert.True(world.Factions.Trails.IsDefault, "a refused track lays nothing");
         Assert.Contains(world.CombatEvents, e => e.Kind == Core.Combat.CombatEventKind.CommandRejected && e.Reason == Scouting.NoScout);
 
         JobTestWorld.SpawnIdle(sim, "farmer");
@@ -322,6 +370,15 @@ public sealed class TrackRaidTests
         Assert.Equal(Scouting.CampFound, Scouting.WhyNotTrack(sim));
         Assert.Equal(0, Scouting.TrackSource(sim));
         Assert.All(TrackText.Reasons, r => Assert.StartsWith("ui.track.why.", TrackText.WhyKey(r), StringComparison.Ordinal));
+
+        // Without trail data there is no track to follow.
+        ContentCatalog noTrail = Sim.SimTestData.WithFile("balance/raids.json",
+            json => System.Text.RegularExpressions.Regex.Replace(json, ",\\s*\"trail\": \\{[^}]*\\}", string.Empty));
+        Assert.Null(noTrail.Raids.Trail);
+        (Simulation plain, _, SettlementRecord other) = NewGame(noTrail, withLodge: false);
+        JobTestWorld.SpawnIdle(plain, "farmer");
+        EndRaid(plain, other, RaidOutcome.Retreated);
+        Assert.Equal(Scouting.NoScouting, Scouting.WhyNotTrack(plain));
     }
 
     [Fact]
@@ -331,7 +388,7 @@ public sealed class TrackRaidTests
     {
         (Simulation sim, _, _) = NewGame(Sim.SimTestData.Real, withLodge: false);
         GameWorld world = sim.World!;
-        SubsystemHashes before = sim.ComputeHashes();
+        Core.Determinism.SubsystemHashes before = sim.ComputeHashes();
         Assert.False(world.Chief.EasyScouting);
         Assert.False(Scouting.EasyScouting(sim));
 
@@ -396,7 +453,9 @@ public sealed class TrackRaidTests
         world.AddFactionEvent(sim.Tick, FactionEventKind.RaidRepelled, camp.Faction, camp.Id, string.Empty, 3, 1, CompassDirection.North, 0);
         world.AddFactionEvent(sim.Tick, FactionEventKind.RaidRetreated, camp.Faction, camp.Id, string.Empty, 77, 0, CompassDirection.North, 0);
         world.Factions.LastRaid = new LastRaidRecord(camp.Id, camp.Faction, 0, sim.Tick, RaidOutcome.Repelled, 3, 2);
-        foreach (string step in new[] { Scouting.TrackSetOut, Scouting.TrackLostTrail, Scouting.TrackFound, Scouting.TrackScoutLost, Scouting.TrackCooling, Scouting.TrackHunters })
+        string[] steps = [Scouting.TrackSetOut, Scouting.TrackLostTrail, Scouting.TrackFound, Scouting.TrackWounded, Scouting.TrackScoutLost,
+            Scouting.TrackCooling, Scouting.TrackHunters];
+        foreach (string step in steps)
         {
             world.AddFactionEvent(sim.Tick, FactionEventKind.RaidTrack, camp.Faction, camp.Id, step, 1, -1, CompassDirection.North, sim.Tick + 900);
         }
@@ -408,15 +467,39 @@ public sealed class TrackRaidTests
         Assert.Equal((name.Clan, name.Chief), (victory.Clan, victory.Chief));
 
         Moment[] track = [.. moments.Where(MomentText.IsTrack)];
-        Assert.Equal(6, track.Length);
+        Assert.Equal(steps.Length, track.Length);
         Assert.All(track, m => Assert.True(MomentText.For(m, "village", 100, sim.Content).HasLetter, m.Reason));
         Moment found = track.Single(m => m.Reason == MomentText.TrackPrefix + Scouting.TrackFound);
         Assert.Equal((camp.X, camp.Y, name.Clan), (found.X, found.Y, found.Clan)); // «Показать» the camp found
+        Assert.Equal([(long)camp.Id, 0L], found.Numbers); // step 3b wave 3б.17: the scene's map and the letter's «Собрать войско» name the camp
+        Assert.True(MomentText.IsCampFound(found));
+
+        // Step 4 wave 4.1 (P-324): the letter says «лагерь» of a camp and «стоянку» of a stand (the second number).
+        Assert.Equal("letter.track.found", MomentText.For(found, "village", 100, sim.Content).LetterBody!.Key);
+        Assert.Equal("letter.track.found_stand", MomentText.For(found with { Numbers = [camp.Id, 1] }, "village", 100, sim.Content).LetterBody!.Key);
+        Assert.False(MomentText.IsCampFound(track.Single(m => m.Reason == MomentText.TrackPrefix + Scouting.TrackLostTrail)));
         Assert.False(track.Single(m => m.Reason == MomentText.TrackPrefix + Scouting.TrackSetOut).HasPlace); // the camp is not shown before it is found
+
+        // A lost trail and a wounded scout offer to send another (he goes on from where the trail broke off).
+        Assert.True(MomentText.OffersTrack(track.Single(m => m.Reason == MomentText.TrackPrefix + Scouting.TrackLostTrail)));
+        Assert.True(MomentText.OffersTrack(track.Single(m => m.Reason == MomentText.TrackPrefix + Scouting.TrackWounded)));
+        Assert.False(MomentText.OffersTrack(found));
     }
 
     private static string NoLoss(string json) => json.Replace("\"lossPermille\": 100", "\"lossPermille\": 0", StringComparison.Ordinal)
-        .Replace("\"gatheringLossPermille\": 400", "\"gatheringLossPermille\": 0", StringComparison.Ordinal);
+        .Replace("\"gatheringLossPermille\": 400", "\"gatheringLossPermille\": 0", StringComparison.Ordinal)
+        .Replace("\"trackLaborerLossPermille\": 250", "\"trackLaborerLossPermille\": 0", StringComparison.Ordinal);
+
+    // Steps until `done` holds (checked after every game hour's tick, at most two weeks).
+    private static void StepUntil(Simulation sim, Func<bool> done)
+    {
+        long end = sim.Tick + (sim.Calendar.TicksPerDay * 14);
+        while (!done())
+        {
+            Assert.True(sim.Tick < end, $"still waiting at tick {sim.Tick}");
+            sim.Step();
+        }
+    }
 
     // A game on the shared 512² map with a campfire and a storage, a finished scout lodge on request, and the first orc camp of the table (in
     // the fog).
@@ -439,10 +522,11 @@ public sealed class TrackRaidTests
         return (sim, lodge, camp);
     }
 
-    // A raid of camp `camp` ended now with the outcome given (as RaidTactics and BattleOutcomeRules record it).
+    // A raid of camp `camp` ended now with the outcome given (as RaidTactics and BattleOutcomeRules record it), entered at the town's center.
     private static LastRaidRecord EndRaid(Simulation sim, SettlementRecord camp, RaidOutcome outcome, int fled = 0)
     {
-        var last = new LastRaidRecord(camp.Id, camp.Faction, (camp.Y * sim.World!.Size) + camp.X, sim.Tick, outcome, 2, fled);
+        Core.Buildings.Territory territory = Core.Buildings.Construction.GetTerritory(sim)!.Value;
+        var last = new LastRaidRecord(camp.Id, camp.Faction, (territory.CenterY * sim.World!.Size) + territory.CenterX, sim.Tick, outcome, 2, fled);
         sim.World.Factions.LastRaid = last;
         return last;
     }

@@ -30,8 +30,9 @@ public sealed class CampaignTests
         Assert.InRange(rules.CampHealPermille, 1, 500);
         EconomyBalanceDef economy = Core.Tests.Sim.SimTestData.Real.Economy;
         Assert.Equal(economy.FoodPerResidentPerDay + economy.Army!.ExtraFoodPerDay, rules.FoodPerFighterPerDay); // С28: the food only moves
-        Assert.Equal(64, Core.Tests.Sim.SimTestData.Real.Factions.PlayerRaidFighters); // С5: the ceiling of the tick budget, in the data
-        Assert.Equal([24, 24, 40, 64], Core.Tests.Sim.SimTestData.Real.Factions.PlayerRaidFightersByEra); // iteration 2 Б18: by the town hall
+        Assert.Equal(240, Core.Tests.Sim.SimTestData.Real.Factions.PlayerRaidFighters); // С5: the ceiling of the tick budget, in the data (step 4 Р12: 240)
+        Assert.Equal([24, 48, 120, 240], Core.Tests.Sim.SimTestData.Real.Factions.PlayerRaidFightersByEra); // iteration 2 Б18 by the era; step 4, wave 4.4 (Р12)
+        Assert.Equal(Core.Tests.Sim.SimTestData.Real.Factions.PlayerRaidFighters, Core.Tests.Sim.SimTestData.Real.Combat.MaxCommandUnits); // the army fits one command
         Assert.True(rules.WalkTiles > rules.CampDistanceTiles);
         Assert.True(rules.Estimate.AdvantagePermille > rules.Estimate.EvenPermille && rules.Estimate.EvenPermille > rules.Estimate.RiskyPermille);
     }
@@ -340,7 +341,7 @@ public sealed class CampaignTests
         PlayerRaidTestWorld.Materialize(sim, camp, distance: 11);
         PlayerRaidTestWorld.KillGarrison(sim, camp.Id);
         PlayerRaidTestWorld.Followers(sim, 1);
-        PlayerRaidTestWorld.Aim(sim, camp.Id, "destroy");
+        PlayerRaidTestWorld.Burn(sim, camp.Id);
         List<EntityId> huts = Huts(sim, camp.Id);
         Assert.Equal(3, huts.Count);
         EntityId hall = PlunderRules.HallOf(sim, world, camp.Id);

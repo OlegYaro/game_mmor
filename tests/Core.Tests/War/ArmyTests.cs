@@ -129,7 +129,7 @@ public sealed class ArmyTests
         for (int i = 0; i < 4000; i++)
         {
             sim.Step();
-            Assert.All(crew, s => Assert.Contains(world.Jobs.Get(s).Kind, new[] { JobKind.None, JobKind.Train }));
+            Assert.All(crew, s => Assert.Contains(world.Jobs.Get(s).Kind, new[] { JobKind.None, JobKind.Service }));
         }
     }
 
@@ -144,14 +144,15 @@ public sealed class ArmyTests
         ArmBows(sim, 1);
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(barracks, farmer, "archer")).Result);
 
-        // It drills next to the barracks (a tile of the ring around it), at the drill's pace.
-        JobTestWorld.StepUntil(sim, () => JobBoard.DutyOf(sim, farmer) == SoldierDuty.Drill && world.Jobs.Get(farmer).Phase == JobPhase.Working, 3000);
+        // It serves next to the barracks (a tile of the ring around it); step 4 wave 4.6 (CUT-16): a round of service teaches nothing.
+        JobTestWorld.StepUntil(sim, () => JobBoard.DutyOf(sim, farmer) == SoldierDuty.Service && world.Jobs.Get(farmer).Phase == JobPhase.Working, 3000);
         Building b = world.Buildings.Get(barracks);
         (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
         (int x, int y) = TileOf(sim, farmer);
-        Assert.True(Ring(x, y, b, width, height), $"The archer drills at {x},{y}, the barracks at {b.X},{b.Y}.");
-        int cycles = world.Residents.Get(farmer).TrainCycles;
-        JobTestWorld.StepUntil(sim, () => world.Residents.Get(farmer).TrainCycles != cycles, 2 * sim.Content.Combat.TrainCycleTicks);
+        Assert.True(Ring(x, y, b, width, height), $"The archer serves at {x},{y}, the barracks at {b.X},{b.Y}.");
+        Resident before = world.Residents.Get(farmer);
+        sim.Step(2 * sim.Content.Combat.ServiceTicks);
+        Assert.Equal((before.Skills, before.TrainCycles), (world.Residents.Get(farmer).Skills, world.Residents.Get(farmer).TrainCycles));
 
         // "+" on a tower takes it out of the barracks; the next "+" finds no archer.
         EntityId tower = Buildings.BuildingTestWorld.Build(sim, "tower", minDistance: 4);
@@ -165,54 +166,20 @@ public sealed class ArmyTests
     }
 
     [Fact]
-    [Trait("Req", "FR-NPC-09")]
-    [Trait("Req", "FR-WAR-06")]
-    public void WithWallsThePatrolWalksTheWallTops()
-    {
-        (Simulation sim, EntityId barracks) = Barracks();
-        GameWorld world = sim.World!;
-        (int x0, int y0) = SiegeTestWorld.FlatArea(sim, 11, 11);
-        SiegeTestWorld.Ring(sim, x0 + 1, y0 + 1, 9);
-        EntityId guard = JobTestWorld.Spawn(sim, "guard");
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
-        Position p = sim.Positions.Get(guard);
-        int component = world.Pathfinder.Connectivity.GetComponent(world.Pathfinder.Grid.Index(p.TileX, p.TileY));
-
-        // Every waypoint is a wall top (up the stairs), no more than the border points.
-        IReadOnlyList<int> route = JobRules.PatrolRoute(sim, world, component);
-        Assert.NotEmpty(route);
-        Assert.True(route.Count <= sim.Content.Combat.SoldierRules.PatrolBorderPoints, $"{route.Count} waypoints");
-        Assert.All(route, w => Assert.Equal(2, world.SiegeHooks.RaiseAt(w)));
-        Assert.Equal(route.Count, route.Distinct().Count());
-
-        // The guard stands on a wall top at a stop of its patrol.
-        bool onWall = false;
-        int turn = (sim.Content.Combat.SoldierRules.DrillCycles + sim.Content.Combat.SoldierRules.PatrolCycles) * sim.Content.Combat.TrainCycleTicks;
-        for (int i = 0; i < 2 * turn && !onWall; i++)
-        {
-            sim.Step();
-            ResidentJob job = world.Jobs.Get(guard);
-            onWall = job is { Kind: JobKind.Train, Phase: JobPhase.Working, TargetTile: >= 0 } && world.SiegeHooks.RaiseAt(TileIndex(sim, guard)) == 2;
-        }
-
-        Assert.True(onWall, "The guard never stood on a wall top on its patrol.");
-    }
-
-    [Fact]
     [Trait("Req", "FR-WAR-02")]
     [Trait("Req", "FR-WAR-14")]
-    public void APostOfThePlayerOutlastsTheAlarmAndTrainsAtThePostsPace()
+    public void APostOfThePlayerOutlastsTheAlarmAndTeachesNothing()
     {
         (Simulation sim, EntityId barracks) = Barracks();
         GameWorld world = sim.World!;
         EntityId guard = JobTestWorld.Spawn(sim, "guard");
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
-        JobTestWorld.StepUntil(sim, () => world.Jobs.Get(guard).Kind == JobKind.Train, 600);
+        JobTestWorld.StepUntil(sim, () => world.Jobs.Get(guard).Kind == JobKind.Service, 600);
 
         // Sent to a tile: it walks there and holds it as a post (melee on the ground: the stance «defend»).
         (int mx, int my) = MeetingTile(sim);
         (int px, int py) = PassableAt(sim, mx, my, 5);
-        sim.Enqueue(new CommandMoveCommand(new UnitSelection([guard]), px, py));
+        sim.EnqueueMove(new UnitSelection([guard]), px, py);
         JobTestWorld.StepUntil(sim, () => world.CombatOrders.TryGet(guard, out CombatOrder o) && o.Kind == CombatOrderKind.Hold, 600);
         CombatOrder post = world.CombatOrders.Get(guard);
         Assert.True(post.ByPlayer);
@@ -228,24 +195,23 @@ public sealed class ArmyTests
         Assert.Equal(tile, world.CombatOrders.Get(guard).Tile);
         Assert.Equal(tile, TileIndex(sim, guard));
 
-        // 11 training cycles at the post: one level at the post's pace (10), where the drill's (5) would give two.
+        // Step 4 wave 4.6 (CUT-16): standing at the post teaches nothing; the soldier grows only in battles (its regiment's stars).
         ref Resident r = ref world.Residents.Get(guard);
         r = r with { Skills = r.Skills.With(_melee, 0), TrainCycles = 0 };
-        Assert.Equal(10, sim.Content.Combat.PostCyclesPerLevel);
-        for (int i = 0; i < 11 * sim.Content.Combat.TrainCycleTicks; i++)
+        for (int i = 0; i < 11 * sim.Content.Combat.ServiceTicks; i++)
         {
             sim.Step();
             Assert.Equal(JobKind.None, world.Jobs.Get(guard).Kind);
         }
 
-        Assert.Equal(1, world.Residents.Get(guard).Skills.Get(_melee));
+        Assert.Equal(0, world.Residents.Get(guard).Skills.Get(_melee));
         Assert.Equal(tile, TileIndex(sim, guard));
 
         // Released (R, or the right button on the barracks), it drills again.
-        sim.Enqueue(new CommandReleaseCommand(new UnitSelection([guard])));
+        sim.Enqueue(UnitOrderCommand.Release(new UnitSelection([guard])));
         sim.Step();
         Assert.False(world.CombatOrders.Has(guard));
-        JobTestWorld.StepUntil(sim, () => world.Jobs.Get(guard).Kind == JobKind.Train, 600);
+        JobTestWorld.StepUntil(sim, () => world.Jobs.Get(guard).Kind == JobKind.Service, 600);
     }
 
     [Fact]
@@ -257,7 +223,7 @@ public sealed class ArmyTests
         (int mx, int my) = MeetingTile(sim);
         EntityId guard = Soldier(sim, "guard", mx, my);
         (int gx, int gy) = PassableAt(sim, mx, my, 12);
-        sim.Enqueue(new CommandMoveCommand(new UnitSelection([guard]), gx, gy));
+        sim.EnqueueMove(new UnitSelection([guard]), gx, gy);
         sim.Step();
         (int ox, int oy) = PassableAt(sim, mx, my, 1);
         EntityId orc = Spawn(sim, "orc_warrior", Orc, ox, oy);
@@ -309,7 +275,7 @@ public sealed class ArmyTests
         Assert.DoesNotContain(more, p => places.Any(q => q.Tile == p.Tile));
 
         // Released, an archer comes down to the foot of the wall.
-        sim.Enqueue(new CommandReleaseCommand(new UnitSelection([archers[5]])));
+        sim.Enqueue(UnitOrderCommand.Release(new UnitSelection([archers[5]])));
         sim.Step();
         Assert.Equal(0, world.SiegeHooks.RaiseAt(TileIndex(sim, archers[5])));
 
@@ -354,7 +320,7 @@ public sealed class ArmyTests
         CombatRules.Damage(sim, c, 10_000, EntityId.None);
         sim.Step(2);
         Assert.Equal([b], Squads.Members(sim, 2));
-        sim.Enqueue(new ClearSquadCommand(1));
+        sim.Enqueue(new SetSquadCommand(1, new UnitSelection([])));
         sim.Step();
         Assert.Equal([2], Squads.Of(sim).Select(s => s.Number));
         sim.Enqueue(new SetSquadCommand(2, new UnitSelection([])));

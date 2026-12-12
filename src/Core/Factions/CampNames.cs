@@ -37,7 +37,8 @@ public static class CampNames
             return null;
         }
 
-        return Of(FactionIds.RaceOf(sim.Content, camp.Faction), sim.Seed, settlement);
+        // Step 3b, wave 3б.8: a raid's stand is of its camp's clan, under its camp's chief.
+        return Of(FactionIds.RaceOf(sim.Content, camp.Faction), sim.Seed, camp.IsStand ? camp.Owner : settlement);
     }
 
     /// <summary>The name a settlement numbered <paramref name="settlement"/> of <paramref name="race"/> gets in a game of <paramref name="seed"/>; null without clans.</summary>

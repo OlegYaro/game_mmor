@@ -318,10 +318,16 @@ public sealed record RaceDef(
                 yield return ($"settlementLevels[{i}].growthPoints", $"Race '{Id}': the growth points of a level must be above those of the level before.");
             }
 
-            if (SettlementLevels[i].FloorDay > SettlementLevels[i].FromDay)
+            // Step 4, wave 4.4 (A3-01): the readiness of the levels rises with the level (none below a level that has one).
+            if (SettlementLevels[i].MinReadiness < SettlementLevels[i - 1].MinReadiness)
             {
-                yield return ($"settlementLevels[{i}].floorDay", $"Race '{Id}': floorDay must not be after fromDay (the ceiling).");
+                yield return ($"settlementLevels[{i}].minReadiness", $"Race '{Id}': the readiness of a level must not be below that of the level before.");
             }
+        }
+
+        if (SettlementLevels.Count > 0 && SettlementLevels[0].MinReadiness != 0)
+        {
+            yield return ("settlementLevels[0].minReadiness", $"Race '{Id}': the first level needs no readiness.");
         }
     }
 }
@@ -338,6 +344,14 @@ public sealed record RaceDef(
 /// <param name="Requires">Technologies of the order that must be known first.</param>
 /// <param name="Needs">A condition of the game outside the order (<c>fire</c>: fire is switched on in siege.json); omitted: none.</param>
 /// <param name="Weights">Scouting signals that raise the weight with which it is chosen.</param>
+/// <param name="MinPlayerEra">
+/// Step 4, wave 4.4 (CUT-22): the era the player's town must have reached before a settlement learns the technology or fields its units in a raid
+/// (<see cref="Raids.WarReadiness.Allows"/>); omitted: none.
+/// </param>
+/// <param name="MinReadiness">
+/// Step 4, wave 4.4 (A3-01): the player's readiness for war (<see cref="Raids.WarReadiness"/>, 0…1000) before a settlement learns the technology or
+/// fields its units in a raid; 0: none.
+/// </param>
 public sealed record TechOrderDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 100000)] int Cost,
@@ -347,7 +361,13 @@ public sealed record TechOrderDef(
     [property: Description("A condition of the game outside the order (fire: fire is switched on); omitted: none.")]
     string? Needs = null,
     [property: Description("Scouting signals that raise the weight with which the technology is chosen.")]
-    IReadOnlyList<TechWeightDef>? Weights = null) : IContentSection;
+    IReadOnlyList<TechWeightDef>? Weights = null,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Step 4 (CUT-22): the era the player's town must have reached before a settlement learns it or fields its units in a raid; omitted: none (provisional).")]
+    string? MinPlayerEra = null,
+    [property: Range(0, 1000)]
+    [property: Description("Step 4 (A3-01): the player's readiness for war (0…1000) before a settlement learns it or fields its units in a raid; 0: none (provisional).")]
+    int MinReadiness = 0) : IContentSection;
 
 /// <summary>A scouting signal that raises the weight of a technology (wave 4a, Б16): what the settlement has seen of the player.</summary>
 /// <param name="Signal">
@@ -402,8 +422,8 @@ public static class JobTypes
     public const string Mine = "mine";
 
     /// <summary>
-    /// The soldiers' job (24.10.2026): a soldier assigned to a garrison building drills there (barracks) or stands at its
-    /// post (tower), and its profession's skill grows. A profession that lists it is a soldier's profession: it takes no
+    /// The soldiers' job (24.10.2026): a soldier assigned to a garrison building is on service there (barracks) or stands at its
+    /// post (tower); since step 4 wave 4.6 (CUT-16) its skill no longer grows by it. A profession that lists it is a soldier's profession: it takes no
     /// other work (its other priorities are 0). The profession a unit names (<see cref="UnitDef.Profession"/>) must list it.
     /// No building work names it.
     /// </summary>

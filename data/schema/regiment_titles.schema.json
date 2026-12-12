@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RegimentTitlesFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "lostBannerMoralePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Thousandths of its start morale a regiment that lost its banner loses until its next won battle (provisional)."
+          },
+          "titles": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "condition": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                  "description": "What earns the title: kills, gate_held, first_on_wall, hall_taken or horde_survived."
+                },
+                "icon": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                  "description": "The mark on the regiment's banner: wolf, gate, ladder, crown or skull."
+                },
+                "units": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "default": null,
+                  "description": "For kills: the units whose kills count."
+                },
+                "count": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "For kills: how many kills earn the title (provisional)."
+                }
+              },
+              "required": [
+                "id",
+                "condition",
+                "icon"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The titles in the order they are tried; a regiment gets the first whose condition it fulfils."
+          }
+        },
+        "required": [
+          "id",
+          "lostBannerMoralePermille",
+          "titles"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

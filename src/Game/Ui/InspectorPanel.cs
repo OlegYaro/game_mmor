@@ -166,6 +166,14 @@ public partial class InspectorPanel : Control
         _body.AddChild(_details);
         _stock = Wrapped();
         _body.AddChild(_stock);
+        // Step 4, wave 4.7 (UX-40): «почему не работает» of the building and, on the town hall, of the newcomers.
+        _why = new WhyNotCard("BuildingWhy") { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _why.FixPressed += OnWhyFix;
+        _body.AddChild(_why);
+        _whyArrivals = new WhyNotCard("ArrivalsWhy") { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _whyArrivals.FixPressed += OnWhyFix;
+        _body.AddChild(_whyArrivals);
+        _body.AddChild(BuildTrophies()); // step 4, wave 4.18 (A3-30): the hall of trophies on the town hall
         _gather = StockLimitList.Create(() => _host);
         _body.AddChild(_gather);
         _body.AddChild(BuildWork());
@@ -296,6 +304,8 @@ public partial class InspectorPanel : Control
         ShowDetails(sim, world, def, building, own);
         ShowStock(world, content, def, building);
         ShowWork(sim, world, def, building);
+        ShowWhy(sim, def, building, own);
+        ShowTrophies(sim, def, building, own);
         ShowSiege(sim, world, def, building, own);
         ShowLadder(sim, def, building, own);
 
@@ -325,6 +335,50 @@ public partial class InspectorPanel : Control
         _topLevel.Visible = own && !constructing && !_upgradeBox.Visible && building.Level >= def.Levels.Count;
         ShowScene(sim, world, def, building);
         Layout();
+    }
+
+    /// <summary>The «почему не работает» card of the building (wave 4.7, UX-40; smoke tests read it).</summary>
+    public WhyNotCard Why => _why;
+
+    /// <summary>The same card of the newcomers, shown on the town hall.</summary>
+    public WhyNotCard ArrivalsWhy => _whyArrivals;
+
+    private WhyNotCard _why = null!;
+    private WhyNotCard _whyArrivals = null!;
+
+    // Step 4, wave 4.7 (UX-40): a building of the player that stands finished and does not do its work says why, line by line, with a fix link;
+    // the town hall also says why newcomers do not come. A working building shows no card.
+    private void ShowWhy(Simulation sim, BuildingDef def, Building building, bool own)
+    {
+        bool shown = own && building.State == BuildingState.Active;
+        if (!shown)
+        {
+            _why.Show(string.Empty, []);
+            _whyArrivals.Show(string.Empty, []);
+            return;
+        }
+
+        _why.Show(Tr("ui.why.building.title"), BuildingDiagnosis.Of(sim, Selected));
+        if (Construction.IsCenter(def))
+        {
+            _whyArrivals.Show(Tr("ui.why.arrivals.title"), Core.Residents.Arrivals.Diagnose(sim));
+        }
+        else
+        {
+            _whyArrivals.Show(string.Empty, []);
+        }
+    }
+
+    // A fix link of a card: «assign» puts a worker on the building as «+» does, the others tell what to do.
+    private void OnWhyFix(string fix)
+    {
+        if (fix == "assign")
+        {
+            SendAssign(1);
+            return;
+        }
+
+        _host?.ShowToast(Tr("ui.why.hint." + fix));
     }
 
     // «Ремесло · уровень 1 из 3 ◆◇◇».

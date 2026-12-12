@@ -19,12 +19,15 @@ public sealed class KeySheetTests
         Assert.Contains(rows, r => r.Action == "squad" && r.Keys.SequenceEqual(["1–9"]));
         Assert.Contains(rows, r => r.Action == "slower" && r.Keys.SequenceEqual(["["]));
 
-        // Step 2 wave 2.7: one key per window, and W, A, S and D on the camera's row with the arrows.
+        // Step 2 wave 2.7: one key per window. The owner's rule of 12.12.2026 (P-348): W, A, S and D walk the chief on rows of their own,
+        // the arrows keep the camera's rows alone.
         Assert.Contains(rows, r => r.Action == "city" && r.Keys.SequenceEqual(["K"]));
         Assert.Contains(rows, r => r.Action == "world_map" && r.Keys.SequenceEqual(["M"]));
         Assert.Contains(rows, r => r.Action == "chronicle" && r.Keys.SequenceEqual(["C"]));
-        Assert.Contains(rows, r => r.Action == "camera_up" && r.Keys.SequenceEqual(["W", "↑"]));
-        Assert.DoesNotContain(rows, r => r.Action.StartsWith("hero_", StringComparison.Ordinal));
+        Assert.Contains(rows, r => r.Action == "hero_up" && r.Keys.SequenceEqual(["W"]));
+        Assert.Contains(rows, r => r.Action == "hero_right" && r.Keys.SequenceEqual(["D"]));
+        Assert.Contains(rows, r => r.Action == "camera_up" && r.Keys.SequenceEqual(["↑"]));
+        Assert.Contains(rows, r => r.Action == "camera_hero" && r.Keys.SequenceEqual(["F"]));
     }
 
     [Fact]

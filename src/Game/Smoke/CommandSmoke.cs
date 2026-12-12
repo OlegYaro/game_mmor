@@ -20,7 +20,8 @@ namespace Game.Smoke;
 /// mode; a box selects the guards at once and the small selection bar says how many (it is far narrower than the old
 /// 1240-pixel panel); a click on a guard (feet or head) selects it, Shift adds and takes out, a double click takes all; a left
 /// click on the ground only drops the selection and walks nobody, a left click on the chief selects him alone, his right click
-/// walks him, Esc lets him go (step 2 wave 2.7, P-257; W, A, S and D pan the camera); Ctrl+digit and Cmd+digit store squads (a
+/// walks him, Esc lets him go (step 2 wave 2.7, P-257); W held walks the chief and brings the camera back to him, let go he stops,
+/// the camera does not pan with W, A, S and D then (the owner's rule of 12.12.2026, P-348); Ctrl+digit and Cmd+digit store squads (a
 /// guard saved into squad 2 leaves squad 1), the digit recalls one, Shift+digit adds a squad to the selection without forming
 /// one, a digit without a squad leaves the selection alone; a click on a squad member selects its squad, Alt+click only it,
 /// Ctrl+click toggles its squad; the squad badges by the minimap show without any mode, a click selects, Ctrl/Shift+click
@@ -32,8 +33,8 @@ namespace Game.Smoke;
 /// guards into the chief's squad and they keep up with him; on a tower joined by a wall with stairs the raised deck and wall top
 /// are picked where they are drawn, a right click on the tower sends each guard to its own deck tile and they get there, a right
 /// click on a barracks sends them back to duty; Esc drops the selection; ringing the alarm puts the chief in the shelter (the
-/// camera stays the player's), his right click then says so and sends nothing, «За вождём» still works and says the guards
-/// gather at the shelter, ending the alarm brings him out; a right click on an orc
+/// camera takes W, A, S and D), his right click then says so and sends nothing, «За вождём» still works and says the guards
+/// gather at the shelter, ending the alarm brings him out and gives him W, A, S and D back; a right click on an orc
 /// attacks it. The input goes through the mode's own <c>_UnhandledInput</c> with synthesized events. Returns null when
 /// everything passed, otherwise the reason.
 /// </summary>
@@ -146,10 +147,12 @@ public static class CommandSmoke
             return $"command: the game must start without a command panel and selection (bar {bar.Shown}, selected {mode.Selected.Count}, chief {mode.ChiefSelected})";
         }
 
-        // Step 2 wave 2.7 (P-257): W, A, S and D are the camera's in a game with a chief too.
-        if (!view.Camera.WasdPanEnabled || !view.Camera.KeyPanEnabled)
+        // The owner's rule of 12.12.2026 (P-348): outside the battle W, A, S and D walk the chief in the player's hands, not the camera;
+        // the arrows still pan it.
+        string? wasd = CheckWasdWalksTheChief(host, root, view, sim, world);
+        if (wasd is not null)
         {
-            return "command: W, A, S and D must pan the camera in the city";
+            return wasd;
         }
 
         mode.Refresh();
@@ -208,7 +211,7 @@ public static class CommandSmoke
         int pendingBefore = sim.PendingCommands.Count;
         Click(mode, targetScreen, MouseButton.Right);
         List<ISimCommand> sent = [.. sim.PendingCommands.Skip(pendingBefore).Select(p => p.Command)];
-        if (sent is not [CommandMoveCommand move] || move.Units.Count != mode.Selected.Count)
+        if (sent is not [UnitOrderCommand { Order: UnitOrder.Move } move] || move.Units.Count != mode.Selected.Count)
         {
             return $"command: the right click queued {string.Join(", ", sent.Select(c => c.Kind))} (expected one move of {mode.Selected.Count})";
         }
@@ -222,10 +225,10 @@ public static class CommandSmoke
 
         // The game runs on: the guards walk to the goal and the markers turn from waiting into carried orders.
         host.Scheduler.IsPaused = false;
-        long before = Distance(sim, mode.Selected, move.X, move.Y);
+        long before = Distance(sim, mode.Selected, move.Tile % sim.World!.Size, move.Tile / sim.World.Size);
         sim.Step(WalkTicks);
         mode.Refresh();
-        long after = Distance(sim, mode.Selected, move.X, move.Y);
+        long after = Distance(sim, mode.Selected, move.Tile % sim.World.Size, move.Tile / sim.World.Size);
         if (after >= before)
         {
             return $"command: the guards did not come closer to ({tx}, {ty}): {before} -> {after}";
@@ -632,7 +635,7 @@ public static class CommandSmoke
 
         pending = sim.PendingCommands.Count;
         Click(mode, at, MouseButton.Right);
-        if (sim.PendingCommands.Skip(pending).Select(p => p.Command).OfType<CommandFollowCommand>().FirstOrDefault() is not { } follow
+        if (sim.PendingCommands.Skip(pending).Select(p => p.Command).OfType<UnitOrderCommand>().FirstOrDefault(c => c.Order == UnitOrder.Follow) is not { } follow
             || follow.Units.Count != mode.Selected.Count)
         {
             return "command: a right click on the hero did not send the guards after it";
@@ -691,8 +694,67 @@ public static class CommandSmoke
         return null;
     }
 
-    // The alarm puts the chief in the shelter; the camera stays the player's (W, A, S and D pan), his right click there says he shelters
-    // and sends nothing; «За вождём» still works and says the guards gather at the shelter; the end of the alarm lets his click walk again.
+    // The owner's rule of 12.12.2026 (P-348): in the city W, A, S and D are the chief's — the camera does not pan with them, the arrows do;
+    // W held walks him up the screen (a MoveHeroCommand up to SteerLookahead tiles towards (−1,−1)) and brings the camera that
+    // looked elsewhere back to him; let go, he stops (StopHeroCommand). The key goes through Godot's Input, as a real press does.
+    private static string? CheckWasdWalksTheChief(SimulationHost host, GameRoot root, WorldView view, CoreSimulation sim, GameWorld world)
+    {
+        if (root.PlayerInput is not { } player)
+        {
+            return "command: the chief's input is missing";
+        }
+
+        if (!player.RefreshWasd() || view.Camera.WasdPanEnabled || !view.Camera.KeyPanEnabled)
+        {
+            return $"command: in the city W, A, S and D must walk the chief, not pan the camera (chief {player.WasdSteersChief}, pan {view.Camera.WasdPanEnabled}, arrows {view.Camera.KeyPanEnabled})";
+        }
+
+        Position before = sim.Positions.Get(world.HeroEntity);
+        view.Camera.Release();
+        int pending = sim.PendingCommands.Count;
+        Press(Key.W, pressed: true);
+        try
+        {
+            player._Process(PlayerInput.SteerInterval);
+            MoveHeroCommand? move = sim.PendingCommands.Skip(pending).Select(p => p.Command).OfType<MoveHeroCommand>().FirstOrDefault();
+            // Up the screen is (−1,−1) in tiles; a blocked diagonal slides along one axis.
+            if (move is null || move.X > before.TileX || move.Y > before.TileY || (move.X == before.TileX && move.Y == before.TileY)
+                || before.TileX - move.X > PlayerInput.SteerLookahead || before.TileY - move.Y > PlayerInput.SteerLookahead || move.Sprint)
+            {
+                return $"command: W held sent {(move is null ? "no walk" : $"a walk to {move.X},{move.Y} (sprint {move.Sprint})")}, the chief at {before.TileX},{before.TileY}";
+            }
+
+            if (!view.Camera.IsFollowing)
+            {
+                return "command: the chief walked by W did not bring the camera back to him";
+            }
+        }
+        finally
+        {
+            Press(Key.W, pressed: false);
+        }
+
+        pending = sim.PendingCommands.Count;
+        player._Process(PlayerInput.SteerInterval);
+        if (!sim.PendingCommands.Skip(pending).Any(p => p.Command is StopHeroCommand))
+        {
+            return "command: W let go did not stop the chief";
+        }
+
+        sim.Step(3);
+        return null;
+    }
+
+    // A key pressed or let go through Godot's Input (Input.IsPhysicalKeyPressed sees it at once).
+    private static void Press(Key key, bool pressed)
+    {
+        Input.ParseInputEvent(new InputEventKey { Pressed = pressed, PhysicalKeycode = key, Keycode = key });
+        Input.FlushBufferedEvents();
+    }
+
+    // The alarm puts the chief in the shelter; W, A, S and D are the camera's then (he is out of the player's hands), his right click there
+    // says he shelters and sends nothing; «За вождём» still works and says the guards gather at the shelter; the end of the alarm lets his
+    // click walk again and gives him W, A, S and D back.
     private static string? CheckAlarm(SimulationHost host, GameRoot root, CommandMode mode, SelectionBar bar, CoreSimulation sim, GameWorld world, int guards, List<string> toasts)
     {
         host.Send(new SetAlarmCommand(true));
@@ -700,9 +762,11 @@ public static class CommandSmoke
         StepUntil(sim, () => world.Heroes.Get(world.HeroEntity).Activity == HeroActivity.Sheltered, 400);
         mode._Process(0);
         bar.Refresh();
-        if (!AlarmRules.IsHeroSheltered(world, world.HeroEntity) || !bar.Shown || !bar.ShelterButton.Visible || root.View is not { } view || !view.Camera.WasdPanEnabled)
+        bool steers = root.PlayerInput?.RefreshWasd() ?? true;
+        if (!AlarmRules.IsHeroSheltered(world, world.HeroEntity) || !bar.Shown || !bar.ShelterButton.Visible || root.View is not { } view || steers
+            || !view.Camera.WasdPanEnabled)
         {
-            return $"command: with the alarm the chief must sit in the shelter with the shelter button shown and the camera the player's (bar {bar.Shown})";
+            return $"command: with the alarm the chief must sit in the shelter with the shelter button shown and W, A, S and D on the camera (bar {bar.Shown}, chief's keys {steers})";
         }
 
         mode.ClearSelection();
@@ -742,6 +806,11 @@ public static class CommandSmoke
         if (AlarmRules.IsHeroSheltered(world, world.HeroEntity))
         {
             return "command: the end of the alarm did not bring the chief out of the shelter";
+        }
+
+        if (root.PlayerInput?.RefreshWasd() != true || view.Camera.WasdPanEnabled)
+        {
+            return "command: out of the shelter the chief did not get W, A, S and D back from the camera";
         }
 
         mode.Release();
@@ -795,7 +864,7 @@ public static class CommandSmoke
 
         int pending = sim.PendingCommands.Count;
         Click(mode, at, MouseButton.Right);
-        if (sim.PendingCommands.Skip(pending).Select(p => p.Command).OfType<CommandAttackCommand>().FirstOrDefault() is not { } attack
+        if (sim.PendingCommands.Skip(pending).Select(p => p.Command).OfType<UnitOrderCommand>().FirstOrDefault(c => c.Order == UnitOrder.Attack) is not { } attack
             || attack.Target != enemy || attack.Units.Count != mode.Selected.Count)
         {
             return "command: the right click on the orc did not send an attack on it";
@@ -806,7 +875,7 @@ public static class CommandSmoke
 
     private static string? Done()
     {
-        GD.Print("Smoke command: no mode, box, click, Shift/Ctrl/Alt, ground click selects only, chief selected and sent by the right click, WASD camera, squads (Ctrl/Cmd+digit, digit, Shift+digit), badges (Ctrl/Shift+click adds, Ctrl+right click on macOS, disband asks), order on pause, hold, release, right click chief, follow from the ring, tower post, back to duty, Esc, alarm shelter, attack OK");
+        GD.Print("Smoke command: no mode, box, click, Shift/Ctrl/Alt, ground click selects only, chief selected and sent by the right click, WASD walk the chief (camera in the shelter), squads (Ctrl/Cmd+digit, digit, Shift+digit), badges (Ctrl/Shift+click adds, Ctrl+right click on macOS, disband asks), order on pause, hold, release, right click chief, follow from the ring, tower post, back to duty, Esc, alarm shelter, attack OK");
         return null;
     }
 
@@ -814,7 +883,7 @@ public static class CommandSmoke
     private static bool OnlySquadCommands(CoreSimulation sim, int pending, int number)
     {
         List<ISimCommand> sent = [.. sim.PendingCommands.Skip(pending).Select(p => p.Command)];
-        return sent.Count > 0 && sent.All(c => c is ClearSquadCommand or SetSquadCommand) && sent[^1] is ClearSquadCommand clear && clear.Number == number;
+        return sent.Count > 0 && sent.All(c => c is SetSquadCommand) && sent[^1] is SetSquadCommand { Units.Count: 0 } clear && clear.Number == number;
     }
 
     // A tower joined by a wall with stairs, and a barracks (24.10.2026): the raised top of the tower and the wall is picked
@@ -876,7 +945,7 @@ public static class CommandSmoke
         Click(mode, deckScreen, MouseButton.Right, shift: false);
         List<CommandStationCommand> stations = [.. sim.PendingCommands.Skip(before).Select(p => p.Command).OfType<CommandStationCommand>()];
         if (stations is not [var station] || station.Building != towerId || station.Units.Count != guards.Count
-            || sim.PendingCommands.Skip(before).Any(p => p.Command is CommandMoveCommand))
+            || sim.PendingCommands.Skip(before).Any(p => p.Command is UnitOrderCommand { Order: UnitOrder.Move }))
         {
             return $"command: the right click on the tower queued {stations.Count} station orders";
         }
@@ -910,7 +979,7 @@ public static class CommandSmoke
 
         before = sim.PendingCommands.Count;
         Click(mode, barracksScreen, MouseButton.Right, shift: false);
-        if (sim.PendingCommands.Skip(before).Select(p => p.Command).OfType<CommandReleaseCommand>().FirstOrDefault() is not { } release
+        if (sim.PendingCommands.Skip(before).Select(p => p.Command).OfType<UnitOrderCommand>().FirstOrDefault(c => c.Order == UnitOrder.Release) is not { } release
             || release.Units.Count != guards.Count)
         {
             return "command: the right click on the barracks did not send the guards back to duty";

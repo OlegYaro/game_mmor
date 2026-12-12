@@ -56,7 +56,7 @@ public partial class UiShots
             mode._Process(0);
             List<EntityId> fighters = [.. mode.Squad.Where(m => m.Role is SquadRole.Melee or SquadRole.Ranged).Select(m => m.Entity)];
             mode.SetSelection(fighters, add: false);
-            _host.Send(new CommandHoldCommand(new UnitSelection(fighters)));
+            _host.Send(UnitOrderCommand.Hold(new UnitSelection(fighters)));
             sim.Step(2);
             mode._Process(0);
             await Frames(6);

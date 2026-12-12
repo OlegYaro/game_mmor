@@ -54,11 +54,12 @@ public static partial class CampaignRules
         return food;
     }
 
-    // The food for `eaters` residents leaves the storages for the campaign's supplies through the battle port (iteration 2, Б21), item
-    // by item in item order as the daily meal takes it; returns the supplies (in item order) and the food units taken.
-    private static (IReadOnlyList<CaravanGoods> Supplies, int Food) TakeFood(Simulation sim, int eaters)
+    // The food for `eaters` residents for `days` leaves the storages for the campaign's supplies through the battle port (iteration 2, Б21),
+    // item by item in item order as the daily meal takes it; returns the supplies (in item order) and the food units taken. Step 4, wave 4.10
+    // (A3-19): the days are the wagon train's when it has one, else SupplyDays.
+    private static (IReadOnlyList<CaravanGoods> Supplies, int Food) TakeFood(Simulation sim, int eaters, int days)
     {
-        long missing = FoodNeed(sim, eaters);
+        long missing = (long)eaters * sim.Content.Campaign.FoodPerFighterPerDay * Math.Max(0, days);
         var supplies = new List<CaravanGoods>();
         long taken = 0;
         Battle.IBattleCity city = Battle.BattleRules.City(sim);
@@ -105,6 +106,12 @@ public static partial class CampaignRules
         foreach (CaravanGoods supply in party.SupplyList)
         {
             int value = sim.Content.Get<ItemDef>(supply.Item).FoodValue;
+            if (value <= 0)
+            {
+                left.Add(supply); // step 4, wave 4.10 (A3-19): the train's siege stock is no meal
+                continue;
+            }
+
             int eaten = missing > 0 ? (int)Math.Min(supply.Count, (missing + value - 1) / value) : 0;
             missing -= (long)eaten * value;
             if (eaten > 0)
@@ -119,7 +126,12 @@ public static partial class CampaignRules
         }
 
         bool hungry = missing > 0 && party.HungryTick == FactionTable.Never;
-        world.Factions.PartiesList[index] = party with { Supplies = left, HungryTick = hungry ? sim.Tick : party.HungryTick };
+        world.Factions.PartiesList[index] = party with
+        {
+            Supplies = left,
+            HungryTick = hungry ? sim.Tick : party.HungryTick,
+            Train = hungry && party.Train is { } train ? train with { Hungry = true } : party.Train, // step 4, wave 4.10: for the report
+        };
         if (hungry)
         {
             world.AddCampaignEvent(sim.Tick, CampaignEventKind.Hungry, party.Target, string.Empty, party.CampTile, 0);

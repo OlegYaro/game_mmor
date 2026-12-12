@@ -171,7 +171,7 @@ public sealed class TownTests(ITestOutputHelper output)
         }
 
         War.PlayerRaidTestWorld.Followers(sim, 1); // a raid does not set out without a fighter (P-126)
-        sim.Enqueue(new SetRaidModeCommand(town.Id, "plunder"));
+        sim.Enqueue(CampaignSetCommand.Raid(town.Id, "plunder"));
         sim.Step();
         Assert.Empty(Garrison(sim, town));
         Assert.NotEmpty(Civilians(sim, town)); // the peaceful figures do not hold the plunder up
@@ -194,7 +194,11 @@ public sealed class TownTests(ITestOutputHelper output)
         GameWorld world = sim.World!;
         HeroInTown(sim, town);
         War.PlayerRaidTestWorld.Followers(sim, 1); // a raid does not set out without a fighter (P-126)
-        sim.Enqueue(new SetRaidModeCommand(town.Id, "destroy"));
+
+        // Step 4, wave 4.13 (A3-21): «Разорить» burns a town still recovering from the last plunder (the aim «destroy» before).
+        int index = world.Factions.SettlementsList.FindIndex(s => s.Id == town.Id);
+        world.Factions.SettlementsList[index] = Record(sim, town.Id) with { StateUntilTick = sim.Tick + sim.Calendar.TicksPerDay };
+        sim.Enqueue(CampaignSetCommand.Raid(town.Id, "plunder"));
         sim.Step(2);
         Assert.True(PlayerRaidRules.TryGetParty(world, out PartyRecord party));
         Assert.Equal(PartyState.Engaged, party.State);
@@ -291,7 +295,7 @@ public sealed class TownTests(ITestOutputHelper output)
         Assert.True(RelationRules.Add(sim, FactionIds.Player, Human, debug, 0, relation - sim.Content.Factions.HostileRelation));
         Assert.False(world.Walls.Bars(PathSide.Player, gate, PathSide.Ai));
         War.PlayerRaidTestWorld.Followers(sim, 1); // a raid does not set out without a fighter (P-126)
-        sim.Enqueue(new SetRaidModeCommand(town.Id, "plunder"));
+        sim.Enqueue(CampaignSetCommand.Raid(town.Id, "plunder"));
         sim.Step();
         Assert.True(PlayerRaidRules.IsTargeted(world, town.Id));
         Assert.True(world.Walls.Bars(PathSide.Player, gate, PathSide.Ai));

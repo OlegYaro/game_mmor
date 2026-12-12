@@ -151,9 +151,15 @@ public sealed class BattleContractTests
 
         public bool IsCalledToArms(EntityId entity) => false;
 
+        public bool IsAway(EntityId entity) => false;
+
         public EntityId HomeBarracksOf(EntityId entity) => EntityId.None;
 
         public bool IsSoldierInDebt(EntityId entity) => false;
+
+        public bool IsStorage(EntityId building) => false;
+
+        public bool IsField(EntityId building) => false;
 
         public int TakeGold(EntityId raider, int wanted)
         {

@@ -28,6 +28,12 @@ public static class CampSigns
     /// <summary>Tiles from a camp's centre the yard is looked for at, nearest ring first (a search bound, not balance).</summary>
     public const int YardRings = 6;
 
+    /// <summary>
+    /// Step 3b, wave 3б.10: the share of a flare a stand's camp-fire burns with while no party gathers (a calm flame, a thousandth of the way to the
+    /// full flare, so its size is the fire's own). A drawing constant, not balance.
+    /// </summary>
+    public const int StandFirePermille = 1;
+
     /// <summary>First ring the yard is looked for at: clear of the camp's hall and huts.</summary>
     public const int YardFirstRing = 3;
 
@@ -43,24 +49,55 @@ public static class CampSigns
 
         foreach (SettlementRecord s in world.Factions.Settlements)
         {
-            if (s.State != SettlementState.Active || s.IsSubjugated || !Scouted(world, s))
+            if (!Stands(s) || s.IsSubjugated || !Known(sim, world, s))
             {
                 continue;
             }
 
             EngineYard? yard = SettlementMaterializer.EngineYardOf(sim, s);
             int fire = SettlementMaterializer.GatheringFirePermille(sim, s);
+
+            // Step 3b, wave 3б.10 (A2-17): the camp-fire of a stand standing is seen from the map once the stand is found, gathering or not: a calm flame
+            // of the normal size, at the bonfire when it is on the map, else at the stand's centre (where its template puts the bonfire).
+            bool stand = s.IsStand;
+            if (stand)
+            {
+                fire = Math.Max(fire, StandFirePermille);
+            }
+
             if (yard is null && fire == 0)
             {
                 continue;
             }
 
             (int bx, int by) = BonfireOf(sim, world, s.Id);
+            if (stand && bx < 0)
+            {
+                (bx, by) = (s.X, s.Y);
+            }
+
             (int yx, int yy) = yard is null ? (-1, -1) : YardTile(world, s);
             signs.Add(new CampSign(s.Id, yard, yx, yy, bx < 0 ? 0 : fire, bx, by));
         }
 
         return signs;
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.10: true when the settlement stands for the signs: an active camp, or a raid's stand not yet left (a stand far away is strategic,
+    /// never active, and still stands).
+    /// </summary>
+    public static bool Stands(SettlementRecord s) => s.IsStand ? s.State != SettlementState.Destroyed : s.State == SettlementState.Active;
+
+    /// <summary>
+    /// Step 3b, wave 3б.10: true when the player knows the camp's place for the signs and the shield over it: <see cref="Scouted"/> for a camp; for a raid's
+    /// stand the same as «found» (<see cref="Scouting.IsKnownCamp"/>: its tile seen once, or an intel record), so what the letter «Клан поставил стоянку» and the
+    /// map mark show, the ground shows too.
+    /// </summary>
+    public static bool Known(Simulation sim, GameWorld world, SettlementRecord s)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return s.IsStand ? Core.Raids.Scouting.IsKnownCamp(sim, s.Id) : Scouted(world, s);
     }
 
     /// <summary>True when the player has seen the camp: its centre is in sight now, or an intel record of it exists.</summary>

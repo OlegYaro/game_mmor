@@ -248,7 +248,7 @@ internal sealed class CampAssault
         int dx = Math.Sign((from % size) - Camp.X);
         int dy = Math.Sign((from / size) - Camp.Y);
         (int x, int y) = PassableNear(Sim, (from % size) + (dx * 5), (from / size) + (dy * 5));
-        Sim.Enqueue(new CommandMoveCommand(new UnitSelection(archers), x, y));
+        Sim.EnqueueMove(new UnitSelection(archers), x, y);
     }
 
     private List<(int X, int Y)> FreeTiles(int count, int hx, int hy)

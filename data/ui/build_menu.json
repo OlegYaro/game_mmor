@@ -6,7 +6,7 @@
     { "id": "food", "icon": "cat_food", "buildings": ["field", "wheat_field", "mill", "bakery"] },
     { "id": "mining", "icon": "cat_mining", "buildings": ["mine", "outpost"] },
     { "id": "crafts", "icon": "cat_crafts", "buildings": ["sawmill", "stonecutter", "smelter", "forge"] },
-    { "id": "military", "icon": "cat_military", "buildings": ["barracks", "siege_workshop", "scout_lodge"] },
+    { "id": "military", "icon": "cat_military", "buildings": ["barracks", "siege_workshop", "scout_lodge", "infirmary"] },
     { "id": "defense", "icon": "cat_defense", "buildings": ["wall", "gate", "tower", "wall_stairs"] },
     { "id": "other", "icon": "cat_other", "buildings": ["campfire", "town_hall", "storage", "well", "market", "tavern", "chapel"] }
   ]

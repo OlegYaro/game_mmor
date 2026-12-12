@@ -9,7 +9,21 @@
       "holdDays": 5,
       "ransomGoldPerUnit": 20,
       "releasedReason": "captive_released",
-      "ransomedReason": "captive_ransomed"
+      "ransomedReason": "captive_ransomed",
+      "intimidateAccuracy": 900,
+      "bribeGold": 30,
+      "bribeHours": 6,
+      "bribeAccuracy": 750,
+      "feedDays": 2,
+      "feedAccuracy": 800,
+      "cunningLiePermille": 300,
+      "releasedStrength": 900,
+      "followBonusPermille": 300,
+      "noticePermille": 100,
+      "cunningNoticePermille": 400,
+      "intimidatedReason": "captive_intimidated",
+      "fedReason": "captive_fed",
+      "cunningPersonality": "cunning"
     }
   ]
 }

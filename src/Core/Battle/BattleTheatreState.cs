@@ -22,7 +22,8 @@ public sealed record BattleLedgerLineDto(long Tick, string Kind, BattleEntityDto
 
 /// <summary>
 /// One theatre in the save block: its setup's fields, its phase, the fortifications' health, the party seen, the outcome and the ledger;
-/// iteration 2 (Б23) <paramref name="Delegated"/> only while the player's side is given to its commander (an older file reads as not).
+/// iteration 2 (Б23) <paramref name="Delegated"/> only while the player's side is given to its commander (an older file reads as not); step 4,
+/// wave 4.3 <paramref name="Scale"/> only for a small raid (<see cref="BattleScale"/> by name; none reads as a full battle).
 /// </summary>
 public sealed record BattleTheatreDto(
     int Id,
@@ -52,7 +53,8 @@ public sealed record BattleTheatreDto(
     BattlePartyDto Seen,
     string? Outcome,
     IReadOnlyList<BattleLedgerLineDto> Ledger,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Delegated = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Delegated = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Scale = null);
 
 /// <summary>
 /// The theatres' block of a save (iteration 2, Б21, ADR 0038): in format v24 a tail block with the natural default «no theatre», written
@@ -178,7 +180,8 @@ public sealed class BattleTheatreState : IStateHashable
             t.Outcome is { } o ? BattleNames.Outcomes[(int)o] : null,
             [.. t.Ledger.Lines.Select(l => new BattleLedgerLineDto(l.Tick, BattleNames.LedgerKinds[(int)l.Kind], Entity(l.Subject), Entity(l.Other),
                 l.Item.Value > 0 ? content.Get(l.Item).Id : null, l.Count, l.Value, BattleNames.Sides[(int)l.Side], BattleNames.HitKinds[(int)l.Cause], l.Name))],
-            t.Delegated ? true : null);
+            t.Delegated ? true : null,
+            t.Scale == BattleScale.Full ? null : BattleNames.Scales[(int)t.Scale]);
     }
 
     private static string? FromDto(Simulation sim, BattleTheatreDto t, out BattleTheatre? theatre)
@@ -189,9 +192,16 @@ public sealed class BattleTheatreState : IStateHashable
         int kind = BattleNames.IndexOf(BattleNames.Kinds, t.Kind);
         int phase = BattleNames.IndexOf(BattleNames.Phases, t.Phase);
         int outcome = t.Outcome is null ? -1 : BattleNames.IndexOf(BattleNames.Outcomes, t.Outcome);
+        int scale = t.Scale is null ? (int)BattleScale.Full : BattleNames.IndexOf(BattleNames.Scales, t.Scale);
         if (kind < 0 || (BattleKind)kind == BattleKind.Field || phase < 0 || (t.Outcome is not null && outcome < 0))
         {
             return $"unknown kind '{t.Kind}', phase '{t.Phase}' or outcome '{t.Outcome}'";
+        }
+
+        // Step 4, wave 4.3: only a defence of the city is ever small, and the scale is written only when it is.
+        if (scale < 0 || (scale != (int)BattleScale.Full && (BattleKind)kind != BattleKind.Defense) || (t.Scale is not null && scale == (int)BattleScale.Full))
+        {
+            return $"scale '{t.Scale}' does not belong to a {t.Kind}";
         }
 
         bool defense = (BattleKind)kind == BattleKind.Defense;
@@ -251,6 +261,7 @@ public sealed class BattleTheatreState : IStateHashable
                 t.Seen.Survivors, (byte)Math.Clamp(t.Seen.Outcome, 0, byte.MaxValue)),
             Outcome = outcome >= 0 ? (BattleOutcome)outcome : null,
             Delegated = t.Delegated == true,
+            Scale = (BattleScale)scale,
         };
         theatre.Ledger.Load(lines);
         return null;

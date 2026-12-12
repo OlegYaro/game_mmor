@@ -42,14 +42,41 @@ internal sealed class CampaignStand
     private const int DrawsPerSeed = 11;
 
     private readonly CampaignStandTactic _tactic;
+    private readonly WagonSize _wagon;
+    private readonly Queue<string> _siegeDays;
+    private readonly Queue<string> _platform;
     private int _strikes;
 
-    public CampaignStand(CampaignStandTactic tactic, int seed, int guards, int archers, int garrisonPoints, int rams = 0, int mantlets = 0, int ballistas = 0)
+    public CampaignStand(CampaignStandTactic tactic, int seed, int guards, int archers, int garrisonPoints, int rams = 0, int mantlets = 0, int ballistas = 0,
+        int catapults = 0, int campLevel = -1, string? era = null, WagonSize wagon = WagonSize.None, int stone = 0, IReadOnlyList<string>? siegeDays = null,
+        IReadOnlyList<string>? platform = null, int wood = 100)
     {
         _tactic = tactic;
+        _wagon = wagon;
+        _siegeDays = new Queue<string>(siegeDays ?? []); // step 4, wave 4.11 (A3-05): the orders of the siege days before the storm
+        _platform = new Queue<string>(platform ?? []); // step 4, wave 4.12 (A3-09): the platform's engines, built before the siege days
         (Simulation sim, EntityId storage, SettlementRecord camp, _) = CampaignTestWorld.NewGame(guards, archers, food: 600);
         Sim = sim;
         GameWorld world = sim.World!;
+
+        // Step 4, wave 4.4 (A3-06): the player's era (the campaign's cap of fighters) and the camp's level (its walls) when the stand asks for them.
+        if (era is not null)
+        {
+            world.ReachedEra = sim.Content.TryGetId(era, out DefId reached) ? reached : throw new KeyNotFoundException(era);
+        }
+
+        (int cx, int cy) = CombatTestWorld.TileOf(sim, world.HeroEntity);
+        for (int c = 0; c < catapults; c++)
+        {
+            (int x, int y) = CombatTestWorld.PassableNear(sim, cx - 3 - mantlets - ballistas - c, cy + 3);
+            CombatTestWorld.Spawn(sim, "siege_catapult", FactionIds.Player, x, y);
+        }
+
+        if (campLevel >= 0)
+        {
+            int at = world.Factions.SettlementsList.FindIndex(s => s.Id == camp.Id);
+            world.Factions.SettlementsList[at] = world.Factions.SettlementsList[at] with { Level = campLevel };
+        }
 
         // The barracks' rams (ADR 0028), put next to the hero as the barracks puts a finished one out: the campaign takes them along.
         (int hx, int hy) = CombatTestWorld.TileOf(sim, world.HeroEntity);
@@ -69,7 +96,12 @@ internal sealed class CampaignStand
         int index = world.Factions.SettlementsList.FindIndex(s => s.Id == camp.Id);
         world.Factions.SettlementsList[index] = world.Factions.SettlementsList[index] with { Garrison = garrisonPoints };
         CampId = camp.Id;
-        Core.Tests.Jobs.JobTestWorld.Fill(sim, storage, "wood", 100);
+        Core.Tests.Jobs.JobTestWorld.Fill(sim, storage, "wood", wood);
+        if (stone > 0)
+        {
+            Core.Tests.Jobs.JobTestWorld.Fill(sim, storage, "stone", stone); // step 4, wave 4.10: the catapult's shots
+        }
+
         Xoshiro256StarStar combat = sim.Rng[RngStreamId.Combat];
         for (int i = 0; i < seed * DrawsPerSeed; i++)
         {
@@ -81,8 +113,17 @@ internal sealed class CampaignStand
 
     public int CampId { get; }
 
+    /// <summary>The orders of the siege days given (wave 4.11), in order.</summary>
+    public List<string> SiegeDaysGiven { get; } = [];
+
     /// <summary>Called after each step (probes).</summary>
     public Action? OnStep { get; set; }
+
+    /// <summary>Step 4, wave 4.12: where the player puts a work of the platform (the card's offer when null or -1).</summary>
+    public Func<Simulation, string, int>? PlatformSite { get; set; }
+
+    /// <summary>The platform's works ordered (wave 4.12), in order.</summary>
+    public List<string> PlatformOrdered { get; } = [];
 
     /// <summary>Runs the campaign to its end (at most <paramref name="limit"/> ticks).</summary>
     public CampaignStandOutcome Run(int limit = 60000)
@@ -90,7 +131,7 @@ internal sealed class CampaignStand
         long start = Sim.Tick;
         List<EntityId> going = CampaignRules.DefaultFighters(Sim);
         HashSet<EntityId> machines = [.. going.Where(f => Core.Siege.SiegeWorks.IsEngine(Sim, f))];
-        CampaignTestWorld.Start(Sim, CampId, "plunder");
+        CampaignTestWorld.Start(Sim, CampId, "plunder", wagon: _wagon);
         int sorties = 0;
         long seen = Sim.World!.CombatEvents.Count == 0 ? 0 : Sim.World.CombatEvents[^1].Sequence;
         bool fellBack = false;
@@ -111,7 +152,35 @@ internal sealed class CampaignStand
                 broken |= e.Kind == CampaignEventKind.FellBack && e.Reason == CampaignRules.ArmyRetreatReason;
             }
 
-            if (party.Phase == CampaignPhase.Camp && (_strikes == 0 || broken || (_tactic == CampaignStandTactic.Kite && fellBack && Healed(party))))
+            if (party.Phase == CampaignPhase.Camp && _strikes == 0 && (_platform.Count > 0 || SiegePlatformRules.Sites(Sim).Any(s => !s.Built)))
+            {
+                // Step 4, wave 4.12 (A3-09): the platform's works first, one a tick; the siege days and the storm wait until they stand (or are ruined).
+                if (_platform.Count > 0)
+                {
+                    string unit = _platform.Dequeue();
+                    int tile = PlatformSite?.Invoke(Sim, unit) ?? -1;
+                    tile = tile >= 0 ? tile : SiegePlatformRules.SiteFor(Sim, unit);
+                    if (SiegePlatformRules.WhyNot(Sim, unit, tile) is null)
+                    {
+                        Sim.Enqueue(new BuildEngineCommand(EntityId.None, unit, tile));
+                        PlatformOrdered.Add(unit);
+                    }
+                }
+            }
+            else if (party.Phase == CampaignPhase.Camp && _strikes == 0 && (_siegeDays.Count > 0 || SiegeDayRules.Of(Sim)?.Order is not (null or SiegeOrder.None)))
+            {
+                // Step 4, wave 4.11 (A3-05): the siege days first — one order a day; an order refused is skipped; the storm waits for the day after.
+                if (_siegeDays.Count > 0 && SiegeDayRules.Of(Sim)?.Order == SiegeOrder.None)
+                {
+                    string order = _siegeDays.Dequeue();
+                    if (SiegeDayRules.WhyNot(Sim, order) is null)
+                    {
+                        Sim.Enqueue(new CampaignOrderCommand(order));
+                        SiegeDaysGiven.Add(order);
+                    }
+                }
+            }
+            else if (party.Phase == CampaignPhase.Camp && (_strikes == 0 || broken || (_tactic == CampaignStandTactic.Kite && fellBack && Healed(party))))
             {
                 broken = false;
                 if (_tactic == CampaignStandTactic.Ladders && _strikes == 0)

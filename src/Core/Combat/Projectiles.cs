@@ -157,7 +157,10 @@ internal static class Projectiles
 
         // Б19: the counter of the shooter's attack tag on the target; a shooter that died in flight shoots neutral (the projectile keeps
         // no tag of its own until the save format of 3b), which is what every arrow does today.
-        int counter = shooterUnit is not null ? DamageFormula.CounterPermille(sim.Content.Combat, shooterUnit, struck) : CountersDef.Neutral;
+        // Step 4 wave 4.6 (A3-28): the stars of the shooter's regiment, while it is in one, add to it.
+        int counter = shooterUnit is not null
+            ? Factions.ChiefHallRules.Aura(sim, world, p.Shooter, Veterans.Scale(sim, world, p.Shooter, DamageFormula.CounterPermille(sim.Content.Combat, shooterUnit, struck)))
+            : CountersDef.Neutral;
         int defense = CombatRules.DefenseAgainst(sim, world, p.Shooter, struckEntity, forgeLevel, melee: false);
         int roll = DamageFormula.Roll(rng, p.DamageMin, p.DamageMax);
         CombatRules.Hit(sim, KindOf(shooterUnit), p.Shooter, struckEntity, DamageFormula.Damage(sim.Content.Combat, roll, p.Attack, defense, counter), p.DamageMin,
@@ -251,7 +254,7 @@ internal static class Projectiles
     private static HitKind KindOf(UnitDef? shooter) => shooter?.Engine switch
     {
         "ballista" => HitKind.Bolt,
-        "catapult" => HitKind.Stone,
+        "catapult" or "trebuchet" => HitKind.Stone, // step 4, wave 4.12 (A3-09): the trebuchet's stone
         _ => HitKind.Arrow,
     };
 

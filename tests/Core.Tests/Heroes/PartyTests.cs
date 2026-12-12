@@ -251,6 +251,33 @@ public sealed class PartyTests
         Assert.Equal(new MilestoneProgress(0, 1, false), PartyRules.Progress(live, PartyRules.NextMilestone(live)!));
     }
 
+    // Step 4, wave 4.13 (A3-21): a taken camp never raids, calls or joins the Horde, so the last camp of the side taken (the rest burnt) lets
+    // the arc run on like the last one burnt; taken back by its clan it holds the arc again.
+    [Fact]
+    [Trait("Req", "FR-UI-04")]
+    public void TheLastEvilCampTakenLetsTheArcRunOnLikeTheLastOneBurnt()
+    {
+        Simulation sim = NewGame();
+        GameWorld world = sim.World!;
+        byte orc = Orc(sim);
+        world.Factions.SettlementsList.RemoveAll(r => r.Faction == orc);
+        world.Factions.SettlementsList.Add(Camp(901, orc, SettlementState.Destroyed));
+        world.Factions.SettlementsList.Add(Camp(902, orc, SettlementState.Subjugated) with { SubjugatedSinceTick = sim.Tick });
+        Assert.NotEqual(PartyRules.Camps(sim, "evil"), PartyRules.CampsDestroyed(sim, "evil"));
+        world.ReachedEra = Core.Tests.War.RaidTestWorld.Id("town");
+        Simulation free = NewGame();
+        free.World!.Factions.SettlementsList.RemoveAll(r => r.Faction == orc);
+        free.World.Factions.SettlementsList.Add(Camp(901, orc, SettlementState.Destroyed));
+        free.World.Factions.SettlementsList.Add(Camp(902, orc, SettlementState.Strategic));
+        free.World.ReachedEra = Core.Tests.War.RaidTestWorld.Id("town");
+
+        PartyRules.Update(sim, world);
+        PartyRules.Update(free, free.World);
+
+        Assert.Equal((PartyRules.Victory, 6), (world.Chief.Outcome, world.Chief.Milestone));
+        Assert.Equal((PartyRules.None, "beat_raid"), (free.World.Chief.Outcome, PartyRules.NextMilestone(free)?.Id));
+    }
+
     [Fact]
     [Trait("Req", "FR-UI-04")]
     public void ThePunishmentCountsOnceTheLastEvilCampFellWhileTheRaidWasNext()
@@ -272,6 +299,58 @@ public sealed class PartyTests
         Assert.Equal((PartyRules.Victory, 6), (world.Chief.Outcome, world.Chief.Milestone));
         Assert.Equal(["beat_raid", "find_camp", "punish_camp", "beat_horde", "take_stronghold"],
             world.ChiefEvents.Where(e => e.Kind == ChiefEventKind.MilestoneReached && e.Amount >= 2).Select(e => e.Name));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-UI-04")]
+    [Trait("Req", "FR-WAR-05")]
+    public void AStandFoundAndBurntCountsForTheCampToFindAndPunishButALeftStandDoesNot()
+    {
+        // Step 3b, wave 3б.9 (P-314): the arc's «find_camp» and «punish_camp» count a raid's stand («stands» in chief.json).
+        Simulation sim = NewGame();
+        GameWorld world = sim.World!;
+        byte orc = Orc(sim);
+        world.Factions.SettlementsList.RemoveAll(r => r.Faction == orc);
+        world.Factions.SettlementsList.Add(Camp(901, orc, SettlementState.Strategic));
+        world.Factions.SettlementsList.Add(Stand(903, 901, orc, SettlementState.Strategic, leave: 5000));
+        world.ReachedEra = Core.Tests.War.RaidTestWorld.Id("town");
+        PartyRules.Update(sim, world);
+        PartyRules.OnRaidRepelled(sim);
+        Assert.Equal("find_camp", PartyRules.NextMilestone(sim)?.Id);
+        MilestoneDef find = PartyRules.NextMilestone(sim)!;
+        Assert.True(find.Stands);
+
+        // The stand seen (a scout's word): found for the milestone that counts stands, not for one that does not.
+        world.Factions.Intel.Set(new IntelRecord(FactionIds.Player, 903, sim.Tick, 4, 4, 0, 0, 0, 0, false, [], 0, sim.Tick));
+        Assert.False(PartyRules.Progress(sim, find with { Stands = false }).Met);
+        PartyRules.Update(sim, world);
+        Assert.Equal("punish_camp", PartyRules.NextMilestone(sim)?.Id);
+
+        // Its punishment: a stand plundered counts for «punish_camp», not for a milestone without stands.
+        MilestoneDef punish = PartyRules.NextMilestone(sim)!;
+        Assert.False(PartyRules.Progress(sim, punish with { Stands = false }).Met);
+        PartyRules.OnCampPlundered(sim, orc, stand: true);
+        Assert.Equal("beat_horde", PartyRules.NextMilestone(sim)?.Id);
+
+        // A stand taken before its turn stays taken: both milestones count in the tick the raid is repelled. A stand its clan left counts nothing.
+        Simulation early = NewGame();
+        GameWorld w = early.World!;
+        w.Factions.SettlementsList.RemoveAll(r => r.Faction == orc);
+        w.Factions.SettlementsList.Add(Camp(901, orc, SettlementState.Strategic));
+        w.Factions.SettlementsList.Add(Stand(903, 901, orc, SettlementState.Destroyed, leave: 5000));
+        w.ReachedEra = Core.Tests.War.RaidTestWorld.Id("town");
+        PartyRules.Update(early, w);
+        PartyRules.OnRaidRepelled(early);
+        Assert.Equal("find_camp", PartyRules.NextMilestone(early)?.Id);
+        Assert.False(StandRules.IsTaken(w.Factions.Settlements.Single(s => s.Id == 903)));
+
+        int at = w.Factions.SettlementsList.FindIndex(r => r.Id == 903);
+        w.Factions.SettlementsList[at] = w.Factions.SettlementsList[at] with { LeaveTick = FactionTable.Never };
+        Assert.True(StandRules.IsTaken(w.Factions.Settlements.Single(s => s.Id == 903)));
+        PartyRules.Update(early, w);
+        Assert.Equal("beat_horde", PartyRules.NextMilestone(early)?.Id);
+        Assert.Equal(["find_camp", "punish_camp"], w.ChiefEvents.Where(e => e.Kind == ChiefEventKind.MilestoneReached && e.Tick == early.Tick && e.Amount >= 3)
+            .Select(e => e.Name));
     }
 
     [Fact]
@@ -599,6 +678,10 @@ public sealed class PartyTests
 
     private static SettlementRecord Camp(int id, byte faction, SettlementState state) =>
         new(id, faction, 1, 1, 0, 0, 0, state, FactionTable.Never, AssaultMode.None, FactionTable.Never);
+
+    // A raid's stand of camp `owner` (step 3b, wave 3б.8), left at tick `leave`.
+    private static SettlementRecord Stand(int id, int owner, byte faction, SettlementState state, long leave) =>
+        Camp(id, faction, state) with { Kind = SettlementKind.Stand, Owner = owner, LeaveTick = leave };
 
     // Restores the state of `sim` with its chief edited; false when the simulation rejects it.
     private static bool Load(Simulation sim, Func<ChiefSnapshot, ChiefSnapshot> edit)

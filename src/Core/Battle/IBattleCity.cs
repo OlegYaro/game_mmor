@@ -96,6 +96,12 @@ public interface IBattleCity
     bool IsCalledToArms(EntityId entity);
 
     /// <summary>
+    /// A read, no ledger line (step 3b, wave 3б.11, A2-19): true when resident <paramref name="entity"/> is off the map (with the hero's travel, or
+    /// carried off by a raid): no defender, no militiaman, nobody the alarm walks to a shelter.
+    /// </summary>
+    bool IsAway(EntityId entity);
+
+    /// <summary>
     /// A read, no ledger line (step 3b-1, Б7): the barracks resident <paramref name="entity"/> serves in, or <see cref="EntityId.None"/> (no
     /// resident, no barracks): the squads form by barracks («казарма = отряд») and a broken squad of the player flees to its barracks.
     /// </summary>
@@ -107,4 +113,16 @@ public interface IBattleCity
     /// <see cref="MoraleDef.DebtStartPenalty"/> less than its start morale.
     /// </summary>
     bool IsSoldierInDebt(EntityId entity);
+
+    /// <summary>
+    /// A read, no ledger line (step 3b wave 3б.7, A2-26): true when <paramref name="building"/> is a storage of the city in use (built, not
+    /// torn down): the thieves and the foray of the ladder of threats go for one.
+    /// </summary>
+    bool IsStorage(EntityId building);
+
+    /// <summary>
+    /// A read, no ledger line (step 3b wave 3б.7, A2-26): true when <paramref name="building"/> is an active field of the player's city: with
+    /// nothing in a storage to take, the thieves of the ladder of threats go for the nearest one.
+    /// </summary>
+    bool IsField(EntityId building);
 }

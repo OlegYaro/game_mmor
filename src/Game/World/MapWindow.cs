@@ -54,6 +54,12 @@ public partial class MapWindow : Control
 
     private const int FramesPerRefresh = 6;
 
+    // Step 3b wave 3б.5: the ground shown round the places a clue speaks of when the view goes to them, in tiles' widths.
+    private const int FocusMarginTiles = 24;
+
+    // How long the dossier column waits for the captive's rows to lay out before it scrolls to them (wave 3б.6, «Допросить пленного»).
+    private const double ScrollDelaySeconds = 0.05;
+
     private MinimapView _minimap = null!;
     private MapViewState _view = null!;
     private PanelContainer _panel = null!;
@@ -62,6 +68,8 @@ public partial class MapWindow : Control
     private TravelPanel _travel = null!;
     private TargetCard _card = null!;
     private PlaceCard _place = null!;
+    private ScoutCard _scout = null!;
+    private SearchCard _search = null!;
     private HordeStrip _horde = null!;
     private VBoxContainer _squadsSlot = null!;
     private VBoxContainer _armySlot = null!;
@@ -97,6 +105,18 @@ public partial class MapWindow : Control
     /// <summary>The card of the place picked on its marker (iteration 2, В11): a chest, ruins, a place of power, a site or the start.</summary>
     public PlaceCard Place => _place;
 
+    /// <summary>The board of the clues of the search for the raiders' camp (step 3b wave 3б.5, A2-04): a card of the dossier column.</summary>
+    public SearchCard Search => _search;
+
+    /// <summary>The card of a scout on a track picked on his token (step 3b wave 3б.6): «Вернуть».</summary>
+    public ScoutCard ScoutCard => _scout;
+
+    /// <summary>
+    /// True while the dossier has no target (no camp's card, no place's card, no trip picked): the board of the clues shows itself then when an
+    /// investigation is open.
+    /// </summary>
+    public bool SearchOffered => !_card.Visible && !_place.Visible && !_scout.Visible && !_travel.HasTarget;
+
     /// <summary>The rectangle of the map area in viewport pixels.</summary>
     public Rect2 MapRect => _canvas.GetGlobalRect();
 
@@ -116,10 +136,81 @@ public partial class MapWindow : Control
         if (_card.Visible)
         {
             _place.Show(null);
+            _scout.Show(EntityId.None);
+            _search.Unpin();
         }
 
         _travel.Visible = !_card.Visible;
         Redraw();
+    }
+
+    /// <summary>
+    /// Shows the board of the clues (step 3b wave 3б.5; the letter's «Розыск», a «?» of the map, the advisor): of investigation
+    /// <paramref name="id"/> (0: the newest open one, else the newest kept), in place of a camp's card.
+    /// </summary>
+    public void ShowSearch(int id = 0)
+    {
+        _card.Show(0);
+        _scout.Show(EntityId.None);
+        _travel.Visible = true;
+        _search.Pin(id);
+        Redraw();
+    }
+
+    /// <summary>
+    /// Takes the map's view to <paramref name="tiles"/> (the places of a clue): zoomed so they all show, with some ground round them (step 3b
+    /// wave 3б.5, «Показать»).
+    /// </summary>
+    public void FocusOn(IReadOnlyList<(int X, int Y)> tiles)
+    {
+        ArgumentNullException.ThrowIfNull(tiles);
+        if (tiles.Count == 0)
+        {
+            return;
+        }
+
+        float minX = float.MaxValue;
+        float minY = float.MaxValue;
+        float maxX = float.MinValue;
+        float maxY = float.MinValue;
+        foreach ((int x, int y) in tiles)
+        {
+            (int px, int py) = IsoProjection.TileCenter(x, y);
+            minX = Math.Min(minX, px);
+            minY = Math.Min(minY, py);
+            maxX = Math.Max(maxX, px);
+            maxY = Math.Max(maxY, py);
+        }
+
+        Sync();
+        _view.Fit(new Rect2(minX, minY, maxX - minX, maxY - minY), FocusMarginTiles * IsoProjection.TileWidth);
+        Redraw();
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.6 (the board's «Допросить пленного», A2-20): the embassies under the dossier show <paramref name="faction"/> with the ways of
+    /// asking captive <paramref name="captive"/> open, and the column scrolls to them.
+    /// </summary>
+    public void AskCaptive(int faction, int captive)
+    {
+        if (_minimap.Parts is not { } parts)
+        {
+            return;
+        }
+
+        parts.Factions.AskCaptive(faction, captive);
+        if (_factionsSlot.GetParent()?.GetParent() is ScrollContainer scroll)
+        {
+            // The ways of asking are the last buttons of the captive's rows once the layout settles: the column scrolls down to them.
+            GetTree().CreateTimer(ScrollDelaySeconds).Timeout += () =>
+            {
+                if (IsInstanceValid(scroll) && IsInstanceValid(parts.Factions))
+                {
+                    Control target = parts.Factions.DeedButtons.LastOrDefault(b => b.Name.ToString().EndsWith("_" + captive, StringComparison.Ordinal)) ?? (Control)parts.Factions;
+                    scroll.EnsureControlVisible(target);
+                }
+            };
+        }
     }
 
     /// <summary>The simulation the map shows, or null.</summary>
@@ -291,6 +382,14 @@ public partial class MapWindow : Control
         side.AddChild(_card);
         _place = new PlaceCard { Window = this, SizeFlagsVertical = SizeFlags.ShrinkBegin };
         side.AddChild(_place);
+
+        // Step 3b wave 3б.6 (A2-05): the card of a scout on a track, picked on his token: «Вернуть».
+        _scout = new ScoutCard { Window = this, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        side.AddChild(_scout);
+
+        // Step 3b wave 3б.5 (A2-04): the board of the clues under the card of the place picked, over the trip.
+        _search = new SearchCard { Window = this, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        side.AddChild(_search);
         _travel = new TravelPanel { Window = this, Name = "TravelPanel", SizeFlagsVertical = SizeFlags.ShrinkBegin };
         side.AddChild(_travel);
         _factionsSlot = new VBoxContainer { Name = "FactionsSlot", MouseFilter = MouseFilterEnum.Ignore };
@@ -336,10 +435,19 @@ public partial class MapWindow : Control
 
     public override void _Process(double delta)
     {
+        if (_fade >= 0)
+        {
+            _fade += delta;
+            float alpha = MapZoomRules.FadeAlpha((float)_fade, _fadeSeconds);
+            Modulate = Modulate with { A = alpha };
+            _fade = alpha >= 1f ? -1 : _fade;
+        }
+
         if (++_frame >= FramesPerRefresh)
         {
             _frame = 0;
             RefreshLines();
+            _scout.Refresh();
         }
     }
 
@@ -410,9 +518,39 @@ public partial class MapWindow : Control
     public void ZoomAt(Vector2 local, int steps)
     {
         Sync();
+
+        // Step 4 wave 4.9 (UX-28): zooming in past the map's closest zoom is the way back to the city, at the point looked at.
+        if (MapZoomRules.OnMapZoom(_view.Zoom, MapViewState.MaxZoom, Math.Sign(steps), mapOpen: true) == MapZoomAction.CloseMap)
+        {
+            _minimap.CloseToCity(_view.Layout.ToWorld(local));
+            return;
+        }
+
         _view.ZoomAt(local, steps);
         Redraw();
     }
+
+    private double _fade = -1;
+    private float _fadeSeconds;
+
+    /// <summary>
+    /// Step 4 wave 4.9 (UX-28): the window comes up out of the world over <paramref name="seconds"/> (the world dissolves into the paper) —
+    /// the way it opens when the camera zooms out past its widest step. Zero or less: no fade.
+    /// </summary>
+    public void FadeIn(float seconds)
+    {
+        if (seconds <= 0f)
+        {
+            return;
+        }
+
+        _fadeSeconds = seconds;
+        _fade = 0;
+        Modulate = Modulate with { A = 0f };
+    }
+
+    /// <summary>True while the window is still coming up (<see cref="FadeIn"/>).</summary>
+    public bool IsFading => _fade >= 0;
 
     /// <summary>Multiplies the zoom by <paramref name="factor"/> (a pinch, a part wheel step) keeping the world point under <paramref name="local"/> in place.</summary>
     public void ZoomBy(Vector2 local, float factor)
@@ -492,11 +630,28 @@ public partial class MapWindow : Control
 
             ShowSettlement(0);
 
+            // Step 3b wave 3б.6 (A2-05): a scout's token under the click opens his card («Вернуть»); the travel target stays where it was.
+            EntityId scout = ScoutNear(sim, map.Size, x, y, radius);
+            _scout.Show(scout);
+            if (scout != EntityId.None)
+            {
+                _place.Show(null);
+                Redraw();
+                return;
+            }
+
             // A marker under the click: the place's card names it and the trip goes to the place itself.
             if (_minimap.PlaceNear(x, y, radius) is { } place)
             {
                 _place.Show(place);
                 PickTarget(place.X, place.Y);
+
+                // Step 3b wave 3б.5 (A2-04): a «?» of the search opens the board of the clues under the card of its place.
+                if (place.LabelKey == MinimapMarks.SearchKey)
+                {
+                    _search.Pin();
+                }
+
                 return;
             }
 
@@ -507,6 +662,24 @@ public partial class MapWindow : Control
 
         _minimap.CenterCamera(world);
         _minimap.ToggleExpanded();
+    }
+
+    // The scout on a track whose token stands nearest to (x, y) within `radius` tiles, or none.
+    private static EntityId ScoutNear(Simulation sim, int size, int x, int y, int radius)
+    {
+        EntityId best = EntityId.None;
+        int bestDistance = int.MaxValue;
+        foreach (MinimapScout scout in MinimapMarks.Scouts(sim))
+        {
+            int distance = Math.Max(Math.Abs((scout.Tile % size) - x), Math.Abs((scout.Tile / size) - y));
+            if (distance <= radius && distance < bestDistance)
+            {
+                best = scout.Scout;
+                bestDistance = distance;
+            }
+        }
+
+        return best;
     }
 
     /// <summary>Picks tile (<paramref name="x"/>, <paramref name="y"/>) as the travel target (the panel shows the time or why not).</summary>
@@ -552,6 +725,8 @@ public partial class MapWindow : Control
         AddLegend(row, MapLayer.Start, MinimapView.StartColor, MinimapView.StartKey);
         AddLegend(row, MapLayer.HumanSites, MinimapView.SiteColor(Faction.Human), MinimapView.SiteKey(Faction.Human));
         AddLegend(row, MapLayer.OrcSites, MinimapView.SiteColor(Faction.Orc), MinimapView.SiteKey(Faction.Orc));
+        AddLegend(row, MapLayer.Stands, MinimapView.StandColor, MinimapMarks.StandKey, MapGlyph.Tent); // step 3b, wave 3б.10 (A2-17)
+        AddLegend(row, MapLayer.AbandonedSites, MinimapView.AbandonedColor, MinimapView.AbandonedKey); // step 3b (WLD-05)
         AddLegend(row, MapLayer.Chests, MinimapView.PoiColor(PoiKind.Chest), MinimapView.PoiKey(PoiKind.Chest));
         AddLegend(row, MapLayer.Ruins, MinimapView.PoiColor(PoiKind.Ruins), MinimapView.PoiKey(PoiKind.Ruins));
         AddLegend(row, MapLayer.Lairs, MinimapView.PoiColor(PoiKind.Lair), MinimapView.PoiKey(PoiKind.Lair));

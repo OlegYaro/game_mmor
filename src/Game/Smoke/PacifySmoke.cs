@@ -73,21 +73,35 @@ public static class PacifySmoke
             return "pacify: the map shows no target card of the camp";
         }
 
-        // The third aim: it tells what it gives in its tooltip (the tribute a day, the relation, the hold), without a raw key.
-        string tip = card.SubjugateTip;
+        // Step 4, wave 4.13 (A3-21): two aims; «Взять» tells what it gives in its tooltip (the income a day, the relation, the hold, the retake),
+        // without a raw key, and so does «Разорить».
+        string tip = card.TakeTip;
         if (tip.Length < 30 || tip.Contains("ui.", StringComparison.Ordinal) || tip.Contains("{", StringComparison.Ordinal)
-            || !tip.Contains(SubjugationRules.TributeOf(sim.Content, camp).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal))
+            || !tip.Contains(TakeRules.IncomeOf(sim.Content, camp).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal))
         {
-            return $"pacify: the subjugation aim is shut or silent: '{tip}'";
+            return $"pacify: the take aim is shut or silent: '{tip}'";
         }
 
-        card.Press(AssaultMode.Subjugate);
-        card.LastQuestion?.EmitSignal(AcceptDialog.SignalName.Confirmed);
+        if (card.PlunderTip is not { Length: > 10 } plunderTip || plunderTip.Contains("ui.", StringComparison.Ordinal))
+        {
+            return $"pacify: «Разорить» is silent: '{card.PlunderTip}'";
+        }
+
+        // The route's clicks (ClickGauge, the plan's «взять лагерь ≤ 5»): the camp's mark opens the card (1), «Взять» and «Выступить» (Press: 2, 3),
+        // a question when one is asked (a friendly camp; none here), «Штурм!» at the field camp (4).
+        int clicks = 3;
+        card.Press(AssaultMode.Take);
+        if (card.LastQuestion is { } question)
+        {
+            question.EmitSignal(AcceptDialog.SignalName.Confirmed);
+            clicks++;
+        }
+
         sim.Step(3);
         if (!CampaignRules.TryGet(world, out PartyRecord party) || party.Target != camp.Id
-            || world.Factions.Settlements.Single(s => s.Id == camp.Id).AssaultMode != AssaultMode.Subjugate)
+            || world.Factions.Settlements.Single(s => s.Id == camp.Id).AssaultMode != AssaultMode.Take)
         {
-            return "pacify: the button called no campaign with the subjugation aim";
+            return "pacify: the button called no campaign with the take aim";
         }
 
         if (!PacifyScenario.StepUntil(sim, () => CampaignRules.TryGet(world, out PartyRecord p) && p.Phase == CampaignPhase.Camp, 12000))
@@ -104,9 +118,21 @@ public static class PacifySmoke
         }
 
         hud.PressStorm();
+        if (ClickGauge.Record("take_camp", clicks + 1) is { } over)
+        {
+            return over;
+        }
+
         if (!PacifyScenario.StepUntil(sim, () => PacifyScenario.IsSubjugated(world, camp.Id), 15000))
         {
-            return "pacify: the camp was not subjugated";
+            return "pacify: the camp was not taken";
+        }
+
+        // The clan plans to win it back (its letter's day), and the land around the camp is the player's.
+        if (!world.FactionEvents.Any(e => e.Kind == FactionEventKind.RetakePlanned && e.Settlement == camp.Id)
+            || !Core.Buildings.Construction.IsInTerritory(sim, camp.X, camp.Y, 1, 1))
+        {
+            return "pacify: the taken camp has no planned retake or no land of the player around it";
         }
 
         root.LeaveBattle(); // the city's windows again (the mode would show the withdrawal's card next)
@@ -129,7 +155,7 @@ public static class PacifySmoke
             return "pacify: the factions window shows raw keys after the subjugation: " + raw;
         }
 
-        if (!factions.DeedsText.Contains(SubjugationRules.TributeOf(sim.Content, world.Factions.Settlements.Single(s => s.Id == camp.Id)).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+        if (!factions.DeedsText.Contains(TakeRules.IncomeOf(sim.Content, world.Factions.Settlements.Single(s => s.Id == camp.Id)).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             || !factions.DetailsText.Contains(TranslationServer.Translate("ui.factions.state.subjugated").ToString()[..8], StringComparison.Ordinal))
         {
             return $"pacify: the factions window does not tell the tribute: '{factions.DeedsText}' / '{factions.DetailsText}'";
@@ -158,6 +184,20 @@ public static class PacifySmoke
             return $"pacify: the ransom button does not follow Core (disabled {ransom.Disabled}, text '{ransom.Text}')";
         }
 
+        // Step 3b, wave 3б.6 (A2-20, A2-21): «Допросить ▾» opens the three ways under the captive's row, «Запугать» asks it at once (it may be set
+        // free after).
+        if (AskSmoke(factions, sim, world, orc, first.Id) is { } askFailed)
+        {
+            return askFailed;
+        }
+
+        factions.Select(orc);
+        if (FindButton(factions, "captive_release_" + first.Id) is not { Disabled: false } release2)
+        {
+            return "pacify: «Отпустить» is shut after the captive answered";
+        }
+
+        release = release2;
         int relation = RelationRules.Get(sim, FactionIds.Player, orc);
         int held = CaptiveRules.HeldCount(sim);
         release.EmitSignal(BaseButton.SignalName.Pressed);
@@ -196,6 +236,64 @@ public static class PacifySmoke
 
         GD.Print($"Smoke pacify: camp {camp.Id} subjugated, banner drawn, captives handled, camp released OK");
         return null;
+    }
+
+    // The captive's row of wave 3б.6: «Допросить ▾», «Отпустить и проследить» follow Core; the ways open; «Запугать» asks the captive.
+    private static string? AskSmoke(FactionsPane factions, CoreSimulation sim, GameWorld world, byte orc, int id)
+    {
+        if (!CaptiveRules.TryGet(sim, id, out CaptiveRecord captive))
+        {
+            return "pacify: the captive to ask is gone";
+        }
+
+        factions.Select(orc);
+        if (FindButton(factions, "captive_ask_" + captive.Id) is not { } ask || FindButton(factions, "captive_follow_" + captive.Id) is not { } follow)
+        {
+            return "pacify: the captive has no «Допросить» or «Отпустить и проследить» button";
+        }
+
+        if (follow.Disabled != (CaptiveFollow.WhyNot(sim, captive.Id) is not null) || ask.Disabled != !FactionsText.CanBeAsked(sim, captive.Id))
+        {
+            return $"pacify: the captive's buttons do not follow Core (ask {ask.Disabled}, follow {follow.Disabled})";
+        }
+
+        if (ask.Disabled)
+        {
+            return null;
+        }
+
+        ask.EmitSignal(BaseButton.SignalName.Pressed);
+        if (factions.Asking != captive.Id || FindButton(factions, "captive_intimidate_" + captive.Id) is not { } intimidate
+            || FindButton(factions, "captive_bribe_" + captive.Id) is null || FindButton(factions, "captive_feed_" + captive.Id) is null)
+        {
+            return "pacify: «Допросить ▾» did not open the three ways";
+        }
+
+        if (Text(factions) is { } raw)
+        {
+            return "pacify: the ways of asking show raw keys: " + raw;
+        }
+
+        if (intimidate.Disabled != (Interrogation.WhyNot(sim, captive.Id, InterrogationWay.Intimidate) is not null))
+        {
+            return "pacify: «Запугать» does not follow Core";
+        }
+
+        if (intimidate.Disabled)
+        {
+            return null;
+        }
+
+        intimidate.EmitSignal(BaseButton.SignalName.Pressed);
+        sim.Step(2);
+        if (!CaptiveRules.TryGet(sim, captive.Id, out CaptiveRecord asked) || asked.Way != InterrogationWay.Intimidate || factions.Asking != -1
+            || !world.FactionEvents.Any(e => e.Kind == FactionEventKind.CaptiveAnswered && e.AtTick == captive.Id))
+        {
+            return "pacify: «Запугать» did not ask the captive";
+        }
+
+        // The clicks of the route: the clan's row (Select), «Допросить ▾», the way.
+        return ClickGauge.Record("interrogate", 3);
     }
 
     private static Button? FindButton(FactionsPane window, string name) => window.DeedButtons.FirstOrDefault(b => b.Name == name);

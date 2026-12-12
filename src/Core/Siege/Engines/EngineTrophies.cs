@@ -50,6 +50,7 @@ public static class EngineTrophies
 
             Position at = sim.Positions.Get(engine);
             world.AddCombatEvent(sim.Tick, CombatEventKind.EngineBuilt, engine, EntityId.None, unit.Id, CampSource, at.TileX, at.TileY);
+            WarTrophyRules.OnEngineTaken(sim, world, c.Unit); // step 4, wave 4.18 (A3-30): it waits in the arsenal for a free build too
             sim.Log.Write(sim.Tick, LogLevel.Info, Fortifications.LogCategory, "The player takes the {unit} ({engine}) of settlement {id}", LogField.Of("unit", unit.Id),
                 LogField.Of("engine", engine.ToString()), LogField.Of("id", camp.Id));
             taken++;

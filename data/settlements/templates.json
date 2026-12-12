@@ -510,6 +510,33 @@
       "civilianWanderTicks": 200
     },
     {
+      "id": "template_orc_stand",
+      "provisional": true,
+      "stand": true,
+      "race": "orc",
+      "level": "orc_camp",
+      "plunderTicks": 750,
+      "plunderRadiusTiles": 8,
+      "assaultRadiusTiles": 16,
+      "buildings": [
+        { "building": "orc_hall", "level": 1, "dx": -4, "dy": -4, "rotation": 0 },
+        { "building": "orc_hut", "level": 1, "dx": 2, "dy": -4, "rotation": 0 },
+        { "building": "orc_hut", "level": 1, "dx": -4, "dy": 2, "rotation": 0 },
+        { "building": "orc_bonfire", "level": 1, "dx": 0, "dy": 0, "rotation": 0 }
+      ],
+      "posts": [
+        { "dx": 0, "dy": 2, "role": "melee" },
+        { "dx": 2, "dy": 0, "role": "melee" },
+        { "dx": -2, "dy": 0, "role": "ranged" },
+        { "dx": 3, "dy": 3, "role": "ranged" }
+      ],
+      "plunderLoot": [
+        { "item": "gold", "min": 20, "max": 60 },
+        { "item": "wood", "min": 10, "max": 30 },
+        { "item": "sword", "min": 0, "max": 1 }
+      ]
+    },
+    {
       "id": "template_orc_warcamp",
       "provisional": true,
       "gateCauldrons": true,

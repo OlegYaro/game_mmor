@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Core.Buildings;
 using Core.Content;
 using Core.Economy;
 using Core.Entities;
@@ -412,9 +413,10 @@ public partial class ResidentsWindow : KitWindow
     {
         int places = housed + Housing.TotalFreePlaces(sim);
         long days = FoodSupply.DaysLeft(sim);
-        int homeless = world.Residents.Count - housed;
+        // Step 4, wave 4.5: the levy's servicemen live in the barracks — no residents, no homeless.
+        int homeless = Housing.CountHomeless(world);
         _text.Clear();
-        _text.Append(BuildingText.Format(this, "ui.residents.summary.population", world.Residents.Count, places)).Append("  ·  ");
+        _text.Append(BuildingText.Format(this, "ui.residents.summary.population", Construction.SettlementPopulation(sim), places)).Append("  ·  ");
         if (homeless > 0)
         {
             _text.Append(BuildingText.Format(this, "ui.residents.summary.homeless", homeless)).Append("  ·  ");

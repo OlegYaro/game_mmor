@@ -151,7 +151,7 @@ public readonly record struct SkillSet(ulong Bits) : IStateHashable
 /// <param name="Priorities">Its priority 0–4 for every job type (FR-NPC-06); the profession's types start at 1.</param>
 public readonly record struct Resident(int Name, DefId Profession, SkillSet Skills, EntityId Home, ResidentState State, WorkPriorities Priorities) : IComponent
 {
-    /// <summary>Most <see cref="TrainCycles"/> a saved resident may hold (above any <c>cyclesPerLevel</c> the data allows).</summary>
+    /// <summary>Most <see cref="TrainCycles"/> a saved resident may hold (above any <c>learnDays</c> the data allows).</summary>
     public const int MaxTrainCycles = 1000;
 
     /// <summary>
@@ -162,8 +162,8 @@ public readonly record struct Resident(int Name, DefId Profession, SkillSet Skil
     public DefId FormerProfession { get; init; }
 
     /// <summary>
-    /// Training cycles done since its skill last grew (job <see cref="JobKind.Train"/>, format v11); 0 for anybody who
-    /// does not train. It stays when the soldier stops training, so an interrupted drill is not lost.
+    /// The days an apprentice has learned from its master (<see cref="Masters"/>; format v11, then a soldier's drill cycles, which step 4
+    /// wave 4.6 removed with the drill, CUT-16: a soldier grows only with its regiment's stars); 0 for anybody who learns nothing.
     /// </summary>
     public int TrainCycles { get; init; }
 

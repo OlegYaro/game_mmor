@@ -58,7 +58,7 @@ public sealed class ScoutingTests
         Assert.True(world.Scouting.IsDefault);
         Assert.NotEqual(ResidentState.Travelling, world.Residents.Get(laborer).State);
         Assert.True(world.Factions.Intel.TryGet(FactionIds.Player, camp.Id, out IntelRecord known));
-        Assert.Equal(report, known);
+        Assert.Equal(report with { Looks = 1 }, known); // step 4, wave 4.15 (A3-04): the report is the first look at the camp
         Position at = sim.Positions.Get(laborer);
         Assert.True(AgentMovement.Distance(at.TileX, at.TileY, b.X, b.Y) <= sim.Content.Travel.PlaceRadiusTiles + 2, "the scout is back by its lodge");
         Assert.NotEqual(ResidentState.Travelling, world.Residents.Get(soldier).State);

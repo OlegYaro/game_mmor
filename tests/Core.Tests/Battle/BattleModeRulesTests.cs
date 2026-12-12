@@ -25,7 +25,8 @@ public sealed class BattleModeRulesTests
     [Trait("Req", "FR-UI")]
     public void TheDefenceOpensTheModeFromItsDeploymentAndEndsItAtItsResult()
     {
-        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 4, guards: 2);
+        // Step 4, wave 4.3: the data without small raids, so a raid of a few is a full battle (the small one has its own test below).
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 4, guards: 2, content: Sim.SimTestData.NoSmallRaid);
         PartyRecord party = RaidTestWorld.ForceRaid(sim, 60);
         GameWorld world = sim.World!;
         Assert.Null(BattleModeRules.Shown(world));
@@ -33,6 +34,9 @@ public sealed class BattleModeRulesTests
         StepTo(sim, party.WarnTick);
         BattleTheatre theatre = Assert.IsType<BattleTheatre>(BattleRules.TheatreOfParty(world, party.Id));
         Assert.Equal(BattlePhase.Threat, theatre.Phase);
+        Assert.Equal(BattleScale.Full, theatre.Scale);
+        Assert.False(BattleModeRules.IsSmall(theatre));
+        Assert.Null(BattleModeRules.Expandable(world, BattleSetup.None));
         Assert.False(BattleModeRules.Opens(theatre));
         Assert.Null(BattleModeRules.Shown(world));
         Assert.False(BattleModeRules.Ended(world, theatre));

@@ -62,8 +62,15 @@
     <Compile Include="../../src/Game/World/StreetRules.cs" Link="World/StreetRules.cs" />
     <Compile Include="../../src/Game/World/WeatherRules.cs" Link="World/WeatherRules.cs" />
     <Compile Include="../../src/Game/World/RaidOmenRules.cs" Link="World/RaidOmenRules.cs" />
+    <Compile Include="../../src/Game/World/SmokeCrowRules.cs" Link="World/SmokeCrowRules.cs" />
+    <Compile Include="../../src/Game/World/RaidTrailRules.cs" Link="World/RaidTrailRules.cs" />
+    <Compile Include="../../src/Game/World/RaidApproachRules.cs" Link="World/RaidApproachRules.cs" />
     <Compile Include="../../src/Game/World/ShakeRules.cs" Link="World/ShakeRules.cs" />
     <Compile Include="../../src/Game/World/ClanHeraldry.cs" Link="World/ClanHeraldry.cs" />
+    <Compile Include="../../src/Game/World/FamilyArms.cs" Link="World/FamilyArms.cs" />
+    <Compile Include="../../src/Game/World/CampLook.cs" Link="World/CampLook.cs" />
+    <Compile Include="../../src/Game/World/MapZoomRules.cs" Link="World/MapZoomRules.cs" />
+    <Compile Include="../../src/Game/World/MapArmyRules.cs" Link="World/MapArmyRules.cs" />
     <!-- The Godot-free logic of the cinema (ADR 0019); its data types come with SchemaGen, the UI atlas layout with ArtGen. -->
     <Compile Include="../../src/Game/Cinema/MomentWatcher.cs" Link="Cinema/MomentWatcher.cs" />
     <Compile Include="../../src/Game/Cinema/MomentText.cs" Link="Cinema/MomentText.cs" />
@@ -71,11 +78,15 @@
     <Compile Include="../../src/Game/Ui/FactionsText.cs" Link="Ui/FactionsText.cs" />
     <Compile Include="../../src/Game/Ui/LadderText.cs" Link="Ui/LadderText.cs" />
     <Compile Include="../../src/Game/Ui/TrackText.cs" Link="Ui/TrackText.cs" />
+    <Compile Include="../../src/Game/Ui/SearchText.cs" Link="Ui/SearchText.cs" />
     <Compile Include="../../src/Game/Cinema/MomentPlanner.cs" Link="Cinema/MomentPlanner.cs" />
     <Compile Include="../../src/Game/Cinema/Chronicle.cs" Link="Cinema/Chronicle.cs" />
+    <Compile Include="../../src/Game/Cinema/RegimentNames.cs" Link="Cinema/RegimentNames.cs" />
     <Compile Include="../../src/Game/Cinema/SceneAim.cs" Link="Cinema/SceneAim.cs" />
     <Compile Include="../../src/Game/Cinema/AlbumRules.cs" Link="Cinema/AlbumRules.cs" />
     <Compile Include="../../src/Game/Cinema/RaidClueRules.cs" Link="Cinema/RaidClueRules.cs" />
+    <Compile Include="../../src/Game/Cinema/ClueSceneRules.cs" Link="Cinema/ClueSceneRules.cs" />
+    <Compile Include="../../src/Game/Cinema/FoundSceneRules.cs" Link="Cinema/FoundSceneRules.cs" />
     <!-- The Godot-free logic of the advisor (step 2 wave 2.5), the storage alerts and the key rules; the advisor's data type comes with SchemaGen. -->
     <Compile Include="../../src/Game/Advice/Advisor.cs" Link="Advice/Advisor.cs" />
     <Compile Include="../../src/Game/Advice/AdvisorFixes.cs" Link="Advice/AdvisorFixes.cs" />
@@ -88,10 +99,17 @@
     <!-- The Godot-free logic of the battle mode's squads (iteration 2, Б22 part 2). -->
     <Compile Include="../../src/Game/Battle/BattleOrders.cs" Link="Battle/BattleOrders.cs" />
     <Compile Include="../../src/Game/Battle/BattleDelegate.cs" Link="Battle/BattleDelegate.cs" />
+    <Compile Include="../../src/Game/Battle/GestureRules.cs" Link="Battle/GestureRules.cs" />
+    <Compile Include="../../src/Game/Battle/BattleAdvice.cs" Link="Battle/BattleAdvice.cs" />
+    <Compile Include="../../src/Game/Ui/WhyText.cs" Link="Ui/WhyText.cs" />
     <Compile Include="../../src/Game/Battle/DelegateRun.cs" Link="Battle/DelegateRun.cs" />
+    <Compile Include="../../src/Game/Battle/SiegeDayRun.cs" Link="Battle/SiegeDayRun.cs" />
     <Compile Include="../../src/Game/Battle/CampaignTargets.cs" Link="Battle/CampaignTargets.cs" />
+    <!-- The Godot-free rules of a small raid: «К бою»/«К обороне», the expansion that outlives a load, the watch of its result (step 4, wave 4.3). -->
+    <Compile Include="../../src/Game/Battle/SmallRaidRules.cs" Link="Battle/SmallRaidRules.cs" />
     <!-- The Godot-free readout of the siege engines (wave 4a). -->
     <Compile Include="../../src/Game/Battle/EngineReadouts.cs" Link="Battle/EngineReadouts.cs" />
+    <Compile Include="../../src/Game/Battle/AimView.cs" Link="Battle/AimView.cs" />
     <Compile Include="../../src/Game/World/WallDamage.cs" Link="World/WallDamage.cs" />
     <Compile Include="../../src/Game/World/HitShake.cs" Link="World/HitShake.cs" />
     <Compile Include="../../src/Game/World/RuinFire.cs" Link="World/RuinFire.cs" />
@@ -99,6 +117,7 @@
     <Compile Include="../../src/Game/World/BuildingBadges.cs" Link="World/BuildingBadges.cs" />
     <Compile Include="../../src/Game/World/StorageHeaps.cs" Link="World/StorageHeaps.cs" />
     <Compile Include="../../src/Game/World/CampSigns.cs" Link="World/CampSigns.cs" />
+    <Compile Include="../../src/Game/World/StandSights.cs" Link="World/StandSights.cs" />
     <!-- The Godot-free geometry of the rings at the cursor and the orders of the ring of orders (UI v2 wave 6). -->
     <Compile Include="../../src/Game/Ui/RingMath.cs" Link="Ui/RingMath.cs" />
     <Compile Include="../../src/Game/Battle/RingOrders.cs" Link="Battle/RingOrders.cs" />

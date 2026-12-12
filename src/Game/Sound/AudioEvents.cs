@@ -47,7 +47,7 @@ public partial class AudioEvents : Node
         {
             CuesSeen++;
             CueHeard?.Invoke(cue);
-            if (_audio.Bank.SoundFor(cue.Key) is { } sound && _audio.Pool.Play(sound, cue.HasPlace ? TileWorld(cue.X, cue.Y) : null))
+            if (_audio.Bank.SoundFor(cue.Key, cue.Timbre) is { } sound && _audio.Pool.Play(sound, cue.HasPlace ? TileWorld(cue.X, cue.Y) : null))
             {
                 Played++;
             }

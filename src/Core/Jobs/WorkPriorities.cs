@@ -28,7 +28,7 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     public const int OtherWorkDefault = 0;
 
     /// <summary>
-    /// The job kinds that have bits in the packed word: values 1 to this (<see cref="JobKind.Deliver"/> to <see cref="JobKind.Train"/>,
+    /// The job kinds that have bits in the packed word: values 1 to this (<see cref="JobKind.Deliver"/> to <see cref="JobKind.Service"/>,
     /// whose bits stay 0 but for the work types). The hands work of wave 1b (<see cref="JobKind.Build"/>) has no
     /// priority and no bits.
     /// </summary>
@@ -43,8 +43,8 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     /// work of its own does hands work (wave 1b, <see cref="JobRules"/>), not another trade's.
     /// </summary>
     /// <remarks>
-    /// Only the job types the profession may take at all (<see cref="Allows"/>) get a priority. Soldiers (24.10.2026) train and
-    /// do nothing else; nobody else trains. Craftsmen (25.10.2026, owner's decision) only craft: when their own workshop has
+    /// Only the job types the profession may take at all (<see cref="Allows"/>) get a priority. Soldiers (24.10.2026) serve at their
+    /// garrison and do nothing else; nobody else serves. Craftsmen (25.10.2026, owner's decision) only craft: when their own workshop has
     /// nothing to do they go to another workshop, never to gathering, farming or mining. Fields (27.10.2026, owner's decision)
     /// are worked by farmers only; the one exception is a laborer's hands work while the food is short of its limit (wave 1b, К12).
     /// </remarks>
@@ -65,8 +65,8 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
 
     /// <summary>
     /// True when a resident of <paramref name="profession"/> may take jobs of <paramref name="kind"/> at all, whatever its
-    /// priorities: a soldier (<see cref="IsSoldier"/>) only <see cref="JobKind.Train"/>, a craftsman (<see cref="IsCraftsman"/>)
-    /// only <see cref="JobKind.Craft"/> (at any workshop), everybody else every job type but <see cref="JobKind.Train"/>, and
+    /// priorities: a soldier (<see cref="IsSoldier"/>) only <see cref="JobKind.Service"/>, a craftsman (<see cref="IsCraftsman"/>)
+    /// only <see cref="JobKind.Craft"/> (at any workshop), everybody else every job type but <see cref="JobKind.Service"/>, and
     /// <see cref="JobKind.Farm"/> only when it is a farmer (<see cref="IsFarmer"/>, 27.10.2026).
     /// The job board never gives a job type that is not allowed. Delivering the own load (<see cref="JobKind.Deliver"/>) is no
     /// job type of the board: everybody does it.
@@ -74,10 +74,10 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     public static bool Allows(ProfessionDef profession, JobKind kind)
     {
         ArgumentNullException.ThrowIfNull(profession);
-        return IsSoldier(profession) ? kind == JobKind.Train
+        return IsSoldier(profession) ? kind == JobKind.Service
             : IsCraftsman(profession) ? kind == JobKind.Craft
             : kind == JobKind.Farm ? IsFarmer(profession)
-            : kind != JobKind.Train;
+            : kind != JobKind.Service;
     }
 
     /// <summary>

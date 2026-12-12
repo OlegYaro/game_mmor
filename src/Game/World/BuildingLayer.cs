@@ -349,6 +349,8 @@ public partial class BuildingLayer : Node
             UpdateSails(entry, art, building, delta);
             UpdateShadow(entry, def, building, world, art);
             UpdateLight(entry, def, building, world, art);
+            UpdateFlag(entry, def, building);
+            UpdateTrophies(entry, world, def, building);
             UpdateBadge(entry, sim, building, recheck);
             UpdateHeaps(entry, sim, art, def, building, recheck);
             UpdateJuice(entry, def, building, stage, delta);
@@ -818,6 +820,71 @@ public partial class BuildingLayer : Node
             entry.Pool!.Position = at + new Vector2(0, data.Glow.PoolRadius / 4f);
             _view.Ambient.SetFire(key, at);
         }
+    }
+
+    /// <summary>Ids of the buildings that fly the flag of the family (step 4 wave 4.8, VIS-15): the hall, the towers, the gates.</summary>
+    public static readonly string[] FlagBuildings = ["town_hall", "tower", "gate"];
+
+    /// <summary>The flag of the family over a finished building, or null.</summary>
+    public FamilyFlag? FlagOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Flag : null;
+
+    // The flag of the family on a finished hall, tower or gate: a child of the body sprite on its top edge.
+    private static void UpdateFlag(Entry entry, BuildingDef def, Building building)
+    {
+        Sprite2D? body = entry.Body.Sprite;
+        bool flies = FamilyArmsStore.Current is not null && Array.IndexOf(FlagBuildings, def.Id) >= 0 && building.State == BuildingState.Active
+            && entry.Body.Cell is { } cell && cell.Variant == FinishedStage && body is { Visible: true };
+        if (!flies)
+        {
+            if (entry.Flag is not null)
+            {
+                entry.Flag.QueueFree();
+                entry.Flag = null;
+            }
+
+            return;
+        }
+
+        if (entry.Flag is null || !GodotObject.IsInstanceValid(entry.Flag))
+        {
+            entry.Flag = new FamilyFlag { Name = "FamilyFlag" };
+            body!.AddChild(entry.Flag);
+        }
+
+        entry.Flag.Arms = FamilyArmsStore.Current!.Value;
+        entry.Flag.PlaceOn(body!);
+    }
+
+    /// <summary>The trophy banners on the town hall's walls, or null (step 4, wave 4.18).</summary>
+    public TrophyBanners? TrophiesOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Trophies : null;
+
+    // Step 4, wave 4.18 (A3-30): the banners of the hall of trophies hang on the finished town hall's front.
+    private static void UpdateTrophies(Entry entry, GameWorld world, BuildingDef def, Building building)
+    {
+        Sprite2D? body = entry.Body.Sprite;
+        int camps = world.Chief.CampBanners.Count;
+        int chiefs = world.Chief.ChiefBanners;
+        bool hangs = def.Id == "town_hall" && building.State == BuildingState.Active && camps + chiefs > 0 && entry.Body.Cell is { } cell
+            && cell.Variant == FinishedStage && body is { Visible: true };
+        if (!hangs)
+        {
+            if (entry.Trophies is not null)
+            {
+                entry.Trophies.QueueFree();
+                entry.Trophies = null;
+            }
+
+            return;
+        }
+
+        if (entry.Trophies is null || !GodotObject.IsInstanceValid(entry.Trophies))
+        {
+            entry.Trophies = new TrophyBanners { Name = "TrophyBanners" };
+            body!.AddChild(entry.Trophies);
+        }
+
+        entry.Trophies.Set(camps, chiefs);
+        entry.Trophies.PlaceOn(body!);
     }
 
     // A light sprite: the ring texture stretched to a 2:1 ellipse of `radius`, additive, at `alpha` strength.
@@ -1366,6 +1433,10 @@ public partial class BuildingLayer : Node
         public Effect? Fire { get; set; }
 
         public Effect? Smoke { get; set; }
+
+        public FamilyFlag? Flag { get; set; }
+
+        public TrophyBanners? Trophies { get; set; }
 
         public Effect? Sails { get; set; }
 

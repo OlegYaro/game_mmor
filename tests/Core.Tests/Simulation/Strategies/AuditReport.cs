@@ -89,6 +89,7 @@ internal static class AuditReport
         AuditDay last = rows[^1];
         long Sum(string c) => rows.Sum(r => r.Long(c));
         long Avg(string c) => rows.Count == 0 ? 0 : Sum(c) / rows.Count;
+        long Max(string c) => rows.Count == 0 ? 0 : rows.Max(r => r.Long(c));
         var list = new List<(string, string)>
         {
             ("strategy", run.Strategy),
@@ -113,6 +114,12 @@ internal static class AuditReport
             ("left_hungry", Sum("left_hungry").ToString(CultureInfo.InvariantCulture)),
             ("killed", Sum("killed").ToString(CultureInfo.InvariantCulture)),
             ("killed_soldiers", Sum("killed_soldiers").ToString(CultureInfo.InvariantCulture)),
+            ("wounded", last.Get("wounded")), // step 4, wave 4.17 (A3-29): the counts of the run so far
+            ("wounded_risen", last.Get("wounded_risen")),
+            ("died_of_wounds", last.Get("died_of_wounds")),
+            ("regiments_titled", Max("regiments_titled").ToString(CultureInfo.InvariantCulture)), // step 4, wave 4.18: the most at once in the run
+            ("camp_banners", last.Get("camp_banners")),
+            ("chief_banners", last.Get("chief_banners")),
             ("raids_warned", last.Get("raids_warned")),
             ("raids_arrived", last.Get("raids_arrived")),
             ("raids_beaten", last.Get("raids_beaten")),
@@ -144,6 +151,7 @@ internal static class AuditReport
             ("tribute_gold", Sum("tribute_gold").ToString(CultureInfo.InvariantCulture)),
             ("ransom_gold", Sum("ransom_gold").ToString(CultureInfo.InvariantCulture)),
             ("subjugated_raids", last.Get("subjugated_raids")),
+            ("stands_taken", last.Get("stands_taken")), // step 3b, wave 3б.9 (A2-17)
 
             // Wave 4: what the map gave by day 20 and by the end, the places of power, the specialists at work.
             ("found_20", (rows.Count >= 20 ? rows[19] : last).Get("found_value")),

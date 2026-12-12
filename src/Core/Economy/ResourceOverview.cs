@@ -203,15 +203,24 @@ public sealed class ResourceOverview
             return default;
         }
 
+        // Step 4, wave 4.5 (A3-22): the servicemen of the levy are no residents of the town.
+        bool levy = world.Levy.Servicemen.Count > 0;
         int housed = 0;
         int idle = 0;
-        foreach (Resident r in world.Residents.Values)
+        ReadOnlySpan<EntityId> owners = world.Residents.Entities;
+        Span<Resident> residents = world.Residents.Values;
+        for (int i = 0; i < owners.Length; i++)
         {
-            housed += r.Home != EntityId.None ? 1 : 0;
-            idle += r.State == ResidentState.Idle ? 1 : 0;
+            if (levy && world.Levy.IsServiceman(owners[i]))
+            {
+                continue;
+            }
+
+            housed += residents[i].Home != EntityId.None ? 1 : 0;
+            idle += residents[i].State == ResidentState.Idle ? 1 : 0;
         }
 
         int free = Housing.TotalFreePlaces(sim);
-        return new ResidentCounts(world.Residents.Count, housed + free, free, idle);
+        return new ResidentCounts(Construction.SettlementPopulation(sim), housed + free, free, idle);
     }
 }

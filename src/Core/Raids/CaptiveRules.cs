@@ -22,10 +22,10 @@ namespace Core.Raids;
 /// remainder (no random stream is touched) —, at most what is left below <see cref="CaptivesBalanceDef.MaxCaptives"/> held at once.
 /// Each captive's unit is drawn from the fallen by their counts (a roll per captive on the same key), so a captive is of a unit that
 /// fell. One <see cref="FactionEventKind.CaptivesTaken"/> per raid that took any.</para>
-/// <para><b>Set free</b> (<see cref="CaptiveReleaseCommand"/>): the captive goes home; the relation with its faction gets
+/// <para><b>Set free</b> (<see cref="CaptiveOrderCommand"/>, <see cref="CaptiveOrder.Release"/>): the captive goes home; the relation with its faction gets
 /// <see cref="CaptivesBalanceDef.ReleasedReason"/> (+8, fading). Being a positive modifier with an evil faction, it also gives the
 /// good factions their <c>friend_of_evil</c> modifier with the player (<see cref="RelationRules.Add(Simulation, int, int, DefId, int)"/>).</para>
-/// <para><b>Ransomed</b> (<see cref="CaptiveRansomCommand"/>): the captive's faction buys it back — the owner's decision of 05.11.2026
+/// <para><b>Ransomed</b> (<see cref="CaptiveOrder.Ransom"/>): the captive's faction buys it back — the owner's decision of 05.11.2026
 /// «вернуть за выкуп» and the plan's «золото из казны фракции»: <see cref="CaptivesBalanceDef.RansomGoldPerUnit"/> gold goes from the
 /// treasury of the faction's richest settlement that is not destroyed (<see cref="SettlementRecord.Treasury"/>; ties to the lower number)
 /// into the player's treasury (<see cref="LedgerFlow.Ransom"/>), and the relation gets <see cref="CaptivesBalanceDef.RansomedReason"/>
@@ -45,6 +45,12 @@ public static class CaptiveRules
 
     /// <summary>Refusal of the ransom: no settlement of the captive's faction holds the ransom in its treasury.</summary>
     public const string FactionPoor = "faction_poor";
+
+    /// <summary>Step 3b, wave 3б.6: refusal of an order while the captive's answer is still to come (it is neither set free nor handed back then).</summary>
+    public const string Answering = "answering";
+
+    /// <summary>Step 3b, wave 3б.6: refusal of an order the game does not know (a replay of a newer build).</summary>
+    public const string UnknownOrder = "unknown_order";
 
     private const int Permille = 1000;
     private const ulong TakeSalt = 0x4341505449564553UL; // "CAPTIVES"
@@ -115,24 +121,100 @@ public static class CaptiveRules
         return found;
     }
 
-    /// <summary>Why <see cref="CaptiveReleaseCommand"/> on captive <paramref name="captive"/> would be refused now, or null (read only).</summary>
+    /// <summary>
+    /// Why <see cref="CaptiveOrder.Release"/> of captive <paramref name="captive"/> would be refused now (<see cref="NoCaptive"/>, or
+    /// <see cref="Answering"/> while its answer is to come), or null (read only).
+    /// </summary>
     public static string? WhyNotRelease(Simulation sim, int captive)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return TryFind(sim, captive, out _) ? null : NoCaptive;
+        return !TryGet(sim, captive, out CaptiveRecord c) ? NoCaptive : c.Answering ? Answering : null;
     }
 
-    /// <summary>Why <see cref="CaptiveRansomCommand"/> on captive <paramref name="captive"/> would be refused now, or null (read only).</summary>
+    /// <summary>
+    /// Why <see cref="CaptiveOrder.Ransom"/> of captive <paramref name="captive"/> would be refused now (<see cref="NoCaptive"/>,
+    /// <see cref="Answering"/>, <see cref="FactionPoor"/>), or null (read only).
+    /// </summary>
     public static string? WhyNotRansom(Simulation sim, int captive)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        if (!TryFind(sim, captive, out int index))
+        if (WhyNotRelease(sim, captive) is { } why)
         {
-            return NoCaptive;
+            return why;
         }
 
-        CaptiveRecord c = sim.World!.Factions.CaptivesList[index];
-        return TryGetPayer(sim.World, c.Origin, sim.Content.Captives.RansomGoldPerUnit, out _) ? null : FactionPoor;
+        TryGet(sim, captive, out CaptiveRecord c);
+        return TryGetPayer(sim.World!, c.Origin, sim.Content.Captives.RansomGoldPerUnit, out _) ? null : FactionPoor;
+    }
+
+    /// <summary>The player's captive <paramref name="captive"/>; false without a world or such a captive.</summary>
+    public static bool TryGet(Simulation sim, int captive, out CaptiveRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        bool found = TryFind(sim, captive, out int index);
+        record = found ? sim.World!.Factions.CaptivesList[index] : default;
+        return found;
+    }
+
+    /// <summary>Why <paramref name="order"/> about captive <paramref name="captive"/> would be refused now, or null (read only; for the buttons).</summary>
+    public static string? WhyNot(Simulation sim, int captive, CaptiveOrder order)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return order switch
+        {
+            CaptiveOrder.Release => WhyNotRelease(sim, captive),
+            CaptiveOrder.Ransom => WhyNotRansom(sim, captive),
+            CaptiveOrder.Intimidate or CaptiveOrder.Bribe or CaptiveOrder.Feed => Interrogation.WhyNot(sim, captive, CaptiveOrderNames.WayOf(order)),
+            CaptiveOrder.ReleaseFollow => CaptiveFollow.WhyNot(sim, captive),
+            CaptiveOrder.Apprentice => WhyNotApprentice(sim, captive),
+            _ => UnknownOrder,
+        };
+    }
+
+    /// <summary>Step 4, wave 4.18: refusal of <see cref="CaptiveOrder.Apprentice"/> — the captive is of no unit that has masters.</summary>
+    public const string NoMaster = "no_master";
+
+    /// <summary>Step 4, wave 4.18: refusal of <see cref="CaptiveOrder.Apprentice"/> — the masters have nothing left to teach (or there are no trophies).</summary>
+    public const string NothingToLearn = "nothing_to_learn";
+
+    /// <summary>
+    /// Why <see cref="CaptiveOrder.Apprentice"/> of captive <paramref name="captive"/> would be refused now (<see cref="NoCaptive"/>, <see cref="Answering"/>,
+    /// <see cref="NothingToLearn"/>, <see cref="NoMaster"/>), or null (read only).
+    /// </summary>
+    public static string? WhyNotApprentice(Simulation sim, int captive)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (WhyNotRelease(sim, captive) is { } why)
+        {
+            return why;
+        }
+
+        if (Heroes.WarTrophyRules.Rules(sim) is not { } rules || Heroes.WarTrophyRules.NextTech(sim) is null)
+        {
+            return NothingToLearn;
+        }
+
+        TryGet(sim, captive, out CaptiveRecord c);
+        return rules.Apprentice.Units.Contains(sim.Content.Get(c.Unit).Id, StringComparer.Ordinal) ? null : NoMaster;
+    }
+
+    /// <summary>
+    /// Executes <see cref="CaptiveOrder.Apprentice"/> (step 4, wave 4.18, A3-30): the captive stays as a master — it leaves the captives (no relation
+    /// changes, no ransom) and the player learns the next technology (<see cref="Heroes.WarTrophyRules.Learn"/>); or refuses it with an event.
+    /// </summary>
+    internal static void Apprentice(Simulation sim, int captive)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (WhyNotApprentice(sim, captive) is { } why)
+        {
+            Refuse(sim, captive, why);
+            return;
+        }
+
+        CaptiveRecord c = Remove(sim, captive);
+        ApprenticeTechDef tech = Heroes.WarTrophyRules.NextTech(sim)!;
+        Heroes.WarTrophyRules.Learn(sim, sim.World!, tech, sim.Content.Get(c.Unit).Id);
+        sim.World!.AddFactionEvent(sim.Tick, FactionEventKind.CaptiveApprenticed, c.Origin, c.Source, tech.Id, 0, c.Id, CompassDirection.North, 0);
     }
 
     /// <summary>
@@ -169,7 +251,8 @@ public static class CaptiveRules
             fallen[at] = fallen[at] with { Count = fallen[at].Count - 1 };
             total--;
             int id = world.Factions.NextCaptiveId++;
-            world.Factions.CaptivesList.Add(new CaptiveRecord(id, FactionIds.Player, party.Faction, Buildings.Building.PlayerSettlement, unit, sim.Tick));
+            world.Factions.CaptivesList.Add(new CaptiveRecord(id, FactionIds.Player, party.Faction, Buildings.Building.PlayerSettlement, unit, sim.Tick,
+                Math.Max(0, party.Source)));
             sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "Captive {id} ({unit}) of {faction} is taken from raid {party}",
                 LogField.Of("id", id), LogField.Of("unit", sim.Content.Get(unit).Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, party.Faction)),
                 LogField.Of("party", party.Id));
@@ -184,31 +267,42 @@ public static class CaptiveRules
         return Math.Max(0, take);
     }
 
-    /// <summary>Executes <see cref="CaptiveReleaseCommand"/> (see the class remarks), or refuses it with an event.</summary>
+    /// <summary>Executes <see cref="CaptiveOrder.Release"/> (see the class remarks), or refuses it with an event.</summary>
     internal static void Release(Simulation sim, int captive)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (WhyNotRelease(sim, captive) is { } why)
         {
-            Refuse(sim, CaptiveReleaseCommand.KindName, captive, why);
+            Refuse(sim, captive, why);
             return;
         }
 
+        SetFree(sim, captive, withGoodwill: true);
+    }
+
+    /// <summary>
+    /// Captive <paramref name="captive"/> (checked by the caller) goes home: with <paramref name="withGoodwill"/> the relation gets
+    /// <see cref="CaptivesBalanceDef.ReleasedReason"/> (a captive that saw the scout behind it owes nothing, A2-21); the event
+    /// <see cref="FactionEventKind.CaptiveReleased"/> either way (its shift 0 without goodwill). Returns the captive as it was held.
+    /// </summary>
+    internal static CaptiveRecord SetFree(Simulation sim, int captive, bool withGoodwill)
+    {
         CaptiveRecord c = Remove(sim, captive);
-        int shift = AddRelation(sim, c, sim.Content.Captives.ReleasedReason);
-        sim.World!.AddFactionEvent(sim.Tick, FactionEventKind.CaptiveReleased, c.Origin, 0, sim.Content.Captives.ReleasedReason, shift, c.Id,
+        int shift = withGoodwill ? AddRelation(sim, c, sim.Content.Captives.ReleasedReason) : 0;
+        sim.World!.AddFactionEvent(sim.Tick, FactionEventKind.CaptiveReleased, c.Origin, c.Source, sim.Content.Captives.ReleasedReason, shift, c.Id,
             CompassDirection.North, 0);
         sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "Captive {id} of {faction} is set free: relation {shift}",
             LogField.Of("id", c.Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, c.Origin)), LogField.Of("shift", shift));
+        return c;
     }
 
-    /// <summary>Executes <see cref="CaptiveRansomCommand"/> (see the class remarks), or refuses it with an event.</summary>
+    /// <summary>Executes <see cref="CaptiveOrder.Ransom"/> (see the class remarks), or refuses it with an event.</summary>
     internal static void Ransom(Simulation sim, int captive)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (WhyNotRansom(sim, captive) is { } why)
         {
-            Refuse(sim, CaptiveRansomCommand.KindName, captive, why);
+            Refuse(sim, captive, why);
             return;
         }
 
@@ -264,17 +358,26 @@ public static class CaptiveRules
         return c;
     }
 
-    // The modifier of `reasonId` with the captive's faction (about the captive's number); its shift, or 0 when none was added.
-    private static int AddRelation(Simulation sim, CaptiveRecord c, string reasonId) =>
+    /// <summary>The modifier of <paramref name="reasonId"/> with the captive's faction (about its number); its shift, or 0 when none was added.</summary>
+    internal static int AddRelation(Simulation sim, CaptiveRecord c, string reasonId) =>
         sim.Content.TryGetId(reasonId, out DefId reason) && RelationRules.Add(sim, FactionIds.Player, c.Origin, reason, c.Id)
             ? sim.Content.Get<RelationModifierDef>(reason).Delta
             : 0;
 
-    private static void Refuse(Simulation sim, string kind, int captive, string why)
+    /// <summary>Refuses <see cref="CaptiveOrderCommand"/> about captive <paramref name="captive"/> with <paramref name="why"/>: a warning and the event.</summary>
+    internal static void Refuse(Simulation sim, int captive, string why)
     {
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{kind} ({captive}) ignored: {why}",
-            LogField.Of("kind", kind), LogField.Of("captive", captive), LogField.Of("why", why));
-        sim.World?.AddCombatEvent(sim.Tick, CombatEventKind.CommandRejected, EntityId.None, EntityId.None, kind, why, -1, -1);
+            LogField.Of("kind", CaptiveOrderCommand.KindName), LogField.Of("captive", captive), LogField.Of("why", why));
+        sim.World?.AddCombatEvent(sim.Tick, CombatEventKind.CommandRejected, EntityId.None, EntityId.None, CaptiveOrderCommand.KindName, why, -1, -1);
+    }
+
+    /// <summary>Replaces the player's captive of the same number with <paramref name="captive"/> (it must be held).</summary>
+    internal static void Set(GameWorld world, CaptiveRecord captive)
+    {
+        List<CaptiveRecord> captives = world.Factions.CaptivesList;
+        int index = captives.FindIndex(c => c.Id == captive.Id && c.Holder == captive.Holder);
+        captives[index] = captive;
     }
 
     private static ulong Roll(Simulation sim, int partyId, int k) =>

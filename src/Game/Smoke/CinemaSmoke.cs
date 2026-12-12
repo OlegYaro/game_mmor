@@ -1,5 +1,6 @@
 using Core.Buildings;
 using Core.Factions;
+using Core.Raids;
 using Core.Sim;
 using Game.Cinema;
 using Game.Gameplay;
@@ -160,7 +161,7 @@ public static class CinemaSmoke
         root.SiegeLayer?._Process(Frame);
         int camps = sim.World!.Factions.Settlements.Count(s => s.State == SettlementState.Active && !s.IsSubjugated && ClanCrest.IsRaidingCamp(sim, s.Faction));
         if (root.SiegeLayer?.Crests is not { } crests || crests.Crests.Count != camps
-            || crests.Crests.Any(c => c.Arms != ClanCrest.Of(sim.Seed, c.Settlement)))
+            || crests.Crests.Any(c => c.Arms != ClanCrest.OfSettlement(sim, c.Settlement)))
         {
             return $"cinema: the camps' shields are {root.SiegeLayer?.Crests?.Crests.Count} for {camps} orc camps";
         }
@@ -174,7 +175,8 @@ public static class CinemaSmoke
             return $"cinema: the chronicle has {director.Chronicle.Entries.Count} entries, its window shows {shown}";
         }
 
-        string? album = CheckAlbum(host, sim, director, camera, ui) ?? CheckHelp(root, director) ?? CheckClues(sim, view);
+        string? album = CheckAlbum(host, sim, director, camera, ui) ?? CheckHelp(root, director) ?? CheckClues(sim, view)
+            ?? CheckClueScene(host, sim, root, director, camera, ui, view) ?? CheckFoundScene(host, sim, root, director, camera, ui);
         if (album is not null)
         {
             return album;
@@ -216,6 +218,225 @@ public static class CinemaSmoke
         finally
         {
             ambient.ForcedRaid = null;
+            ambient.LookAtClues();
+        }
+
+        return CheckTownClues(sim, view, party);
+    }
+
+    // Plays the scene running out frame by frame; returns the real seconds it took (the limit given: not over by more than a second).
+    private static float PlayOut(MomentDirector director, WorldCamera camera, float limit)
+    {
+        float played = 0f;
+        while (director.IsPlaying && played < limit + 1f)
+        {
+            camera._Process(Frame);
+            director.Advance(Frame);
+            played += Frame;
+        }
+
+        return played;
+    }
+
+    // Everything a scene takes is given back: the pause as it was, the input, the camera, the HUD.
+    private static bool GivenBack(SimulationHost host, MomentDirector director, WorldCamera camera, CanvasLayer ui, bool wasPaused) =>
+        !director.IsPlaying && !host.InputBlocked && host.Scheduler.IsPaused == wasPaused && !camera.InScene && camera.InputEnabled && ui.Visible;
+
+    // Step 3b wave 3б.17 (VIS-27): a raid that went away with loot is a scene of its clues (gate, shield, crows) of at most scenes.clueSeconds, paused and
+    // blocked while it plays, skipped by a click, ended by its letter with «Послать разведчика по следу»; never in a battle (the letter comes at once).
+    private static string? CheckClueScene(SimulationHost host, CoreSimulation sim, GameRoot root, MomentDirector director, WorldCamera camera, CanvasLayer ui, WorldView view)
+    {
+        if (sim.World!.Factions.Parties.FirstOrDefault(p => p.EntryTile >= 0) is not { } party)
+        {
+            return "cinema: no raid on the map for the scene of its clues";
+        }
+
+        CinemaScenes scenes = CinemaConfig.Shared!.Scenes;
+        bool paused = host.Scheduler.IsPaused;
+        InputMode mode = root.InputState.Mode;
+        view.Ambient.ForcedRaid = new LastRaidRecord(party.Source, party.Faction, party.EntryTile, sim.Tick, RaidOutcome.Retreated, 1);
+        var gone = new Moment(MomentKind.RaidRetreated, sim.Tick, 20, 20) { Faction = "orc", Amount = 2, Fallen = ["Ann"], Direction = CompassDirection.North };
+        try
+        {
+            director.Planner!.ResetCooldown();
+            director.Show(gone);
+            director.Advance(Frame);
+            if (director.CurrentScene != MomentKind.RaidRetreated || !host.InputBlocked || !host.Scheduler.IsPaused || !camera.InScene || ui.Visible || director.Screen.TitleText.Length == 0)
+            {
+                return $"cinema: the raid that left did not play the scene of its clues (scene {director.CurrentScene}, blocked {host.InputBlocked}, camera {camera.InScene}, title '{director.Screen.TitleText}')";
+            }
+
+            float played = PlayOut(director, camera, scenes.ClueSeconds);
+            director.Advance(Frame);
+            if (played > scenes.ClueSeconds + 0.6f || !GivenBack(host, director, camera, ui, paused) || director.Letter is not { Visible: true, Card.Moment.Kind: MomentKind.RaidRetreated }
+                || director.Letter.TitleText.Length == 0)
+            {
+                return $"cinema: the clues scene lasted {played:F1} s (limit {scenes.ClueSeconds}) or did not give everything back, or its letter did not follow ({director.Letter.Visible})";
+            }
+
+            director.Letter.Close();
+
+            // A click skips it at once.
+            director.Planner.ResetCooldown();
+            director.Show(gone);
+            director.Advance(Frame);
+            int skipped = director.ScenesSkipped;
+            director.Skip();
+            if (director.ScenesSkipped != skipped + 1 || !GivenBack(host, director, camera, ui, paused))
+            {
+                return "cinema: the clues scene was not skipped by a click";
+            }
+
+            director.Advance(Frame);
+            director.Letter.Close();
+
+            // Never in a battle: no scene, the letter at once.
+            root.InputState.Mode = InputMode.Battle;
+            director.Planner.ResetCooldown();
+            director.Show(gone);
+            director.Advance(Frame);
+            if (director.IsPlaying || !director.Letter.Visible)
+            {
+                return $"cinema: the clues scene opened in a battle (playing {director.IsPlaying}, letter {director.Letter.Visible})";
+            }
+
+            director.Letter.Close();
+        }
+        finally
+        {
+            root.InputState.Mode = mode;
+            view.Ambient.ForcedRaid = null;
+            view.Ambient.LookAtClues();
+            host.Scheduler.IsPaused = paused;
+        }
+
+        GD.Print($"Smoke clues scene: gate, shield and crows in {scenes.ClueLength(shield: true, CinemaConfig.Shared.Timing.ShotOutSeconds):F1} s at most, skipped by a click, no scene in a battle");
+        return null;
+    }
+
+    // Step 3b wave 3б.17 (VIS-31): the word that the scout found a camp is a scene of at most scenes.foundSeconds: the sheet with his way inked in, then the
+    // camp; its letter carries the camp's sketch and offers «Показать на карте» and «Собрать войско», which opens the camp's card.
+    private static string? CheckFoundScene(SimulationHost host, CoreSimulation sim, GameRoot root, MomentDirector director, WorldCamera camera, CanvasLayer ui)
+    {
+        GameWorld world = sim.World!;
+        // A raiding clan's camp if the world has one by now, else any camp standing (the scene only needs a place and a template).
+        SettlementRecord camp = world.Factions.Settlements.FirstOrDefault(s => s.State == SettlementState.Active && ClanCrest.IsRaidingCamp(sim, s.Faction));
+        if (camp.Id == 0)
+        {
+            camp = world.Factions.Settlements.FirstOrDefault(s => s.State == SettlementState.Active);
+        }
+        if (Construction.GetTerritory(sim) is not { } home)
+        {
+            return "cinema: no territory for the scene of the camp found";
+        }
+
+        // The smoke world may have no camp yet: then the scene plays at a point off the town, and the letter's sketch and muster are not checked.
+        bool real = camp.Id != 0;
+        if (!real)
+        {
+            camp = camp with { X = Math.Max(0, home.CenterX - 12), Y = Math.Max(0, home.CenterY - 12) };
+        }
+
+        CinemaScenes scenes = CinemaConfig.Shared!.Scenes;
+        int size = world.Size;
+        var way = new List<int>();
+        for (int i = 1; i <= 14; i++)
+        {
+            way.Add((((home.CenterY * (14 - i)) + (camp.Y * i)) / 14 * size) + (((home.CenterX * (14 - i)) + (camp.X * i)) / 14));
+        }
+
+        way.AddRange(way.Skip(2).Take(2)); // the scout went round the same ground once
+        director.ForcedFoundMap = FoundSceneRules.Layout(way, (home.CenterY * size) + home.CenterX, (camp.Y * size) + camp.X, size, lostBefore: true);
+        bool paused = host.Scheduler.IsPaused;
+        var found = new Moment(MomentKind.CampaignReport, sim.Tick, camp.X, camp.Y)
+        {
+            Faction = "orc", Reason = MomentText.TrackPrefix + Core.Raids.Scouting.TrackFound, Name = "Bram", Amount = 1, AtTick = sim.Tick + 900, Numbers = [camp.Id],
+        };
+        try
+        {
+            director.Planner!.ResetCooldown();
+            director.Show(found);
+            director.Advance(Frame);
+            if (director.CurrentScene != MomentKind.CampaignReport || !host.InputBlocked || !camera.InScene || ui.Visible || director.Screen.TitleText.Length == 0
+                || !director.Screen.Map.Visible || director.Screen.Map.Map is null)
+            {
+                return $"cinema: the camp found did not play its scene with the scout's way (scene {director.CurrentScene}, map {director.Screen.Map.Visible}, title '{director.Screen.TitleText}')";
+            }
+
+            float played = 0f;
+            bool inked = false;
+            while (director.IsPlaying && played < scenes.FoundSeconds + 1f)
+            {
+                camera._Process(Frame);
+                director.Advance(Frame);
+                played += Frame;
+                inked |= director.Screen.Map.Progress >= 1f;
+            }
+
+            director.Advance(Frame);
+            if (played > scenes.FoundSeconds + 0.6f || !inked || director.Screen.Map.Visible || !GivenBack(host, director, camera, ui, paused))
+            {
+                return $"cinema: the camp-found scene lasted {played:F1} s (limit {scenes.FoundSeconds}), inked {inked}, or did not give everything back";
+            }
+
+            LetterCard letter = director.Letter;
+            if (!real)
+            {
+                letter.Close();
+                GD.Print("Smoke found scene: no camp in this world yet, the letter's sketch and muster are left to the screenshot scene");
+                return null;
+            }
+
+            if (!letter.Visible || letter.Card?.Moment.Kind != MomentKind.CampaignReport || letter.ShownSketch is not { Marks.Count: > 0 } || !letter.MusterOffered)
+            {
+                return $"cinema: the letter of the camp found shows no sketch or no «Собрать войско» (sketch {letter.ShownSketch?.Marks.Count}, muster {letter.MusterOffered})";
+            }
+
+            letter.PressMuster();
+            if (letter.Visible || root.Minimap?.Window?.Card?.Settlement != camp.Id)
+            {
+                return $"cinema: «Собрать войско» did not open the card of camp {camp.Id} (card {root.Minimap?.Window?.Card?.Settlement})";
+            }
+
+            root.Minimap.Window.Close();
+        }
+        finally
+        {
+            director.ForcedFoundMap = null;
+            host.Scheduler.IsPaused = paused;
+        }
+
+        GD.Print($"Smoke found scene: the way inked, the camp in {scenes.FoundLength(CinemaConfig.Shared.Timing.ShotOutSeconds):F1} s at most, the sketch and «Собрать войско» on the letter");
+        return null;
+    }
+
+    // Step 3b wave 3б.3 (A2-12): with a town trail kept by Core the clues start where it ends, not at the territory's edge.
+    private static string? CheckTownClues(CoreSimulation sim, WorldView view, PartyRecord party)
+    {
+        AmbientFx ambient = view.Ambient;
+        if (ambient.Capacity == 0 || Construction.GetTerritory(sim) is not { } home)
+        {
+            return null;
+        }
+
+        int size = sim.World!.Size;
+        int tile = (home.CenterY * size) + home.CenterX + 3;
+        long hour = Math.Max(1L, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+        TownTrail? town = RaidTrailRules.Build([tile, tile + 1, tile + 2], size, home.CenterX, home.CenterY, party.EntryTile, party.Source, sim.Tick, sim.Tick, hour);
+        ambient.ForcedRaid = new LastRaidRecord(party.Source, party.Faction, party.EntryTile, sim.Tick, RaidOutcome.Retreated, 0);
+        ambient.ForcedTown = town;
+        try
+        {
+            ambient.LookAtClues();
+            if (town is not { } trail || ambient.Clues is not { } clues || clues.GateX != trail.EndX || clues.GateY != trail.EndY)
+            {
+                return $"cinema: the clues do not start at the end of the town trail (gate {ambient.Clues?.GateX},{ambient.Clues?.GateY}, end {town?.EndX},{town?.EndY})";
+            }
+        }
+        finally
+        {
+            ambient.ForcedRaid = null;
+            ambient.ForcedTown = null;
             ambient.LookAtClues();
         }
 
@@ -335,6 +556,29 @@ public static class CinemaSmoke
         }
 
         PartyRecord party = world.Factions.Parties[0];
+
+        // Step 3b, wave 3б.13 (A2-24): everything is seen, so the camp is found and its raid is foreseen before the warning — the letter «Они на тропе»
+        // comes first, without the pause; it is read and closed.
+        long early = Core.Raids.CampWatch.ForeseenTick(sim, world, party);
+        if (early != FactionTable.Never)
+        {
+            while (sim.Tick <= early)
+            {
+                sim.Step();
+            }
+
+            host.Scheduler.IsPaused = false;
+            director.Advance(Frame);
+            director.Advance(Frame);
+            if (director.Letter is not { Visible: true, Card.Moment: { Kind: MomentKind.RaidWatched, Reason: MomentText.ForeseenReason } } || host.Scheduler.IsPaused)
+            {
+                return $"cinema: a found clan's raid was not foreseen in a letter without the pause (letter {director.Letter.Visible} {director.Letter.Card?.Moment.Kind}, paused {host.Scheduler.IsPaused})";
+            }
+
+            director.Letter.Close();
+            director.Advance(Frame);
+        }
+
         while (sim.Tick < party.WarnTick)
         {
             sim.Step();
@@ -360,6 +604,13 @@ public static class CinemaSmoke
         if (!director.Letter.Crest.Visible || director.Letter.Crest.Arms != ClanCrest.OfSettlement(sim, party.Source) || director.Letter.Crest.Arms is null)
         {
             return $"cinema: the raid letter shows no shield of camp {party.Source} (shown {director.Letter.Crest.Visible}, arms {director.Letter.Crest.Arms})";
+        }
+
+        // Step 3b, wave 3б.18 (VIS-26): the watchman's letter names the sign on that camp's shields (the totem of the very arms the letter's shield shows).
+        string sign = director.Letter.Crest.Arms is { } shown ? shown.Totem.ToString().ToLowerInvariant() : string.Empty;
+        if (director.Letter.Card.Moment.Sign != sign || sign.Length == 0 || !director.Letter.BodyText.Contains(TranslationServer.Translate("clan.sign." + sign).ToString(), StringComparison.Ordinal))
+        {
+            return $"cinema: the raid letter does not name the sign '{sign}' on the shields ('{director.Letter.BodyText}')";
         }
 
         // ADR 0041: a letter is paper, «Пергамент», in the «Хрусталь» interface.

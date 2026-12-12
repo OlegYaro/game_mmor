@@ -1,0 +1,311 @@
+section,key,value
+summary,strategy,novice_hints
+summary,difficulty,normal
+summary,seed,4004
+summary,days,60
+summary,population,62
+summary,max_population,62
+summary,era,fortress
+summary,net_worth,8806
+summary,gold,4294
+summary,buildings,48
+summary,soldiers,5
+summary,idle_permille,505
+summary,idle_laborer_permille,48
+summary,idle_limit_permille,288
+summary,idle_real_permille,217
+summary,no_option_permille,28
+summary,options_avg_x10,250
+summary,hero_idle_permille,867
+summary,starving_days,0
+summary,left_hungry,0
+summary,killed,1
+summary,killed_soldiers,1
+summary,raids_warned,5
+summary,raids_arrived,5
+summary,raids_beaten,0
+summary,raids_ended,5
+summary,raids_repelled,5
+summary,raids_hunger,0
+summary,raid_civilians_killed,0
+summary,militia_calls,5
+summary,militia_called,57
+summary,stacks_lost,0
+summary,taxed_gold,5840
+summary,found_gold,495
+summary,sold_gold,0
+summary,bought_gold,0
+summary,gathered_wood,3681
+summary,made_ingot,10
+summary,made_sword,0
+summary,relation_orc,-80
+summary,relation_human,20
+summary,relation_good_best,20
+summary,captives_taken,5
+summary,captives_released,0
+summary,captives_ransomed,0
+summary,captives_let_go,4
+summary,camps_subjugated,0
+summary,camps_released,0
+summary,tribute_gold,0
+summary,ransom_gold,0
+summary,subjugated_raids,0
+summary,stands_taken,1
+summary,found_20,0
+summary,found_value,520
+summary,worth_20,2942
+summary,pois_opened,7
+summary,pois_empty,0
+summary,lairs_taken,0
+summary,specialists,2
+summary,healer_busy,7194
+summary,healer_treated,14
+summary,act,war
+summary,milestone,4
+summary,outcome,none
+summary,setbacks,0
+summary,edict_days,0
+summary,era_feasts,0
+summary,campaigns,1
+summary,campaigns_home,1
+summary,campaign_storms,1
+summary,campaign_fallbacks,0
+summary,campaign_lost,1
+summary,campaign_slain,8
+summary,campaign_hours,5
+summary,campaign_last,plundered
+summary,actions,195
+summary,decisions,117
+summary,refusals,0
+summary,bugs,0
+summary,seconds,19.91
+summary,d_campfire,0.03
+summary,d_storage,0.12
+summary,d_house,0.06
+summary,d_resident1,0.25
+summary,d_pop5,3.25
+summary,d_pop10,5.25
+summary,d_pop20,12.25
+summary,d_pop40,36.25
+summary,d_village,2.42
+summary,d_town,21.01
+summary,d_field,0.14
+summary,d_sawmill,2.43
+summary,d_stonecutter,5.14
+summary,d_barracks,3.94
+summary,d_outpost,
+summary,d_mine,21.02
+summary,d_made_ore,21.1
+summary,d_smelter,21.04
+summary,d_forge,4.09
+summary,d_made_ingot,21.58
+summary,d_made_sword,
+summary,d_have_sword,21.73
+summary,d_guard1,
+summary,d_archer1,4.73
+summary,d_tower,
+summary,d_wall,
+summary,d_gate,
+summary,d_caravan,1.06
+summary,d_first_sale,
+summary,d_first_purchase,
+summary,d_starvation,
+summary,d_departure_hungry,
+summary,d_raid_warning,14.13
+summary,d_raid_arrived,14.25
+summary,d_raid_beaten,
+summary,d_raid_repelled,14.35
+summary,d_raid_lost,
+summary,d_resident_killed,21.64
+summary,d_hero_downed,
+summary,d_player_raid,21.55
+summary,d_plunder_started,21.65
+summary,d_camp_plundered,
+summary,d_camp_destroyed,
+summary,d_settlement_empty,
+summary,d_lair_taken,
+summary,d_smith_at_forge,21.05
+summary,d_healer_busy,21.81
+summary,d_fortress,38.12
+summary,d_level2,4.25
+summary,d_level3,11.25
+summary,d_level4,25.25
+summary,d_level5,35.88
+summary,d_level6,43.56
+summary,d_milestone1,21.04
+summary,d_milestone2,29.22
+summary,d_milestone3,29.22
+summary,d_milestone4,29.22
+summary,d_milestone5,
+summary,d_milestone6,
+summary,d_victory,
+summary,d_defeat,
+summary,d_setback,
+summary,d_edict,
+summary,d_campaign_set_out,21.56
+summary,d_campaign_camped,21.61
+summary,d_campaign_storm,21.62
+summary,d_campaign_took_camp,
+summary,d_camp_subjugated,
+summary,d_tribute,
+summary,d_captives_taken,29.22
+summary,d_relation_human_50,
+summary,d_relation_good_50,
+milestone,goal:gather_wood,0.02
+milestone,goal:light_fire,0.03
+milestone,campfire,0.03
+milestone,goal:build_house,0.06
+milestone,house,0.06
+milestone,goal:build_storage,0.12
+milestone,storage,0.12
+milestone,goal:plant_field,0.14
+milestone,field,0.14
+milestone,resident1,0.25
+milestone,goal:need_food,0.4
+milestone,goal:need_farmer,0.6
+milestone,goal:spare_house,0.61
+milestone,caravan,1.06
+milestone,village,2.42
+milestone,goal:become_village,2.42
+milestone,town_hall,2.42
+milestone,sawmill,2.43
+milestone,pop5,3.25
+milestone,goal:need_house,3.56
+milestone,barracks,3.94
+milestone,goal:staff_sawmill,4.09
+milestone,forge,4.09
+milestone,level2,4.25
+milestone,made_bow,4.72
+milestone,archer1,4.73
+milestone,goal:need_fields,4.74
+milestone,goal:prepare_raid,5.13
+milestone,stonecutter,5.14
+milestone,goal:staff_stonecutter,5.15
+milestone,wheat_field,5.16
+milestone,mill,5.17
+milestone,bakery,5.19
+milestone,pop10,5.25
+milestone,goal:bread_chain,5.26
+milestone,goal:storage_two,5.43
+milestone,goal:houses_two,6.23
+milestone,goal:low_prosperity,8.27
+milestone,well,8.27
+milestone,have_bow,8.43
+milestone,level3,11.25
+milestone,pop20,12.25
+milestone,stand_pitched,14.04
+milestone,raid_warning,14.13
+milestone,raid_arrived,14.25
+milestone,militia_called,14.25
+milestone,goal:raid_militia,14.26
+milestone,raid_repelled,14.35
+milestone,track_set_out,14.35
+milestone,track_found,14.67
+milestone,camp_scouted,14.73
+milestone,town,21.01
+milestone,goal:house_limit,21.01
+milestone,goal:become_town,21.01
+milestone,mine,21.02
+milestone,smelter,21.04
+milestone,milestone1,21.04
+milestone,goal:iron_chain,21.04
+milestone,goal:found_town,21.04
+milestone,smith_at_forge,21.05
+milestone,made_ore,21.1
+milestone,have_ore,21.38
+milestone,player_raid,21.55
+milestone,campaign_set_out,21.56
+milestone,made_ingot,21.58
+milestone,campaign_camped,21.61
+milestone,campaign_storm,21.62
+milestone,storm_with:unit_archer,21.62
+milestone,resident_killed,21.64
+milestone,plunder_started,21.65
+milestone,have_ingot,21.71
+milestone,stand_taken,21.73
+milestone,goal:burn_stand,21.73
+milestone,have_sword,21.73
+milestone,healer_busy,21.81
+milestone,campaign_home:plundered,21.81
+milestone,player_raid_ended:plundered,21.81
+milestone,healer_treated,21.96
+milestone,goal:build_siege_workshop,22.02
+milestone,siege_workshop,22.02
+milestone,blueprint:siege_catapult,22.21
+milestone,goal:find_catapult_blueprint,22.21
+milestone,level4,25.25
+milestone,captives_taken,29.22
+milestone,milestone2,29.22
+milestone,milestone3,29.22
+milestone,milestone4,29.22
+milestone,goal:beat_raid,29.22
+milestone,goal:find_camp,29.22
+milestone,goal:punish_camp,29.22
+milestone,level5,35.88
+milestone,pop40,36.25
+milestone,market,36.3
+milestone,fortress,38.12
+milestone,goal:become_fortress,38.12
+milestone,raid_with_engine,43.33
+milestone,level6,43.56
+milestone,level7,58.5
+raid,0,14.13;14.25;3;14.35;0;False;2;21;True;0;0;False
+raid,1,29;29.13;6;29.22;0;False;5;33;True;4;0;False
+raid,2,35.67;35.79;6;35.88;0;False;5;39;True;4;0;False
+raid,3,43.33;43.46;9;43.56;0;False;5;46;True;5;0;False
+raid,4,57.25;57.38;9;57.49;0;False;5;60;True;5;0;False
+payback,field,12;36;5328;1
+payback,wheat_field,1;3;494;6
+payback,mine,1;7;220;22
+payback,sawmill,1;6;378;5
+payback,stonecutter,1;7;208;8
+payback,mill,1;6;326;6
+payback,bakery,1;7;402;7
+payback,smelter,1;10;18;23
+payback,forge,1;11;14;22
+payback,house,22;88;5840;5
+note,14.04,stand: camp 3 pitches stand 4 to the NorthEast on day 14; garrison 120
+note,14.13,search: investigation 1 reached level 1 on day 14 after 0 game hours
+note,14.13,search: investigation 1 reached level 2 on day 14 after 0 game hours
+note,14.35,track: somebody went on the track of camp 4 on day 14
+note,14.67,track: camp 4 found by the scout on day 14 after 7 game hours
+note,14.67,search: investigation 1 reached level 3 on day 14 after 13 game hours
+note,14.67,search: investigation 1 closed (found) at level 3 on day 14 after 13 game hours
+note,21.55,stand: the campaign on stand 4 (camp 3) is called on day 21 with 6 fighters; the card says Even
+note,21.73,search: investigation 2 reached level 1 on day 21 after 0 game hours
+note,21.73,search: investigation 2 reached level 2 on day 21 after 0 game hours
+note,21.73,stand: stand 4 of camp 3 is taken (plundered) on day 21; 7 days of peace
+note,21.81,stand: the campaign on stand 4 is home on day 21; the stand taken (plundered)
+note,28.92,stand: camp 3 pitches stand 5 to the NorthEast on day 28; garrison 120
+note,29,search: investigation 3 reached level 1 on day 29 after 0 game hours
+note,29,search: investigation 3 reached level 2 on day 29 after 0 game hours
+note,29,search: investigation 3 reached level 3 on day 29 after 0 game hours
+note,29,search: investigation 3 closed (known) at level 3 on day 29 after 0 game hours
+note,35.67,search: investigation 2 closed (superseded) at level 2 on day 35 after 334 game hours
+note,35.67,search: investigation 4 reached level 1 on day 35 after 0 game hours
+note,35.67,search: investigation 4 reached level 2 on day 35 after 0 game hours
+note,35.67,search: investigation 4 reached level 3 on day 35 after 0 game hours
+note,35.67,search: investigation 4 closed (known) at level 3 on day 35 after 0 game hours
+note,43.33,search: investigation 5 reached level 1 on day 43 after 0 game hours
+note,43.33,search: investigation 5 reached level 2 on day 43 after 0 game hours
+note,43.33,search: investigation 5 reached level 3 on day 43 after 0 game hours
+note,43.33,search: investigation 5 closed (known) at level 3 on day 43 after 0 game hours
+note,57.25,search: investigation 6 reached level 1 on day 57 after 0 game hours
+note,57.25,search: investigation 6 reached level 2 on day 57 after 0 game hours
+note,57.25,search: investigation 6 reached level 3 on day 57 after 0 game hours
+note,57.25,search: investigation 6 closed (known) at level 3 on day 57 after 0 game hours
+wait,hints_say_wait,8971
+wait,hint_arc_waits:horde_beaten,3920
+wait,hint_no_upgrade:town_hall,2888
+wait,hint_upgrade_waits:town_hall,1660
+wait,hint_no_upgrade:house,1146
+wait,hint_requirement:town_hall,350
+wait,hint_no_free_worker,202
+wait,hint_stand_campaign_out,32
+wait,hint_building:siege_workshop,3
+wait,hint_building:town_hall,2
+wait,hint_building:sawmill,1
+wait,hint_building:stonecutter,1
+wait,hint_building:wheat_field,1
+wait,hint_building:mill,1
+wait,hint_building:bakery,1

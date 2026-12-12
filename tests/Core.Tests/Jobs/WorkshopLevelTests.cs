@@ -181,7 +181,7 @@ public sealed class WorkshopLevelTests
                 // by default only its own (wave 1b: no foreign work, hands work instead).
                 bool farmer = profession.Id == "farmer";
                 Assert.Equal(farmer, WorkPriorities.IsFarmer(profession));
-                Assert.Equal(soldier ? kind == JobKind.Train : kind != JobKind.Train && (kind != JobKind.Farm || farmer),
+                Assert.Equal(soldier ? kind == JobKind.Service : kind != JobKind.Service && (kind != JobKind.Farm || farmer),
                     WorkPriorities.Allows(profession, kind));
                 Assert.Equal(WorkPriorities.Allows(profession, kind) && profession.JobTypes.Contains(JobKinds.NameOf(kind)), own.Get(kind) > 0);
             }

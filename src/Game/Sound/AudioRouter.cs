@@ -14,7 +14,8 @@ namespace Game.Sound;
 /// <param name="Key">Event key.</param>
 /// <param name="X">Tile column, or -1.</param>
 /// <param name="Y">Tile row, or -1.</param>
-public readonly record struct AudioCue(string Key, int X = -1, int Y = -1)
+/// <param name="Timbre">The voice of the sound (wave 3б.18): empty for the sound the data names, else the data's sound id with <c>_</c> and this appended when such a sound exists.</param>
+public readonly record struct AudioCue(string Key, int X = -1, int Y = -1, string Timbre = "")
 {
     /// <summary>True when the event has a place on the map.</summary>
     public bool HasPlace => X >= 0 && Y >= 0;
@@ -205,7 +206,9 @@ public sealed class AudioRouter
                 FactionEventKind.CaptiveReleased or FactionEventKind.CaptiveRansomed or FactionEventKind.CampReleased => AudioEventKeys.CaptiveFreed,
                 _ => null,
             };
-            Add(cues, key);
+            // The horn of a raid warned or arrived is the voice of its camp's character.
+            Add(cues, key, timbre: e.Kind is FactionEventKind.RaidWarning or FactionEventKind.RetaliationWarning or FactionEventKind.RaidArrived && _seen is { } seen
+                ? HornTimbreOf(seen, e.Settlement) : string.Empty);
         }
 
         _lastFaction = world.LastFactionEventSequence;
@@ -556,11 +559,32 @@ public sealed class AudioRouter
         }
     }
 
-    private static void Add(List<AudioCue> cues, string? key, int x = -1, int y = -1)
+    private static void Add(List<AudioCue> cues, string? key, int x = -1, int y = -1, string timbre = "")
     {
         if (key is not null)
         {
-            cues.Add(new AudioCue(key, x, y));
+            cues.Add(new AudioCue(key, x, y, timbre));
         }
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.18 (VIS-26): the voice of the horn of the camp <paramref name="settlement"/>: <c>cunning</c> or <c>cautious</c> by the camp's
+    /// character (<see cref="Game.World.CampLook"/>), empty for the furious (the war horn as it was), for a settlement of no raiding race and for none.
+    /// </summary>
+    public static string HornTimbreOf(Simulation sim, int settlement)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (settlement <= 0 || sim.World is not { } world || !StrategicSettlements.TryGet(world, settlement, out SettlementRecord camp)
+            || !Game.World.ClanCrest.IsRaidingCamp(sim, camp.Faction))
+        {
+            return string.Empty;
+        }
+
+        return Game.World.CampLook.CharacterOf(sim, settlement) switch
+        {
+            Game.World.CampCharacter.Cunning => "cunning",
+            Game.World.CampCharacter.Cautious => "cautious",
+            _ => string.Empty,
+        };
     }
 }

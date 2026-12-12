@@ -106,6 +106,21 @@ public static class LadderRules
         return ladder;
     }
 
+    /// <summary>
+    /// Step 4, wave 4.12 (A3-09): a siege tower of <paramref name="party"/> at <paramref name="foot"/> lays a ladder against <paramref name="wallTile"/>: it
+    /// stands at once (no carrier, no set-up, no spacing); the caller refreshes the wall layer. At once, not through the buffer, as <see cref="TryPlace"/>.
+    /// </summary>
+    internal static EntityId RaiseBridge(Simulation sim, int wallTile, int foot, int party)
+    {
+        GameWorld world = sim.World!;
+        int size = world.Size;
+        EntityId ladder = sim.Entities.Create();
+        sim.Positions.Add(ladder, Simulation.TileCenter(foot % size, foot / size));
+        world.Ladders.Add(ladder, new Ladder(wallTile, foot, sim.Content.Siege.LadderHp, party, LadderState.Up, 0));
+        world.AddCombatEvent(sim.Tick, CombatEventKind.LadderPlaced, ladder, EntityId.None, string.Empty, "player", foot % size, foot / size);
+        return ladder;
+    }
+
     /// <summary>Why <paramref name="carrier"/> cannot set a ladder against <paramref name="wallTile"/> now, or null when it can (<paramref name="foot"/> is then its tile).</summary>
     public static string? CheckPlace(Simulation sim, EntityId carrier, int wallTile, out int foot)
     {
@@ -219,7 +234,8 @@ public static class LadderRules
                 continue;
             }
 
-            bool defender = HasDefenderNextTo(sim, world, l.FootTile, attackers);
+            // Step 4, wave 4.12 (A3-09): a living siege tower's ladder is not pushed off.
+            bool defender = HasDefenderNextTo(sim, world, l.FootTile, attackers) && !Raids.SiegePlatformRules.IsBridge(world, owners[i]);
             if (!defender || (l.StateTicks == 0 && IsOccupied(sim, world, l.FootTile)))
             {
                 values[i] = l with { StateTicks = 0 };

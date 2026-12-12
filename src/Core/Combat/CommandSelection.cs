@@ -24,19 +24,19 @@ public enum CommandTarget : byte
     /// <summary>No order: nobody is selected or nothing can be picked there.</summary>
     None = 0,
 
-    /// <summary>Go to the ground tile (or the building standing there): <c>command_move</c>.</summary>
+    /// <summary>Go to the ground tile (or the building standing there): <c>unit_order</c> move.</summary>
     Move = 1,
 
-    /// <summary>Attack the enemy: <c>command_attack</c>.</summary>
+    /// <summary>Attack the enemy: <c>unit_order</c> attack.</summary>
     Attack = 2,
 
-    /// <summary>Follow the hero: <c>command_follow</c>.</summary>
+    /// <summary>Follow the hero: <c>unit_order</c> follow.</summary>
     Follow = 3,
 
     /// <summary>Go up onto the player's tower or wall: <c>command_station</c>.</summary>
     Station = 4,
 
-    /// <summary>Back to duty at the player's barracks: <c>command_release</c>.</summary>
+    /// <summary>Back to duty at the player's barracks: <c>unit_order</c> release.</summary>
     Release = 5,
 
     /// <summary>Wave 5b-1: storm the enemy gate (a ram strikes it, the others go with it): <c>command_breach</c>.</summary>

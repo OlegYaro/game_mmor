@@ -8,7 +8,7 @@ namespace Core.Sim;
 /// Orders the <paramref name="Units"/> onto the tower or wall <paramref name="Building"/> (25.10.2026, owner's decision «приказ
 /// на башню», <see cref="CommandOrders.Station"/>): each takes a tile of the tower's footprint first, then of the wall tops
 /// joined to it, nearest first; one that cannot walk up there is put up from the foot of its tile, as a tower's archer is.
-/// They stay there as posts (until <see cref="CommandReleaseCommand"/>), fight what comes and the tower's range bonus counts.
+/// They stay there as posts (until <see cref="UnitOrderCommand"/> with <see cref="UnitOrder.Release"/>), fight what comes and the tower's range bonus counts.
 /// </summary>
 /// <param name="Units">The fighters, at most <see cref="Content.CombatBalanceDef.MaxCommandUnits"/>.</param>
 /// <param name="Building">The player's tower or wall.</param>
@@ -39,8 +39,9 @@ public sealed record CommandStationCommand(UnitSelection Units, EntityId Buildin
 /// <summary>
 /// Remembers the <paramref name="Units"/> as squad <paramref name="Number"/> (1 to <see cref="Squads.Count"/>; 25.10.2026,
 /// format v14: squads are kept in the save and the replay, <see cref="Squads"/>). A fighter is in one squad at most, so the
-/// units leave the squads they were in (a squad left empty is gone). An empty selection forgets the squad, like
-/// <see cref="ClearSquadCommand"/>. Fighters the player cannot command are skipped; a number out of range is refused.
+/// units leave the squads they were in (a squad left empty is gone). An empty selection forgets the squad: its fighters keep
+/// their orders, stay where they are and fight on together without the hotkey (step 4 wave 4.1: in place of <c>clear_squad</c>).
+/// Fighters the player cannot command are skipped; a number out of range is refused.
 /// </summary>
 /// <param name="Number">The squad's number, 1 to 9.</param>
 /// <param name="Units">Its fighters, at most <see cref="Content.CombatBalanceDef.MaxCommandUnits"/>.</param>
@@ -65,34 +66,6 @@ public sealed record SetSquadCommand(int Number, UnitSelection Units) : ISimComm
         ArgumentNullException.ThrowIfNull(writer);
         writer.WriteInt32(Number);
         Units.WriteState(writer);
-    }
-}
-
-/// <summary>
-/// Forgets squad <paramref name="Number"/> (25.10.2026, format v14, <see cref="Squads"/>): its fighters keep their orders
-/// and stay where they are. A number out of range is refused; an empty squad is left as it is.
-/// </summary>
-/// <param name="Number">The squad's number, 1 to 9.</param>
-public sealed record ClearSquadCommand(int Number) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "clear_squad";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        Squads.Clear(sim, Number);
-    }
-
-    /// <summary>Writes the number.</summary>
-    public void WriteState(StateWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        writer.WriteInt32(Number);
     }
 }
 
@@ -138,7 +111,12 @@ public sealed record GatherSquadCommand(int Squad) : ISimCommand
 /// <param name="Target">The enemy squad's id of an attack or a flank, or 0.</param>
 /// <param name="Building">The wall or tower to take, or <see cref="EntityId.None"/>.</param>
 /// <param name="Queue">True to queue it behind the current order.</param>
-public sealed record SquadOrderCommand(int Squad, SquadOrderKind Order, int Tile, int Target, EntityId Building, bool Queue) : ISimCommand
+/// <param name="Wing">
+/// Step 4 wave 4.6 (A3-25): not <see cref="WingKind.None"/> to give the order to every regiment of the player in that wing of
+/// <paramref name="Squad"/>'s army (its party), each keeping its place in the wing (<see cref="Wings.Give"/>).
+/// </param>
+public sealed record SquadOrderCommand(int Squad, SquadOrderKind Order, int Tile, int Target, EntityId Building, bool Queue, WingKind Wing = WingKind.None)
+    : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
     public const string KindName = "squad_order";
@@ -150,10 +128,17 @@ public sealed record SquadOrderCommand(int Squad, SquadOrderKind Order, int Tile
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        SquadOrders.Give(sim, Squad, Order, Tile, Target, Building, Queue);
+        if (Wing == WingKind.None)
+        {
+            SquadOrders.Give(sim, Squad, Order, Tile, Target, Building, Queue);
+        }
+        else
+        {
+            Wings.Give(sim, Squad, Wing, Order, Tile, Target, Building, Queue);
+        }
     }
 
-    /// <summary>Writes every field in declaration order (the order as one byte).</summary>
+    /// <summary>Writes every field in declaration order (the order and the wing as one byte; the wing only when it is not none).</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -163,5 +148,9 @@ public sealed record SquadOrderCommand(int Squad, SquadOrderKind Order, int Tile
         writer.WriteInt32(Target);
         Building.WriteState(writer);
         writer.WriteBool(Queue);
+        if (Wing != WingKind.None)
+        {
+            writer.WriteByte((byte)Wing);
+        }
     }
 }

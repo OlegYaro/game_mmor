@@ -22,7 +22,7 @@ namespace Core.Battle;
 /// <item><b>Assault.</b> A camp taken (<see cref="BattleRules.OnTaken"/>) brings the chief the deed's fame
 /// (<c>fame.campPlundered</c>, <c>fame.campDestroyed</c>) and the relation reason with its faction (<c>factions.json plunderReason</c>,
 /// <c>destroyReason</c>). The camp's own state (plundered, destroyed, subjugated) and with it the territory it holds stays with
-/// <see cref="PlunderRules"/> and <see cref="SubjugationRules"/>, which also pay out the loot.</item>
+/// <see cref="PlunderRules"/> and <see cref="TakeRules"/>, which also pay out the loot.</item>
 /// </list>
 /// </remarks>
 public static class BattleOutcomeRules
@@ -118,13 +118,8 @@ public static class BattleOutcomeRules
             return (0, [], 0, 0);
         }
 
-        FameDef fames = content.Chief.Fame;
-        int deedFame = taken.Name switch
-        {
-            ChiefDeeds.CampPlundered => fames.CampPlundered,
-            ChiefDeeds.CampDestroyed => fames.CampDestroyed,
-            _ => 0,
-        };
+        // Step 3b, wave 3б.9: a stand taken brings its own fame (StandDef.StandGlory).
+        int deedFame = taken.Name is ChiefDeeds.CampPlundered or ChiefDeeds.CampDestroyed or ChiefDeeds.StandTaken ? ChiefRules.FameOf(content, taken.Name) : 0;
         RelationDelta[] relations = taken.Item.Value > 0 && content.Get(taken.Item) is RelationModifierDef reason
             ? [new RelationDelta(theatre.Setup.DefenderFaction, reason.Delta, reason.Id)]
             : [];

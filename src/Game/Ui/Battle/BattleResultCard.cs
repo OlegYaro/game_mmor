@@ -27,6 +27,11 @@ public partial class BattleResultCard : Control
     private HFlowContainer _loot = null!;
     private KitButton _retaliate = null!;
     private KitButton _track = null!;
+    private ColorRect _stripe = null!;
+    private HBoxContainer _tiles = null!;
+
+    /// <summary>The three tiles as shown («2», «Наши павшие»…), for the smoke tests.</summary>
+    public IReadOnlyList<string> TileTexts => [.. _tiles.GetChildren().OfType<VBoxContainer>().Select(t => string.Join(" ", t.GetChildren().OfType<Label>().Select(l => l.Text)))];
 
     /// <summary>The player asked to go back to the city (either button).</summary>
     public event Action? CityRequested;
@@ -58,7 +63,9 @@ public partial class BattleResultCard : Control
         var center = new CenterContainer { Name = "Center", MouseFilter = MouseFilterEnum.Ignore };
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(center);
-        var panel = new KitPanel("BattleResult", PanelKind.Window)
+        // Step 4 wave 4.7 (UX-23): the card of v2 — parchment, a stripe in the colour of the outcome, the outcome in large type, three tiles
+        // (our fallen, the enemy that fell, the fame), then the lines; the base of the album card of VIS-33.
+        var panel = new KitPanel("BattleResult", PanelKind.Parchment)
         {
             MouseFilter = MouseFilterEnum.Stop,
             CustomMinimumSize = new Vector2(Tok.WindowWidth(WindowClass.M), 0),
@@ -69,11 +76,14 @@ public partial class BattleResultCard : Control
         Label title = UiTheme.Label("ui.battle.result.title", UiTheme.WindowTitle);
         title.Name = "Title";
         column.AddChild(title);
-        column.AddChild(new HSeparator());
+        _stripe = new ColorRect { Name = "Stripe", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, Tok.SpaceXs) };
+        column.AddChild(_stripe);
         _outcome = UiTheme.Label(string.Empty, UiTheme.Title, HorizontalAlignment.Center);
         _outcome.Name = "Outcome";
         _outcome.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         column.AddChild(_outcome);
+        _tiles = new HBoxContainer { Name = "Tiles", MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center, ThemeTypeVariation = UiTheme.LooseRow };
+        column.AddChild(_tiles);
         _lines = new VBoxContainer { Name = "Lines", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         column.AddChild(_lines);
         _loot = new HFlowContainer { Name = "Loot", MouseFilter = MouseFilterEnum.Ignore };
@@ -102,14 +112,21 @@ public partial class BattleResultCard : Control
         // The outcome in large type, with the sign of the Kit's status lines («+» won, «!» lost).
         bool won = result.AttackersWon == (ours == BattleSide.Attacker);
         _outcome.Text = StatusLine.SignOf(won ? StatusKind.Good : StatusKind.Bad) + " " + Tr("ui.battle.outcome." + BattleNames.Outcomes[(int)result.Outcome]);
-        foreach (Node child in _lines.GetChildren().Concat(_loot.GetChildren()))
+        foreach (Node child in _lines.GetChildren().Concat(_loot.GetChildren()).Concat(_tiles.GetChildren()))
         {
             child.QueueFree();
             child.GetParent().RemoveChild(child);
         }
 
+        _stripe.Color = won ? Tok.StateGood : Tok.StateBad;
         List<string> fallen = [.. result.Fallen.Where(c => c.Side == ours).Select(c => c.Name.Length > 0 ? c.Name : UnitName(sim, c.Unit))];
+        AddTile(fallen.Count.ToString(CultureInfo.InvariantCulture), "ui.battle.result.tile.fallen", fallen.Count == 0 ? UiTheme.GoodText : UiTheme.BadText);
+        AddTile(result.Fallen.Count(c => c.Side != ours).ToString(CultureInfo.InvariantCulture), "ui.battle.result.tile.enemy", UiTheme.Strong);
+        AddTile(result.Fame.ToString(CultureInfo.InvariantCulture), "ui.battle.result.tile.fame", UiTheme.Strong);
         AddLine(Tr("ui.battle.result.fallen") + ": " + (fallen.Count == 0 ? Tr("ui.battle.result.none") : string.Join(", ", fallen)), fallen.Count == 0 ? UiTheme.GoodText : UiTheme.BadText);
+        // Step 4, wave 4.17 (A3-29): «Пали 12 · Ранены 8» — the wounded carried off rise again in a few days; the lightly wounded heal on their feet.
+        int carried = result.Carried.Count(c => c.Side == ours);
+        AddLine(string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.result.losses"), fallen.Count, carried), carried > 0 ? UiTheme.WarnText : UiTheme.Muted);
         AddLine(string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.result.wounded"), result.Wounded.Count), UiTheme.Muted);
         int enemyFell = result.Fallen.Count(c => c.Side != ours);
         AddLine(string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.result.enemy"), enemyFell, theatre.Party.Survivors), null);
@@ -187,6 +204,18 @@ public partial class BattleResultCard : Control
         {
             LetterCard.Retaliate?.Invoke(target);
         }
+    }
+
+    // A tile: the number in large type over its caption, on an inset block.
+    private void AddTile(string number, string captionKey, string numberVariation)
+    {
+        var tile = new VBoxContainer { Name = "Tile", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(Tok.CardWidth / 2, 0) };
+        Label big = UiTheme.Label(number, UiTheme.Title, HorizontalAlignment.Center);
+        big.ThemeTypeVariation = numberVariation == UiTheme.Strong ? UiTheme.Title : numberVariation;
+        big.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        tile.AddChild(big);
+        tile.AddChild(UiTheme.Label(captionKey, UiTheme.Muted, HorizontalAlignment.Center));
+        _tiles.AddChild(tile);
     }
 
     private void AddLine(string text, string? variation)

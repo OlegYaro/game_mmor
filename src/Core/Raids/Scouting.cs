@@ -37,21 +37,15 @@ namespace Core.Raids;
 /// after the travel (<see cref="Tick"/>).</para>
 /// <para><b>On the raid's track</b> (concept rework step 1, the owner's decision Р5, «Пойти по следу», <see cref="TrackRaidCommand"/>). The
 /// camp a raid came from is no longer explored when the raid ends: the player sends somebody on its track
-/// (<see cref="FactionTable.LastRaid"/>). Refused (<see cref="WhyNotTrack"/>) without scouting data, before any raid ended, when the camp is
-/// gone or already found (its center tile is explored), while somebody is already on the way to it, in an alarm, and with nobody to send. A
+/// (<see cref="FactionTable.LastRaid"/>). Refused (<see cref="WhyNotTrack"/>) without scouting or trail data, before any raid ended, when the camp
+/// is gone or already found (its center tile is explored), while somebody is already on the way to it, in an alarm, and with nobody to send. A
 /// scout of a finished lodge with room goes first (the lodge in entity order, the scout as for «Разведать»); with no such lodge a resident
-/// goes by himself from the settlement's center (a laborer first), <see cref="ScoutingDef.TrackLaborerPacePermille"/> slower each way and
-/// with <see cref="ScoutingDef.TrackLaborerLossPermille"/> of loss. The whole trip takes <see cref="TripTicks"/>:
-/// <see cref="ScoutingDef.TrackTripMinTicks"/>…<see cref="ScoutingDef.TrackTripMaxTicks"/> by a hash of the seed (the owner's «пара дней»,
-/// 0.8–2.1 days), slower for the resident, shorter by <see cref="ScoutingDef.TrackFledPermille"/> when raiders fled a broken raid (they show
-/// the way); of it the way out takes <see cref="ScoutingDef.TrackTicksPerTile"/> a tile, the way home <see cref="ScoutingDef.TicksPerTile"/>
-/// a tile, and the search at the end of the way out the rest (at least <see cref="ScoutingDef.LookTicks"/>, so a far camp takes longer).
-/// When the search ends the scout is lost as on a look (the gathering's loss while the camp
-/// gathers); else it finds the camp with the chance of the raid's outcome (<see cref="ScoutingDef.TrackRetreatedPermille"/>,
-/// <see cref="ScoutingDef.TrackRepelledPermille"/>), less <see cref="ScoutingDef.TrackDecayPermillePerDay"/> for every whole day the track
-/// waited, at least <see cref="ScoutingDef.TrackMinPermille"/>. A scout that lost the track searches on
-/// (<see cref="ScoutingDef.TrackLostMinTicks"/>…<see cref="ScoutingDef.TrackLostMaxTicks"/> more) and then finds it. Back home with the camp,
-/// the circle of <see cref="RaidBalanceDef.TrackRevealTiles"/> around it is explored and its report becomes the player's intel.</para>
+/// goes by himself from where he stands (a laborer nearest the settlement's center first), slower
+/// (<see cref="ScoutingDef.TrackLaborerPacePermille"/>) and with a weaker eye. Step 3b (A2-06, A2-05): he follows the last raid's trail on the
+/// world map (<see cref="TrailRules.OfLastRaid"/>: its way back, else its way there; one is laid from the raid's record when none is kept),
+/// starting at its near end or at the furthest mark somebody read on it, and reads it hour by hour (<see cref="TrackReading"/>): he may lose it
+/// (and walk home; the next one goes on from where he stopped), be wounded by an ambush at the camp, or find the camp, which is found at once
+/// (the circle of <see cref="RaidBalanceDef.TrackRevealTiles"/> around it explored) while his report goes home with him.</para>
 /// <para><b>Nobody gets stuck.</b> <see cref="ScoutingDef.TrackHintTicks"/> after the raid's end, with its camp unfound and nobody on its
 /// track, a reminder goes out; <see cref="ScoutingDef.TrackGuaranteeTicks"/> after it the camp is found whatever happened (the hunters bring
 /// word of it): explored and counted as a scout would. Every step is a <see cref="FactionEventKind.RaidTrack"/> event for the letters.</para>
@@ -91,19 +85,28 @@ public static class Scouting
     /// <summary>Refusal of the track: the raid's camp is found already (its center tile is explored).</summary>
     public const string CampFound = "camp_found";
 
-    /// <summary>Event reason: somebody went on the track (<see cref="FactionEvent.AtTick"/> the tick he is back if the search goes well).</summary>
+    /// <summary>Event reason: somebody went on the track (<see cref="FactionEvent.AtTick"/> about when he is back if the trail holds).</summary>
     public const string TrackSetOut = "set_out";
 
-    /// <summary>Event reason: the scout lost the track and searches on (<see cref="FactionEvent.AtTick"/> the new tick he is back).</summary>
+    /// <summary>
+    /// Event reason: the scout lost the trail and walks home (<see cref="FactionEvent.AtTick"/> the tick he is back, the direction where the trail
+    /// went); the next one sent goes on from the furthest mark read.
+    /// </summary>
     public const string TrackLostTrail = "lost_trail";
 
-    /// <summary>Event reason: the scout is back with the camp, which is explored now.</summary>
+    /// <summary>Event reason: the scout found the camp, which is explored now (<see cref="FactionEvent.AtTick"/> the tick he is back with his report).</summary>
     public const string TrackFound = "found";
 
-    /// <summary>Event reason: the scout did not come back.</summary>
+    /// <summary>
+    /// Event reason kept for the letters of older games: the scout did not come back. Step 3b: nobody dies on the track (an ambush wounds,
+    /// <see cref="TrackWounded"/>), so it is no longer sent.
+    /// </summary>
     public const string TrackScoutLost = "scout_lost";
 
-    /// <summary>Event reason: the scout is back with nothing (the camp was gone).</summary>
+    /// <summary>Event reason (step 3b): the scout was ambushed at the camp and walks home wounded (<see cref="FactionEvent.AtTick"/> the tick he is back).</summary>
+    public const string TrackWounded = "wounded";
+
+    /// <summary>Event reason: the scout reached the camp and found it gone; he walks home with nothing.</summary>
     public const string TrackNothing = "nothing";
 
     /// <summary>Event reason: the reminder, the track cools and nobody is on it.</summary>
@@ -112,15 +115,34 @@ public static class Scouting
     /// <summary>Event reason: the hunters brought word of the camp (the guarantee), which is explored now.</summary>
     public const string TrackHunters = "hunters";
 
+    /// <summary>
+    /// Event reason (step 3b, wave 3б.6, A2-21): a captive was set free and a scout follows its trail home (<see cref="FactionEvent.AtTick"/> about
+    /// when he is back if the trail holds).
+    /// </summary>
+    public const string TrackFollow = "follow";
+
+    /// <summary>
+    /// Event reason (wave 3б.6, A2-21): the captive the scout followed noticed him and led him astray — the trail ended at an empty place or an
+    /// abandoned site (the direction of it, <see cref="FactionEvent.AtTick"/> the tick he is back).
+    /// </summary>
+    public const string TrackDeceived = "deceived";
+
+    /// <summary>Event reason (wave 3б.6, A2-05): the scout was called back and walks home with what he read (<see cref="FactionEvent.AtTick"/> the tick he is back).</summary>
+    public const string TrackRecalled = "recalled";
+
+    /// <summary>Refusal of «Вернуть» (wave 3б.6): the scout is on no trip.</summary>
+    public const string NoTrip = "no_trip";
+
+    /// <summary>Refusal of «Вернуть»: the scout's trip is a look at a known camp («Разведать»), which cannot be called back.</summary>
+    public const string LookTrip = "camp_look";
+
+    /// <summary>Refusal of «Вернуть»: the scout is on his way home already.</summary>
+    public const string NotSearching = "scout_returning";
+
     private const int Permille = 1000;
 
     // Salt of the loss roll (any odd constant, fixed for the saves' sake).
     private const ulong LossSalt = 0x7F4A_7C15_5C0D_E5A1UL;
-
-    // Salts of the track's rolls: the length of the search, the luck at its end, the search on after a lost track.
-    private const ulong SearchSalt = 0x2545_F491_4F6C_DD1DUL;
-    private const ulong LuckSalt = 0x5851_F42D_4C95_7F2DUL;
-    private const ulong LostSalt = 0x1405_7B7E_F767_814FUL;
 
     /// <summary>The scouts of <paramref name="lodge"/> out now.</summary>
     public static int OutOf(GameWorld world, EntityId lodge)
@@ -204,7 +226,7 @@ public static class Scouting
     public static string? WhyNotTrack(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        if (sim.Content.Campaign.Scouting is null)
+        if (sim.Content.Campaign.Scouting is null || sim.Content.Raids.Trail is null)
         {
             return NoScouting;
         }
@@ -214,7 +236,43 @@ public static class Scouting
             return NoRaid;
         }
 
-        if (!StrategicSettlements.TryGet(world, last.Source, out SettlementRecord camp) || camp.State == SettlementState.Destroyed
+        return WhyNotOnTrackOf(sim, world, last.Source);
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.6 (A2-21): why a scout could not follow a captive set free towards camp <paramref name="source"/> now (<see cref="NoScouting"/>,
+    /// <see cref="CampGone"/>, <see cref="CampFound"/>, <see cref="AlreadyOut"/>, <see cref="InAlarm"/>, <see cref="NoScout"/>), or null.
+    /// </summary>
+    public static string? WhyNotFollow(Simulation sim, int source)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.Content.Campaign.Scouting is null || sim.Content.Raids.Trail is null || sim.World is not { } world)
+        {
+            return NoScouting;
+        }
+
+        return WhyNotOnTrackOf(sim, world, source);
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.6 (A2-05): why <see cref="ScoutOrder.Recall"/> of <paramref name="scout"/> would be refused now (<see cref="NoTrip"/>: he is on no
+    /// trip, <see cref="LookTrip"/>: his trip is a look at a camp, <see cref="NotSearching"/>: he is on his way home already), or null.
+    /// </summary>
+    public static string? WhyNotRecall(Simulation sim, EntityId scout)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || world.Scouting.Trips.FirstOrDefault(t => t.Scout == scout) is not { } trip)
+        {
+            return NoTrip;
+        }
+
+        return !trip.OnTrack ? LookTrip : !trip.Searching && trip.Mode != ScoutMode.Watching ? NotSearching : null;
+    }
+
+    // Why nobody could go on the track of camp `source` now (see WhyNotTrack).
+    private static string? WhyNotOnTrackOf(Simulation sim, GameWorld world, int source)
+    {
+        if (!StrategicSettlements.TryGet(world, source, out SettlementRecord camp) || camp.State == SettlementState.Destroyed
             || SettlementMaterializer.TemplateOf(sim.Content, camp) is null)
         {
             return CampGone;
@@ -273,6 +331,9 @@ public static class Scouting
         return sim.World?.Chief.EasyScouting == true;
     }
 
+    /// <summary>Step 3b, wave 3б.13 (A2-24): who would go now on the track or to watch a camp (the lodge, or none; the scout, or none).</summary>
+    internal static (EntityId Lodge, EntityId Scout) TrackScoutFor(Simulation sim, GameWorld world) => TrackScout(sim, world);
+
     // Who goes on the track now: a scout of the first finished lodge with room (entity order), else a resident from the settlement's center.
     private static (EntityId Lodge, EntityId Scout) TrackScout(Simulation sim, GameWorld world)
     {
@@ -323,8 +384,8 @@ public static class Scouting
 
     /// <summary>
     /// The scouting's part of every tick (wired after the travel): a scout whose look ends now is lost or remembers the camp; a scout whose
-    /// way home ends is put down next to its lodge and hands in its report; a trip whose scout is gone or back on the map ends. Nothing
-    /// without a world or while no scout is out.
+    /// way home ends is put down next to its lodge and hands in its report; a trip whose scout is gone or back on the map ends. Then the circle
+    /// of the search (step 3b, A2-03, <see cref="SearchRules.Tick"/>). Nothing without a world.
     /// </summary>
     public static void Tick(Simulation sim)
     {
@@ -335,27 +396,47 @@ public static class Scouting
         }
 
         LastRaidTrack(sim, world);
-        if (world.Scouting.IsDefault)
+        if (!world.Scouting.IsDefault)
         {
-            return;
+            Trips(sim, world);
         }
 
+        SearchRules.Tick(sim, world); // step 3b (A2-03): the circle of the search, right after the scouts
+    }
+
+    // The scouts out: each takes the step its tick holds (see Tick).
+    private static void Trips(Simulation sim, GameWorld world)
+    {
         foreach (ScoutTrip trip in world.Scouting.Trips.ToArray())
         {
             if (!sim.Entities.IsAlive(trip.Scout) || !world.Residents.TryGet(trip.Scout, out Resident scout) || scout.State != ResidentState.Travelling)
             {
                 world.Scouting.Remove(trip.Scout);
             }
-            else if (sim.Tick == trip.WatchEndTick)
+            else if (trip.OnTrack)
             {
-                if (trip.OnTrack)
+                // Step 3b (A2-06): a scout on the track takes his steps at their ticks and comes home once he turned home.
+                if (sim.Tick < trip.NextTick)
                 {
-                    WatchTrack(sim, world, trip);
+                    continue;
+                }
+
+                if (trip.Mode == ScoutMode.Watching)
+                {
+                    CampWatch.Step(sim, world, trip); // step 3b, wave 3б.13 (A2-24): he walks to the found camp or watches it
+                }
+                else if (trip.Searching)
+                {
+                    TrackReading.Step(sim, world, trip);
                 }
                 else
                 {
-                    Watch(sim, world, trip);
+                    ComeHome(sim, world, trip);
                 }
+            }
+            else if (sim.Tick == trip.WatchEndTick)
+            {
+                Watch(sim, world, trip);
             }
             else if (sim.Tick >= trip.HomeTick)
             {
@@ -377,36 +458,64 @@ public static class Scouting
 
         if (sim.Tick == last.EndTick + rules.TrackHintTicks && !world.Scouting.Trips.Any(t => t.Settlement == camp.Id))
         {
-            TrackEvent(sim, world, camp, TrackCooling, null, last.EndTick + rules.TrackGuaranteeTicks);
+            TrackEvent(sim, world, camp, TrackCooling, null, last.EndTick + rules.TrackGuaranteeTicks, -1);
         }
 
         if (sim.Tick >= last.EndTick + rules.TrackGuaranteeTicks)
         {
-            Reveal(sim, world, camp, Look(sim, camp));
-            TrackEvent(sim, world, camp, TrackHunters, null, sim.Tick);
+            ExploreCamp(sim, world, camp);
+            Tell(sim, world, Look(sim, camp));
+            TrackEvent(sim, world, camp, TrackHunters, null, sim.Tick, -1);
+            SearchRules.OnFound(sim, world, camp.Id, ClueFrom.Hunters); // step 3b (A2-03): the hunters' word closes its investigations
             sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "The hunters bring word of camp {camp}, the last raid's", LogField.Of("camp", camp.Id));
         }
     }
 
-    // The camp is found: the circle around it is explored (at least its center tile, so a data without a circle still marks it found and the
-    // hunters speak once) and the report becomes the player's intel unless the player saw the camp later.
-    private static void Reveal(Simulation sim, GameWorld world, SettlementRecord camp, IntelRecord? report)
-    {
+    /// <summary>
+    /// The camp is found: the circle of <see cref="RaidBalanceDef.TrackRevealTiles"/> around it is explored (at least its center tile, so a data
+    /// without a circle still marks it found and the hunters speak once).
+    /// </summary>
+    internal static void ExploreCamp(Simulation sim, GameWorld world, SettlementRecord camp) =>
         world.Fog.Explore(camp.X, camp.Y, Math.Max(1, sim.Content.Raids.TrackRevealTiles));
-        if (report is not null && (!world.Factions.Intel.TryGet(FactionIds.Player, camp.Id, out IntelRecord known) || known.SeenTick < report.SeenTick))
+
+    /// <summary>
+    /// A report becomes the player's intel unless the player saw the camp later; step 4, wave 4.15 (A3-04): each report is a look more at the camp
+    /// (<see cref="IntelState.Look"/>).
+    /// </summary>
+    internal static void Tell(Simulation sim, GameWorld world, IntelRecord? report, bool newLook = true)
+    {
+        if (report is not null && (!world.Factions.Intel.TryGet(FactionIds.Player, report.Settlement, out IntelRecord known) || known.SeenTick < report.SeenTick))
         {
-            world.Factions.Intel.Set(report);
+            world.Factions.Intel.Look(sim, report, newLook);
         }
     }
 
-    // A step of the track for the letters: the camp's faction and settlement, the reason, 1 for a lodge's scout (0 for a resident on his own)
-    // and the scout's name index (-1 for none), the direction the raid came from, the tick named.
-    private static void TrackEvent(Simulation sim, GameWorld world, SettlementRecord camp, string reason, ScoutTrip? trip, long atTick)
+    /// <summary>
+    /// A step of the track for the letters: the camp's faction and settlement, the reason, 1 for a lodge's scout (0 for a resident on his own)
+    /// and the scout's name index (-1 for none), the direction of <paramref name="tile"/> from the settlement's center (-1: the side the raid came
+    /// from), the tick named.
+    /// </summary>
+    internal static void TrackEvent(Simulation sim, GameWorld world, SettlementRecord camp, string reason, ScoutTrip? trip, long atTick, int tile)
     {
         int name = trip is not null && world.Residents.TryGet(trip.Scout, out Resident resident) ? resident.Name : -1;
-        int entry = world.Factions.LastRaid is { } last && last.Source == camp.Id ? last.EntryTile : (camp.Y * world.Size) + camp.X;
+        int entry = tile >= 0 ? tile : world.Factions.LastRaid is { } last && last.Source == camp.Id ? last.EntryTile : (camp.Y * world.Size) + camp.X;
         world.AddFactionEvent(sim.Tick, FactionEventKind.RaidTrack, camp.Faction, camp.Id, reason, trip is null || trip.Lodge == EntityId.None ? 0 : 1, name,
             RaidParty.DirectionFromCenter(sim, world, entry), atTick);
+    }
+
+    /// <summary>Where the scout of <paramref name="trip"/> comes home: next to his lodge while it stands, else where he left from.</summary>
+    internal static int HomeTile(Simulation sim, GameWorld world, ScoutTrip trip)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(trip);
+        if (world.Buildings.TryGet(trip.Lodge, out Building lodge) && lodge.Settlement == Building.PlayerSettlement)
+        {
+            (int lx, int ly) = CenterOf(sim, lodge);
+            return (ly * world.Size) + lx;
+        }
+
+        return trip.FromTile;
     }
 
     /// <summary>
@@ -485,117 +594,63 @@ public static class Scouting
         }
 
         GameWorld world = sim.World!;
-        ScoutingDef rules = sim.Content.Campaign.Scouting!;
         LastRaidRecord last = world.Factions.LastRaid!;
         StrategicSettlements.TryGet(world, last.Source, out SettlementRecord camp);
-        (EntityId lodge, EntityId scout) = TrackScout(sim, world);
-        Position at = sim.Positions.Get(scout);
-        (int fx, int fy) = lodge == EntityId.None ? (at.TileX, at.TileY) : CenterOf(sim, world.Buildings.Get(lodge));
-        long tiles = Math.Max(1, AgentMovement.Distance(fx, fy, camp.X, camp.Y));
-        long pace = lodge == EntityId.None ? rules.TrackLaborerPacePermille : Permille;
-        long wayOut = tiles * rules.TrackTicksPerTile * pace / Permille;
-        long wayHome = tiles * rules.TicksPerTile * pace / Permille;
-        var trip = new ScoutTrip(scout, lodge, camp.Id, (at.TileY * world.Size) + at.TileX, sim.Tick, 0, 0, null, ScoutPurpose.Track);
-        long total = TripTicks(rules, Roll(sim, trip, SearchSalt, Permille), lodge != EntityId.None, last.BrokenWithFugitives);
-        long search = Math.Max(Math.Max(1, rules.LookTicks), total - wayOut - wayHome);
-        long watchEnd = sim.Tick + wayOut + search;
-        trip = trip with { WatchEndTick = watchEnd, HomeTick = watchEnd + wayHome };
-        TravelRules.TakeOff(sim, world, scout);
-        world.Scouting.Set(trip);
-        TrackEvent(sim, world, camp, TrackSetOut, trip, trip.HomeTick);
-        sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "Scout {scout} goes on the track of the raid from camp {camp}{alone}, searching until {watch}, back at {tick}",
-            LogField.Of("scout", scout.ToString()), LogField.Of("camp", camp.Id), LogField.Of("alone", lodge == EntityId.None ? " without a lodge" : string.Empty),
-            LogField.Of("watch", watchEnd), LogField.Of("tick", trip.HomeTick));
+
+        // Step 3b (A2-06): the last raid's trail (one laid from its record when none is kept); he starts at the furthest mark read on it.
+        RaidTrail trail = TrailRules.OfLastRaid(world) ?? TrailRules.LayFromRecord(sim, world)!;
+        SetOut(sim, world, camp, trail, TrackSetOut);
     }
 
     /// <summary>
-    /// The ticks a trip on the track takes from leaving to coming home when the track holds (see the class remarks): the roll
-    /// <paramref name="roll"/> (0…999) between <see cref="ScoutingDef.TrackTripMinTicks"/> and <see cref="ScoutingDef.TrackTripMaxTicks"/>,
-    /// <see cref="ScoutingDef.TrackLaborerPacePermille"/> of it for a resident without a lodge, less <see cref="ScoutingDef.TrackFledPermille"/>
-    /// when fugitives of a broken raid show the way. A camp farther than that takes the walk itself.
+    /// Executes <see cref="ScoutOrderCommand"/> with <see cref="ScoutOrder.Recall"/> (step 3b, wave 3б.6, A2-05): the scout on the track turns home now
+    /// with what he read (<see cref="TrackReading.Recall"/>), or the order is refused with an event.
     /// </summary>
-    public static long TripTicks(ScoutingDef rules, int roll, bool fromLodge, bool fugitives)
+    internal static void Recall(Simulation sim, EntityId scout)
     {
-        ArgumentNullException.ThrowIfNull(rules);
-        long total = rules.TrackTripMinTicks + (Math.Clamp(roll, 0, Permille - 1) * (long)(rules.TrackTripMaxTicks - rules.TrackTripMinTicks) / (Permille - 1));
-        if (!fromLodge)
+        if (WhyNotRecall(sim, scout) is { } why)
         {
-            total = total * rules.TrackLaborerPacePermille / Permille;
+            sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "{kind} ignored: {why}", LogField.Of("kind", ScoutOrderCommand.KindName), LogField.Of("why", why));
+            sim.World?.AddCombatEvent(sim.Tick, Combat.CombatEventKind.CommandRejected, scout, EntityId.None, ScoutOrderCommand.KindName, why, -1, -1);
+            return;
         }
 
-        if (fugitives)
+        GameWorld world = sim.World!;
+        ScoutTrip trip = world.Scouting.Trips.First(t => t.Scout == scout);
+        if (trip.Mode == ScoutMode.Watching)
         {
-            total -= total * rules.TrackFledPermille / Permille; // the fled raiders show the way (A2-37)
+            CampWatch.Recall(sim, world, trip); // step 3b, wave 3б.13 (A2-24): a watch is called back too
+            return;
         }
 
-        return total;
+        TrackReading.Recall(sim, world, trip);
     }
 
-    // The search on the track ends (see the class remarks): the scout is lost, finds the camp, or loses the track and searches on; after a lost
-    // track it finds the camp. A camp that is gone shows nothing.
-    private static void WatchTrack(Simulation sim, GameWorld world, ScoutTrip trip)
+    /// <summary>
+    /// Somebody goes on <paramref name="trail"/> towards <paramref name="camp"/> now (checked by the caller: <see cref="WhyNotTrack"/> or
+    /// <see cref="WhyNotFollow"/>): a scout of a lodge with room, or a resident on his own; he starts at the furthest mark read on it, and the event
+    /// <paramref name="reason"/> tells it with about when he is back.
+    /// </summary>
+    internal static void SetOut(Simulation sim, GameWorld world, SettlementRecord camp, RaidTrail trail, string reason)
     {
         ScoutingDef rules = sim.Content.Campaign.Scouting!;
-        if (!StrategicSettlements.TryGet(world, trip.Settlement, out SettlementRecord camp) || camp.State == SettlementState.Destroyed)
-        {
-            return;
-        }
-
-        if (trip.Purpose == ScoutPurpose.TrackLost)
-        {
-            world.Scouting.Set(trip with { Report = Look(sim, camp) });
-            return;
-        }
-
-        int loss = trip.Lodge == EntityId.None ? rules.TrackLaborerLossPermille : rules.LossPermille;
-        if ((Intel.PrepOf(world, camp) & IntelFlags.Gathering) != 0)
-        {
-            loss = Math.Max(loss, rules.GatheringLossPermille);
-        }
-
-        if (Roll(sim, trip) < loss)
-        {
-            TrackEvent(sim, world, camp, TrackScoutLost, trip, sim.Tick);
-            sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "Scout {scout} does not come back from the track of camp {camp}",
-                LogField.Of("scout", trip.Scout.ToString()), LogField.Of("camp", trip.Settlement));
-            world.Scouting.Remove(trip.Scout);
-            ResidentRules.Die(sim, trip.Scout);
-            return;
-        }
-
-        if (Roll(sim, trip, LuckSalt, Permille) < TrackChance(sim, rules, trip))
-        {
-            world.Scouting.Set(trip with { Report = Look(sim, camp) });
-            return;
-        }
-
-        long more = rules.TrackLostMinTicks + (Roll(sim, trip, LostSalt, Permille) * (long)(rules.TrackLostMaxTicks - rules.TrackLostMinTicks) / (Permille - 1));
-        long watchEnd = sim.Tick + Math.Max(1, more);
-        ScoutTrip on = trip with { WatchEndTick = watchEnd, HomeTick = watchEnd + (trip.HomeTick - trip.WatchEndTick), Purpose = ScoutPurpose.TrackLost };
-        world.Scouting.Set(on);
-        TrackEvent(sim, world, camp, TrackLostTrail, on, on.HomeTick);
-        sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "Scout {scout} lost the track of camp {camp}; searching until {watch}",
-            LogField.Of("scout", trip.Scout.ToString()), LogField.Of("camp", trip.Settlement), LogField.Of("watch", watchEnd));
-    }
-
-    /// <summary>
-    /// The chance, in thousandths, that the search of <paramref name="trip"/> ends with its camp found (see the class remarks): by the outcome of
-    /// the raid it follows, less the decay for every whole day between the raid's end and the scout's leaving, at least the minimum; the minimum
-    /// when the last raid is another camp's.
-    /// </summary>
-    public static int TrackChance(Simulation sim, ScoutingDef rules, ScoutTrip trip)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        ArgumentNullException.ThrowIfNull(rules);
-        ArgumentNullException.ThrowIfNull(trip);
-        if (sim.World?.Factions.LastRaid is not { } last || last.Source != trip.Settlement)
-        {
-            return rules.TrackMinPermille;
-        }
-
-        int chance = last.Outcome == RaidOutcome.Retreated ? rules.TrackRetreatedPermille : rules.TrackRepelledPermille;
-        long days = Math.Max(0, trip.StartTick - last.EndTick) / Math.Max(1, sim.Calendar.TicksPerDay);
-        return (int)Math.Max(rules.TrackMinPermille, chance - (days * rules.TrackDecayPermillePerDay));
+        (EntityId lodge, EntityId scout) = TrackScout(sim, world);
+        Position at = sim.Positions.Get(scout);
+        int from = (at.TileY * world.Size) + at.TileX;
+        var trip = new ScoutTrip(scout, lodge, camp.Id, from, sim.Tick, FactionTable.Never, FactionTable.Never, null, ScoutPurpose.Track, trail.Id,
+            trail.FurthestRead, from, 0, 0, ScoutMode.ToTrail, null);
+        int start = HomeTile(sim, world, trip);
+        int mark = trail.Marks[trail.FurthestRead].Tile;
+        long walk = TrackReading.WalkTicks(rules, Math.Max(Math.Abs((start % world.Size) - (mark % world.Size)), Math.Abs((start / world.Size) - (mark / world.Size))),
+            lodge != EntityId.None);
+        trip = trip with { Tile = start, NextTick = sim.Tick + walk, Path = [start] };
+        TravelRules.TakeOff(sim, world, scout);
+        world.Scouting.Set(trip);
+        long back = sim.Tick + ((long)TrackReading.EstimateHours(sim, trip) * Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay));
+        TrackEvent(sim, world, camp, reason, trip, back, -1);
+        sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "Scout {scout} goes on trail {trail} of the raid from camp {camp}{alone} at mark {mark}, back at about {tick}",
+            LogField.Of("scout", scout.ToString()), LogField.Of("trail", trail.Id), LogField.Of("camp", camp.Id),
+            LogField.Of("alone", lodge == EntityId.None ? " without a lodge" : string.Empty), LogField.Of("mark", trail.FurthestRead), LogField.Of("tick", back));
     }
 
     // The look ends: the scout is lost (it dies) or remembers the camp; a camp that is gone shows nothing.
@@ -621,36 +676,17 @@ public static class Scouting
         world.Scouting.Set(trip with { Report = Look(sim, camp) });
     }
 
-    // The scout is back next to its lodge (or where it left) and hands in its report unless the player saw the camp later.
+    // The scout is back next to its lodge (or where it left) and hands in its report unless the player saw the camp later; step 3b: one wounded
+    // on the track comes back with the health of a wounded man (the camp he found was explored when he found it, and its letter went then).
     private static void ComeHome(Simulation sim, GameWorld world, ScoutTrip trip)
     {
-        int center = trip.FromTile;
-        if (world.Buildings.TryGet(trip.Lodge, out Building lodge) && lodge.Settlement == Building.PlayerSettlement)
-        {
-            (int lx, int ly) = CenterOf(sim, lodge);
-            center = (ly * world.Size) + lx;
-        }
-
+        int center = HomeTile(sim, world, trip);
         world.Scouting.Remove(trip.Scout);
         TravelRules.PutDownAround(sim, world, [trip.Scout], center, trip.FromTile, trip.FromTile, HeroStopReason.Arrived);
-        if (trip.OnTrack && StrategicSettlements.TryGet(world, trip.Settlement, out SettlementRecord camp))
+        Tell(sim, world, trip.Report);
+        if (trip.OnTrack && trip.Mode == ScoutMode.Wounded)
         {
-            // Concept rework step 1 (Р5): back from the track, the camp he found is explored around and told; nothing found, he says so.
-            bool news = !IsFound(world, camp);
-            if (trip.Report is not null)
-            {
-                Reveal(sim, world, camp, trip.Report);
-            }
-
-            if (trip.Report is null || news)
-            {
-                TrackEvent(sim, world, camp, trip.Report is null ? TrackNothing : TrackFound, trip, sim.Tick);
-            }
-        }
-        else if (trip.Report is { } report
-            && (!world.Factions.Intel.TryGet(FactionIds.Player, trip.Settlement, out IntelRecord known) || known.SeenTick < report.SeenTick))
-        {
-            world.Factions.Intel.Set(report);
+            TrackReading.Wound(sim, world, trip.Scout);
         }
 
         sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "Scout {scout} is back from camp {camp}{report}",
@@ -660,10 +696,6 @@ public static class Scouting
     // 0–999 from the seed, the scout and the tick it left.
     internal static int Roll(Simulation sim, ScoutTrip trip) =>
         (int)(SplitMix64.Mix(sim.Seed ^ SplitMix64.Mix(LossSalt ^ ((ulong)(uint)trip.Scout.Index * SplitMix64.Gamma) ^ (ulong)trip.StartTick)) % Permille);
-
-    // 0…range-1 from the seed, the scout, the tick it left and a salt (a roll of its own for every question of the track).
-    internal static int Roll(Simulation sim, ScoutTrip trip, ulong salt, int range) =>
-        (int)(SplitMix64.Mix(sim.Seed ^ SplitMix64.Mix(salt ^ ((ulong)(uint)trip.Scout.Index * SplitMix64.Gamma) ^ (ulong)trip.StartTick)) % (ulong)Math.Max(1, range));
 
     // A finished scout lodge of the player.
     private static bool IsLodge(Simulation sim, GameWorld world, EntityId lodge, ScoutingDef rules, out Building building) =>
@@ -735,6 +767,105 @@ public sealed record TrackRaidCommandDto : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new TrackRaidCommand();
+}
+
+/// <summary>An order to a scout out on a trip (<see cref="ScoutOrderCommand"/>, step 3b wave 3б.6). Append only: replays name it by <see cref="ScoutOrderNames.Orders"/>.</summary>
+public enum ScoutOrder : byte
+{
+    /// <summary>«Вернуть» (A2-05): the scout on the track turns home now with what he read.</summary>
+    Recall = 0,
+
+    /// <summary>
+    /// «Оставить наблюдать» (step 3b, wave 3б.13, A2-24, <see cref="CampWatch"/>): a scout watches the found camp or stand numbered by the command's
+    /// argument — the one named, who found it and walks home, stays; with no scout named Core sends one.
+    /// </summary>
+    Stay = 1,
+
+    /// <summary>
+    /// The answer at a fork (step 3b, wave 3б.14, A2-07, <see cref="TrackFork"/>): the scout waiting at the fork of his trail takes the way named by the
+    /// command's argument — <see cref="TrackFork.Self"/> («Решай сам»: the stronger), <see cref="TrackFork.Onward"/> or <see cref="TrackFork.Aside"/>.
+    /// </summary>
+    Branch = 2,
+}
+
+/// <summary>Save names of the scouts' orders (snake_case, indexed by value, append only).</summary>
+public static class ScoutOrderNames
+{
+    /// <summary>Names of <see cref="ScoutOrder"/>.</summary>
+    public static IReadOnlyList<string> Orders { get; } = ["recall", "stay", "branch"];
+}
+
+/// <summary>
+/// Step 3b, wave 3б.6 (A2-05): an order to scout <paramref name="Scout"/> out on a trip — one command for every order a scout gets (the game's
+/// commands stay at 59): «Вернуть» (<see cref="ScoutOrder.Recall"/>, <see cref="Scouting.Recall"/>), «Оставить наблюдать» (<see cref="ScoutOrder.Stay"/>,
+/// wave 3б.13, <see cref="CampWatch.Stay"/>: <paramref name="Scout"/> may be <see cref="EntityId.None"/>, Core then picks one), the answer at a fork
+/// (<see cref="ScoutOrder.Branch"/>, wave 3б.14, <see cref="TrackFork.Answer"/>). <paramref name="Arg"/> is the order's number (none for «Вернуть»: 0; the
+/// settlement to watch for «Оставить наблюдать»; the way for the fork).
+/// </summary>
+/// <param name="Scout">The scout (a resident on a trip).</param>
+/// <param name="Order">What he is to do.</param>
+/// <param name="Arg">The order's number, 0 when it takes none.</param>
+public sealed record ScoutOrderCommand(EntityId Scout, ScoutOrder Order, int Arg = 0) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "scout_order";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (Order == ScoutOrder.Recall)
+        {
+            Scouting.Recall(sim, Scout);
+            return;
+        }
+
+        if (Order == ScoutOrder.Stay)
+        {
+            CampWatch.Stay(sim, Scout, Arg); // step 3b, wave 3б.13 (A2-24): the argument is the place to watch
+            return;
+        }
+
+        if (Order == ScoutOrder.Branch)
+        {
+            TrackFork.Answer(sim, Scout, Arg); // step 3b, wave 3б.14 (A2-07): the argument is the way to take
+            return;
+        }
+
+        sim.World?.AddCombatEvent(sim.Tick, Combat.CombatEventKind.CommandRejected, Scout, EntityId.None, KindName, CaptiveRules.UnknownOrder, -1, -1);
+    }
+
+    /// <summary>Writes the scout, the order as one byte and its number.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        Scout.WriteState(writer);
+        writer.WriteByte((byte)Order);
+        writer.WriteInt32(Arg);
+    }
+}
+
+/// <summary>DTO of <see cref="ScoutOrderCommand"/> (format v105, step 3b wave 3б.6, a new command kind without a bump).</summary>
+/// <param name="Index">The scout's slot index.</param>
+/// <param name="Generation">The scout's generation.</param>
+/// <param name="Order">The order's name (<see cref="ScoutOrderNames.Orders"/>).</param>
+/// <param name="Arg">The order's number.</param>
+public sealed record ScoutOrderCommandDto(int Index, int Generation, string Order, int Arg) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand()
+    {
+        int order = RaidTrailNames.IndexOf(ScoutOrderNames.Orders, Order);
+        if (order < 0)
+        {
+            throw new ArgumentException($"Unknown scout order '{Order}'.", nameof(Order));
+        }
+
+        return new ScoutOrderCommand(new EntityId(Index, Generation), (ScoutOrder)order, Arg);
+    }
 }
 
 /// <summary>DTO of <see cref="ScoutCommand"/> (format v25, wave 4b, a new command kind without a bump).</summary>

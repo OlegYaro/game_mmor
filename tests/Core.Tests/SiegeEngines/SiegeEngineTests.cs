@@ -160,7 +160,7 @@ public sealed class SiegeEngineTests
         Holder(sim, "unit_guard", FactionIds.Player, x + 2, y + 1);
         EntityId near = Holder(sim, "orc_warrior", Orc, x + 8, y + 2);
         EntityId far = Holder(sim, "orc_warrior", Orc, x + 12, y + 2);
-        sim.Enqueue(new CommandAttackCommand(new UnitSelection([ballista, mantlet]), far));
+        sim.Enqueue(UnitOrderCommand.Attack(new UnitSelection([ballista, mantlet]), far));
         sim.Step();
         Assert.Equal(far, world.CombatOrders.Get(ballista).Target);
         Assert.False(world.CombatOrders.Has(mantlet));
@@ -266,27 +266,41 @@ public sealed class SiegeEngineTests
     [Fact]
     [Trait("Req", "FR-WAR-06")]
     [Trait("Req", "FR-PROG-01")]
-    public void TheWorkshopBuildsAMantletInTheTownAndTheCatapultOnlyInTheFortressWithItsBlueprint()
+    public void TheWorkshopBuildsAMantletAndACatapultInTheTownAndTheBlueprintHalvesTheCatapultsPrice()
     {
         Simulation sim = NewSiege(Jobs.JobTestWorld.Quiet);
         GameWorld world = sim.World!;
         (int x, int y) = FlatArea(sim, 8, 8);
         EntityId workshop = Fort(sim, "siege_workshop", x + 2, y + 2);
+        Assert.True(sim.Content.TryGetId("village", out DefId village));
         Assert.True(sim.Content.TryGetId("town", out DefId town));
-        Assert.True(sim.Content.TryGetId("fortress", out DefId fortress));
+        world.ReachedEra = village;
+        Assert.Equal(EngineRules.EraTooLow, SiegeWorks.WhyNotBuild(sim, workshop, "siege_catapult"));
         world.ReachedEra = town;
         TakeAll(sim, "lumber", "ingot", "stone");
         Assert.Equal(SiegeWorks.NoMaterials, SiegeWorks.WhyNotBuild(sim, workshop, "siege_mantlet"));
-        Assert.Equal(EngineRules.EraTooLow, SiegeWorks.WhyNotBuild(sim, workshop, "siege_catapult"));
-        Assert.Equal(SiegeWorks.NotAnEngineSite, SiegeWorks.WhyNotBuild(sim, workshop, "orc_ram")); // the ram stays at the barracks
 
-        world.ReachedEra = fortress;
-        Assert.Equal(EngineRules.NoBlueprint, SiegeWorks.WhyNotBuild(sim, workshop, "siege_catapult"));
+        // Step 4, wave 4.4 (A3-06): the catapult comes with the town, its blueprint no gate but half its price.
+        Assert.Equal(SiegeWorks.NoMaterials, SiegeWorks.WhyNotBuild(sim, workshop, "siege_catapult"));
+        Assert.Equal(SiegeWorks.NotAnEngineSite, SiegeWorks.WhyNotBuild(sim, workshop, "orc_ram")); // the ram stays at the barracks
+        EngineDef catapult = EngineRules.EngineOf(sim.Content, "siege_catapult")!;
+        Assert.False(catapult.RequiresBlueprint);
+        Assert.Equal(500, catapult.BlueprintDiscountPermille);
+        Assert.Equal(catapult.Cost, EngineRules.CostOf(sim, catapult));
         Assert.True(GearRules.LearnEngineBlueprint(sim, "siege_catapult", "ruins"));
         Assert.False(GearRules.LearnEngineBlueprint(sim, "siege_catapult", "ruins"));
         Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.BlueprintFound && e.Name == "siege_catapult");
+        Assert.Equal(catapult.Cost.Select(c => (c.Item, Math.Max(1, (c.Count + 1) / 2))), EngineRules.CostOf(sim, catapult).Select(c => (c.Item, c.Count)));
         Assert.Equal(SiegeWorks.NoMaterials, SiegeWorks.WhyNotBuild(sim, workshop, "siege_catapult"));
         Assert.Null(GearRules.RollEngineBlueprint(sim, "ruins")); // known: nothing left to find
+
+        // Half the price is enough to order it, and the order takes exactly half.
+        foreach (ItemAmountDef cost in EngineRules.CostOf(sim, catapult))
+        {
+            Give(sim, cost.Item, cost.Count);
+        }
+
+        Assert.Null(SiegeWorks.WhyNotBuild(sim, workshop, "siege_catapult"));
 
         EngineDef mantlet = EngineRules.EngineOf(sim.Content, "siege_mantlet")!;
         foreach (ItemAmountDef cost in mantlet.Cost)

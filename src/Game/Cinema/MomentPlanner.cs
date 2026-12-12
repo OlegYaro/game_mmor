@@ -45,15 +45,19 @@ public sealed class MomentPlanner
     /// <summary>Forgets the last scene, so the next one does not wait for the cooldown (review shots).</summary>
     public void ResetCooldown() => _lastScene = double.NegativeInfinity;
 
-    /// <summary>True for the scenes the cooldown does not hold back.</summary>
-    public static bool IsUrgent(MomentKind kind) => kind is MomentKind.FirstDawn or MomentKind.RaidArrived or MomentKind.EraReached;
+    /// <summary>
+    /// True for the scenes the cooldown does not hold back. Step 4 wave 4.14 (A3-33): the chief's duel is one the player called himself with
+    /// «Поединок», once a stronghold, and it comes in the middle of a storm whose scenes are a minute old: held back, it fell to a toast.
+    /// </summary>
+    public static bool IsUrgent(MomentKind kind) => kind is MomentKind.FirstDawn or MomentKind.RaidArrived or MomentKind.EraReached or MomentKind.ChiefDuel;
 
     /// <summary>How to show <paramref name="card"/> at <paramref name="now"/> (real seconds); a planned scene starts the cooldown.</summary>
     public Presentation Plan(MomentCard card, double now)
     {
         ArgumentNullException.ThrowIfNull(card);
         Moment m = card.Moment;
-        var p = (Presentation)Math.Clamp(_data.LevelOf(m.Kind), 0, CinemaFile.SceneLevel);
+        // Step 3b wave 3б.17 (VIS-31): the word that a camp was found shares the track's kind; its level is the data's (scenes.campFoundLevel).
+        var p = (Presentation)Math.Clamp(MomentText.IsCampFound(m) ? _data.Scenes.CampFoundLevel : _data.LevelOf(m.Kind), 0, CinemaFile.SceneLevel);
         if (m.Kind == MomentKind.ResidentArrived && p >= Presentation.Herald
             && m.Amount > _data.Herald.FirstResidents && m.Amount % _data.Herald.EveryResident != 0)
         {

@@ -158,6 +158,12 @@ public sealed record SoundsFile(PoolSettings Pool, IReadOnlyList<SoundDef> Sound
     /// <summary>The sound with <paramref name="id"/>, or null.</summary>
     public SoundDef? Find(string id) => Sounds.FirstOrDefault(s => s.Id == id);
 
+    /// <summary>
+    /// Step 3b, wave 3б.18: the id of the sound to play for sound <paramref name="id"/> in <paramref name="timbre"/>'s voice: <c>id_timbre</c> when such a
+    /// sound exists, else <paramref name="id"/> itself (an empty timbre is always the sound the data names).
+    /// </summary>
+    public string InVoice(string id, string timbre) => timbre.Length > 0 && Find(id + "_" + timbre) is { } voiced ? voiced.Id : id;
+
     /// <summary>Reads and checks the file.</summary>
     public static SoundsFile Parse(string json)
     {

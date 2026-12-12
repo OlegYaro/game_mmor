@@ -25,12 +25,12 @@ namespace Core.Siege.Engines;
 /// <para><b>Stones on the walls.</b> An engine whose blow harms buildings by the counters table (the catapult's <c>stone</c>; the ballista's
 /// <c>bolt</c> does not) prefers a whole wall, tower or gate of a hostile settlement within its reach to any fighter
 /// (<see cref="TryBombard"/>): the one its objective names, else the nearest; an attack order on a fighter (the player's
-/// <c>command_attack</c>, which the shooting engines take since wave 4a) goes first. The stone lands on the building
+/// <c>unit_order</c> attack, which the shooting engines take since wave 4a) goes first. The stone lands on the building
 /// (<see cref="Fortifications.Damage"/>, with the counter against <c>gate</c> for a gate and <see cref="CountersDef.StructureTag"/> for the
 /// rest) and splashes the fighters around (<see cref="UnitDef.SplashTiles"/>).</para>
 /// <para>Integers only; the rolls are the <c>combat</c> stream's, in the order the fight visits the fighters.</para>
 /// </remarks>
-public static class EngineRules
+public static partial class EngineRules
 {
     /// <summary>Refusal: the engine needs its blueprint (<see cref="EngineDef.RequiresBlueprint"/>) and the player does not know it.</summary>
     public const string NoBlueprint = "no_blueprint";
@@ -111,6 +111,16 @@ public static class EngineRules
     }
 
     /// <summary>
+    /// What one shot of the player's engine <paramref name="unitId"/> costs: its entry of <see cref="SiegeBalanceDef.Engines"/>, else (step 4, wave 4.12,
+    /// A3-09) of the siege platform's engines; null for a free shot.
+    /// </summary>
+    public static IReadOnlyList<ItemAmountDef>? ShotCostOf(ContentCatalog content, string unitId)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return EngineOf(content, unitId)?.ShotCost ?? content.Siege.Platform?.EngineOf(unitId)?.ShotCost;
+    }
+
+    /// <summary>
     /// Why the player may not order <paramref name="engine"/> now beyond the building's own checks (<see cref="SiegeWorks.WhyNotBuild"/>):
     /// <see cref="EraTooLow"/> or <see cref="NoBlueprint"/>; null when nothing stops it.
     /// </summary>
@@ -124,6 +134,71 @@ public static class EngineRules
         }
 
         return engine.RequiresBlueprint && !KnowsBlueprint(sim, engine.Unit) ? NoBlueprint : null;
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.7 (UX-40): why the siege engine <paramref name="engine"/> (a fighter) does or does not work now, as an ordered list of
+    /// conditions — its crew, its set-up, the stones of a shot, a target and the least reach. Read only; a ✓ line says the condition holds.
+    /// A fighter that is no living engine gives the one failing line <c>engine.gone</c>.
+    /// </summary>
+    public static IReadOnlyList<DiagnosisItem> Diagnose(Simulation sim, EntityId engine)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !world.Combatants.TryGet(engine, out Combatant c) || c.Hp <= 0 || sim.Content.Get(c.Unit) is not UnitDef { Engine: not null } unit)
+        {
+            return [new DiagnosisItem("engine.gone", DiagnosisState.Fail)];
+        }
+
+        var list = new List<DiagnosisItem>();
+        if (unit.CrewMin > 0)
+        {
+            int crew = CrewNear(sim, world, engine);
+            list.Add(new DiagnosisItem("engine.crew", crew >= unit.CrewMin ? DiagnosisState.Ok : DiagnosisState.Fail, crew >= unit.CrewMin ? null : "crew", crew, unit.CrewMin));
+        }
+
+        if (unit.PackTicks > 0)
+        {
+            DiagnosisState state = IsSetUp(sim, engine) ? DiagnosisState.Ok : DiagnosisState.Warn;
+            list.Add(new DiagnosisItem("engine.set_up", state, null));
+        }
+
+        if (c.Faction == FactionIds.Player && ShotCostOf(sim.Content, unit.Id) is { Count: > 0 } cost)
+        {
+            bool paid = Raids.WagonRules.TryPay(sim, engine, cost, spend: false, ReserveOf(sim.Content, unit.Id)) ?? Construction.CanPay(sim, cost); // step 4, wave 4.10: the train's stock
+            list.Add(new DiagnosisItem("engine.shot", paid ? DiagnosisState.Ok : DiagnosisState.Fail, paid ? null : "stock"));
+        }
+
+        if (unit.Engine is "ballista" or "catapult" or "trebuchet")
+        {
+            bool aimed = c.Target != EntityId.None && sim.Positions.TryGet(c.Target, out _);
+            list.Add(new DiagnosisItem("engine.target", aimed ? DiagnosisState.Ok : DiagnosisState.Warn, aimed ? null : "order"));
+            if (unit.MinRange > 0 && aimed && sim.Positions.TryGet(engine, out Position at) && sim.Positions.TryGet(c.Target, out Position goal))
+            {
+                int distance = AgentMovement.Distance(at.TileX, at.TileY, goal.TileX, goal.TileY);
+                list.Add(new DiagnosisItem("engine.reach", distance >= unit.MinRange ? DiagnosisState.Ok : DiagnosisState.Fail, distance >= unit.MinRange ? null : "order", distance, unit.MinRange));
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// What <paramref name="engine"/> costs the player now (step 4, wave 4.4, A3-06): its <see cref="EngineDef.Cost"/>, less
+    /// <see cref="EngineDef.BlueprintDiscountPermille"/> of each amount (rounded so the player pays at least what is left, at least 1) once its
+    /// blueprint is known.
+    /// </summary>
+    public static IReadOnlyList<ItemAmountDef> CostOf(Simulation sim, EngineDef engine)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(engine);
+        if (engine.BlueprintDiscountPermille <= 0 || !KnowsBlueprint(sim, engine.Unit))
+        {
+            return engine.Cost;
+        }
+
+        const int Whole = 1000;
+        int keep = Whole - engine.BlueprintDiscountPermille;
+        return [.. engine.Cost.Select(c => c with { Count = Math.Max(1, (int)((((long)c.Count * keep) + Whole - 1) / Whole)) })];
     }
 
     /// <summary>True when the player knows the blueprint of the engine <paramref name="unitId"/> (<see cref="SiegeEngineState.Blueprints"/>).</summary>
@@ -185,9 +260,20 @@ public static class EngineRules
             }
         }
 
-        return !world.Combatants.TryGet(self, out Combatant c) || c.Faction != FactionIds.Player || EngineOf(sim.Content, unit.Id)?.ShotCost is not { Count: > 0 } cost
-            || Construction.CanPay(sim, cost);
+        return HasAmmo(sim, world, self, unit);
     }
+
+    /// <summary>
+    /// Whether the engine <paramref name="self"/> of <paramref name="unit"/> can pay its next shot: a faction's always, the player's out of the
+    /// train's siege stock (step 4, wave 4.10, A3-19) or, without a train, out of the storages.
+    /// </summary>
+    internal static bool HasAmmo(Simulation sim, GameWorld world, EntityId self, UnitDef unit) =>
+        !world.Combatants.TryGet(self, out Combatant c) || c.Faction != FactionIds.Player || ShotCostOf(sim.Content, unit.Id) is not { Count: > 0 } cost
+        || (Raids.WagonRules.TryPay(sim, self, cost, spend: false, ReserveOf(sim.Content, unit.Id)) ?? Construction.CanPay(sim, cost));
+
+    // Step 4, wave 4.12 (A3-09): the units of the train's stock a gun of the siege platform leaves unshot (the storm's ladders); 0 for the others.
+    private static int ReserveOf(ContentCatalog content, string unitId) =>
+        content.Siege.Platform is { } platform && platform.EngineOf(unitId) is not null ? platform.ReserveStock : 0;
 
     /// <summary>An engine shot: the player's pays its <see cref="EngineDef.ShotCost"/>; an <see cref="CombatEventKind.EngineFired"/> event.</summary>
     internal static void OnShot(Simulation sim, GameWorld world, EntityId self, UnitDef unit, EntityId target)
@@ -197,7 +283,8 @@ public static class EngineRules
             return;
         }
 
-        if (world.Combatants.TryGet(self, out Combatant c) && c.Faction == FactionIds.Player && EngineOf(sim.Content, unit.Id)?.ShotCost is { Count: > 0 } cost)
+        if (world.Combatants.TryGet(self, out Combatant c) && c.Faction == FactionIds.Player && ShotCostOf(sim.Content, unit.Id) is { Count: > 0 } cost
+            && Raids.WagonRules.TryPay(sim, self, cost, spend: true, ReserveOf(sim.Content, unit.Id)) is null)
         {
             BuildingRules.Spend(sim, cost);
         }
@@ -246,6 +333,22 @@ public static class EngineRules
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.11 (AX75): true when <paramref name="engine"/> of <paramref name="unit"/>, whose blow harms buildings, has a whole hostile
+    /// wall, tower or gate within its reach (and not under its least reach) where it stands — the stones of <see cref="TryBombard"/> would keep it
+    /// there. False for an engine whose blow harms no building.
+    /// </summary>
+    internal static bool HasStructureInReach(Simulation sim, GameWorld world, EntityId engine, UnitDef unit)
+    {
+        if (!world.Combatants.TryGet(engine, out Combatant c) || !sim.Positions.TryGet(engine, out Position p)
+            || (BuildingCounterPermille(sim.Content.Combat, unit, WallKind) <= 0 && BuildingCounterPermille(sim.Content.Combat, unit, GateKind) <= 0))
+        {
+            return false;
+        }
+
+        return StructureTarget(sim, world, engine, c, unit, unit.Range, (p.TileY * world.Size) + p.TileX).Building != EntityId.None;
     }
 
     /// <summary>
@@ -310,9 +413,13 @@ public static class EngineRules
             }
         }
 
+        // Step 4, wave 4.12 (A3-09): an engine of the siege platform with an aim of its own (the trebuchet: towers) takes the nearest of those in
+        // reach first; every other engine, and it without one, the nearest.
+        string? first = c.Faction == FactionIds.Player ? sim.Content.Siege.Platform?.EngineOf(unit.Id)?.AimFirst : null;
         EntityId best = EntityId.None;
         int bestAim = -1;
         int bestDistance = int.MaxValue;
+        bool bestFirst = false;
         ReadOnlySpan<EntityId> owners = world.Durabilities.Entities;
         for (int i = 0; i < owners.Length; i++)
         {
@@ -322,9 +429,10 @@ public static class EngineRules
             }
 
             (int aim, int distance) = Nearest(sim, b, ox, oy, size);
-            if (distance >= unit.MinRange && distance <= range && distance < bestDistance)
+            bool isFirst = first is not null && SiegeHooks.WorkingLevel(sim.Content, b)?.Defense?.Kind == first;
+            if (distance >= unit.MinRange && distance <= range && (isFirst && !bestFirst || (isFirst == bestFirst && distance < bestDistance)))
             {
-                (best, bestAim, bestDistance) = (owners[i], aim, distance);
+                (best, bestAim, bestDistance, bestFirst) = (owners[i], aim, distance, isFirst);
             }
         }
 

@@ -17,15 +17,28 @@ public partial class SquadBanner : Control
     private readonly int _size;
     private readonly SquadPresence _presence;
     private readonly float _health;
+    private readonly int _start;
+    private readonly int _stars;
+    private readonly string _icon;
+    private readonly bool _bannerLost;
     private readonly KeyCap _cap;
 
-    /// <summary>The banner of squad <paramref name="number"/> with <paramref name="size"/> fighters at <paramref name="health"/> (0..1).</summary>
-    public SquadBanner(int number, int size, SquadPresence presence, float health)
+    /// <summary>
+    /// The banner of squad <paramref name="number"/> with <paramref name="size"/> fighters at <paramref name="health"/> (0..1); step 4 wave 4.6:
+    /// «Полк N» with its <paramref name="stars"/> and the fighters over the <paramref name="start"/> it had (0: the count alone); wave 4.18
+    /// (A3-28): the mark of its title (<paramref name="icon"/>, see <see cref="RegimentMark"/>) on the flag, and a lost banner shown as a bare,
+    /// torn pole.
+    /// </summary>
+    public SquadBanner(int number, int size, SquadPresence presence, float health, int start = 0, int stars = 0, string icon = "", bool bannerLost = false)
     {
         _number = number;
         _size = size;
         _presence = presence;
         _health = Math.Clamp(health, 0, 1);
+        _start = start;
+        _stars = Math.Clamp(stars, 0, 3);
+        _icon = icon ?? string.Empty;
+        _bannerLost = bannerLost;
         MouseFilter = MouseFilterEnum.Ignore;
         _cap = new KeyCap("Key", number.ToString(CultureInfo.InvariantCulture));
         AddChild(_cap);
@@ -71,19 +84,40 @@ public partial class SquadBanner : Control
         float fy = (Size.Y - Tok.IconM) / 2;
         float fw = FlagWidth;
         float fh = Tok.IconM;
-        Vector2[] flag =
-        [
-            new(fx, fy), new(fx + fw, fy), new(fx + fw, fy + fh), new(fx + (fw / 2), fy + fh - Tok.SpaceS), new(fx, fy + fh),
-        ];
-        Color[] shade = [colour, colour, colour.Darkened(0.45f), colour.Darkened(0.3f), colour.Darkened(0.45f)];
-        DrawPolygon(flag, shade);
-        DrawPolyline([.. flag, flag[0]], HudDraw.Hud.BadgeRing, 1f, antialiased: true);
         Font? strong = UiTheme.FontOf(Tok.Strong);
         Font? caption = UiTheme.FontOf(Tok.Caption);
-        if (strong is not null)
+        if (_bannerLost)
         {
-            HudDraw.CenteredText(this, strong, Tok.Caption.Size, _number.ToString(CultureInfo.InvariantCulture),
-                new Rect2(fx, fy + 2, fw, fh - Tok.SpaceS - 2), HudDraw.Hud.BadgeRing);
+            // Step 4 wave 4.18 (A3-28): the banner was lost — a bare pole with a torn rag, greyed.
+            Color rag = colour.Lerp(HudDraw.Hud.Muted, 0.7f);
+            DrawLine(new Vector2(fx + 2, fy), new Vector2(fx + 2, fy + fh), HudDraw.Hud.Muted, 2f, antialiased: true);
+            Vector2[] torn = [new(fx + 3, fy), new(fx + fw - 4, fy + 2), new(fx + fw - 8, fy + 6), new(fx + fw - 3, fy + 10), new(fx + 3, fy + 12)];
+            DrawPolygon(torn, [rag, rag, rag.Darkened(0.3f), rag.Darkened(0.3f), rag.Darkened(0.4f)]);
+        }
+        else
+        {
+            Vector2[] flag =
+            [
+                new(fx, fy), new(fx + fw, fy), new(fx + fw, fy + fh), new(fx + (fw / 2), fy + fh - Tok.SpaceS), new(fx, fy + fh),
+            ];
+            Color[] shade = [colour, colour, colour.Darkened(0.45f), colour.Darkened(0.3f), colour.Darkened(0.45f)];
+            DrawPolygon(flag, shade);
+            DrawPolyline([.. flag, flag[0]], HudDraw.Hud.BadgeRing, 1f, antialiased: true);
+            if (_icon.Length > 0)
+            {
+                // The title's mark over the upper half, the number under it.
+                RegimentMark.Draw(this, _icon, new Rect2(fx + 3, fy + 2, fw - 6, (fh / 2) - 2), HudDraw.Hud.BadgeRing);
+                if (strong is not null)
+                {
+                    HudDraw.CenteredText(this, strong, Tok.Caption.Size - 2, _number.ToString(CultureInfo.InvariantCulture),
+                        new Rect2(fx, fy + (fh / 2) - 1, fw, (fh / 2) - Tok.SpaceS), HudDraw.Hud.BadgeRing);
+                }
+            }
+            else if (strong is not null)
+            {
+                HudDraw.CenteredText(this, strong, Tok.Caption.Size, _number.ToString(CultureInfo.InvariantCulture),
+                    new Rect2(fx, fy + 2, fw, fh - Tok.SpaceS - 2), HudDraw.Hud.BadgeRing);
+            }
         }
 
         // The name and the count over the health bar.
@@ -92,7 +126,16 @@ public partial class SquadBanner : Control
         float top = Size.Y / 2 - (Tok.SpaceXs + 2);
         string name = string.Format(CultureInfo.InvariantCulture, Tr("ui.command.squad_name"), _number);
         HudDraw.Text(this, strong, Tok.Caption.Size, name, x, top, HudDraw.Hud.Text);
-        string count = string.Format(CultureInfo.InvariantCulture, Tr("ui.command.squad_badge_count"), _size);
+        if (_stars > 0)
+        {
+            // Step 4 wave 4.6 (A3-28): the regiment's stars, gold, after its name.
+            string stars = StarsText(_stars);
+            HudDraw.Text(this, strong, Tok.Caption.Size, stars, x + HudDraw.Width(strong, Tok.Caption.Size, name + " "), top, HudDraw.Hud.Warn);
+        }
+
+        string count = _start > 0
+            ? string.Format(CultureInfo.InvariantCulture, Tr("ui.squad.regiment_count"), _size, _start)
+            : string.Format(CultureInfo.InvariantCulture, Tr("ui.command.squad_badge_count"), _size);
         HudDraw.Text(this, caption, Tok.Caption.Size, count, right - HudDraw.Width(caption, Tok.Caption.Size, count), top, HudDraw.Hud.Muted);
         var well = new Rect2(x, (Size.Y / 2) + Tok.SpaceS, ColumnWidth, Tok.SpaceXs);
         HudDraw.Round(this, well, HudDraw.Hud.Well, 2);
@@ -103,4 +146,7 @@ public partial class SquadBanner : Control
             DrawCircle(new Vector2(Size.X - Tok.SpaceS, Tok.SpaceS), 3f, HudDraw.Hud.AccentLight);
         }
     }
+
+    /// <summary>The stars of a regiment as text («★★»), empty for none.</summary>
+    public static string StarsText(int stars) => new('★', Math.Clamp(stars, 0, 3));
 }

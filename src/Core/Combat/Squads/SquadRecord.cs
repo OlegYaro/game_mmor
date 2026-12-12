@@ -38,6 +38,31 @@ public enum SquadType : byte
     Engine = 4,
 }
 
+/// <summary>
+/// The wing of an army a squad of the player stands in (concept rework step 4, wave 4.6, A3-25; <see cref="Wings"/>): set when a battle of the
+/// player begins by where the squad stands against the axis from its camp to the target. Saved by name (<see cref="CombatNames.Wings"/>). Append only.
+/// </summary>
+public enum WingKind : byte
+{
+    /// <summary>No wing: a squad of the AI, or one of the player's that was not deployed in a battle yet.</summary>
+    None = 0,
+
+    /// <summary>The left wing, looking from the camp at the target.</summary>
+    Left = 1,
+
+    /// <summary>The center.</summary>
+    Center = 2,
+
+    /// <summary>The right wing.</summary>
+    Right = 3,
+
+    /// <summary>The reserve, behind the camp.</summary>
+    Reserve = 4,
+
+    /// <summary>The engines and their crews.</summary>
+    Engines = 5,
+}
+
 /// <summary>An order given to a whole squad (iteration 2, Б7, 03_combat_design §3.3). Append only.</summary>
 public enum SquadOrderKind : byte
 {
@@ -135,6 +160,48 @@ public sealed record SquadRecord(
     /// <summary>Value of a tick that has not happened.</summary>
     public const long Never = -1;
 
+    /// <summary>Marker of the regiment's fields in the state hash (step 4, wave 4.6), written only when one of them is not 0.</summary>
+    public const int RegimentHashMarker = -501;
+
+    /// <summary>Step 4, wave 4.6 (A3-25): its wing in the army; <see cref="WingKind.None"/> until a battle of the player deploys it.</summary>
+    public WingKind Wing { get; init; }
+
+    /// <summary>Step 4, wave 4.6 (A3-28): its stars, 0 to <see cref="Content.VeteransDef.MaxStars"/> (<see cref="Veterans"/>); only the player's earn them.</summary>
+    public int Stars { get; init; }
+
+    /// <summary>Step 4, wave 4.6: the battles it fought (a battle of the player in which a member joined the fight).</summary>
+    public int Battles { get; init; }
+
+    /// <summary>Step 4, wave 4.6: the enemies its members killed.</summary>
+    public int Kills { get; init; }
+
+    /// <summary>True when every regiment's field is 0 (the hash then leaves them out).</summary>
+    public bool IsPlainSquad => Wing == WingKind.None && Stars == 0 && Battles == 0 && Kills == 0;
+
+    /// <summary>Marker of the regiment's title fields in the state hash (step 4, wave 4.18), written only when one of them is set.</summary>
+    public const int TitleHashMarker = -507;
+
+    /// <summary>Step 4, wave 4.18 (A3-28): the id of its title (<see cref="Content.RegimentTitlesDef"/>), or null; it keeps the first it earns.</summary>
+    public string? Title { get; init; }
+
+    /// <summary>Step 4, wave 4.18: the kills of the units of the hunting title (<see cref="Content.RegimentTitlesDef.Hunt"/>) its members made.</summary>
+    public int Hunted { get; init; }
+
+    /// <summary>Step 4, wave 4.18: true from its rout until its next won battle; it starts its fights lower meanwhile (<see cref="Regiments"/>).</summary>
+    public bool BannerLost { get; init; }
+
+    /// <summary>
+    /// Step 4, wave 4.18: the regiment a detachment was split from (<see cref="RegimentId"/> of that squad), or 0 for a squad that is its own
+    /// regiment; the chronicle names the fallen of both by it.
+    /// </summary>
+    public int Origin { get; init; }
+
+    /// <summary>The number of the regiment the squad is: its <see cref="Origin"/>, or its own id.</summary>
+    public int RegimentId => Origin != 0 ? Origin : Id;
+
+    /// <summary>True when a title field of step 4, wave 4.18 is set (the hash then writes them behind <see cref="TitleHashMarker"/>).</summary>
+    public bool HasTitleFields => Title is not null || Hunted != 0 || BannerLost || Origin != 0;
+
     /// <summary>No party: the fighters of a settlement itself.</summary>
     public const int NoParty = -1;
 
@@ -175,13 +242,41 @@ public sealed record SquadRecord(
         other is not null && Id == other.Id && Faction == other.Faction && Party == other.Party && Number == other.Number && Role == other.Role
         && Formation == other.Formation && Facing == other.Facing && Members.SequenceEqual(other.Members) && Order == other.Order && Morale == other.Morale
         && State == other.State && StartCount == other.StartCount && StateTick == other.StateTick && TurnFacing == other.TurnFacing
-        && TurnTick == other.TurnTick && ChargedTick == other.ChargedTick && StruckTick == other.StruckTick && ChargeTick == other.ChargeTick && Queue.SequenceEqual(other.Queue);
+        && TurnTick == other.TurnTick && ChargedTick == other.ChargedTick && StruckTick == other.StruckTick && ChargeTick == other.ChargeTick && Queue.SequenceEqual(other.Queue)
+        && Wing == other.Wing && Stars == other.Stars && Battles == other.Battles && Kills == other.Kills
+        && string.Equals(Title, other.Title, StringComparison.Ordinal) && Hunted == other.Hunted && BannerLost == other.BannerLost && Origin == other.Origin;
 
     /// <inheritdoc />
     public override int GetHashCode() => (Id * 31) + Members.Count;
 
-    /// <summary>Writes every field in declaration order (lists with their count first, enums as one byte).</summary>
+    /// <summary>
+    /// Writes every field in declaration order (lists with their count first, enums as one byte); the regiment's fields of step 4 (wing, stars,
+    /// battles, kills) follow <see cref="RegimentHashMarker"/> only when one of them is not 0, so a squad without them hashes as before.
+    /// </summary>
     public void WriteState(StateWriter writer)
+    {
+        WriteSquad(writer);
+        if (!IsPlainSquad)
+        {
+            writer.WriteInt32(RegimentHashMarker);
+            writer.WriteByte((byte)Wing);
+            writer.WriteInt32(Stars);
+            writer.WriteInt32(Battles);
+            writer.WriteInt32(Kills);
+        }
+
+        // Step 4, wave 4.18 (A3-28): the title, the hunt, the lost banner and the regiment a detachment came from, only when one is set.
+        if (HasTitleFields)
+        {
+            writer.WriteInt32(TitleHashMarker);
+            writer.WriteString(Title ?? string.Empty);
+            writer.WriteInt32(Hunted);
+            writer.WriteByte(BannerLost ? (byte)1 : (byte)0);
+            writer.WriteInt32(Origin);
+        }
+    }
+
+    private void WriteSquad(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
         writer.WriteInt32(Id);

@@ -46,7 +46,8 @@ public sealed class SaveWarTests
             ("\"unit\": \"unit_guard\"", "\"unit\": \"guard\""),
             ("\"faction\": \"player\"", "\"faction\": \"elves\""),
             ("\"flags\": []", "\"flags\": [ \"flying\" ]"),
-            ("\"kind\": \"command_move\"", "\"kind\": \"command_fly\""),
+            ("\"kind\": \"unit_order\"", "\"kind\": \"unit_fly\""),
+            ("\"order\": \"move\"", "\"order\": \"fly\""),
         })
         {
             byte[] bad = Encoding.UTF8.GetBytes(text.Replace(from, to, StringComparison.Ordinal));

@@ -1,0 +1,118 @@
+run,day,note
+design_normal_s3003,15.46,search: investigation 1 reached level 1 on day 15 after 0 game hours
+design_normal_s3003,15.46,search: investigation 1 reached level 2 on day 15 after 0 game hours
+design_normal_s3003,15.78,track: somebody went on the track of camp 3 on day 15
+design_normal_s3003,16.94,track: camp 3 found by the scout on day 16 after 27 game hours
+design_normal_s3003,16.94,search: investigation 1 reached level 3 on day 16 after 35 game hours
+design_normal_s3003,16.94,search: investigation 1 closed (found) at level 3 on day 16 after 35 game hours
+design_normal_s3003,29.17,search: investigation 2 reached level 1 on day 29 after 0 game hours
+design_normal_s3003,29.17,search: investigation 2 reached level 2 on day 29 after 0 game hours
+design_normal_s3003,29.17,search: investigation 2 reached level 3 on day 29 after 0 game hours
+design_normal_s3003,29.17,search: investigation 2 reached level 4 on day 29 after 0 game hours
+design_normal_s3003,29.17,search: investigation 2 closed (known) at level 4 on day 29 after 0 game hours
+design_normal_s3003,35.71,search: investigation 3 reached level 1 on day 35 after 0 game hours
+design_normal_s3003,35.71,search: investigation 3 reached level 2 on day 35 after 0 game hours
+design_normal_s3003,35.71,search: investigation 3 reached level 3 on day 35 after 0 game hours
+design_normal_s3003,35.71,search: investigation 3 reached level 4 on day 35 after 0 game hours
+design_normal_s3003,35.71,search: investigation 3 closed (known) at level 4 on day 35 after 0 game hours
+design_normal_s3003,36.49,hero: no reachable Tree within 48 tiles
+design_normal_s3003,42.54,search: investigation 4 reached level 1 on day 42 after 0 game hours
+design_normal_s3003,42.54,search: investigation 4 reached level 2 on day 42 after 0 game hours
+design_normal_s3003,42.54,search: investigation 4 reached level 3 on day 42 after 0 game hours
+design_normal_s3003,42.54,search: investigation 4 reached level 4 on day 42 after 0 game hours
+design_normal_s3003,42.54,search: investigation 4 closed (known) at level 4 on day 42 after 0 game hours
+design_normal_s3003,48.88,search: investigation 5 reached level 1 on day 48 after 0 game hours
+design_normal_s3003,48.88,search: investigation 5 reached level 2 on day 48 after 0 game hours
+design_normal_s3003,48.88,search: investigation 5 reached level 3 on day 48 after 0 game hours
+design_normal_s3003,48.88,search: investigation 5 reached level 4 on day 48 after 0 game hours
+design_normal_s3003,48.88,search: investigation 5 closed (known) at level 4 on day 48 after 0 game hours
+design_normal_s3003,58.04,hero: no reachable Stone within 48 tiles
+design_normal_s3003,58.42,search: investigation 6 reached level 1 on day 58 after 0 game hours
+design_normal_s3003,58.42,search: investigation 6 reached level 2 on day 58 after 0 game hours
+design_normal_s3003,58.42,search: investigation 6 reached level 3 on day 58 after 0 game hours
+design_normal_s3003,58.42,search: investigation 6 reached level 4 on day 58 after 0 game hours
+design_normal_s3003,58.42,search: investigation 6 closed (known) at level 4 on day 58 after 0 game hours
+design_normal_s4004,14.13,search: investigation 1 reached level 1 on day 14 after 0 game hours
+design_normal_s4004,14.13,search: investigation 1 reached level 2 on day 14 after 0 game hours
+design_normal_s4004,14.51,track: somebody went on the track of camp 3 on day 14
+design_normal_s4004,15.84,track: the trip to camp 3 ended wounded (wounded) on day 15 after 31 game hours
+design_normal_s4004,15.95,track: somebody went on the track of camp 3 on day 15
+design_normal_s4004,16.24,track: camp 3 found by the scout on day 16 after 41 game hours
+design_normal_s4004,16.24,search: investigation 1 reached level 3 on day 16 after 50 game hours
+design_normal_s4004,16.24,search: investigation 1 closed (found) at level 3 on day 16 after 50 game hours
+design_normal_s4004,21.04,search: investigation 2 reached level 1 on day 21 after 0 game hours
+design_normal_s4004,21.04,search: investigation 2 reached level 2 on day 21 after 0 game hours
+design_normal_s4004,21.04,search: investigation 2 reached level 3 on day 21 after 0 game hours
+design_normal_s4004,21.04,search: investigation 2 reached level 4 on day 21 after 0 game hours
+design_normal_s4004,21.04,search: investigation 2 closed (known) at level 4 on day 21 after 0 game hours
+design_normal_s4004,21.28,raid: ended on day 21 (plundered)
+design_normal_s4004,22.6,raid: ended on day 22 (beaten)
+design_normal_s4004,23.98,raid: ended on day 23 (destroyed)
+design_normal_s4004,30.33,search: investigation 3 reached level 1 on day 30 after 0 game hours
+design_normal_s4004,30.33,search: investigation 3 reached level 2 on day 30 after 0 game hours
+design_normal_s4004,30.33,search: investigation 3 reached level 3 on day 30 after 0 game hours
+design_normal_s4004,30.33,search: investigation 3 reached level 4 on day 30 after 0 game hours
+design_normal_s4004,30.33,search: investigation 3 closed (gone) at level 4 on day 30 after 0 game hours
+max_pop_normal_s3003,15,search: investigation 1 reached level 1 on day 15 after 0 game hours
+max_pop_normal_s3003,15,search: investigation 1 reached level 2 on day 15 after 0 game hours
+max_pop_normal_s3003,15.25,track: somebody went on the track of camp 3 on day 15
+max_pop_normal_s3003,16.21,track: camp 3 found by the scout on day 16 after 23 game hours
+max_pop_normal_s3003,16.21,search: investigation 1 reached level 3 on day 16 after 29 game hours
+max_pop_normal_s3003,16.21,search: investigation 1 closed (found) at level 3 on day 16 after 29 game hours
+max_pop_normal_s3003,28.71,search: investigation 2 reached level 1 on day 28 after 0 game hours
+max_pop_normal_s3003,28.71,search: investigation 2 reached level 2 on day 28 after 0 game hours
+max_pop_normal_s3003,28.71,search: investigation 2 reached level 3 on day 28 after 0 game hours
+max_pop_normal_s3003,28.71,search: investigation 2 reached level 4 on day 28 after 0 game hours
+max_pop_normal_s3003,28.71,search: investigation 2 closed (known) at level 4 on day 28 after 0 game hours
+max_pop_normal_s3003,35.17,search: investigation 3 reached level 1 on day 35 after 0 game hours
+max_pop_normal_s3003,35.17,search: investigation 3 reached level 2 on day 35 after 0 game hours
+max_pop_normal_s3003,35.17,search: investigation 3 reached level 3 on day 35 after 0 game hours
+max_pop_normal_s3003,35.17,search: investigation 3 reached level 4 on day 35 after 0 game hours
+max_pop_normal_s3003,35.17,search: investigation 3 closed (known) at level 4 on day 35 after 0 game hours
+max_pop_normal_s3003,39.66,hero: no reachable Tree within 48 tiles
+max_pop_normal_s3003,41.71,search: investigation 4 reached level 1 on day 41 after 0 game hours
+max_pop_normal_s3003,41.71,search: investigation 4 reached level 2 on day 41 after 0 game hours
+max_pop_normal_s3003,41.71,search: investigation 4 reached level 3 on day 41 after 0 game hours
+max_pop_normal_s3003,41.71,search: investigation 4 reached level 4 on day 41 after 0 game hours
+max_pop_normal_s3003,41.71,search: investigation 4 closed (known) at level 4 on day 41 after 0 game hours
+max_pop_normal_s3003,48.42,search: investigation 5 reached level 1 on day 48 after 0 game hours
+max_pop_normal_s3003,48.42,search: investigation 5 reached level 2 on day 48 after 0 game hours
+max_pop_normal_s3003,48.42,search: investigation 5 reached level 3 on day 48 after 0 game hours
+max_pop_normal_s3003,48.42,search: investigation 5 reached level 4 on day 48 after 0 game hours
+max_pop_normal_s3003,48.42,search: investigation 5 closed (known) at level 4 on day 48 after 0 game hours
+max_pop_normal_s3003,59.08,search: investigation 6 reached level 1 on day 59 after 0 game hours
+max_pop_normal_s3003,59.08,search: investigation 6 reached level 2 on day 59 after 0 game hours
+max_pop_normal_s3003,59.08,search: investigation 6 reached level 3 on day 59 after 0 game hours
+max_pop_normal_s3003,59.08,search: investigation 6 reached level 4 on day 59 after 0 game hours
+max_pop_normal_s3003,59.08,search: investigation 6 closed (known) at level 4 on day 59 after 0 game hours
+max_pop_normal_s4004,13.92,search: investigation 1 reached level 1 on day 13 after 0 game hours
+max_pop_normal_s4004,13.92,search: investigation 1 reached level 2 on day 13 after 0 game hours
+max_pop_normal_s4004,14.18,track: somebody went on the track of camp 3 on day 14
+max_pop_normal_s4004,15.01,track: camp 3 found by the scout on day 15 after 19 game hours
+max_pop_normal_s4004,15.01,search: investigation 1 reached level 3 on day 15 after 26 game hours
+max_pop_normal_s4004,15.01,search: investigation 1 closed (found) at level 3 on day 15 after 26 game hours
+max_pop_normal_s4004,20.42,search: investigation 2 reached level 1 on day 20 after 0 game hours
+max_pop_normal_s4004,20.42,search: investigation 2 reached level 2 on day 20 after 0 game hours
+max_pop_normal_s4004,20.42,search: investigation 2 reached level 3 on day 20 after 0 game hours
+max_pop_normal_s4004,20.42,search: investigation 2 reached level 4 on day 20 after 0 game hours
+max_pop_normal_s4004,20.42,search: investigation 2 closed (known) at level 4 on day 20 after 0 game hours
+max_pop_normal_s4004,31.04,search: investigation 3 reached level 1 on day 31 after 0 game hours
+max_pop_normal_s4004,31.04,search: investigation 3 reached level 2 on day 31 after 0 game hours
+max_pop_normal_s4004,31.04,search: investigation 3 reached level 3 on day 31 after 0 game hours
+max_pop_normal_s4004,31.04,search: investigation 3 reached level 4 on day 31 after 0 game hours
+max_pop_normal_s4004,31.04,search: investigation 3 closed (known) at level 4 on day 31 after 0 game hours
+max_pop_normal_s4004,37.96,search: investigation 4 reached level 1 on day 37 after 0 game hours
+max_pop_normal_s4004,37.96,search: investigation 4 reached level 2 on day 37 after 0 game hours
+max_pop_normal_s4004,37.96,search: investigation 4 reached level 3 on day 37 after 0 game hours
+max_pop_normal_s4004,37.96,search: investigation 4 reached level 4 on day 37 after 0 game hours
+max_pop_normal_s4004,37.96,search: investigation 4 closed (known) at level 4 on day 37 after 0 game hours
+max_pop_normal_s4004,44.33,search: investigation 5 reached level 1 on day 44 after 0 game hours
+max_pop_normal_s4004,44.33,search: investigation 5 reached level 2 on day 44 after 0 game hours
+max_pop_normal_s4004,44.33,search: investigation 5 reached level 3 on day 44 after 0 game hours
+max_pop_normal_s4004,44.33,search: investigation 5 reached level 4 on day 44 after 0 game hours
+max_pop_normal_s4004,44.33,search: investigation 5 closed (known) at level 4 on day 44 after 0 game hours
+max_pop_normal_s4004,57.79,search: investigation 6 reached level 1 on day 57 after 0 game hours
+max_pop_normal_s4004,57.79,search: investigation 6 reached level 2 on day 57 after 0 game hours
+max_pop_normal_s4004,57.79,search: investigation 6 reached level 3 on day 57 after 0 game hours
+max_pop_normal_s4004,57.79,search: investigation 6 reached level 4 on day 57 after 0 game hours
+max_pop_normal_s4004,57.79,search: investigation 6 closed (known) at level 4 on day 57 after 0 game hours

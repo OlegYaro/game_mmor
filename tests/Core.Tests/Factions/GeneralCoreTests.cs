@@ -145,7 +145,7 @@ public sealed class GeneralCoreTests
 
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
-    public void TheIntelAndTheTributeHoldsGoThroughTheirSaveBlocksAndHashAlike()
+    public void TheIntelGoesThroughItsSaveBlockAndHashesAlike()
     {
         (Simulation sim, _, SettlementRecord camp, _) = NewGame(guards: 1);
         GameWorld world = sim.World!;
@@ -153,13 +153,12 @@ public sealed class GeneralCoreTests
         world.Factions.Intel.Set(new IntelRecord(FactionIds.Player, camp.Id, sim.Tick, 5, 7, 2, 1, 0, 2, true, [ram], IntelFlags.Gathering, sim.Tick));
         world.Factions.Intel.Set(new IntelRecord(camp.Faction, Building.PlayerSettlement, sim.Tick, 3, 3, 1, 1, 1, 1, false, [], IntelFlags.ArmyAway, sim.Tick));
         Subjugate(world, camp.Id, sim.Tick);
-        world.Factions.TributeHolds.Set(camp.Id, 700);
 
         SaveLoadResult loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content);
         Assert.True(loaded.Succeeded, loaded.Error?.Message);
         Simulation copy = loaded.Simulation!;
         Assert.Equal(world.Factions.Intel.Records, copy.World!.Factions.Intel.Records);
-        Assert.Equal(700, copy.World.Factions.TributeHolds.PermilleOf(camp.Id));
+        Assert.True(PlayerRaidTestWorld.Record(copy, camp.Id).IsSubjugated);
         Assert.Null(copy.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
         sim.Step(30);
         copy.Step(30);
@@ -178,61 +177,32 @@ public sealed class GeneralCoreTests
         IntelRecordDto future = world.Factions.Intel.Write(sim.Content)![0] with { SeenTick = sim.Tick + 1 };
         Assert.NotNull(IntelState.Read(copy, [future]));
         Assert.True(copy.World.Factions.Intel.IsDefault);
-        Assert.NotNull(TributeHoldState.Read(copy, [new TributeHold(camp.Id, 1000)]));
     }
 
+    // Step 4, wave 4.13 (A3-21): the hold and decay of iteration 2 (Б20) are gone — a hostile taken camp with nobody near pays its whole income
+    // every day, its land is the player's (no foreign site) and the Horde never takes it.
     [Fact]
     [Trait("Req", "FR-FACT")]
-    public void AnUnheldSubjugatedCampPaysLessEachDayAndASoldierNearHoldsItAgain()
+    public void AHostileTakenCampWithNobodyNearPaysInFull()
     {
         (Simulation sim, _, SettlementRecord camp, _) = NewGame(guards: 0);
         GameWorld world = sim.World!;
-        SubjugationDef rules = sim.Content.Factions.Subjugation;
-        Assert.Equal((-30, 24, 100), (rules.HoldRelation, rules.HoldTiles, rules.UnheldDecayPermille));
         Subjugate(world, camp.Id, sim.Tick - 1);
         camp = PlayerRaidTestWorld.Record(sim, camp.Id);
-        int full = SubjugationRules.TributeOf(sim.Content, camp);
-
-        // Hostile and nobody near: not held, the share falls by 100 ‰ a day.
-        Assert.True(RelationRules.Get(sim, FactionIds.Player, camp.Faction) < rules.HoldRelation);
-        Assert.False(SubjugationRules.IsHeld(sim, camp));
-        Assert.True(SubjugationRules.JoinsHorde(sim, camp.Id));
-        long treasury = world.Treasury;
-        SubjugationRules.PayTribute(sim, world);
-        Assert.Equal(900, world.Factions.TributeHolds.PermilleOf(camp.Id));
-        Assert.Equal((long)full * 900 / 1000, world.Treasury - treasury);
-        SubjugationRules.PayTribute(sim, world);
-        Assert.Equal(800, world.Factions.TributeHolds.PermilleOf(camp.Id));
-        Assert.Equal(full * 800 / 1000, SubjugationRules.TributeNow(sim, camp.Id));
-
-        // A soldier of the player within 24 tiles holds it: the next day it pays in full.
-        (int x, int y) = PlayerRaidTestWorld.InFront(sim, camp, 20);
-        CombatTestWorld.Soldier(sim, "guard", x, y);
-        Assert.True(SubjugationRules.IsHeld(sim, camp));
-        treasury = world.Treasury;
-        SubjugationRules.PayTribute(sim, world);
-        Assert.True(world.Factions.TributeHolds.IsDefault);
-        Assert.Equal((long)full, world.Treasury - treasury);
-
-        // Territory: the subjugated camp no longer holds its land.
-        Assert.False(SubjugationRules.HoldsLand(camp));
-        Assert.False(Construction.IsForeignSite(sim, camp.X, camp.Y));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-FACT")]
-    public void AGoodRelationHoldsASubjugatedCampWithoutASoldier()
-    {
-        (Simulation sim, _, SettlementRecord camp, _) = NewGame(guards: 0);
-        GameWorld world = sim.World!;
-        Subjugate(world, camp.Id, sim.Tick - 1);
-        sim.Enqueue(new DevRelationCommand(FactionIds.NameOf(sim.Content, camp.Faction), 100));
+        int full = TakeRules.IncomeOf(sim.Content, camp);
+        sim.Enqueue(new DevRelationCommand(FactionIds.NameOf(sim.Content, camp.Faction), -1000));
         sim.Step();
-        Assert.True(RelationRules.Get(sim, FactionIds.Player, camp.Faction) >= sim.Content.Factions.Subjugation.HoldRelation);
-        Assert.True(SubjugationRules.IsHeld(sim, PlayerRaidTestWorld.Record(sim, camp.Id)));
-        Assert.False(SubjugationRules.JoinsHorde(sim, camp.Id));
-        SubjugationRules.PayTribute(sim, world);
-        Assert.True(world.Factions.TributeHolds.IsDefault);
+        for (int day = 0; day < 3; day++)
+        {
+            long treasury = world.Treasury;
+            TakeRules.PayIncome(sim, world);
+            Assert.Equal((long)full, world.Treasury - treasury);
+        }
+
+        Assert.Equal(full, TakeRules.IncomeNow(sim, camp.Id));
+        Assert.DoesNotContain(camp.Id, HordeRules.Joiners(sim, camp.Faction));
+        Assert.False(TakeRules.HoldsLand(camp));
+        Assert.False(Construction.IsForeignSite(sim, camp.X, camp.Y));
     }
 
     [Fact]
@@ -250,7 +220,7 @@ public sealed class GeneralCoreTests
 
         // One holds its ground; four of seven fall at once, below the losses horn (600 ‰): the power is below half, the army falls back.
         EntityId holder = soldiers[6];
-        sim.Enqueue(new CommandHoldCommand(new UnitSelection([holder])));
+        sim.Enqueue(UnitOrderCommand.Hold(new UnitSelection([holder])));
         sim.Step();
         for (int i = 0; i < 4; i++)
         {
@@ -284,7 +254,7 @@ public sealed class GeneralCoreTests
         (int hx, int hy) = CombatTestWorld.TileOf(sim, sim.World!.HeroEntity);
         (int fx, int fy) = CombatTestWorld.PassableAt(sim, hx, hy, 30);
         CombatTestWorld.Put(sim, late, fx, fy);
-        sim.Enqueue(new CommandHoldCommand(new UnitSelection([late]))); // it stays where it is, far from the banner
+        sim.Enqueue(UnitOrderCommand.Hold(new UnitSelection([late]))); // it stays where it is, far from the banner
         for (int i = 0; i < 300 && !(CampaignRules.MusterOf(sim) is { Gathered: 2 } m && m.Late.Contains(late)); i++)
         {
             sim.Step();

@@ -40,8 +40,13 @@ public static class IntelFlags
 /// <param name="EnginesSeen">Siege engines seen, by unit, in unit order without repeats.</param>
 /// <param name="PrepFlags"><see cref="IntelFlags"/> at the last look.</param>
 /// <param name="WatchedTick">Tick of the last look (a scout's look refreshes the flags, not the garrison); -1 without one.</param>
+/// <param name="Looks">
+/// Concept rework step 4, wave 4.15 (A3-04): the player's looks at the camp (<see cref="IntelState.Look"/>: a sight after
+/// <see cref="CampaignStagesDef.LookGapHours"/> unseen, a scout's report, a raid followed home); the camp's mock-up grows with them
+/// (<see cref="CampaignPlanRules.MockupOf"/>). 0 without the stages in the data. Hashed apart, after <see cref="IntelState.LooksMarker"/>.
+/// </param>
 public sealed record IntelRecord(byte Observer, int Settlement, long SeenTick, int GarrisonLow, int GarrisonHigh, int Shooters, byte GateLevel, byte WallLevel,
-    byte Towers, bool Cauldron, IReadOnlyList<DefId> EnginesSeen, int PrepFlags, long WatchedTick) : IStateHashable
+    byte Towers, bool Cauldron, IReadOnlyList<DefId> EnginesSeen, int PrepFlags, long WatchedTick, int Looks = 0) : IStateHashable
 {
     /// <summary>True when the army was away at the last look.</summary>
     public bool ArmyAway => (PrepFlags & IntelFlags.ArmyAway) != 0;
@@ -78,15 +83,19 @@ public sealed record IntelRecord(byte Observer, int Settlement, long SeenTick, i
         other is not null && Observer == other.Observer && Settlement == other.Settlement && SeenTick == other.SeenTick && GarrisonLow == other.GarrisonLow
         && GarrisonHigh == other.GarrisonHigh && Shooters == other.Shooters && GateLevel == other.GateLevel && WallLevel == other.WallLevel
         && Towers == other.Towers && Cauldron == other.Cauldron && EnginesSeen.SequenceEqual(other.EnginesSeen) && PrepFlags == other.PrepFlags
-        && WatchedTick == other.WatchedTick;
+        && WatchedTick == other.WatchedTick && Looks == other.Looks;
 
     /// <inheritdoc />
     public override int GetHashCode() => (((Observer * 31) + Settlement) * 31) + (int)SeenTick;
 }
 
-/// <summary>One intel record in the save block: the engines by their content id.</summary>
+/// <summary>
+/// One intel record in the save block: the engines by their content id; the looks (step 4, wave 4.15, a v105 field with a natural default) only when
+/// there are some (a file without them reads as none).
+/// </summary>
 public sealed record IntelRecordDto(int Observer, int Settlement, long SeenTick, int GarrisonLow, int GarrisonHigh, int Shooters, int GateLevel, int WallLevel,
-    int Towers, bool Cauldron, IReadOnlyList<string> EnginesSeen, int PrepFlags, long WatchedTick);
+    int Towers, bool Cauldron, IReadOnlyList<string> EnginesSeen, int PrepFlags, long WatchedTick,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? Looks = null);
 
 /// <summary>
 /// The intel of a game (iteration 2, Б10): every <see cref="IntelRecord"/>, by observer then settlement. Part of the <c>factions</c> hash
@@ -97,6 +106,12 @@ public sealed class IntelState : IStateHashable
 {
     /// <summary>Marks the block in the <c>factions</c> hash.</summary>
     public const int HashMarker = -390;
+
+    /// <summary>
+    /// Concept rework step 4, wave 4.15 (A3-04): marks the records' looks in the hash, after the records, only once a record has one (a game without the
+    /// stages in the data hashes as before).
+    /// </summary>
+    public const int LooksMarker = -518;
 
     private readonly List<IntelRecord> _records = [];
 
@@ -129,6 +144,16 @@ public sealed class IntelState : IStateHashable
         {
             record.WriteState(writer);
         }
+
+        // Step 4, wave 4.15 (A3-04): the looks, only once a record has one.
+        if (_records.Exists(r => r.Looks != 0))
+        {
+            writer.WriteInt32(LooksMarker);
+            foreach (IntelRecord record in _records)
+            {
+                writer.WriteInt32(record.Looks);
+            }
+        }
     }
 
     /// <summary>The save block, or null while <see cref="IsDefault"/> (the file then has none).</summary>
@@ -136,7 +161,7 @@ public sealed class IntelState : IStateHashable
     {
         ArgumentNullException.ThrowIfNull(content);
         return IsDefault ? null : [.. _records.Select(r => new IntelRecordDto(r.Observer, r.Settlement, r.SeenTick, r.GarrisonLow, r.GarrisonHigh, r.Shooters,
-            r.GateLevel, r.WallLevel, r.Towers, r.Cauldron, [.. r.EnginesSeen.Select(e => content.Get(e).Id)], r.PrepFlags, r.WatchedTick))];
+            r.GateLevel, r.WallLevel, r.Towers, r.Cauldron, [.. r.EnginesSeen.Select(e => content.Get(e).Id)], r.PrepFlags, r.WatchedTick, r.Looks > 0 ? r.Looks : null))];
     }
 
     /// <summary>
@@ -170,7 +195,8 @@ public sealed class IntelState : IStateHashable
             }
 
             if (r.SeenTick > sim.Tick || r.WatchedTick > sim.Tick || r.GarrisonLow < -1 || r.GarrisonHigh < r.GarrisonLow || (r.GarrisonLow < 0) != (r.GarrisonHigh < 0)
-                || r.Shooters < 0 || r.GateLevel is < 0 or > byte.MaxValue || r.WallLevel is < 0 or > byte.MaxValue || r.Towers is < 0 or > byte.MaxValue)
+                || r.Shooters < 0 || r.GateLevel is < 0 or > byte.MaxValue || r.WallLevel is < 0 or > byte.MaxValue || r.Towers is < 0 or > byte.MaxValue
+                || r.Looks is < 1)
             {
                 return $"intel of faction {r.Observer} on settlement {r.Settlement}: ticks or numbers out of range";
             }
@@ -187,7 +213,7 @@ public sealed class IntelState : IStateHashable
             }
 
             var record = new IntelRecord((byte)r.Observer, r.Settlement, r.SeenTick, r.GarrisonLow, r.GarrisonHigh, r.Shooters, (byte)r.GateLevel, (byte)r.WallLevel,
-                (byte)r.Towers, r.Cauldron, engines, r.PrepFlags, r.WatchedTick);
+                (byte)r.Towers, r.Cauldron, engines, r.PrepFlags, r.WatchedTick, r.Looks ?? 0);
             if (loaded.Count > 0 && Compare(loaded[^1], record) >= 0)
             {
                 return $"intel of faction {r.Observer} on settlement {r.Settlement}: out of order";
@@ -212,6 +238,26 @@ public sealed class IntelState : IStateHashable
 
         int insert = _records.FindIndex(r => Compare(r, record) > 0);
         _records.Insert(insert < 0 ? _records.Count : insert, record);
+    }
+
+    /// <summary>
+    /// Concept rework step 4, wave 4.15 (A3-04): <paramref name="record"/>, a look of the player at a camp, takes its place with the looks counted — one
+    /// more than before when <paramref name="newLook"/> or when the camp was unseen for <see cref="CampaignStagesDef.LookGapHours"/>, else as many as
+    /// before (at least one). Without the stages in the data the record is put as it is (no looks counted).
+    /// </summary>
+    internal void Look(Simulation sim, IntelRecord record, bool newLook)
+    {
+        if (sim.Content.Campaign.Stages is not { } stages)
+        {
+            Set(record);
+            return;
+        }
+
+        long gap = (long)stages.LookGapHours * (sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+        int looks = !TryGet(record.Observer, record.Settlement, out IntelRecord before) ? 1
+            : newLook || record.SeenTick - before.SeenTick > gap ? before.Looks + 1
+            : Math.Max(1, before.Looks);
+        Set(record with { Looks = looks });
     }
 
     private static int Compare(IntelRecord a, IntelRecord b) => a.Observer != b.Observer ? a.Observer.CompareTo(b.Observer) : a.Settlement.CompareTo(b.Settlement);
@@ -305,8 +351,8 @@ public static class Intel
         {
             int count = FightersOfPoints(sim.Content, source, source.Garrison);
             (byte g, byte w, byte t) = CampaignEstimate.LayoutOf(sim.Content, template);
-            world.Factions.Intel.Set(new IntelRecord(FactionIds.Player, source.Id, sim.Tick, count, count, 0, g, w, t, template.GateCauldrons, [],
-                PrepOf(world, source), sim.Tick));
+            world.Factions.Intel.Look(sim, new IntelRecord(FactionIds.Player, source.Id, sim.Tick, count, count, 0, g, w, t, template.GateCauldrons, [],
+                PrepOf(world, source), sim.Tick), newLook: true); // step 4, wave 4.15: a raid followed home is a look
         }
     }
 
@@ -349,7 +395,7 @@ public static class Intel
     {
         if (CountCamp(sim, world, camp) is { } record)
         {
-            world.Factions.Intel.Set(record);
+            world.Factions.Intel.Look(sim, record, newLook: false); // step 4, wave 4.15: a new look after a while unseen
         }
     }
 
@@ -432,7 +478,7 @@ public static class Intel
     }
 
     // The player's gate, walls and towers as a raid sees them: the highest level of each kind of defence of the town, the towers counted.
-    private static (byte Gate, byte Wall, byte Towers, bool Cauldron) TownFortifications(Simulation sim, GameWorld world)
+    internal static (byte Gate, byte Wall, byte Towers, bool Cauldron) TownFortifications(Simulation sim, GameWorld world)
     {
         int gate = 0;
         int wall = 0;

@@ -10,5 +10,8 @@
   "slowStartScale": 0.5,
   "delegateMaxSpeed": 4,
   "resultAutoCloseSeconds": 10,
-  "fastFrameBudgetMicroseconds": 12000
+  "fastFrameBudgetMicroseconds": 12000,
+  "aimGreenAbovePermille": 600,
+  "aimYellowAbovePermille": 300,
+  "wallBarMaxZoom": 2.0
 }

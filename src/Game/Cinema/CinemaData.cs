@@ -247,6 +247,119 @@ public enum MomentKind
     /// <see cref="Moment.Amount"/> the hands sent back to the laborers, <see cref="Moment.Numbers"/>[0] the holds set).
     /// </summary>
     StewardReport = 83,
+
+    /// <summary>
+    /// Step 3b, wave 3б.5 (A2-04): the investigation of a raid closed — a chapter of the chronicle (<see cref="Moment.Reason"/> why it closed:
+    /// <c>found</c>, <c>hunters</c>, <c>gone</c>, <c>superseded</c>; <see cref="Moment.Name"/> the scout who found the camp, <see cref="Moment.Amount"/>
+    /// the game hours it took, <see cref="Moment.Numbers"/>[0] the day of the raid, the clan and its chief in <see cref="Moment.Clan"/> and
+    /// <see cref="Moment.Chief"/> once the camp is found).
+    /// </summary>
+    Investigation = 84,
+
+    /// <summary>
+    /// Step 3b, wave 3б.6 (A2-20): a captive answered — a letter (<see cref="Moment.Reason"/> how it was asked, <see cref="Moment.Amount"/> the game
+    /// hours of the march to its camp, 0 when it said nothing; <see cref="Moment.Numbers"/>[0] the fighters it named or −1, [1] 1 for the words of a
+    /// cunning clan; the clan and its chief in <see cref="Moment.Clan"/> and <see cref="Moment.Chief"/>).
+    /// </summary>
+    CaptiveAnswered = 85,
+
+    /// <summary>
+    /// Step 3b, wave 3б.10 (A2-17): the player found a raid stand — a letter (<see cref="Moment.Direction"/> the side of the town it stands on, the
+    /// place of the stand in <see cref="Moment.X"/>/<see cref="Moment.Y"/>, <see cref="Moment.Numbers"/>[0] its distance from the town's centre in
+    /// tiles, [1] the days of quiet burning it brings, [2] the most fighters it is taken with; the clan and its chief in <see cref="Moment.Clan"/> and <see cref="Moment.Chief"/>).
+    /// </summary>
+    StandFound = 86,
+
+    /// <summary>
+    /// Step 3b, wave 3б.10 (A2-17): a raid stand was plundered or burnt — a letter (<see cref="Moment.Reason"/> <c>plundered</c> or <c>destroyed</c>,
+    /// <see cref="Moment.Amount"/> the days the clan keeps away; the clan and its chief in <see cref="Moment.Clan"/> and <see cref="Moment.Chief"/>).
+    /// </summary>
+    StandTaken = 87,
+
+    /// <summary>
+    /// Step 3b, wave 3б.11 (A2-19): a raider seized a resident on the map — the herald (<see cref="Moment.Name"/> his name, the place where he was
+    /// seized: the raid's town).
+    /// </summary>
+    ResidentSeized = 88,
+
+    /// <summary>
+    /// Step 3b, wave 3б.11 (A2-19): the raid left with a resident — a letter «Они увели …» with «Розыск» (<see cref="Moment.Name"/> his name; the clan and
+    /// its chief in <see cref="Moment.Clan"/> and <see cref="Moment.Chief"/> only once the place is known).
+    /// </summary>
+    ResidentAbducted = 89,
+
+    /// <summary>
+    /// Step 3b, wave 3б.11 (A2-19): a resident carried off is back — a letter (<see cref="Moment.Reason"/> <c>rescued</c>: taken back on the map,
+    /// <c>returned</c>: his holder fell; <see cref="Moment.Name"/> his name, <see cref="Moment.Amount"/> the days he was away).
+    /// </summary>
+    ResidentFreed = 90,
+
+    /// <summary>
+    /// Step 3b, wave 3б.13 (A2-18): the player plundered or burnt a place that held the loads its raid carried off — a letter «Наше вернулось»
+    /// (<see cref="Moment.Amount"/> the loads, <see cref="Moment.Numbers"/> [the loads, the goods and gold come back]; the clan when it has a name).
+    /// </summary>
+    LootRecovered = 91,
+
+    /// <summary>
+    /// Step 3b, wave 3б.13 (A2-24): a scout watching a place saw a raid gather there — the early warning with its force (<see cref="Moment.Force"/>,
+    /// <see cref="Moment.Amount"/> its count, <see cref="Moment.Direction"/> its side, <see cref="Moment.AtTick"/> when it comes, <see cref="Moment.Tier"/> its step).
+    /// </summary>
+    RaidWatched = 92,
+
+    /// <summary>
+    /// Step 4, wave 4.3 (A2-28): the first raid's lesson is over — a letter of what worked and what to mend (<see cref="Moment.Numbers"/>: the
+    /// soldiers, the most militia called, the bell rang (1), the storage walled (1), the raiders fallen, the loads carried off; <see cref="Moment.Reason"/>
+    /// <c>held</c> or <c>carried</c>).
+    /// </summary>
+    FirstRaidLesson = 93,
+
+    /// <summary>
+    /// Step 4, wave 4.4 (A3-01, CUT-22): the player's readiness for war reached a step — a rumour or a letter of what the camps make of it
+    /// (<see cref="Moment.Reason"/> the step: <c>warcamp</c>, <c>ram</c>, <c>envoy</c>; <see cref="Moment.Amount"/> the readiness).
+    /// </summary>
+    WarReadiness = 94,
+
+    /// <summary>
+    /// Step 4, wave 4.13 (A3-21): the clan of a camp the player took means to win it back (<see cref="Moment.AtTick"/> the day it is decided) — a
+    /// herald line and the chronicle.
+    /// </summary>
+    RetakePlanned = 95,
+
+    /// <summary>Step 4, wave 4.13: the clan's retaliation was not repelled — the taken camp is its own again (<see cref="Moment.Amount"/> what it paid).</summary>
+    CampRetaken = 96,
+
+    /// <summary>Step 4, wave 4.13: the clan's retaliation for the taken camp was repelled — the camp stays the player's.</summary>
+    RetakeRepelled = 97,
+
+    /// <summary>
+    /// Step 4, wave 4.14 (A3-33): the player's chief called the stronghold's out in his hall (<see cref="Moment.Reason"/> <c>won</c> or <c>lost</c>,
+    /// <see cref="Moment.Amount"/> the chance in thousandths) — a scene of <see cref="CinemaScenes.DuelSeconds"/> at the hall.
+    /// </summary>
+    ChiefDuel = 98,
+
+    /// <summary>
+    /// Step 4, wave 4.15 (A3-04): a stage of the player's campaign met (<see cref="Moment.Reason"/> the stage's name, <see cref="Moment.Amount"/> the fame
+    /// it gave) — a herald's line and a chronicle entry.
+    /// </summary>
+    CampaignStage = 99,
+
+    /// <summary>
+    /// Step 4, wave 4.18 (A3-28): a regiment of the player earned its title (<see cref="Moment.Name"/> the title's id, <see cref="Moment.Amount"/> the
+    /// regiment's number) — a herald's line and the chronicle (the regiment's page reads it).
+    /// </summary>
+    RegimentTitled = 100,
+
+    /// <summary>Step 4, wave 4.18: a regiment of the player broke and lost its banner (<see cref="Moment.Name"/> its title or empty, <see cref="Moment.Amount"/> its number).</summary>
+    RegimentBannerLost = 101,
+
+    /// <summary>Step 4, wave 4.18: a fighter of a regiment of the player fell (<see cref="Moment.Name"/> its name, <see cref="Moment.Amount"/> the regiment's number) — the chronicle.</summary>
+    RegimentFallen = 102,
+
+    /// <summary>
+    /// Step 4, wave 4.18 (A3-30): a trophy came into the hall (<see cref="Moment.Name"/> its kind, <see cref="Moment.Reason"/> the faction, the unit or the
+    /// technology, <see cref="Moment.Amount"/> how many of its kind now) — a herald's line and the chronicle.
+    /// </summary>
+    TrophyTaken = 103,
 }
 
 /// <summary>The file <c>data/ui/cinema.json</c>.</summary>
@@ -276,6 +389,7 @@ public sealed record CinemaFile(
     MenuBackdropSettings Menu,
     [property: Range(0, 240)] int RaidRumourHours,
     [property: Range(0, 48)] int SentinelHours,
+    CinemaScenes Scenes,
     [property: JsonPropertyName("$schema")] string? Schema = null)
 {
     /// <summary>Folder of the file under <c>data/</c>: not content (Core never reads it, it is not in the content hash).</summary>
@@ -315,6 +429,12 @@ public sealed record CinemaFile(
             "cinema: the era orbit (points × seconds + out) is longer than maxSceneSeconds.");
         AudioJson.Require(t.DawnSeconds <= t.MaxSceneSeconds && t.VictorySeconds <= t.MaxSceneSeconds,
             "cinema: the dawn or the victory scene is longer than maxSceneSeconds.");
+        CinemaScenes s = file.Scenes;
+        AudioJson.Require(s.ClueLength(shield: true, t.ShotOutSeconds) <= s.ClueSeconds,
+            "cinema: the clues scene (gate, shield, crows and the way back) is longer than scenes.clueSeconds.");
+        AudioJson.Require(s.FoundLength(t.ShotOutSeconds) <= s.FoundSeconds,
+            "cinema: the camp-found scene (map, camp and the way back) is longer than scenes.foundSeconds.");
+        AudioJson.Require(s.DuelGlideSeconds + t.ShotOutSeconds < s.DuelSeconds, "cinema: the duel scene has no time at the hall (glide and way back fill scenes.duelSeconds).");
         AudioJson.Require(file.Shake.Trauma.All(v => v.Value <= 1f), "cinema: trauma is at most 1.");
         foreach (MomentKind kind in Enum.GetValues<MomentKind>())
         {
@@ -373,6 +493,53 @@ public sealed record CinemaTiming(
     [property: Range(0, 64)] int HornAimTiles = 0,
     [property: Range(0.5, 4.0)] float EraZoom = 1f,
     [property: Range(0.05, 1.0)] float EraRingFraction = 0.35f);
+
+/// <summary>
+/// Step 3b wave 3б.17 (VIS-27, VIS-31): the two scenes of the search. The clues after a raid went away (gate with footprints, the dropped shield, the
+/// crows flying off) and the camp found (the scout's way on the map, then the camp at dawn). Real seconds; a scene is a few seconds shorter than its
+/// limit (checked on load) and the camera glides to each place first.
+/// </summary>
+/// <param name="ClueSeconds">Longest the clues scene keeps the camera (the plan: 10).</param>
+/// <param name="ClueGlideSeconds">Glide of the camera to each place of the clues.</param>
+/// <param name="ClueZoom">Zoom at the clues (a step of <c>camera.json</c>; the nearest is taken).</param>
+/// <param name="ClueGateSeconds">The footprints at the gate: how long the camera stays.</param>
+/// <param name="ClueShieldSeconds">The dropped shield: how long the camera stays (no such frame when no shield lies there).</param>
+/// <param name="ClueCrowsSeconds">The crows flying off: how long the camera follows them.</param>
+/// <param name="ClueFlightTiles">How far along the trail the camera looks at the crows, in tiles.</param>
+/// <param name="FoundSeconds">Longest the camp-found scene keeps the screen (the plan: 15).</param>
+/// <param name="FoundMapSeconds">The scout's way on the parchment map: how long it is drawn and held.</param>
+/// <param name="FoundGlideSeconds">Glide of the camera to the camp.</param>
+/// <param name="FoundCampSeconds">The camp at dawn: how long the camera stays.</param>
+/// <param name="FoundZoom">Zoom at the camp.</param>
+/// <param name="CampFoundLevel">The level of the word that a camp was found (0 chronicle, 1 herald, 2 letter, 3 scene).</param>
+/// <param name="DuelSeconds">Step 4, wave 4.14 (A3-33): longest the duel scene in the chief's hall keeps the screen (the plan: 10).</param>
+/// <param name="DuelGlideSeconds">Glide of the camera to the hall.</param>
+/// <param name="DuelZoom">Zoom at the hall.</param>
+public sealed record CinemaScenes(
+    [property: Range(1.0, 10.0)] float ClueSeconds,
+    [property: Range(0.1, 3.0)] float ClueGlideSeconds,
+    [property: Range(0.5, 4.0)] float ClueZoom,
+    [property: Range(0.2, 5.0)] float ClueGateSeconds,
+    [property: Range(0.2, 5.0)] float ClueShieldSeconds,
+    [property: Range(0.2, 5.0)] float ClueCrowsSeconds,
+    [property: Range(1, 64)] int ClueFlightTiles,
+    [property: Range(1.0, 15.0)] float FoundSeconds,
+    [property: Range(1.0, 12.0)] float FoundMapSeconds,
+    [property: Range(0.1, 4.0)] float FoundGlideSeconds,
+    [property: Range(0.5, 10.0)] float FoundCampSeconds,
+    [property: Range(0.5, 4.0)] float FoundZoom,
+    [property: Range(0, 3)] int CampFoundLevel,
+    [property: Range(1.0, 15.0)] float DuelSeconds = 10f,
+    [property: Range(0.1, 4.0)] float DuelGlideSeconds = 1.2f,
+    [property: Range(0.5, 4.0)] float DuelZoom = 3f)
+{
+    /// <summary>Real seconds of the clues scene: each place (glide and stay), then the way back of <paramref name="outSeconds"/>.</summary>
+    public float ClueLength(bool shield, float outSeconds) =>
+        ClueGlideSeconds + ClueGateSeconds + (shield ? ClueGlideSeconds + ClueShieldSeconds : 0f) + ClueGlideSeconds + ClueCrowsSeconds + outSeconds;
+
+    /// <summary>Real seconds of the camp-found scene: the map, the glide to the camp, the stay, the way back of <paramref name="outSeconds"/>.</summary>
+    public float FoundLength(float outSeconds) => FoundMapSeconds + FoundGlideSeconds + FoundCampSeconds + outSeconds;
+}
 
 /// <summary>The camera shake: trauma 0..1 decays; the offset is trauma² × noise × <see cref="MaxPixels"/>, whole pixels, no rotation.</summary>
 /// <param name="MaxPixels">Largest offset in screen pixels.</param>

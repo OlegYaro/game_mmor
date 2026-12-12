@@ -64,6 +64,12 @@ public enum BattleLedgerKind : byte
     /// (<see cref="Heroes.ChiefDeeds"/>), <see cref="BattleLedgerLine.Item"/> the relation reason with the beaten faction.
     /// </summary>
     Taken = 16,
+
+    /// <summary>
+    /// Step 4, wave 4.18 (A3-28): a regiment of the attacking player stood first on the enemy's wall (<see cref="BattleLedgerLine.Subject"/> its leader,
+    /// <see cref="BattleLedgerLine.Count"/> the squad's id); written once per theatre.
+    /// </summary>
+    FirstOnWall = 17,
 }
 
 /// <summary>
@@ -124,6 +130,9 @@ public sealed class BattleLedger : IStateHashable
     /// <summary>The last <see cref="BattleLedgerKind.Shelter"/> line's value: 1 in the shelters, 0 back at work, -1 before the first.</summary>
     public int LastShelter { get; private set; } = -1;
 
+    /// <summary>Step 4, wave 4.18: the squad of the first <see cref="BattleLedgerKind.FirstOnWall"/> line, 0 before it (derived from the lines).</summary>
+    public int FirstOnWall { get; private set; }
+
     /// <summary>The sum of <see cref="BattleLedgerLine.Count"/> over the lines of <paramref name="kind"/>.</summary>
     public long Sum(BattleLedgerKind kind)
     {
@@ -175,6 +184,7 @@ public sealed class BattleLedger : IStateHashable
         }
 
         LastShelter = line.Kind == BattleLedgerKind.Shelter ? line.Count : LastShelter;
+        FirstOnWall = line.Kind == BattleLedgerKind.FirstOnWall && FirstOnWall == 0 ? line.Count : FirstOnWall;
         _lines.Add(line);
     }
 
@@ -185,10 +195,12 @@ public sealed class BattleLedger : IStateHashable
         _joined.Clear();
         _fallen.Clear();
         LastShelter = -1;
+        FirstOnWall = 0;
         foreach (BattleLedgerLine line in lines)
         {
             _lines.Add(line);
             LastShelter = line.Kind == BattleLedgerKind.Shelter ? line.Count : LastShelter;
+            FirstOnWall = line.Kind == BattleLedgerKind.FirstOnWall && FirstOnWall == 0 ? line.Count : FirstOnWall;
             if (line.Kind == BattleLedgerKind.Joined)
             {
                 _joined.Add(line.Subject);

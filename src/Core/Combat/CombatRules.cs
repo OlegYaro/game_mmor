@@ -584,11 +584,6 @@ public static class CombatRules
                 pos = sim.Positions.Get(self); // put up on its post on a wall or a tower
             }
 
-            if (world.CombatOrders.TryGet(self, out CombatOrder held) && held is { ByPlayer: true, Kind: CombatOrderKind.Hold })
-            {
-                JobRules.CountPostCycle(sim, world, self, held.IssuedTick);
-            }
-
             if (Squads.IsFleeing(c))
             {
                 // Б8: a fighter of a broken squad fights nobody and runs to its rally point.
@@ -621,7 +616,7 @@ public static class CombatRules
                 continue; // wave 4a (Б14): a catapult with a hostile wall, tower or gate in reach shoots at it
             }
 
-            EntityId target = PickTarget(sim, world, cache, self, c, conduct, pos, size, ownTile, out bool thought);
+            EntityId target = PickTarget(sim, world, cache, self, c, conduct, stats, pos, size, ownTile, out bool thought);
             c = c with
             {
                 Target = target,
@@ -745,6 +740,14 @@ public static class CombatRules
         }
 
         int end = planned.Path[^1];
+        if (AgentMovement.Distance(end % size, end / size, rally % size, rally / size) > reach)
+        {
+            // Wave 4.2 (AX65): the search ran out at its node limit and gave a part of the way. The fighter walks that part with the
+            // rally point itself as its goal, so it counts as homeward and searches again every ApproachRepathTicks, not every tick.
+            world.Movers.Get(self) = planned;
+            return;
+        }
+
         if (!occupancy.IsFree(end, self))
         {
             AgentMovement.Route route = AgentMovement.RouteOf(sim, world, self);
@@ -815,7 +818,7 @@ public static class CombatRules
     // Iteration 2 (Б1, Б5): a melee fighter looks only for a target with a free place (maxMeleePerTarget) that it can get next to by
     // its own way (the gates by its GateMode, the jumps down); a shooter for any.
     private static EntityId PickTarget(Simulation sim, GameWorld world, CombatCache cache, EntityId self, in Combatant c, in Conduct conduct,
-        Position pos, int size, int ownTile, out bool thought)
+        in FighterStats stats, Position pos, int size, int ownTile, out bool thought)
     {
         thought = false;
         uint hostile = cache.HostileMask(c.Faction);
@@ -853,11 +856,12 @@ public static class CombatRules
             // Wave 5-F1 (М12): an archer shoots the fighters in its reach before a ram whose roof stops its arrows (a wall's
             // archers spent the whole siege on the ram at the gate while the raid's archers shot them down); the roof only when nothing else.
             bool archer = !melee && sim.Content.Get<UnitDef>(c.Unit).Engine is null;
-            var filter = new PlaceAndWay(sim, world, cache.Occupancy, self, melee, conduct.Chases, ownTile, roofless: archer);
+            int sight = archer && stats.IsRanged ? stats.Range : 0;
+            var filter = new PlaceAndWay(sim, world, cache.Occupancy, self, melee, conduct.Chases, ownTile, roofless: archer, sight);
             EntityId nearest = FindNearest(world, cache, conduct, anchorX, anchorY, size, hostile, ref filter);
             if (nearest == EntityId.None && filter.SkippedRoof)
             {
-                var any = new PlaceAndWay(sim, world, cache.Occupancy, self, melee, conduct.Chases, ownTile, roofless: false);
+                var any = new PlaceAndWay(sim, world, cache.Occupancy, self, melee, conduct.Chases, ownTile, roofless: false, sight);
                 nearest = FindNearest(world, cache, conduct, anchorX, anchorY, size, hostile, ref any);
             }
 
@@ -948,8 +952,10 @@ public static class CombatRules
         int defense = DefenseAgainst(sim, world, self, target, forge, melee: true);
 
         // Б19: the one counters table (attack tag × target tag) inside the clamp; neutral for every pair of fighters today.
-        int counter = DamageFormula.CounterPermille(sim.Content.Combat, sim.Content.Get<UnitDef>(values[slot].Unit),
-            sim.Content.Get<UnitDef>(world.Combatants.Get(target).Unit));
+        // Step 4 wave 4.6 (A3-28): every star of the attacker's regiment adds to it.
+        // Step 4 wave 4.14 (A3-33): a stronghold's chief near strengthens the blows of his fighters.
+        int counter = Factions.ChiefHallRules.Aura(sim, world, self, Veterans.Scale(sim, world, self, DamageFormula.CounterPermille(sim.Content.Combat,
+            sim.Content.Get<UnitDef>(values[slot].Unit), sim.Content.Get<UnitDef>(world.Combatants.Get(target).Unit))));
         if (sim.Content.Siege.Stones is { Enabled: true } stones && world.SiegeHooks.RaiseAt(ownTile) >= 2 && world.SiegeHooks.IsClimbing(target))
         {
             // Wave 5b-1: from the wall a defender drops a stone on the climber below instead of a blow; the ladder suffers too.
@@ -1000,7 +1006,21 @@ public static class CombatRules
         Span<Combatant> values = world.Combatants.Values;
         Mover planned;
         bool found;
-        if (stats.IsRanged || !Occupancy.IsMelee(sim, values[slot]))
+        int size = world.Size;
+        if (stats.IsRanged && sim.Content.Get<UnitDef>(values[slot].Unit).Engine is null
+            && AgentMovement.Distance(ownTile % size, ownTile / size, targetTile % size, targetTile / size) <= stats.Range)
+        {
+            // Step 3b (wave 3б.2): in range but a wall between (else it would have shot): to the nearest tile it can get to that sees the target.
+            int place = FiringPosition(sim, world, self, ownTile, targetTile, stats.Range);
+            if (place >= 0 && mover.IsMoving && mover.Goal == place && mover.GoalRange == 0)
+            {
+                return; // on its way there already
+            }
+
+            planned = Mover.Idle;
+            found = place >= 0 && AgentMovement.TryPlan(sim, world, self, place, 0, sprint: false, out planned);
+        }
+        else if (stats.IsRanged || !Occupancy.IsMelee(sim, values[slot]))
         {
             found = AgentMovement.TryPlan(sim, world, self, targetTile, stats.Range, sprint: false, out planned);
         }
@@ -1039,12 +1059,56 @@ public static class CombatRules
         }
     }
 
+    /// <summary>
+    /// Step 3b (wave 3б.2): the nearest tile to <paramref name="ownTile"/> (ring by ring, row by row) within <paramref name="range"/> of
+    /// <paramref name="targetTile"/> that <paramref name="self"/> can get to by its own way (the gates by its side, the jumps down) and from
+    /// which it has a line of fire on the target (<see cref="Siege.ISiegeHooks.LineOfFire"/>: over a wall only from its top), or -1. A
+    /// shooter with a wall between it and its target stood within its range for ever, neither shooting nor walking (the plunder of a camp
+    /// held by one warrior behind the palisade never began).
+    /// </summary>
+    internal static int FiringPosition(Simulation sim, GameWorld world, EntityId self, int ownTile, int targetTile, int range)
+    {
+        int size = world.Size;
+        int ox = ownTile % size;
+        int oy = ownTile / size;
+        int tx = targetTile % size;
+        int ty = targetTile / size;
+        AgentMovement.Route route = AgentMovement.RouteOf(sim, world, self);
+        int from = Posts.StandingTile(route.Pathfinder.Grid, ox, oy);
+        if (from < 0 || range <= 0)
+        {
+            return -1;
+        }
+
+        int rings = range + AgentMovement.Distance(ox, oy, tx, ty);
+        for (int r = 1; r <= rings; r++)
+        {
+            for (int y = Math.Max(0, oy - r); y <= Math.Min(size - 1, oy + r); y++)
+            {
+                for (int x = Math.Max(0, ox - r); x <= Math.Min(size - 1, ox + r); x++)
+                {
+                    int tile = (y * size) + x;
+                    int toTarget = AgentMovement.Distance(x, y, tx, ty);
+                    if (AgentMovement.Distance(x, y, ox, oy) == r && toTarget >= 1 && toTarget <= range
+                        && route.Pathfinder.IsReachable(from, tile, route.Drops) && world.SiegeHooks.LineOfFire(tile, targetTile))
+                    {
+                        return tile;
+                    }
+                }
+            }
+        }
+
+        return -1;
+    }
+
     // Б1, Б5: the filter of a target search: a melee fighter takes only a target with a free place that it can get next to (a
     // tile at the target's height reachable by its way: the gates by its GateMode, the jumps down); a fighter that does not chase
     // only checks the place. Wave 5-F1: with `roofless` an archer passes over a target under a roof (UnitDef.ArrowCoverPermille of a ram; a
     // mantlet's cover is a shield for the fighters behind it, Mantlets) and remembers that it did, so the search can be repeated without it
-    // when nothing else stands in reach.
-    private struct PlaceAndWay(Simulation sim, GameWorld world, Occupancy occupancy, EntityId self, bool melee, bool chases, int ownTile, bool roofless)
+    // when nothing else stands in reach. Step 3b (wave 3б.2): a shooter with `range` (an archer, not an engine) passes over a target within its
+    // range that a wall hides from it, unless it chases and has a tile to get to from which it can shoot (FiringPosition).
+    private struct PlaceAndWay(Simulation sim, GameWorld world, Occupancy occupancy, EntityId self, bool melee, bool chases, int ownTile, bool roofless,
+        int range = 0)
         : ITargetFilter
     {
         private AgentMovement.Route _route;
@@ -1052,6 +1116,24 @@ public static class CombatRules
 
         /// <summary>True once a target was passed over for its roof.</summary>
         public bool SkippedRoof { get; private set; }
+
+        // In its reach with a line of fire, out of its reach (it walks up first), or behind a wall with a tile to shoot it from.
+        private readonly bool CanShootSomeday(EntityId candidate)
+        {
+            if (!sim.Positions.TryGet(candidate, out Position t))
+            {
+                return true;
+            }
+
+            int size = world.Size;
+            int targetTile = (t.TileY * size) + t.TileX;
+            if (AgentMovement.Distance(ownTile % size, ownTile / size, t.TileX, t.TileY) > range || world.SiegeHooks.LineOfFire(ownTile, targetTile))
+            {
+                return true;
+            }
+
+            return chases && FiringPosition(sim, world, self, ownTile, targetTile, range) >= 0;
+        }
 
         public bool Accepts(EntityId candidate)
         {
@@ -1070,7 +1152,7 @@ public static class CombatRules
 
             if (!melee)
             {
-                return true;
+                return range <= 0 || CanShootSomeday(candidate);
             }
 
             if (!occupancy.HasPlace(self, candidate))
@@ -1254,13 +1336,20 @@ public static class CombatRules
         return climbed;
     }
 
-    // Health reached 0: the hero goes down, a resident dies for good, any other fighter is removed (its loot is lost).
+    // Health reached 0: the hero goes down, a resident dies for good, any other fighter is removed (its loot is lost). Step 4, wave 4.17 (A3-29):
+    // a fighter of the player who falls in a battle may be carried off wounded instead — it leaves the field the same way, but rises again.
     private static void Kill(Simulation sim, GameWorld world, EntityId entity, EntityId killer, HitKind cause)
     {
         ref Combatant c = ref world.Combatants.Get(entity);
         c = c with { Hp = 0, Target = EntityId.None, Cooldown = 0 };
-        Battle.BattleRules.OnFell(sim, entity, killer, cause); // iteration 2 (Б21): the theatre names the fallen while it is still in the stores
+        bool wounded = Army.WoundedRules.WillCarry(sim, world, entity);
+        Battle.BattleRules.OnFell(sim, entity, killer, cause, wounded); // iteration 2 (Б21): the theatre names the fallen while it is still in the stores
         Morale.OnKilled(sim, world, entity); // iteration 2 (Б8): its squad loses heart while it is still a member
+        if (c.Faction != FactionIds.Player)
+        {
+            Veterans.OnKill(sim, world, killer, c.Unit); // step 4 wave 4.6 (A3-28): the killer's regiment counts it
+        }
+
         if (world.Heroes.Has(entity))
         {
             c = c with { Flags = c.Flags | CombatantConditions.Downed };
@@ -1272,7 +1361,16 @@ public static class CombatRules
             return;
         }
 
-        Raids.CampaignRules.OnKilled(sim, world, entity, c.Faction); // wave 5b-2: the campaign counts its fallen and the enemies slain
+        Raids.CampaignRules.OnKilled(sim, world, entity, c.Faction, wounded); // wave 5b-2: the campaign counts its fallen and the enemies slain
+        Factions.ChiefHallRules.OnKilled(sim, world, entity, c.Unit, c.Faction); // step 4, wave 4.14 (A3-33): a stronghold's chief fell
+        if (wounded)
+        {
+            Army.WoundedRules.CarryOff(sim, world, entity, killer); // step 4, wave 4.17: the wounded record, the event, the entity leaves
+            return;
+        }
+
+        Regiments.OnFell(sim, world, entity, killer); // step 4, wave 4.18 (A3-28): the chronicle names the regiment's fallen
+
         if (world.Residents.TryGet(entity, out Resident resident))
         {
             Raids.RaidTactics.OnResidentKilled(sim, world, killer, WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)));

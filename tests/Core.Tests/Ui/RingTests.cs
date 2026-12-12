@@ -64,7 +64,7 @@ public sealed class RingTests
         KeysFile keys = Keys;
         Assert.Equal([RingOrders.Hold, RingOrders.Attack, RingOrders.Wall, RingOrders.Tower, RingOrders.Retreat, RingOrders.Release, RingOrders.Follow],
             RingOrders.For(KeyContext.City));
-        Assert.Equal([RingOrders.Hold, RingOrders.Attack, RingOrders.Wall, RingOrders.Tower, RingOrders.Retreat, RingOrders.Flank],
+        Assert.Equal([RingOrders.Hold, RingOrders.Attack, RingOrders.Wall, RingOrders.Tower, RingOrders.Retreat, RingOrders.Flank, RingOrders.Await],
             RingOrders.For(KeyContext.Battle));
         Assert.Empty(RingOrders.For(KeyContext.Map));
         foreach (KeyContext context in new[] { KeyContext.City, KeyContext.Battle })
@@ -77,7 +77,8 @@ public sealed class RingTests
 
         // H, Q, T and X in the city and the battle; the tower, release, follow and go round live on the ring only.
         Assert.Equal(["H", "Q", "T", null, "X", null, null], RingOrders.For(KeyContext.City).Select(a => RingOrders.KeyOf(keys, KeyContext.City, a)));
-        Assert.Equal(["H", "Q", "T", null, "X", null], RingOrders.For(KeyContext.Battle).Select(a => RingOrders.KeyOf(keys, KeyContext.Battle, a)));
+        Assert.Equal(["H", "Q", "T", null, "X", null, null], RingOrders.For(KeyContext.Battle).Select(a => RingOrders.KeyOf(keys, KeyContext.Battle, a)));
+        Assert.Equal("hold", RingOrders.IconOf(RingOrders.Await)); // wave 4.7: «ждать знака» is drawn with the hold's picture
         Assert.Equal("wall", RingOrders.IconOf(RingOrders.Wall));
         Assert.Equal("march", RingOrders.IconOf(RingOrders.Flank));
         Assert.Equal("hold", RingOrders.IconOf(RingOrders.Hold));

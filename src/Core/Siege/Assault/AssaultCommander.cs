@@ -66,6 +66,11 @@ public static class AssaultCommander
             return rules.PersonalityOf(rules.PlayerPersonality) ?? rules.Personalities[0];
         }
 
+        if (sim.World is { } world)
+        {
+            settlement = Factions.StrategicSettlements.HomeOf(world, settlement); // step 3b, wave 3б.8: a stand has its camp's character
+        }
+
         int total = rules.Personalities.Sum(p => p.Weight);
         int roll = (int)(SplitMix64.Mix(sim.Seed ^ (ulong)(uint)settlement) % (ulong)Math.Max(1, total));
         foreach (AssaultPersonalityDef personality in rules.Personalities)
@@ -138,9 +143,11 @@ public static class AssaultCommander
         AssaultRecord? record, List<AssaultFront> fronts, int ladders)
     {
         AssaultBalanceDef rules = sim.Content.Assault;
-        Forces forces = ForcesOf(sim, world, context.Members);
+        Forces forces = ForcesOf(sim, world, context.Members, context.Player);
         IReadOnlyList<ItemAmountDef> ladderCost = sim.Content.Siege.LadderCost ?? [];
-        if (context.Player && ladderCost.Count > 0 && !Buildings.Construction.CanPay(sim, ladderCost))
+        // Step 4, wave 4.10 (A3-19): a campaign with a wagon train pays out of its siege stock instead.
+        bool? train = context.Player && context.Members.Count > 0 ? Raids.WagonRules.TryPay(sim, context.Members[0], ladderCost, spend: false) : null;
+        if (context.Player && ladderCost.Count > 0 && !(train ?? Buildings.Construction.CanPay(sim, ladderCost)))
         {
             forces = forces with { Placers = 0 }; // the player's ladders are paid out of the storages: without the wood there are none
         }
@@ -288,10 +295,16 @@ public static class AssaultCommander
         }
 
         bool anyOpen = record.Fronts.Any(p => IsOpen(world, context, p, fronts));
+        // Step 4, wave 4.11 (AX75): the player's guns get their crews (the last melee fighters), who stand by them instead of storming.
+        HashSet<EntityId> crews = context.Player ? [.. Batteries.Crews(sim, world, context.Members).SelectMany(b => b.Crew)] : [];
         foreach (EntityId member in context.Members)
         {
             UnitDef unit = sim.Content.Get<UnitDef>(world.Combatants.Get(member).Unit);
-            if (unit.Engine is not null)
+            if (crews.Contains(member))
+            {
+                SetRole(world, member, PartyRole.Crew);
+            }
+            else if (unit.Engine is not null)
             {
                 SetRole(world, member, PartyRole.Crew);
             }
@@ -356,9 +369,27 @@ public static class AssaultCommander
             opened ??= IsOpen(world, context, pick, fronts) ? pick : null;
         }
 
+        // Step 4, wave 4.11 (AX75): the player's guns go to their posts against the ram's front and their crews stand by them (Batteries); before,
+        // a catapult walked to the gate like a ram, with nobody by it, and never shot.
+        HashSet<EntityId> manned = [];
+        if (context.Player)
+        {
+            List<Battery> batteries = Batteries.Crews(sim, world, context.Members);
+            foreach (Battery battery in batteries)
+            {
+                manned.Add(battery.Gun);
+                manned.UnionWith(battery.Crew);
+            }
+
+            if (batteries.Count > 0 && budget > 0)
+            {
+                budget -= Batteries.Lead(sim, world, batteries, GateFront(record, fronts).Tile, party.EntryTile, budget);
+            }
+        }
+
         foreach (EntityId member in context.Members)
         {
-            if (!world.PartyMembers.TryGet(member, out PartyMember m) || !CombatRules.IsAlive(sim, member))
+            if (manned.Contains(member) || !world.PartyMembers.TryGet(member, out PartyMember m) || !CombatRules.IsAlive(sim, member))
             {
                 continue;
             }
@@ -861,7 +892,8 @@ public static class AssaultCommander
 
     // What the party has for the rating: its living power and the power of its routed, the ram's blows on a gate (thousandths of health a
     // tick), two fighters' blows on a gate without one, its ladder carriers and a step of its fighters.
-    private static Forces ForcesOf(Simulation sim, GameWorld world, IReadOnlyList<EntityId> members)
+    // Step 4, wave 4.11 (AX75): for the player's campaign a gun (Batteries.IsGun: a catapult, a ballista) is no ram of the rating.
+    private static Forces ForcesOf(Simulation sim, GameWorld world, IReadOnlyList<EntityId> members, bool player)
     {
         int power = 0;
         int routed = 0;
@@ -889,7 +921,8 @@ public static class AssaultCommander
             power += strength;
             if (unit.Engine is not null)
             {
-                ram ??= unit.Engine == Mantlets.Kind ? null : unit; // a mantlet strikes no gate (stream 6-M)
+                bool battery = player && Batteries.IsGun(sim.Content, unit) && EngineRules.HasAmmo(sim, world, member, unit);
+                ram ??= unit.Engine == Mantlets.Kind || battery ? null : unit; // a mantlet strikes no gate (stream 6-M)
                 continue;
             }
 

@@ -9,5 +9,7 @@
   "panGesturePixels": 20,
   "panZoomPerUnit": 0.05,
   "lodBelow": 0.5,
-  "edgeVoidShare": 0.1
+  "edgeVoidShare": 0.1,
+  "mapFadeSeconds": 0.4,
+  "travelSpeed": 8
 }

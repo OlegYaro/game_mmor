@@ -41,8 +41,11 @@ public sealed class PacificationContentTests
         ContentCatalog catalog = ContentCatalog.Load(TestPaths.LoadDataSource()).Catalog!;
 
         Assert.Equal((-20, 8, 3), (Delta(catalog, "subjugate_camp"), Delta(catalog, "captive_released"), Delta(catalog, "captive_ransomed")));
-        Assert.Equal((4500, "subjugate_camp", true), (catalog.Factions.Subjugation.SubjugateTicks, catalog.Factions.Subjugation.Reason, catalog.Factions.Subjugation.ReleaseCampAllowed));
-        Assert.Equal(catalog.Races.Max(r => r.SettlementLevels.Count), catalog.Factions.Subjugation.TributeGoldPerDayByLevel.Count);
+        TakeDef take = catalog.Factions.Take; // step 4, wave 4.13 (A3-21, P-341)
+        Assert.Equal((4500, "subjugate_camp", true), (take.TakeTicks, take.Reason, take.ReleaseCampAllowed));
+        Assert.Equal(catalog.Races.Max(r => r.SettlementLevels.Count), take.IncomeGoldPerDayByLevel.Count);
+        Assert.Equal([30, 60, 100], take.IncomeGoldPerDayByLevel);
+        Assert.Equal((24, 4, 8), (take.TerritoryTiles, take.RetakeMinDays, take.RetakeMaxDays));
         Assert.Equal(100, catalog.Factions.FriendPerks.MarketDiscountPermille);
         Assert.Equal((300, 3, "captive_released", "captive_ransomed"), (catalog.Captives.TakeShareStartPermille, catalog.Captives.MaxCaptives, catalog.Captives.ReleasedReason, catalog.Captives.RansomedReason));
 
@@ -57,7 +60,7 @@ public sealed class PacificationContentTests
     public void TheNewEnumValuesAreNamedForTheSave()
     {
         Assert.Equal("subjugated", FactionNames.SettlementStates[(int)SettlementState.Subjugated]);
-        Assert.Equal("subjugate", FactionNames.AssaultModes[(int)AssaultMode.Subjugate]);
+        Assert.Equal("take", FactionNames.AssaultModes[(int)AssaultMode.Take]); // step 4, wave 4.13: the save's name of «Взять»
         Assert.Equal(Enum.GetValues<SettlementState>().Length, FactionNames.SettlementStates.Count);
         Assert.Equal(Enum.GetValues<AssaultMode>().Length, FactionNames.AssaultModes.Count);
     }
@@ -67,10 +70,12 @@ public sealed class PacificationContentTests
     public void BadSubjugationAndFriendDataIsRejected()
     {
         const string F = "balance/factions.json";
-        AssertSingleError(LoadWith(F, i => i["subjugation"]!["reason"] = "nope"), ContentErrorKind.Reference, F, "$.items[0].subjugation.reason");
-        AssertSingleError(LoadWith(F, i => i["subjugation"]!["subjugateTicks"] = 0), ContentErrorKind.Validation, F, "$.items[0].subjugation.subjugateTicks");
-        AssertSingleError(LoadWith(F, i => i["subjugation"]!["tributeGoldPerDayByLevel"] = new JsonArray(15, 30)), ContentErrorKind.Validation, F, "$.items[0].subjugation.tributeGoldPerDayByLevel");
-        AssertSingleError(LoadWith(F, i => i["subjugation"]!["tributeGoldPerDayByLevel"] = new JsonArray(15, 30, 20)), ContentErrorKind.Validation, F, "$.items[0].subjugation.tributeGoldPerDayByLevel[2]");
+        AssertSingleError(LoadWith(F, i => i["take"]!["reason"] = "nope"), ContentErrorKind.Reference, F, "$.items[0].take.reason");
+        AssertSingleError(LoadWith(F, i => i["take"]!["takeTicks"] = 0), ContentErrorKind.Validation, F, "$.items[0].take.takeTicks");
+        AssertSingleError(LoadWith(F, i => i["take"]!["incomeGoldPerDayByLevel"] = new JsonArray(15, 30)), ContentErrorKind.Validation, F, "$.items[0].take.incomeGoldPerDayByLevel");
+        AssertSingleError(LoadWith(F, i => i["take"]!["incomeGoldPerDayByLevel"] = new JsonArray(15, 30, 20)), ContentErrorKind.Validation, F, "$.items[0].take.incomeGoldPerDayByLevel[2]");
+        AssertSingleError(LoadWith(F, i => i["take"]!["retakeMinDays"] = 9), ContentErrorKind.Validation, F, "$.items[0].take.retakeMinDays");
+        AssertSingleError(LoadWith(F, i => i["take"]!["territoryTiles"] = -1), ContentErrorKind.Validation, F, "$.items[0].take.territoryTiles");
         AssertSingleError(LoadWith(F, i => i["friendPerks"]!["marketDiscountPermille"] = 1001), ContentErrorKind.Validation, F, "$.items[0].friendPerks.marketDiscountPermille");
 
         // Step 5: the friend's discount never lets a good be bought below its sale price.

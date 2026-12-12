@@ -21,20 +21,20 @@
       "dematerializeQuietTicks": 375,
       "friendOfEvilReason": "friend_of_evil",
       "debugReason": "debug",
-      "playerRaidFighters": 64,
-      "playerRaidFightersByEra": [24, 24, 40, 64],
+      "playerRaidFighters": 240,
+      "playerRaidFightersByEra": [24, 48, 120, 240],
       "playerRaidMaxEngagedHours": 24,
       "playerRaidAloneHours": 1,
       "plunderReason": "raid_loot",
       "destroyReason": "settlement_destroyed",
-      "subjugation": {
-        "subjugateTicks": 4500,
-        "tributeGoldPerDayByLevel": [15, 30, 60],
+      "take": {
+        "takeTicks": 4500,
+        "incomeGoldPerDayByLevel": [30, 60, 100],
         "reason": "subjugate_camp",
         "releaseCampAllowed": true,
-        "holdRelation": -30,
-        "holdTiles": 24,
-        "unheldDecayPermille": 100
+        "territoryTiles": 24,
+        "retakeMinDays": 4,
+        "retakeMaxDays": 8
       },
       "friendPerks": { "marketDiscountPermille": 100 }
     }

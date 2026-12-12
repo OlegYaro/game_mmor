@@ -139,8 +139,8 @@ public sealed class AssaultCommanderTests(ITestOutputHelper output)
     [Trait("Req", "FR-WAR-05")]
     public void ThePlanBuysARamForAWholeGateWhenTheCampKnowsTheRam()
     {
-        (Simulation sim, _) = NewTown(villagers: 1);
-        RaceDef orcs = Data.Races.Single(r => r.Id == "orc");
+        (Simulation sim, _) = NewTown(villagers: 1, content: Sim.SimTestData.WarReadyNoFirstRaidFloor); // step 4, wave 4.4: the plan without the readiness's gates
+        RaceDef orcs = sim.Content.Races.Single(r => r.Id == "orc");
         int stronghold = orcs.SettlementLevels.Count - 1;
         Assert.True(orcs.Knows(stronghold, "siege_ram"));
         DefId ram = Id("orc_ram");

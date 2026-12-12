@@ -60,6 +60,9 @@ public partial class CombatLayer : Node2D
     /// <summary>Width of a squad's plaque in pixels (03_combat_design §2.6).</summary>
     public const float PlaqueWidth = 28f;
 
+    /// <summary>Step 4 wave 4.8 (VIS-20): height in pixels of each of the two bars (strength, morale) under a banner's cloth.</summary>
+    public const float BannerBarHeight = 2f;
+
     /// <summary>Height of a squad's plaque in pixels.</summary>
     public const float PlaqueHeight = 6f;
 
@@ -457,10 +460,25 @@ public partial class CombatLayer : Node2D
     /// Q18: the material of a resident of the player in look variant <paramref name="variant"/>: the tunic of its squad's
     /// colour and the outline of the player's side, or null when it is in no squad (it keeps its plain look).
     /// </summary>
-    public Material? LookOf(EntityId resident, int variant) =>
-        _sim is not null && _squadOf.TryGetValue(resident, out int number)
-            ? MaterialOf(variant, SquadColors.PlayerSide, SquadColors.IndexOf(SquadColors.PlayerSide, number))
-            : null;
+    public Material? LookOf(EntityId resident, int variant)
+    {
+        if (_sim is null)
+        {
+            return null;
+        }
+
+        // Step 4 wave 4.8 (VIS-20): a regiment wears its colour of the family's palette, the garrison (a soldier of no regiment)
+        // the family's field tincture, the militia linen; anyone else keeps the plain look.
+        _squadOf.TryGetValue(resident, out int number);
+        bool militia = Core.Raids.AlarmRules.IsMilitia(_sim, resident);
+        bool soldier = _sim.World is { } world && world.Residents.TryGet(resident, out Resident r) && Game.Ui.ResidentFaces.IsSoldier(_sim, r);
+        if (number <= 0 && !militia && !soldier)
+        {
+            return null;
+        }
+
+        return MaterialOf(variant, SquadColors.PlayerSide, FamilyCrest.WornIndex(FamilyArmsStore.Current, number, militia, soldier));
+    }
 
     /// <summary>The ids of the enemy fighters shown, in no particular order.</summary>
     public IEnumerable<EntityId> Enemies => _slots.Keys.Where(IsForeign);
@@ -832,7 +850,7 @@ public partial class CombatLayer : Node2D
             {
                 key = (1L << 40) | (uint)number;
                 total = 0;
-                colour = SquadColors.IndexOf(SquadColors.PlayerSide, number);
+                colour = FamilyCrest.WornIndex(FamilyArmsStore.Current, number, Core.Raids.AlarmRules.IsMilitia(_sim!, entity), soldier: false);
             }
             else if (world.PartyMembers.TryGet(entity, out PartyMember member))
             {
@@ -850,6 +868,7 @@ public partial class CombatLayer : Node2D
                     : 0;
                 key = (3L << 40) | ((long)SideOf(combatant.Faction) << 32) | (uint)block;
                 total = 0;
+                colour = combatant.Faction == FactionIds.Player ? FamilyCrest.PrimaryColour : 0; // the garrison wears the family's colour
             }
 
             if (!_groups.TryGetValue(key, out Group? group))
@@ -1050,8 +1069,13 @@ public partial class CombatLayer : Node2D
 
         material?.SetShaderParameter("outline_color", _sideColors[side]);
         material?.SetShaderParameter("outline_on", _outline ? 1f : 0f);
-        (float r, float g, float b) = SquadColors.Of(side, colour);
+        (float r, float g, float b) = FamilyCrest.ColourOf(FamilyArmsStore.Current, side, colour);
         material?.SetShaderParameter("tunic_color", new Vector3(r, g, b));
+        if (side == SquadColors.OtherSide)
+        {
+            // Step 4 wave 4.8 (VIS-20): an orc's skin is 15 % lighter than a man's, so the sides read apart at a glance.
+            material?.SetShaderParameter("skin_tint", new Vector3(FamilyCrest.OrcSkinLift, FamilyCrest.OrcSkinLift, FamilyCrest.OrcSkinLift));
+        }
         material?.SetShaderParameter("tunic_on", 1f);
         _materials[(variant, side, colour)] = material;
         return material;
@@ -1388,9 +1412,10 @@ public partial class CombatLayer : Node2D
             }
         }
 
-        foreach (Group group in _groups.Values)
+        // Step 4 wave 4.8 (VIS-20): a squad with its banner up shows its strength and morale on the cloth; the plaque is for the rest.
+        foreach ((long key, Group group) in _groups)
         {
-            if (group.Shown)
+            if (group.Shown && !_banners.ContainsKey(key))
             {
                 DrawPlaque(canvas, group);
             }
@@ -1423,10 +1448,17 @@ public partial class CombatLayer : Node2D
         const float Pole = SquadColors.PoleHeight + 6f;
         var foot = new Vector2(MathF.Round(bearer.X + 4f), MathF.Round(bearer.Y - SquadColors.HandRise + 6f));
         float alpha = Mathf.Lerp(1f, SquadColors.FallenAlpha, tilt);
-        (float r, float g, float b) = SquadColors.Of(group.Side, group.Colour);
+        FamilyArms? family = group.Side == SquadColors.PlayerSide ? FamilyArmsStore.Current : null;
+        (float r, float g, float b) = FamilyCrest.ColourOf(family, group.Side, group.Colour);
         var cloth = new Color(r, g, b, alpha);
         Color shade = new(cloth.R * 0.78f, cloth.G * 0.78f, cloth.B * 0.78f, alpha);
         Color side = _sideColors[group.Side] with { A = alpha };
+        if (family is { } own)
+        {
+            // Step 4 wave 4.8 (VIS-15): the hoist of the player's banners is the family's second colour.
+            (float sr, float sg, float sb) = FamilyCrest.SecondOf(own);
+            side = new Color(sr, sg, sb, alpha);
+        }
         Color ink = new(0.06f, 0.05f, 0.07f, 0.9f * alpha);
 
         canvas.DrawSetTransform(foot, Mathf.DegToRad(SquadColors.AngleOf(tilt)), Vector2.One);
@@ -1445,6 +1477,20 @@ public partial class CombatLayer : Node2D
             // Q28 (VIS-26): the clan's shield on the cloth of a raid from an orc camp.
             ClanShield.Draw(canvas, new Vector2(1 + ((W - 6) / 2) + 1, top + (H / 2)), H - 2, arms, alpha);
         }
+        else if (family is { } crest && group.Colour != FamilyCrest.LinenColour)
+        {
+            // Step 4 wave 4.8 (VIS-15): the family's shield on the cloth of a regiment.
+            FamilyShield.Draw(canvas, new Vector2(1 + ((W - 6) / 2) + 1, top + (H / 2)), H - 2, crest, alpha);
+        }
+
+        // Step 4 wave 4.8 (VIS-20): under the cloth the strength (the squad's health) and the morale (the share not fleeing) of the
+        // regiment, which the banner shows instead of the plaque.
+        float strength = group.MaxHp <= 0 ? 0f : Math.Clamp((float)group.Hp / group.MaxHp, 0f, 1f);
+        float steady = group.Alive <= 0 ? 0f : 1f - ((float)group.Fleeing / group.Alive);
+        float barTop = top + H + 1;
+        canvas.DrawRect(new Rect2(0, barTop - 1, W + 2, (2 * BannerBarHeight) + 1), _plaqueBack with { A = _plaqueBack.A * alpha });
+        canvas.DrawRect(new Rect2(1, barTop, Mathf.Max(1f, W * strength), BannerBarHeight), HealthColor(strength) with { A = alpha });
+        canvas.DrawRect(new Rect2(1, barTop + BannerBarHeight, Mathf.Max(1f, W * steady), BannerBarHeight), MoraleColor(steady) with { A = alpha });
 
         canvas.DrawRect(new Rect2(-2, -Pole - 3, 4, 3), new Color(0.91f, 0.79f, 0.35f));
         canvas.DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
@@ -1521,6 +1567,9 @@ public partial class CombatLayer : Node2D
         Color morale = group.Fleeing * 2 > group.Alive ? Colors.White : group.Fleeing > 0 ? new Color(0.95f, 0.85f, 0.25f) : new Color(0.35f, 0.85f, 0.35f);
         canvas.DrawRect(new Rect2(left + PlaqueWidth - 3, y + 1, 3, 3), morale);
     }
+
+    // Step 4 wave 4.8: green while the regiment holds, amber as it wavers, white when it breaks.
+    private static Color MoraleColor(float steady) => steady > 0.75f ? new Color(0.35f, 0.85f, 0.35f) : steady > 0.5f ? new Color(0.95f, 0.85f, 0.25f) : Colors.White;
 
     private static Color HealthColor(float fraction) => new(Mathf.Clamp(2f * (1f - fraction), 0f, 1f), Mathf.Clamp(2f * fraction, 0f, 1f), 0.15f);
 

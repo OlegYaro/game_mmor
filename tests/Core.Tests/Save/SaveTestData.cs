@@ -36,6 +36,7 @@ internal static class SaveTestData
         ["travel"] = BuildTravelSlice,
         ["labor"] = BuildLaborSlice,
         ["raid"] = BuildRaidSlice,
+        ["track"] = BuildTrackSlice,
         ["chief"] = BuildChiefSlice,
         ["march"] = BuildMarchSlice,
     };
@@ -216,7 +217,7 @@ internal static class SaveTestData
         GameWorld world = sim.World!;
         Position hero = sim.Positions.Get(world.HeroEntity);
         sim.Enqueue(new SetAlarmCommand(true));
-        sim.Enqueue(new CommandMoveCommand(new UnitSelection([world.Residents.Entities[0], world.Residents.Entities[1]]), hero.TileX, hero.TileY));
+        sim.EnqueueMove(new UnitSelection([world.Residents.Entities[0], world.Residents.Entities[1]]), hero.TileX, hero.TileY);
         sim.Enqueue(new DevRelationCommand("orc", -10));
         return sim;
     }
@@ -246,7 +247,8 @@ internal static class SaveTestData
         Core.Tests.Jobs.JobTestWorld.Recruit(sim, barracks, 2);
         GameWorld world = sim.World!;
         StepAtMost(sim, () => Core.Jobs.WorkCrews.Of(world, barracks).Count == 2, 10_000);
-        StepAtMost(sim, () => Core.Jobs.WorkCrews.Of(world, barracks).Any(r => world.Residents.Get(r).TrainCycles >= 1), 5000);
+        StepAtMost(sim, () => Core.Jobs.WorkCrews.Of(world, barracks).Any(r => world.Jobs.TryGet(r, out Core.Jobs.ResidentJob job)
+            && job is { Kind: Core.Jobs.JobKind.Service, Phase: Core.Jobs.JobPhase.Working }), 5000); // step 4 wave 4.6: on service, no training
         sim.Step(100);
         sim.Enqueue(new SetAlarmCommand(true));
         sim.Enqueue(new AssignWorkerCommand(barracks, 1));
@@ -313,7 +315,7 @@ internal static class SaveTestData
     /// <summary>
     /// A normal 64² game; wood and stone given in tick 1; a campfire and a storage near the hero, a sword and a bow put into the storage;
     /// a farmer and a lumberjack spawned and recruited by choice into a barracks put straight into the world (the farmer a swordsman, the
-    /// lumberjack an archer); the archer is sent (command_move) to a tile next to the campfire; squad 1 is the swordsman and the archer,
+    /// lumberjack an archer); the archer is sent (unit_order move) to a tile next to the campfire; squad 1 is the swordsman and the archer,
     /// squad 3 the archer alone after it; the save is taken 200 ticks later with two commands pending: squad 1 cleared and the archer
     /// released.
     /// </summary>
@@ -336,12 +338,12 @@ internal static class SaveTestData
         sim.Enqueue(new RecruitSoldierCommand(barracks, lumberjack, "archer"));
         sim.Step();
         Position hero = sim.Positions.Get(world.HeroEntity);
-        sim.Enqueue(new CommandMoveCommand(new UnitSelection([lumberjack]), hero.TileX, hero.TileY + 2));
+        sim.EnqueueMove(new UnitSelection([lumberjack]), hero.TileX, hero.TileY + 2);
         sim.Enqueue(new SetSquadCommand(1, new UnitSelection([farmer, lumberjack])));
         sim.Enqueue(new SetSquadCommand(3, new UnitSelection([lumberjack])));
         sim.Step(200);
-        sim.Enqueue(new ClearSquadCommand(1));
-        sim.Enqueue(new CommandReleaseCommand(new UnitSelection([lumberjack])));
+        sim.Enqueue(new SetSquadCommand(1, new UnitSelection([])));
+        sim.Enqueue(UnitOrderCommand.Release(new UnitSelection([lumberjack])));
         return sim;
     }
 
@@ -547,6 +549,51 @@ internal static class SaveTestData
         RaidRules.BeginRetreat(sim, party.Id);
         Heroes.HeroTestWorld.StepUntil(sim, () => War.RaidTestWorld.Members(sim, party).Any(m => world.Inventories.TryGet(m, out Core.Heroes.Inventory pack) && pack.UsedStacks > 0)
             || world.Factions.Parties.Count == 0 || world.Factions.Parties[0].State == PartyState.Returning, 3000);
+        sim.Enqueue(new SetStockLimitCommand("wood", 100));
+        return sim;
+    }
+
+    /// <summary>
+    /// Step 3b (A2-01, A2-06): the raid's game of <see cref="BuildRaidSlice"/> on its own seed and a 128² map (on 64² the camp in the corner is
+    /// explored from the start); the raid is turned to retreat once on the map and
+    /// played out until it ends (its trails laid there and back); a farmer goes on its track and the save is taken a few ticks into his reading
+    /// of the trail, with one command pending: wood held at 100.
+    /// </summary>
+    public static Simulation BuildTrackSlice()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.NoFirstRaidFloor, new NewGameOptions(0x5A5E_0019, 128, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 200));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        EntityId storage = PlaceAndBuild(sim, "storage", 2);
+        PlaceAndBuild(sim, "house", 2);
+        GameWorld world = sim.World!;
+        for (int i = 0; i < 4; i++)
+        {
+            Jobs.JobTestWorld.SpawnIdle(sim, "farmer");
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            Jobs.JobTestWorld.SpawnIdle(sim, "guard");
+        }
+
+        Jobs.JobTestWorld.Fill(sim, storage, "berries", 200);
+        War.RaidTestWorld.AddCamp(sim, War.RaidTestWorld.Orc);
+        War.RaidTestWorld.EndGrace(sim);
+        PartyRecord party = War.RaidTestWorld.ForceRaid(sim);
+        War.RaidTestWorld.StepUntil(sim, PartyState.Engaged);
+        RaidRules.BeginRetreat(sim, party.Id);
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Factions.LastRaid is not null, 9000);
+        Assert.Null(Scouting.WhyNotTrack(sim));
+        sim.Enqueue(new TrackRaidCommand());
+        sim.Step();
+        Assert.Single(world.Scouting.Trips);
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Scouting.Trips.Count == 0 || world.Scouting.Trips[0].Mode != ScoutMode.ToTrail, 3000);
+        sim.Step(7);
+        Assert.True(world.Scouting.Trips.Count == 1 && world.Scouting.Trips[0].Searching, "saved while he reads the trail");
+        Assert.False(world.Factions.Trails.IsDefault);
         sim.Enqueue(new SetStockLimitCommand("wood", 100));
         return sim;
     }

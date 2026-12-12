@@ -102,7 +102,7 @@ public sealed class AdvisorTests
         Assert.Equal(
             ["gather_wood", "light_fire", "build_house", "build_storage", "plant_field", "raid_militia", "enemy_near", "need_food", "need_farmer", "need_fields",
                 "need_house", "need_room", "spare_house", "need_harvest", "winter_food", "winter_wood", "prepare_raid", "guard_after_raid", "low_prosperity",
-                "house_limit", "no_lumberjacks", "no_stonemasons"],
+                "house_limit", "abducted", "no_lumberjacks", "no_stonemasons"],
             Data.Problems.Select(p => p.Id));
         foreach (ProblemDef problem in Data.Problems)
         {
@@ -558,6 +558,37 @@ public sealed class AdvisorTests
         Assert.Equal(new FixAction(FixIntent.Command, new CallMilitiaCommand(true)), AdvisorFixes.Resolve(sim, StateOf(sim, "raid_militia")));
     }
 
+    // Step 3b, wave 3б.11 (A2-19): a resident held by a camp is the problem «уведён житель», its fix opens the board of the clues; one still in a
+    // raider's hands on the map is not (the fight's business), and he home again ends it.
+    [Fact]
+    [Trait("Req", "FR-WAR-05")]
+    public void AResidentHeldByACampIsAProblemWhoseFixOpensTheSearch()
+    {
+        (Simulation sim, _) = War.RaidTestWorld.NewTown(villagers: 1);
+        GameWorld world = sim.World!;
+        Assert.True(StateOf(sim, "abducted").Met);
+        byte orc = War.RaidTestWorld.Orc;
+        int camp = world.Factions.Settlements[0].Id;
+        EntityId resident = world.Residents.Entities[0];
+        Core.Travel.TravelRules.TakeOff(sim, world, resident);
+        int party = world.Factions.NextPartyId++;
+        world.Factions.CaptivesList.Add(new CaptiveRecord(world.Factions.NextCaptiveId++, orc, FactionIds.Player, camp, world.Combatants.Get(resident).Unit, sim.Tick,
+            Resident: resident, Party: party));
+
+        // In the raid's hands on the map: not yet.
+        world.Factions.PartiesList.Add(new PartyRecord(party, orc, PartyKind.Raid, camp, Core.Buildings.Building.PlayerSettlement, 30, [],
+            PartyState.Retreating, sim.Tick, sim.Tick, sim.Tick, sim.Tick, -1, 3, -1));
+        Assert.True(StateOf(sim, "abducted").Met);
+
+        world.Factions.PartiesList.Clear();
+        ProblemState held = StateOf(sim, "abducted");
+        Assert.False(held.Met);
+        Assert.Equal(new FixAction(FixIntent.Search), AdvisorFixes.Resolve(sim, held));
+
+        AbductionRules.OnHolderTaken(sim, world, camp);
+        Assert.True(StateOf(sim, "abducted").Met);
+    }
+
     [Fact]
     public void TheArcIsCoresAndItsLastMilestoneReachesTheGoalOfTheGame()
     {
@@ -609,9 +640,11 @@ public sealed class AdvisorTests
     {
         Assert.Equal(
             ["become_village", "staff_sawmill", "staff_stonecutter", "bread_chain", "storage_two", "houses_two", "become_town", "iron_chain",
-                "houses_three", "scout_camp", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint", "become_fortress"],
+                "houses_three", "scout_camp", "burn_stand", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint", "become_fortress"],
             Data.Steps.Select(s => s.Id));
-        Assert.Equal(["scout_camp", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint"], Data.Steps.Where(Advisor.IsPlan).Select(s => s.Id));
+        Assert.Equal(["scout_camp", "burn_stand", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint"],
+            Data.Steps.Where(Advisor.IsPlan).Select(s => s.Id));
+        Assert.Equal(AdviceConditionKind.StandFound, Data.Steps.Single(s => s.Id == "burn_stand").When!.Single().Kind); // step 3b, wave 3б.9
         Assert.Equal(6, Data.Steps.Single(s => s.Id == "take_warcamp").When!.Single(c => c.Kind == AdviceConditionKind.Soldiers).Count); // AX14
 
         Simulation sim = NewGame();
@@ -634,6 +667,20 @@ public sealed class AdvisorTests
         Assert.True(sim.Content.TryGetId("siege_catapult", out Core.Content.DefId catapult));
         world.Engines.Learn(catapult);
         Assert.True(Of("find_catapult_blueprint").Met);
+
+        // Step 3b, wave 3б.9 (A2-17): a stand of the clan, found once the player knows it, burnt once it is taken (a stand left is not).
+        int standId = camp + 2;
+        world.Factions.SettlementsList.Add(new SettlementRecord(standId, orc, 0, 3, 0, 0, 0, SettlementState.Strategic, FactionTable.Never, AssaultMode.None,
+            FactionTable.Never) with { Kind = SettlementKind.Stand, Owner = camp, LeaveTick = sim.Tick + 5000 });
+        Assert.Empty(StandRules.Found(sim));
+        Assert.False(Of("burn_stand").Met);
+        world.Factions.Intel.Set(new IntelRecord(FactionIds.Player, standId, sim.Tick, 4, 4, 0, 0, 0, 0, false, [], 0, sim.Tick));
+        Assert.Equal([standId], StandRules.Found(sim).Select(s => s.Id));
+        at = world.Factions.SettlementsList.FindIndex(s => s.Id == standId);
+        world.Factions.SettlementsList[at] = world.Factions.SettlementsList[at] with { State = SettlementState.Destroyed };
+        Assert.False(Of("burn_stand").Met);
+        world.Factions.SettlementsList[at] = world.Factions.SettlementsList[at] with { LeaveTick = FactionTable.Never };
+        Assert.True(Of("burn_stand").Met);
     }
 
     /// <summary>

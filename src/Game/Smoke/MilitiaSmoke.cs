@@ -153,7 +153,7 @@ public static class MilitiaSmoke
         // A move 12 tiles away: three distinct cells, held as the player's posts once there.
         int gx = start.X + 12;
         int gy = start.Y;
-        host.Send(new CommandMoveCommand(new UnitSelection(guards), gx, gy));
+        host.Send(UnitOrderCommand.Move(new UnitSelection(guards), (gy * world.Size) + gx));
         sim.Step();
         int[] cells = [.. guards.Select(g => world.CombatOrders.TryGet(g, out CombatOrder o) ? o.Tile : -1)];
         if (cells.Any(c => c < 0) || cells.Distinct().Count() != 3)
@@ -162,7 +162,7 @@ public static class MilitiaSmoke
         }
 
         mode.ClearSelection();
-        host.Send(new CommandReleaseCommand(new UnitSelection(guards)));
+        host.Send(UnitOrderCommand.Release(new UnitSelection(guards)));
         sim.Step();
         GD.Print("Smoke militia: squad 1 marches under one banner, a click on it selects the squad, a move gives distinct cells");
         return null;

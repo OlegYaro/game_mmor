@@ -7,7 +7,7 @@ using Godot;
 namespace Game.World;
 
 /// <summary>
-/// World camera (FR-UI-05, ADR 0031): W, A, S, D and the arrows (<see cref="WasdPanEnabled"/>), the screen edge, middle-drag and a
+/// World camera (FR-UI-05, ADR 0031): the arrows (and W, A, S, D where the chief does not take them, <see cref="WasdPanEnabled"/>), the screen edge, middle-drag and a
 /// two-finger trackpad scroll pan; the wheel, a pinch and +/- zoom through the steps of <c>data/ui/camera.json</c> towards the point
 /// under the cursor (also while following: the zoom then lets the target go, <c>F</c> follows it again). A change of step glides in the logarithm of the zoom; at rest the zoom is exactly a step
 /// and the centre lies on the grid of <c>1/zoom</c> world pixels, so the pixel art stays sharp. Wheel and gesture events over a
@@ -108,8 +108,9 @@ public partial class WorldCamera : Camera2D
     public bool KeyPanEnabled { get; set; } = true;
 
     /// <summary>
-    /// When false W, A, S and D do not pan. Since step 2 wave 2.7 (P-257, ADR 0041: the chief is a banner, not steered by keys) they pan
-    /// everywhere — the city, the battle, the menu backdrop; the switch stays for a view that wants the keys for itself.
+    /// When false W, A, S and D do not pan. The owner's rule of 12.12.2026 (P-348, ADR 0041): in a game outside the battle mode they walk
+    /// the chief while he is in the player's hands (<c>Game.Gameplay.PlayerInput</c> switches this off then); in the battle mode, while the
+    /// chief is out of the player's hands and on the menu backdrop they pan.
     /// </summary>
     public bool WasdPanEnabled { get; set; } = true;
 
@@ -266,12 +267,33 @@ public partial class WorldCamera : Camera2D
     /// </summary>
     public void StepZoom(int direction, Vector2? screenAnchor = null)
     {
-        if (direction == 0 || !_motion.Step(direction))
+        if (direction == 0)
         {
             return;
         }
 
+        if (!_motion.Step(direction))
+        {
+            AskForMap(direction);
+            return;
+        }
+
         AnchorAt(screenAnchor);
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.9 (UX-28, P-337): raised when the player zooms out past the widest step (<see cref="MapZoomRules.OnCameraStep"/>); the
+    /// game root opens the window «Мир» then, as the camera's farthest step. Never raised while a battle theatre holds the camera.
+    /// </summary>
+    public event Action? MapRequested;
+
+    // A step out of the widest zoom is the map's: the owner of the camera decides whether it is open already.
+    private void AskForMap(int direction)
+    {
+        if (TheatreBounds is null && !InScene && MapZoomRules.OnCameraStep(_motion.Target, direction, mapOpen: false) == MapZoomAction.OpenMap)
+        {
+            MapRequested?.Invoke();
+        }
     }
 
     /// <summary>Returns to the follow target if there is one, otherwise centres on <see cref="HomeTile"/>.</summary>
@@ -557,6 +579,10 @@ public partial class WorldCamera : Camera2D
                     if (steps != 0 && _motion.Step(steps))
                     {
                         AnchorAt(wheel.Position);
+                    }
+                    else if (steps != 0)
+                    {
+                        AskForMap(steps);
                     }
 
                     GetViewport().SetInputAsHandled();
@@ -922,7 +948,7 @@ public partial class WorldCamera : Camera2D
             GD.PushError($"Camera: {path} is invalid ({e.Message}); the camera rests on zoom 1 alone.");
         }
 
-        return new CameraFile([1f], 1f, 0.25f, 0.25f, 0.15f, 0.5f, 20f, 0.05f, 0f, 0f);
+        return new CameraFile([1f], 1f, 0.25f, 0.25f, 0.15f, 0.5f, 20f, 0.05f, 0f, 0f, 0f, 8);
     }
 
     // Keeps the centre inside the map diamond at the zoom now.

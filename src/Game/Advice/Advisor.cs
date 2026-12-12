@@ -18,6 +18,11 @@ namespace Game.Advice;
 /// <param name="Met">True when it holds.</param>
 public readonly record struct ConditionState(AdviceCondition Condition, long Current, long Target, bool Met);
 
+/// <summary>Step 4, wave 4.3 (A2-28): a tick of the first raid's lesson as it stands now.</summary>
+/// <param name="Id">The tick's id (text <c>goal.first_raid.&lt;id&gt;</c>).</param>
+/// <param name="State">Its condition now.</param>
+public readonly record struct LessonTickState(string Id, ConditionState State);
+
 /// <summary>A problem with every condition as it stands now.</summary>
 /// <param name="Def">The problem.</param>
 /// <param name="Conditions">Its conditions, in data order.</param>
@@ -494,7 +499,7 @@ public sealed class Advisor
                 met = current >= target;
                 break;
             case AdviceConditionKind.Population:
-                current = world?.Residents.Count ?? 0;
+                current = world is null ? 0 : Construction.SettlementPopulation(sim); // step 4, wave 4.5: servicemen are no residents
                 met = current >= target;
                 break;
             case AdviceConditionKind.Era:
@@ -564,7 +569,8 @@ public sealed class Advisor
                 met = current >= target;
                 break;
             case AdviceConditionKind.CampTaken:
-                current = world?.Factions.Settlements.Count(s => FactionIds.IsEvil(content, s.Faction) && s.Level + 1 >= c.Level
+                // Step 3b, wave 3б.8: a stand left by its clan is destroyed, but nobody took it.
+                current = world?.Factions.Settlements.Count(s => FactionIds.IsEvil(content, s.Faction) && !s.IsStand && s.Level + 1 >= c.Level
                     && (s.State is SettlementState.Plundered or SettlementState.Destroyed || s.IsSubjugated)) ?? 0;
                 met = current >= target;
                 break;
@@ -605,6 +611,34 @@ public sealed class Advisor
             case AdviceConditionKind.ArmyStrength:
                 // Step 3a, wave 3а.3б (AX14): the best strength in words a campaign would be told against a camp the player knows.
                 current = world is null ? -1 : BestBand(sim, world);
+                met = current >= target;
+                break;
+            case AdviceConditionKind.StandFound:
+                // Step 3b, wave 3б.9 (A2-17): a clan's forward stand the player knows, standing.
+                current = Core.Raids.StandRules.Found(sim).Count;
+                met = current >= target;
+                break;
+            case AdviceConditionKind.StandTaken:
+                current = world is null ? 0 : Core.Raids.StandRules.Taken(world).Count;
+                met = current >= target;
+                break;
+            case AdviceConditionKind.Abducted:
+                // Step 3b, wave 3б.11 (A2-19): the residents held by a camp (the record's raid is over: no carrier walks the map with him).
+                current = world is null ? 0 : Core.Raids.AbductionRules.HeldCount(world);
+                met = current <= target;
+                break;
+            case AdviceConditionKind.Defenders:
+                // Step 4, wave 4.3 (A2-28): the guards, or a militia at the posts.
+                current = world is null ? 0 : CountSoldiers(content, world);
+                met = current >= target || world?.Combat.Militia is not null;
+                break;
+            case AdviceConditionKind.Bell:
+                current = Core.Raids.AlarmRules.IsOn(sim) ? 1 : 0;
+                target = 1;
+                met = current >= target;
+                break;
+            case AdviceConditionKind.Walled:
+                current = world is null ? 0 : CountWalled(sim, world, c.Id!);
                 met = current >= target;
                 break;
             default:
@@ -780,6 +814,39 @@ public sealed class Advisor
         return count;
     }
 
+    // Step 4, wave 4.3 (A2-28): the player's finished buildings of `buildingId` inside the ring of the fortifications (none without a ring).
+    private static int CountWalled(Simulation sim, GameWorld world, string buildingId)
+    {
+        if (!sim.Content.TryGetId(buildingId, out DefId id) || Enclosure.Walled(sim) is not { } area)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        foreach (Building building in world.Buildings.Values)
+        {
+            count += building.Def == id && building.Settlement == Building.PlayerSettlement && building.State != BuildingState.Constructing
+                && !Enclosure.InPosad(sim, area, building) ? 1 : 0;
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// Step 4, wave 4.3 (A2-28): the ticks of the first raid's lesson as they stand now — from the hunter's rumour (the lesson decided) until the first
+    /// raid on the player ends; empty otherwise or without <paramref name="lesson"/>.
+    /// </summary>
+    public static IReadOnlyList<LessonTickState> Lesson(Simulation sim, FirstRaidLessonDef? lesson)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (lesson is null || sim.World is not { } world || Core.Raids.FirstRaidLesson.Party(sim.Content, world) is null)
+        {
+            return [];
+        }
+
+        return [.. lesson.Ticks.Select(t => new LessonTickState(t.Id, Measure(sim, t.Condition)))];
+    }
+
     // Work slots of the player's finished buildings whose work makes residents of `profession` (fields for farmers).
     private static int PlacesOf(Simulation sim, GameWorld world, string profession)
     {
@@ -819,9 +886,10 @@ public sealed class Advisor
         return count;
     }
 
+    // Step 4, wave 4.5 (A3-22): the levy's recruits in training count already — the hint does not ask for more while they drill.
     private static int CountSoldiers(ContentCatalog content, GameWorld world)
     {
-        int count = 0;
+        int count = world.Levy.Trainees.Count;
         foreach (Resident resident in world.Residents.Values)
         {
             count += WorkPriorities.IsSoldier(content.Get<ProfessionDef>(resident.Profession)) ? 1 : 0;

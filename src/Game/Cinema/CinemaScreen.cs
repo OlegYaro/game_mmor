@@ -34,6 +34,9 @@ public partial class CinemaScreen : CanvasLayer
     /// <summary>The title shown, or empty (smoke tests).</summary>
     public string TitleText => _title.Visible ? _title.Text : string.Empty;
 
+    /// <summary>Step 3b wave 3б.17 (VIS-31): the sheet with the scout's way for the scene «Лагерь найден».</summary>
+    public FoundMapView Map { get; private set; } = null!;
+
     /// <summary>True while the raid arrow shows (smoke tests).</summary>
     public bool ArrowShown => _arrow.Visible;
 
@@ -75,6 +78,14 @@ public partial class CinemaScreen : CanvasLayer
         _subtitle.Visible = false;
         titles.AddChild(_subtitle);
         _subWriter = new TypeWriter(_subtitle);
+
+        // Step 3b wave 3б.17 (VIS-31): the sheet with the scout's way, under the title's lines, over the lower half of the screen.
+        Map = new FoundMapView();
+        Map.AnchorLeft = 0.33f;
+        Map.AnchorRight = 0.67f;
+        Map.AnchorTop = 0.45f;
+        Map.AnchorBottom = 0.9f;
+        _root.AddChild(Map);
 
         _arrow = new TextureRect
         {

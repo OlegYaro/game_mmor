@@ -248,13 +248,14 @@ public static class SiegeWorks
             return EngineLimit;
         }
 
-        // Wave 4a (Б13, Б14): the catapult needs the town hall III and its blueprint.
+        // Wave 4a (Б13, Б14): an engine needs its era (and its blueprint where the data asks for one; the catapult's only halves its price, A3-06).
         if (Engines.EngineRules.WhyNotOrder(sim, engine) is { } why)
         {
             return why;
         }
 
-        return Construction.CanPay(sim, engine.Cost) ? null : NoMaterials;
+        // Step 4 (A3-06): the blueprint's discount; wave 4.18 (A3-30): an engine of the arsenal costs nothing.
+        return Heroes.WarTrophyRules.FreeEngines(sim, unit) > 0 || Construction.CanPay(sim, Engines.EngineRules.CostOf(sim, engine)) ? null : NoMaterials;
     }
 
     /// <summary>Executes <see cref="BuildEngineCommand"/> (see the class remarks).</summary>
@@ -269,7 +270,15 @@ public static class SiegeWorks
         GameWorld world = sim.World!;
         EngineDef engine = EnginesOf(sim, building).First(e => string.Equals(e.Unit, unitId, StringComparison.Ordinal));
         sim.Content.TryGetId(unitId, out DefId unit);
-        BuildingRules.Spend(sim, engine.Cost);
+
+        // Step 4, wave 4.18 (A3-30): an engine of the arsenal is free and stands at once; any other is paid and built.
+        bool free = Heroes.WarTrophyRules.TryUseFreeEngine(sim, world, unit);
+        if (!free)
+        {
+            BuildingRules.Spend(sim, Engines.EngineRules.CostOf(sim, engine));
+        }
+
+        long ready = free ? sim.Tick : sim.Tick + engine.BuildTicks;
         List<EngineOrder> orders = world.Combat.EnginesList;
         int at = 0;
         while (at < orders.Count && orders[at].Building.Index < building.Index)
@@ -277,9 +286,9 @@ public static class SiegeWorks
             at++;
         }
 
-        orders.Insert(at, new EngineOrder(building, unit, sim.Tick + engine.BuildTicks));
+        orders.Insert(at, new EngineOrder(building, unit, ready));
         sim.Log.Write(sim.Tick, LogLevel.Info, Fortifications.LogCategory, "{building} builds a {unit}, ready at {tick}", LogField.Of("building", building.ToString()),
-            LogField.Of("unit", unitId), LogField.Of("tick", sim.Tick + engine.BuildTicks));
+            LogField.Of("unit", unitId), LogField.Of("tick", ready));
     }
 
     /// <summary>The cauldrons pour, the engines on order are finished (see the class remarks); part of the construction system.</summary>
@@ -457,7 +466,7 @@ public static class SiegeWorks
                 orders.RemoveAt(i);
                 if (sim.Content.Siege.EngineList.FirstOrDefault(e => string.Equals(e.Unit, unitId, StringComparison.Ordinal)) is { } engine)
                 {
-                    BuildingRules.Deliver(sim, engine.Cost);
+                    BuildingRules.Deliver(sim, Engines.EngineRules.CostOf(sim, engine)); // step 4 (A3-06): the price now (a blueprint found since gives back less)
                 }
 
                 world.AddCombatEvent(sim.Tick, CombatEventKind.EngineBuilt, EntityId.None, order.Building, unitId, "cancelled", -1, -1);
@@ -478,7 +487,7 @@ public static class SiegeWorks
     }
 
     // The nearest passable ground tile (no wall, tower or ladder) around the building's footprint, ring by ring from its middle; -1.
-    private static int GroundTileNear(Simulation sim, GameWorld world, Building b)
+    internal static int GroundTileNear(Simulation sim, GameWorld world, Building b)
     {
         (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
         int cx = b.X + (width / 2);

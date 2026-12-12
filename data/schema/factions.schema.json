@@ -107,7 +107,7 @@
           "playerRaidFighters": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 64
+            "maximum": 1024
           },
           "plunderReason": {
             "type": "string",
@@ -127,15 +127,15 @@
             "minimum": 1,
             "maximum": 1000
           },
-          "subjugation": {
+          "take": {
             "type": "object",
             "properties": {
-              "subjugateTicks": {
+              "takeTicks": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 1000000
               },
-              "tributeGoldPerDayByLevel": {
+              "incomeGoldPerDayByLevel": {
                 "type": "array",
                 "items": {
                   "type": "integer"
@@ -148,36 +148,33 @@
               "releaseCampAllowed": {
                 "type": "boolean"
               },
-              "holdRelation": {
+              "territoryTiles": {
                 "type": "integer",
-                "default": -100,
-                "minimum": -100,
-                "maximum": 100,
-                "description": "Iteration 2 (Б20): the camp is held while its faction's relation is at least this (or an outpost or soldier stands near)."
-              },
-              "holdTiles": {
-                "type": "integer",
-                "default": 0,
                 "minimum": 0,
-                "maximum": 4096,
-                "description": "Iteration 2 (Б20): an outpost or soldier of the player within this many tiles holds the camp; 0: every camp is held."
+                "maximum": 4096
               },
-              "unheldDecayPermille": {
+              "retakeMinDays": {
                 "type": "integer",
-                "default": 0,
                 "minimum": 0,
-                "maximum": 1000,
-                "description": "Iteration 2 (Б20): an unheld camp's tribute falls by this many thousandths of the full tribute a day."
+                "maximum": 1000
+              },
+              "retakeMaxDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
               }
             },
             "required": [
-              "subjugateTicks",
-              "tributeGoldPerDayByLevel",
+              "takeTicks",
+              "incomeGoldPerDayByLevel",
               "reason",
-              "releaseCampAllowed"
+              "releaseCampAllowed",
+              "territoryTiles",
+              "retakeMinDays",
+              "retakeMaxDays"
             ],
             "additionalProperties": false,
-            "description": "Subjugating a camp: the hold, the daily tribute by camp level, the relation reason (wave 6)."
+            "description": "Taking a camp (step 4, wave 4.13, A3-21): the hold, the daily income by camp level, the relation reason, the territory, the retake."
           },
           "friendPerks": {
             "type": "object",
@@ -231,7 +228,7 @@
           "destroyReason",
           "playerRaidMaxEngagedHours",
           "playerRaidAloneHours",
-          "subjugation",
+          "take",
           "friendPerks"
         ],
         "additionalProperties": false

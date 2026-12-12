@@ -315,14 +315,14 @@ public sealed class OwnerRequestsEndToEndTests
             foreach (JobKind kind in JobKinds.WorkTypes)
             {
                 // 27.10.2026: fields are for farmers only.
-                Assert.Equal(kind != JobKind.Train && (kind != JobKind.Farm || worker == farmer), WorkPriorities.Allows(profession, kind));
+                Assert.Equal(kind != JobKind.Service && (kind != JobKind.Farm || worker == farmer), WorkPriorities.Allows(profession, kind));
             }
         }
 
         Assert.False(WorkPriorities.Allows(sim.Content.Get<ProfessionDef>(world.Residents.Get(craftsmen[0]).Profession), JobKind.Forage));
         Assert.Equal(0, world.Residents.Get(craftsmen[0]).Priorities.Get(JobKind.Forage));
 
-        // Two game days: soldiers only train, craftsmen never gather, the lumberjack chops. Wave 3 (К8): the soldiers are paid
+        // Two game days: soldiers only serve, craftsmen never gather, the lumberjack chops. Wave 3 (К8): the soldiers are paid
         // their wages from the treasury, or one leaves a day.
         world.Treasury = 1000;
         long chopped = Flow(sim, LedgerFlow.Gathered, "wood");
@@ -333,7 +333,7 @@ public sealed class OwnerRequestsEndToEndTests
             sim.Step();
             foreach (EntityId soldier in recruits)
             {
-                Assert.Contains(JobOf(sim, soldier).Kind, new[] { JobKind.None, JobKind.Train });
+                Assert.Contains(JobOf(sim, soldier).Kind, new[] { JobKind.None, JobKind.Service });
                 duties.Add(JobBoard.DutyOf(sim, soldier));
             }
 
@@ -344,8 +344,7 @@ public sealed class OwnerRequestsEndToEndTests
         }
 
         Assert.True(Flow(sim, LedgerFlow.Gathered, "wood") > chopped);
-        Assert.Contains(SoldierDuty.Drill, duties);
-        Assert.Contains(SoldierDuty.Patrol, duties);
+        Assert.Contains(SoldierDuty.Service, duties); // step 4 wave 4.6 (CUT-16): service, no drill or patrol
         Assert.All(recruits, s => Assert.True(sim.Entities.IsAlive(s)));
 
         // "+" on a tower takes an archer of the barracks up.
@@ -359,7 +358,7 @@ public sealed class OwnerRequestsEndToEndTests
         // A post of the player outlasts the alarm; the station order puts the other archer on the tower.
         EntityId sentry = recruits[0];
         (int px, int py) = War.CombatTestWorld.PassableAt(sim, War.CombatTestWorld.MeetingTile(sim).X, War.CombatTestWorld.MeetingTile(sim).Y, 6);
-        sim.Enqueue(new CommandMoveCommand(new UnitSelection([sentry]), px, py));
+        sim.EnqueueMove(new UnitSelection([sentry]), px, py);
         StepUntil(sim, () => world.CombatOrders.TryGet(sentry, out CombatOrder o) && o.Kind == CombatOrderKind.Hold, 3000);
         EntityId other = recruits[5] == up ? recruits[4] : recruits[5];
         sim.Enqueue(new CommandStationCommand(new UnitSelection([other]), tower));
@@ -380,7 +379,7 @@ public sealed class OwnerRequestsEndToEndTests
         sim.Enqueue(new SetSquadCommand(3, new UnitSelection([recruits[1]])));
         sim.Step();
         Assert.Equal([(1, recruits[2]), (2, recruits[3]), (3, recruits[1])], Squads.Of(sim).Select(s => (s.Number, s.Members.Single())));
-        sim.Enqueue(new ClearSquadCommand(2));
+        sim.Enqueue(new SetSquadCommand(2, new UnitSelection([])));
         sim.Step();
         SaveLoadResult loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content);
         Assert.Equal(SaveFormat.CurrentVersion, loaded.SourceFormatVersion);

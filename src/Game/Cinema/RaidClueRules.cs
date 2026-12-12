@@ -1,6 +1,7 @@
 using Core.Determinism;
 using Core.Factions;
 using Core.Geometry;
+using Game.World;
 
 namespace Game.Cinema;
 
@@ -71,7 +72,15 @@ public static class RaidClueRules
     /// with <paramref name="homeRadius"/>, or null: no raid ended yet, no entry tile, the record is from the future (a load) or the
     /// clues are gone.
     /// </summary>
-    public static RaidClueSite? Of(LastRaidRecord? raid, int worldSize, int homeX, int homeY, int homeRadius, long now, long ticksPerHour)
+    public static RaidClueSite? Of(LastRaidRecord? raid, int worldSize, int homeX, int homeY, int homeRadius, long now, long ticksPerHour) =>
+        Of(raid, worldSize, homeX, homeY, homeRadius, now, ticksPerHour, town: null);
+
+    /// <summary>
+    /// Like the overload without a town trail; with <paramref name="town"/> (step 3b wave 3б.3, A2-12: the stretch of the way back Core kept
+    /// inside the territory) the trail of clues starts where that stretch ends and runs on the way it was heading, not from the territory's
+    /// edge on the side of the entry tile.
+    /// </summary>
+    public static RaidClueSite? Of(LastRaidRecord? raid, int worldSize, int homeX, int homeY, int homeRadius, long now, long ticksPerHour, TownTrail? town)
     {
         if (raid is null || raid.EntryTile < 0 || worldSize <= 0)
         {
@@ -85,6 +94,15 @@ public static class RaidClueRules
             return null;
         }
 
+        float fade = (float)Math.Clamp((linger - age) * 4.0 / linger, 0.0, 1.0);
+        bool shield = raid.Outcome == RaidOutcome.Repelled || raid.Fallen > 0;
+        int crows = Math.Min(MostCrows, FewestCrows + Math.Max(0, raid.Fallen));
+        int steps = raid.Outcome == RaidOutcome.Repelled ? RoutSteps : WalkOffSteps;
+        if (town is { } stretch && stretch.Source == raid.Source)
+        {
+            return new RaidClueSite(stretch.EndX, stretch.EndY, stretch.DirX, stretch.DirY, steps, shield, crows, fade, raid.EndTick, raid.Source);
+        }
+
         int ex = raid.EntryTile % worldSize;
         int ey = raid.EntryTile / worldSize;
         float dx = ex - homeX;
@@ -93,10 +111,6 @@ public static class RaidClueRules
         (float ux, float uy) = length < 1e-3f ? (0f, -1f) : (dx / length, dy / length);
         // The gate: the territory's edge on that side, or the entry tile itself when it lies inside.
         float reach = Math.Min(Math.Max(0, homeRadius), length);
-        float fade = (float)Math.Clamp((linger - age) * 4.0 / linger, 0.0, 1.0);
-        bool shield = raid.Outcome == RaidOutcome.Repelled || raid.Fallen > 0;
-        int crows = Math.Min(MostCrows, FewestCrows + Math.Max(0, raid.Fallen));
-        int steps = raid.Outcome == RaidOutcome.Repelled ? RoutSteps : WalkOffSteps;
         return new RaidClueSite(homeX + (ux * reach), homeY + (uy * reach), ux, uy, steps, shield, crows, fade, raid.EndTick, raid.Source);
     }
 

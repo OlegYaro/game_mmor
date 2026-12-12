@@ -217,12 +217,15 @@ public static partial class AlarmRules
         MilitiaState? militia = world.Combat.Militia;
 
         // Nothing below adds or removes residents, so the store can be walked in place.
+        Battle.IBattleCity city = Battle.BattleRules.City(sim);
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         for (int i = 0; i < owners.Length; i++)
         {
             EntityId entity = owners[i];
             Resident resident = world.Residents.Get(entity);
-            if (resident.State is ResidentState.Arriving or ResidentState.Leaving || !world.Combatants.TryGet(entity, out Combatant c))
+
+            // Step 3b, wave 3б.11 (A2-19): one off the map (with the hero's travel, or carried off by a raid) is no defender here.
+            if (resident.State is ResidentState.Arriving or ResidentState.Leaving || city.IsAway(entity) || !world.Combatants.TryGet(entity, out Combatant c))
             {
                 continue;
             }
@@ -385,9 +388,15 @@ public static partial class AlarmRules
     }
 
     // The posts of the defenders: the siege hooks' for the threat's direction (at the breach of a standing enemy ladder, wave
-    // 2), or the meeting tiles the threat can get to, nearest to it.
+    // 2), or the meeting tiles the threat can get to, nearest to it. Step 3b, wave 3б.7 (A2-26): the warning names the step, so against
+    // thieves or a foray (no ladder standing) the guards take posts around what they go for instead.
     private static IReadOnlyList<int> Posts(Simulation sim, GameWorld world, int breach)
     {
+        if (breach < 0 && TargetPosts(sim, world) is { Count: > 0 } guarded)
+        {
+            return guarded;
+        }
+
         int threat = ThreatTile(world);
         CompassDirection direction = threat >= 0 ? RaidParty.DirectionFromCenter(sim, world, threat) : CompassDirection.North;
         IReadOnlyList<int> posts = world.SiegeHooks.DefenderPosts(sim, Building.PlayerSettlement, direction, threat, breach);
@@ -437,19 +446,66 @@ public static partial class AlarmRules
         return -1;
     }
 
+    // Step 3b, wave 3б.7 (A2-26): the passable tiles (the player's path search) within CombatBalanceDef.ContactTiles of the target of the
+    // threat's party (RaidTactics.TargetTile: where a raider stands «at» it) when that party is on a step of the ladder that goes for the edge
+    // or a storage, nearest to the target first, then nearest to the party's entry, then by tile index; empty for a party that goes for the
+    // center, has no target or took a commander.
+    private static List<int> TargetPosts(Simulation sim, GameWorld world)
+    {
+        var posts = new List<int>();
+        PartyRecord? party = ThreatParty(world);
+        RaidObjective objective = party is null ? RaidObjective.Center : RaidTiers.ObjectiveOf(sim.Content, party.Tier);
+        int target = party is null || party.Assault is not null || objective == RaidObjective.Center ? -1 : RaidTactics.TargetTile(sim, world, party, objective);
+        if (target < 0)
+        {
+            return posts;
+        }
+
+        Pathfinding.PassabilityGrid grid = world.Pathfinder.Grid;
+        int size = world.Size;
+        int tx = target % size;
+        int ty = target / size;
+        int reach = sim.Content.Combat.ContactTiles;
+        for (int y = ty - reach; y <= ty + reach; y++)
+        {
+            for (int x = tx - reach; x <= tx + reach; x++)
+            {
+                if (grid.Contains(x, y) && grid.IsPassable(x, y) && world.Pathfinder.IsReachable(target, grid.Index(x, y)))
+                {
+                    posts.Add(grid.Index(x, y));
+                }
+            }
+        }
+
+        int ex = party!.EntryTile % size;
+        int ey = party.EntryTile / size;
+        posts.Sort((a, b) =>
+        {
+            int da = AgentMovement.Distance(a % size, a / size, tx, ty);
+            int db = AgentMovement.Distance(b % size, b / size, tx, ty);
+            long sa = Squared((a % size) - ex, (a / size) - ey);
+            long sb = Squared((b % size) - ex, (b / size) - ey);
+            return da != db ? da.CompareTo(db) : sa != sb ? sa.CompareTo(sb) : a.CompareTo(b);
+        });
+        return posts;
+    }
+
     // The entry tile of the first party (by number) against the player that has been announced or is on the map; -1 for none.
-    private static int ThreatTile(GameWorld world)
+    private static int ThreatTile(GameWorld world) => ThreatParty(world)?.EntryTile ?? -1;
+
+    // That first party, or null.
+    private static PartyRecord? ThreatParty(GameWorld world)
     {
         foreach (PartyRecord party in world.Factions.Parties)
         {
             if (party.Target == Building.PlayerSettlement && party.EntryTile >= 0
                 && party.State is PartyState.Gathering or PartyState.Marching or PartyState.Engaged or PartyState.Retreating)
             {
-                return party.EntryTile;
+                return party;
             }
         }
 
-        return -1;
+        return null;
     }
 
     // Counts the quiet ticks and ends the alarm after enough of them.

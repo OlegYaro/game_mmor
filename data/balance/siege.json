@@ -44,7 +44,7 @@
           "unit": "siege_catapult", "building": "siege_workshop",
           "cost": [ { "item": "lumber", "count": 40 }, { "item": "ingot", "count": 4 }, { "item": "stone", "count": 20 } ],
           "buildTicks": 900, "maxCount": 2,
-          "era": "fortress", "requiresBlueprint": true, "shotCost": [ { "item": "stone", "count": 1 } ]
+          "era": "town", "blueprintDiscountPermille": 500, "shotCost": [ { "item": "stone", "count": 1 } ]
         }
       ],
       "mantlet": { "coverArcTiles": 3, "pushSpeedPermille": 700 },
@@ -53,7 +53,16 @@
         "fitCost": [ { "item": "lumber", "count": 25 }, { "item": "ingot", "count": 2 } ],
         "fitTicks": 375, "rangeBonus": 3, "crewMin": 2, "eraLimits": [ 0, 0, 1, 2 ]
       },
-      "sortie": { "radiusTiles": 6, "sharePermille": 500, "maxFighters": 6, "escortTiles": 3, "ladderDefenders": 1 }
+      "sortie": { "radiusTiles": 6, "sharePermille": 500, "maxFighters": 6, "escortTiles": 3, "ladderDefenders": 1 },
+      "platform": {
+        "radiusTiles": 8, "siteTiles": 3, "buildersMin": 4, "ruinRadiusTiles": 1, "bridgeWidthTiles": 3,
+        "timber": [ "wood", "lumber" ],
+        "engines": [
+          { "unit": "siege_trebuchet", "stock": 90, "buildTicks": 375, "maxPerCampaign": 2, "shotCost": [ { "item": "stone", "count": 3 } ], "aimFirst": "tower" },
+          { "unit": "siege_tower", "stock": 60, "buildTicks": 563, "maxPerCampaign": 1 }
+        ],
+        "repairHpPerHour": 40, "repairStockPerHour": 2, "reserveStock": 30
+      }
     }
   ]
 }

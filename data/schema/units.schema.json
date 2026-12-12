@@ -131,8 +131,8 @@
               "null"
             ],
             "default": null,
-            "pattern": "^(ram|catapult|tower|wagon|mantlet|ballista)$",
-            "description": "Siege engine kind: ram, catapult, tower, wagon, mantlet or ballista; omitted for a fighter (frame K-2; mantlet and ballista added in wave 4a, step 0)."
+            "pattern": "^(ram|catapult|tower|wagon|mantlet|ballista|trebuchet)$",
+            "description": "Siege engine kind: ram, catapult, tower, wagon, mantlet, ballista or trebuchet; omitted for a fighter (frame K-2; mantlet and ballista added in wave 4a, step 0; trebuchet in step 4, wave 4.12)."
           },
           "crewMin": {
             "type": "integer",

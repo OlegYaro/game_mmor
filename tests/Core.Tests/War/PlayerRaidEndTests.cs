@@ -28,7 +28,7 @@ public sealed class PlayerRaidEndTests
         Aim(sim, camp.Id, "plunder");
         Assert.False(PlayerRaidRules.HasParty(world));
         CombatEvent refused = world.CombatEvents[^1];
-        Assert.Equal((CombatEventKind.CommandRejected, SetRaidModeCommand.KindName, PlayerRaidRules.NoFighters), (refused.Kind, refused.Name, refused.Reason));
+        Assert.Equal((CombatEventKind.CommandRejected, CampaignSetCommand.KindName, PlayerRaidRules.NoFighters), (refused.Kind, refused.Name, refused.Reason));
 
         Followers(sim, 1);
         Assert.Equal(1, PlayerRaidRules.CountFollowers(sim, world));
@@ -73,7 +73,7 @@ public sealed class PlayerRaidEndTests
         Materialize(sim, camp, distance: 20);
         KillGarrison(sim, camp.Id);
         List<EntityId> guards = Followers(sim, 1);
-        Aim(sim, camp.Id, "destroy");
+        Burn(sim, camp.Id);
         CombatTestWorld.StepUntil(sim, () => PlayerRaidRules.TryGetParty(world, out PartyRecord p) && p.State == PartyState.Engaged, 20);
         sim.Enqueue(new DevKillCommand(guards[0]));
         sim.Step();
@@ -142,7 +142,7 @@ public sealed class PlayerRaidEndTests
         Assert.Equal(EntityId.None, PlunderRules.HallOf(sim, world, camp.Id));
 
         Followers(sim, 1);
-        Aim(sim, camp.Id, "destroy");
+        Burn(sim, camp.Id);
         sim.Step();
         Assert.False(PlayerRaidRules.HasParty(world));
         Assert.Contains(world.FactionEvents, e => e.Kind == FactionEventKind.PlayerRaidEnded && e.Reason == PlayerRaidRules.NoHall);
@@ -167,7 +167,7 @@ public sealed class PlayerRaidEndTests
         // The guard holds where the player put it, out of the plunder's reach, and so does the hero: the plunder never starts.
         (int x, int y) = InFront(sim, camp, 20);
         CombatTestWorld.Put(sim, guards[0], x, y);
-        sim.Enqueue(new CommandHoldCommand(new UnitSelection(guards)));
+        sim.Enqueue(UnitOrderCommand.Hold(new UnitSelection(guards)));
         long hour = sim.Calendar.TicksPerDay / Calendar.HoursPerDay;
         long limit = sim.Content.Factions.PlayerRaidMaxEngagedHours * hour;
         CombatTestWorld.StepUntil(sim, () => !PlayerRaidRules.HasParty(world), (int)limit + 5);

@@ -23,7 +23,7 @@ public sealed class PendingCommandsRoundTripTests
         [
             new TradeCommand("wood", 3), new TradeCommand("wood", -2), new DevCaravanCommand(),
             new TravelCommand(5, 6, new UnitSelection([farmer, guard])), new TravelCancelCommand(),
-            new CommandStationCommand(units, hero), new SetSquadCommand(2, units), new ClearSquadCommand(2),
+            new CommandStationCommand(units, hero), new SetSquadCommand(2, units), new SetSquadCommand(2, new UnitSelection([])),
             new RecruitSoldierCommand(hero, farmer, "guard"), new DevTestRaidCommand(3, "east", true), new DevTestRaidCommand(5, "n", true, string.Empty, 2),
             new SetWorkshopRecipeCommand(hero, "plank"), new SetStockLimitCommand("wood", 0), new SetStockLimitCommand("lumber", -1),
             new AssignResidentCommand(hero, farmer),

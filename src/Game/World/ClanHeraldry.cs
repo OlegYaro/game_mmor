@@ -147,7 +147,7 @@ public static class ClanCrest
         {
             if (s.Id == settlement)
             {
-                return IsRaidingCamp(sim, s.Faction) ? Of(sim.Seed, s.Id) : null;
+                return IsRaidingCamp(sim, s.Faction) ? Of(sim.Seed, s.IsStand ? s.Owner : s.Id) : null; // step 3b, wave 3б.8: a stand bears its camp's arms
             }
         }
 

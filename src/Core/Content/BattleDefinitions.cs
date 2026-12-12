@@ -22,6 +22,10 @@ namespace Core.Content;
 /// Iteration 2 (Б23): the commander a battle is given to by «Доверить командиру» (<c>battle_delegate</c>); without the section the city's
 /// defence under the commander is the alarm's posts alone.
 /// </param>
+/// <param name="SmallRaidMaxFighters">
+/// Step 4, wave 4.3 (CUT-20, Р15): a raid on the city of at most this many fighters and without a siege engine is a small raid
+/// (<see cref="Battle.BattleScale.Small"/>): its theatre lives in Core, but the game keeps the city open; 0: no raid is small.
+/// </param>
 public sealed record BattleBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Description("True while the numbers are placeholders.")] bool Provisional,
@@ -31,7 +35,8 @@ public sealed record BattleBalanceDef(
     [property: Description("True: the alarm ends at the result when no other raid is on its way; false: after combat.json alarmQuietTicks.")] bool ReleaseOnResult,
     [property: Range(1, 64)] [property: Description("At the approaches of an assault the player's squads deploy within this many tiles of the field camp.")] int DeployZoneTiles,
     [property: Range(0, 8)] [property: Description("The result keeps this many morale causes per routed squad.")] int RoutCausesShown,
-    [property: Description("Iteration 2 (Б23): the commander a battle is given to by «Доверить командиру».")] BattleDelegateDef? Delegate = null) : IContentDef;
+    [property: Description("Iteration 2 (Б23): the commander a battle is given to by «Доверить командиру».")] BattleDelegateDef? Delegate = null,
+    [property: Range(0, 1000)] [property: Description("Step 4 (CUT-20): a raid of at most this many fighters and without a siege engine keeps the city open (no battle mode); 0: none.")] int SmallRaidMaxFighters = 0) : IContentDef;
 
 /// <summary>
 /// The commander of the player's city defence under «Доверить командиру» (iteration 2, Б23, 03_combat_design §17.9, §17.10;

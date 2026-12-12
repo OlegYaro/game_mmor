@@ -123,6 +123,9 @@ public static class DollArt
         ("builder", new(Rgba.Hex(0xD9A441), Rgba.Hex(0x5E4B33), Rgba.Hex(0x4A3320), BuilderCap, ToolKind.Hammer, ToolKind.Hammer, Belt: Rgba.Hex(0x3A2A18), Garb: Vest)),
         ("archer", new(Rgba.Hex(0x2F6B4F), Rgba.Hex(0x4A4030), Rgba.Hex(0x5B3A1E), ArcherHood, ToolKind.Bow, ToolKind.Bow, Pack: Rgba.Hex(0x8A5A2B), Belt: Rgba.Hex(0x3A2A18), Garb: Arrows)),
         ("unemployed", new(Rgba.Hex(0x9C9684), Rgba.Hex(0x6E6A5C), Rgba.Hex(0x8A8A8A), null, ToolKind.Bundle, ToolKind.Bundle, Garb: Patched)),
+
+        // Step 4, wave 4.5 (A3-22): the levy's spearman — a peasant's patched tunic, the iron cap of the guard, a spear.
+        ("levy", new(Rgba.Hex(0x8C7A5B), Rgba.Hex(0x5A4C38), Rgba.Hex(0x5B3A1E), GuardHelmet, ToolKind.Spear, ToolKind.Spear, Belt: Rgba.Hex(0x3A2A18), Garb: Patched)),
     ];
 
     private static readonly Rgba OrcSkin = Rgba.Hex(0x7E9468);
@@ -141,6 +144,10 @@ public static class DollArt
 
         // Slice 1d: the orc camp's peaceful peons, in a ragged hide tunic with a bundle, without a crest or weapon.
         ("orc_peon", new(Rgba.Hex(0x8A6E4A), Rgba.Hex(0x4E4234), null, null, ToolKind.Bundle, ToolKind.Bundle, Belt: Rgba.Hex(0x3A2A18), SkinColor: OrcSkin)),
+
+        // Step 4, wave 4.14 (A3-33): the stronghold's chief in his hall — dark mail, a blood-red cape and a gold belt, the crest, an axe.
+        ("orc_chief", new(Rgba.Hex(0x3A3036), Rgba.Hex(0x2A2226), null, OrcCrest, ToolKind.Axe, ToolKind.Axe, Belt: Trim, Cape: Rgba.Hex(0x8E1B1B), SkinColor: OrcSkin,
+            Garb: MailAndTabard)),
     ];
 
     /// <summary>Frames of a per-job work cycle (<see cref="Jobs"/>).</summary>
@@ -162,6 +169,7 @@ public static class DollArt
         "craftsman" => ["craft"],
         "guard" => [TrainJob],
         "archer" => [TrainJob],
+        "levy" => [TrainJob],
         "unemployed" => Jobs,
         _ => [],
     };

@@ -50,7 +50,11 @@ public partial class SelectionBar : PanelContainer
     private HBoxContainer _orderRow = null!;
     private Button _shelter = null!;
     private Button _alarm = null!;
+    private KitButton _disband = null!;
     private string _ordersShown = string.Empty;
+
+    /// <summary>Step 4, wave 4.5 (Р1): «Уволить» — the selected soldiers leave the army (shown while a soldier of the player is selected).</summary>
+    public KitButton DisbandButton => _disband;
 
     /// <summary>The "hold" button (H), or a hidden stand-in when the context has none.</summary>
     public Button HoldButton => OrderButton(RingOrders.Hold);
@@ -141,6 +145,17 @@ public partial class SelectionBar : PanelContainer
         _strength = UiTheme.Label(string.Empty, UiTheme.Muted);
         _strength.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         strength.AddChild(_strength);
+
+        // Step 4, wave 4.5 (Р1): the hire is reversible — «Уволить» at the end of the strength's line (the panel keeps its width), no key of its own.
+        _disband = new KitButton("GroupDisband", ButtonKind.Danger, "ui.group.disband")
+        {
+            TooltipText = "ui.group.disband.tip",
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            SizeFlagsHorizontal = SizeFlags.ShrinkEnd | SizeFlags.Expand,
+            Visible = false,
+        };
+        _disband.Pressed += () => _mode?.Disband();
+        strength.AddChild(_disband);
         _stats.AddChild(strength);
         row.AddChild(new VSeparator { MouseFilter = MouseFilterEnum.Ignore });
         row.AddChild(_stats);
@@ -221,6 +236,28 @@ public partial class SelectionBar : PanelContainer
         SetTip(_alarm, _mode.AlarmOn ? "ui.command.tip.alarm_off" : "ui.command.tip.alarm");
         _alarm.SetPressedNoSignal(_mode.AlarmOn);
         _shelter.SetPressedNoSignal(_mode.HeroSheltered);
+        ShowDisband(selected);
+    }
+
+    // «Уволить»: shown while a soldier of the player who may leave is selected; grey with the reason in the alarm.
+    private void ShowDisband(int selected)
+    {
+        Core.Sim.Simulation sim = _host!.Simulation;
+        bool any = selected > 0 && _mode!.Selected.Any(u => Core.Army.LevyRules.WhyNotDisband(sim, u) is null);
+        _disband.Visible = any;
+        if (!any)
+        {
+            return;
+        }
+
+        if (_mode!.AlarmOn)
+        {
+            _disband.Disable(Tr("ui.command.reason." + CommandOrders.DisbandInAlarm));
+        }
+        else
+        {
+            _disband.Enable();
+        }
     }
 
     // The order buttons of the context (rebuilt when the context's orders change), each grey with its reason when it cannot be given

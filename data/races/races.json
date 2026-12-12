@@ -38,17 +38,17 @@
       ],
       "settlementLevels": [
         { "id": "orc_camp", "fromDay": 0, "population": 10, "garrison": 240, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 20, "technologies": [], "raidPoints": 120, "might": 0 },
-        { "id": "orc_warcamp", "fromDay": 32, "population": 20, "garrison": 480, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 40, "technologies": [], "raidPoints": 210, "might": 60, "growthPoints": 200, "floorDay": 18 },
-        { "id": "orc_stronghold", "fromDay": 55, "population": 40, "garrison": 900, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 80, "technologies": ["siege_ram"], "raidPoints": 330, "might": 150, "growthPoints": 600, "floorDay": 36 }
+        { "id": "orc_warcamp", "fromDay": 32, "population": 20, "garrison": 480, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 40, "technologies": [], "raidPoints": 210, "might": 60, "growthPoints": 200, "minReadiness": 350 },
+        { "id": "orc_stronghold", "fromDay": 55, "population": 40, "garrison": 900, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 80, "technologies": ["siege_ram"], "raidPoints": 330, "might": 150, "growthPoints": 600, "minReadiness": 650 }
       ],
       "maxSettlements": 3,
       "raids": true,
       "retaliates": true,
       "techOrder": [
-        { "id": "siege_ram", "cost": 120, "minLevel": 2, "requires": [], "weights": [ { "signal": "gate_stage_2", "permille": 2000 } ] },
-        { "id": "siege_mantlet", "cost": 80, "minLevel": 2, "requires": [], "weights": [ { "signal": "archers_on_wall_4", "permille": 2000 } ] },
-        { "id": "wolf_riders", "cost": 100, "minLevel": 2, "requires": [], "weights": [ { "signal": "soldiers_in_field", "permille": 1500 } ] },
-        { "id": "siege_catapult", "cost": 400, "minLevel": 3, "requires": ["siege_ram"], "weights": [ { "signal": "stone_walls", "permille": 2000 } ] },
+        { "id": "siege_ram", "cost": 120, "minLevel": 2, "requires": [], "weights": [ { "signal": "gate_stage_2", "permille": 2000 } ], "minPlayerEra": "town", "minReadiness": 400 },
+        { "id": "siege_mantlet", "cost": 80, "minLevel": 2, "requires": [], "weights": [ { "signal": "archers_on_wall_4", "permille": 2000 } ], "minPlayerEra": "town" },
+        { "id": "wolf_riders", "cost": 100, "minLevel": 2, "requires": [], "weights": [ { "signal": "soldiers_in_field", "permille": 1500 } ], "minPlayerEra": "town" },
+        { "id": "siege_catapult", "cost": 400, "minLevel": 3, "requires": ["siege_ram"], "weights": [ { "signal": "stone_walls", "permille": 2000 } ], "minPlayerEra": "fortress", "minReadiness": 650 },
         { "id": "fire_arrows", "cost": 150, "minLevel": 2, "requires": [], "needs": "fire" }
       ],
       "campBudgetPermille": 900,

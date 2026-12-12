@@ -176,7 +176,8 @@ public static class LadderOrders
             return;
         }
 
-        if (cost.Count > 0 && !Construction.CanPay(sim, cost))
+        // Step 4, wave 4.10 (A3-19): a member of a campaign with a wagon train pays out of the train's siege stock.
+        if (cost.Count > 0 && !(Raids.WagonRules.TryPay(sim, carrier, cost, spend: false) ?? Construction.CanPay(sim, cost)))
         {
             Position p = sim.Positions.Get(carrier);
             world.AddCombatEvent(sim.Tick, CombatEventKind.OrderSkipped, carrier, EntityId.None, CommandLadderCommand.KindName, CommandOrders.NoLadderWood, p.TileX, p.TileY);
@@ -189,7 +190,7 @@ public static class LadderOrders
             return;
         }
 
-        if (cost.Count > 0)
+        if (cost.Count > 0 && Raids.WagonRules.TryPay(sim, carrier, cost, spend: true) is null)
         {
             BuildingRules.Spend(sim, cost);
         }

@@ -20,10 +20,12 @@ public sealed class KeyRebindTests
         Assert.Contains(keys.Keys, b => b.Action == "hold" && KeyRebind.CanRebind(b));
         Assert.Contains(keys.Keys, b => b.Action == "delegate" && KeyRebind.CanRebind(b));
 
-        // The digits, Esc and the keys of the camera (W, A, S, D since step 2 wave 2.7) and the windows stay the game's own.
+        // The digits, Esc, the keys of the camera, the chief's W, A, S, D (the owner's rule of 12.12.2026, P-348) and the windows stay
+        // the game's own.
         Assert.All(keys.Keys.Where(b => b.Key is KeysFile.DigitKey or "Escape"), b => Assert.False(KeyRebind.CanRebind(b)));
-        Assert.All(keys.Keys.Where(b => b.Owner is "WorldCamera" or "HubKeys" or "MapWindow" or "MinimapView"), b => Assert.False(KeyRebind.CanRebind(b)));
+        Assert.All(keys.Keys.Where(b => b.Owner is "WorldCamera" or "PlayerInput" or "HubKeys" or "MapWindow" or "MinimapView"), b => Assert.False(KeyRebind.CanRebind(b)));
         Assert.Contains(keys.Keys, b => b.Owner == "HubKeys");
+        Assert.Contains(keys.Keys, b => b.Owner == "PlayerInput");
     }
 
     [Fact]
@@ -79,7 +81,7 @@ public sealed class KeyRebindTests
         Assert.Same(keys, KeyRebind.Apply(keys, clash, out bool dropped));
         Assert.True(dropped);
 
-        // A fixed key (the camera's W), a reserved new key (F1) and a binding the table no longer has (G, gone in step 2 wave 2.7).
+        // A fixed key (the chief's W), a reserved new key (F1) and a binding the table no longer has (G, gone in step 2 wave 2.7).
         var ignored = new Dictionary<string, string>(StringComparer.Ordinal) { ["city.always.W"] = "U", ["city.selection.Q"] = "F1", ["city.selection.G"] = "U" };
         KeysFile played = KeyRebind.Apply(keys, ignored, out dropped);
         Assert.False(dropped);

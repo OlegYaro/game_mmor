@@ -180,7 +180,7 @@ public static class JobBoard
     }
 
     /// <summary>
-    /// What soldier <paramref name="resident"/> does now (24.10.2026, for the residents window): drill, patrol, a post on a
+    /// What soldier <paramref name="resident"/> does now (24.10.2026, for the residents window): the service by its barracks, a post on a
     /// tower, the defence in an alarm, or nothing; <see cref="SoldierDuty.None"/> for anybody who is no soldier.
     /// </summary>
     public static SoldierDuty DutyOf(Simulation sim, Entities.EntityId resident)
@@ -295,11 +295,8 @@ public enum SoldierDuty : byte
     /// <summary>A soldier with nothing to do: no garrison, or between two jobs.</summary>
     Idle = 1,
 
-    /// <summary>Training next to its barracks or outpost.</summary>
-    Drill = 2,
-
-    /// <summary>Walking the patrol route around the territory, the gates, the towers and the outposts.</summary>
-    Patrol = 3,
+    /// <summary>On duty at its place next to its barracks or outpost (step 4, wave 4.6, CUT-16: the drill there is only a sight; the patrol went).</summary>
+    Service = 2,
 
     /// <summary>An archer at its post on top of its tower, or a soldier at a post the player gave (25.10.2026: it stays there).</summary>
     Post = 4,

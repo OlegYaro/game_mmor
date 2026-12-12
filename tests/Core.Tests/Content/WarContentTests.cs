@@ -76,10 +76,14 @@ public sealed class WarContentTests
         ContentCatalog catalog = Real();
 
         Assert.Equal(
-            ["human_archer", "human_militia", "human_townsfolk", "orc_archer", "orc_peon", "orc_ram", "orc_warrior", "siege_ballista", "siege_catapult", "siege_mantlet",
-                "unit_archer", "unit_guard", "unit_hero", "unit_villager", "wolf", "wolf_rider"],
+            ["human_archer", "human_militia", "human_townsfolk", "orc_archer", "orc_chief", "orc_peon", "orc_ram", "orc_warrior", "siege_ballista", "siege_catapult", "siege_mantlet",
+                "siege_tower", "siege_trebuchet", "unit_archer", "unit_guard", "unit_hero", "unit_levy", "unit_villager", "unit_wagon", "wolf", "wolf_rider"],
             catalog.Units.Select(u => u.Id));
         UnitDef Unit(string id) => catalog.Units.Single(u => u.Id == id);
+
+        // Step 4, wave 4.5 (A3-22, P-333): the levy's spearman — weaker than a guard, no weapon of the storage.
+        Assert.Equal((60, 2, 3, 1, 3, (string?)null, "levy"), (Unit("unit_levy").Hp, Unit("unit_levy").Attack, Unit("unit_levy").Defense, Unit("unit_levy").DamageMin,
+            Unit("unit_levy").DamageMax, Unit("unit_levy").Weapon, Unit("unit_levy").Profession));
         Assert.Equal((40, 0, 0, 1, 2), (Unit("unit_villager").Hp, Unit("unit_villager").Attack, Unit("unit_villager").Defense, Unit("unit_villager").DamageMin, Unit("unit_villager").DamageMax));
         Assert.Equal((false, "weapon_club", (int?)0), (Unit("unit_villager").Flees, Unit("unit_villager").Weapon, Unit("unit_villager").WeaponTier)); // 24.10.2026
         Assert.Equal((70, 2, 5, "weapon_sword", "guard"), (Unit("unit_guard").Hp, Unit("unit_guard").Attack, Unit("unit_guard").Defense, Unit("unit_guard").Weapon, Unit("unit_guard").Profession));
@@ -99,7 +103,14 @@ public sealed class WarContentTests
             Unit("orc_ram").CooldownTicks, Unit("orc_ram").StepTicks));
         Assert.Equal(("ram", 750), (Unit("orc_ram").Engine, Unit("orc_ram").ArrowCoverPermille)); // frame K-2: the engine fields, read since wave 5b-1
         Assert.Equal((true, true), (Unit("unit_guard").CanClimb, Unit("unit_guard").PlacesLadders)); // wave 5b-1: the player's swordsmen set ladders
-        Assert.All(catalog.Units.Where(u => u.Id is not ("orc_ram" or "siege_mantlet" or "siege_ballista" or "siege_catapult")), u => Assert.Equal((null, 0, 0, 0, 0, 0), (u.Engine, u.CrewMin, u.MinRange, u.SplashTiles, u.PackTicks, u.ArrowCoverPermille)));
+        Assert.All(catalog.Units.Where(u => u.Id is not ("orc_ram" or "siege_mantlet" or "siege_ballista" or "siege_catapult" or "unit_wagon" or "siege_trebuchet" or "siege_tower")), u => Assert.Equal((null, 0, 0, 0, 0, 0), (u.Engine, u.CrewMin, u.MinRange, u.SplashTiles, u.PackTicks, u.ArrowCoverPermille)));
+        // Step 4, wave 4.10 (A3-19): the train's wagon is an engine by name only (it never fights, nobody orders it).
+        Assert.Equal(("wagon", 0, 0, 0, 0, 0), (Unit("unit_wagon").Engine, Unit("unit_wagon").CrewMin, Unit("unit_wagon").MinRange, Unit("unit_wagon").SplashTiles,
+            Unit("unit_wagon").PackTicks, Unit("unit_wagon").ArrowCoverPermille));
+        // Step 4, wave 4.12 (A3-09): the platform's trebuchet (6…22 tiles) and the siege tower (a roof like the ram's).
+        Assert.Equal(("trebuchet", 4, 6, 22, 1, 60), (Unit("siege_trebuchet").Engine, Unit("siege_trebuchet").CrewMin, Unit("siege_trebuchet").MinRange,
+            Unit("siege_trebuchet").Range, Unit("siege_trebuchet").SplashTiles, Unit("siege_trebuchet").PackTicks));
+        Assert.Equal(("tower", true, 750), (Unit("siege_tower").Engine, Unit("siege_tower").StructuresOnly, Unit("siege_tower").ArrowCoverPermille));
         Assert.Equal([25, 25], new[] { Unit("human_militia").Power, Unit("human_archer").Power });
         Assert.True(Unit("orc_archer").IsRanged);
         Assert.False(Unit("orc_warrior").IsRanged);
@@ -131,8 +142,8 @@ public sealed class WarContentTests
         Assert.Equal((50, 300, 3000, 5, 8, 256), (combat.AttackSlopePermille, combat.MinMultiplierPermille, combat.MaxMultiplierPermille, combat.ThinkIntervalTicks, combat.BucketTiles, combat.MaxProjectiles));
         Assert.Equal((125, 120, 2250, 500, 1), (combat.HealDelayTicks, combat.HealPermillePerHour, combat.HeroDownedTicks, combat.HeroLossPermille, combat.SkillDivisor)); // 25.10.2026: skill 1:1; wave 4: the wounds heal slower, a healer speeds them up
         Assert.Equal((2000, 2), (combat.RestHealPermille, combat.RestRadiusTiles)); // 24.10.2026: healing that shows
-        Assert.Equal((600, 5, 10, 10), (combat.TrainCycleTicks, combat.TrainCyclesPerLevel, combat.PostCyclesPerLevel, combat.TrainSkillCap));
-        Assert.Equal((6, 3, 4, 750, 64), (combat.LeashTiles, combat.FollowTiles, combat.ContactTiles, combat.AlarmQuietTicks, combat.MaxCommandUnits));
+        Assert.Equal(600, combat.ServiceTicks); // step 4, wave 4.6 (CUT-16): one round of service, no training
+        Assert.Equal((6, 3, 4, 750, 240), (combat.LeashTiles, combat.FollowTiles, combat.ContactTiles, combat.AlarmQuietTicks, combat.MaxCommandUnits));
         Assert.Equal((1100, 2), (combat.FollowSpeedPermille, combat.FollowRepathTiles)); // 27.10.2026: the squad keeps up with the hero
         Assert.Equal(("unit_hero", "unit_villager"), (combat.HeroUnit, combat.VillagerUnit));
 
@@ -147,7 +158,12 @@ public sealed class WarContentTests
         Assert.Equal((60, 600, 60, 500, 40), (raids.MinPoints, raids.MaxGarrisonSharePermille, raids.MinSourceGarrison, raids.MinSourceGarrisonPermille, raids.MaxFighters));
         Assert.Equal([(0, 0), (1000, 1000), (1300, 750)], new[] { Core.Sim.Difficulty.Peaceful, Core.Sim.Difficulty.Normal, Core.Sim.Difficulty.Hard }
             .Select(d => (raids.DifficultyOf(d).SizePermille, raids.DifficultyOf(d).IntervalPermille)));
-        Assert.Equal(new FirstRaidDef(14, 5), raids.FirstRaid);
+        Assert.Equal((14, 5), (raids.FirstRaid.MinDay, raids.FirstRaid.BelowResidents));
+        // Step 4, wave 4.3 (A2-28, P-329): the first raid is a lesson — 2 warriors and an archer, at 10:00, a day's word ahead, one load, thieves at the edge.
+        Assert.Equal([("orc_warrior", 2), ("orc_archer", 1)], raids.FirstRaid.Composition!.Select(u => (u.Unit, u.Count)));
+        // AX66 (в): no clock hour — the lesson comes when the ordinary first raid would, told a day ahead.
+        Assert.Equal((-1, 1, 24, "theft"), (raids.FirstRaid.ArrivalHour ?? -1, raids.FirstRaid.MaxStacks, raids.FirstRaid.RumourHours, raids.FirstRaid.Tier));
+        Assert.Equal(10, catalog.Battle.SmallRaidMaxFighters); // CUT-20 (Р15): a raid of up to ten without engines keeps the city open
         Assert.Equal([90, 90, 150, 150, 300, 300, 600], _residents.Select(raids.PopulationCap));
         Assert.Equal(new RaidAdaptationDef(850, 1150, 50, 50, 250, 9000), raids.Adaptation); // К6: 0.85…1.15
         Assert.Equal(new TreasuryLootDef(200, 40), raids.TreasuryLoot); // К5: at most a fifth of the treasury
@@ -173,7 +189,7 @@ public sealed class WarContentTests
     [Trait("Req", "FR-WAR-09")]
     public void TheOrcCampLayoutRingsTheSite()
     {
-        SettlementTemplateDef camp = Assert.Single(Real().SettlementTemplates, t => t.Level == "orc_camp");
+        SettlementTemplateDef camp = Assert.Single(Real().SettlementTemplates, t => t.Level == "orc_camp" && !t.Stand); // a stand's layout is its own (3б.8)
 
         Assert.Equal(("template_orc_camp", "orc", "orc_camp"), (camp.Id, camp.Race, camp.Level));
         // A 15×15 palisade ring (56 tiles) with the 2×1 gate on the south side, two stairs, the hall and three huts.

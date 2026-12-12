@@ -1,5 +1,7 @@
+using Core.Factions;
 using Core.Geometry;
 using Core.Raids;
+using Core.Sim;
 
 namespace Game.World;
 
@@ -31,6 +33,103 @@ public static class RaidOmenRules
 
     /// <summary>[на глаз] Crows come this many times more often than a flock of songbirds would.</summary>
     public const int CrowsFaster = 3;
+
+    /// <summary>[на глаз] Hours before the night's first hour from which dusk falls (the fires at the edge of the fog are lit from then through the night).</summary>
+    public const int DuskHoursBefore = 2;
+
+    /// <summary>[на глаз] Fires lit at the edge of the fog on the side of a raid coming, side by side.</summary>
+    public const int EdgeFires = 3;
+
+    /// <summary>[на глаз] Tiles between two of those fires along the edge.</summary>
+    public const int EdgeFireGap = 2;
+
+    /// <summary>True when the clock <paramref name="hour"/> (0 to 23) is dusk or night: from <see cref="DuskHoursBefore"/> hours before the calendar's night.</summary>
+    public static bool IsDusk(Core.Sim.Calendar calendar, int hour)
+    {
+        ArgumentNullException.ThrowIfNull(calendar);
+        return hour >= calendar.NightStartHour - DuskHoursBefore;
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.18 (VIS-37): where the raid on the player comes from — the real source, not a guess: for a raid coming, the camp (or stand) its
+    /// party set out from, else its entry tile; for a raid brewing, the nearest settlement of the raiding faction that still stands and is not
+    /// subjugated (a camp burnt or left, a stand taken or left no longer smokes). Null when there is none.
+    /// </summary>
+    public static (int X, int Y)? SourceOf(GameWorld world, RaidForecast forecast, int homeX, int homeY)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(forecast);
+        if (forecast.Outlook == RaidOutlook.Coming)
+        {
+            PartyRecord? party = world.Factions.Parties
+                .Where(p => p.Target == Core.Buildings.Building.PlayerSettlement && p.State != PartyState.Returning)
+                .OrderBy(p => p.ArriveTick)
+                .FirstOrDefault();
+            if (party is not null && StrategicSettlements.TryGet(world, party.Source, out SettlementRecord camp))
+            {
+                return (camp.X, camp.Y);
+            }
+
+            if (party is { EntryTile: >= 0 })
+            {
+                return (party.EntryTile % world.Size, party.EntryTile / world.Size);
+            }
+        }
+
+        return StrategicSettlements.TryGetNearest(world, forecast.Faction, homeX, homeY, out SettlementRecord near, s => s.State != SettlementState.Destroyed && !s.IsSubjugated)
+            ? (near.X, near.Y) : null;
+    }
+
+    /// <summary>
+    /// Step 3b, wave 3б.18 (VIS-37): the edge of the known land on the way from (<paramref name="fromX"/>, <paramref name="fromY"/>) to
+    /// (<paramref name="toX"/>, <paramref name="toY"/>): the last tile <paramref name="known"/> accepts before the first one it does not. Null when the
+    /// whole way is known (nothing is hidden) or the first step already is not.
+    /// </summary>
+    public static (int X, int Y)? FogEdgeOf(Func<int, int, bool> known, int fromX, int fromY, int toX, int toY)
+    {
+        ArgumentNullException.ThrowIfNull(known);
+        int dx = toX - fromX;
+        int dy = toY - fromY;
+        int steps = Math.Max(Math.Abs(dx), Math.Abs(dy));
+        (int X, int Y)? last = null;
+        for (int i = 1; i <= steps; i++)
+        {
+            int x = fromX + (int)((long)dx * i / steps);
+            int y = fromY + (int)((long)dy * i / steps);
+            if (!known(x, y))
+            {
+                return last;
+            }
+
+            last = (x, y);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The tiles of the <see cref="EdgeFires"/> fires at the edge tile (<paramref name="edgeX"/>, <paramref name="edgeY"/>), spread across the way the raid
+    /// comes by (direction (<paramref name="dx"/>, <paramref name="dy"/>) in tiles), <see cref="EdgeFireGap"/> tiles apart, the middle one on the edge.
+    /// </summary>
+    public static IReadOnlyList<(int X, int Y)> EdgeFireTiles(int edgeX, int edgeY, int dx, int dy)
+    {
+        int length = Math.Max(1, Math.Max(Math.Abs(dx), Math.Abs(dy)));
+        int px = -dy * EdgeFireGap / length;
+        int py = dx * EdgeFireGap / length;
+        if (px == 0 && py == 0)
+        {
+            (px, py) = (EdgeFireGap, 0);
+        }
+
+        List<(int X, int Y)> tiles = [];
+        for (int i = 0; i < EdgeFires; i++)
+        {
+            int k = i - (EdgeFires / 2);
+            tiles.Add((edgeX + (px * k), edgeY + (py * k)));
+        }
+
+        return tiles;
+    }
 
     /// <summary>
     /// The stage of the omens: <see cref="OmenStage.Coming"/> for a raid on its way; <see cref="OmenStage.Brewing"/> when the

@@ -251,6 +251,32 @@ public sealed class ArrivalOddsTests
 
     [Fact]
     [Trait("Req", "FR-NPC-01")]
+    public void TheCallOfWanderersBringsItsManOnlyEveryFewMornings()
+    {
+        // Step 4 wave 4.1 (AX29 (а), P-325): «Призыв странников» calls one wanderer every arrivalEveryDays mornings, not one a day.
+        Simulation sim = NewResidentGame(CertainGroups());
+        int every = sim.Content.Chief.EdictOf("call_wanderers")!.ArrivalEveryDays;
+        Assert.InRange(every, 2, 3);
+        Settle(sim, houses: 2);
+        sim.World!.Treasury = 1000;
+        sim.Enqueue(new SetEdictCommand("call_wanderers", true));
+        sim.Step();
+
+        var seen = new List<(long Day, int Edict, int Resting)>();
+        for (int i = 0; i < every * 2; i++)
+        {
+            seen.Add((sim.Now.Day, Arrivals.ComputeOdds(sim).EdictPeople, Core.Heroes.ChiefRules.RestingEdictArrivals(sim)));
+            sim.Step((int)sim.Calendar.TicksPerDay);
+        }
+
+        Assert.True(Core.Heroes.EdictRules.IsOn(sim, "call_wanderers"));
+        Assert.All(seen, s => Assert.Equal(s.Day % every == 0 ? (1, 0) : (0, 1), (s.Edict, s.Resting)));
+        Assert.Equal(2, seen.Count(s => s.Edict == 1));
+        Assert.Equal(0, Core.Heroes.ChiefRules.RestingEdictArrivals(new Simulation(1, SimTestData.Real)));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-NPC-01")]
     [Trait("Req", "NFR-01")]
     public void AtTheResidentLimitNobodyComes()
     {

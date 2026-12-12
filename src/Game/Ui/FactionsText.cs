@@ -31,6 +31,27 @@ public static class FactionsText
         return Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille));
     }
 
+    /// <summary>
+    /// Step 4, wave 4.4 (A3-01): the line of the player's readiness for war on a camp's card — the number, its parts and the next step the camps
+    /// answer: «Готовность к войне: 330 из 1000 (эпоха 250, жители 80, воины 0, стены и башни 0). Следующий шаг — таран, при 400.» Empty
+    /// without the data block (<see cref="RaidBalanceDef.WarReadiness"/>).
+    /// </summary>
+    public static string ReadinessLine(Simulation sim, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(tr);
+        if (sim.Content.Raids.WarReadiness is null)
+        {
+            return string.Empty;
+        }
+
+        ReadinessParts parts = WarReadiness.PartsOf(sim);
+        string line = Format(tr("ui.readiness.line"), parts.Total, WarReadiness.Max, parts.Era, parts.Residents, parts.Soldiers, parts.Walls + parts.Towers);
+        return WarReadiness.NextStep(sim, parts.Total) is { } next
+            ? line + " " + Format(tr("ui.readiness.next"), tr("ui.readiness.step." + next.Id), next.Readiness)
+            : line + " " + tr("ui.readiness.all");
+    }
+
     /// <summary>The state of a settlement after its level and place: «разграблено», «уничтожено», or «покорён, дань 30 золота в день».</summary>
     public static string SettlementState(FactionSettlementView s, Func<string, string> tr)
     {
@@ -83,23 +104,137 @@ public static class FactionsText
         return Format(tr("ui.factions.captive.release.tip"), Signed(ShiftOf(sim, sim.Content.Captives.ReleasedReason)));
     }
 
-    /// <summary>The name of a relation reason, translated (<c>relation.&lt;id&gt;.name</c>).</summary>
-    public static string ReasonKey(string reason) => "relation." + reason + ".name";
+    /// <summary>
+    /// Step 3b, wave 3б.6: the refusal of an order about a captive as text — a reason of the track in its own words (<see cref="TrackText.Reasons"/>),
+    /// any other as <c>ui.factions.refused.&lt;why&gt;</c>; empty for none.
+    /// </summary>
+    public static string CaptiveRefusal(string? why, Func<string, string> tr) => CaptiveRefusalText(why, tr);
 
-    /// <summary>The tooltip of the subjugation button of the campaign window: the tribute a day, the relation it costs and how long the hold takes.</summary>
-    public static string SubjugateTip(Simulation sim, SettlementRecord camp, Func<string, string> tr) => Subjugation(sim, camp, tr, "ui.campaign.subjugate.tip");
-
-    /// <summary>The short line of the campaign window's «what happens» about the subjugation (shown before the march).</summary>
-    public static string SubjugateLine(Simulation sim, SettlementRecord camp, Func<string, string> tr) => Subjugation(sim, camp, tr, "ui.campaign.subjugate.line");
-
-    private static string Subjugation(Simulation sim, SettlementRecord camp, Func<string, string> tr, string key)
+    /// <summary>
+    /// Step 4, wave 4.18 (A3-30): the tip of «В ученики» — the captive stays as a master and teaches the next technology (named), without a ransom
+    /// and without a change of the relation.
+    /// </summary>
+    public static string ApprenticeTip(Simulation sim, Func<string, string> tr)
     {
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(tr);
-        SubjugationDef rules = sim.Content.Factions.Subjugation;
+        string tech = Core.Heroes.WarTrophyRules.NextTech(sim)?.Id ?? "mine_shoring";
+        return Format(tr("ui.factions.captive.apprentice.tip"), tr("ui.trophy.tech." + tech), tr("ui.trophy.tech." + tech + ".tip"));
+    }
+
+    private static string CaptiveRefusalText(string? why, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(tr);
+        return why is null ? string.Empty : TrackText.Reasons.Contains(why) ? tr(TrackText.WhyKey(why)) : tr(RefusalPrefix + why);
+    }
+
+    /// <summary>
+    /// Wave 3б.6 (A2-20): where the interrogation of captive <paramref name="captive"/> stands, for its line: «ответит через 5 ч», «уже допрошен
+    /// (подкуп)», or empty while it was not asked.
+    /// </summary>
+    public static string AskStatus(Simulation sim, int captive, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(tr);
+        if (!CaptiveRules.TryGet(sim, captive, out CaptiveRecord c) || c.Way == InterrogationWay.None)
+        {
+            return string.Empty;
+        }
+
+        string way = tr("ui.factions.captive.way." + CaptiveOrderNames.Ways[(int)c.Way]);
+        if (!c.Answering)
+        {
+            return Format(tr("ui.factions.captive.asked"), way);
+        }
+
+        long perHour = Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
+        long hours = Math.Max(1, (c.AnswerTick - sim.Tick + perHour - 1) / perHour);
+        return Format(tr("ui.factions.captive.answering"), way, hours);
+    }
+
+    /// <summary>The line of a captive with where its interrogation stands (<see cref="CaptiveLine"/>, <see cref="AskStatus"/>).</summary>
+    public static string CaptiveLineWithTalk(Simulation sim, FactionCaptiveView c, Func<string, string> tr)
+    {
+        string status = AskStatus(sim, c.Id, tr);
+        return status.Length == 0 ? CaptiveLine(c, tr) : CaptiveLine(c, tr) + " " + status;
+    }
+
+    /// <summary>The label of a way of asking: «Запугать», «Подкупить (30 золота)», «Накормить».</summary>
+    public static string WayLabel(Simulation sim, InterrogationWay way, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(tr);
+        return Format(tr("ui.factions.captive.ask." + CaptiveOrderNames.Ways[(int)way]), sim.Content.Captives.BribeGold);
+    }
+
+    /// <summary>
+    /// The tooltip of a way of asking captive <paramref name="captive"/>: why it is shut, or its price, its time, how true the answer is and what it
+    /// does to the relation.
+    /// </summary>
+    public static string WayTip(Simulation sim, int captive, InterrogationWay way, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(tr);
+        if (Interrogation.WhyNot(sim, captive, way) is { } why)
+        {
+            return CaptiveRefusal(why, tr);
+        }
+
+        CaptivesBalanceDef rules = sim.Content.Captives;
+        string accuracy = PercentOf(Interrogation.AccuracyOf(rules, way));
+        return way switch
+        {
+            InterrogationWay.Intimidate => Format(tr("ui.factions.captive.ask.intimidate.tip"), accuracy, Signed(ShiftOf(sim, rules.IntimidatedReason))),
+            InterrogationWay.Bribe => Format(tr("ui.factions.captive.ask.bribe.tip"), rules.BribeGold, rules.BribeHours, accuracy),
+            _ => Format(tr("ui.factions.captive.ask.feed.tip"), rules.FeedDays, accuracy, Signed(ShiftOf(sim, rules.FedReason))),
+        };
+    }
+
+    /// <summary>The tooltip of «Допросить»: what it opens, or why the captive cannot be asked (asked already, its answer to come).</summary>
+    public static string AskTip(Simulation sim, int captive, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(tr);
+        return CanBeAsked(sim, captive) ? tr("ui.factions.captive.ask.tip") : AskStatus(sim, captive, tr) is { Length: > 0 } status ? status : CaptiveRefusal(CaptiveRules.NoCaptive, tr);
+    }
+
+    /// <summary>True while captive <paramref name="captive"/> is held and was not asked yet (its «Допросить» opens the ways).</summary>
+    public static bool CanBeAsked(Simulation sim, int captive)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return CaptiveRules.TryGet(sim, captive, out CaptiveRecord c) && c.Way == InterrogationWay.None;
+    }
+
+    /// <summary>The tooltip of «Отпустить и проследить» (A2-21): why it is shut, or who follows and the relation it brings unless the captive notices him.</summary>
+    public static string FollowTip(Simulation sim, int captive, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(tr);
+        return CaptiveFollow.WhyNot(sim, captive) is { } why
+            ? CaptiveRefusal(why, tr)
+            : Format(tr("ui.factions.captive.follow.tip"), TrackText.Who(sim, tr), Signed(ShiftOf(sim, sim.Content.Captives.ReleasedReason)));
+    }
+
+    /// <summary>The name of a relation reason, translated (<c>relation.&lt;id&gt;.name</c>).</summary>
+    public static string ReasonKey(string reason) => "relation." + reason + ".name";
+
+    /// <summary>
+    /// The tooltip of «Взять» (step 4, wave 4.13, A3-21): the income a day, the relation it costs, how long the hold takes and when the clan comes
+    /// to win the camp back.
+    /// </summary>
+    public static string TakeTip(Simulation sim, SettlementRecord camp, Func<string, string> tr) => Take(sim, camp, tr, "ui.campaign.take.tip");
+
+    /// <summary>The short line of the campaign window's «what happens» about the take (shown before the march).</summary>
+    public static string TakeLine(Simulation sim, SettlementRecord camp, Func<string, string> tr) => Take(sim, camp, tr, "ui.campaign.take.line");
+
+    private static string Take(Simulation sim, SettlementRecord camp, Func<string, string> tr, string key)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(tr);
+        TakeDef rules = sim.Content.Factions.Take;
         long ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
-        long hours = Math.Max(1, (rules.SubjugateTicks + ticksPerHour - 1) / ticksPerHour);
-        return Format(tr(key), SubjugationRules.TributeOf(sim.Content, camp), Signed(ShiftOf(sim, rules.Reason)), hours);
+        long hours = Math.Max(1, (rules.TakeTicks + ticksPerHour - 1) / ticksPerHour);
+        return Format(tr(key), TakeRules.IncomeOf(sim.Content, camp), Signed(ShiftOf(sim, rules.Reason)), hours, rules.RetakeMinDays, rules.RetakeMaxDays);
     }
 
     /// <summary>The relation (-100 to 100) as a share of the bar of a card, in thousandths.</summary>

@@ -482,7 +482,7 @@ public partial class Hud : Control
     // ×8 muted out of peace (its reason in the switch's tooltip); «Ждать до…» shows the goal on, lit.
     private void RefreshWarp(Simulation sim)
     {
-        FastBlock block = TimeWarp.WhyNotFast(sim);
+        FastBlock block = TimeWarpDriver.BlockOf(sim);
         Bar.Speed.FastBlocked = block != FastBlock.None || InBattle;
         Bar.Speed.TooltipText = block == FastBlock.None
             ? "ui.hud.speed_tooltip"

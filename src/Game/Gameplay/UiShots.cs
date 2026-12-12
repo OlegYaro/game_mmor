@@ -158,6 +158,97 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "trail")
+        {
+            await RunTrailAsync(); // step 3b wave 3б.3: the raid's dust, column, torches, the trail in the town and its sign, the war path
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "search")
+        {
+            await RunSearchAsync(); // step 3b wave 3б.4: the circle of the search in the window «Мир», the place cards, abandoned camps
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "captives")
+        {
+            await RunCaptivesAsync(); // step 3b wave 3б.6: the captive's row and its ways, the answer, the board's words, the scout's card and «Вернуть»
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "stand")
+        {
+            await RunStandAsync(); // step 3b wave 3б.10: the stand's mark, letter, ground, card and ashes
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "abducted")
+        {
+            await RunAbductedAsync(); // step 3b wave 3б.11: the resident seized, the letter «Они увели …», the advisor, the camp's card, the letters of his return
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "watch")
+        {
+            await RunWatchAsync(); // step 3b wave 3б.13: the heavy trail, the loads on the place's card, the watch on the map and its word, the loads back
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "fork")
+        {
+            await RunForkAsync(); // step 3b wave 3б.14: the letter at a fork with its ways, the scout waiting on the map, the side way astray and back
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "found")
+        {
+            await RunFoundAsync(); // step 3b wave 3б.17: the scene of the clues and its letter, the scene of the camp found (the scout's way, the camp) and its letter with the sketch
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "review")
+        {
+            await RunReviewAsync(); // step 3b wave 3б.16: the letter with «Разбор», the review over the town with its card, «Построить здесь» on the shelf
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "clans")
+        {
+            await RunClansAsync(); // step 3b wave 3б.18: the palisades by character, the totem poles, the black column of a burnt camp
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "omens")
+        {
+            await RunOmensAsync(); // step 3b wave 3б.18: a raid coming at dusk — the smoke on the real source's side, the fires at the fog's edge, the sign in the letter
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "bearing")
+        {
+            await RunBearingAsync(); // step 3b wave 3б.15: the camp's smoke over the fog and its sign, the bearing on the board, the crows over the trail
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "threats")
+        {
+            await RunThreatsAsync(); // step 3b wave 3б.7: the ladder of threats — the step's letter and raid block, the guards at its storage
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "top")
         {
             await RunTopAsync(); // iteration 2 wave 2, В7 and В8
@@ -259,6 +350,111 @@ public partial class UiShots : Node
         if (GameSettings.UiShotsScene == "atmo")
         {
             await RunAtmosphereAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "small_raid")
+        {
+            await RunSmallRaidAsync(); // step 4 wave 4.3: the first raid's lesson and a small raid without the battle mode
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "readiness")
+        {
+            await RunReadinessAsync(); // step 4 wave 4.4: the readiness for war on the camp's card and the letters of its steps
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "levy")
+        {
+            await RunLevyAsync(); // step 4 wave 4.5: the levy on the barracks' card, «Обучить N», «Уволить», the army's line
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "battle_hud")
+        {
+            await RunBattleHudAsync(); // step 4 wave 4.7: the four-zone battle HUD, the result card v2, «почему не работает»
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "heraldry")
+        {
+            await RunHeraldryAsync(); // step 4 wave 4.8: the family's arms and flags, the colours of the garrison and the regiments
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "siege_days")
+        {
+            await RunSiegeDaysAsync(); // step 4 wave 4.11: the days of the siege, the order of the day
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "campaign_stages")
+        {
+            await RunCampaignStagesAsync(); // step 4 wave 4.15: the campaign by stages, «разведка → зал»
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "trophies")
+        {
+            await RunTrophiesAsync(); // step 4 wave 4.18: the named regiments, the hall of trophies, the captive master
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "wounded")
+        {
+            await RunWoundedAsync(); // step 4 wave 4.17: the wounded, the stretchers, the infirmary
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "engine_aim")
+        {
+            await RunEngineAimAsync(); // step 4 wave 4.16: the aim of a siege engine, the zone of a hostile ballista, the wall's strength bar
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "chief_hall")
+        {
+            await RunChiefHallAsync(); // step 4 wave 4.14: the chief's hall, the rally, the duel
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "platform")
+        {
+            await RunPlatformAsync(); // step 4 wave 4.12: the siege platform, the trebuchet and the tower
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "wagon")
+        {
+            await RunWagonAsync(); // step 4 wave 4.10: the campaign's wagon train, its choice and its stripes
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "march")
+        {
+            await RunMarchAsync(); // step 4 wave 4.9: the army on the world map, the map as the camera's farthest step
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "regiments")
+        {
+            await RunRegimentsAsync(); // step 4 wave 4.6: the wing banners, a wing's order, the regiments' stars
             GetTree().Quit(0);
             return;
         }

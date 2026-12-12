@@ -67,6 +67,12 @@ public static class DelegateRun
             return null;
         }
 
+        // Step 4, wave 4.11 (A3-05): the fast run of a siege day stops on a sortie and at the day's end.
+        if (SiegeDayRun.Owns(sim, theatre))
+        {
+            return SiegeDayRun.StopOf(sim, fromSequence);
+        }
+
         return !Allowed(theatre) && theatre.IsOpen ? TakenBack : BattleDelegation.StopReason(sim, theatre.Id, fromSequence);
     }
 

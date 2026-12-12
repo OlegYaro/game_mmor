@@ -1,4 +1,9 @@
+using Core.Factions;
 using Core.Raids;
+using Core.Sim;
+using Core.Tests.Factions;
+using Core.Tests.Sim;
+using Core.Tests.War;
 using Game.World;
 
 namespace Core.Tests.World;
@@ -40,5 +45,65 @@ public sealed class RaidOmenRulesTests
         (float dx, float dy) = RaidOmenRules.EdgePoint(200, 100, 0.7071f, 0.7071f, 10);
         Assert.Equal(90f, dy, 0.01f);
         Assert.Equal(90f, dx, 0.01f);
+    }
+
+    // Step 3b, wave 3б.18 (VIS-37): the omens take the side of the real source, and fires are lit at the edge of the fog at dusk.
+    [Fact]
+    public void TheOmenTakesTheSideOfTheRealSourceAScorchedCampIsNone()
+    {
+        Simulation sim = Simulation.CreateNewGame(Core.Tests.Buildings.BuildingTestWorld.WithoutAutoWants(SimTestData.Real),
+            new NewGameOptions(FactionTestWorld.RealMap.Seed, FactionTestWorld.RealSize, Difficulty.Normal), null, FactionTestWorld.RealMap);
+        GameWorld world = sim.World!;
+        // The real map has one orc camp: a second stands twice as far from home (same faction), so the two can be told apart.
+        SettlementRecord first = world.Factions.Settlements.First(s => s.Faction == CombatTestWorld.Orc);
+        world.Factions.SettlementsList.Add(first with { Id = first.Id + 500, X = Math.Clamp((2 * first.X) - world.Map.Start.X, 2, world.Size - 3), Y = Math.Clamp((2 * first.Y) - world.Map.Start.Y, 2, world.Size - 3) });
+        List<SettlementRecord> camps = [.. world.Factions.Settlements.Where(s => s.Faction == CombatTestWorld.Orc)];
+        Assert.Equal(2, camps.Count);
+        (int hx, int hy) = (world.Map.Start.X, world.Map.Start.Y);
+        SettlementRecord near = camps.OrderBy(c => (((long)c.X - hx) * (c.X - hx)) + (((long)c.Y - hy) * (c.Y - hy))).First();
+        var brewing = new RaidForecast(RaidOutlook.Brewing, near.Faction, -1, -1, 0, 500);
+        Assert.Equal((near.X, near.Y), RaidOmenRules.SourceOf(world, brewing, hx, hy));
+
+        // The nearest camp burnt: the smoke comes from the next one that stands.
+        int at = world.Factions.SettlementsList.FindIndex(s => s.Id == near.Id);
+        world.Factions.SettlementsList[at] = near with { State = SettlementState.Destroyed };
+        (int X, int Y)? next = RaidOmenRules.SourceOf(world, brewing, hx, hy);
+        Assert.NotEqual((near.X, near.Y), next);
+        Assert.True(next is not null);
+
+        // A raid coming from a camp: its camp, whatever the entry tile.
+        SettlementRecord other = camps.First(c => c.Id != near.Id);
+        var party = new PartyRecord(1, other.Faction, PartyKind.Raid, other.Id, Core.Buildings.Building.PlayerSettlement, 60, [], PartyState.Marching, sim.Tick, sim.Tick,
+            sim.Tick + 1000, sim.Tick, 0, 0, FactionTable.Never);
+        world.Factions.PartiesList.Add(party);
+        Assert.Equal((other.X, other.Y), RaidOmenRules.SourceOf(world, new RaidForecast(RaidOutlook.Coming, other.Faction, sim.Tick + 1000, -1, 0, 1000), hx, hy));
+        Assert.Null(RaidOmenRules.SourceOf(world, new RaidForecast(RaidOutlook.Brewing, 200, -1, -1, 0, 0), hx, hy));
+    }
+
+    [Fact]
+    public void FiresAreLitAtTheEdgeOfTheFogFromDuskOn()
+    {
+        // The known land is the square of 10 tiles round the home at (20, 20); the camp lies far to the east.
+        static bool Known(int x, int y) => Math.Abs(x - 20) <= 10 && Math.Abs(y - 20) <= 10;
+        Assert.Equal((30, 20), RaidOmenRules.FogEdgeOf(Known, 20, 20, 80, 20));
+        Assert.Equal((30, 30), RaidOmenRules.FogEdgeOf(Known, 20, 20, 80, 80));
+        Assert.Null(RaidOmenRules.FogEdgeOf(Known, 20, 20, 25, 20)); // the whole way known: nothing hides
+        Assert.Null(RaidOmenRules.FogEdgeOf((_, _) => false, 20, 20, 80, 20)); // not one tile known
+
+        // Three fires side by side across the way east, the middle one on the edge.
+        IReadOnlyList<(int X, int Y)> fires = RaidOmenRules.EdgeFireTiles(30, 20, 60, 0);
+        Assert.Equal(RaidOmenRules.EdgeFires, fires.Count);
+        Assert.Equal((30, 20), fires[RaidOmenRules.EdgeFires / 2]);
+        Assert.Equal(RaidOmenRules.EdgeFireGap, Math.Abs(fires[1].Y - fires[0].Y));
+        Assert.All(fires, f => Assert.Equal(30, f.X));
+        Assert.Equal(RaidOmenRules.EdgeFires, RaidOmenRules.EdgeFireTiles(5, 5, 0, 0).Count);
+
+        // Dusk starts a little before the night and lasts through it.
+        var calendar = new Core.Sim.Calendar(SimTestData.Real.Time);
+        int dusk = calendar.NightStartHour - RaidOmenRules.DuskHoursBefore;
+        Assert.False(RaidOmenRules.IsDusk(calendar, dusk - 1));
+        Assert.True(RaidOmenRules.IsDusk(calendar, dusk));
+        Assert.True(RaidOmenRules.IsDusk(calendar, Core.Sim.Calendar.HoursPerDay - 1));
+        Assert.False(RaidOmenRules.IsDusk(calendar, 0));
     }
 }

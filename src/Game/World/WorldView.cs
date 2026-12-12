@@ -55,6 +55,12 @@ public partial class WorldView : Node2D
     /// <summary>Sparks, dust, leaves and birds.</summary>
     public AmbientFx Ambient { get; private set; } = null!;
 
+    /// <summary>Step 3b (A2-12, WLD-11): the traces of the raids on the ground — the trail in the town, the worn war paths (lowest of the ground effects).</summary>
+    public RaidTrailLayer Trails { get; private set; } = null!;
+
+    /// <summary>Step 3b (VIS-25): the column of a raid walking in and away over the unexplored land, and its torches at dusk (over the fog).</summary>
+    public RaidColumnLayer Column { get; private set; } = null!;
+
     /// <summary>The morning mist pass.</summary>
     public MistOverlay Mist { get; private set; } = null!;
 
@@ -160,6 +166,10 @@ public partial class WorldView : Node2D
         Mist = new MistOverlay { Name = "Mist", ZIndex = Atmosphere.MistZ, Visible = false };
         PostFx = new PostFx { Name = "PostFx", ZIndex = Atmosphere.PostFxZ, Camera = Camera };
         Atmosphere = new Atmosphere { Name = "Atmosphere" };
+        Trails = new RaidTrailLayer { Name = "RaidTrails" };
+        Column = new RaidColumnLayer { Name = "RaidColumn" };
+        // The traces of the raids lie lowest of the ground effects, under the shadows and the light pools.
+        GroundFx.AddChild(Trails);
         GroundFx.AddChild(Shadows);
         GroundFx.AddChild(Pools);
         GroundFx.AddChild(Ambient.Ground);
@@ -167,11 +177,16 @@ public partial class WorldView : Node2D
         MoveChild(GroundFx, ObjectsRoot.GetIndex());
         AddChild(Lights);
         AddChild(Ambient);
+        // Step 3b (VIS-25): the dust and the column of a raid coming show over the fog's parchment (z 101), under the grade.
+        AddChild(Ambient.Haze);
+        AddChild(Column);
         AddChild(Mist);
         MoveChild(Mist, Fog.GetIndex());
         AddChild(PostFx);
         AddChild(Atmosphere);
         Ambient.Attach(this);
+        Trails.Attach(this);
+        Column.Attach(this);
         Atmosphere.Attach(this);
     }
 
@@ -204,6 +219,7 @@ public partial class WorldView : Node2D
         Fog.Bind(world, art);
         Mist.Bind(Fog, world.Size);
         Ambient.Clear();
+        Trails.Clear();
         Camera.SetMap(world.Size, new Vector2I(world.Map.Start.X, world.Map.Start.Y));
         Camera.MakeCurrent();
         Camera.CenterOnTile(world.Map.Start.X, world.Map.Start.Y);
@@ -216,6 +232,7 @@ public partial class WorldView : Node2D
         Fog?.Unbind();
         Mist?.Unbind();
         Ambient?.Clear();
+        Trails?.Clear();
         Simulation = null;
     }
 }

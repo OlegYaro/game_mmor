@@ -148,7 +148,8 @@ public static partial class SettlementMaterializer
 
     /// <summary>
     /// The camp layout of <paramref name="settlement"/>: the template of its race whose level is the highest at or below the
-    /// settlement's; null when its race has none (no camp to put on the map, no raid of the player on it).
+    /// settlement's; null when its race has none (no camp to put on the map, no raid of the player on it). A raid's forward stand (step 3b, wave
+    /// 3б.8) takes the first stand layout of its race (<see cref="SettlementTemplateDef.Stand"/>), whatever its level; a camp never takes one.
     /// </summary>
     public static SettlementTemplateDef? TemplateOf(ContentCatalog content, SettlementRecord settlement)
     {
@@ -158,7 +159,18 @@ public static partial class SettlementMaterializer
         int bestLevel = -1;
         foreach (SettlementTemplateDef template in content.SettlementTemplates)
         {
-            int level = string.Equals(template.Race, race.Id, StringComparison.Ordinal) ? race.LevelIndexOf(template.Level) : -1;
+            bool ours = string.Equals(template.Race, race.Id, StringComparison.Ordinal);
+            if (settlement.IsStand || template.Stand)
+            {
+                if (ours && settlement.IsStand && template.Stand)
+                {
+                    return template;
+                }
+
+                continue;
+            }
+
+            int level = ours ? race.LevelIndexOf(template.Level) : -1;
             if (level >= 0 && level <= settlement.Level && level > bestLevel)
             {
                 (best, bestLevel) = (template, level);
@@ -353,6 +365,7 @@ public static partial class SettlementMaterializer
         (List<DefId> units, int spent) = s.IsSubjugated ? (new List<DefId>(), 0)
             : ComposeGarrison(content, race, s.Level, s.Garrison, t => CampGrowth.Knows(sim, s.Id, race, s.Level, t)); // wave 4a: what it learned
         int fighters = SpawnGarrison(sim, world, s, template, turns, cx, cy, units);
+        ChiefHallRules.OnMaterialized(sim, world, s); // step 4, wave 4.14 (A3-33): a stronghold's chief by his hall
         int civilians = s.IsSubjugated ? 0 : SpawnCivilians(sim, world, s, template, 0);
         world.Factions.SettlementsList[index] = s with { State = SettlementState.Active, Garrison = s.Garrison - spent };
         sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory,
@@ -388,7 +401,7 @@ public static partial class SettlementMaterializer
     }
 
     /// <summary>
-    /// Wave 6 (a camp subjugated, <see cref="Raids.SubjugationRules"/>): the garrison of settlement <paramref name="index"/> (of the table)
+    /// Wave 6 (a camp subjugated, step 4 wave 4.13: taken, <see cref="Raids.TakeRules"/>): the garrison of settlement <paramref name="index"/> (of the table)
     /// still on the map lays down its arms — the survivors' power goes back into the garrison points as at the dematerialization, they
     /// and the peaceful figures leave the map, the buildings stay. Returns the fighters that went (the caller must not be iterating the
     /// stores).
@@ -604,7 +617,7 @@ public static partial class SettlementMaterializer
     }
 
     // Neither the garrison nor the gate and hall took damage for the quiet ticks.
-    private static bool IsQuiet(Simulation sim, GameWorld world, SettlementRecord s)
+    internal static bool IsQuiet(Simulation sim, GameWorld world, SettlementRecord s)
     {
         long quiet = sim.Content.Factions.DematerializeQuietTicks;
         foreach (EntityId fighter in GarrisonOf(sim, world, s))
@@ -628,7 +641,7 @@ public static partial class SettlementMaterializer
     }
 
     // The materialized settlement of `faction` nearest to the tile that is not subjugated (ties: the lower number); 0 for none.
-    private static int NearestActive(GameWorld world, byte faction, int x, int y)
+    internal static int NearestActive(GameWorld world, byte faction, int x, int y)
     {
         int best = 0;
         long bestDistance = long.MaxValue;

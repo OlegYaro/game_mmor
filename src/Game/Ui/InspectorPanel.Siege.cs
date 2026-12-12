@@ -84,7 +84,7 @@ public partial class InspectorPanel
             long ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
             content.TryGetId(engine.Unit, out DefId unit);
             string? why = SiegeWorks.WhyNotBuild(sim, Selected, engine.Unit);
-            string text = BuildingText.Format(this, "ui.inspector.siege.engine", name, BuildingText.FormatItems(this, content, engine.Cost),
+            string text = BuildingText.Format(this, "ui.inspector.siege.engine", name, BuildingText.FormatItems(this, content, Core.Siege.Engines.EngineRules.CostOf(sim, engine)),
                 Math.Max(1, (engine.BuildTicks + ticksPerHour - 1) / ticksPerHour), SiegeWorks.CountEngines(sim, unit), engine.MaxCount);
             if (why is not null)
             {
@@ -137,7 +137,7 @@ public partial class InspectorPanel
         ContentCatalog content = sim.Content;
         string unitName = Tr("unit." + engine.Unit + ".name");
         long ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
-        string cost = BuildingText.FormatItems(this, content, engine.Cost);
+        string cost = BuildingText.FormatItems(this, content, Core.Siege.Engines.EngineRules.CostOf(sim, engine)); // step 4 (A3-06): the blueprint's discount
         content.TryGetId(engine.Unit, out DefId unit);
         int have = SiegeWorks.CountEngines(sim, unit);
         string text;

@@ -10,6 +10,43 @@
       "musterBuilding": "well",
       "walkTiles": 70,
       "campDistanceTiles": 22,
+      "campBeyondWallsTiles": 13,
+      "chiefHall": {
+        "unit": "orc_chief",
+        "levels": ["orc_stronghold"],
+        "rallyBelowPermille": 600,
+        "fleeBelowPermille": 300,
+        "auraTiles": 6,
+        "auraDamagePermille": 100,
+        "rallyAuraDamagePermille": 250,
+        "rallyTiles": 24,
+        "fleeTiles": 22,
+        "escapeTicks": 375,
+        "duelRadiusTiles": 3,
+        "duelFighters": 4,
+        "duelBasePermille": 500,
+        "duelPointPermille": 25,
+        "duelLevelPermille": 50,
+        "duelWoundPermille": 400,
+        "duelMinPermille": 100,
+        "duelMaxPermille": 900,
+        "chiefLevel": 3,
+        "botDuelPermille": 600
+      },
+      "stages": {
+        "scoutingGlory": 10,
+        "preparationGlory": 10,
+        "siegeGlory": 15,
+        "stormGlory": 20,
+        "hallGlory": 30,
+        "detailLooks": [1, 2, 3],
+        "scoutDetail": 2,
+        "lookGapHours": 2,
+        "siegeDays": 1,
+        "fightersPerLadder": 6,
+        "mostLadders": 4,
+        "adviceFoodDays": 4
+      },
       "campRadiusTiles": 5,
       "foodPerFighterPerDay": 8,
       "supplyDays": 3,
@@ -24,6 +61,7 @@
         "powers": [
           { "unit": "unit_guard", "power": 30 },
           { "unit": "unit_archer", "power": 30 },
+          { "unit": "unit_levy", "power": 24 },
           { "unit": "unit_hero", "power": 45 }
         ],
         "wallPermille": 1600,
@@ -46,6 +84,43 @@
         "hintShooters": 4
       },
       "armyRetreatPermille": 500,
+      "wagon": {
+        "sizes": [
+          { "id": "small", "foodDays": 3, "stock": 40 },
+          { "id": "medium", "foodDays": 6, "stock": 100 },
+          { "id": "large", "foodDays": 10, "stock": 200 }
+        ],
+        "stockItems": [
+          { "item": "stone", "units": 1 },
+          { "item": "wood", "units": 1 },
+          { "item": "lumber", "units": 2 }
+        ],
+        "unit": "unit_wagon",
+        "fightersPerWagon": 12,
+        "hunger": [
+          { "hours": 1, "moralePermille": 150 },
+          { "hours": 8, "moralePermille": 300 }
+        ],
+        "desertFromHours": 16,
+        "desertEveryHours": 2,
+        "marchCampHours": 6,
+        "marchCampMoralePermille": 50,
+        "plunderFoodDays": 2
+      },
+      "siege": {
+        "siegeDayHour": 8,
+        "blockadePermillePerDay": 50,
+        "blockadeMoralePerDay": 200,
+        "bombardMoralePerDay": 150,
+        "mineDays": 2,
+        "mineTiles": 3,
+        "mineStock": 40,
+        "mineSpottedPermille": 250,
+        "mineMorale": 250,
+        "parleyMoraleBelow": 300,
+        "parleyPowerRatio": 2000,
+        "maxSiegeDays": 7
+      },
       "militia": {
         "sharePermille": 500,
         "famePermille": 500,
@@ -67,19 +142,38 @@
         "lossPermille": 100,
         "gatheringLossPermille": 400,
         "trackTicksPerTile": 8,
-        "trackTripMinTicks": 7200,
-        "trackTripMaxTicks": 18900,
-        "trackLostMinTicks": 4500,
-        "trackLostMaxTicks": 9000,
-        "trackRetreatedPermille": 900,
-        "trackRepelledPermille": 750,
-        "trackDecayPermillePerDay": 150,
-        "trackMinPermille": 250,
-        "trackFledPermille": 250,
         "trackLaborerPacePermille": 1500,
         "trackLaborerLossPermille": 250,
         "trackHintTicks": 9000,
-        "trackGuaranteeTicks": 27000
+        "trackGuaranteeTicks": 27000,
+        "tracking": {
+          "lodgeSkillPermille": 1000,
+          "aloneSkillPermille": 700,
+          "readHoursMin": 1,
+          "readHoursMax": 3,
+          "circleRadii": [8, 16, 24],
+          "circleChancePermille": 900,
+          "missesToLose": 3,
+          "fogRadiusTiles": 10,
+          "woundHpPermille": 300,
+          "terrain": { "meadow": 1000, "forest": 900, "mountain": 750, "stone": 800, "wasteland": 950, "ford": 600 },
+          "warPathBonusPermille": 200
+        },
+        "search": {
+          "maxOpen": 2,
+          "areaMax": 3,
+          "directionCosPermille": 707,
+          "trailCosPermille": 966,
+          "lostSectorCosPermille": 866,
+          "trailMarks": 3,
+          "personalityStrength": [
+            { "personality": "furious", "strength": 150 },
+            { "personality": "cunning", "strength": -150 },
+            { "personality": "cautious", "strength": 0 }
+          ],
+          "distanceBandPermille": 250,
+          "smoke": { "rangeTiles": 96, "gatherRangeTiles": 128, "bearingCosPermille": 985 }
+        }
       }
     }
   ]

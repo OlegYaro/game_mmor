@@ -231,7 +231,7 @@ public static partial class SettlementMaterializer
         {
             bool isRanged = sim.Content.Get<UnitDef>(world.Combatants.Get(fighter).Unit).IsRanged;
             Queue<int> posts = isRanged ? ranged : melee;
-            if (posts.Count == 0)
+            if (posts.Count == 0 || ChiefHallRules.IsChief(sim, world, fighter)) // step 4, wave 4.14: the chief keeps to his hall
             {
                 continue;
             }

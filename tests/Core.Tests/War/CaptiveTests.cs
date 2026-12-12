@@ -143,7 +143,7 @@ public sealed class CaptiveTests
         int humanBefore = RelationRules.Get(sim, FactionIds.Player, Human);
         Assert.Null(CaptiveRules.WhyNotRelease(sim, captive.Id));
 
-        sim.Enqueue(new CaptiveReleaseCommand(captive.Id));
+        sim.Enqueue(new CaptiveOrderCommand(captive.Id, CaptiveOrder.Release));
         sim.Step();
 
         Assert.Empty(world.Factions.Captives);
@@ -159,11 +159,54 @@ public sealed class CaptiveTests
 
         // The same number again: refused, nothing changes.
         int modifiers = RelationRules.Breakdown(sim, FactionIds.Player, Orc).Count;
-        sim.Enqueue(new CaptiveReleaseCommand(captive.Id));
+        sim.Enqueue(new CaptiveOrderCommand(captive.Id, CaptiveOrder.Release));
         sim.Step();
-        Assert.Equal((CaptiveReleaseCommand.KindName, CaptiveRules.NoCaptive), (LastRejection(sim).Name, LastRejection(sim).Reason));
+        Assert.Equal((CaptiveOrderCommand.KindName, CaptiveRules.NoCaptive), (LastRejection(sim).Name, LastRejection(sim).Reason));
         Assert.Equal(modifiers, RelationRules.Breakdown(sim, FactionIds.Player, Orc).Count);
-        Assert.Equal(CaptiveReleaseCommand.KindName, new CaptiveReleaseCommand(1).Kind);
+        Assert.Equal(CaptiveOrderCommand.KindName, new CaptiveOrderCommand(1, CaptiveOrder.Release).Kind);
+        Assert.Equal(CaptiveRules.NoCaptive, CaptiveRules.WhyNot(sim, captive.Id, CaptiveOrder.Release));
+
+        // An order the game does not know is refused with its reason.
+        Hold(sim);
+        sim.Enqueue(new CaptiveOrderCommand(world.Factions.Captives[0].Id, (CaptiveOrder)99));
+        sim.Step();
+        Assert.Equal((CaptiveOrderCommand.KindName, CaptiveRules.UnknownOrder), (LastRejection(sim).Name, LastRejection(sim).Reason));
+        Assert.Equal(CaptiveRules.UnknownOrder, CaptiveRules.WhyNot(sim, world.Factions.Captives[0].Id, (CaptiveOrder)99));
+        Assert.Single(world.Factions.Captives);
+    }
+
+    // Step 4, wave 4.18 (A3-30): a captive orc made a master stays and teaches the mine's shoring — no relation moves, it leaves the
+    // captives; a wolf is no master, and with nothing left to teach the order is refused.
+    [Fact]
+    [Trait("Req", "A3-30")]
+    public void ACaptiveMasterTeachesTheShoringAndIsRefusedWhenNoMasterOrNothingIsLeft()
+    {
+        (Simulation sim, _) = NewTown(villagers: 1);
+        GameWorld world = sim.World!;
+        CaptiveRecord wolf = Hold(sim, "wolf");
+        Assert.Equal(CaptiveRules.NoMaster, CaptiveRules.WhyNot(sim, wolf.Id, CaptiveOrder.Apprentice));
+        CaptiveRecord captive = Hold(sim);
+        int orcBefore = RelationRules.Get(sim, FactionIds.Player, Orc);
+        Assert.Null(CaptiveRules.WhyNot(sim, captive.Id, CaptiveOrder.Apprentice));
+        Assert.Equal("apprentice", CaptiveOrderNames.Orders[(int)CaptiveOrder.Apprentice]);
+
+        sim.Enqueue(new CaptiveOrderCommand(captive.Id, CaptiveOrder.Apprentice));
+        sim.Step();
+        Assert.Equal([wolf.Id], world.Factions.Captives.Select(c => c.Id));
+        Assert.Equal(["mine_shoring"], world.Chief.Techs);
+        Assert.Equal(orcBefore, RelationRules.Get(sim, FactionIds.Player, Orc));
+        FactionEvent taught = Assert.Single(world.FactionEvents, e => e.Kind == FactionEventKind.CaptiveApprenticed);
+        Assert.Equal(("mine_shoring", captive.Id), (taught.Reason, taught.Total));
+        Assert.Equal(2, Core.Heroes.WarTrophyRules.MineDays(sim, 4));
+
+        // Nothing left to teach: refused with its reason, the captive stays.
+        CaptiveRecord second = Hold(sim, "orc_archer");
+        Assert.Equal(CaptiveRules.NothingToLearn, CaptiveRules.WhyNot(sim, second.Id, CaptiveOrder.Apprentice));
+        sim.Enqueue(new CaptiveOrderCommand(second.Id, CaptiveOrder.Apprentice));
+        sim.Step();
+        Assert.Equal((CaptiveOrderCommand.KindName, CaptiveRules.NothingToLearn), (LastRejection(sim).Name, LastRejection(sim).Reason));
+        Assert.Equal(2, world.Factions.Captives.Count);
+        Assert.Equal(CaptiveRules.NoCaptive, CaptiveRules.WhyNot(sim, 9999, CaptiveOrder.Apprentice));
     }
 
     // The ransom: the richest orc camp pays the data's gold into the player's treasury (counted as ransom), +3 with the orcs and the
@@ -183,9 +226,9 @@ public sealed class CaptiveTests
 
         Assert.Equal(CaptiveRules.FactionPoor, CaptiveRules.WhyNotRansom(sim, captive.Id));
         int gold = world.Treasury;
-        sim.Enqueue(new CaptiveRansomCommand(captive.Id));
+        sim.Enqueue(new CaptiveOrderCommand(captive.Id, CaptiveOrder.Ransom));
         sim.Step();
-        Assert.Equal((CaptiveRansomCommand.KindName, CaptiveRules.FactionPoor), (LastRejection(sim).Name, LastRejection(sim).Reason));
+        Assert.Equal((CaptiveOrderCommand.KindName, CaptiveRules.FactionPoor), (LastRejection(sim).Name, LastRejection(sim).Reason));
         Assert.Single(world.Factions.Captives);
         Assert.Equal(gold, world.Treasury);
         Assert.Equal(CaptiveRules.NoCaptive, CaptiveRules.WhyNotRansom(sim, captive.Id + 1));
@@ -196,7 +239,7 @@ public sealed class CaptiveTests
         Assert.True(Treasury.TryGetGold(sim.Content, out DefId goldItem));
         long ledger = world.Ledger.Get(LedgerFlow.Ransom, goldItem);
         gold = world.Treasury;
-        sim.Enqueue(new CaptiveRansomCommand(captive.Id));
+        sim.Enqueue(new CaptiveOrderCommand(captive.Id, CaptiveOrder.Ransom));
         sim.Step();
 
         Assert.Empty(world.Factions.Captives);
@@ -210,10 +253,9 @@ public sealed class CaptiveTests
         FactionEvent ransomed = Assert.Single(world.FactionEvents, e => e.Kind == FactionEventKind.CaptiveRansomed);
         Assert.Equal((Orc, rich, Rules.RansomedReason, 3, Rules.RansomGoldPerUnit), (ransomed.Faction, ransomed.Settlement, ransomed.Reason, ransomed.Shift, ransomed.Total));
 
-        sim.Enqueue(new CaptiveRansomCommand(captive.Id));
+        sim.Enqueue(new CaptiveOrderCommand(captive.Id, CaptiveOrder.Ransom));
         sim.Step();
-        Assert.Equal((CaptiveRansomCommand.KindName, CaptiveRules.NoCaptive), (LastRejection(sim).Name, LastRejection(sim).Reason));
-        Assert.Equal(CaptiveRansomCommand.KindName, new CaptiveRansomCommand(1).Kind);
+        Assert.Equal((CaptiveOrderCommand.KindName, CaptiveRules.NoCaptive), (LastRejection(sim).Name, LastRejection(sim).Reason));
     }
 
     // A captive held its days is let go in the first hour tick after them, without any modifier; while held it eats a resident's ration,
@@ -295,8 +337,8 @@ public sealed class CaptiveTests
             {
                 if (sim.Tick == commands)
                 {
-                    sim.Enqueue(new CaptiveReleaseCommand(first));
-                    sim.Enqueue(new CaptiveRansomCommand(second));
+                    sim.Enqueue(new CaptiveOrderCommand(first, CaptiveOrder.Release));
+                    sim.Enqueue(new CaptiveOrderCommand(second, CaptiveOrder.Ransom));
                 }
 
                 sim.Step();

@@ -292,20 +292,22 @@ public static class NewbieClicksSmoke
         }
     }
 
-    // П. 10: a barracks, swords in the storage, eight builders; the barracks' card (the one place to hire, step 2 wave 2.4a) proposes
-    // every free place («−» down to six when more), and «Нанять 6» hires them; «назад нельзя» stands on the card, no question.
+    // П. 10: a town hall, a barracks, swords in the storage, eight builders; the barracks' card (the one place to hire, step 2 wave 2.4a)
+    // proposes every free place («−» down to six when more), and «Нанять 6» hires them; how soldiers are disbanded stands on the card, no
+    // question. Step 4, wave 4.5 (A3-22): on Monday morning the village's levy brings six recruits, and the card proposes them first —
+    // «Обучить 6» trains them in a day without taking a single builder from work.
     private static string? Hire(SimulationHost host, GameRoot root)
     {
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
         host.Send(new RevealAllCommand());
         sim.Step(2);
-        if (!BuildingRenderSmoke.TryFreeArea(sim, 2, 2, out int cx, out int cy))
+        if (!BuildingRenderSmoke.TryFreeArea(sim, 3, 3, out int cx, out int cy))
         {
-            return "clicks: no room for the campfire";
+            return "clicks: no room for the town hall";
         }
 
-        BuildingRenderSmoke.PutFinished(sim, "campfire", cx, cy, 0, []);
+        BuildingRenderSmoke.PutFinished(sim, "town_hall", cx, cy, 0, []);
         sim.Step();
         EntityId storage = BuildingRenderSmoke.TryFreeArea(sim, 4, 4, out int sx, out int sy) ? BuildingRenderSmoke.PutFinished(sim, "storage", sx, sy, 0, []) : EntityId.None;
         EntityId barracks = BuildingRenderSmoke.TryFreeArea(sim, 4, 4, out int bx, out int by) ? BuildingRenderSmoke.PutFinished(sim, "barracks", bx, by, 0, []) : EntityId.None;
@@ -327,12 +329,18 @@ public static class NewbieClicksSmoke
         }
 
         sim.Step(3);
+        bool levy = sim.Content.Combat.Levy is not null;
+        if (levy)
+        {
+            sim.Step((int)(Core.Army.LevyRules.NextIntakeTick(sim) - sim.Tick + 1)); // Monday morning: the levy's recruits come
+        }
+
         var card = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         int clicks = 1; // the click on the barracks
         root.Selection.Select(barracks);
-        if (card.Selected != barracks || !card.HireVisible || card.HireProposal.Count < 6)
+        if (card.Selected != barracks || !card.HireVisible || card.HireFromLevy != levy || (levy ? Core.Army.LevyRules.Pool(sim) : card.HireProposal.Count) < 6)
         {
-            return $"clicks: the barracks' card shows the hire {card.HireVisible} with {card.HireProposal.Count} residents (shut: '{card.HireButton.Reason}')";
+            return $"clicks: the barracks' card shows the hire {card.HireVisible} from the levy {card.HireFromLevy} (pool {Core.Army.LevyRules.Pool(sim)}) with {card.HireProposal.Count} residents (shut: '{card.HireButton.Reason}')";
         }
 
         // «Нанять N» starts at every resident that may be hired: «−» down to six.
@@ -347,8 +355,13 @@ public static class NewbieClicksSmoke
         }
 
         int before = Core.Economy.FoodSupply.Soldiers(sim);
+        int builders = Builders(sim);
         Press(card.HireButton, ref clicks);
-        PacifyScenario.StepUntil(sim, () => Core.Economy.FoodSupply.Soldiers(sim) >= before + 6, 6000);
+        PacifyScenario.StepUntil(sim, () => Core.Economy.FoodSupply.Soldiers(sim) >= before + 6, 6000 + (levy ? sim.Content.Combat.Levy!.TrainDays * (int)sim.Calendar.TicksPerDay : 0));
+        if (levy && Builders(sim) != builders)
+        {
+            return $"clicks: the levy's recruits took builders from work ({builders} → {Builders(sim)})";
+        }
         int hired = Core.Economy.FoodSupply.Soldiers(sim) - before;
         if (hired < 6 || clicks > HireGoal)
         {
@@ -359,6 +372,9 @@ public static class NewbieClicksSmoke
         GD.Print($"Smoke clicks: hire 6 soldiers on the barracks' card = {clicks} clicks (goal ≤ {HireGoal}, was 31)");
         return ClickGauge.Record("hire", clicks);
     }
+
+    private static int Builders(CoreSimulation sim) =>
+        sim.World!.Residents.Entities.ToArray().Count(r => sim.Content.Get(sim.World.Residents.Get(r).Profession).Id == "builder");
 
     // Пп. 11, 13, 16, 17: «Собрать войско» → «Выступить» → «Штурм!» without a squad order, then «Отступить» with its price, then «В город».
     private static string? Storm(SimulationHost host, GameRoot root)

@@ -1264,8 +1264,8 @@
             }
           ],
           "garrison": {
-            "professions": [ "guard", "archer" ],
-            "slots": 6
+            "professions": [ "guard", "archer", "levy" ],
+            "slots": 24
           }
         },
         {
@@ -1292,8 +1292,8 @@
             }
           ],
           "garrison": {
-            "professions": [ "guard", "archer" ],
-            "slots": 12
+            "professions": [ "guard", "archer", "levy" ],
+            "slots": 48
           }
         },
         {
@@ -1320,8 +1320,8 @@
             }
           ],
           "garrison": {
-            "professions": [ "guard", "archer" ],
-            "slots": 18
+            "professions": [ "guard", "archer", "levy" ],
+            "slots": 72
           }
         }
       ],
@@ -1533,6 +1533,70 @@
         }
       ],
       "eraLimits": [ 0, 0, 1, 1 ]
+    },
+    {
+      "id": "infirmary",
+      "category": "military",
+      "footprint": {
+        "width": 3,
+        "height": 3
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 40
+            },
+            {
+              "item": "stone",
+              "count": 20
+            },
+            {
+              "item": "gold",
+              "count": 60
+            }
+          ],
+          "buildTicks": 250,
+          "moveTicks": 83,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "beds": 6
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 30
+            },
+            {
+              "item": "stone_block",
+              "count": 20
+            },
+            {
+              "item": "gold",
+              "count": 100
+            }
+          ],
+          "buildTicks": 300,
+          "moveTicks": 100,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "fortress"
+            }
+          ],
+          "beds": 12
+        }
+      ]
     },
     {
       "id": "orc_hall",

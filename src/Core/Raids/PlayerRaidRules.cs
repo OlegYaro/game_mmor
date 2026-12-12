@@ -16,11 +16,11 @@ namespace Core.Raids;
 /// <see cref="SettlementMaterializer"/>.
 /// </summary>
 /// <remarks>
-/// <para><b>Setting out.</b> <see cref="SetRaidModeCommand"/> with <c>plunder</c>, <c>destroy</c> or <c>subjugate</c> (wave 6) starts the
-/// raid on a faction settlement that has a camp layout and is neither destroyed nor subjugated (a plundered one cannot be plundered
-/// again until it recovers):
+/// <para><b>Setting out.</b> <see cref="CampaignSetCommand"/> with <see cref="CampaignSetCommand.HeroRaid"/> (step 4, wave 4.13: the former
+/// <c>set_raid_mode</c>) and <c>plunder</c> («Разорить»: a plundered camp still recovering is burnt, <see cref="PlunderRules.Burns"/>) or
+/// <c>take</c> starts the raid on a faction settlement that has a camp layout and is neither destroyed nor taken:
 /// a <see cref="PartyKind.Player"/> party of faction 0 from settlement 1 to the camp is added to the table, the hero and
-/// every fighter that follows it (<c>command_follow</c>) join it, at most <see cref="FactionBalanceDef.PlayerRaidFighters"/>,
+/// every fighter that follows it (<c>unit_order</c> follow) join it, at most <see cref="FactionBalanceDef.PlayerRaidFighters"/>,
 /// in entity order (a <see cref="PartyMember"/> each), and the camp's <see cref="SettlementRecord.AssaultMode"/> is the aim.
 /// The same command on the same camp changes the aim; <c>none</c> calls the raid off. Only one raid of the player runs at a
 /// time. Fighters that start following the hero later join while there is room.</para>
@@ -35,7 +35,7 @@ namespace Core.Raids;
 /// camp's hall, shared out in member order, with the hall as the target in the <c>destroy</c> aim (fighters next to it
 /// strike it). The objective order fights every enemy within contact range on the way. At most
 /// <see cref="OrdersPerTick"/> orders a tick. A fighter with an order of the player (move, hold, attack, follow) keeps
-/// it; <c>command_release</c> sends it back to the assault. The hero takes no automatic order: the player moves it and it
+/// it; <c>unit_order</c> release sends it back to the assault. The hero takes no automatic order: the player moves it and it
 /// fights what comes within reach, or commands from afar (A11, variant 3: the game's input mode switches, the Core needs
 /// no flag).</para>
 /// <para><b>End.</b> The raid ends when its aim is reached (<see cref="PlunderRules"/>), when it is called off, when no
@@ -60,7 +60,10 @@ public static class PlayerRaidRules
     /// <summary>Refusal: the settlement cannot be raided (destroyed, or its race has no camp layout).</summary>
     public const string NotAttackable = "not_attackable";
 
-    /// <summary>Refusal: the mode is not <c>plunder</c>, <c>destroy</c>, <c>subjugate</c> or <c>none</c>.</summary>
+    /// <summary>Refusal (step 3b, wave 3б.9): the settlement is a raid's stand its clan left, or one plundered or burnt already.</summary>
+    public const string StandLeft = "stand_left";
+
+    /// <summary>Refusal: the mode is not <c>plunder</c>, <c>take</c> or (the hero's raid) <c>none</c>.</summary>
     public const string UnknownMode = "unknown_mode";
 
     /// <summary>Refusal: there is no hero standing to lead the raid.</summary>
@@ -72,11 +75,8 @@ public static class PlayerRaidRules
     /// <summary>Refusal of <c>none</c>: no raid goes for that settlement.</summary>
     public const string NoRaid = "no_raid";
 
-    /// <summary>Refusal of <c>plunder</c>: the settlement is still recovering from the last plunder.</summary>
-    public const string AlreadyPlundered = "already_plundered";
-
-    /// <summary>Refusal (wave 6): the settlement is subjugated — it pays tribute and is no target; release it first.</summary>
-    public const string SubjugatedTarget = "subjugated";
+    /// <summary>Refusal (wave 6; step 4, wave 4.13: taken): the settlement is the player's — it pays and is no target; release it first.</summary>
+    public const string SubjugatedTarget = "taken";
 
     /// <summary>Refusal: no fighter follows the hero, a raid of the hero alone does not set out (P-126).</summary>
     public const string NoFighters = "no_fighters";
@@ -141,7 +141,7 @@ public static class PlayerRaidRules
 
         if (record.State == SettlementState.Destroyed || SettlementMaterializer.TemplateOf(sim.Content, record) is null)
         {
-            return NotAttackable;
+            return record.IsStand ? StandLeft : NotAttackable;
         }
 
         if (record.IsSubjugated)
@@ -149,11 +149,12 @@ public static class PlayerRaidRules
             return SubjugatedTarget;
         }
 
-        if (mode == AssaultMode.Plunder && record.StateUntilTick != FactionTable.Never && sim.Tick < record.StateUntilTick)
+        if (mode == AssaultMode.Take && TakeRules.WhyNotTake(record) is { } never)
         {
-            return AlreadyPlundered;
+            return never; // step 3b, wave 3б.8: a stand is never taken
         }
 
+        // Step 4, wave 4.13 (A3-21): «Разорить» a camp still recovering from the last plunder burns it (PlunderRules.Burns), no refusal.
         EntityId hero = world.HeroEntity;
         // M5 slice C5: a travelling hero is off the map and leads no raid.
         if (hero == EntityId.None || !CombatRules.IsAlive(sim, hero) || !sim.Positions.Has(hero) || world.Factions.Travel is not null)
@@ -170,7 +171,7 @@ public static class PlayerRaidRules
     }
 
     /// <summary>
-    /// The fighters of the player that follow the hero now (<c>command_follow</c>) and are in no party: those a new raid
+    /// The fighters of the player that follow the hero now (<c>unit_order</c> follow) and are in no party: those a new raid
     /// takes along (at most <see cref="FactionBalanceDef.PlayerRaidFighters"/> of them join).
     /// </summary>
     public static int CountFollowers(Simulation sim, GameWorld world)
@@ -198,7 +199,7 @@ public static class PlayerRaidRules
         order.Kind == CombatOrderKind.Follow && owner != hero && !world.PartyMembers.Has(owner) && !AlarmRules.IsMilitia(world, owner)
         && world.Combatants.TryGet(owner, out Combatant c) && c.Faction == FactionIds.Player && CombatRules.IsAlive(sim, owner);
 
-    /// <summary>Executes <see cref="SetRaidModeCommand"/> (see the class remarks).</summary>
+    /// <summary>Executes <see cref="CampaignSetCommand"/> with <see cref="CampaignSetCommand.HeroRaid"/> (see the class remarks).</summary>
     internal static void SetMode(Simulation sim, int settlement, string mode)
     {
         ArgumentNullException.ThrowIfNull(sim);
@@ -254,8 +255,8 @@ public static class PlayerRaidRules
 
         // A running plunder goes on when the aim stays plunder, a running hold when it stays subjugate (wave 6); one aim's timer never
         // runs on for the other.
-        bool keep = aim == AssaultMode.Plunder ? record.AssaultMode != AssaultMode.Subjugate
-            : aim == AssaultMode.Subjugate && record.AssaultMode == AssaultMode.Subjugate;
+        bool keep = aim == AssaultMode.Plunder ? record.AssaultMode != AssaultMode.Take
+            : aim == AssaultMode.Take && record.AssaultMode == AssaultMode.Take;
         world.Factions.SettlementsList[s] = record with
         {
             AssaultMode = aim,
@@ -311,7 +312,7 @@ public static class PlayerRaidRules
             return;
         }
 
-        if (camp.AssaultMode == AssaultMode.Destroy && PlunderRules.HallOf(sim, world, camp.Id) == EntityId.None)
+        if (PlunderRules.Burns(sim, camp) && PlunderRules.HallOf(sim, world, camp.Id) == EntityId.None)
         {
             // The camp on the map has no hall (its tent did not stand): nothing to destroy (P-126).
             End(sim, world, NoHall);
@@ -455,7 +456,7 @@ public static class PlayerRaidRules
             return ([], EntityId.None);
         }
 
-        return (PlunderRules.TilesAround(sim, world, hall, party.EntryTile), camp.AssaultMode == AssaultMode.Destroy ? hall : EntityId.None);
+        return (PlunderRules.TilesAround(sim, world, hall, party.EntryTile), PlunderRules.Burns(sim, camp) ? hall : EntityId.None);
     }
 
     // New followers of the hero join while there is room.
@@ -468,19 +469,21 @@ public static class PlayerRaidRules
         }
 
         PartyRecord party = world.Factions.PartiesList[index];
-        int room = CampaignRules.FighterCap(sim) - (RaidTactics.MembersOf(world, party.Id).Count - 1); // iteration 2 (Б18): the ceiling by era
+        // Iteration 2 (Б18): the ceiling by era; step 3b, wave 3б.9: on a stand at most standCampaignCap, and no engine joins.
+        int room = CampaignRules.FighterCap(sim, party.Target) - (RaidTactics.MembersOf(world, party.Id).Count - 1);
         if (room <= 0)
         {
             return;
         }
 
+        bool stand = CampaignRules.IsStand(world, party.Target);
         EntityId hero = world.HeroEntity;
         var joining = new List<EntityId>();
         ReadOnlySpan<EntityId> owners = world.CombatOrders.Entities;
         Span<CombatOrder> orders = world.CombatOrders.Values;
         for (int i = 0; i < owners.Length && joining.Count < room; i++)
         {
-            if (IsFollower(sim, world, hero, owners[i], orders[i]))
+            if (IsFollower(sim, world, hero, owners[i], orders[i]) && !(stand && Siege.SiegeWorks.IsEngine(sim, owners[i])))
             {
                 joining.Add(owners[i]);
             }
@@ -522,7 +525,7 @@ public static class PlayerRaidRules
         if (index >= 0)
         {
             IReadOnlyList<int> inside = hall == EntityId.None ? [] : PlunderRules.TilesAround(sim, world, hall, party.EntryTile);
-            var context = new Siege.Assault.AssaultContext(index, fighters, camp.Id, camp.Faction, inside, camp.AssaultMode == AssaultMode.Destroy ? hall : EntityId.None,
+            var context = new Siege.Assault.AssaultContext(index, fighters, camp.Id, camp.Faction, inside, PlunderRules.Burns(sim, camp) ? hall : EntityId.None,
                 Siege.Assault.AssaultCommander.PersonalityOf(sim, Building.PlayerSettlement), Player: true);
             int orders = OrdersPerTick;
             Siege.Assault.AssaultCommander.Command(sim, context, ref orders, out bool commanded);
@@ -697,7 +700,7 @@ public static class PlayerRaidRules
     private static void Refuse(Simulation sim, string why, int settlement, string mode)
     {
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{kind} ({settlement} {mode}) ignored: {why}",
-            LogField.Of("kind", SetRaidModeCommand.KindName), LogField.Of("settlement", settlement), LogField.Of("mode", mode), LogField.Of("why", why));
-        sim.World?.AddCombatEvent(sim.Tick, CombatEventKind.CommandRejected, EntityId.None, EntityId.None, SetRaidModeCommand.KindName, why, -1, -1);
+            LogField.Of("kind", CampaignSetCommand.KindName), LogField.Of("settlement", settlement), LogField.Of("mode", mode), LogField.Of("why", why));
+        sim.World?.AddCombatEvent(sim.Tick, CombatEventKind.CommandRejected, EntityId.None, EntityId.None, CampaignSetCommand.KindName, why, -1, -1);
     }
 }

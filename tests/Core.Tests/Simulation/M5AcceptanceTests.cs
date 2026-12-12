@@ -142,8 +142,8 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
         Assert.Equal(SettlementState.Active, PlayerRaidTestWorld.Record(sim, camp.Id).State); // the camp came onto the map at the hero
 
         // (b) The guards follow the hero, the raid plunders the camp: the gate, the garrison, then four hours.
-        sim.Enqueue(new CommandFollowCommand(new UnitSelection(guards)));
-        sim.Enqueue(new SetRaidModeCommand(camp.Id, "plunder"));
+        sim.Enqueue(UnitOrderCommand.Follow(new UnitSelection(guards)));
+        sim.Enqueue(CampaignSetCommand.Raid(camp.Id, "plunder"));
         Step(sim, events, 1);
         Assert.True(PlayerRaidRules.HasParty(world));
         StepUntil(sim, events, () => events.Any(FactionEventKind.PlunderStarted) || !PlayerRaidRules.HasParty(world), 30_000);
@@ -157,8 +157,8 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
         FactionEvent plundered = events.Single(FactionEventKind.SettlementPlundered);
         Assert.Equal(plunderStart.Tick + 1500, plundered.Tick);
 
-        // Then the hall.
-        sim.Enqueue(new SetRaidModeCommand(camp.Id, "destroy"));
+        // Then the hall (step 4, wave 4.13: «Разорить» again while the camp recovers burns it).
+        sim.Enqueue(CampaignSetCommand.Raid(camp.Id, "plunder"));
         Step(sim, events, 1);
         StepUntil(sim, events, () => PlayerRaidTestWorld.Record(sim, camp.Id).State == SettlementState.Destroyed || !PlayerRaidRules.HasParty(world), 20_000);
         Assert.Equal(SettlementState.Destroyed, PlayerRaidTestWorld.Record(sim, camp.Id).State);
@@ -179,7 +179,7 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
         Assert.Equal(TravelEventKind.Arrived, world.TravelEvents[^1].Kind);
         if (back.Count > 0)
         {
-            sim.Enqueue(new CommandReleaseCommand(new UnitSelection(back)));
+            sim.Enqueue(UnitOrderCommand.Release(new UnitSelection(back)));
             Step(sim, events, 1);
         }
 

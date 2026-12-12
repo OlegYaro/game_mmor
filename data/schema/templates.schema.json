@@ -185,6 +185,11 @@
             "type": "boolean",
             "default": false,
             "description": "Wave 5b-1: every gate of the layout has a ready cauldron of boiling oil while the settlement is on the map (default false)."
+          },
+          "stand": {
+            "type": "boolean",
+            "default": false,
+            "description": "Step 3b (A2-17): the layout of a raid's forward stand of the race, whatever its level; a camp never takes it (default false)."
           }
         },
         "required": [

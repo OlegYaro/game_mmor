@@ -25,20 +25,36 @@ public enum SettlementState : byte
     Subjugated = 4,
 }
 
-/// <summary>What the player's assault on a faction settlement aims at (FR-WAR-09, 10). Append only.</summary>
+/// <summary>
+/// What a faction settlement is (concept rework step 3b, wave 3б.8, A2-17): a camp of the generator's sites, or a raid's forward stand a clan pitched
+/// on its war path (<see cref="Raids.StandRules"/>). Values are hashed; save names in <see cref="FactionNames.SettlementKinds"/>. Append only.
+/// </summary>
+public enum SettlementKind : byte
+{
+    /// <summary>A camp: the settlements of a new game and every settlement before wave 3б.8.</summary>
+    Camp = 0,
+
+    /// <summary>A forward stand of a camp's raids (<see cref="SettlementRecord.Owner"/> is its camp): three tents, a fire, a pile of loot, no wall.</summary>
+    Stand = 1,
+}
+
+/// <summary>
+/// What the player's assault on a faction settlement aims at (FR-WAR-09, 10). Append only. Step 4, wave 4.13 (A3-21): two outcomes — «Разорить»
+/// (<see cref="Plunder"/>) and «Взять» (<see cref="Take"/>); the separate «сжечь» and «подчинить» are gone (the format was reset, ADR 0040).
+/// </summary>
 public enum AssaultMode : byte
 {
     /// <summary>No assault.</summary>
     None = 0,
 
-    /// <summary>Take the loot once the garrison has fallen.</summary>
+    /// <summary>
+    /// «Разорить»: the loot once the garrison has fallen (the camp recovers); a camp still recovering from the last plunder is burnt — its hall is
+    /// the target and the camp is destroyed (<see cref="Raids.PlunderRules.Burns"/>).
+    /// </summary>
     Plunder = 1,
 
-    /// <summary>Destroy the camp's hall.</summary>
-    Destroy = 2,
-
-    /// <summary>Hold the camp after the garrison has fallen, to subjugate it (wave 6).</summary>
-    Subjugate = 3,
+    /// <summary>«Взять»: hold the camp after the garrison has fallen; it becomes the player's (<see cref="Raids.TakeRules"/>).</summary>
+    Take = 2,
 }
 
 /// <summary>Kind of a party (ADR 0014 a). Append only.</summary>
@@ -151,8 +167,11 @@ public static class FactionNames
     /// <summary>Names of <see cref="SettlementState"/>.</summary>
     public static IReadOnlyList<string> SettlementStates { get; } = ["strategic", "active", "plundered", "destroyed", "subjugated"];
 
+    /// <summary>Names of <see cref="SettlementKind"/> (step 3b, wave 3б.8).</summary>
+    public static IReadOnlyList<string> SettlementKinds { get; } = ["camp", "stand"];
+
     /// <summary>Names of <see cref="AssaultMode"/>.</summary>
-    public static IReadOnlyList<string> AssaultModes { get; } = ["none", "plunder", "destroy", "subjugate"];
+    public static IReadOnlyList<string> AssaultModes { get; } = ["none", "plunder", "take"];
 
     /// <summary>Names of <see cref="PartyKind"/>.</summary>
     public static IReadOnlyList<string> PartyKinds { get; } = ["raid", "retaliation", "player"];
@@ -185,6 +204,57 @@ internal static class FactionTableBooked
     public const int HashMarker = -381;
 }
 
+/// <summary>The parties' approach tiles in the <c>factions</c> hash (concept rework step 3b, VIS-25, format v105 without a bump).</summary>
+internal static class FactionTableApproach
+{
+    /// <summary>Opens the parties' <see cref="PartyRecord.ApproachTile"/> in the <c>factions</c> hash (never a list count), only while one has one.</summary>
+    public const int HashMarker = -297;
+}
+
+/// <summary>The parties' steps of the ladder of threats in the <c>factions</c> hash (concept rework step 3b, wave 3б.7, A2-26, format v105 without a bump).</summary>
+internal static class FactionTableTier
+{
+    /// <summary>Opens the parties' <see cref="PartyRecord.Tier"/> in the <c>factions</c> hash (never a list count), only while one is on the ladder.</summary>
+    public const int HashMarker = -299;
+}
+
+/// <summary>The settlements' kinds in the <c>factions</c> hash (concept rework step 3b, wave 3б.8, A2-17, format v105 without a bump).</summary>
+internal static class FactionTableStand
+{
+    /// <summary>
+    /// Opens the settlements' <see cref="SettlementRecord.Kind"/>, <see cref="SettlementRecord.Owner"/> and <see cref="SettlementRecord.LeaveTick"/> in the
+    /// <c>factions</c> hash (never a list count), only while a stand is in the table.
+    /// </summary>
+    public const int HashMarker = -294;
+}
+
+/// <summary>The captives' talk in the <c>factions</c> hash (concept rework step 3b, wave 3б.6, A2-20, format v105 without a bump).</summary>
+internal static class FactionTableCaptiveTalk
+{
+    /// <summary>
+    /// Opens the captives' <see cref="CaptiveRecord.Source"/>, <see cref="CaptiveRecord.Way"/> and <see cref="CaptiveRecord.AnswerTick"/> in the
+    /// <c>factions</c> hash (never a list count), only while a captive has one.
+    /// </summary>
+    public const int HashMarker = -298;
+}
+
+/// <summary>The residents carried off in the <c>factions</c> hash (concept rework step 3b, wave 3б.11, A2-19, format v105 without a bump).</summary>
+internal static class FactionTableAbducted
+{
+    /// <summary>
+    /// Opens the captives' <see cref="CaptiveRecord.Resident"/>, <see cref="CaptiveRecord.Carrier"/> and <see cref="CaptiveRecord.Party"/> in the
+    /// <c>factions</c> hash (never a list count), only while a resident is carried off.
+    /// </summary>
+    public const int HashMarker = -295;
+}
+
+/// <summary>The residents each raid seized in the <c>factions</c> hash (concept rework step 3b, wave 3б.11, A2-19, format v105 without a bump).</summary>
+internal static class FactionTableSeized
+{
+    /// <summary>Opens the parties' <see cref="PartyRecord.Seized"/> in the <c>factions</c> hash (never a list count), only while a raid seized one.</summary>
+    public const int HashMarker = -296;
+}
+
 /// <summary>The subjugation's part of the <c>factions</c> hash (wave 6, format v24 without a bump).</summary>
 internal static class FactionTableSubjugation
 {
@@ -215,7 +285,7 @@ internal static class FactionTableV23
 /// </param>
 /// <remarks>
 /// The frame of a tribute the player pays a faction (К16, <c>TributePerDay</c>/<c>TributeSinceTick</c>, always 0 and -1) was cut
-/// on 03.12.2026 (step 2 wave 2.1); the tribute a subjugated camp pays the player is <see cref="Raids.SubjugationRules"/>.
+/// on 03.12.2026 (step 2 wave 2.1); the income a taken camp pays the player is <see cref="Raids.TakeRules"/>.
 /// </remarks>
 public readonly record struct FactionState(byte Faction, int Anger, int CycleThreshold, long CooldownUntilTick, long LastRaidEndTick,
     int AdaptPermille = FactionState.NoAdaptation) : IStateHashable
@@ -320,11 +390,20 @@ public sealed record RelationPair(byte A, byte B, IReadOnlyList<RelationModifier
 /// <see cref="SettlementLevelDef.Might"/>, before the level's day. 0 for a settlement without such events.
 /// </param>
 /// <param name="SubjugatedSinceTick">
-/// Tick the player subjugated it (wave 6, <see cref="Raids.SubjugationRules"/>; a field with a natural default, format v24 without a
-/// bump); <see cref="FactionTable.Never"/> while it is free. A subjugated settlement is <see cref="SettlementState.Subjugated"/> off the
-/// map and <see cref="SettlementState.Active"/> on it, as a plundered one keeps its <see cref="StateUntilTick"/> on the map.
+/// Tick the player took it (wave 6 «subjugated»; step 4, wave 4.13: «taken», <see cref="Raids.TakeRules"/> — the internal name stayed);
+/// <see cref="FactionTable.Never"/> while it is free. A taken settlement is <see cref="SettlementState.Subjugated"/> off the map and
+/// <see cref="SettlementState.Active"/> on it, as a plundered one keeps its <see cref="StateUntilTick"/> on the map.
 /// </param>
-/// <param name="TributePaid">Gold its tribute brought the player's treasury since it was subjugated (wave 6); 0 while it is free.</param>
+/// <param name="TributePaid">Gold its daily income brought the player's treasury since it was taken (wave 6: tribute); 0 while it is free.</param>
+/// <param name="Kind">
+/// Concept rework step 3b, wave 3б.8 (A2-17, a v105 field with a natural default): a camp, or a raid's forward stand (<see cref="Raids.StandRules"/>).
+/// A stand that was left is <see cref="SettlementState.Destroyed"/> and keeps its kind: an abandoned stand, a place of the search.
+/// </param>
+/// <param name="Owner">Step 3b, wave 3б.8: the camp a stand belongs to (its raids, its clan, its might); 0 for a camp.</param>
+/// <param name="LeaveTick">
+/// Step 3b, wave 3б.8: the tick a stand is left unless a raid sets out from it before (<see cref="Content.StandDef.StandLeaveDays"/> after its last
+/// raid); <see cref="FactionTable.Never"/> for a camp, and (wave 3б.9) for a stand the player plundered or burnt (<see cref="Raids.StandRules.IsTaken"/>).
+/// </param>
 public readonly record struct SettlementRecord(
     int Id,
     byte Faction,
@@ -339,10 +418,27 @@ public readonly record struct SettlementRecord(
     long PlunderEndTick,
     int Might = 0,
     long SubjugatedSinceTick = FactionTable.Never,
-    int TributePaid = 0) : IStateHashable
+    int TributePaid = 0,
+    SettlementKind Kind = SettlementKind.Camp,
+    int Owner = 0,
+    long LeaveTick = FactionTable.Never) : IStateHashable
 {
     /// <summary>True when the fields of format v23 have their defaults.</summary>
     internal bool HasV23Defaults => Might == 0;
+
+    /// <summary>True for a raid's forward stand (step 3b, wave 3б.8), standing or left.</summary>
+    public bool IsStand => Kind == SettlementKind.Stand;
+
+    /// <summary>True when the stand's fields of wave 3б.8 have their defaults: a camp (they are written and hashed only otherwise).</summary>
+    internal bool HasStandDefaults => Kind == SettlementKind.Camp && Owner == 0 && LeaveTick == FactionTable.Never;
+
+    /// <summary>Writes the stand's fields of wave 3б.8 in declaration order (the kind as one byte).</summary>
+    internal void WriteStand(StateWriter writer)
+    {
+        writer.WriteByte((byte)Kind);
+        writer.WriteInt32(Owner);
+        writer.WriteInt64(LeaveTick);
+    }
 
     /// <summary>True while the player holds the settlement subjugated (wave 6): on the map or off it.</summary>
     public bool IsSubjugated => SubjugatedSinceTick != FactionTable.Never;
@@ -445,6 +541,28 @@ public readonly record struct PartyUnitCount(DefId Unit, int Count) : IStateHash
 /// What the commander of its assault decided (iteration 2, Б4, a v24 field with a natural default); null before its first look and for a
 /// party that storms no fortification.
 /// </param>
+/// <param name="ApproachTile">
+/// Concept rework step 3b (VIS-25, a v105 field with a natural default): where a raid on the player's town appears on the map and leaves it — a
+/// tile of the way it came, <see cref="Content.RaidBalanceDef.ApproachTiles"/> further out than <paramref name="EntryTile"/>, chosen when it is
+/// decided; -1: at the entry tile (the console's test raid, the Horde, the player's own raids).
+/// </param>
+/// <param name="Tier">
+/// Concept rework step 3b, wave 3б.7 (A2-26, a v105 field with a natural default): the step of the ladder of threats a raid the camps decided is on
+/// (<see cref="Raids.RaidTiers"/>, from 1 in the order of <c>raids.json tiers</c>); 0: not on the ladder (a retaliation, the Horde, the console's
+/// raids, the player's own).
+/// </param>
+/// <param name="Seized">
+/// Concept rework step 3b, wave 3б.11 (A2-19, a v105 field with a natural default): how many residents the raid seized on the map, the ones taken back
+/// by killing their carrier too (<see cref="Raids.AbductionRules"/>: it seizes no more than <see cref="Content.AbductionDef.AbductPerRaid"/>).
+/// </param>
+/// <param name="Train">
+/// Concept rework step 4, wave 4.10 (A3-19, a v105 field with a natural default): the wagon train of the player's campaign (<see cref="Raids.WagonRules"/>);
+/// null without one (a campaign called without a size, every party of a faction). <paramref name="Wagon"/> stays unused.
+/// </param>
+/// <param name="Siege">
+/// Concept rework step 4, wave 4.11 (A3-05, a v105 field with a natural default): the days of the siege of the player's campaign
+/// (<see cref="Raids.SiegeDayRules"/>), from its first order of a day on; null without one.
+/// </param>
 public sealed record PartyRecord(
     int Id,
     byte Faction,
@@ -479,7 +597,14 @@ public sealed record PartyRecord(
     bool AutoRetreatOff = false,
     long HungryTick = FactionTable.Never,
     bool Booked = false,
-    AssaultRecord? Assault = null) : IStateHashable
+    AssaultRecord? Assault = null,
+    int ApproachTile = -1,
+    int Tier = 0,
+    int Seized = 0,
+    Raids.WagonTrain? Train = null,
+    Raids.SiegeDays? Siege = null,
+    Raids.SiegePlatform? Platform = null,
+    Raids.CampaignPlan? Plan = null) : IStateHashable
 {
     /// <summary>The campaign's supplies, never null.</summary>
     public IReadOnlyList<CaravanGoods> SupplyList => Supplies ?? [];
@@ -572,7 +697,8 @@ public sealed record PartyRecord(
         && PhaseTick == other.PhaseTick && CampTile == other.CampTile && SupplyList.SequenceEqual(other.SupplyList) && Wagon == other.Wagon
         && Outcome == other.Outcome && FoodTaken == other.FoodTaken && Slain == other.Slain
         && AutoRetreatOff == other.AutoRetreatOff && HungryTick == other.HungryTick && Booked == other.Booked
-        && Equals(Assault, other.Assault);
+        && Equals(Assault, other.Assault) && ApproachTile == other.ApproachTile && Tier == other.Tier && Seized == other.Seized
+        && Equals(Train, other.Train) && Equals(Siege, other.Siege) && Equals(Platform, other.Platform) && Equals(Plan, other.Plan);
 
     /// <inheritdoc />
     public override int GetHashCode() => (((Id * 31) + Faction) * 31) + (int)State;
@@ -588,9 +714,42 @@ public sealed record PartyRecord(
 /// <param name="Settlement">Where the captive is held (1: the player's settlement).</param>
 /// <param name="Unit">The captive's unit (<see cref="UnitDef"/>).</param>
 /// <param name="TakenTick">Tick the captive was taken.</param>
-public readonly record struct CaptiveRecord(int Id, byte Holder, byte Origin, int Settlement, DefId Unit, long TakenTick) : IStateHashable
+/// <param name="Source">Step 3b, wave 3б.6 (A2-20): the camp the captive's raid came from (0: unknown, a captive taken before).</param>
+/// <param name="Way">Step 3b, wave 3б.6: how the captive was asked (<see cref="Raids.InterrogationWay.None"/>: not yet; one captive, one interrogation).</param>
+/// <param name="AnswerTick">
+/// Step 3b, wave 3б.6: the tick the captive answers while it was asked and has not answered yet; <see cref="FactionTable.Never"/> otherwise (not
+/// asked, or answered).
+/// </param>
+/// <param name="Resident">
+/// Step 3b, wave 3б.11 (A2-19): the player's resident an AI faction carried off (<see cref="Raids.AbductionRules"/>; <see cref="EntityId.None"/>: a captive
+/// raider). Such a record is held by the raid's faction (<paramref name="Holder"/>) at the raid's source (<paramref name="Settlement"/>, a camp or a stand)
+/// and belongs to the player (<paramref name="Origin"/>); the resident stays an entity of the world, off the map.
+/// </param>
+/// <param name="Carrier">Wave 3б.11: the raider carrying the resident off on the map; <see cref="EntityId.None"/> once he is off the map.</param>
+/// <param name="Party">Wave 3б.11: the raid that carried the resident off (0 for a captive raider).</param>
+public readonly record struct CaptiveRecord(int Id, byte Holder, byte Origin, int Settlement, DefId Unit, long TakenTick, int Source = 0,
+    Raids.InterrogationWay Way = Raids.InterrogationWay.None, long AnswerTick = FactionTable.Never, EntityId Resident = default, EntityId Carrier = default,
+    int Party = 0) : IStateHashable
 {
-    /// <summary>Writes every field in declaration order.</summary>
+    /// <summary>True when the fields of wave 3б.6 hold their defaults (no source, never asked): such a captive hashes as before.</summary>
+    public bool HasTalkDefaults => Source == 0 && Way == Raids.InterrogationWay.None && AnswerTick == FactionTable.Never;
+
+    /// <summary>Step 3b, wave 3б.11: true for a resident of the player carried off by a raid (<see cref="Resident"/> set).</summary>
+    public bool IsAbducted => Resident != EntityId.None;
+
+    /// <summary>Wave 3б.11: writes the resident, the carrier and the raid (under <see cref="FactionTableAbducted.HashMarker"/>).</summary>
+    public void WriteAbducted(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        Resident.WriteState(writer);
+        Carrier.WriteState(writer);
+        writer.WriteInt32(Party);
+    }
+
+    /// <summary>True while the captive was asked and its answer is still to come.</summary>
+    public bool Answering => Way != Raids.InterrogationWay.None && AnswerTick != FactionTable.Never;
+
+    /// <summary>Writes the fields of format v23 in declaration order (the fields of wave 3б.6 go under <see cref="FactionTableCaptiveTalk.HashMarker"/>).</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -600,6 +759,15 @@ public readonly record struct CaptiveRecord(int Id, byte Holder, byte Origin, in
         writer.WriteInt32(Settlement);
         writer.WriteInt32(Unit.Value);
         writer.WriteInt64(TakenTick);
+    }
+
+    /// <summary>Writes the fields of wave 3б.6: the source, the way as one byte and the answer's tick.</summary>
+    public void WriteTalk(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteInt32(Source);
+        writer.WriteByte((byte)Way);
+        writer.WriteInt64(AnswerTick);
     }
 }
 
@@ -760,12 +928,6 @@ public sealed class FactionTable : IStateHashable
     public Raids.IntelState Intel { get; } = new();
 
     /// <summary>
-    /// The shares of the subjugated camps that are not held (iteration 2, Б20, <see cref="Raids.SubjugationRules"/>); saved as its own block
-    /// (<see cref="Raids.TributeHoldState.Write"/>), not in <see cref="CaptureState"/>.
-    /// </summary>
-    public Raids.TributeHoldState TributeHolds { get; } = new();
-
-    /// <summary>
     /// The growth and technologies of the settlements that grow by points (wave 4a, Г6, Б16, <see cref="Factions.CampGrowth"/>); saved as its
     /// own block (<see cref="CampGrowthState.Write"/>), not in <see cref="CaptureState"/>.
     /// </summary>
@@ -776,6 +938,36 @@ public sealed class FactionTable : IStateHashable
     /// <see cref="CaptureState"/>.
     /// </summary>
     public HordeState Horde { get; } = new();
+
+    /// <summary>
+    /// The raids' trails on the world map (concept rework step 3b, A2-01, <see cref="Raids.TrailRules"/>); saved as its own block
+    /// (<see cref="Raids.RaidTrails.Write"/>), not in <see cref="CaptureState"/>.
+    /// </summary>
+    public Raids.RaidTrails Trails { get; } = new();
+
+    /// <summary>
+    /// The camps' war paths (concept rework step 3b, WLD-11, <see cref="Raids.WarPathRules"/>); saved as its own block
+    /// (<see cref="Raids.WarPaths.Write"/>), not in <see cref="CaptureState"/>.
+    /// </summary>
+    public Raids.WarPaths WarPaths { get; } = new();
+
+    /// <summary>
+    /// The loads the raids carried off and their camps hold (concept rework step 3b, wave 3б.13, A2-18, <see cref="Raids.LootRules"/>); saved as its own
+    /// block (<see cref="Raids.LootHeld.Write"/>), not in <see cref="CaptureState"/>.
+    /// </summary>
+    public Raids.LootHeld LootHeld { get; } = new();
+
+    /// <summary>
+    /// The steps of the player's readiness for war already told (concept rework step 4, wave 4.4, A3-01, <see cref="Raids.WarReadiness"/>); saved as its own
+    /// block (<see cref="Raids.WarReadinessState.Write"/>), not in <see cref="CaptureState"/>.
+    /// </summary>
+    public Raids.WarReadinessState Readiness { get; } = new();
+
+    /// <summary>
+    /// The halls of the strongholds' chiefs (concept rework step 4, wave 4.14, A3-33, <see cref="ChiefHallRules"/>); saved as its own block
+    /// (<see cref="ChiefHallState.Write"/>), not in <see cref="CaptureState"/>.
+    /// </summary>
+    public ChiefHallState ChiefHalls { get; } = new();
 
     /// <summary>Snapshot for saving.</summary>
     public FactionTableState CaptureState() =>
@@ -867,6 +1059,55 @@ public sealed class FactionTable : IStateHashable
             LastRaid.WriteState(writer);
         }
 
+        // Step 3b (A2-01): the raids' trails, only once one was laid (a game without one hashes as before).
+        Trails.WriteState(writer);
+
+        // Step 3b (WLD-11, VIS-25): the camps' war paths, only once one exists, and the parties' approach tiles, only while one has one.
+        WarPaths.WriteState(writer);
+        if (PartiesList.Exists(p => p.ApproachTile >= 0))
+        {
+            writer.WriteInt32(FactionTableApproach.HashMarker);
+            PartiesList.ForEach(p => writer.WriteInt32(p.ApproachTile));
+        }
+
+        // Step 3b, wave 3б.7 (A2-26): the parties' steps of the ladder, only while one is on it (a game without hashes as before).
+        if (PartiesList.Exists(p => p.Tier != 0))
+        {
+            writer.WriteInt32(FactionTableTier.HashMarker);
+            PartiesList.ForEach(p => writer.WriteInt32(p.Tier));
+        }
+
+        // Step 3b, wave 3б.8 (A2-17): the settlements' kinds, only while a stand is in the table (a game without one hashes as before).
+        if (SettlementsList.Exists(s => !s.HasStandDefaults))
+        {
+            writer.WriteInt32(FactionTableStand.HashMarker);
+            SettlementsList.ForEach(s => s.WriteStand(writer));
+        }
+
+        // Step 3b, wave 3б.6 (A2-20): the captives' source and interrogation, only while a captive has one (a game without hashes as before).
+        if (CaptivesList.Exists(c => !c.HasTalkDefaults))
+        {
+            writer.WriteInt32(FactionTableCaptiveTalk.HashMarker);
+            CaptivesList.ForEach(c => c.WriteTalk(writer));
+        }
+
+        // Step 3b, wave 3б.11 (A2-19): the residents carried off, only while one is (a game without hashes as before).
+        if (CaptivesList.Exists(c => c.IsAbducted))
+        {
+            writer.WriteInt32(FactionTableAbducted.HashMarker);
+            CaptivesList.ForEach(c => c.WriteAbducted(writer));
+        }
+
+        // Step 3b, wave 3б.11 (A2-19): how many residents each raid seized, only while one did.
+        if (PartiesList.Exists(p => p.Seized != 0))
+        {
+            writer.WriteInt32(FactionTableSeized.HashMarker);
+            PartiesList.ForEach(p => writer.WriteInt32(p.Seized));
+        }
+
+        // Step 3b, wave 3б.13 (A2-18): the loads the raids carried off, only while one is held (a game without hashes as before).
+        LootHeld.WriteState(writer);
+
         // Iteration 2 (Б21): the raids whose end a battle theatre booked, only while one is (a game without theatres hashes as before).
         if (PartiesList.Exists(p => p.Booked))
         {
@@ -885,11 +1126,57 @@ public sealed class FactionTable : IStateHashable
             }
         }
 
-        // Iteration 2 (Б10, Б20): the intel and the unheld tribute, each only once it exists (a game without them hashes as before).
+        // Iteration 2 (Б10): the intel, only once it exists (a game without it hashes as before). Step 4, wave 4.13 (A3-21): the unheld tribute
+        // (marker −391) is gone with the hold — a taken camp pays in full.
         Intel.WriteState(writer);
-        TributeHolds.WriteState(writer);
         CampGrowth.WriteState(writer); // wave 4a (Г6, Б16): only once a settlement grows by points
         Horde.WriteState(writer); // wave 4b (Г7): only once a Horde was declared
+        Readiness.WriteState(writer); // step 4, wave 4.4 (A3-01): only once a step of the readiness was told
+        ChiefHalls.WriteState(writer); // step 4, wave 4.14 (A3-33): only once something happened in a chief's hall
+
+        // Step 4, wave 4.10 (A3-19): the campaign's wagon train, only while a party has one (a game without hashes as before).
+        if (PartiesList.Exists(p => p.Train is not null))
+        {
+            writer.WriteInt32(Raids.WagonTrain.HashMarker);
+            foreach (PartyRecord party in PartiesList)
+            {
+                writer.WriteBool(party.Train is not null);
+                party.Train?.WriteState(writer);
+            }
+        }
+
+        // Step 4, wave 4.11 (A3-05): the campaign's days of the siege, only while a party has them (a game without hashes as before).
+        if (PartiesList.Exists(p => p.Siege is not null))
+        {
+            writer.WriteInt32(Raids.SiegeDays.HashMarker);
+            foreach (PartyRecord party in PartiesList)
+            {
+                writer.WriteBool(party.Siege is not null);
+                party.Siege?.WriteState(writer);
+            }
+        }
+
+        // Step 4, wave 4.12 (A3-09): the campaign's siege platform, only while a party has one (a game without hashes as before).
+        if (PartiesList.Exists(p => p.Platform is not null))
+        {
+            writer.WriteInt32(Raids.SiegePlatform.HashMarker);
+            foreach (PartyRecord party in PartiesList)
+            {
+                writer.WriteBool(party.Platform is not null);
+                party.Platform?.WriteState(writer);
+            }
+        }
+
+        // Step 4, wave 4.15 (A3-04): the campaign's stages, only while a party has them (a game without hashes as before).
+        if (PartiesList.Exists(p => p.Plan is not null))
+        {
+            writer.WriteInt32(Raids.CampaignPlan.HashMarker);
+            foreach (PartyRecord party in PartiesList)
+            {
+                writer.WriteBool(party.Plan is not null);
+                party.Plan?.WriteState(writer);
+            }
+        }
     }
 
     // True when a field of format v23 differs from its default.
@@ -951,7 +1238,7 @@ public sealed class FactionTable : IStateHashable
             bool ok = s.Id > previousId && FactionIds.IsAi(content, s.Faction) && s.X >= 0 && s.Y >= 0 && s.X < mapSize && s.Y < mapSize
                 && s.Level >= 0 && s.Level < FactionIds.RaceOf(content, s.Faction).SettlementLevels.Count && s.Garrison >= 0 && s.Treasury >= 0
                 && Enum.IsDefined(s.State) && Enum.IsDefined(s.AssaultMode) && s.StateUntilTick >= Never && s.PlunderEndTick >= Never
-                && s.Might >= 0 && IsValidSubjugation(s);
+                && s.Might >= 0 && IsValidSubjugation(s) && IsValidStand(state, s);
             if (!ok)
             {
                 return $"settlement {s} is invalid or out of order";
@@ -965,6 +1252,9 @@ public sealed class FactionTable : IStateHashable
         {
             if (p is null || p.Id <= previousId || p.Id >= state.NextPartyId || !FactionIds.IsValid(content, p.Faction) || !Enum.IsDefined(p.Kind)
                 || !Enum.IsDefined(p.State) || p.Points < 0 || p.InitialCount < 0 || p.EntryTile < -1 || p.EntryTile >= mapSize * mapSize
+                || p.ApproachTile < -1 || p.ApproachTile >= (long)mapSize * mapSize || p.Tier < 0 || p.Tier > content.Raids.TierList.Count
+                || p.Seized < 0 || (p.Seized > 0 && p.Kind == PartyKind.Player) || !IsValidTrain(p, content) || !IsValidSiege(p)
+                || !IsValidPlatform(p, content, mapSize) || !IsValidPlan(p)
                 || p.Composition.Any(c => c.Count <= 0 || c.Unit.Value < 1 || c.Unit.Value > content.Count || content.Get(c.Unit) is not UnitDef)
                 || !IsValidV23(p, content, mapSize))
             {
@@ -992,12 +1282,54 @@ public sealed class FactionTable : IStateHashable
         return ok ? null : $"last raid {r} is invalid";
     }
 
+    // The kind of a settlement (step 3b, wave 3б.8): a camp has no owner and no leave tick; a stand belongs to a camp of its faction that comes
+    // before it in the table, is never subjugated, and has a leave tick — but one the player took (wave 3б.9, destroyed), which has none.
+    private static bool IsValidStand(FactionTableState state, SettlementRecord s) =>
+        Enum.IsDefined(s.Kind) && (s.IsStand
+            ? (s.LeaveTick >= 0 || (s.LeaveTick == Never && s.State == SettlementState.Destroyed)) && !s.IsSubjugated && state.Settlements.Any(c => c.Id == s.Owner && c.Id < s.Id && !c.IsStand && c.Faction == s.Faction)
+            : s.Owner == 0 && s.LeaveTick == Never);
+
     // The subjugation of a settlement (wave 6): a tick or Never, the tribute not negative and only while subjugated; a subjugated one is
     // on the map (active) or off it (subjugated) and aims at nothing; the subjugated state only while subjugated.
     private static bool IsValidSubjugation(SettlementRecord s) =>
         s.SubjugatedSinceTick >= Never && s.TributePaid >= 0 && (s.IsSubjugated || s.TributePaid == 0)
         && (s.State == SettlementState.Subjugated ? s.IsSubjugated : !s.IsSubjugated || s.State == SettlementState.Active)
         && (!s.IsSubjugated || (s.AssaultMode == AssaultMode.None && s.PlunderEndTick == Never && s.StateUntilTick == Never));
+
+    // Step 4, wave 4.10 (A3-19): a train only on the player's campaign, of a size the data has, nothing negative, no more wagons in the field camp
+    // than it has, none before it set out.
+    private static bool IsValidTrain(PartyRecord p, ContentCatalog content) =>
+        p.Train is not { } t
+        || (p.IsCampaign && content.Campaign.Wagon?.SizeOf((int)t.Size) is not null && t.Wagons >= 0 && t.Hp >= 0 && t.FoodDays >= 0 && t.SiegeStock >= 0
+            && t.Nights >= 0 && t.Deserted >= 0 && t.Lost >= 0 && t.CartList.Count <= t.Wagons && (p.Phase != CampaignPhase.Muster || t.Wagons == 0)
+            && t.CartList.Distinct().Count() == t.CartList.Count && t.CartList.All(c => c != EntityId.None));
+
+    // Step 4, wave 4.11 (A3-05): a siege only on the player's campaign that set out, a known order, nothing negative, the morale in thousandths.
+    private static bool IsValidSiege(PartyRecord p) =>
+        p.Siege is not { } s
+        || (p.IsCampaign && p.Phase != CampaignPhase.Muster && Enum.IsDefined(s.Order) && s.OrderDay >= 0 && s.Mine >= 0 && s.Morale >= 0 && s.Morale <= 1000
+            && s.Garrison >= 0 && s.Starved >= 0 && s.Spotted >= 0 && s.Days >= 0);
+
+    // Step 4, wave 4.12 (A3-09): a platform only on the player's campaign that set out; every work of an engine the platform builds, on the map, its
+    // progress within its time (a finished one at it), a goal on the map or -1, bridges only on a finished one, none twice.
+    private static bool IsValidPlatform(PartyRecord p, ContentCatalog content, int mapSize) =>
+        p.Platform is not { } platform
+        || (p.IsCampaign && p.Phase != CampaignPhase.Muster && platform.Ruined >= 0 && platform.Works.All(w => w is not null
+            && w.Unit.Value >= 1 && w.Unit.Value <= content.Count && content.Siege.Platform?.EngineOf(content.Get(w.Unit).Id) is { } engine
+            && w.Tile >= 0 && w.Tile < mapSize * mapSize && w.Progress >= 0 && w.Progress <= engine.BuildTicks && (!w.IsBuilt || w.Progress == engine.BuildTicks)
+            && w.Goal >= -1 && w.Goal < mapSize * mapSize && (w.IsBuilt || w.BridgeList.Count == 0) && w.BridgeList.Distinct().Count() == w.BridgeList.Count
+            && w.BridgeList.All(b => b != EntityId.None)));
+
+    // Step 4, wave 4.15 (A3-04): a plan only on the player's campaign, a known stage, the stages met and missed apart and only of real stages, the fame
+    // not negative.
+    private static bool IsValidPlan(PartyRecord p)
+    {
+        const int Stages = (1 << (int)Raids.CampaignStage.Scouting) | (1 << (int)Raids.CampaignStage.Preparation) | (1 << (int)Raids.CampaignStage.Siege)
+            | (1 << (int)Raids.CampaignStage.Storm) | (1 << (int)Raids.CampaignStage.Hall);
+        return p.Plan is not { } plan
+            || (p.IsCampaign && Enum.IsDefined(plan.Stage) && plan.Stage != Raids.CampaignStage.None && (plan.Met & plan.Missed) == 0
+                && (plan.Met & ~Stages) == 0 && (plan.Missed & ~Stages) == 0 && plan.Glory >= 0);
+    }
 
     // The fields of format v23 of a party: a known habit and phase, tiles on the map or -1, nothing negative, the supplies of
     // items in item order without an empty count.
@@ -1025,7 +1357,7 @@ public sealed class FactionTable : IStateHashable
     }
 
     // The captives (format v23): numbered below the next number in order, held by a valid faction (0: the player), of a valid
-    // faction, of a unit, taken at a tick.
+    // faction, of a unit, taken at a tick; wave 3б.6: a source of 0 or a number, a known way, an answer to come only once asked, after it was taken.
     private static string? CheckCaptives(FactionTableState state, ContentCatalog content)
     {
         if (state.NextCaptiveId < FirstCaptiveId)
@@ -1038,7 +1370,9 @@ public sealed class FactionTable : IStateHashable
         {
             bool ok = c.Id > previous && c.Id < state.NextCaptiveId && FactionIds.IsValid(content, c.Holder) && FactionIds.IsValid(content, c.Origin)
                 && c.Holder != c.Origin && c.Settlement >= Buildings.Building.PlayerSettlement && c.TakenTick >= 0 && c.Unit.Value >= 1
-                && c.Unit.Value <= content.Count && content.Get(c.Unit) is UnitDef;
+                && c.Unit.Value <= content.Count && content.Get(c.Unit) is UnitDef
+                && c.Source >= 0 && Enum.IsDefined(c.Way) && (c.AnswerTick == Never || (c.Way != Raids.InterrogationWay.None && c.AnswerTick > c.TakenTick))
+                && IsValidAbducted(state, c);
             if (!ok)
             {
                 return $"captive {c.Id} is invalid or out of order";
@@ -1049,6 +1383,15 @@ public sealed class FactionTable : IStateHashable
 
         return null;
     }
+
+    // A resident carried off (step 3b, wave 3б.11): the player's, held by an AI faction at a settlement of the table, never asked, by a raid's number;
+    // a captive raider has no carrier and no raid. The entities themselves are checked against the world by AbductionRules.CheckOnLoad.
+    private static bool IsValidAbducted(FactionTableState state, CaptiveRecord c) =>
+        c.IsAbducted
+            ? c.Origin == FactionIds.Player && c.Holder != FactionIds.Player && c.Source == 0 && c.Way == Raids.InterrogationWay.None && c.Party >= FirstPartyId
+                && c.Party < state.NextPartyId && c.Resident.Index >= 0 && c.Resident.Generation > 0 && (c.Carrier == EntityId.None || c.Carrier.Generation > 0)
+                && state.Settlements.Any(s => s.Id == c.Settlement && s.Faction == c.Holder)
+            : c.Carrier == EntityId.None && c.Party == 0;
 
     // The travelling party (format v21): set out at a tick of its own, arrives later; tiles on the map; at least the hero, each
     // member once; a route from the start tile to the target tile. The members themselves are checked against the entities by

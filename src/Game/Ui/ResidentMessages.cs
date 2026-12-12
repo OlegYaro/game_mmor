@@ -49,6 +49,15 @@ public partial class ResidentMessages : Node
     /// <summary>Key of "{0} was killed" (a resident killed in a fight, M4).</summary>
     public const string ResidentKilledKey = "event.combat.resident_killed";
 
+    /// <summary>Step 4, wave 4.17 (A3-29): key of "{0} is wounded and carried off the field".</summary>
+    public const string ResidentWoundedKey = "event.combat.resident_wounded";
+
+    /// <summary>Step 4, wave 4.17: key of "{0} rose from the wounds".</summary>
+    public const string ResidentRecoveredKey = "event.combat.resident_recovered";
+
+    /// <summary>Step 4, wave 4.17: key of "{0} died of the wounds".</summary>
+    public const string ResidentDiedOfWoundsKey = "event.combat.resident_died_of_wounds";
+
     /// <summary>Key of "the hero is down".</summary>
     public const string HeroDownedKey = "event.combat.hero_downed";
 
@@ -151,9 +160,17 @@ public partial class ResidentMessages : Node
             {
                 Enqueue(ArrivedKey);
             }
-            else if (entry.Kind == ResidentEventKind.Killed)
+            else if (entry.Kind is ResidentEventKind.Killed or ResidentEventKind.Wounded or ResidentEventKind.Recovered or ResidentEventKind.DiedOfWounds)
             {
-                Enqueue(string.Format(CultureInfo.InvariantCulture, Tr(ResidentKilledKey), string.IsNullOrEmpty(entry.Name) ? "?" : entry.Name));
+                // Step 4, wave 4.17 (A3-29): the wounded carried off, risen again or dead of their wounds.
+                string key = entry.Kind switch
+                {
+                    ResidentEventKind.Wounded => ResidentWoundedKey,
+                    ResidentEventKind.Recovered => ResidentRecoveredKey,
+                    ResidentEventKind.DiedOfWounds => ResidentDiedOfWoundsKey,
+                    _ => ResidentKilledKey,
+                };
+                Enqueue(string.Format(CultureInfo.InvariantCulture, Tr(key), string.IsNullOrEmpty(entry.Name) ? "?" : entry.Name));
             }
             else if (entry.Kind == ResidentEventKind.ProfessionChanged && entry.Change is ProfessionChange.Want or ProfessionChange.Assigned or ProfessionChange.Released or ProfessionChange.Staffed or ProfessionChange.Learned)
             {

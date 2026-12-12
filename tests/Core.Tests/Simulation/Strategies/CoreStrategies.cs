@@ -96,6 +96,12 @@ internal sealed record SettlerOptions
     /// <summary>Wave 2: the own raid waits until the soldiers outnumber the nearest camp's garrison («ослабить, потом штурм»).</summary>
     public bool WaitForAWeakCamp { get; init; } = true;
 
+    /// <summary>
+    /// Step 4, wave 4.5 (A3-22, Р1): besides the swordsmen and archers the barracks train the levy's spearmen while the pool has recruits,
+    /// up to the campaign's ceiling (<see cref="Core.Raids.CampaignRules.FighterCap"/>) and while the treasury holds three days of the army's pay.
+    /// </summary>
+    public bool LevyArmy { get; init; }
+
     /// <summary>Most swordsmen and archers kept.</summary>
     public int Guards { get; init; } = 10;
 
@@ -120,11 +126,38 @@ internal sealed record SettlerOptions
     public bool CampaignRam { get; init; }
 
     /// <summary>
+    /// Step 4, wave 4.11 (A3-05): the orders of the siege days the campaign gives in its field camp before the first storm, one a siege day; an
+    /// order refused (no gun to bombard) is skipped. Empty: the storm at once, as before.
+    /// </summary>
+    public IReadOnlyList<string> SiegeDays { get; init; } = [];
+
+    /// <summary>
+    /// Step 4, wave 4.12 (A3-09): against the orcs' stronghold the campaign takes the large train, builds these engines of the siege platform by its
+    /// field camp first and gives <see cref="StrongholdSiegeDays"/> instead of <see cref="SiegeDays"/>. Empty: every camp alike, as before.
+    /// </summary>
+    public IReadOnlyList<string> StrongholdPlatform { get; init; } = [];
+
+    /// <summary>Step 4, wave 4.12: the orders of the siege days before the storm of the stronghold (with <see cref="StrongholdPlatform"/>).</summary>
+    public IReadOnlyList<string> StrongholdSiegeDays { get; init; } = [];
+
+    /// <summary>
+    /// Step 4, wave 4.14 (A3-33): in the storm of a stronghold the chief calls its chief out once the hall is surrounded and his chance is at least
+    /// <c>campaign.json chiefHall.botDuelPermille</c>. False: never, as before.
+    /// </summary>
+    public bool ChiefDuel { get; init; }
+
+    /// <summary>
     /// Wave 4a (Б13, Б14, 05_progression §6.3): the new engines of the town — a siege workshop (the town hall II) that builds the campaign's
     /// two mantlets and a ballista, which the campaign takes along with the ram. Without it (<c>ladder_no_engines</c>) the campaign has
     /// the ram only.
     /// </summary>
     public bool Engines { get; init; }
+
+    /// <summary>
+    /// Step 4, wave 4.17 (A3-29): an infirmary once the town stands with a barracks and 160 gold (the beds raise the wounded twice as fast as a
+    /// home and none of them dies of the wounds there).
+    /// </summary>
+    public bool Infirmary { get; init; }
 
     /// <summary>
     /// Wave 4b (Г10, 05_progression §6.3): the new middle line of the ladder — the bot works its chain of goals in order (the scouts,
@@ -149,13 +182,35 @@ internal sealed record SettlerOptions
     public string? Steward { get; init; }
 
     /// <summary>
-    /// Wave 6: the campaign subjugates the camp (the third aim, <c>subjugate</c>) instead of plundering and burning it; the camps that
-    /// already pay tribute are no target, so each campaign goes for the next free one.
+    /// Wave 6 (step 4 wave 4.13: «Взять»): the campaign takes the camp instead of plundering and burning it; the camps already taken are no
+    /// target, so each campaign goes for the next free one.
     /// </summary>
-    public bool Subjugate { get; init; }
+    public bool Take { get; init; }
+
+    /// <summary>
+    /// Step 4, wave 4.13 (A3-21, the plan: «design начал ходить в поход»): the bot that raids with its hero calls a campaign «Взять»
+    /// (<see cref="Core.Raids.CampaignTactic.Auto"/>) instead when the nearest camp's card tells at least «равные силы» (P-294) and no raid of its
+    /// is out; otherwise the raid as before.
+    /// </summary>
+    public bool TakeWhenEven { get; init; }
 
     /// <summary>Wave 6: what happens to the captives of a repelled raid (kept until they are let go by themselves, by default).</summary>
     public CaptivePolicy Captives { get; init; }
+
+    /// <summary>
+    /// Step 3b, wave 3б.9 (A2-17): a found stand of the orcs is burnt by a campaign (no engine, at most <c>standCampaignCap</c>) once its card tells
+    /// at least «равные силы» (<see cref="StrategyBase.BurnTheStand"/>); the bot's own raid waits while it is out.
+    /// </summary>
+    public bool BurnsStands { get; init; }
+
+    /// <summary>
+    /// Step 3b, wave 3б.13 (A2-24): a found stand of the orcs that is not burnt yet gets a watcher — «Оставить наблюдать» — while a lodge has a scout to
+    /// spare (<see cref="StrategyBase.WatchTheStand"/>; never a resident on his own).
+    /// </summary>
+    public bool WatchesStands { get; init; }
+
+    /// <summary>Step 4, wave 4.15 (A3-04): reads «что взять» before a campaign and takes the train it names when larger (<see cref="StrategyBase.ReadsAdvice"/>).</summary>
+    public bool ReadsAdvice { get; init; }
 }
 
 /// <summary>What a bot does with the captives of the raids it repelled (wave 6, К18).</summary>
@@ -169,6 +224,9 @@ internal enum CaptivePolicy
 
     /// <summary>Hands every captive back for a ransom of the faction's gold whenever it can pay (else sets it free).</summary>
     Ransom,
+
+    /// <summary>Step 3b, wave 3б.6 (A2-21): sets a captive free with a scout behind it whenever one can go, the others free at once.</summary>
+    Follow,
 }
 
 /// <summary>
@@ -199,13 +257,35 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
     private bool _founded;
     private int _ladderCampaigns;
     private int _strongholdTries;
+    private bool _takeCampaign;
+
+    /// <summary>Step 4, wave 4.13: the campaigns «Взять» the raiding bot called instead of a raid (<see cref="SettlerOptions.TakeWhenEven"/>).</summary>
+    public int TakeCampaigns { get; private set; }
 
     public override string Name => _o.Name;
 
     public override string Description => _o.Description;
 
-    // Concept rework step 1 (Р5): the settlers press «Пойти по следу» in the letter of a raid's end.
-    protected override bool FollowsTracks => true;
+    // Concept rework step 1 (Р5): the settlers press «Пойти по следу» in the letter of a raid's end — except the bot whose guide to the camp is
+    // a captive set free (wave 3б.6, CaptivePolicy.Follow): its scout waits for the captive instead of going on the raid's trail first.
+    protected override bool FollowsTracks => _o.Captives != CaptivePolicy.Follow;
+
+    // Step 3b, wave 3б.8: the campaigners need the camp behind a stand explored when its garrison is low (LadderEnginesScenarioTests).
+    protected override bool ScoutsTheStandsCamp => _o.Campaign != CampaignTactic.None;
+
+    // Step 4, wave 4.11 (A3-05): the orders of the siege days before the storm.
+    protected override IReadOnlyList<string> SiegeDays => _o.SiegeDays;
+
+    // Step 4, wave 4.12 (A3-09): the siege platform against the stronghold.
+    protected override IReadOnlyList<string> StrongholdPlatform => _o.StrongholdPlatform;
+
+    protected override IReadOnlyList<string> StrongholdSiegeDays => _o.StrongholdSiegeDays;
+
+    // Step 4, wave 4.14 (A3-33): the duel in the chief's hall.
+    protected override bool ChiefDuel => _o.ChiefDuel;
+
+    // Step 4, wave 4.15 (A3-04): «что взять» before the campaign.
+    protected override bool ReadsAdvice => _o.ReadsAdvice;
 
     protected override void Decide(BotContext bot)
     {
@@ -317,10 +397,32 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         bool raiding = RaidState is not RaidStage.None and not RaidStage.Done;
         // Wave 4b: a declared Horde keeps the army at home — a campaign out of the town is a town without its soldiers when 80 orcs come.
         bool hordeComing = _o.Ladder && Core.Factions.HordeRules.Stage(bot.Sim) is Core.Factions.HordeStage.Declared or Core.Factions.HordeStage.Marching;
-        if (_o.Raid && (raiding || (RaidState == RaidStage.None && bot.Day >= _o.RaidDay && bot.Soldiers() >= _o.RaidSoldiers && !bot.AlarmOn
+
+        // Step 3b, wave 3б.9 (A2-17): a found stand is burnt between the bot's own raids (never while one is out or the Horde comes).
+        if (_o.BurnsStands && !raiding && !hordeComing && !StandCampaignOut)
+        {
+            BurnTheStand(bot);
+        }
+
+        if (_o.WatchesStands)
+        {
+            WatchTheStand(bot); // step 3b, wave 3б.13 (A2-24)
+        }
+
+        if (StandCampaignOut)
+        {
+            raiding = true;
+        }
+        else if (_o.Raid && (raiding || (RaidState == RaidStage.None && bot.Day >= _o.RaidDay && bot.Soldiers() >= _o.RaidSoldiers && !bot.AlarmOn
             && !hordeComing && CampWeakEnough(bot))))
         {
-            if (_o.Campaign == CampaignTactic.None)
+            // Step 4, wave 4.13 (A3-21): the raiding bot takes a camp its card calls at least even by a campaign instead (TakeWhenEven).
+            if (RaidState == RaidStage.None)
+            {
+                _takeCampaign = _o.Campaign == CampaignTactic.None && _o.TakeWhenEven && TakeIsEven(bot);
+            }
+
+            if (_o.Campaign == CampaignTactic.None && !_takeCampaign)
             {
                 RunRaid(bot, ram: _o.RaidRam, ladders: _o.RaidLadders);
             }
@@ -328,7 +430,12 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
                 || PrepareEngines(bot, rams: 1, mantlets: _o.Engines ? 2 : 0, ballistas: _o.Engines ? 1 : 0, catapults: _o.Engines && _o.Ladder ? 1 : 0))
             {
                 bool starting = RaidState == RaidStage.None;
-                RunCampaign(bot, _o.Campaign, _o.Subjugate);
+                RunCampaign(bot, _takeCampaign ? CampaignTactic.Auto : _o.Campaign, _o.Take || _takeCampaign);
+                if (starting && _takeCampaign && RaidState == RaidStage.Marching)
+                {
+                    TakeCampaigns++;
+                }
+
                 if (starting && RaidState == RaidStage.Marching)
                 {
                     _ladderCampaigns++;
@@ -384,6 +491,21 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
     // Night 25.11 (_blockers «Night 25.11: subjugate/ladder»): the siege engines of the campaign (wave 4a: they are among its default fighters)
     // are no soldiers that outnumber the garrison — counted as 30 points each, the ram, mantlets and ballista home from a campaign sent
     // ladder_engines on 6 campaigns on seed 4004 where ladder_no_engines with the same soldiers made 1 (P10 measured the bot's eagerness).
+    // Step 4, wave 4.13: the nearest camp (not a stand, explored) is worth a campaign «Взять» — its card with the default fighters tells at least
+    // «равные силы» (P-294) and Core would call it.
+    private bool TakeIsEven(BotContext bot)
+    {
+        if (!TryNearestCamp(bot, SparesStronghold, out Core.Factions.SettlementRecord camp) || camp.IsStand
+            || bot.World.Fog.GetState(camp.X, camp.Y) == Core.Fog.FogState.Unknown)
+        {
+            return false;
+        }
+
+        List<Core.Entities.EntityId> fighters = Core.Raids.CampaignRules.DefaultFighters(bot.Sim, camp.Id);
+        return fighters.Count > 0 && Core.Raids.CampaignEstimate.Of(bot.Sim, camp.Id, fighters) is { } estimate && estimate.Band >= Core.Raids.StrengthBand.Even
+            && Core.Raids.CampaignRules.WhyNot(bot.Sim, camp.Id, Core.Factions.FactionNames.AssaultModes[(int)Core.Factions.AssaultMode.Take], default) is null;
+    }
+
     private bool CampWeakEnough(BotContext bot)
     {
         if (!_o.WaitForAWeakCamp || !TryNearestCamp(bot, SparesStronghold, out Core.Factions.SettlementRecord camp))
@@ -396,8 +518,16 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         long garrison = camp.State == Core.Factions.SettlementState.Active
             ? Core.Factions.SettlementMaterializer.GarrisonOf(bot.Sim, bot.World, camp).Sum(f => (long)bot.Content.Get<UnitDef>(bot.World.Combatants.Get(f).Unit).Power)
             : camp.Garrison;
-        return garrison <= fighters * (LadderWantsTwiceTheCamp(bot, camp) ? 15L : 30L);
+        return garrison <= fighters * (LadderWantsTwiceTheCamp(bot, camp) ? 15L : 30L) && !BeatenAndOutmatched(bot, camp);
     }
+
+    // Step 3b, wave 3б.9: after a raid of the hero that was beaten, the next one waits until the campaign card of the default fighters tells at
+    // least «равные силы» (as P-294). With the stands burnt the clan's raids lead the track to the camp again, and on 2048 seed 1001 design threw
+    // its soldiers at the camp a day after each beaten raid: 28 killed, the town from 48 residents to 25 (full gauge: goal gap 10 days > 8.2).
+    private static bool BeatenAndOutmatched(BotContext bot, Core.Factions.SettlementRecord camp) =>
+        bot.World.FactionEvents.LastOrDefault(e => e.Kind == Core.Factions.FactionEventKind.PlayerRaidEnded)?.Reason == Core.Raids.PlayerRaidRules.Beaten
+        && (Core.Raids.CampaignEstimate.Of(bot.Sim, camp.Id, Core.Raids.CampaignRules.DefaultFighters(bot.Sim, camp.Id)) is not { } estimate
+            || estimate.Band < Core.Raids.StrengthBand.Even);
 
     // Wave 5 (5-F2, _blockers W5F2-B2): on 1024 the ladder's campaigns after the first took nothing and cost 8–11 residents each (47 in 6
     // campaigns on seed 3003, none taken). After its first campaign (the town era's new kinds, P8) the ladder bot sets out again only with
@@ -542,15 +672,81 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             Ensure(bot, "barracks", 2);
         }
 
+        // Step 4, wave 4.17 (A3-29): the infirmary in the town once wounded lie at home (InfirmaryWounded of them), with gold to spare; the
+        // ladder's only once the Great Horde is beaten off. Built on the town's first day design_ladder hard won 1 of 4 instead of 4 of 4, built
+        // with the first wounded 5 of 8 seeds instead of 8 of 8 — and 8 of 8 with the same infirmary without beds or with none (1024/90, AX93).
+        if (_o.Infirmary && bot.Era.Order >= 3 && bot.Count("barracks") > 0 && bot.Content.Combat.Wounded is { ShareOfFallenPermille: > 0 }
+            && (!_o.Ladder || Core.Factions.HordeRules.Stage(bot.Sim) == Core.Factions.HordeStage.Beaten)
+            && Core.Army.WoundedRules.CountAt(bot.Sim, Core.Army.WoundedPlace.Home) >= InfirmaryWounded && bot.Meets("infirmary") && bot.Gold >= 160)
+        {
+            Ensure(bot, "infirmary");
+        }
+
         // A garrison of at most a quarter of the residents (swordsmen) and a sixth (archers): soldiers do not work (a town that arms half of
         // its residents for the Horde starves its taxes and its fields: measured on 24.11.2026, 1 resident left of 28).
-        Recruit(bot, WantedGuards(bot), WantedArchers(bot));
+        // Step 4, wave 4.5: the barracks hold 24/48/72 now; the swordsmen and archers stay the garrison the barracks of 6/12/18 gave, so the
+        // bots' own raids start as measured before (with 10 soldiers at once `design` set out on day 20 and lost them five times in a row).
+        // The levy's army grows on top of it with spearmen, from the town on: in the village their pay held the town back by eight days
+        // (design_ladder, 1024, seed 1001: the town on day 22.6 instead of 14.6).
+        Recruit(bot, WantedGuards(bot), WantedArchers(bot), OldPlacesFree(bot));
+        if (_o.LevyArmy && bot.Era.Order >= 3)
+        {
+            TrainSpearmen(bot);
+        }
+
         ManTowers(bot);
     }
 
-    private int WantedGuards(BotContext bot) => Math.Min(_o.Guards, Math.Max(2, bot.Population / 4));
+    // The places of the barracks before wave 4.5: 6 a level.
+    private const int OldPlacesPerLevel = 6;
 
-    private int WantedArchers(BotContext bot) => Math.Min(_o.Archers, Math.Max(2, bot.Population / 6));
+    // Step 4, wave 4.17: the wounded lying at home at once that make the bot build its infirmary (one wounded after the first campaign on 512 had
+    // design build it on day 16 and campaign three times instead of once: 4 residents fewer on seed 1001, AX26 1 of 4 instead of 2, AX93).
+    private const int InfirmaryWounded = 2;
+
+    // The places the bot's barracks would still have free with 6 a level (the soldiers up the towers have left theirs, as before).
+    private static int OldPlacesFree(BotContext bot) =>
+        bot.Own("barracks").Where(b => bot.World.Buildings.Get(b).State == BuildingState.Active)
+            .Sum(b => Math.Max(0, (OldPlacesPerLevel * bot.World.Buildings.Get(b).Level) - Core.Jobs.JobBoard.GarrisonCount(bot.Sim, b)));
+
+    // Step 4, wave 4.5 (A3-22): the levy's spearmen up to the campaign's ceiling, while the pool has recruits, the barracks places and the
+    // treasury three days of the grown army's pay.
+    private static void TrainSpearmen(BotContext bot)
+    {
+        if (bot.AlarmOn || bot.Content.Combat.Levy is not { } levy)
+        {
+            return;
+        }
+
+        int cap = Core.Raids.CampaignRules.FighterCap(bot.Sim);
+        int wage = Core.Economy.FoodSupply.WagePerSoldier(bot.Sim);
+        int army = bot.Soldiers();
+        foreach (EntityId barracks in bot.Own("barracks"))
+        {
+            while (army < cap && bot.LevyPool > 0 && bot.Gold >= 3 * wage * (army + 1) && bot.Recruit(barracks, levy.Profession))
+            {
+                army++;
+            }
+        }
+    }
+
+    private int WantedGuards(BotContext bot) => Math.Min(_o.Guards, Math.Max(2, Townsfolk(bot) / 4));
+
+    private int WantedArchers(BotContext bot) => Math.Min(_o.Archers, Math.Max(2, Townsfolk(bot) / 6));
+
+    // The people the garrison is measured by: the residents and the swordsmen and archers among the servicemen (before wave 4.5 every soldier
+    // was a resident, and the bots keep the garrison they kept then); the levy's spearmen are the army on top of it.
+    private static int Townsfolk(BotContext bot)
+    {
+        int servicemen = Core.Army.LevyRules.Servicemen(bot.Sim);
+        if (servicemen > 0 && bot.Content.Combat.Levy is { } levy)
+        {
+            servicemen -= bot.World.Levy.Servicemen.Count(s => bot.World.Residents.Has(s)
+                && bot.Content.Get(bot.World.Residents.Get(s).Profession).Id == levy.Profession);
+        }
+
+        return bot.Population + servicemen;
+    }
 
     // Swords kept for the swordsmen who fall (step 2 wave 2.9: a raid or a campaign costs one or two) and ingots for the forge's
     // and the gate's upgrades and the siege engines (at most 15 at once).
@@ -569,15 +765,18 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
     private bool SecondBarracksLevelPays(BotContext bot)
     {
         BuildingDef barracks = bot.Def("barracks");
-        if (barracks.Levels.Count < 2 || barracks.Levels[0].Garrison is not { } first || barracks.Levels[1].Garrison is not { } second)
+        if (barracks.Levels.Count < 2 || barracks.Levels[0].Garrison is null || barracks.Levels[1].Garrison is null)
         {
             return false;
         }
 
+        // Step 4, wave 4.5: the bots count the places of the barracks before the wave (6 and 12), as in their garrison.
+        int firstSlots = OldPlacesPerLevel;
+        int secondSlots = 2 * OldPlacesPerLevel;
         int gold = barracks.Levels[1].Cost.Where(c => c.Item == Core.Economy.FoodSupply.TaxItem).Sum(c => c.Count);
-        int pay = 7 * Core.Economy.FoodSupply.WagePerSoldier(bot.Sim) * (second.Slots - first.Slots);
-        return bot.Soldiers() >= first.Slots && WantedGuards(bot) + WantedArchers(bot) >= second.Slots
-            && bot.Population >= second.Slots * 4 && bot.Gold >= gold + pay;
+        int pay = 7 * Core.Economy.FoodSupply.WagePerSoldier(bot.Sim) * (secondSlots - firstSlots);
+        return bot.Soldiers() >= firstSlots && WantedGuards(bot) + WantedArchers(bot) >= secondSlots
+            && Townsfolk(bot) >= secondSlots * 4 && bot.Gold >= gold + pay;
     }
 
     // Wave 4 (ECO-039): the smith works at the first forge (its craftsman makes room), and that forge goes up to its second level.

@@ -164,7 +164,8 @@ public static class CombatSmoke
             bannerSeen |= layer.BannerTiltOf(guard) is not null && layer.BannerCount > 0;
             if (tunicMiss is not null && residents?.SpriteOf(guard) is { } guardSprite)
             {
-                (float, float, float) gold = SquadColors.Of(SquadColors.PlayerSide, SquadColors.IndexOf(SquadColors.PlayerSide, 2));
+                // Step 4 wave 4.8 (VIS-20): a regiment wears its colour of the family's palette of eight.
+                (float, float, float) gold = FamilyCrest.ColourOf(FamilyArmsStore.Current, SquadColors.PlayerSide, FamilyCrest.WornIndex(FamilyArmsStore.Current, 2, false, false));
                 tunicMiss = !ReferenceEquals(guardSprite.Material, layer.LookOf(guard, residents.VariantOf(guard)))
                     ? "the guard of squad 2 does not wear its squad's material"
                     : TunicOf(guardSprite.Material) is not { } guardTunic || !Near(guardTunic, gold)

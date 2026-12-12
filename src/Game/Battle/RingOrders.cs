@@ -16,7 +16,7 @@ namespace Game.Battle;
 /// </summary>
 public static class RingOrders
 {
-    /// <summary>Hold the ground (<c>command_hold</c>).</summary>
+    /// <summary>Hold the ground (<c>unit_order</c> hold).</summary>
     public const string Hold = "hold";
 
     /// <summary>Attack the nearest enemy squad (<c>squad_order</c> attack).</summary>
@@ -34,11 +34,17 @@ public static class RingOrders
     /// <summary>Go round the nearest enemy squad (<c>squad_order</c> flank; the battle only).</summary>
     public const string Flank = "flank";
 
-    /// <summary>Drop the orders (<c>command_release</c>; the city only).</summary>
+    /// <summary>Drop the orders (<c>unit_order</c> release; the city only).</summary>
     public const string Release = "release";
 
-    /// <summary>Follow the hero (<c>command_follow</c>; the city only).</summary>
+    /// <summary>Follow the hero (<c>unit_order</c> follow; the city only).</summary>
     public const string Follow = "follow";
+
+    /// <summary>
+    /// Step 4, wave 4.7 (A3-24): wait for my sign — the selected regiments hold and stay held until the big button «Знак!» sends them at
+    /// the enemy together (the battle only; it is a <c>unit_order</c> hold now and a <c>squad_order</c> attack at the sign).
+    /// </summary>
+    public const string Await = "await";
 
     /// <summary>Refusal: no hero to follow.</summary>
     public const string NoHero = "no_hero";
@@ -56,13 +62,13 @@ public static class RingOrders
     public const string TowerKind = "tower";
 
     /// <summary>Every order a ring may hold, in the ring's order clockwise from the top (mockup 09).</summary>
-    public static IReadOnlyList<string> All { get; } = [Hold, Attack, Wall, Tower, Retreat, Flank, Release, Follow];
+    public static IReadOnlyList<string> All { get; } = [Hold, Attack, Wall, Tower, Retreat, Flank, Await, Release, Follow];
 
     // The city's orders: all but going round (no enemy squads to go round in peace).
     private static readonly IReadOnlyList<string> _city = [Hold, Attack, Wall, Tower, Retreat, Release, Follow];
 
-    // The battle's orders: all but release and follow (the battle has no work to go back to and no hero to follow).
-    private static readonly IReadOnlyList<string> _battle = [Hold, Attack, Wall, Tower, Retreat, Flank];
+    // The battle's orders: all but release and follow (the battle has no work to go back to and no hero to follow); wave 4.7: and «ждать знака».
+    private static readonly IReadOnlyList<string> _battle = [Hold, Attack, Wall, Tower, Retreat, Flank, Await];
 
     /// <summary>
     /// The orders the ring offers in <paramref name="context"/>, in ring order. Step 2 wave 2.7 (UX-03, CUT-34): the ring no longer follows
@@ -88,6 +94,7 @@ public static class RingOrders
     {
         Wall => "wall",
         Flank => "march",
+        Await => Hold,
         _ => action,
     };
 
@@ -126,7 +133,7 @@ public static class RingOrders
                 }
 
                 return squads.All(s => BattleOrders.NearestEnemySquad(sim, world, s) == 0) ? BattleOrders.NoEnemy : null;
-            case Retreat:
+            case Retreat or Await:
                 return squads.Count == 0 ? NoSquad : null;
             case Wall when battle:
                 if (squads.Count == 0)

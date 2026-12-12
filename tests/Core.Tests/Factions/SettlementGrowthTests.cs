@@ -42,7 +42,7 @@ public sealed class SettlementGrowthTests
     [Trait("Req", "FR-FAC-09")]
     public void TownsGrowOnTheTenthAndTwentySecondDayAndCampsByTheirPointsOnTheTwentiethAndFortieth()
     {
-        Simulation sim = NewSmallGame();
+        Simulation sim = NewSmallGame(content: Sim.SimTestData.WarReady); // step 4, wave 4.4: the points without the readiness's gates
         GameWorld world = sim.World!;
         Assert.Equal(6, world.Factions.Settlements.Count);
 
@@ -58,8 +58,8 @@ public sealed class SettlementGrowthTests
         Assert.Equal(["human_town", "human_town", "human_town"], grew.Select(e => e.Reason));
         Assert.Equal([2, 3, 4], grew.Select(e => e.Settlement));
 
-        // Wave 4a (Г6): the camps grow by 10 growth points a day (500 ‰ of 20) to the war camp's 200 on day 20 (its floor is day 18), then
-        // by 20 a day to the stronghold's 600 on day 40 (floor 36); the days 32 and 55 stay the ceiling.
+        // Wave 4a (Г6): the camps grow by 10 growth points a day (500 ‰ of 20) to the war camp's 200 on day 20, then by 20 a day to the
+        // stronghold's 600 on day 40; the days 32 and 55 stay the ceiling.
         StepTo(sim, (20L * TicksPerDay) - 1);
         Assert.Equal([1, 1, 1, 0, 0, 0], world.Factions.Settlements.Select(s => s.Level));
         StepTo(sim, 20L * TicksPerDay);
@@ -72,6 +72,24 @@ public sealed class SettlementGrowthTests
         StepTo(sim, 40L * TicksPerDay);
         Assert.All(world.Factions.Settlements, s => Assert.Equal(2, s.Level));
         Assert.Equal(12, world.FactionEvents.Count(e => e.Kind == FactionEventKind.SettlementGrew));
+    }
+
+    // Step 4, wave 4.4 (A3-01): without a player's town the readiness for war is 0 — the camps' points wait for it, and only the calendar lifts them
+    // on day 32, one level above the readiness's: no stronghold on day 55 or later.
+    [Fact]
+    [Trait("Req", "FR-FAC-09")]
+    public void WithoutAReadyPlayerTheCampsGrowOnlyByTheCalendarAndOnlyToTheWarCamp()
+    {
+        Simulation sim = NewSmallGame();
+        GameWorld world = sim.World!;
+        Assert.Equal(0, Core.Raids.WarReadiness.Of(sim));
+        StepTo(sim, 31L * TicksPerDay);
+        Assert.Equal([2, 2, 2, 0, 0, 0], world.Factions.Settlements.Select(s => s.Level)); // 310 growth points, no readiness
+        StepTo(sim, 32L * TicksPerDay);
+        Assert.Equal([2, 2, 2, 1, 1, 1], world.Factions.Settlements.Select(s => s.Level));
+        StepTo(sim, 60L * TicksPerDay);
+        Assert.Equal([2, 2, 2, 1, 1, 1], world.Factions.Settlements.Select(s => s.Level));
+        Assert.DoesNotContain(world.FactionEvents, e => e.Kind == FactionEventKind.WarReadinessStep);
     }
 
     [Fact]
@@ -162,8 +180,7 @@ public sealed class SettlementGrowthTests
         Assert.Equal((0, 240), (world.Factions.Settlements[0].Level, world.Factions.Settlements[0].Garrison));
         Assert.DoesNotContain(world.FactionEvents, e => e.Kind == FactionEventKind.SettlementGrew);
 
-        // Its raids came home with loot and killed residents: the 60 might count as growth points, at most 20 a day (wave 4a, крит. М10),
-        // so the camp is no war camp before its floor day.
+        // Its raids came home with loot and killed residents: the 60 might count as growth points, at most 20 a day (wave 4a, крит. М10).
         int camp = world.Factions.Settlements[0].Id;
         Assert.True(CampGrowth.Add(sim, world, camp, 60, CampGrowthReason.Raid));
         Assert.False(CampGrowth.Add(sim, world, camp, 0, CampGrowthReason.Raid));
@@ -172,7 +189,8 @@ public sealed class SettlementGrowthTests
         Assert.True(world.Factions.CampGrowth.TryGet(camp, out CampGrowthRecord record));
         Assert.Equal(20, record.Growth);
 
-        // Successful raids every day bring the war camp on its floor day 18 (10 + 20 points a day), not on day 20.
+        // Successful raids every day (10 + 20 points a day) gather the war camp's 200 points within a week; step 4, wave 4.4 (A3-01): the war camp
+        // still waits for the player's readiness for war (a small town of the first era is below 350), then comes in the next hour.
         for (int day = 1; day <= 18; day++)
         {
             StepTo(sim, (day * (long)TicksPerDay) + TicksPerHour);
@@ -180,6 +198,15 @@ public sealed class SettlementGrowthTests
         }
 
         StepTo(sim, (18L * TicksPerDay) + (2 * TicksPerHour));
+        Assert.True(world.Factions.CampGrowth.TryGet(camp, out CampGrowthRecord gathered));
+        Assert.True(gathered.Growth >= 200, $"{gathered.Growth}");
+        Assert.True(Core.Raids.WarReadiness.Of(sim) < 350, $"{Core.Raids.WarReadiness.Of(sim)}");
+        Assert.Equal(0, world.Factions.Settlements[0].Level);
+
+        Assert.True(sim.Content.TryGetId("town", out DefId town));
+        world.ReachedEra = town;
+        Assert.True(Core.Raids.WarReadiness.Of(sim) >= 350, $"{Core.Raids.WarReadiness.Of(sim)}");
+        StepTo(sim, (18L * TicksPerDay) + (3 * TicksPerHour));
         Assert.Equal(1, world.Factions.Settlements[0].Level);
         Assert.Contains(world.FactionEvents, e => e.Kind == FactionEventKind.SettlementGrew && e.Reason == "orc_warcamp");
     }
@@ -241,8 +268,9 @@ public sealed class SettlementGrowthTests
         Assert.All(first.World!.Factions.Settlements, s =>
         {
             SettlementLevelDef level = StrategicSettlements.LevelOf(Data, s);
-            // Wave 4a (Г6): the camp grows by its points on day 20; its garrison regrows to the war camp's 480 by day 30.
-            Assert.Equal(s.Faction == Orc ? ("orc_warcamp", 20, 480, 400) : ("human_castle", 45, 1100, 1000), (level.Id, level.Population, s.Garrison, s.Treasury));
+            // Wave 4a (Г6): the camp gathers its points by day 20; step 4, wave 4.4 (A3-01): without the player's readiness for war it stays a
+            // camp until the calendar's day 32 (its garrison 240, its treasury ten days of 20).
+            Assert.Equal(s.Faction == Orc ? ("orc_camp", 10, 240, 200) : ("human_castle", 45, 1100, 1000), (level.Id, level.Population, s.Garrison, s.Treasury));
             Assert.Equal(SettlementState.Strategic, s.State);
         });
         Assert.Equal(first.ComputeHashes().Combined, second.ComputeHashes().Combined);

@@ -41,7 +41,7 @@ public readonly record struct EngineReadout(EntityId Entity, UnitDef Unit, int H
     public bool ShortOfCrew => Crew < CrewMin;
 
     /// <summary>True when it is a shooter (a ballista or a catapult): a ram and a mantlet strike, they do not shoot.</summary>
-    public bool Shoots => Unit.Engine is "ballista" or "catapult";
+    public bool Shoots => Unit.Engine is "ballista" or "catapult" or "trebuchet";
 }
 
 /// <summary>How far the set-up of a group of engines has come (the bar of readiness at an assault's approaches).</summary>

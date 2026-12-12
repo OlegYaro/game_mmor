@@ -37,7 +37,7 @@ public sealed class ChiefTests
         Assert.All(Chief.Branches, b => Assert.Equal([1, 2, 3, 4], SimTestData.Real.Talents.Where(t => t.Branch == b).Select(t => t.Rank)));
         Assert.Equal(14, SimTestData.Real.Gear.Count);
         Assert.Equal((200, 3), (SimTestData.Real.Hero.GatherPermille, SimTestData.Real.Hero.FoundingDays)); // К19: the chief is no woodcutter after the founding
-        Assert.Equal(64, SimTestData.Real.Factions.PlayerRaidFighters); // К32: the soldiers there are, a ceiling (iteration 2 Б18: 24 / 40 / 64 by era)
+        Assert.Equal(240, SimTestData.Real.Factions.PlayerRaidFighters); // К32: the soldiers there are, a ceiling (step 4, wave 4.4 Р12: 24 / 48 / 120 / 240 by era)
         Assert.Equal([4, 30, 70], SimTestData.Real.Eras.Take(3).Select(e => e.PopulationCap!.Value));
         Assert.Null(SimTestData.Real.Eras[^1].PopulationCap);
 
@@ -259,7 +259,7 @@ public sealed class ChiefTests
         Assert.Equal(cap + 2, AlarmRules.QuoteMilitia(sim).Cap); // 300 ‰ + 200 ‰ of ten
         Assert.Equal((1, 1), (ChiefRules.Effect(sim, TalentEffects.MilitiaAttack), ChiefRules.Effect(sim, TalentEffects.MilitiaDefense)));
         world.Chief.TalentList.Add(Id(sim, "warlord_drill"));
-        Assert.Equal(1, ChiefRules.Effect(sim, TalentEffects.TrainCycles));
+        Assert.Equal(1, ChiefRules.Effect(sim, TalentEffects.RegimentStars)); // step 4 wave 4.6: one star for every new regiment
     }
 
     [Fact]

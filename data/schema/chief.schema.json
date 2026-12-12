@@ -213,7 +213,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "pattern": "^(hero_attack|hero_defense|hero_health|hero_sight|hero_speed|banner_attack|banner_defense|banner_radius|stand_in_alarm|train_cycles|militia_share|militia_attack|militia_defense|tax_per_resident|build_permille|firewood_permille|arrival_people|travel_permille|buy_permille|sell_permille|find_permille|place_cache_permille)$"
+                        "pattern": "^(hero_attack|hero_defense|hero_health|hero_sight|hero_speed|banner_attack|banner_defense|banner_radius|stand_in_alarm|regiment_stars|militia_share|militia_attack|militia_defense|tax_per_resident|build_permille|firewood_permille|arrival_people|travel_permille|buy_permille|sell_permille|find_permille|place_cache_permille)$"
                       },
                       "value": {
                         "type": "integer",
@@ -227,6 +227,12 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "arrivalEveryDays": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 30
                 }
               },
               "required": [
@@ -312,6 +318,11 @@
                         ],
                         "default": null,
                         "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                      },
+                      "stands": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Step 3b (A2-17): for camp_found and camp_plundered, a raid's stand found, plundered or burnt counts like a camp."
                       }
                     },
                     "required": [
@@ -428,11 +439,6 @@
                 "minimum": 0,
                 "maximum": 1000
               },
-              "subjectRelationBelow": {
-                "type": "integer",
-                "minimum": -100,
-                "maximum": 100
-              },
               "weakenPermille": {
                 "type": "integer",
                 "minimum": 0,
@@ -450,7 +456,6 @@
               "minDay",
               "warnDays",
               "garrisonSharePermille",
-              "subjectRelationBelow",
               "weakenPermille",
               "weakenDays"
             ],

@@ -24,11 +24,8 @@
       "contactTiles": 4,
       "approachRepathTicks": 10,
       "alarmQuietTicks": 750,
-      "maxCommandUnits": 64,
-      "trainCycleTicks": 600,
-      "trainCyclesPerLevel": 5,
-      "postCyclesPerLevel": 10,
-      "trainSkillCap": 10,
+      "maxCommandUnits": 240,
+      "serviceTicks": 600,
       "heroUnit": "unit_hero",
       "villagerUnit": "unit_villager",
       "maxMeleePerTarget": 4,
@@ -75,13 +72,7 @@
         "recruits": [
           { "profession": "guard", "weapon": "sword" },
           { "profession": "archer", "weapon": "bow" }
-        ],
-        "drillCycles": 4,
-        "patrolCycles": 2,
-        "patrolStopTicks": 150,
-        "patrolStopsPerCycle": 4,
-        "patrolInsetTiles": 4,
-        "patrolBorderPoints": 8
+        ]
       },
       "militia": {
         "sharePermille": 300,
@@ -109,7 +100,7 @@
         "woundedPermille": 900
       },
       "squads": {
-        "squadMax": 8,
+        "squadMax": 24,
         "turnTicks": 10,
         "flankAttackBonus": 0,
         "flankMoralePenalty": 5,
@@ -126,7 +117,18 @@
         "slotLeashTiles": 2,
         "retreatMoralePenalty": 30,
         "flankOffsetTiles": 4,
-        "queueMax": 4
+        "queueMax": 4,
+        "veterans": {
+          "battles": [1, 3, 6],
+          "kills": [5, 15, 40],
+          "attackPermille": 60,
+          "moralePermille": 100
+        },
+        "wings": {
+          "centerCosPermille": 950,
+          "reserveTiles": 6,
+          "minSquads": 3
+        }
       },
       "morale": {
         "recalcTicks": 5,
@@ -170,8 +172,26 @@
           { "unit": "orc_warrior", "morale": 650 },
           { "unit": "orc_archer", "morale": 550 },
           { "unit": "wolf_rider", "morale": 600 },
-          { "unit": "wolf", "morale": 600 }
+          { "unit": "wolf", "morale": 600 },
+          { "unit": "unit_levy", "morale": 550 }
         ]
+      },
+      "levy": {
+        "weeklyByHall": [6, 12, 18],
+        "perTakenCamp": 6,
+        "perAllyVillage": 4,
+        "poolMaxWeeks": 3,
+        "trainDays": 1,
+        "profession": "levy"
+      },
+      "wounded": {
+        "shareOfFallenPermille": 400,
+        "minDays": 2,
+        "maxDays": 4,
+        "homeDays": 6,
+        "homeDeathPermille": 200,
+        "healerSpeedPermille": 2000,
+        "placesPerWagon": 6
       }
     }
   ]

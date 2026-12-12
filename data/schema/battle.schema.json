@@ -89,6 +89,13 @@
             "additionalProperties": false,
             "default": null,
             "description": "Iteration 2 (Б23): the commander a battle is given to by «Доверить командиру»."
+          },
+          "smallRaidMaxFighters": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Step 4 (CUT-20): a raid of at most this many fighters and without a siege engine keeps the city open (no battle mode); 0: none."
           }
         },
         "required": [

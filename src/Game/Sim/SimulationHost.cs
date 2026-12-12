@@ -21,16 +21,6 @@ public partial class SimulationHost : Node
     private const double MicrosecondsPerSecond = 1_000_000.0;
 
     /// <summary>
-    /// Real time per frame the host may spend on the ticks of a travel across the world map (M5 slice C5, owner's decision
-    /// 29.10.2026: the time runs fast without drawing the world). Next to the speeds ×1/×2/×4 of <see cref="TickScheduler"/>:
-    /// a travel ignores them and runs as many whole ticks as fit into this budget, in order, so the result is the same as at ×1.
-    /// </summary>
-    public const long TravelFrameBudgetMicroseconds = 12_000;
-
-    /// <summary>Most ticks of a travel in one frame, whatever the budget (a guard for very fast machines and a stalled clock).</summary>
-    public const int TravelMaxTicksPerFrame = 3000;
-
-    /// <summary>
     /// Real time the ticks of one frame may take at ×8 (concept rework step 1, wave 3, UX-19): the tick budget of NFR-02; the ticks
     /// over it are dropped like those over the scheduler's cap, so the frame rate holds and the game runs a little slower.
     /// </summary>
@@ -90,11 +80,11 @@ public partial class SimulationHost : Node
 
     private int _timeScale = FullTimeScale;
 
-    /// <summary>True while the player's party travels across the world map (M5 slice C5): the ticks run fast, the world is not drawn.</summary>
+    /// <summary>
+    /// True while the player's party travels across the world map (M5 slice C5). Step 4 wave 4.9 (A3-17, UX-28): the time runs by the
+    /// speeds as always (the travel sets ×8 when it sets out, <see cref="Ui.TimeWarpDriver"/>), the world is drawn, the map shows the banner.
+    /// </summary>
     public bool IsTravelling => IsRunning && Holder.Current.World?.Factions.Travel is not null;
-
-    /// <summary>Ticks the latest travel frame ran (the travel screen shows how fast the time runs).</summary>
-    public int LastTravelTicks { get; private set; }
 
     /// <summary>
     /// True once a tick threw: the simulation stopped halfway through its systems, so its state is not saved again (no crash
@@ -206,7 +196,7 @@ public partial class SimulationHost : Node
     {
         ArgumentNullException.ThrowIfNull(simulation);
         ArgumentNullException.ThrowIfNull(options);
-        Replace(simulation);
+        Replace(simulation, isNew: true);
         if (party is not null)
         {
             if (party.Mode.Length > 0 && party.Mode != PartyChoice.DefaultMode)
@@ -315,17 +305,6 @@ public partial class SimulationHost : Node
             Adopt();
         }
 
-        // A travel runs its ticks in batches within the frame budget, until the party arrives or is stopped (pause holds it).
-        if (IsTravelling)
-        {
-            if (!Scheduler.IsPaused)
-            {
-                RunTravelFrame(TravelFrameBudgetMicroseconds);
-            }
-
-            return;
-        }
-
         int ticks = Scheduler.Advance((long)(delta * MicrosecondsPerSecond) * _timeScale / FullTimeScale);
         ulong started = Time.GetTicksUsec();
         for (int i = 0; i < ticks; i++)
@@ -345,42 +324,6 @@ public partial class SimulationHost : Node
         {
             AutosaveIfDue();
         }
-    }
-
-    /// <summary>
-    /// One frame of a travel: whole ticks one after another while the party travels, until <paramref name="budgetMicroseconds"/>
-    /// of real time are spent or <see cref="TravelMaxTicksPerFrame"/> ran. Ticks are never skipped and the queued commands run in
-    /// their ticks as always, so a travel ends exactly as it would at ×1. Returns the ticks run.
-    /// </summary>
-    public int RunTravelFrame(long budgetMicroseconds)
-    {
-        if (!IsRunning)
-        {
-            return 0;
-        }
-
-        CoreSimulation sim = Holder.Current;
-        ulong start = Time.GetTicksUsec();
-        int ran = 0;
-        while (sim.World?.Factions.Travel is not null && ran < TravelMaxTicksPerFrame)
-        {
-            Step(sim);
-            ran++;
-            if ((long)(Time.GetTicksUsec() - start) >= budgetMicroseconds)
-            {
-                break;
-            }
-        }
-
-        // The scheduler must not catch up afterwards with the frame time it did not get.
-        Scheduler.ResetAccumulator();
-        LastTravelTicks = ran;
-        if (ran > 0)
-        {
-            AutosaveIfDue();
-        }
-
-        return ran;
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -424,8 +367,10 @@ public partial class SimulationHost : Node
         }
     }
 
-    private void Replace(CoreSimulation simulation)
+    private void Replace(CoreSimulation simulation, bool isNew = false)
     {
+        // Step 4 wave 4.8 (VIS-15): the arms of the family, from the file next to the save or the seed's.
+        Game.World.FamilyArmsStore.Open(SaveDirectory, simulation.Seed, simulation.World?.Size ?? 0, isNew);
         if (Holder is null)
         {
             Holder = new SimulationHolder(simulation);

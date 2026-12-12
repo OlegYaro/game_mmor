@@ -61,9 +61,17 @@ public static class WorldPicker
             return TryPickTile(view, screen, out x, out y);
         }
 
+        return TryPickStandTileAt(world, art, view.Camera.ScreenToWorld(screen), out x, out y);
+    }
+
+    /// <summary>
+    /// <see cref="TryPickStandTile"/> for a point already in world pixels (a world-space layer's own cursor, step 4, wave 4.16): the tile whose
+    /// raised top is drawn under it; false when nothing is.
+    /// </summary>
+    public static bool TryPickStandTileAt(GameWorld world, WorldArt art, Vector2 point, out int x, out int y)
+    {
         x = 0;
         y = 0;
-        Vector2 point = view.Camera.ScreenToWorld(screen);
         int px = (int)Mathf.Floor(point.X);
         int py = (int)Mathf.Floor(point.Y);
         int maxLift = (IsoProjection.HeightStep * TerrainMap.MaxHeight) + MaxFortLiftPixels;

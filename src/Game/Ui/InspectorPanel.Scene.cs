@@ -73,6 +73,15 @@ public partial class InspectorPanel
             return;
         }
 
+        if (_dwell.Visible && Core.Army.WoundedRules.BedsOf(sim, Selected) is > 0 and int beds)
+        {
+            // Step 4, wave 4.17 (A3-29): the infirmary's ribbon counts its beds.
+            int taken = Core.Army.WoundedRules.BedsTaken(sim, Selected);
+            _ribbon.Set(taken >= beds ? StatusKind.Warn : StatusKind.Info, icon, BuildingText.Format(this, "ui.card.beds", taken, beds), string.Empty, string.Empty, -1, false);
+            _mark.Set(StatusKind.Good, MarkGlyph.Icon, icon);
+            return;
+        }
+
         if (_dwell.Visible)
         {
             int capacity = Construction.LevelOf(content, building).Capacity;

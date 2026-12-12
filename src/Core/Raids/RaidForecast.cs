@@ -89,12 +89,6 @@ public sealed record RaidForecast(RaidOutlook Outlook, byte Faction, long Arriva
         long graceUntil = Math.Max(world.Factions.GraceUntilTick, RaidDecision.FirstRaidTick(sim, world));
         long graceEnd = sim.Tick < graceUntil ? graceUntil : -1;
         int residentsNeeded = Math.Max(0, content.Factions.GraceResidents - Construction.SettlementPopulation(sim));
-        long lastEnd = FactionTable.Never;
-        foreach (FactionState state in world.Factions.States)
-        {
-            lastEnd = Math.Max(lastEnd, state.LastRaidEndTick);
-        }
-
         long wealth = -1;
         RaidForecast? best = null;
         foreach (FactionState state in world.Factions.States)
@@ -115,25 +109,15 @@ public sealed record RaidForecast(RaidOutlook Outlook, byte Faction, long Arriva
                 wealth = RaidDecision.GoodsWealth(sim);
             }
 
-            long gain = RaidDecision.AngerGain(content, relation, wealth, interval);
-            int threshold = state.CycleThreshold != FactionTable.NoThreshold
-                ? state.CycleThreshold
-                : (int)Math.Max(1, (long)raids.AngerThreshold * (Permille - raids.ThresholdSpreadPermille) / Permille);
+            int threshold = ThresholdOf(raids, state);
             int angerPermille = (int)Math.Clamp((long)state.Anger * Permille / threshold, 0, Permille);
-            long arrival = -1;
-            if (gain > 0 && residentsNeeded == 0)
+            long arrival = OrdinaryArrival(sim, world, state, relation, wealth);
+
+            // Step 4, wave 4.3 (A2-28, AX66 (в)): the first raid's lesson comes at its hour nearest to the ordinary raid's arrival, a day after
+            // its decision at the earliest.
+            if (arrival >= 0 && FirstRaidLesson.Plans(content, world))
             {
-                // The anger grows in the first tick of every hour after this one, once the grace and the cooldown are over; the
-                // party then gathers and marches at least as long as the warning lasts, and never comes sooner than the gap
-                // after the last raid.
-                long from = Math.Max(sim.Tick + 1, Math.Max(graceUntil, state.CooldownUntilTick));
-                long hours = Math.Max(1, (Math.Max(0, threshold - state.Anger) + gain - 1) / gain);
-                long decision = RaidHourTick(sim, from, hours - 1);
-                arrival = decision + raids.GatherTicks + raids.WarningTicks;
-                if (lastEnd != FactionTable.Never)
-                {
-                    arrival = Math.Max(arrival, lastEnd + raids.MinArrivalGapTicks);
-                }
+                arrival = Math.Max(FirstRaidLesson.TargetArrival(sim, arrival), FirstRaidLesson.ArrivalAt(sim, sim.Tick + FirstRaidLesson.RumourTicks(sim)));
             }
 
             RaidOutlook outlook = graceEnd >= 0 || residentsNeeded > 0 ? RaidOutlook.Grace : RaidOutlook.Brewing;
@@ -145,6 +129,42 @@ public sealed record RaidForecast(RaidOutlook Outlook, byte Faction, long Arriva
         }
 
         return best ?? Calm;
+    }
+
+    // The anger threshold of the faction's cycle, or the lowest a roll gives before it is rolled.
+    private static int ThresholdOf(RaidBalanceDef raids, FactionState state) => state.CycleThreshold != FactionTable.NoThreshold
+        ? state.CycleThreshold
+        : (int)Math.Max(1, (long)raids.AngerThreshold * (Permille - raids.ThresholdSpreadPermille) / Permille);
+
+    /// <summary>
+    /// When the ordinary raid of <paramref name="state"/>'s faction would arrive at relation <paramref name="relation"/> and goods wealth
+    /// <paramref name="wealth"/>, as the decision would come: its anger grows in the first tick of every hour after this one once the grace and
+    /// the cooldown are over; the party then gathers and marches at least as long as the warning lasts, and never comes sooner than the gap after
+    /// the last raid. −1 when nothing grows (no raids on the difficulty, no anger gain, too few residents). Read only.
+    /// </summary>
+    internal static long OrdinaryArrival(Simulation sim, GameWorld world, FactionState state, int relation, long wealth)
+    {
+        ContentCatalog content = sim.Content;
+        RaidBalanceDef raids = content.Raids;
+        int interval = raids.DifficultyOf(sim.Difficulty).IntervalPermille;
+        long gain = interval == 0 ? 0 : RaidDecision.AngerGain(content, relation, wealth, interval);
+        if (gain <= 0 || Construction.SettlementPopulation(sim) < content.Factions.GraceResidents)
+        {
+            return -1;
+        }
+
+        long graceUntil = Math.Max(world.Factions.GraceUntilTick, RaidDecision.FirstRaidTick(sim, world));
+        long lastEnd = FactionTable.Never;
+        foreach (FactionState other in world.Factions.States)
+        {
+            lastEnd = Math.Max(lastEnd, other.LastRaidEndTick);
+        }
+
+        long from = Math.Max(sim.Tick + 1, Math.Max(graceUntil, state.CooldownUntilTick));
+        long hours = Math.Max(1, (Math.Max(0, ThresholdOf(raids, state) - state.Anger) + gain - 1) / gain);
+        long decision = RaidHourTick(sim, from, hours - 1);
+        long arrival = decision + raids.GatherTicks + raids.WarningTicks;
+        return lastEnd == FactionTable.Never ? arrival : Math.Max(arrival, lastEnd + raids.MinArrivalGapTicks);
     }
 
     // Wave 3: like HourTick, counting only the hours of days on which raids are decided (no winter); the hour lands on such a day.

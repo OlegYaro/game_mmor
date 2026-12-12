@@ -97,7 +97,7 @@ public sealed class FormationTests
         EntityId[] all = [.. archers, .. guards]; // the selection order puts the archers first: the formation still puts them behind
         (int cx, int cy) = (all.Sum(e => TileOf(sim, e).X) / all.Length, all.Sum(e => TileOf(sim, e).Y) / all.Length);
         (int fx, int fy) = Formations.Facing(cx, cy, gx, gy);
-        sim.Enqueue(new CommandMoveCommand(new UnitSelection(all), gx, gy));
+        sim.EnqueueMove(new UnitSelection(all), gx, gy);
         sim.Step();
 
         int Back(EntityId e)

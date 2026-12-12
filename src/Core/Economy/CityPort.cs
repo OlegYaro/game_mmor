@@ -311,10 +311,21 @@ public sealed class CityPort : IBattleCity
         World.Residents.TryGet(entity, out Resident resident) && (resident.State == ResidentState.Defending || AlarmRules.IsCampaignMilitia(_sim, entity));
 
     /// <inheritdoc />
+    public bool IsAway(EntityId entity) => World.Residents.TryGet(entity, out Resident resident) && resident.State == ResidentState.Travelling;
+
+    /// <inheritdoc />
     public EntityId HomeBarracksOf(EntityId entity) => World.Residents.TryGet(entity, out Resident resident) ? resident.HomeBarracks : EntityId.None;
 
     /// <inheritdoc />
     public bool IsSoldierInDebt(EntityId entity) => ArmyMorale.IsSoldierInDebt(_sim, entity);
+
+    /// <inheritdoc />
+    public bool IsStorage(EntityId building) => Storages.IsAvailableStorage(_sim, building);
+
+    /// <inheritdoc />
+    public bool IsField(EntityId building) =>
+        World.Buildings.TryGet(building, out Building b) && b.State == BuildingState.Active && b.Settlement == Building.PlayerSettlement
+        && GoodLand.IsField(Construction.DefOf(_sim.Content, b));
 
     // Villagers to the shelters (the alarm's part of 03 §17.2 «Расстановка»): a villager — unless everyone is called to arms or it
     // stands in the militia — and a unit that never fights leaves its job and walks to its shelter; it is inside once it stands still.
@@ -329,7 +340,9 @@ public sealed class CityPort : IBattleCity
         {
             EntityId entity = owners[i];
             Resident resident = world.Residents.Get(entity);
-            if (resident.State is ResidentState.Arriving or ResidentState.Leaving || !world.Combatants.TryGet(entity, out Combatant c))
+
+            // Step 3b, wave 3б.11 (A2-19): one off the map (with the hero's travel, or carried off by a raid) has no shelter to walk to here.
+            if (resident.State is ResidentState.Arriving or ResidentState.Leaving or ResidentState.Travelling || !world.Combatants.TryGet(entity, out Combatant c))
             {
                 continue;
             }

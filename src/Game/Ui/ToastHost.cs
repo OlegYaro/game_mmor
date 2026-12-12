@@ -148,7 +148,17 @@ public partial class ToastHost : Control
         Build();
         part.GetParent()?.RemoveChild(part);
         (pinned ? _pinned : _head).AddChild(part);
-        part.VisibilityChanged += Layout;
+        // The part's own flag is what lays the column out. The signal also comes when the whole column is shown or hidden (a scene gives the HUD
+        // back): that is a notification of the column's own children, and Godot refuses to reorder them from inside it ("Parent node is busy").
+        bool shown = part.Visible;
+        part.VisibilityChanged += () =>
+        {
+            if (part.Visible != shown)
+            {
+                shown = part.Visible;
+                Layout();
+            }
+        };
         Layout();
     }
 

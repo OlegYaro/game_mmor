@@ -16,6 +16,9 @@ public enum MapGlyph
 
     /// <summary>A frame: the camera's view (a sign only, not a switch).</summary>
     Frame = 2,
+
+    /// <summary>A tent: a raid's stand (step 3b, wave 3б.10).</summary>
+    Tent = 3,
 }
 
 /// <summary>
@@ -87,6 +90,11 @@ public partial class MapLayerToggle : Button
             case MapGlyph.Ring:
                 DrawArc(middle, radius, 0, Mathf.Tau, 24, color, 2f);
                 DrawCircle(middle, radius / 3f, color);
+                break;
+            case MapGlyph.Tent:
+                Vector2[] outer = [middle + new Vector2(0, -radius - 2), middle + new Vector2(radius + 2, radius), middle + new Vector2(-radius - 2, radius)];
+                DrawColoredPolygon(outer, Tok.LineDark);
+                DrawColoredPolygon([middle + new Vector2(0, -radius), middle + new Vector2(radius, radius - 1), middle + new Vector2(-radius, radius - 1)], color);
                 break;
             default:
                 DrawCircle(middle, radius + 1f, Tok.LineDark);

@@ -135,8 +135,8 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         Assert.Equal(plundered.Tick + (sim.Content.Factions.PlunderRecoveryDays * (long)sim.Calendar.TicksPerDay), after.StateUntilTick);
         Assert.False(PlayerRaidRules.HasParty(world));
         Assert.Contains(world.FactionEvents, e => e.Kind == FactionEventKind.PlayerRaidEnded && e.Reason == PlunderRules.Plundered);
-        Assert.Equal(PlayerRaidRules.AlreadyPlundered, PlayerRaidRules.WhyNot(sim, camp.Id, AssaultMode.Plunder));
-        Assert.Null(PlayerRaidRules.WhyNot(sim, camp.Id, AssaultMode.Destroy));
+        Assert.Null(PlayerRaidRules.WhyNot(sim, camp.Id, AssaultMode.Plunder)); // step 4, wave 4.13: «Разорить» again burns it
+        Assert.True(PlunderRules.Recovering(sim, after));
         Assert.True(goldAfter > goldBefore && JobTestWorld.Stored(sim, storage, "gold") > 0);
 
         // Back home the plundered camp goes back to the strategic layer as plundered (it sends no raid).
@@ -183,7 +183,7 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         Materialize(sim, camp, distance: 11);
         KillGarrison(sim, camp.Id);
         Followers(sim, 1);
-        Aim(sim, camp.Id, "destroy");
+        Burn(sim, camp.Id);
         EntityId hall = PlunderRules.HallOf(sim, world, camp.Id);
         Fortifications.Damage(sim, hall, Fortifications.MaxHp(sim, hall), world.HeroEntity);
         sim.Step();
@@ -206,7 +206,7 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         Assert.True(!RaidParty.TryLaunch(sim, world, camp.Faction, PartyKind.Raid, 120, 0, out PartyRecord? raid, out _) || raid!.Source != camp.Id);
         sim.Step(3);
         Assert.Equal(SettlementState.Destroyed, Record(sim, camp.Id).State);
-        Assert.Equal(PlayerRaidRules.NotAttackable, PlayerRaidRules.WhyNot(sim, camp.Id, AssaultMode.Destroy));
+        Assert.Equal(PlayerRaidRules.NotAttackable, PlayerRaidRules.WhyNot(sim, camp.Id, AssaultMode.Plunder));
     }
 
     [Fact]
@@ -279,7 +279,7 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         Materialize(sim, camp, distance: 22);
         KillGarrison(sim, camp.Id);
         List<EntityId> guards = Followers(sim, 8);
-        Aim(sim, camp.Id, "destroy");
+        Burn(sim, camp.Id);
         Assert.Equal(guards.Count + 1, PlayerRaidRules.Members(world).Count);
         CombatTestWorld.StepUntil(sim, () => PlayerRaidRules.TryGetParty(world, out PartyRecord p) && p.State == PartyState.Engaged, 20);
 
@@ -314,8 +314,8 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         // Wave 5a (К32): the raid takes the soldiers there are, up to the data's ceiling (40), no third scale of growth.
         (Simulation sim, _, SettlementRecord camp) = NewGame();
         GameWorld world = sim.World!;
-        // Iteration 2 (Б18): the ceiling is the era's (24 / 40 / 64), never above the data's 64.
-        Assert.Equal(64, sim.Content.Factions.PlayerRaidFighters);
+        // Iteration 2 (Б18): the ceiling is the era's, never above the data's; step 4, wave 4.4 (Р12, A3-06): 24 / 48 / 120 / 240.
+        Assert.Equal(240, sim.Content.Factions.PlayerRaidFighters);
         int cap = CampaignRules.FighterCap(sim);
         Assert.Equal(24, cap);
         Followers(sim, cap + 2);
@@ -326,8 +326,8 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         sim.Step(); // the raid's camp comes onto the map wherever the hero is
         Assert.Equal(SettlementState.Active, Record(sim, camp.Id).State);
 
-        Aim(sim, camp.Id, "destroy"); // the aim changes
-        Assert.Equal(AssaultMode.Destroy, Record(sim, camp.Id).AssaultMode);
+        Aim(sim, camp.Id, "take"); // the aim changes
+        Assert.Equal(AssaultMode.Take, Record(sim, camp.Id).AssaultMode);
         Aim(sim, camp.Id + 100, "plunder");
         Assert.Equal(PlayerRaidRules.NoSettlement, world.CombatEvents[^1].Reason);
         Aim(sim, camp.Id, "none");
@@ -349,7 +349,7 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         GameWorld world = sim.World!;
         Materialize(sim, camp, distance: 22);
         Followers(sim, 8);
-        Aim(sim, camp.Id, "destroy");
+        Burn(sim, camp.Id);
         CombatTestWorld.StepUntil(sim, () => PlayerRaidRules.TryGetParty(world, out PartyRecord p) && p.State == PartyState.Engaged, 20);
         sim.Step(ticksInto);
         Assert.True(PlayerRaidRules.HasParty(world));

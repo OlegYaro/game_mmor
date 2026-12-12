@@ -63,11 +63,12 @@ internal static class FactionTestWorld
     /// A new game on a fresh small map whose settlement sites are <paramref name="sites"/> (default: three orc and three
     /// human sites around the start).
     /// </summary>
-    public static Simulation NewSmallGame(IReadOnlyList<SettlementSite>? sites = null, SimLog? log = null)
+    public static Simulation NewSmallGame(IReadOnlyList<SettlementSite>? sites = null, SimLog? log = null, ContentCatalog? content = null)
     {
-        WorldMap map = WorldGenerator.Generate(new WorldGenRequest(SmallSeed, SmallSize, Data.WorldGen));
+        content ??= Data;
+        WorldMap map = WorldGenerator.Generate(new WorldGenRequest(SmallSeed, SmallSize, content.WorldGen));
         map.SettlementSites = sites ?? DefaultSites(map.Start);
-        return Simulation.CreateNewGame(Data, new NewGameOptions(SmallSeed, SmallSize, Difficulty.Normal), log, map);
+        return Simulation.CreateNewGame(content, new NewGameOptions(SmallSeed, SmallSize, Difficulty.Normal), log, map);
     }
 
     /// <summary>Three orc and three human sites at different distances from <paramref name="start"/>, all on a 64² map.</summary>

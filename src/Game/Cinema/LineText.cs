@@ -51,6 +51,7 @@ public static class LineText
         TextArgKind.Key => TranslationServer.Translate(arg.Value).ToString(),
         TextArgKind.KeyList => string.Join(", ", arg.Value.Split('|', StringSplitOptions.RemoveEmptyEntries).Select(Entry)),
         TextArgKind.Clause => Clause(arg.Value),
+        TextArgKind.ClauseList => string.Join(", ", arg.Value.Split(TextArg.ClauseSeparator, StringSplitOptions.RemoveEmptyEntries).Select(Clause)),
         _ => arg.Value,
     };
 

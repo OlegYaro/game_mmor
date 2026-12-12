@@ -10,6 +10,7 @@ using Game.Sim;
 using Game.World;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
+using GestureRules = Game.Battle.GestureRules;
 
 namespace Game.Gameplay;
 
@@ -25,7 +26,8 @@ public readonly record struct OrderGhost(Vector2 From, Vector2 To, CombatOrderKi
 /// The army control of the world input (FR-WAR-02, FR-WAR-14, FR-UI-11; <c>docs/research/command-mode.md</c>, ADR 0014). Since
 /// 30.10.2026 there is no command mode (variant B of <c>docs/research/command-ux.md</c>, the owner: «выбираешь человека и
 /// тыкаешь, куда идти»). Since step 2 wave 2.7 (P-257, ADR 0041, UX-01) one grammar of the mouse: the left button selects, the
-/// right button does; the chief is a banner the player selects like a squad, W, A, S and D are the camera's.
+/// right button does; the chief is a banner the player selects like a squad. W, A, S and D walk the chief outside the battle mode while
+/// he is in the player's hands and pan the camera otherwise (<see cref="PlayerInput"/>, the owner's rule of 12.12.2026, P-348).
 /// <list type="bullet">
 /// <item>Left click on a fighter selects it (a squad member brings its whole squad, Alt only it, Shift adds it or takes it out,
 /// Ctrl or Cmd adds or takes out its whole squad); a box selects several (Shift, Ctrl, Cmd add); a double click every fighter
@@ -86,8 +88,7 @@ public partial class CommandMode : Node
 
     private static readonly HashSet<string> _orderKinds =
     [
-        CommandMoveCommand.KindName, CommandAttackCommand.KindName, CommandHoldCommand.KindName, CommandReleaseCommand.KindName,
-        CommandFollowCommand.KindName, HeroShelterCommand.KindName, CommandStationCommand.KindName, SetSquadCommand.KindName, ClearSquadCommand.KindName,
+        UnitOrderCommand.KindName, HeroShelterCommand.KindName, CommandStationCommand.KindName, SetSquadCommand.KindName,
         CommandLadderCommand.KindName, CommandBreachCommand.KindName, BuildEngineCommand.KindName, FitCauldronCommand.KindName,
     ];
 
@@ -595,11 +596,8 @@ public partial class CommandMode : Node
 
         foreach (PendingCommand pending in sim.PendingCommands)
         {
-            if (pending.Command is ClearSquadCommand clear)
-            {
-                _groups.Remove(clear.Number);
-            }
-            else if (pending.Command is SetSquadCommand set && set.Number is >= 1 and <= GroupCount)
+            // An empty selection forgets the squad (step 4 wave 4.1: the clearing is a set_squad of nobody).
+            if (pending.Command is SetSquadCommand set && set.Number is >= 1 and <= GroupCount)
             {
                 foreach (int other in _groups.Keys.ToList())
                 {
@@ -676,12 +674,12 @@ public partial class CommandMode : Node
         return n;
     }
 
-    /// <summary>Forgets group <paramref name="number"/> without a word (<see cref="ClearSquadCommand"/>; the fighters keep their orders).</summary>
+    /// <summary>Forgets group <paramref name="number"/> without a word (<see cref="SetSquadCommand"/> of nobody; the fighters keep their orders).</summary>
     public void ForgetGroup(int number)
     {
         if (_groups.ContainsKey(number))
         {
-            _host?.Send(new ClearSquadCommand(number));
+            _host?.Send(new SetSquadCommand(number, new UnitSelection([])));
             SyncGroups(force: true);
             SelectionChanged?.Invoke();
         }
@@ -887,7 +885,7 @@ public partial class CommandMode : Node
 
     private bool Attack(EntityId enemy)
     {
-        _host!.Send(new CommandAttackCommand(new UnitSelection(_selected), enemy));
+        _host!.Send(UnitOrderCommand.Attack(new UnitSelection(_selected), enemy));
         Vector2 at = _combat?.NodeOf(enemy) is { } node ? node.Position : Vector2.Zero;
         Flash(at, CombatOrderKind.Attack);
         return true;
@@ -900,7 +898,7 @@ public partial class CommandMode : Node
             return false;
         }
 
-        _host!.Send(new CommandMoveCommand(new UnitSelection(_selected), x, y));
+        _host!.Send(UnitOrderCommand.Move(new UnitSelection(_selected), (y * _host.Simulation.World!.Size) + x));
         Flash(_view!.Camera.ScreenToWorld(screen), CombatOrderKind.Move);
         return true;
     }
@@ -912,10 +910,16 @@ public partial class CommandMode : Node
     }
 
     /// <summary>H (or the ring): the selected fighters stand and fight where they are.</summary>
-    public bool Hold() => SendToSelected(units => new CommandHoldCommand(units));
+    public bool Hold() => SendToSelected(UnitOrderCommand.Hold);
 
     /// <summary>«Вернуть к делам» of the ring and the group panel: the selected fighters drop their orders (they go back to their post or work).</summary>
-    public bool Release() => SendToSelected(units => new CommandReleaseCommand(units));
+    public bool Release() => SendToSelected(UnitOrderCommand.Release);
+
+    /// <summary>
+    /// Step 4, wave 4.5 (Р1): «Уволить» of the group panel — the selected soldiers leave the army: a serviceman of the levy goes home into the pool,
+    /// a resident back to its trade, the weapons to the storage (Core turns it down in the alarm and skips the hero and the campaign's fighters).
+    /// </summary>
+    public bool Disband() => SendToSelected(UnitOrderCommand.Disband);
 
     /// <summary>
     /// A right click on the chief or «За вождём» of the ring: the selected fighters follow the hero and join its squad. Works whatever the hero does:
@@ -935,7 +939,7 @@ public partial class CommandMode : Node
             return false;
         }
 
-        _host!.Send(new CommandFollowCommand(new UnitSelection(_selected)));
+        _host!.Send(UnitOrderCommand.Follow(new UnitSelection(_selected)));
         EntityId hero = Hero;
         if (hero != EntityId.None && _host.Simulation.Positions.TryGet(hero, out Position p))
         {
@@ -1186,36 +1190,30 @@ public partial class CommandMode : Node
             return ChiefHintAt(screen);
         }
 
-        switch (TargetAt(screen, out EntityId enemy, out StationPlan? plan))
+        // Wave 4.7 (A3-24): what the right button means over what is GestureRules'; the numbers of a line are filled in here.
+        CommandTarget target = TargetAt(screen, out EntityId enemy, out StationPlan? plan);
+        switch (target)
         {
             case CommandTarget.Attack:
                 // Wave 5b-1: an enemy engine at the walls is the target of a sortie.
-                return _host!.Simulation is { } attacked && Core.Siege.SiegeWorks.IsEngine(attacked, enemy) ? "ui.command.hint.sortie" : "ui.command.hint.attack";
-            case CommandTarget.Breach:
-                return "ui.command.hint.breach";
+                return GestureRules.RightClickHint(target, enemyEngine: _host!.Simulation is { } attacked && Core.Siege.SiegeWorks.IsEngine(attacked, enemy));
             case CommandTarget.Ladder:
                 if (_host!.Simulation is { } sim && TryEnemyWallAt(screen, out int wall)
                     && CommandOrders.WhyNotLadder(sim, new UnitSelection(_selected), wall) is { } why)
                 {
                     _hintArgs = [Tr("ui.command.reason." + why)];
-                    return "ui.command.hint.ladder_refused";
+                    return GestureRules.RightClickHint(target, ladderRefused: true);
                 }
 
                 _hintArgs = [LadderCostText()];
-                return "ui.command.hint.ladder";
-            case CommandTarget.Follow:
-                return "ui.command.hint.follow";
+                return GestureRules.RightClickHint(target);
             case CommandTarget.Station:
                 _hintArgs = [plan!.Places.Count, _selected.Count];
-                return plan.Places.Count == 0
-                    ? (plan.Tower ? "ui.command.hint.tower_full" : "ui.command.hint.wall_full")
-                    : (plan.Tower ? "ui.command.hint.tower" : "ui.command.hint.wall");
-            case CommandTarget.Release:
-                return "ui.command.hint.barracks";
+                return GestureRules.RightClickHint(target, tower: plan.Tower, full: plan.Places.Count == 0);
             case CommandTarget.Move:
-                return TryBuildingAt(screen, out _, out _) ? "ui.command.hint.move_building" : "ui.command.hint.move";
+                return GestureRules.RightClickHint(target, onBuilding: TryBuildingAt(screen, out _, out _));
             default:
-                return null;
+                return GestureRules.RightClickHint(target);
         }
     }
 
@@ -1293,16 +1291,16 @@ public partial class CommandMode : Node
         {
             switch (pending.Command)
             {
-                case CommandMoveCommand move:
-                    AddPending(into, sim, move.Units, CombatOrderKind.Move, (move.Y * world.Size) + move.X, EntityId.None, world.Size);
+                case UnitOrderCommand { Order: UnitOrder.Move } move:
+                    AddPending(into, sim, move.Units, CombatOrderKind.Move, move.Tile, EntityId.None, world.Size);
                     break;
-                case CommandAttackCommand attack:
+                case UnitOrderCommand { Order: UnitOrder.Attack } attack:
                     AddPending(into, sim, attack.Units, CombatOrderKind.Attack, -1, attack.Target, world.Size);
                     break;
-                case CommandHoldCommand hold:
+                case UnitOrderCommand { Order: UnitOrder.Hold } hold:
                     AddPending(into, sim, hold.Units, CombatOrderKind.Hold, -1, EntityId.None, world.Size);
                     break;
-                case CommandFollowCommand follow:
+                case UnitOrderCommand { Order: UnitOrder.Follow } follow:
                     AddPending(into, sim, follow.Units, CombatOrderKind.Follow, -1, EntityId.None, world.Size);
                     break;
             }
@@ -1532,6 +1530,23 @@ public partial class CommandMode : Node
         IReadOnlyList<SquadRecord> squads = Battle.BattleOrders.SquadsOf(world, _selected);
         string? refusal = squads.Count == 0 ? "no_squad" : null;
         int sent = 0;
+
+        // Step 4 wave 4.6 (A3-25): a whole wing selected (its banner) takes the order as one command, each regiment keeping its place.
+        WingKind wing = Battle.BattleOrders.WholeWing(world, squads);
+        if (wing != WingKind.None && squads.FirstOrDefault(s => !s.IsRouting) is { } anchor)
+        {
+            (SquadOrderCommand? command, string? why) = Battle.BattleOrders.WingOrder(sim, anchor, wing, kind, Theatre?.Invoke(), queue);
+            if (command is not null)
+            {
+                _host.Send(command);
+                OrderSent?.Invoke();
+                return true;
+            }
+
+            refusal = why;
+            squads = [];
+        }
+
         foreach (SquadRecord squad in squads)
         {
             (SquadOrderCommand? command, string? why) = Battle.BattleOrders.Order(sim, squad, kind, Theatre?.Invoke(), queue);

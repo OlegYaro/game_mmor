@@ -16,6 +16,15 @@ namespace Game.Ui;
 /// </summary>
 public static class EnemyIntent
 {
+    /// <summary>Step 3b, wave 3б.7 (A2-26): the key of the raid block's head line for a raid on step <paramref name="tier"/> of the ladder of threats.</summary>
+    public static string TierHeadKey(string tier) => "ui.raid.tier." + tier + ".head";
+
+    /// <summary>
+    /// Step 3b, wave 3б.7 (A2-26): the key of the intent of a step that goes for <paramref name="objective"/> (the edge or a storage): thieves and a
+    /// foray have no plan of storm, only what they go for.
+    /// </summary>
+    public static string TargetKey(RaidObjective objective) => "ui.raid.intent." + RaidTiers.Objectives[(int)objective];
+
     /// <summary>What a part of the intent says. Ordered as it is told.</summary>
     public enum Kind : byte
     {

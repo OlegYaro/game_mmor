@@ -1,3 +1,4 @@
+using Core.Heroes;
 using Core.Sim;
 
 namespace Game.Gameplay;
@@ -27,11 +28,56 @@ public enum DigitAction
 /// <summary>
 /// The key rules of the game screen (wave 1a, CTRL-009, CTRL-011), Godot-free so the tests check them: digits 1–9 are squads only,
 /// the game speed has its own keys (<c>[</c> slower, <c>]</c> faster, Space pause), Ctrl+digit without a selection never
-/// disbands anything (only the confirmed right click on a squad badge does). Since step 2 wave 2.7 (P-257) W, A, S and D pan the camera
-/// like the arrows, the screen edge and the middle button; the wheel zooms; the chief is a banner selected by the mouse.
+/// disbands anything (only the confirmed right click on a squad badge does). The owner's rule of 12.12.2026 (P-348, ADR 0041, refines
+/// step 2 wave 2.7): outside the battle mode W, A, S and D walk the chief while he is in the player's hands
+/// (<see cref="WasdSteersChief"/>), and the camera follows him; in the battle mode, and while the chief shelters, lies downed or travels,
+/// they pan the camera. The arrows, the screen edge and the middle button always pan; the wheel zooms; F brings the camera back to him.
 /// </summary>
 public static class InputRules
 {
+    /// <summary>
+    /// True when W, A, S and D walk the chief (the owner's rule of 12.12.2026, P-348): not in the battle mode (<paramref name="battle"/>),
+    /// a chief is there (<paramref name="activity"/> not null) and in the player's hands — not sheltering or sheltered, not downed, not
+    /// travelling across the world map (the states Core refuses his orders in). Otherwise they pan the camera.
+    /// </summary>
+    public static bool WasdSteersChief(bool battle, HeroActivity? activity) =>
+        !battle && activity is { } a && a is not (HeroActivity.Sheltering or HeroActivity.Sheltered or HeroActivity.Downed or HeroActivity.Travelling);
+
+    /// <summary>
+    /// The tile direction of the pressed screen directions: up is (−1,−1), right (1,−1), down (1,1), left (−1,1) in tile coordinates (the
+    /// isometric projection turns the tile axes 45° on screen). Opposite keys cancel; each axis is clamped to −1..1.
+    /// </summary>
+    public static (int Dx, int Dy) TileDirection(bool up, bool down, bool left, bool right)
+    {
+        int dx = 0;
+        int dy = 0;
+        if (up)
+        {
+            dx--;
+            dy--;
+        }
+
+        if (down)
+        {
+            dx++;
+            dy++;
+        }
+
+        if (left)
+        {
+            dx--;
+            dy++;
+        }
+
+        if (right)
+        {
+            dx++;
+            dy--;
+        }
+
+        return (Math.Clamp(dx, -1, 1), Math.Clamp(dy, -1, 1));
+    }
+
     /// <summary>The player's speeds, slowest first (the HUD buttons ×1, ×2, ×4).</summary>
     public static IReadOnlyList<GameSpeed> PlayerSpeeds { get; } = [GameSpeed.X1, GameSpeed.X2, GameSpeed.X4];
 

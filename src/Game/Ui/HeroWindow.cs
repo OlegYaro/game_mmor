@@ -444,7 +444,7 @@ public partial class HeroWindow : KitWindow
         }
 
         _fameText.Text = next < 0 ? BuildingText.Format(this, "ui.hero.fame_top", fame) : BuildingText.Format(this, "ui.hero.fame", fame, next);
-        string deeds = FameTip(chief.Fame);
+        string deeds = FameTip(chief.Fame, sim.Content.Raids.Stands?.StandGlory ?? 0, sim.Content.Campaign.Stages);
         _fame.TooltipText = deeds;
         _fameText.TooltipText = deeds;
 
@@ -461,8 +461,8 @@ public partial class HeroWindow : KitWindow
         _statRow.TooltipText = BuildingText.Format(this, "ui.hero.stats", values[0], values[1], values[2], values[3], values[4]) + "\n\n" + StatsTip(sim, hero, bonus, level);
     }
 
-    // Every deed of the data and its fame (the tooltip of the bar).
-    private string FameTip(FameDef fame)
+    // Every deed of the data and its fame (the tooltip of the bar); step 3b, wave 3б.9: a stand taken, when the data have stands.
+    private string FameTip(FameDef fame, int standGlory, CampaignStagesDef? stages)
     {
         _text.Clear();
         _text.Append(Tr("ui.hero.fame_rule")).Append('\n');
@@ -470,9 +470,20 @@ public partial class HeroWindow : KitWindow
                  {
                      ("raid", fame.RaidRepelled), ("place", fame.PlaceTaken), ("point", fame.PointOpened),
                      ("resident", fame.ResidentArrived), ("camp_plundered", fame.CampPlundered), ("camp_destroyed", fame.CampDestroyed),
+                     ("stand_taken", standGlory),
                  })
         {
-            _text.Append(BuildingText.Format(this, "ui.hero.deed." + key, amount)).Append('\n');
+            if (amount > 0 || key != "stand_taken")
+            {
+                _text.Append(BuildingText.Format(this, "ui.hero.deed." + key, amount)).Append('\n');
+            }
+        }
+
+        if (stages is not null)
+        {
+            // Step 4, wave 4.15 (A3-04): a stage of the campaign met.
+            int[] glory = [stages.ScoutingGlory, stages.PreparationGlory, stages.SiegeGlory, stages.StormGlory, stages.HallGlory];
+            _text.Append(BuildingText.Format(this, "ui.hero.deed.campaign_stage", glory.Min(), glory.Max())).Append('\n');
         }
 
         _text.Append(BuildingText.Format(this, "ui.hero.deed.deal", fame.BigDeal, fame.BigDealGold, fame.BigDealsPerDay));

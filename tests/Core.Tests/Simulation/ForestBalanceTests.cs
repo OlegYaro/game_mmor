@@ -47,7 +47,7 @@ public sealed class ForestBalanceTests(ITestOutputHelper output)
         // Nothing but felling and planting: the other job types at 0.
         foreach (EntityId lumberjack in lumberjacks)
         {
-            foreach (JobKind kind in JobKinds.WorkTypes.Where(k => k is not (JobKind.Chop or JobKind.Plant or JobKind.Train)))
+            foreach (JobKind kind in JobKinds.WorkTypes.Where(k => k is not (JobKind.Chop or JobKind.Plant or JobKind.Service)))
             {
                 Jobs.JobTestWorld.SetPriority(sim, lumberjack, kind, 0);
             }

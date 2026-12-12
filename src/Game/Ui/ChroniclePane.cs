@@ -124,15 +124,16 @@ public partial class ChroniclePane : HubPane
     /// <summary>The tab shown now.</summary>
     public int Tab { get; private set; }
 
-    /// <summary>Shows tab <paramref name="tab"/> (<see cref="NewsTab"/>, <see cref="LettersTab"/>, <see cref="AlbumTab"/> or <see cref="HelpTab"/>).</summary>
+    /// <summary>Shows tab <paramref name="tab"/> (<see cref="NewsTab"/>, <see cref="LettersTab"/>, <see cref="AlbumTab"/>, <see cref="HelpTab"/> or <see cref="RegimentsTab"/>).</summary>
     public void ShowTab(int tab)
     {
-        Tab = Math.Clamp(tab, NewsTab, HelpTab);
+        Tab = Math.Clamp(tab, NewsTab, RegimentsTab);
         _tabs.Select(Tab);
         _newsPage.Visible = Tab == NewsTab;
         _lettersPage.Visible = Tab == LettersTab;
         _albumPage.Visible = Tab == AlbumTab;
         _helpPage.Visible = Tab == HelpTab;
+        _regimentsPage.Visible = Tab == RegimentsTab;
         Refresh();
     }
 
@@ -141,7 +142,7 @@ public partial class ChroniclePane : HubPane
     {
         ThemeTypeVariation = UiTheme.LooseColumn;
         SizeFlagsVertical = SizeFlags.ExpandFill;
-        _tabs = new Segmented("ChronicleTabs", ["ui.chronicle.tab.news", "ui.chronicle.tab.letters", "ui.fx.album.tab", HelpTopics.Prefix + "tab"]);
+        _tabs = new Segmented("ChronicleTabs", ["ui.chronicle.tab.news", "ui.chronicle.tab.letters", "ui.fx.album.tab", HelpTopics.Prefix + "tab", "ui.chronicle.tab.regiments"]);
         _tabs.Chosen += ShowTab;
         AddChild(_tabs);
 
@@ -187,6 +188,7 @@ public partial class ChroniclePane : HubPane
         _helpNow.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _helpNow.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         help.AddChild(_helpNow);
+        BuildRegiments(); // step 4, wave 4.18 (A3-28): the regiments' pages
         ShowTab(NewsTab);
     }
 
@@ -205,6 +207,10 @@ public partial class ChroniclePane : HubPane
         else if (Tab == HelpTab)
         {
             UpdateHelp(host);
+        }
+        else if (Tab == RegimentsTab)
+        {
+            UpdateRegiments(host, language);
         }
     }
 

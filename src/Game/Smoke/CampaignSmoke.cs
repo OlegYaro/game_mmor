@@ -94,6 +94,57 @@ public static class CampaignSmoke
         }
     }
 
+    // Step 3b wave 3б.16 (A2-29): the letter of a beaten raid offers «Разбор»; it lays the review over the town with its card, a tip's «Построить здесь»
+    // opens the build shelf on its building, and the review goes by itself after its seconds (and by a click on the card).
+    private static string? CheckReview(GameRoot root, Game.Ui.LetterCard letter, CoreSimulation sim)
+    {
+        if (!letter.ReviewOffered)
+        {
+            return "review: the letter of the beaten raid offers no «Разбор»";
+        }
+
+        if (root.ReviewOverlay is not { } overlay || root.ReviewCard is not { } card)
+        {
+            return "review: the game root has no overlay or card";
+        }
+
+        letter.ReviewButton.EmitSignal(BaseButton.SignalName.Pressed);
+        Core.Raids.RaidReview? review = overlay.Review;
+        if (review is null || letter.Visible || !overlay.IsShowing || !card.Visible || review.Path.Count == 0 || card.SummaryText.Length == 0
+            || card.BuildButtons.Count != review.Tips.Count || review.Tips.Count > 2)
+        {
+            return $"review: «Разбор» did not lay the review ({overlay.IsShowing}, card {card.Visible}, tips {review?.Tips.Count}, buttons {card.BuildButtons.Count}) or left the letter open";
+        }
+
+        var menu = root.GetNode<Game.Ui.BuildMenu>("Ui/Root/BuildMenu");
+        if (review.Tips.Count > 0)
+        {
+            card.BuildButtons[0].EmitSignal(BaseButton.SignalName.Pressed);
+            if (!menu.IsOpen || menu.PreviewId != review.Tips[0].BuildingId)
+            {
+                return $"review: «Построить здесь» did not open the shelf on '{review.Tips[0].BuildingId}' (open {menu.IsOpen}, preview {menu.PreviewId})";
+            }
+
+            menu.ToggleVisible();
+        }
+
+        overlay._Process(Game.World.RaidReviewOverlay.ShowSeconds + 1);
+        if (overlay.IsShowing || card.Visible)
+        {
+            return "review: the review did not go by itself after its seconds";
+        }
+
+        overlay.Present(review);
+        overlay.Dismiss();
+        if (overlay.IsShowing || card.Visible)
+        {
+            return "review: the review did not go when dismissed";
+        }
+
+        GD.Print($"Smoke review: «Разбор» lays {review.Path.Count} marks of the way, {review.Loot.Count} loot, {review.Defenders.Count} defenders, {review.Tips.Count} tips; goes by itself");
+        return null;
+    }
+
     private static string? RunTrack(SimulationHost host, GameRoot root)
     {
         CoreSimulation sim = host.Simulation;
@@ -138,6 +189,11 @@ public static class CampaignSmoke
             return $"track: the letter of the beaten raid offers no enabled «Пойти по следу» (or still «Ответный поход»): track {letter.TrackOffered}, '{letter.TrackReason}'";
         }
 
+        if (CheckReview(root, letter, sim) is { } review)
+        {
+            return review;
+        }
+
         letter.Close();
         string trackFirst = TranslationServer.Translate("ui.target.track_first");
         if (root.OpenTarget(last.Source) is not { Visible: true } card || !card.GoButton.Disabled || card.GoButton.Reason != trackFirst)
@@ -173,16 +229,172 @@ public static class CampaignSmoke
             sim.Step(Math.Min(100, (int)(deadline - sim.Tick)));
         }
 
+        // Step 3b: the scout reads the trail mark by mark; by the hunters' word at the latest the camp is found, by him or by them.
+        string how = world.FactionEvents.LastOrDefault(e => e.Kind == FactionEventKind.RaidTrack)?.Reason ?? "none";
         if (!Scouting.IsFound(world, camp) || CampaignTargets.RetaliationOf(sim) != last.Source || CampaignTargets.TrackTarget(sim) != 0
-            || trip.HomeTick > last.EndTick + sim.Content.Campaign.Scouting.TrackGuaranteeTicks && !world.FactionEvents.Any(e => e.Reason == Scouting.TrackHunters))
+            || how is not (Scouting.TrackFound or Scouting.TrackHunters))
         {
-            return $"track: the camp {last.Source} was not found on its track by tick {sim.Tick} (scout back at {trip.HomeTick})";
+            return $"track: the camp {last.Source} was not found on its track by tick {sim.Tick} (scout {trip.Scout} left at {trip.StartTick}, last step {how})";
         }
 
         letter.Present(Game.Cinema.MomentText.For(end, era, perHour, sim.Content), string.Empty, instant: true, charsPerSecond: 1000);
         bool answer = letter.RetaliationOffered && !letter.TrackOffered;
         letter.Close();
         return answer ? null : "track: once the camp is found the letter does not offer «Ответный поход» in place of «Пойти по следу»";
+    }
+
+    /// <summary>
+    /// Step 3b wave 3б.3 (A2-12): a raid turned back inside the town leaves a trail with a sign at its end («Следы уходят на …»); the sign
+    /// shows on the view, one press of it sends the scout on the track (and says nothing more than the click), a second press names why not.
+    /// Returns null when everything passed.
+    /// </summary>
+    public static string? CheckTrailSign(Node owner, ulong seed)
+    {
+        var host = new SimulationHost();
+        owner.AddChild(host);
+        host.SetProcess(false);
+        host.SetProcessUnhandledInput(false);
+        GameRoot? root = null;
+        try
+        {
+            if (!host.Initialize(ProjectSettings.GlobalizePath("user://smoke_trail_sign")))
+            {
+                return "trail sign: host did not initialize";
+            }
+
+            if (host.StartNew(new NewGameOptions(seed, MapSize, Difficulty.Normal)) is { } error)
+            {
+                return "trail sign: new game did not start " + error;
+            }
+
+            root = GD.Load<PackedScene>("res://Gameplay/GameRoot.tscn").Instantiate<GameRoot>();
+            owner.AddChild(root);
+            root.Bind(host);
+            return RunTrailSign(host, root);
+        }
+        finally
+        {
+            root?.QueueFree();
+            host.QueueFree();
+        }
+    }
+
+    private static string? RunTrailSign(SimulationHost host, GameRoot root)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        if (!BuildingRenderSmoke.TryFreeArea(sim, 2, 2, out int x, out int y))
+        {
+            return "trail sign: no room for the campfire";
+        }
+
+        BuildingRenderSmoke.PutFinished(sim, "campfire", x, y, 0, []);
+        for (int i = 0; i < 4; i++)
+        {
+            host.Send(new SpawnResidentCommand("guard"));
+        }
+
+        host.Send(new SpawnResidentCommand(sim.Content.Get(Core.Residents.Wants.LaborerId(sim.Content)).Id));
+        sim.Step(3);
+        if (root.TrailSign is not { } sign || UiShots.FindView(root) is not { } view || Core.Buildings.Construction.GetTerritory(sim) is not { } home)
+        {
+            return "trail sign: no sign, no world view or no territory";
+        }
+
+        host.Send(new DevForceRaidCommand("orc", 120));
+        sim.Step();
+        if (world.Factions.Parties.FirstOrDefault(p => p.Kind == PartyKind.Raid) is not { } raid)
+        {
+            return "trail sign: the forced raid did not set out";
+        }
+
+        long inner = Math.Max(1, home.Radius - 20);
+        for (int i = 0; i < 40_000 && world.Factions.Parties.Any(p => p.Id == raid.Id && p.State != PartyState.Engaged); i++)
+        {
+            sim.Step();
+        }
+
+        for (int i = 0; i < 20_000 && !RaidTactics.MembersOf(world, raid.Id).Any(m =>
+        {
+            Core.Entities.Position p = sim.Positions.Get(m);
+            long dx = p.TileX - home.CenterX;
+            long dy = p.TileY - home.CenterY;
+            return (dx * dx) + (dy * dy) <= inner * inner;
+        }); i++)
+        {
+            sim.Step();
+        }
+
+        sign.Refresh();
+        if (sign.Visible)
+        {
+            return "trail sign: the sign shows before any raider left a trail";
+        }
+
+        if (!RaidRules.BeginRetreat(sim, raid.Id))
+        {
+            return "trail sign: the raid would not retreat";
+        }
+
+        for (int i = 0; i < 20_000 && world.Factions.Parties.Any(p => p.Id == raid.Id && p.State != PartyState.Returning); i++)
+        {
+            sim.Step();
+        }
+
+        view.Trails.Refresh(force: true);
+        if (view.Trails.Town is not { } town || view.Trails.PrintCount == 0)
+        {
+            return "trail sign: the retreat left no trail in the town view";
+        }
+
+        // Step 4 wave 4.1 (AX48 (в)): the sign stands at the last explored tile of the stretch, not at its end under the fog.
+        int signIndex = Game.World.RaidTrailRules.SignIndex(town, world.Fog.IsExplored);
+        if (signIndex < 0)
+        {
+            // The whole stretch lies beyond the land seen: no sign over the fog. The chief walks there and sees it; then the sign stands.
+            view.Camera.CenterOnTile(town.EndX, town.EndY);
+            sign.Refresh();
+            if (view.Trails.HasSign || sign.Visible)
+            {
+                return "trail sign: the sign stands over the fog, no tile of its trail explored";
+            }
+
+            sim.Positions.Set(world.HeroEntity, Core.Entities.Position.FromTile(town.EndX, town.EndY));
+            sim.Step(10);
+            view.Trails.Refresh(force: true);
+            signIndex = Game.World.RaidTrailRules.SignIndex(town, world.Fog.IsExplored);
+        }
+
+        if (signIndex < 0 || !view.Trails.HasSign)
+        {
+            return $"trail sign: no tile of the town trail is explored ({town.Points.Count} tiles, end {town.EndX},{town.EndY})";
+        }
+
+        view.Camera.CenterOnTile(town.Points[signIndex].X, town.Points[signIndex].Y);
+        sign.Refresh();
+        string side = TranslationServer.Translate(Game.World.RaidTrailRules.SideKey(town.Side)).ToString();
+        if (!sign.Visible || !sign.SignText.Contains(side, StringComparison.Ordinal) || sign.SignText.Contains("ui.trail", StringComparison.Ordinal))
+        {
+            return $"trail sign: the sign does not say which side the tracks lead to ('{sign.SignText}', side '{side}')";
+        }
+
+        bool sent = sign.Press();
+        sim.Step(2);
+        if (!sent || TrackText.TripOf(sim) is null || !world.FactionEvents.Any(e => e.Kind == FactionEventKind.RaidTrack && e.Reason == Scouting.TrackSetOut))
+        {
+            return "trail sign: pressing the sign sent nobody on the track";
+        }
+
+        string busy = TrackText.Refusal(sim, key => TranslationServer.Translate(key).ToString()) ?? string.Empty;
+        int setOuts = world.FactionEvents.Count(e => e.Kind == FactionEventKind.RaidTrack && e.Reason == Scouting.TrackSetOut);
+        bool handled = sign.Press(); // handled with a toast of the reason, no second scout
+        sim.Step(2);
+        if (busy.Length == 0 || !handled || world.FactionEvents.Count(e => e.Kind == FactionEventKind.RaidTrack && e.Reason == Scouting.TrackSetOut) != setOuts)
+        {
+            return $"trail sign: a second press while the scout is out did not refuse with the reason ('{busy}')";
+        }
+
+        return null;
     }
 
     // A forced orc raid comes and every fighter of it is killed; null when the last raid is recorded, else why not.

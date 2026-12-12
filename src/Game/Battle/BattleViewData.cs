@@ -22,6 +22,9 @@ namespace Game.Battle;
 /// <param name="DelegateMaxSpeed">The highest speed of a battle handed to the commander («Доверить командиру»); without it ×2 is the top.</param>
 /// <param name="ResultAutoCloseSeconds">The result card goes back to the city by itself after this many seconds.</param>
 /// <param name="FastFrameBudgetMicroseconds">Budget of one frame of the fast run of a delegated battle without drawing (like the travel's).</param>
+/// <param name="AimGreenAbovePermille">Step 4, wave 4.16 (VIS-23): the hit chance of an engine's shot above which the aim circle is green.</param>
+/// <param name="AimYellowAbovePermille">The hit chance above which (and not above the green one) the aim circle is yellow; at most this it is red.</param>
+/// <param name="WallBarMaxZoom">The widest-to-closest zoom (screen pixels per world pixel) up to which the strength bar of the wall under the cursor is shown.</param>
 /// <param name="Schema">Optional <c>$schema</c> reference.</param>
 public sealed record BattleViewFile(
     [property: Range(0, 64)] int MarginTiles,
@@ -35,6 +38,9 @@ public sealed record BattleViewFile(
     [property: Range(1, 16)] int DelegateMaxSpeed,
     [property: Range(0.0, 120.0)] float ResultAutoCloseSeconds,
     [property: Range(1000, 100000)] int FastFrameBudgetMicroseconds,
+    [property: Range(1, 1000)] int AimGreenAbovePermille,
+    [property: Range(0, 999)] int AimYellowAbovePermille,
+    [property: Range(0.1, 16.0)] float WallBarMaxZoom,
     [property: JsonPropertyName("$schema")] string? Schema = null)
 {
     /// <summary>Folder of the file under <c>data/</c>: not content.</summary>
@@ -47,5 +53,10 @@ public sealed record BattleViewFile(
     public const string SchemaFileName = "ui_battle.schema.json";
 
     /// <summary>Reads and checks the file; throws <see cref="InvalidDataException"/> or a JSON exception when it is invalid.</summary>
-    public static BattleViewFile Parse(string json) => AudioJson.Read<BattleViewFile>(json, FileName);
+    public static BattleViewFile Parse(string json)
+    {
+        BattleViewFile file = AudioJson.Read<BattleViewFile>(json, FileName);
+        AudioJson.Require(file.AimYellowAbovePermille < file.AimGreenAbovePermille, "battle view: the yellow aim threshold must be below the green one.");
+        return file;
+    }
 }

@@ -1,0 +1,16 @@
+{
+  "$schema": "../schema/regiment_titles.schema.json",
+  "items": [
+    {
+      "id": "regiment_titles",
+      "lostBannerMoralePermille": 100,
+      "titles": [
+        { "id": "wolf_pelts", "condition": "kills", "icon": "wolf", "units": ["wolf", "wolf_rider"], "count": 20 },
+        { "id": "gate_keepers", "condition": "gate_held", "icon": "gate" },
+        { "id": "wall_first", "condition": "first_on_wall", "icon": "ladder" },
+        { "id": "hall_breakers", "condition": "hall_taken", "icon": "crown" },
+        { "id": "horde_survivors", "condition": "horde_survived", "icon": "skull" }
+      ]
+    }
+  ]
+}

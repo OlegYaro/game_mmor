@@ -182,10 +182,16 @@ public sealed record ChiefBalanceDef(
 /// <param name="Id">Decree id; its texts are <c>edict.{id}.name</c> and <c>.desc</c>.</param>
 /// <param name="GoldPerDay">Gold paid from the treasury for each day it is on (the first when it is switched on).</param>
 /// <param name="Effects">What it changes while on.</param>
+/// <param name="ArrivalEveryDays">
+/// Step 4 wave 4.1 (AX29 (а), P-325): its <see cref="TalentEffects.ArrivalPeople"/> calls newcomers only on the mornings of the days
+/// divisible by this (one wanderer every few mornings, not a family every day); 0 and 1 mean every morning. Its other effects are not
+/// touched.
+/// </param>
 public sealed record EdictDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 100000)] int GoldPerDay,
-    IReadOnlyList<TalentEffectDef> Effects) : IContentSection;
+    IReadOnlyList<TalentEffectDef> Effects,
+    [property: Range(0, 30)] int ArrivalEveryDays = 0) : IContentSection;
 
 /// <summary>
 /// The feast of a new era (wave 4b, Г9, «пир эпохи»): once the settlement reaches a new era the chief may hold it once
@@ -267,11 +273,16 @@ public sealed record ArcActDef(
 /// <param name="Kind">One of <see cref="MilestoneKinds"/>.</param>
 /// <param name="Side">For the camp kinds: the side of the races whose camps count (e.g. <c>evil</c>).</param>
 /// <param name="Era">For <see cref="MilestoneKinds.Era"/>: the era id.</param>
+/// <param name="Stands">
+/// Concept rework step 3b, wave 3б.9 (A2-17, P-314): for <see cref="MilestoneKinds.CampFound"/> and <see cref="MilestoneKinds.CampPlundered"/>, a raid's
+/// forward stand counts like a camp — a stand found, a stand plundered or burnt. False (the default): only camps count.
+/// </param>
 public sealed record MilestoneDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression(MilestoneKinds.Pattern)] string Kind,
     [property: RegularExpression(ContentId.Pattern)] string? Side = null,
-    [property: RegularExpression(ContentId.Pattern)] string? Era = null) : IContentSection
+    [property: RegularExpression(ContentId.Pattern)] string? Era = null,
+    [property: Description("Step 3b (A2-17): for camp_found and camp_plundered, a raid's stand found, plundered or burnt counts like a camp.")] bool Stands = false) : IContentSection
 {
     /// <summary>True for the kinds that count the camps of a side.</summary>
     [JsonIgnore]
@@ -284,6 +295,7 @@ public sealed record MilestoneDef(
         _ when !NeedsSide && Side is not null => $"Milestone '{Id}' ({Kind}) names a side it does not use.",
         MilestoneKinds.Era when Era is null => $"Milestone '{Id}' (era) needs an era.",
         _ when Kind is not MilestoneKinds.Era && Era is not null => $"Milestone '{Id}' ({Kind}) names an era it does not use.",
+        _ when Stands && Kind is not (MilestoneKinds.CampFound or MilestoneKinds.CampPlundered) => $"Milestone '{Id}' ({Kind}) counts no stand.",
         _ => null,
     };
 }
@@ -334,16 +346,15 @@ public sealed record DefeatDef(
 /// <param name="MinDay">The earliest day of the declaration (only the lower bound; the chief's own conditions decide).</param>
 /// <param name="WarnDays">Days between the letter and the Horde's march.</param>
 /// <param name="GarrisonSharePermille">Share of a joining camp's garrison that marches, in thousandths.</param>
-/// <param name="SubjectRelationBelow">A subjected camp joins while its relation to the player is below this.</param>
 /// <param name="WeakenPermille">How much a beaten Horde weakens the stronghold, in thousandths.</param>
 /// <param name="WeakenDays">Days the stronghold stays weakened.</param>
+/// <remarks>Step 4, wave 4.13 (A3-21): <c>subjectRelationBelow</c> is gone — a taken camp never joins the Horde.</remarks>
 public sealed record HordeDef(
     [property: Range(1, 1000)] int Cap,
     [property: Range(-100, 100)] int DeclareRelationAtMost,
     [property: Range(0, 100000)] int MinDay,
     [property: Range(0, 365)] int WarnDays,
     [property: Range(0, 1000)] int GarrisonSharePermille,
-    [property: Range(-100, 100)] int SubjectRelationBelow,
     [property: Range(0, 1000)] int WeakenPermille,
     [property: Range(0, 365)] int WeakenDays) : IContentSection;
 
@@ -394,7 +405,7 @@ public sealed record GearScoreDef(
 public static class TalentEffects
 {
     /// <summary>Pattern of an effect kind.</summary>
-    public const string Pattern = "^(hero_attack|hero_defense|hero_health|hero_sight|hero_speed|banner_attack|banner_defense|banner_radius|stand_in_alarm|train_cycles|militia_share|militia_attack|militia_defense|tax_per_resident|build_permille|firewood_permille|arrival_people|travel_permille|buy_permille|sell_permille|find_permille|place_cache_permille)$";
+    public const string Pattern = "^(hero_attack|hero_defense|hero_health|hero_sight|hero_speed|banner_attack|banner_defense|banner_radius|stand_in_alarm|regiment_stars|militia_share|militia_attack|militia_defense|tax_per_resident|build_permille|firewood_permille|arrival_people|travel_permille|buy_permille|sell_permille|find_permille|place_cache_permille)$";
 
     /// <summary>The hero's Attack (+value).</summary>
     public const string HeroAttack = "hero_attack";
@@ -423,8 +434,8 @@ public static class TalentEffects
     /// <summary>Any value above 0: on the alarm the hero stays where it stands instead of taking shelter.</summary>
     public const string StandInAlarm = "stand_in_alarm";
 
-    /// <summary>Extra training cycles a soldier gets from each drill (+value).</summary>
-    public const string TrainCycles = "train_cycles";
+    /// <summary>Step 4, wave 4.6 (CUT-16): stars every new regiment of the player starts with (+value, up to the most stars).</summary>
+    public const string RegimentStars = "regiment_stars";
 
     /// <summary>The militia's share of the residents in thousandths (+value).</summary>
     public const string MilitiaShare = "militia_share";

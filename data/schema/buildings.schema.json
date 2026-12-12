@@ -338,6 +338,13 @@
                   "additionalProperties": false,
                   "default": null,
                   "description": "Step 3a (A1-19): service and decor points the finished level gives the houses within its radius, for the coming «Достаток» (A1-09). Omitted: none. Provisional."
+                },
+                "beds": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Step 4, wave 4.17 (A3-29): beds for the wounded (an infirmary); 0 for every other building. Provisional."
                 }
               },
               "required": [

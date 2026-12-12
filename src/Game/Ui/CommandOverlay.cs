@@ -271,6 +271,31 @@ public partial class CommandOverlay : Control
         DrawFlash(mode, zoom);
         DrawBox(mode);
         DrawRingTarget(mode);
+        DrawFaceDrag(mode);
+    }
+
+    /// <summary>True when the arrow of the right button's drag (the line facing) was drawn last frame (wave 4.7, A3-24).</summary>
+    public bool FaceDragShown { get; private set; }
+
+    // Wave 4.7 (A3-24): the right button dragged on the ground — a line from where it was pressed to the cursor with an arrowhead: the army
+    // stands there facing the way the arrow points.
+    private void DrawFaceDrag(CommandMode mode)
+    {
+        FaceDragShown = false;
+        if (mode.FaceDrag is not { } drag)
+        {
+            return;
+        }
+
+        Vector2 dir = (drag.To - drag.From).Normalized();
+        Vector2 side = new(-dir.Y, dir.X);
+        Vector2 tip = drag.To;
+        Vector2[] head = [tip, tip - (dir * 16f) + (side * 8f), tip - (dir * 16f) - (side * 8f)];
+        DrawLine(drag.From, tip, _rimColor, 6f);
+        DrawLine(drag.From, tip, Kit.Tok.HudAccent, 3f);
+        DrawColoredPolygon(head, Kit.Tok.HudAccent);
+        DrawPolyline([.. head, head[0]], _rimColor, 2f);
+        FaceDragShown = true;
     }
 
     // Step 2 wave 2.7 (P-257): the chief is selected like a fighter — the same bright ring under him while selected, the white one while

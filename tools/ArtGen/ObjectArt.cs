@@ -53,6 +53,15 @@ public static class ObjectArt
     /// <summary>Wave 6: the banner of a subjugated camp (gold cloth with the player's blue coin).</summary>
     public const string TributeBannerId = "tribute_banner";
 
+    /// <summary>Step 3b, wave 3б.10: the heap of loot of a raid's stand.</summary>
+    public const string StandLootId = "stand_loot";
+
+    /// <summary>Step 3b, wave 3б.10: a tent of a stand burnt or left.</summary>
+    public const string StandTentBurntId = "stand_tent_burnt";
+
+    /// <summary>Step 3b, wave 3б.10: the cold fire place of a stand burnt or left.</summary>
+    public const string StandAshesId = "stand_ashes";
+
     /// <summary>Hero walk frame time.</summary>
     public const int HeroWalkMs = 140;
 
@@ -247,6 +256,22 @@ public static class ObjectArt
         specs.Add(new Spec("yard_hens", CellSize, 1, 0, _ => DecorArt.YardHens()));
         specs.Add(new Spec("yard_mud", CellSize, 1, 0, _ => DecorArt.YardMud()));
         specs.Add(new Spec("yard_sweep", CellSize, 1, 0, _ => DecorArt.YardSweep()));
+
+        // Step 3b, wave 3б.10 (A2-17), appended last: the heap of loot of a raid's stand, and a stand's burnt tent and cold fire place.
+        specs.Add(new Spec(StandLootId, CellSize, 1, 0, _ => CampaignArt.StandLoot()));
+        specs.Add(new Spec(StandTentBurntId, CellSize, 1, 0, _ => CampaignArt.StandTentBurnt()));
+        specs.Add(new Spec(StandAshesId, CellSize, 1, 0, _ => CampaignArt.StandAshes()));
+
+        // Step 3b, wave 3б.18 (VIS-26), appended last: the three palisade looks of the camps by character and the totem poles of the clans.
+        specs.Add(new Spec(ClanArt.StakeIds[0], CellSize, 1, 0, _ => ClanArt.StakesFurious()));
+        specs.Add(new Spec(ClanArt.StakeIds[1], CellSize, 1, 0, _ => ClanArt.StakesCunning()));
+        specs.Add(new Spec(ClanArt.StakeIds[2], CellSize, 1, 0, _ => ClanArt.StakesCautious()));
+        for (int t = 0; t < ClanArt.TotemCount; t++)
+        {
+            int totem = t;
+            specs.Add(new Spec(ClanArt.TotemPrefix + totem, CellSize, 1, 0, _ => ClanArt.Totem(totem)));
+        }
+
         return specs;
     }
 

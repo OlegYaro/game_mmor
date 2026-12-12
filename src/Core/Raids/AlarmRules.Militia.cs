@@ -178,8 +178,9 @@ public static partial class AlarmRules
         for (int i = 0; i < militia.Members.Count; i++)
         {
             EntityId member = militia.Members[i];
-            bool alive = world.Residents.Has(member) && CombatRules.IsAlive(sim, member) && world.Combatants.TryGet(member, out Combatant c)
-                && (c.Flags & CombatantConditions.Downed) == 0;
+            // Step 3b, wave 3б.11 (A2-19): a member a raider carried off (off the map) leaves the list like a fallen one.
+            bool alive = world.Residents.Has(member) && !Battle.BattleRules.City(sim).IsAway(member) && CombatRules.IsAlive(sim, member)
+                && world.Combatants.TryGet(member, out Combatant c) && (c.Flags & CombatantConditions.Downed) == 0;
             bool wounded = alive && (long)world.Combatants.Get(member).Hp * 1000 <= (long)Combatants.MaxHp(sim, member) * withdraw;
             if (alive && !wounded)
             {

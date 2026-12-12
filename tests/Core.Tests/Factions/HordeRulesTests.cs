@@ -39,8 +39,8 @@ public sealed class HordeRulesTests
         // Wave 5 (5-F2, _blockers W5F2): the plan's share 600 and weakness 600 ‰ for 5 days made a Horde of 34–38 that no design_ladder town
         // of 25–40 residents beat off on 1024, and each soft defeat brought the next one; now the share 300 (14–15 fighters) and 800 ‰ for 10 days.
         HordeDef horde = SimTestData.Real.Chief.Horde!;
-        Assert.Equal((80, -50, 45, 5, 300, -30, 800, 10), (horde.Cap, horde.DeclareRelationAtMost, horde.MinDay, horde.WarnDays, horde.GarrisonSharePermille,
-            horde.SubjectRelationBelow, horde.WeakenPermille, horde.WeakenDays));
+        Assert.Equal((80, -50, 45, 5, 300, 800, 10), (horde.Cap, horde.DeclareRelationAtMost, horde.MinDay, horde.WarnDays, horde.GarrisonSharePermille,
+            horde.WeakenPermille, horde.WeakenDays)); // step 4, wave 4.13: no subjectRelationBelow — a taken camp never joins
         Assert.True(horde.Cap > SimTestData.Real.Raids.MaxFighters); // the Horde is bigger than any raid
     }
 
@@ -261,20 +261,16 @@ public sealed class HordeRulesTests
 
     [Fact]
     [Trait("Req", "FR-WAR")]
-    public void TheHeldSubjectsAndTheCampsOnTheMapStayHomeAndTheCapIsTheHordesOwn()
+    public void TheTakenCampsAndTheCampsOnTheMapStayHomeAndTheCapIsTheHordesOwn()
     {
         (Simulation sim, int camp, int stronghold) = NewWorld();
         GameWorld world = sim.World!;
         int subject = RaidTestWorld.AddCamp(sim, Orc, garrison: 240, level: 1);
+        Assert.Equal([camp, stronghold, subject], HordeRules.Joiners(sim, Orc));
         int at = world.Factions.SettlementsList.FindIndex(s => s.Id == subject);
         world.Factions.SettlementsList[at] = world.Factions.SettlementsList[at] with { SubjugatedSinceTick = sim.Tick, State = SettlementState.Subjugated };
 
-        // A hostile subject nobody holds joins; a soldier of the player near it holds it home.
-        Assert.Equal([camp, stronghold, subject], HordeRules.Joiners(sim, Orc));
-        SettlementRecord record = PlayerRaidTestWorld.Record(sim, subject);
-        (int x, int y) = PlayerRaidTestWorld.InFront(sim, record, 10);
-        CombatTestWorld.Soldier(sim, "guard", x, y);
-        Assert.True(SubjugationRules.IsHeld(sim, PlayerRaidTestWorld.Record(sim, subject)));
+        // Step 4, wave 4.13 (A3-21): a taken camp never joins, however hostile its clan (iteration 2: an unheld subject did).
         Assert.Equal([camp, stronghold], HordeRules.Joiners(sim, Orc));
 
         // A camp on the map fights where it stands.

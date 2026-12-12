@@ -2,7 +2,7 @@
 # path|count|reason. The list only shrinks: a file under its count has to lower it, a new reference fails.
 # Step 3a-6 moved onto the port: the loot brought home (PlunderRules), the campaign's supplies (CampaignRules.Supplies),
 # the villagers' shelter and the militia's call and release (AlarmRules*). What is left:
-src/Core/Combat/CombatRules.cs|18|бой сам ведёт жителей-бойцов: доска работ (HoldForCombat), смерть жителя, приоритеты; файл 3a-1, перенос с отрядами-сущностями 3b-1
+src/Core/Combat/CombatRules.cs|17|бой сам ведёт жителей-бойцов: доска работ (HoldForCombat), смерть жителя, приоритеты; файл 3a-1, перенос с отрядами-сущностями 3b-1
 src/Core/Combat/Combatants.cs|6|чтение записи жителя: профессия решает юнит и «селянин ли»; перенос с отрядами-сущностями 3b-1
 src/Core/Combat/CommandOrders.cs|10|приказы солдатам-жителям: состояние «в обороне» и снятие с работы; раздел CityCommandContext/BattleCommandContext в 3a-7/3b-3
 src/Core/Combat/Healing.cs|13|лечение жителей в казарме и дома читает и пишет их состояние; лазарет и раненые — вопрос 4 плана, 3b

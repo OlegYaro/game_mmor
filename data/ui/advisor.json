@@ -175,6 +175,13 @@
       "fix": { "kind": "upgrade", "id": "house" }
     },
     {
+      "id": "abducted",
+      "conditions": [
+        { "kind": "abducted", "count": 0 }
+      ],
+      "fix": { "kind": "search" }
+    },
+    {
       "id": "no_lumberjacks",
       "when": [
         { "kind": "stock_short", "id": "wood", "count": 0 }
@@ -273,6 +280,15 @@
       ]
     },
     {
+      "id": "burn_stand",
+      "when": [
+        { "kind": "stand_found", "count": 1 }
+      ],
+      "conditions": [
+        { "kind": "stand_taken", "count": 1 }
+      ]
+    },
+    {
       "id": "build_siege_workshop",
       "when": [
         { "kind": "soldiers", "count": 4 }
@@ -308,5 +324,12 @@
         { "kind": "era", "id": "fortress", "count": 1 }
       ]
     }
-  ]
+  ],
+  "firstRaid": {
+    "ticks": [
+      { "id": "defenders", "condition": { "kind": "defenders", "count": 2 } },
+      { "id": "bell", "condition": { "kind": "bell", "count": 0 } },
+      { "id": "storage_walled", "condition": { "kind": "walled", "id": "storage", "count": 1 } }
+    ]
+  }
 }

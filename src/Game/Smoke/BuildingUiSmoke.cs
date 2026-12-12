@@ -270,9 +270,11 @@ public static class BuildingUiSmoke
             return $"barracks hire: the card shows work {inspector.WorkVisible}, the hire {inspector.HireVisible}, '-' {inspector.RemoveWorkerButton.Visible}, '+' {inspector.AddWorkerButton.Visible}";
         }
 
-        if (inspector.HireRoleButtons.Count != 2 || inspector.HireRole != "guard")
+        // Step 4, wave 4.5 (A3-22): the levy's spearman is the third role; with the pool empty the swordsman is chosen and residents are hired.
+        int roles = sim.Content.Combat.Levy is null ? 2 : 3;
+        if (inspector.HireRoleButtons.Count != roles || inspector.HireRole != "guard" || inspector.HireFromLevy != (Core.Army.LevyRules.Pool(sim) > 0))
         {
-            return $"barracks hire: {inspector.HireRoleButtons.Count} roles, role '{inspector.HireRole}', want the swordsman of two";
+            return $"barracks hire: {inspector.HireRoleButtons.Count} roles, role '{inspector.HireRole}', from the levy {inspector.HireFromLevy}, want the swordsman of {roles}";
         }
 
         string noBow = inspector.Tr(BuildingText.ResultKey(BuildResult.NoBow));
@@ -287,10 +289,10 @@ public static class BuildingUiSmoke
             return $"barracks hire: «Нанять {inspector.HireCount}» of {inspector.HireProposal.Count} proposed (shut: '{inspector.HireButton.Reason}'), want 1 for one sword";
         }
 
-        // The swordsman: the press sends the recruit; the card says all the time that it is for good.
+        // The swordsman: the press sends the recruit; the card says all the time how a soldier is disbanded (step 4, wave 4.5, Р1).
         if (!inspector.HireForeverLine.IsVisibleInTree() || inspector.HireForeverLine.Text != "ui.card.hire.forever")
         {
-            return "barracks hire: the card does not say that soldiers are not disbanded";
+            return "barracks hire: the card does not say how soldiers are disbanded";
         }
 
         EntityId chosen = inspector.HireProposal[0];

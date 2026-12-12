@@ -53,7 +53,7 @@ public partial class CampaignNews : Node
 
         foreach (CombatEvent e in world.CombatEvents)
         {
-            if (e.Sequence > _lastCombat && e.Kind == CombatEventKind.CommandRejected && e.Name == SetRaidModeCommand.KindName)
+            if (e.Sequence > _lastCombat && e.Kind == CombatEventKind.CommandRejected && e.Name == CampaignSetCommand.KindName)
             {
                 host.ShowToast(Tr("ui.player_raid.refused." + e.Reason));
             }
@@ -62,9 +62,18 @@ public partial class CampaignNews : Node
         _lastCombat = world.LastCombatEventSequence;
         foreach (CampaignEvent e in world.CampaignEvents)
         {
-            if (e.Sequence > _lastCampaign && e.Kind == CampaignEventKind.Refused)
+            if (e.Sequence <= _lastCampaign)
+            {
+                continue;
+            }
+
+            if (e.Kind == CampaignEventKind.Refused)
             {
                 host.ShowToast(Tr("ui.campaign.refused." + e.Reason));
+            }
+            else if (SiegeText(e) is { } siege)
+            {
+                host.ShowToast(siege); // step 4, wave 4.11 (A3-05): the news of the siege days
             }
         }
 
@@ -102,4 +111,29 @@ public partial class CampaignNews : Node
 
         _lastFaction = world.LastFactionEventSequence;
     }
+
+    // Step 4, wave 4.11 (A3-05): a siege day ended, the mine found or fallen, the envoys heard or sent away; null for other campaign events.
+    private string? SiegeText(CampaignEvent e) => e.Kind switch
+    {
+        CampaignEventKind.SiegeDay => string.Format(CultureInfo.InvariantCulture, Tr("ui.siege.event.day"), Tr("ui.siege.order." + e.Reason), e.Tile, e.Ticks),
+        CampaignEventKind.MineSpotted => Tr("ui.siege.event.mine_spotted"),
+        CampaignEventKind.MineCollapsed => string.Format(CultureInfo.InvariantCulture, Tr("ui.siege.event.mine_collapsed"), e.Ticks),
+        CampaignEventKind.Surrendered => Tr("ui.siege.event.surrendered"),
+        CampaignEventKind.ParleyRefused => Tr("ui.siege.event.parley_refused." + e.Reason),
+        // Step 4, wave 4.12 (A3-09): the siege platform.
+        CampaignEventKind.PlatformOrdered => string.Format(CultureInfo.InvariantCulture, Tr("ui.platform.event.ordered"), Tr("unit." + e.Reason + ".name")),
+        CampaignEventKind.PlatformBuilt => string.Format(CultureInfo.InvariantCulture, Tr("ui.platform.event.built"), Tr("unit." + e.Reason + ".name")),
+        CampaignEventKind.PlatformRuined => string.Format(CultureInfo.InvariantCulture, Tr("ui.platform.event.ruined"), Tr("unit." + e.Reason + ".name")),
+        CampaignEventKind.TowerBridge => string.Format(CultureInfo.InvariantCulture, Tr("ui.platform.event.bridge"), e.Ticks),
+        // Step 4, wave 4.14 (A3-33): the chief's hall.
+        CampaignEventKind.ChiefRallied => string.Format(CultureInfo.InvariantCulture, Tr("ui.chief_hall.event.rallied"), e.Ticks),
+        CampaignEventKind.ChiefFleeing => Tr("ui.chief_hall.event.fleeing"),
+        CampaignEventKind.ChiefEscaped => Tr("ui.chief_hall.event.escaped"),
+        CampaignEventKind.ChiefFell => Tr("ui.chief_hall.event.fell"),
+        CampaignEventKind.ChiefYielded => Tr("ui.chief_hall.event.yielded"),
+        CampaignEventKind.ChiefDuel => string.Format(CultureInfo.InvariantCulture, Tr("ui.chief_hall.event.duel_" + e.Reason), e.Ticks / 10),
+        // Step 4, wave 4.15 (A3-04): a stage of the campaign met.
+        CampaignEventKind.StageMet => string.Format(CultureInfo.InvariantCulture, Tr("ui.stage.event.met"), Tr("ui.stage." + e.Reason), e.Ticks),
+        _ => null,
+    };
 }

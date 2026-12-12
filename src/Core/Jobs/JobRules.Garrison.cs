@@ -59,6 +59,19 @@ internal static partial class JobRules
             return;
         }
 
+        // Step 4, wave 4.5 (A3-22): without a resident the command takes a recruit of the levy's pool, trained in the barracks.
+        if (resident == EntityId.None && sim.Content.Combat.Levy is not null)
+        {
+            BuildResult levy = LevyCheck(sim, world, entity, profession ?? string.Empty);
+            if (levy == BuildResult.Ok)
+            {
+                StartTraining(sim, world, entity, profession!);
+            }
+
+            ReportGarrison(sim, world, Kind, levy, entity, def.Id, building.X, building.Y, EntityId.None);
+            return;
+        }
+
         // RecruitCheck reads None as "any resident" (the buttons ask it so); the command must name one (C-10: a replay or a
         // saved queue with an empty id reached Residents.Get(None) and threw).
         BuildResult check = resident == EntityId.None ? BuildResult.NotRecruitable : RecruitCheck(sim, world, entity, resident, profession ?? string.Empty);
@@ -99,11 +112,13 @@ internal static partial class JobRules
 
     /// <summary>
     /// The soldiers barracks <paramref name="barracks"/> holds a place for: the living residents not leaving whose
-    /// <see cref="Resident.HomeBarracks"/> it is, in its crew or away on a post.
+    /// <see cref="Resident.HomeBarracks"/> it is, in its crew or away on a post, (step 4, wave 4.5) the recruits of the levy in training there and
+    /// (wave 4.17) its wounded.
     /// </summary>
     internal static int RosterCount(GameWorld world, EntityId barracks)
     {
-        int count = 0;
+        int count = world.Levy.Trainees.Count == 0 ? 0 : world.Levy.TrainingAt(barracks);
+        count += world.Wounded.Count == 0 ? 0 : world.Wounded.CountBarracks(barracks); // step 4, wave 4.17 (A3-29): a wounded soldier keeps its place
         Span<Resident> residents = world.Residents.Values;
         for (int i = 0; i < residents.Length; i++)
         {

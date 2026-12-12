@@ -36,6 +36,24 @@ public partial class CampaignLayer : Node2D
     private long _lastCampaign;
     private double _clock;
 
+    /// <summary>Sim ticks between two looks at the stands (their state changes slowly; the smoke and the flame follow every frame).</summary>
+    public const int StandRefreshTicks = 5;
+
+    private readonly Dictionary<(int Settlement, StandSightKind Kind, int X, int Y), Ruin> _stand = [];
+    private IReadOnlyList<StandSight> _standNow = [];
+    private long _standTick = long.MinValue;    private AtlasCell? _lootCell;
+    private AtlasCell? _burntCell;
+    private AtlasCell? _ashesCell;
+
+    /// <summary>Sights of the raid stands drawn now (the heaps of loot, the burnt tents and the ashes).</summary>
+    public int StandSightCount => _stand.Count;
+
+    /// <summary>Sights of kind <paramref name="kind"/> of the raid stands drawn now.</summary>
+    public int StandSightsOf(StandSightKind kind) => _stand.Keys.Count(k => k.Kind == kind);
+
+    /// <summary>Ashes of the stands smoking now, burning or smouldering.</summary>
+    public int StandSmokeCount => _stand.Values.Count(r => r.Stage != RuinStage.Cold);
+
     /// <summary>Tents drawn now.</summary>
     public int TentCount => _tents.Count(t => t.Visible);
 
@@ -76,7 +94,10 @@ public partial class CampaignLayer : Node2D
         _fireCell = art.Table.TryGet(ArtIds.Fire, out AtlasCell fire) ? fire : null;
         _rubbleCell = art.Table.TryGet(ArtIds.Rubble, out AtlasCell rubble) ? rubble : null;
         _tributeCell = art.Table.TryGet(ArtIds.TributeBanner, out AtlasCell tribute) ? tribute : null;
-        for (int v = 0; art.Table.TryGet(ArtIds.TentPrefix + v, out AtlasCell tent); v++)
+        _lootCell = art.Table.TryGet(ArtIds.StandLoot, out AtlasCell loot) ? loot : null;
+        _burntCell = art.Table.TryGet(ArtIds.StandTentBurnt, out AtlasCell burnt) ? burnt : null;
+        _ashesCell = art.Table.TryGet(ArtIds.StandAshes, out AtlasCell ashes) ? ashes : null;
+        _standTick = long.MinValue;        for (int v = 0; art.Table.TryGet(ArtIds.TentPrefix + v, out AtlasCell tent); v++)
         {
             _tentCells.Add(tent);
         }
@@ -100,6 +121,13 @@ public partial class CampaignLayer : Node2D
             ruin.Free();
         }
 
+        foreach (Ruin mark in _stand.Values)
+        {
+            mark.Free();
+        }
+
+        _stand.Clear();
+        _standNow = [];
         _tents.Clear();
         _rubble.Clear();
         _tribute.Clear();
@@ -121,8 +149,62 @@ public partial class CampaignLayer : Node2D
         _clock += delta;
         UpdateCamp(world);
         UpdateRubble(world);
+        UpdateStands(world);
         UpdateTribute(world);
     }
+
+    // Step 3b, wave 3б.10 (A2-17): the ground of the raid stands the player has seen — the heap of loot at one standing; the ashes, burnt tents and
+    // the smoke of the fire at one left or taken (it burns and smoulders from the tick it ended as the rubble of a hut does, RuinFire; a stand left by
+    // its clan did not burn, so it only smoulders). A burnt tent next to the rubble of a hut the player burnt is not drawn twice.
+    private void UpdateStands(GameWorld world)
+    {
+        Simulation sim = _sim!;
+        if (_standTick == long.MinValue || sim.Tick - _standTick >= StandRefreshTicks || sim.Tick < _standTick)
+        {
+            _standTick = sim.Tick;
+            _standNow = StandSights.Of(sim);
+        }
+
+        var keep = new HashSet<(int, StandSightKind, int, int)>();
+        foreach (StandSight sight in _standNow)
+        {
+            AtlasCell? cell = sight.Kind switch { StandSightKind.Loot => _lootCell, StandSightKind.BurntTent => _burntCell, _ => _ashesCell };
+            if (cell is not { } drawn || sight.X < 0 || sight.Y < 0 || sight.X >= world.Size || sight.Y >= world.Size
+                || (sight.Kind == StandSightKind.BurntTent && NearRubble(world, sight.X, sight.Y)))
+            {
+                continue;
+            }
+
+            var key = (sight.Settlement, sight.Kind, sight.X, sight.Y);
+            keep.Add(key);
+            if (!_stand.TryGetValue(key, out Ruin? mark))
+            {
+                Sprite2D sprite = NewSprite("Stand" + sight.Kind);
+                Vector2 at = Top(world, sight.X, sight.Y);
+                Place(sprite, drawn, 0, at);
+                sprite.Visible = true;
+                mark = new Ruin(sight.Settlement, sight.EndTick, at, sprite);
+                _stand[key] = mark;
+            }
+
+            if (sight.Kind == StandSightKind.Ashes)
+            {
+                RuinStage stage = sight.EndTick < 0 ? RuinStage.Cold : RuinFire.StageAt(sight.EndTick, sim.Tick, sim.Calendar.TicksPerDay);
+                bool burnt = StrategicSettlements.TryGet(world, sight.Settlement, out SettlementRecord s) && StandRules.IsTaken(s);
+                ShowFire(mark, stage == RuinStage.Burning && !burnt ? RuinStage.Smouldering : stage);
+            }
+        }
+
+        foreach ((int, StandSightKind, int, int) key in _stand.Keys.Where(k => !keep.Contains(k)).ToArray())
+        {
+            _stand[key].Free();
+            _stand.Remove(key);
+        }
+    }
+
+    // True when the rubble of a burnt hut lies within two tiles of (x, y).
+    private bool NearRubble(GameWorld world, int x, int y) =>
+        _rubble.Keys.Any(t => Math.Max(Math.Abs((t % world.Size) - x), Math.Abs((t / world.Size) - y)) <= 2);
 
     // Wave 6: a camp that pays tribute flies the gold and blue banner of the player by its center — drawn from the record, so it also marks
     // a subjugated camp that is far away (strategic), once the player has seen its center; released, the banner goes.
@@ -359,5 +441,8 @@ public partial class CampaignLayer : Node2D
         public const string Banner = "war_banner";
         public const string Rubble = "hut_rubble";
         public const string TributeBanner = "tribute_banner";
+        public const string StandLoot = "stand_loot";
+        public const string StandTentBurnt = "stand_tent_burnt";
+        public const string StandAshes = "stand_ashes";
     }
 }

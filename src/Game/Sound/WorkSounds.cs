@@ -70,7 +70,7 @@ public partial class WorkSounds : Node
     public override void _Process(double delta)
     {
         if (_host is not { IsRunning: true } host || host.Simulation is not { World: { } world } sim || _audio?.Bank.Config is not { } config
-            || _audio.IsPaused || host.IsTravelling)
+            || _audio.IsPaused)
         {
             return;
         }

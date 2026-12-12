@@ -65,6 +65,7 @@ public static class PortraitAtlasLayout
             ("builder", 2, 2), ("lumberjack", 0, 2), ("stonemason", 3, 1), ("miner", 3, 2), ("farmer", 1, 2),
             ("guard", 0, 2), ("archer", 0, 2), ("craftsman", 3, 0), ("blacksmith", 2, 2),
             ("healer", 3, 1), (NoProfession, 2, 0),
+            ("levy", 3, 2), // step 4, wave 4.5 (A3-22): the levy's spearman, at the end so no other cell moves
         ];
         foreach ((string profession, int men, int women) in more)
         {

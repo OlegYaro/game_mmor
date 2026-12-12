@@ -15,7 +15,7 @@ namespace Core.Combat;
 /// once in <see cref="CombatBalanceDef.ThinkIntervalTicks"/>): a fighter without one joins the squad of its faction, party, unit and (for
 /// a soldier of the player) barracks that has room, or founds a new one, in ascending entity order («казарма = отряд своей роли»); a
 /// fighter that is gone leaves its squad every tick (<see cref="Prune"/>). The player regroups its own squads with
-/// <see cref="SetSquadCommand"/> (a hotkey 1…9, <see cref="Count"/>) and <see cref="ClearSquadCommand"/>, calls one back from its posts
+/// <see cref="SetSquadCommand"/> (a hotkey 1…9, <see cref="Count"/>; an empty selection forgets it), calls one back from its posts
 /// with <see cref="GatherSquadCommand"/> («Собрать отряд», OD-D07, OD-D28) and orders it with <see cref="SquadOrderCommand"/>
 /// (<see cref="SquadOrders"/>). A squad whose members stand on the walls and towers or are at their work is «on posts»
 /// (<see cref="OnPosts"/>): its morale is not judged until it is gathered. The city is read only through <see cref="IBattleCity"/>.
@@ -164,7 +164,7 @@ public static class Squads
 
     /// <summary>
     /// True when a squad of the player is «on posts» (03 §16 п. 3, OD-D07, OD-D28): a member stands on a wall or a tower without the
-    /// squad's order to take the wall, or is a resident at its work (training, patrolling: no order of the fight holds it and it
+    /// squad's order to take the wall, or is a resident at its work (on service: no order of the fight holds it and it
     /// is not called to arms). Its morale is not judged then; «Собрать отряд» brings the members back. A squad that took the wall as a
     /// squad is judged, with the wall's bonus (03 §3.4). The AI has no posts.
     /// </summary>
@@ -355,7 +355,10 @@ public static class Squads
 
         // The fighters leave the squads they were in; the squad that had this number loses it (its other fighters keep fighting
         // together); the new squad takes the lowest morale of the squads its fighters came from, so a regrouping cures nothing.
+        // Step 4 wave 4.6: it also takes the fewest stars of those squads (no fewer than the chief's "regiment_stars"), and none of
+        // their battles or kills: a regrouping makes no veterans.
         int morale = MoraleDef.Max;
+        int stars = SquadRecordLimits.MaxStars;
         bool fromSquads = false;
         List<SquadRecord> squads = world.Combat.SquadsList;
         for (int i = squads.Count - 1; i >= 0; i--)
@@ -365,6 +368,7 @@ public static class Squads
             if (left.Length != squad.Members.Count)
             {
                 morale = Math.Min(morale, squad.Morale);
+                stars = Math.Min(stars, squad.Stars);
                 fromSquads = true;
             }
 
@@ -384,35 +388,17 @@ public static class Squads
         {
             MoraleDef rules = sim.Content.Combat.MoraleRules;
             UnitDef leader = sim.Content.Get<UnitDef>(world.Combatants.Get(kept[0]).Unit);
-            int start = StartMorale(sim, world, kept[0], leader);
+            int floor = Veterans.StartStars(sim);
+            int own = fromSquads ? Math.Max(floor, stars) : floor;
+            int start = StartMorale(sim, world, kept[0], leader, own, FactionIds.Player);
             int value = fromSquads ? Math.Min(morale, start) : start;
             byte facing = DefaultFacing;
             Add(sim, world, SquadRecord.Formed(world.Combat.NextSquadId, FactionIds.Player, SquadRecord.NoParty, number, RoleOf(sim.Content, leader),
-                FormationOf(sim), facing, kept, value, rules.SteadyMin, sim.Tick));
+                FormationOf(sim), facing, kept, value, rules.SteadyMin, sim.Tick) with { Stars = own });
         }
 
         sim.Log.Write(sim.Tick, LogLevel.Info, CommandOrders.LogCategory, "Squad {number}: {count} fighters", LogField.Of("number", number),
             LogField.Of("count", kept.Count));
-    }
-
-    /// <summary>Executes <see cref="ClearSquadCommand"/> (see there): the squad keeps fighting together, only without its hotkey.</summary>
-    internal static void Clear(Simulation sim, int number)
-    {
-        if (!TryBegin(sim, ClearSquadCommand.KindName, number, out GameWorld world))
-        {
-            return;
-        }
-
-        List<SquadRecord> squads = world.Combat.SquadsList;
-        for (int i = 0; i < squads.Count; i++)
-        {
-            if (squads[i].Number == number)
-            {
-                squads[i] = squads[i] with { Number = 0 };
-                sim.Log.Write(sim.Tick, LogLevel.Info, CommandOrders.LogCategory, "Squad {number} is forgotten", LogField.Of("number", number));
-                return;
-            }
-        }
     }
 
     /// <summary>
@@ -496,10 +482,16 @@ public static class Squads
     /// alone, or came back alone, leaves it and finds a squad of its party at the next think (ADR 0034: the squads of a party are the
     /// squads with its <see cref="SquadRecord.Party"/>). True when anything changed.
     /// </summary>
+    /// <remarks>
+    /// Step 4 wave 4.6: the members of a veteran regiment of the player (a star, a battle or a kill) that went into one party together leave
+    /// it as a detachment at once, a squad of that party with the regiment's stars and counts (with regiments of 24 a campaign takes a part
+    /// of one; without this the part started from nothing). Fresh regiments and members coming home find their squads at the next think.
+    /// </remarks>
     internal static bool Prune(Simulation sim, GameWorld world)
     {
         List<SquadRecord> squads = world.Combat.SquadsList;
         bool changed = false;
+        List<SquadRecord>? detachments = null;
         for (int i = squads.Count - 1; i >= 0; i--)
         {
             SquadRecord squad = squads[i];
@@ -523,6 +515,11 @@ public static class Squads
 
             changed = true;
             EntityId[] left = [.. squad.Members.Where(u => IsMember(sim, world, squad, u))];
+            if ((!squad.IsPlainSquad || squad.HasTitleFields) && squad.Faction == FactionIds.Player)
+            {
+                Detach(sim, world, squad, ref detachments);
+            }
+
             if (left.Length == 0)
             {
                 squads.RemoveAt(i);
@@ -534,12 +531,48 @@ public static class Squads
             }
         }
 
+        foreach (SquadRecord detachment in detachments ?? [])
+        {
+            Add(sim, world, detachment with { Id = world.Combat.NextSquadId });
+        }
+
         if (changed)
         {
             world.Combat.TouchSquads();
         }
 
         return changed;
+    }
+
+    // The members of the veteran `squad` that left it for one party, all of that party together (a squad of up to squadMax each),
+    // as detachments of that party with its stars and counts; the ids are given when they are added.
+    private static void Detach(Simulation sim, GameWorld world, SquadRecord squad, ref List<SquadRecord>? detachments)
+    {
+        SquadsDef rules = sim.Content.Combat.SquadRules;
+        List<(int Party, EntityId Unit)> away = [];
+        foreach (EntityId unit in squad.Members)
+        {
+            int party = PartyOf(world, unit);
+            if (party != SquadRecord.NoParty && party != squad.Party && sim.Entities.IsAlive(unit) && world.Combatants.TryGet(unit, out Combatant c)
+                && c.Faction == squad.Faction && IsEligible(sim, world, unit, c) && !IsFleeing(c))
+            {
+                away.Add((party, unit));
+            }
+        }
+
+        foreach (IGrouping<int, (int Party, EntityId Unit)> group in away.GroupBy(a => a.Party).OrderBy(g => g.Key))
+        {
+            EntityId[] members = [.. group.Select(g => g.Unit).Take(rules.SquadMax)];
+            UnitDef unit = sim.Content.Get<UnitDef>(world.Combatants.Get(members[0]).Unit);
+            SquadRecord detachment = SquadRecord.Formed(0, squad.Faction, group.Key, 0, squad.Role, squad.Formation,
+                FirstFacing(sim, world, members[0], group.Key), members, StartMorale(sim, world, members[0], unit, squad.Stars, squad.Faction, squad.BannerLost),
+                sim.Content.Combat.MoraleRules.SteadyMin, sim.Tick) with
+            {
+                Stars = squad.Stars, Battles = squad.Battles, Kills = squad.Kills,
+                Title = squad.Title, Hunted = squad.Hunted, BannerLost = squad.BannerLost, Origin = squad.RegimentId, // step 4, wave 4.18 (A3-28)
+            };
+            (detachments ??= []).Add(detachment);
+        }
     }
 
     /// <summary>
@@ -576,8 +609,9 @@ public static class Squads
 
             UnitDef unit = sim.Content.Get<UnitDef>(c.Unit);
             byte facing = FirstFacing(sim, world, entity, party);
+            int stars = c.Faction == FactionIds.Player ? Veterans.StartStars(sim) : 0; // step 4 wave 4.6: the chief's "regiment_stars"
             Add(sim, world, SquadRecord.Formed(combat.NextSquadId, c.Faction, party, 0, RoleOf(sim.Content, unit), FormationOf(sim), facing, [entity],
-                StartMorale(sim, world, entity, unit), morale.SteadyMin, sim.Tick));
+                StartMorale(sim, world, entity, unit, stars, c.Faction), morale.SteadyMin, sim.Tick) with { Stars = stars });
         }
     }
 
@@ -607,6 +641,12 @@ public static class Squads
                 || squad.Queue.Any(o => o.TargetSquad >= world.Combat.NextSquadId))
             {
                 throw new ArgumentException($"Squad {squad.Id} is ordered against a squad that never was, or queues too many orders.", nameof(world));
+            }
+
+            // Step 4, wave 4.18 (A3-28): a title of the data, and title fields only on a regiment of the player.
+            if (squad.HasTitleFields && (!Regiments.IsRegiment(squad) || (squad.Title is not null && Regiments.TitleOf(sim, squad) is null)))
+            {
+                throw new ArgumentException($"Squad {squad.Id} holds a title, a hunt, a lost banner or an origin but is no regiment with a known title.", nameof(world));
             }
         }
 
@@ -650,6 +690,14 @@ public static class Squads
                 || squad.ChargeTick < SquadRecord.Never || squad.ChargeTick > tick)
             {
                 return $"squad {squad.Id} has an invalid party, role, formation, morale, state, tick, start count or facing";
+            }
+
+            if (!Enum.IsDefined(squad.Wing) || squad.Stars < 0 || squad.Stars > SquadRecordLimits.MaxStars || squad.Battles < 0 || squad.Kills < 0
+                || (squad.Faction != FactionIds.Player && !squad.IsPlainSquad)
+                || squad.Hunted < 0 || squad.Origin < 0 || squad.Origin >= squad.Id || squad.Title is { Length: 0 }
+                || (squad.Faction != FactionIds.Player && squad.HasTitleFields))
+            {
+                return $"squad {squad.Id} has an invalid wing, stars, battles or kills, or is no regiment of the player";
             }
 
             if (squad.Queue.Count > maxQueue || (squad.Order.Kind == SquadOrderKind.None && squad.Queue.Count > 0)
@@ -731,10 +779,18 @@ public static class Squads
         BattleRules.City(sim).IsSoldierInDebt(leader) ? sim.Content.Combat.MoraleRules.DebtStartPenalty : 0;
 
     /// <summary>
+    /// Step 4 wave 4.10 (A3-19): what the campaign of the regiment led by <paramref name="leader"/> takes off its start <paramref name="start"/> —
+    /// the hunger's share (positive), or the night camps' gain of a fed army (negative); 0 outside a campaign with a wagon train.
+    /// </summary>
+    internal static int CampaignPenalty(Simulation sim, EntityId leader, int start) =>
+        (int)((long)start * Raids.WagonRules.MoralePermille(sim, leader) / 1000);
+
+    /// <summary>
     /// The start morale of a squad led by <paramref name="entity"/> of <paramref name="unit"/>: the unit's start, more on a wall or a tower
     /// (a garrison behind its wall). The army's debt lowers it when a fight begins (<see cref="Morale.OnFightBegins"/>), not here.
     /// </summary>
-    internal static int StartMorale(Simulation sim, GameWorld world, EntityId entity, UnitDef unit)
+    internal static int StartMorale(Simulation sim, GameWorld world, EntityId entity, UnitDef unit, int stars = 0, byte faction = byte.MaxValue,
+        bool bannerLost = false)
     {
         MoraleDef rules = sim.Content.Combat.MoraleRules;
         int start = rules.StartOf(unit.Id);
@@ -743,7 +799,8 @@ public static class Squads
             start += rules.WallStartBonus;
         }
 
-        return Math.Min(MoraleDef.Max, start);
+        // Step 4 wave 4.6: every star of the regiment adds to it; wave 4.18 (A3-28, A3-30): so do the camps' banners, a lost banner takes off.
+        return Math.Min(MoraleDef.Max, Veterans.Morale(sim, stars, start, faction, bannerLost));
     }
 
     // The shape a squad's line takes: the formation of a move (combat.json formations.move), the line without that section.

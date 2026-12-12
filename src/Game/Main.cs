@@ -148,6 +148,7 @@ public partial class Main : Node2D
         try
         {
             LoadingScreen loading = ShowLoading("ui.loading.new", DescribeNew(options, party), NewGameSteps);
+            loading.ShowFamily(Game.World.FamilyArmsStore.Pending ?? Game.World.FamilyCrest.Of(options.Seed)); // step 4 wave 4.8 (VIS-15)
             await Frames(2);
             (CoreSimulation? simulation, string? error) = await _host.CreateAsync(options);
             string? failed = simulation is null ? error ?? "ui.toast.start_failed" : _host.Start(simulation, options, party);

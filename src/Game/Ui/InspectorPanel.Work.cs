@@ -186,6 +186,9 @@ public partial class InspectorPanel
         head.AddChild(AddWorkerButton);
         crew.AddChild(head);
 
+        // Step 4, wave 4.5: a barracks' hire right under its caption — with 24 places and more the portraits would push it out of the card.
+        crew.AddChild(BuildHire());
+
         _bigRow = new HBoxContainer { Name = "Worker", MouseFilter = MouseFilterEnum.Ignore };
         _bigFace = new PortraitSlot(BigPortrait, named: false) { Name = "Face", TooltipText = "ui.card.face.tip" };
         _bigFace.Pressed += () => OnSlot(_bigFace);
@@ -214,7 +217,6 @@ public partial class InspectorPanel
         _changeRow.Pressed += () => AssignmentsRequested?.Invoke(Selected);
         _crewActions.AddChild(_changeRow);
         crew.AddChild(_crewActions);
-        crew.AddChild(BuildHire());
         crew.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, Tok.SpaceS) });
         return crew;
     }
@@ -405,17 +407,51 @@ public partial class InspectorPanel
         ShowHire(sim, world, _barracks);
     }
 
-    // The residents whose home the house is, and its free places.
+    // The residents whose home the house is, and its free places. Step 4, wave 4.17 (A3-29): the wounded of the house keep their places
+    // («ранен · 30 ч»); an infirmary shows its beds the same way.
     private void ShowDwellers(Simulation sim, GameWorld world, BuildingDef def, Building building)
     {
         int capacity = building.State == BuildingState.Constructing ? 0 : Construction.LevelOf(sim.Content, building).Capacity;
-        _dwell.Visible = capacity > 0 && building.Settlement == Building.PlayerSettlement;
+        int beds = Core.Army.WoundedRules.BedsOf(sim, Selected);
+        _dwell.Visible = (capacity > 0 || beds > 0) && building.Settlement == Building.PlayerSettlement;
         if (!_dwell.Visible)
         {
             return;
         }
 
         int shown = 0;
+        foreach (Core.Army.WoundedRecord wounded in world.Wounded.Records)
+        {
+            if (beds > 0 ? wounded.Place == Core.Army.WoundedPlace.Infirmary && wounded.Bed == Selected : wounded.Home == Selected)
+            {
+                // Its face with the alert ring and the hours it still lies («ранен 34ч»); no entity to select while it lies.
+                PortraitSlot slot = SlotAt(_dwellSlots, _dwellFlow, shown++);
+                slot.Resident = EntityId.None;
+                slot.Show(PortraitAtlasLayout.For(wounded.Name, sim.Content.Get(wounded.Profession).Id),
+                    BuildingText.Format(this, "ui.card.slot.wounded", Core.Army.WoundedRules.HoursLeft(sim, wounded)), -1, alert: true);
+            }
+        }
+
+        if (beds > 0)
+        {
+            int taken = shown;
+            for (int i = taken; i < beds; i++)
+            {
+                PortraitSlot free = SlotAt(_dwellSlots, _dwellFlow, shown++);
+                free.Resident = EntityId.None;
+                free.ShowEmpty(Tr("ui.card.slot.free"));
+            }
+
+            for (int i = shown; i < _dwellSlots.Count; i++)
+            {
+                _dwellSlots[i].Visible = false;
+            }
+
+            bool healer = Core.Combat.Healing.Healers(sim).Count > 0;
+            SetText(_dwellHead, BuildingText.Format(this, healer ? "ui.card.beds.healer" : "ui.card.beds", taken, beds));
+            return;
+        }
+
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         Span<Resident> residents = world.Residents.Values;
         for (int i = 0; i < owners.Length; i++)

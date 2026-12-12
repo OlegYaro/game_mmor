@@ -21,7 +21,7 @@ namespace Core.Loot;
 /// <remarks>
 /// <para><b>Guard.</b> Once in a think interval (<see cref="CombatBalanceDef.ThinkIntervalTicks"/>) a lair not taken whose guard
 /// is not on the map gets it when the hero or a soldier the player leads or sends (an order of the player, following the hero;
-/// not one on its patrol) stands within <see cref="LairBalanceDef.MaterializeTiles"/>:
+/// not one on service at its barracks) stands within <see cref="LairBalanceDef.MaterializeTiles"/>:
 /// today's fighters (<see cref="LairSites.GuardToday"/>) on its post tiles (<see cref="LairSites.PostTiles"/>), each holding its
 /// own post (melee defending it, shooters holding it). The guard leaves the map unharmed (the points it lost come back) once no
 /// such fighter is within <see cref="LairBalanceDef.DematerializeTiles"/> and none of its fighters took damage for
@@ -154,7 +154,7 @@ internal static class LairRules
     }
 
     // The hero and the soldiers the player leads or sends (an order of the player: a post, a march, following the hero) who
-    // stand and can fight: where they are. A soldier on its patrol or at drill wakes no guard (it would pick fights the player
+    // stand and can fight: where they are. A soldier on service wakes no guard (it would pick fights the player
     // never chose).
     private static List<(int X, int Y)> PlayerFighters(Simulation sim, GameWorld world)
     {

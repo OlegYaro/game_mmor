@@ -125,6 +125,9 @@ public static class CombatNames
     /// <summary>Names of <see cref="MoraleState"/> (iteration 2, Б8, format v25).</summary>
     public static IReadOnlyList<string> MoraleStates { get; } = ["steady", "wavering", "routing", "rallying"];
 
+    /// <summary>Names of <see cref="WingKind"/> (concept rework step 4, wave 4.6, A3-25).</summary>
+    public static IReadOnlyList<string> Wings { get; } = ["none", "left", "center", "right", "reserve", "engines"];
+
     /// <summary>Names of <see cref="Siege.LadderState"/>.</summary>
     public static IReadOnlyList<string> LadderStates { get; } = ["placing", "up"];
 
@@ -190,9 +193,9 @@ public readonly record struct Combatant(
 /// <param name="Stance">Stance while carrying it out.</param>
 /// <param name="IssuedTick">Tick it was given.</param>
 /// <param name="ByPlayer">
-/// True for an order the player gave in command mode (<c>command_*</c>; 25.10.2026, format v14): a post that lasts until the
-/// player releases it (<see cref="Sim.CommandReleaseCommand"/>), also over the alarm's end, which takes only the alarm's own
-/// orders away; at a post the fighter does not drill, its skill grows at the post's rate. False for the orders of the alarm,
+/// True for an order the player gave in command mode (<c>unit_order</c>, before step 4 the <c>command_*</c> kinds; 25.10.2026, format v14): a post that lasts until the
+/// player releases it (<see cref="Sim.UnitOrderCommand"/> with <see cref="UnitOrder.Release"/>), also over the alarm's end, which takes only the alarm's own
+/// orders away; at a post the fighter is on service (step 4 wave 4.6: nobody's skill grows by standing). False for the orders of the alarm,
 /// the raids and the player's raid.
 /// </param>
 public readonly record struct CombatOrder(CombatOrderKind Kind, int Tile, EntityId Target, CombatStance Stance, long IssuedTick, bool ByPlayer = false)

@@ -58,6 +58,7 @@ public static class PortraitArt
         ["craftsman"] = new() { Hat = "cap", HatC = White, Cloth = Sack, Top = "miller" },
         ["blacksmith"] = new() { Hat = "bandana", HatC = Wine, Cloth = Slate, Top = "apron", Soot = true },
         ["healer"] = new() { Hat = "hood", HatC = Teal, Cloth = Green, Top = "robe" },
+        ["levy"] = new() { Hat = "helmet", Cloth = Sack, Top = "patched" }, // step 4, wave 4.5: the levy's spearman
         [PortraitAtlasLayout.NoProfession] = new() { Cloth = Cloth, Top = "patched" },
     };
 

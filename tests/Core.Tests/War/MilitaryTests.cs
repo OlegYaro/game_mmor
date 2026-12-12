@@ -82,47 +82,35 @@ public sealed class MilitaryTests
 
     [Fact]
     [Trait("Req", "FR-NPC-09")]
-    public void AGuardTakesTurnsAtDrillAndPatrolAlongTheRoute()
+    public void AGuardServesAtItsBarracksAndWalksNoPatrol()
     {
+        // Step 4 wave 4.6 (CUT-16): no drill cycles and no patrol; the soldier is "on service" on the ring of its barracks.
         (Simulation sim, EntityId barracks) = Barracks();
         GameWorld world = sim.World!;
-        EntityId tower = Buildings.BuildingTestWorld.Build(sim, "tower", minDistance: 6);
         EntityId guard = JobTestWorld.Spawn(sim, "guard");
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
-        Position p = sim.Positions.Get(guard);
-        int component = world.Pathfinder.Connectivity.GetComponent(world.Pathfinder.Grid.Index(p.TileX, p.TileY));
-        IReadOnlyList<int> route = JobRules.PatrolRoute(sim, world, component);
-        Assert.True(route.Count >= 3, $"The route has {route.Count} waypoints.");
-        Assert.Equal(route.Count, route.Distinct().Count());
+        Building b = world.Buildings.Get(barracks);
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+        Resident start = world.Residents.Get(guard);
 
-        // The tower is a waypoint: a tile of the ring around it.
-        Building t = world.Buildings.Get(tower);
-        Assert.Contains(route, w => Ring(w % world.Size, w / world.Size, t, 2, 2));
-
-        // Over two turns of the clock it drills next to the barracks and walks the route, standing at the waypoints.
         var duties = new HashSet<SoldierDuty>();
-        var visited = new HashSet<int>();
-        int turn = (Rules.DrillCycles + Rules.PatrolCycles) * sim.Content.Combat.TrainCycleTicks;
-        for (int i = 0; i < 2 * turn; i++)
+        for (int i = 0; i < 4 * sim.Content.Combat.ServiceTicks; i++)
         {
             sim.Step();
             duties.Add(JobBoard.DutyOf(sim, guard));
             ResidentJob job = world.Jobs.Get(guard);
-            if (job is { Kind: JobKind.Train, Phase: JobPhase.Working, TargetTile: >= 0 })
+            if (job is { Kind: JobKind.Service, Phase: JobPhase.Working })
             {
-                Assert.Contains(job.GoalTile, route);
+                Assert.Equal(-1, job.TargetTile); // no waypoint
                 (int x, int y) = TileOf(sim, guard);
-                Assert.True(Math.Max(Math.Abs(x - (job.GoalTile % world.Size)), Math.Abs(y - (job.GoalTile / world.Size))) <= 1);
-                visited.Add(job.GoalTile);
+                Assert.True(Ring(x, y, b, width, height), $"The guard serves at {x},{y}, the barracks at {b.X},{b.Y}.");
             }
         }
 
-        Assert.Contains(SoldierDuty.Drill, duties);
-        Assert.Contains(SoldierDuty.Patrol, duties);
-        Assert.True(visited.Count >= 2, $"The patrol stood at {visited.Count} waypoints.");
+        Assert.Contains(SoldierDuty.Service, duties);
+        Assert.Equal(start.Skills.Get(_melee), world.Residents.Get(guard).Skills.Get(_melee));
 
-        // A save in the middle of a patrol goes on alike.
-        JobTestWorld.StepUntil(sim, () => JobBoard.DutyOf(sim, guard) == SoldierDuty.Patrol, 2 * turn);
+        // A save in the middle of the service goes on alike.
         Simulation twin = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content).Simulation!;
         sim.Step(500);
         twin.Step(500);
@@ -196,7 +184,7 @@ public sealed class MilitaryTests
         EntityId[] guards = [.. Enumerable.Range(0, 3).Select(_ => JobTestWorld.Spawn(sim, "guard"))];
         foreach (EntityId g in guards)
         {
-            SetMelee(sim.World!, g, sim.Content.Combat.TrainSkillCap);
+            SetMelee(sim.World!, g, 10); // the most a skill shows
         }
 
         (int fx, int fy) = SiegeTestWorld.FlatArea(sim, 6, 6, level: false);

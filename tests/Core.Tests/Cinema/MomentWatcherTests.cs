@@ -3,6 +3,7 @@ using Core.Entities;
 using Core.Factions;
 using Core.Raids;
 using Core.Sim;
+using Core.Tests.Sim;
 using Core.Tests.War;
 using Game.Cinema;
 using static Core.Tests.Buildings.BuildingTestWorld;
@@ -41,12 +42,32 @@ public sealed class MomentWatcherTests
         Assert.Empty(Collect(new MomentWatcher(), later));
     }
 
+    // Step 4, wave 4.4 (A3-01): a step of the readiness for war is one letter of the orcs, with the step and the readiness; told once.
+    [Fact]
+    public void AStepOfTheReadinessForWarIsOneLetter()
+    {
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3);
+        var watcher = new MomentWatcher();
+        Collect(watcher, sim);
+        sim.World!.ReachedEra = sim.Content.TryGetId("fortress", out Core.Content.DefId fortress) ? fortress : throw new InvalidOperationException();
+        var found = new List<Moment>();
+        for (int i = 0; i < 4; i++)
+        {
+            sim.Step((int)(sim.Calendar.TicksPerDay / Calendar.HoursPerDay));
+            watcher.Collect(sim, found);
+        }
+
+        Moment letter = Assert.Single(found, m => m.Kind == MomentKind.WarReadiness);
+        Assert.Equal(("orc", "ram", WarReadiness.Of(sim)), (letter.Faction, letter.Reason, (int)letter.Amount));
+    }
+
     // Wave 1a (critic K1): the rumour comes once a raid's earliest arrival is within the window — days before the messenger —
     // once per raid, not on the first look (a load), and never with the rumour switched off.
     [Fact]
     public void TheRumourOfARaidComesOnceDaysAheadAndBeforeTheMessenger()
     {
-        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3);
+        // Step 4, wave 4.3: a raid of the camps without the first raid's lesson (the lesson's rumour has its own test below).
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3, content: SimTestData.NoFirstRaidLesson);
         GameWorld world = sim.World!;
         world.Factions.GraceUntilTick = sim.Tick + (3 * sim.Calendar.TicksPerDay); // the raid is days away
         // Thirty-six hours of anger after the grace decide the raid (the threshold of the cycle set by hand).
@@ -84,6 +105,48 @@ public sealed class MomentWatcherTests
         Collect(fresh, loaded);
         loaded.Step(hour);
         Assert.DoesNotContain(Collect(fresh, loaded), m => m.Kind == MomentKind.RaidRumour);
+    }
+
+    // Step 4, wave 4.3 (A2-28): the first raid's rumour waits for the lesson to be decided and names its side, force and hour; after it, the lesson's
+    // letter says what worked (the bell rang at the warning).
+    [Fact]
+    public void TheFirstRaidsRumourNamesItsSideAndHourAndItsEndBringsTheLessonsLetter()
+    {
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3, guards: 2);
+        GameWorld world = sim.World!;
+        RaidTestWorld.EndGrace(sim);
+        int orc = world.Factions.StatesList.FindIndex(st => st.Faction == RaidTestWorld.Orc);
+        long gain = RaidDecision.AngerGain(sim.Content, RelationRules.Get(sim, FactionIds.Player, RaidTestWorld.Orc), RaidDecision.GoodsWealth(sim),
+            sim.Content.Raids.DifficultyOf(sim.Difficulty).IntervalPermille);
+        world.Factions.StatesList[orc] = world.Factions.StatesList[orc] with { Anger = 0, CycleThreshold = (int)(gain * 4) };
+        var watcher = new MomentWatcher { RumourTicks = 4 * sim.Calendar.TicksPerDay };
+        Collect(watcher, sim);
+        watcher.Collect(sim, []); // the first hour's look: no raid decided yet (the lesson is decided in the next hour, a day ahead)
+
+        var found = new List<Moment>();
+        int hour = (int)(sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+        PartyRecord? party = null;
+        for (int i = 0; i < 8 * 24 && !found.Any(m => m.Kind == MomentKind.FirstRaidLesson); i++)
+        {
+            sim.Step(hour);
+            party ??= FirstRaidLesson.Party(sim.Content, world);
+            watcher.Collect(sim, found);
+        }
+
+        Moment rumour = Assert.Single(found, m => m.Kind == MomentKind.RaidRumour);
+        Assert.NotNull(party);
+        Assert.Equal(MomentWatcher.LessonReason, rumour.Reason);
+        Assert.Equal(RaidParty.DirectionFromCenter(sim, world, party!.EntryTile), rumour.Direction);
+        Assert.Equal(party.ArriveTick, rumour.AtTick);
+        Assert.Equal([3, sim.Calendar.At(party.ArriveTick).Hour], rumour.Numbers);
+        Assert.True(rumour.AtTick - rumour.Tick >= FirstRaidLesson.RumourTicks(sim) - hour, "the hunter's word comes about a day ahead");
+
+        Moment letter = Assert.Single(found, m => m.Kind == MomentKind.FirstRaidLesson);
+        Assert.Equal(6, letter.Numbers.Count);
+        Assert.Equal(2, letter.Numbers[0]); // the guards
+        Assert.Equal(1, letter.Numbers[2]); // the bell rang with the warning
+        Assert.True(letter.Reason is "held" or "carried", letter.Reason);
+        Assert.True(found.FindIndex(m => m.Kind is MomentKind.RaidDefeated or MomentKind.RaidRetreated) < found.FindIndex(m => m.Kind == MomentKind.FirstRaidLesson));
     }
 
     [Fact]
@@ -145,6 +208,23 @@ public sealed class MomentWatcherTests
         Moment retreat = Assert.Single(Collect(watcher, sim));
         Assert.Empty(retreat.Fallen);
         Assert.Equal(4, retreat.Amount);
+    }
+
+    // Step 3b wave 3б.5 (A2-04): the end of an investigation is a chronicle moment, except a camp already known at the warning (nothing to tell).
+    [Fact]
+    public void TheEndOfAnInvestigationIsToldWithTheDayItOpenedExceptACampKnownAtTheWarning()
+    {
+        Simulation sim = NewGame();
+        GameWorld world = sim.World!;
+        var watcher = new MomentWatcher();
+        Collect(watcher, sim);
+
+        world.AddFactionEvent(sim.Tick, FactionEventKind.InvestigationClosed, RaidTestWorld.Orc, 0, SearchRules.ClosedKnown, 1, 4, default, 7);
+        world.AddFactionEvent(sim.Tick, FactionEventKind.InvestigationClosed, RaidTestWorld.Orc, 0, SearchRules.ClosedGone, 1, 1, default, 7);
+        sim.Step();
+
+        Moment gone = Assert.Single(Collect(watcher, sim), m => m.Kind == MomentKind.Investigation);
+        Assert.Equal((SearchRules.ClosedGone, 7L, "orc", string.Empty), (gone.Reason, gone.AtTick, gone.Faction, gone.Clan));
     }
 
     [Fact]

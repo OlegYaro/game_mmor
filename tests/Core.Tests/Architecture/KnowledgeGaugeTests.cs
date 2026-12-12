@@ -34,9 +34,26 @@ public sealed class KnowledgeGaugeTests(ITestOutputHelper output)
     /// the pieces are the same walls, towers, gates and blueprints, and the cancel is the old <c>cancel_building</c>), and two more of wave 3a.6:
     /// the steward's course <c>set_steward_course</c> and the pin <c>pin</c> (UX-09 «Староста», in the owner's list of step 3a ideas: one knob of
     /// four positions takes the routine — who chops, the holds of the goods — off the player's hands, the pin keeps a knob he set by hand; a hold
-    /// set by hand pins itself, so the player who never touches the course meets neither: the default «ровно» does nothing).
+    /// set by hand pins itself, so the player who never touches the course meets neither: the default «ровно» does nothing). Step 3b wave 3б.6
+    /// keeps the count: the captive's two orders became one <c>captive_order</c> (release, ransom, three ways to ask, release and follow) and
+    /// the scout's orders came as one <c>scout_order</c> («Вернуть»). Step 4 wave 4.1 makes room for the big army without raising the bound: the
+    /// five orders of command mode became one <c>unit_order</c> and <c>clear_squad</c> a <c>set_squad</c> of nobody, 54 in all
+    /// (<see cref="MergedInStepFour"/>; the step's plan ends at 55).
     /// </summary>
     public const int MaxGameCommands = 59;
+
+    /// <summary>
+    /// The game commands now, to the one (step 4 wave 4.1: 54; wave 4.13: 53, <c>set_raid_mode</c> merged into <c>campaign_set</c>). A wave of
+    /// step 4 that merges or adds a command moves it as the step's command plan says (STEP4-PLAN 3.5); <see cref="MaxGameCommands"/> stays the bound.
+    /// </summary>
+    public const int GameCommandsNow = 53;
+
+    /// <summary>
+    /// The kinds step 4 merged away — wave 4.1 into <c>unit_order</c> and <c>set_squad</c>, wave 4.13 <c>set_raid_mode</c> into <c>campaign_set</c>
+    /// (the hero's raid): none of them may come back.
+    /// </summary>
+    public static readonly IReadOnlyList<string> MergedInStepFour =
+        ["command_move", "command_attack", "command_hold", "command_release", "command_follow", "clear_squad", "set_raid_mode"];
 
     /// <summary>The windows of the dock (the plan's goal, reached in wave 2.6b).</summary>
     public const int Windows = 3;
@@ -61,7 +78,9 @@ public sealed class KnowledgeGaugeTests(ITestOutputHelper output)
     public void APlayerLearnsEighteenKeysAboutFiftyCommandsAndThreeWindows()
     {
         KeysFile keys = KeysFile.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, KeysFile.Folder, KeysFile.FileName)));
-        string[] camera = ["camera_up", "camera_left", "camera_down", "camera_right", "zoom_in", "zoom_out"];
+        // The moving keys are left aside: the camera's pan and zoom, and W, A, S, D that walk the chief outside the battle (the owner's rule
+        // of 12.12.2026, P-348; the same four keys the camera had before).
+        string[] camera = ["camera_up", "camera_left", "camera_down", "camera_right", "zoom_in", "zoom_out", "hero_up", "hero_left", "hero_down", "hero_right"];
         string[] service = ["language", "photo_mode", "console"];
         string[] cityKeys = [.. keys.Keys.Where(k => k.Context == KeyContext.City && !camera.Contains(k.Action) && !service.Contains(k.Action)).Select(k => k.Key).Distinct()];
         IReadOnlyList<string> commands = GameCommandKinds();
@@ -72,6 +91,9 @@ public sealed class KnowledgeGaugeTests(ITestOutputHelper output)
 
         Assert.True(cityKeys.Length <= MaxCityKeys, $"{cityKeys.Length} core keys in the city, at most {MaxCityKeys}");
         Assert.True(commands.Count <= MaxGameCommands, $"{commands.Count} game commands, at most {MaxGameCommands} (the end of step 2)");
+        Assert.Equal(GameCommandsNow, commands.Count);
+        Assert.Contains(UnitOrderCommand.KindName, commands);
+        Assert.All(MergedInStepFour, kind => Assert.DoesNotContain(kind, commands));
         Assert.Equal(Windows, windows.Length);
 
         // The helpers are real commands of Core (a renamed kind would hide a game command in the list above).

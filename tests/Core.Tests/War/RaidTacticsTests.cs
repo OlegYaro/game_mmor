@@ -252,6 +252,104 @@ public sealed class RaidTacticsTests
         Assert.Contains(world.FactionEvents, e => e.Kind == FactionEventKind.RaidRetreated && e.Total == home.StacksTaken);
     }
 
+    // Step 3b (VIS-25): the raid comes by land — its fighters appear further out along the way they came, beyond the land and the margin (out
+    // of sight of the wall), walk in, and leave the map there again.
+    [Fact]
+    [Trait("Req", "FR-WAR-05")]
+    [Trait("Req", "FR-WAR-16")]
+    public void TheFightersAppearAtTheApproachTileBeyondTheLandAndLeaveThere()
+    {
+        (Simulation sim, _) = NewOpenTown();
+        GameWorld world = sim.World!;
+        int size = world.Size;
+        PartyRecord party = ForceRaid(sim, 90);
+        Territory territory = Construction.GetTerritory(sim)!.Value;
+        long reach = territory.Radius + (long)Data.Raids.EntryMarginTiles;
+        Assert.True(party.ApproachTile >= 0 && party.ApproachTile != party.EntryTile);
+        Assert.Equal(party.ApproachTile, RaidParty.ExitTileOf(party));
+        Assert.True(Squared(party.ApproachTile, territory, size) > reach * reach);
+        Assert.True(world.PathfinderFor(Core.Pathfinding.PathSide.Ai).IsReachable(party.EntryTile, party.ApproachTile));
+
+        StepUntil(sim, PartyState.Engaged);
+        List<EntityId> members = Members(sim, party);
+        Assert.Equal(3, members.Count);
+        Assert.All(members, m =>
+        {
+            Position p = sim.Positions.Get(m);
+            Assert.True(AgentMovement.Distance(p.TileX, p.TileY, party.ApproachTile % size, party.ApproachTile / size) <= RaidParty.SpawnRings);
+            Assert.False(territory.Contains(p.TileX, p.TileY));
+        });
+
+        // They walk in towards the town, then turn and walk out to where they came from.
+        sim.Step(120);
+        Assert.True(RaidRules.BeginRetreat(sim, party.Id));
+        var last = new Dictionary<EntityId, Position>();
+        CombatTestWorld.StepUntil(sim, () =>
+        {
+            foreach (EntityId m in Members(sim, party))
+            {
+                last[m] = sim.Positions.Get(m);
+            }
+
+            return Party(sim).State == PartyState.Returning;
+        }, 6000);
+        Assert.Equal(3, last.Count);
+        Assert.All(last.Values, p => Assert.True(AgentMovement.Distance(p.TileX, p.TileY, party.ApproachTile % size, party.ApproachTile / size) <= 1,
+            $"a raider left at {p.TileX},{p.TileY}, not at the approach tile"));
+    }
+
+    // Step 3b (VIS-25): an approach tile in the water (or cut off) is no place to appear: the next tile of the way towards the entry, else the entry.
+    [Fact]
+    [Trait("Req", "FR-WAR-05")]
+    public void AnApproachInTheWaterFallsBackToTheEntry()
+    {
+        (Simulation sim, _) = NewOpenTown();
+        GameWorld world = sim.World!;
+        int size = world.Size;
+        Core.Pathfinding.Pathfinder ai = world.PathfinderFor(Core.Pathfinding.PathSide.Ai);
+        (int wx, int wy) = Buildings.BuildingTestWorld.FindTile(sim, (x, y) => world.Map.Terrain.IsWater(x, y)
+            && Neighbours(x, y).Any(n => ai.Grid.IsPassable(n.X, n.Y)));
+        (int lx, int ly) = Neighbours(wx, wy).First(n => ai.Grid.IsPassable(n.X, n.Y));
+        int shore = (ly * size) + lx;
+        Assert.Equal(-1, WarPathRules.ApproachOf(sim, world, [shore, (wy * size) + wx], shore));
+
+        // A way on land: its far end when it is shorter than the approach.
+        (int fx, int fy) = CombatTestWorld.PassableAt(sim, lx, ly, 3);
+        Assert.Equal((fy * size) + fx, WarPathRules.ApproachOf(sim, world, [shore, (fy * size) + fx], shore));
+
+        static IEnumerable<(int X, int Y)> Neighbours(int x, int y) =>
+            from dy in Enumerable.Range(-1, 3) from dx in Enumerable.Range(-1, 3) where dx != 0 || dy != 0 select (x + dx, y + dy);
+    }
+
+    // Step 3b (VIS-25, WLD-11): the console's test raid keeps its entry: no approach, no war path, no trail (the siege stands stand on it).
+    [Fact]
+    [Trait("Req", "FR-WAR-05")]
+    public void TheConsoleTestRaidStillComesInAtItsEntry()
+    {
+        (Simulation sim, _) = NewOpenTown();
+        GameWorld world = sim.World!;
+        sim.Enqueue(new DevTestRaidCommand(4, "auto", Ram: false));
+        sim.Step();
+        PartyRecord party = Party(sim);
+        Assert.Equal(-1, party.ApproachTile);
+        Assert.Equal(party.EntryTile, RaidParty.ExitTileOf(party));
+        Assert.True(world.Factions.WarPaths.IsDefault);
+        Assert.True(world.Factions.Trails.IsDefault);
+        StepUntil(sim, PartyState.Engaged);
+        Assert.All(Members(sim, party), m =>
+        {
+            Position p = sim.Positions.Get(m);
+            Assert.True(AgentMovement.Distance(p.TileX, p.TileY, party.EntryTile % world.Size, party.EntryTile / world.Size) <= RaidParty.SpawnRings);
+        });
+    }
+
+    private static long Squared(int tile, Territory territory, int size)
+    {
+        long dx = (tile % size) - territory.CenterX;
+        long dy = (tile / size) - territory.CenterY;
+        return (dx * dx) + (dy * dy);
+    }
+
     private static long TotalLost(Simulation sim)
     {
         long total = 0;

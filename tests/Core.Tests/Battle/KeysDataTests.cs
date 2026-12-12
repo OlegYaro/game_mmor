@@ -9,7 +9,8 @@ namespace Core.Tests.Battle;
 /// <summary>
 /// The key table by input context (iteration 2, Б22, 04_ui_design «Горячие клавиши», 06_plan К3): data/ui/keys.json matches its schema,
 /// stays out of the content, binds no key twice within one context and condition, keeps the city's core at eighteen keys with one meaning
-/// each (step 2 wave 2.7), gives W, A, S and D to the camera, and gives the battle none of the city's keys (chronicle, build, the windows).
+/// each (step 2 wave 2.7), gives W, A, S and D to the chief in the city and to the camera in the battle (the owner's rule of 12.12.2026,
+/// P-348), and gives the battle none of the city's keys (chronicle, build, the windows).
 /// </summary>
 public sealed class KeysDataTests
 {
@@ -67,19 +68,24 @@ public sealed class KeysDataTests
         Assert.Equal("take_wall", keys.ActionOf(KeyContext.City, "T", selection: true));
     }
 
-    // Step 2 wave 2.7 (UX-03, CUT-34, row 31 of the step 2 plan): the city's core is at most eighteen keys — the camera's pan and zoom keys
-    // and the service keys (language, photo mode, console) left aside — and every key has one meaning: Esc is «back» (drop the selection,
-    // leave the build mode, else the menu), every other key does one thing, whatever is selected.
+    // Step 2 wave 2.7 (UX-03, CUT-34, row 31 of the step 2 plan): the city's core is at most eighteen keys — the moving keys (the camera's
+    // pan and zoom, and W, A, S, D that walk the chief since the owner's rule of 12.12.2026, the same four keys the camera had) and the
+    // service keys (language, photo mode, console) left aside — and every key has one meaning: Esc is «back» (drop the selection, leave the
+    // build mode, else the menu), every other key does one thing, whatever is selected.
     [Fact]
     [Trait("Req", "FR-UI")]
     public void TheCityKeepsEighteenCoreKeysWithOneMeaningEach()
     {
         KeysFile keys = Keys;
-        string[] camera = ["camera_up", "camera_left", "camera_down", "camera_right", "zoom_in", "zoom_out"];
+        string[] camera = ["camera_up", "camera_left", "camera_down", "camera_right", "zoom_in", "zoom_out", "hero_up", "hero_left", "hero_down", "hero_right"];
         string[] service = ["language", "photo_mode", "console"];
         List<KeyBinding> city = [.. keys.Keys.Where(k => k.Context == KeyContext.City)];
         string[] core = [.. city.Where(k => !camera.Contains(k.Action) && !service.Contains(k.Action)).Select(k => k.Key).Distinct()];
         Assert.True(core.Length <= 18, $"{core.Length} core keys in the city: {string.Join(" ", core)}");
+
+        // The moving keys left aside are the same ten as before the rule of 12.12.2026: W, A, S, D, the arrows, = and −.
+        Assert.Equal(["A", "D", "Down", "Equal", "Left", "Minus", "Right", "S", "Up", "W"],
+            city.Where(k => camera.Contains(k.Action)).Select(k => k.Key).Distinct().Order(StringComparer.Ordinal));
         Assert.All(city.Where(k => k.Key != "Escape").GroupBy(k => k.Key), g => Assert.Single(g.Select(k => k.Action).Distinct()));
         Assert.Equal(["deselect", "build_cancel", "pause_menu"], city.Where(k => k.Key == "Escape").Select(k => k.Action));
 
@@ -107,10 +113,11 @@ public sealed class KeysDataTests
     }
 
     // CTRL-009 and the peace of 30.10.2026; step 2 wave 2.7 (P-257): with a selection Esc drops it and H holds; release and follow are the
-    // ring's; the digits are squads; W, A, S and D pan the camera like the arrows (the chief is a banner, not steered by keys).
+    // ring's; the digits are squads. The owner's rule of 12.12.2026 (P-348, refines P-257): in the city W, A, S and D walk the chief, with a
+    // selection too, and the arrows pan the camera; F brings it back to him. In the battle they are the camera's (the next test).
     [Fact]
     [Trait("Req", "FR-UI")]
-    public void TheCityKeepsItsArmyKeysAndGivesWasdToTheCamera()
+    public void TheCityKeepsItsArmyKeysAndGivesWasdToTheChief()
     {
         KeysFile keys = Keys;
         Assert.Equal("deselect", keys.ActionOf(KeyContext.City, "Escape", selection: true));
@@ -118,14 +125,29 @@ public sealed class KeysDataTests
         Assert.Equal("build_cancel", keys.ActionOf(KeyContext.City, "Escape", selection: false, build: true));
         Assert.Equal("hold", keys.ActionOf(KeyContext.City, "H", selection: true));
         Assert.Equal("squad", keys.ActionOf(KeyContext.City, KeysFile.DigitKey, selection: false));
-        foreach ((string wasd, string arrow, string action) in new[] { ("W", "Up", "camera_up"), ("A", "Left", "camera_left"), ("S", "Down", "camera_down"), ("D", "Right", "camera_right") })
+        foreach ((string wasd, string hero, string arrow, string camera) in new[]
         {
-            Assert.Equal(action, keys.ActionOf(KeyContext.City, wasd, selection: false));
-            Assert.Equal(action, keys.ActionOf(KeyContext.City, arrow, selection: false));
-            Assert.Equal(action, keys.ActionOf(KeyContext.City, wasd, selection: true));
+            ("W", "hero_up", "Up", "camera_up"), ("A", "hero_left", "Left", "camera_left"), ("S", "hero_down", "Down", "camera_down"),
+            ("D", "hero_right", "Right", "camera_right"),
+        })
+        {
+            Assert.Equal(hero, keys.ActionOf(KeyContext.City, wasd, selection: false));
+            Assert.Equal(hero, keys.ActionOf(KeyContext.City, wasd, selection: true));
+            Assert.Equal(hero, keys.ActionOf(KeyContext.City, wasd, selection: false, build: true));
+            Assert.Equal(camera, keys.ActionOf(KeyContext.City, arrow, selection: false));
+            Assert.Equal(camera, keys.ActionOf(KeyContext.City, arrow, selection: true));
+            Assert.Equal(camera, keys.ActionOf(KeyContext.Battle, wasd, selection: false));
+            Assert.Equal(camera, keys.ActionOf(KeyContext.Battle, wasd, selection: true));
         }
 
-        Assert.DoesNotContain(keys.Keys, k => k.Owner == "PlayerInput" || k.Action.StartsWith("hero_", StringComparison.Ordinal));
+        // The chief's keys are W, A, S and D of the city alone, read by PlayerInput (not rebound: the camera's arrows stay their pair).
+        Assert.All(keys.Keys.Where(k => k.Action.StartsWith("hero_", StringComparison.Ordinal)), k =>
+        {
+            Assert.Equal(KeyContext.City, k.Context);
+            Assert.Equal("PlayerInput", k.Owner);
+            Assert.True(k.Key is "W" or "A" or "S" or "D", k.Key);
+        });
+        Assert.Equal(4, keys.Keys.Count(k => k.Owner == "PlayerInput"));
         Assert.Equal("camera_hero", keys.ActionOf(KeyContext.City, "F", selection: false));
     }
 

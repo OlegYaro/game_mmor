@@ -75,6 +75,7 @@ internal static class TestPaths
         siege["items"]![0]!.AsObject().Remove("oil");
         siege["items"]![0]!.AsObject().Remove("engines");
         siege["items"]![0]!.AsObject().Remove("ballistaFit"); // wave 4a: it names a tower and ingots
+        siege["items"]![0]!.AsObject().Remove("platform"); // step 4, wave 4.12: it names wood, lumber and stone
         source.Add("balance/siege.json", siege.ToJsonString());
 
         // The campaign (frame K-2, wave 5b-2) without its scouting (wave 4b: it names the scout lodge): these sources hold no buildings
@@ -82,6 +83,7 @@ internal static class TestPaths
         System.Text.Json.Nodes.JsonObject campaign = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/campaign.json")))!.AsObject();
         campaign["items"]![0]!.AsObject().Remove("scouting");
         campaign["items"]![0]!.AsObject().Remove("musterBuilding"); // step 3a: it names the well
+        campaign["items"]![0]!.AsObject().Remove("wagon"); // step 4, wave 4.10: its siege stock names stone, wood and lumber
         source.Add("balance/campaign.json", campaign.ToJsonString());
 
         // The raid balance (wave 2) without its goods: these sources hold only the soldiers' weapons as items.

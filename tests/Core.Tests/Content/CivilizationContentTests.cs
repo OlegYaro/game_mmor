@@ -191,8 +191,8 @@ public sealed class CivilizationContentTests
         // The orc camp's buildings are data only (M4BuildingsAreDataUntilTheirSlice); the barracks came with slice C2, the
         // walls, gates, towers and wall stairs with slice C4.
         Assert.Equal(
-            ["bakery", "barracks", "campfire", "chapel", "field", "forge", "gate", "house", "market", "mill", "mine", "outpost", "sawmill", "scout_lodge", "siege_workshop",
-                "smelter", "stonecutter", "storage", "tavern", "tower", "town_hall", "wall", "wall_stairs", "well", "wheat_field"], // wave 4a: the machines, the lodge; step 3a: the market, the well
+            ["bakery", "barracks", "campfire", "chapel", "field", "forge", "gate", "house", "infirmary", "market", "mill", "mine", "outpost", "sawmill", "scout_lodge", "siege_workshop",
+                "smelter", "stonecutter", "storage", "tavern", "tower", "town_hall", "wall", "wall_stairs", "well", "wheat_field"], // wave 4a: the machines, the lodge; step 3a: the market, the well; step 4, wave 4.17: the infirmary
             catalog.Buildings.Where(b => b.PlayerBuildable).Select(b => b.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Buildings, b => Assert.True(b.Provisional));
         BuildingDef campfire = catalog.Buildings.Single(b => b.Id == "campfire");
@@ -251,8 +251,10 @@ public sealed class CivilizationContentTests
         Assert.Equal([new ItemAmountDef("wood", 4)], wall.Levels[0].Cost);
         Assert.Equal([(500, 5), (1500, 10)], gate.Levels.Select(l => (l.Defense!.Hp, l.Defense.Defense)));
         Assert.Equal([(2, 2, 500), (3, 3, 650)], tower.Levels.Select(l => (l.Garrison!.Slots, l.Defense!.RangeBonus, l.Defense.CoverPermille)));
-        Assert.Equal([("guard", 6), ("guard", 12), ("guard", 18)], barracks.Levels.Select(l => (l.Garrison!.Profession, l.Garrison.Slots))); // III: wave 5a, fortress
-        Assert.All(barracks.Levels, l => Assert.Equal(["guard", "archer"], l.Garrison!.Professions)); // 25.10.2026: the archer belongs to the barracks
+        // III: wave 5a, fortress; step 4, wave 4.5 (A3-22, P-333): 24/48/72 places for the levy's army (were 6/12/18).
+        Assert.Equal([("guard", 24), ("guard", 48), ("guard", 72)], barracks.Levels.Select(l => (l.Garrison!.Profession, l.Garrison.Slots)));
+        // 25.10.2026: the archer belongs to the barracks; wave 4.5: the levy's spearman too.
+        Assert.All(barracks.Levels, l => Assert.Equal(["guard", "archer", "levy"], l.Garrison!.Professions));
         Assert.All(tower.Levels, l => Assert.Equal(["archer"], l.Garrison!.Professions));
         Assert.Equal(1, catalog.Buildings.Single(b => b.Id == "wall_stairs").Levels[0].Defense!.Raise);
         Assert.Equal(("hall", 1200), (catalog.Buildings.Single(b => b.Id == "orc_hall").Levels[0].Defense!.Kind, catalog.Buildings.Single(b => b.Id == "orc_hall").Levels[0].Defense!.Hp));
@@ -466,10 +468,10 @@ public sealed class CivilizationContentTests
         IReadOnlyList<ProfessionDef> professions = RealCatalog().Professions;
 
         Assert.Equal(
-            ["archer", "blacksmith", "builder", "craftsman", "farmer", "guard", "healer", "lumberjack", "miner", "stonemason"],
+            ["archer", "blacksmith", "builder", "craftsman", "farmer", "guard", "healer", "levy", "lumberjack", "miner", "stonemason"],
             professions.Select(p => p.Id));
         Assert.Equal(["blacksmith", "healer"], professions.Where(p => p.Kind == "specialist").Select(p => p.Id));
-        Assert.Equal(8, professions.Count(p => p.Kind == "ordinary")); // the stable's rider cut in step 2, wave 2.2
+        Assert.Equal(9, professions.Count(p => p.Kind == "ordinary")); // the stable's rider cut in step 2, wave 2.2; the levy's spearman in step 4, wave 4.5
         Assert.Equal("shooting", professions.Single(p => p.Id == "archer").Skill); // M4
         Assert.Equal(["train"], professions.Single(p => p.Id == "archer").JobTypes); // soldiers train (24.10.2026)
         Assert.Equal("crafting", professions.Single(p => p.Id == "craftsman").Skill);
@@ -489,14 +491,16 @@ public sealed class CivilizationContentTests
         // A9 (ADR 0014 д): penalties fade (20, 60 and 120 days of 9000 ticks), friendship stays; friend_of_evil and debug
         // have their shift computed.
         // Wave 6: subjugating a camp, releasing or ransoming a captive (the orders' reasons went with the orders and the freed
-        // captive of a place of power with the captive, step 2 wave 2.4a).
+        // captive of a place of power with the captive, step 2 wave 2.4a). Step 3b wave 3б.6 (A2-20): a captive fed or
+        // intimidated at the interrogation.
         Assert.Equal(
-            ["captive_ransomed", "captive_released", "debug", "friend_of_evil","raid_loot", "settlement_destroyed", "subjugate_camp", "trade"],
+            ["captive_fed", "captive_intimidated", "captive_ransomed", "captive_released", "debug", "friend_of_evil", "raid_loot", "settlement_destroyed",
+                "subjugate_camp", "trade"],
             reasons.OrderBy(r => r.Id, StringComparer.Ordinal).Select(r => r.Id));
         reasons = [.. reasons.OrderBy(r => r.Id, StringComparer.Ordinal)];
-        Assert.Equal([3, 8, 0, 0, -50, -80, -20, 1], reasons.Select(r => r.Delta));
-        Assert.Equal(["fading", "fading", "none", "none", "fading", "fading", "fading", "none"], reasons.Select(r => r.DecayKind));
-        Assert.Equal([180_000, 360_000, 0, 0, 540_000, 1_080_000, 540_000, 0], reasons.Select(r => r.DecayTicks));
+        Assert.Equal([3, -5, 3, 8, 0, 0, -50, -80, -20, 1], reasons.Select(r => r.Delta));
+        Assert.Equal(["fading", "fading", "fading", "fading", "none", "none", "fading", "fading", "fading", "none"], reasons.Select(r => r.DecayKind));
+        Assert.Equal([180_000, 180_000, 180_000, 360_000, 0, 0, 540_000, 1_080_000, 540_000, 0], reasons.Select(r => r.DecayTicks));
     }
 
     [Fact]
@@ -563,7 +567,7 @@ public sealed class CivilizationContentTests
         // tiers) and the town's fortifications: stone wall, banded gate, stone tower (slice C4; the orc camp's buildings are
         // left out: M4BuildingsAreDataUntilTheirSlice).
         Assert.Equal(
-            ["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "market 1", "mill 2", "mill 3", "sawmill 2", "sawmill 3",
+            ["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "infirmary 2", "market 1", "mill 2", "mill 3", "sawmill 2", "sawmill 3",
                 "scout_lodge 1", "siege_workshop 1", "smelter 2", "smelter 3", "stonecutter 2", "stonecutter 3", "storage 3", "tower 2", "town_hall 2", "town_hall 3", "wall 2"],
             catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
                 .Where(x => x.Cost.Any(c => c.Item is "lumber" or "stone_block")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal));
@@ -580,11 +584,11 @@ public sealed class CivilizationContentTests
         Assert.Equal(["bakery 1", "bakery 2", "barracks 1", "forge 1", "forge 2", "gate 1", "market 1", "mill 1", "mill 2", "mine 1", "outpost 1", "sawmill 2", "scout_lodge 1",
                 "smelter 1", "smelter 2", "stonecutter 1", "stonecutter 2", "storage 2", "tavern 1", "tower 1", "wall 1", "wall_stairs 1", "well 1", "wheat_field 1"],
             unlocks["village"].Order(StringComparer.Ordinal));
-        Assert.Equal(["bakery 3", "barracks 2", "chapel 1", "forge 3", "gate 2", "mill 3", "sawmill 3", "siege_workshop 1", "smelter 3", "stonecutter 3", "storage 3",
-                "tower 2", "wall 2"],
+        Assert.Equal(["bakery 3", "barracks 2", "chapel 1", "forge 3", "gate 2", "infirmary 1", "mill 3", "sawmill 3", "siege_workshop 1", "smelter 3", "stonecutter 3",
+                "storage 3", "tower 2", "wall 2"],
             unlocks["town"].Order(StringComparer.Ordinal));
-        // Wave 5a (CON-010): the fortress opens the barracks III (its walls and machines are v1).
-        Assert.Equal(["barracks 3"], unlocks["fortress"]);
+        // Wave 5a (CON-010): the fortress opens the barracks III (its walls and machines are v1); step 4, wave 4.17: the infirmary II.
+        Assert.Equal(["barracks 3", "infirmary 2"], unlocks["fortress"].Order(StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -615,7 +619,7 @@ public sealed class CivilizationContentTests
 
         string[] goldLevels = [.. catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
             .Where(x => x.Cost.Any(c => c.Item == "gold")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal)];
-        Assert.Equal(["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "house 3", "market 1", "mill 2", "mill 3", "sawmill 2",
+        Assert.Equal(["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "house 3", "infirmary 1", "infirmary 2", "market 1", "mill 2", "mill 3", "sawmill 2",
             "sawmill 3", "scout_lodge 1", "siege_workshop 1", "smelter 2", "smelter 3", "stonecutter 2", "stonecutter 3", "storage 3", "tavern 1", "tower 2",
             "town_hall 2", "town_hall 3", "well 1"], goldLevels); // step 3a (A1-19, AX28): the market and the well take gold
 

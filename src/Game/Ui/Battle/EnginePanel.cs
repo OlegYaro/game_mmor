@@ -28,6 +28,13 @@ public partial class EnginePanel : KitPanel
     private Label _target = null!;
     private StatusLine _crew = null!;
     private Label _range = null!;
+    private WhyNotCard _why = null!;
+
+    /// <summary>Step 4, wave 4.7 (UX-40): the card «почему не работает» of the engine, under its readouts.</summary>
+    public WhyNotCard Why => _why;
+
+    /// <summary>A fix link of the engine's card was pressed (the fix's key: <c>crew</c>, <c>stock</c>, <c>order</c>).</summary>
+    public event Action<string>? FixRequested;
 
     /// <summary>A panel of the battle HUD.</summary>
     public EnginePanel()
@@ -73,6 +80,9 @@ public partial class EnginePanel : KitPanel
         _range = UiTheme.Label(string.Empty, UiTheme.Muted);
         _range.Name = "Range";
         column.AddChild(_range);
+        _why = new WhyNotCard("EngineWhy") { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _why.FixPressed += fix => FixRequested?.Invoke(fix);
+        column.AddChild(_why);
     }
 
     /// <summary>Connects the panel to the army control whose selection it shows.</summary>
@@ -115,6 +125,7 @@ public partial class EnginePanel : KitPanel
 
         _range.Visible = e.Unit.MinRange > 0;
         _range.Text = string.Format(CultureInfo.InvariantCulture, Tr("ui.engine.min_range"), e.Unit.MinRange);
+        _why.Show(Tr("ui.why.engine.title"), Core.Siege.Engines.EngineRules.Diagnose(sim, e.Entity));
     }
 
     /// <summary>What an engine's target is called: a fighter's unit, a building's name, or «Цели нет».</summary>

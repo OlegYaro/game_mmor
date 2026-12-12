@@ -78,8 +78,8 @@ public sealed record UnitDef(
     [property: Range(0, WeaponDef.TierCount - 1)]
     [property: Description("Fixed weapon tier (the hero's sword); omitted when the tier is the level of the settlement's best forge.")]
     int? WeaponTier = null,
-    [property: RegularExpression("^(ram|catapult|tower|wagon|mantlet|ballista)$")]
-    [property: Description("Siege engine kind: ram, catapult, tower, wagon, mantlet or ballista; omitted for a fighter (frame K-2; mantlet and ballista added in wave 4a, step 0).")]
+    [property: RegularExpression("^(ram|catapult|tower|wagon|mantlet|ballista|trebuchet)$")]
+    [property: Description("Siege engine kind: ram, catapult, tower, wagon, mantlet, ballista or trebuchet; omitted for a fighter (frame K-2; mantlet and ballista added in wave 4a, step 0; trebuchet in step 4, wave 4.12).")]
     string? Engine = null,
     [property: Range(0, 16)] [property: Description("Fighters an engine needs beside it to work (frame K-2; 0: none).")] int CrewMin = 0,
     [property: Range(0, 64)] [property: Description("Least reach of a shooter, in tiles (frame K-2; 0: none).")] int MinRange = 0,
@@ -207,10 +207,11 @@ public sealed record WeaponTierDef(
 /// <param name="ApproachRepathTicks">A melee fighter re-plans its way to a moving target at most once in this many ticks.</param>
 /// <param name="AlarmQuietTicks">The alarm ends after this many ticks without a living enemy in the settlement.</param>
 /// <param name="MaxCommandUnits">Most fighters one order may name (command mode).</param>
-/// <param name="TrainCycleTicks">Ticks of one training cycle of a soldier at its garrison building (job <c>train</c>, 24.10.2026).</param>
-/// <param name="TrainCyclesPerLevel">Training cycles of a melee soldier (barracks) for one level of its profession's skill.</param>
-/// <param name="PostCyclesPerLevel">Cycles a shooter stands at its post (tower) for one level of its profession's skill (slower than drill).</param>
-/// <param name="TrainSkillCap">Training raises the skill up to this level, no higher.</param>
+/// <param name="ServiceTicks">
+/// Step 4, wave 4.6 (CUT-16): ticks of one round of a soldier's service at its garrison building (job <c>train</c>: it stands at its place
+/// by the barracks or on its tower and looks at its place again after each round). The service teaches nothing: a soldier grows in battles
+/// (<see cref="VeteransDef"/>).
+/// </param>
 /// <param name="HeroUnit">Unit the hero fights as.</param>
 /// <param name="VillagerUnit">Unit of residents whose profession has no unit of its own.</param>
 /// <param name="MaxMeleePerTarget">
@@ -263,10 +264,7 @@ public sealed record CombatBalanceDef(
     [property: Range(1, 1000)] int ApproachRepathTicks,
     [property: Range(1, 1000000)] int AlarmQuietTicks,
     [property: Range(1, 1024)] int MaxCommandUnits,
-    [property: Range(1, 100000)] [property: Description("Ticks of one training cycle of a soldier at its garrison building (job train).")] int TrainCycleTicks,
-    [property: Range(1, 1000)] [property: Description("Training cycles of a melee soldier for one level of its skill.")] int TrainCyclesPerLevel,
-    [property: Range(1, 1000)] [property: Description("Cycles a shooter stands at its post for one level of its skill.")] int PostCyclesPerLevel,
-    [property: Range(0, 20)] [property: Description("Training raises the skill up to this level, no higher.")] int TrainSkillCap,
+    [property: Range(1, 100000)] [property: Description("Step 4, wave 4.6 (CUT-16): ticks of one round of a soldier's service at its garrison building; the service teaches nothing.")] int ServiceTicks,
     [property: RegularExpression(ContentId.Pattern)] string HeroUnit,
     [property: RegularExpression(ContentId.Pattern)] string VillagerUnit,
     [property: Range(1, 8)] [property: Description("Iteration 2 (Б1): most melee fighters at one target at once, on free tiles next to it.")]
@@ -287,7 +285,11 @@ public sealed record CombatBalanceDef(
     [property: Description("Iteration 2 (Б7, 03_combat_design §3.2, §16 п. 2): the squads as entities: their size, the flank and rear, the turn, the charge, who pursues.")]
     SquadsDef? Squads = null,
     [property: Description("Iteration 2 (Б8, 03_combat_design §3.4, §16 п. 1): the morale of a squad, its states and what moves it.")]
-    MoraleDef? Morale = null) : IContentDef
+    MoraleDef? Morale = null,
+    [property: Description("Step 4, wave 4.5 (A3-22): the levy of the countryside — recruits who are no residents; omitted: no levy, the army comes only out of the residents.")]
+    LevyDef? Levy = null,
+    [property: Description("Step 4, wave 4.17 (A3-29): a share of the player's fallen fighters is carried off wounded and rises again; omitted: every fallen fighter dies.")]
+    WoundedDef? Wounded = null) : IContentDef
 {
     /// <summary>The soldiers' rules (<see cref="Soldiers"/>); the content check makes sure the data gives them.</summary>
     /// <exception cref="InvalidOperationException">The definition has no soldiers' rules (only a definition built in code can lack them).</exception>
@@ -327,6 +329,102 @@ public sealed record CombatBalanceDef(
             foreach ((string path, string message) in morale.CheckConsistency())
             {
                 yield return ($"morale.{path}", message);
+            }
+        }
+
+        if (Levy is { } levy)
+        {
+            foreach ((string path, string message) in levy.CheckConsistency())
+            {
+                yield return ($"levy.{path}", message);
+            }
+        }
+
+        if (Squads is { } squads)
+        {
+            foreach ((string path, string message) in squads.CheckConsistency())
+            {
+                yield return ($"squads.{path}", message);
+            }
+        }
+
+        if (Wounded is { MinDays: var min, MaxDays: var max } && min > max)
+        {
+            yield return ("wounded.minDays", "minDays must not be above maxDays.");
+        }
+    }
+}
+
+/// <summary>
+/// The wounded (concept rework step 4, wave 4.17, A3-29), section <c>wounded</c> of <c>data/balance/combat.json</c>: a fighter of the player (a
+/// soldier, a serviceman of the levy, a villager called to arms or marching with a campaign) who falls in a battle of the player is carried off
+/// wounded with the chance <paramref name="ShareOfFallenPermille"/> instead of dying. It leaves the field like the fallen and needs
+/// <paramref name="MinDays"/> to <paramref name="MaxDays"/> days of care: in a bed of an infirmary (<see cref="BuildingLevelDef.Beds"/>), twice as
+/// fast with a healer at work (<paramref name="HealerSpeedPermille"/>), or in the wagon train of a campaign (<paramref name="PlacesPerWagon"/> a
+/// wagon; a campaign without room leaves its fallen to die, as before). Without a free bed it lies at home <paramref name="HomeDays"/> days and
+/// dies of its wounds with the chance <paramref name="HomeDeathPermille"/>. All numbers are provisional ([предложение], P-346).
+/// </summary>
+/// <param name="ShareOfFallenPermille">Thousandths of the player's fallen fighters carried off wounded.</param>
+/// <param name="MinDays">Fewest days of care in a bed or a wagon.</param>
+/// <param name="MaxDays">Most days of care in a bed or a wagon.</param>
+/// <param name="HomeDays">Days of care at home, without a bed.</param>
+/// <param name="HomeDeathPermille">Thousandths of the wounded at home who die of their wounds.</param>
+/// <param name="HealerSpeedPermille">Pace of the care in an infirmary while a healer is at work in the town, in thousandths (2000: twice as fast).</param>
+/// <param name="PlacesPerWagon">Wounded one wagon of a campaign's train carries home.</param>
+public sealed record WoundedDef(
+    [property: Range(0, 1000)] [property: Description("Thousandths of the player's fallen fighters carried off wounded.")] int ShareOfFallenPermille,
+    [property: Range(1, 30)] [property: Description("Fewest days of care in a bed or a wagon.")] int MinDays,
+    [property: Range(1, 30)] [property: Description("Most days of care in a bed or a wagon.")] int MaxDays,
+    [property: Range(1, 60)] [property: Description("Days of care at home, without a bed.")] int HomeDays,
+    [property: Range(0, 1000)] [property: Description("Thousandths of the wounded at home who die of their wounds.")] int HomeDeathPermille,
+    [property: Range(1000, 10000)] [property: Description("Pace of the care in an infirmary while a healer is at work, in thousandths (2000: twice as fast).")] int HealerSpeedPermille,
+    [property: Range(0, 100)] [property: Description("Wounded one wagon of a campaign's train carries home; 0: a campaign carries none.")] int PlacesPerWagon)
+    : IContentSection;
+
+/// <summary>
+/// The levy of the countryside (concept rework step 4, wave 4.5, A3-22, owner's decision Р1: the army grows out of a levy, not out of a town of
+/// 500), section <c>levy</c> of <c>data/balance/combat.json</c>. Every Monday morning the countryside sends recruits into the levy's pool: so many
+/// by the level of the town hall (<paramref name="WeeklyByHall"/>, hall I first), <paramref name="PerTakenCamp"/> for every camp the player holds
+/// and <paramref name="PerAllyVillage"/> for every village of the good side in alliance with it; the pool holds at most
+/// <paramref name="PoolMaxWeeks"/> weeks of that. A barracks trains a recruit of the pool in <paramref name="TrainDays"/> days into a serviceman: a
+/// soldier who is no resident (no house, no tax, outside the residents' limit and the arrivals), eats from the storages and draws a soldier's
+/// pay. A recruit comes with a spear (<paramref name="Profession"/>); a guard or an archer still takes a sword or a bow out of the storage.
+/// All numbers are provisional ([предложение], P-333).
+/// </summary>
+/// <param name="WeeklyByHall">Recruits a week by the level of the town hall: the first entry for hall I (a campfire sends none).</param>
+/// <param name="PerTakenCamp">Recruits a week for every camp the player took (wave 4.13, <c>TakeRules</c>).</param>
+/// <param name="PerAllyVillage">Recruits a week for every village of the good side whose faction is in alliance with the player.</param>
+/// <param name="PoolMaxWeeks">The pool holds at most this many weeks of recruits (the weekly gain now times this).</param>
+/// <param name="TrainDays">Days a barracks trains a recruit of the pool before it serves.</param>
+/// <param name="Profession">The soldier's profession a recruit serves as without a weapon of the storage: the spearman.</param>
+public sealed record LevyDef(
+    [property: Description("Recruits a week by the level of the town hall: the first entry for hall I (a campfire sends none).")] IReadOnlyList<int> WeeklyByHall,
+    [property: Range(0, 100)] [property: Description("Recruits a week for every camp the player holds.")] int PerTakenCamp,
+    [property: Range(0, 100)] [property: Description("Recruits a week for every village of the good side in alliance with the player.")] int PerAllyVillage,
+    [property: Range(1, 52)] [property: Description("The pool holds at most this many weeks of recruits.")] int PoolMaxWeeks,
+    [property: Range(0, 30)] [property: Description("Days a barracks trains a recruit of the pool before it serves.")] int TrainDays,
+    [property: RegularExpression(ContentId.Pattern)] [property: Description("The soldier's profession of a recruit without a weapon of the storage (the spearman).")] string Profession)
+    : IContentSection
+{
+    /// <summary>Checks the weekly list: at least one entry, none below 0 or above 1000, not falling with the hall.</summary>
+    /// <returns>(JSON path below the section, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        IReadOnlyList<int> weekly = WeeklyByHall ?? [];
+        if (weekly.Count == 0)
+        {
+            yield return ("weeklyByHall", "the levy needs at least one weekly number (hall I).");
+        }
+
+        for (int i = 0; i < weekly.Count; i++)
+        {
+            if (weekly[i] is < 0 or > 1000)
+            {
+                yield return ($"weeklyByHall[{i}]", "a weekly number is 0..1000.");
+            }
+            else if (i > 0 && weekly[i] < weekly[i - 1])
+            {
+                yield return ($"weeklyByHall[{i}]", "a higher hall must not send fewer recruits.");
             }
         }
     }
@@ -375,14 +473,107 @@ public sealed record SquadsDef(
     [property: Range(0, 16)] [property: Description("How far from its slot a member of a holding squad fights.")] int SlotLeashTiles,
     [property: Range(0, 1000)] [property: Description("Morale a squad loses once when ordered to fall back.")] int RetreatMoralePenalty,
     [property: Range(1, 32)] [property: Description("How far beside the target squad the waypoint of a flank lies.")] int FlankOffsetTiles,
-    [property: Range(0, 16)] [property: Description("Most orders queued behind a squad's order (Shift).")] int QueueMax) : IContentSection
+    [property: Range(0, 16)] [property: Description("Most orders queued behind a squad's order (Shift).")] int QueueMax,
+    [property: Description("Step 4, wave 4.6 (A3-28, CUT-16): the stars of a regiment of the player, earned in battles; omitted: no stars.")]
+    VeteransDef? Veterans = null,
+    [property: Description("Step 4, wave 4.6 (A3-25): how a deployed army of the player falls into wings; omitted: no wings.")]
+    WingsDef? Wings = null) : IContentSection
 {
     /// <summary>True when the unit <paramref name="id"/> charges.</summary>
     public bool Charges(string id) => ChargeUnits.Contains(id, StringComparer.Ordinal);
 
     /// <summary>True when the unit <paramref name="id"/> pursues fleeing fighters.</summary>
     public bool Pursues(string id) => PursueUnits.Contains(id, StringComparer.Ordinal);
+
+    /// <summary>Checks the stars' thresholds.</summary>
+    /// <returns>(JSON path below the section, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        if (Veterans is { } veterans)
+        {
+            foreach ((string path, string message) in veterans.CheckConsistency())
+            {
+                yield return ($"veterans.{path}", message);
+            }
+        }
+    }
 }
+
+/// <summary>
+/// The stars of a regiment (concept rework step 4, wave 4.6, A3-28 «звёзды ветеранов», CUT-16 «солдат растёт в боях»), section
+/// <c>squads.veterans</c> of <c>data/balance/combat.json</c>: a squad of the player earns star <c>n</c> (1 to <see cref="MaxStars"/>) once it
+/// fought <c>Battles[n − 1]</c> battles and its members killed <c>Kills[n − 1]</c> enemies; every star adds <see cref="AttackPermille"/> to the
+/// damage of its members' blows and shots and <see cref="MoralePermille"/> to its start morale. All numbers are provisional ([предложение], P-334).
+/// </summary>
+/// <param name="Battles">Battles a squad must have fought for each star, the first star first; ascending.</param>
+/// <param name="Kills">Enemies its members must have killed for each star; ascending, as many as <paramref name="Battles"/>.</param>
+/// <param name="AttackPermille">Damage added per star, in thousandths of the blow's.</param>
+/// <param name="MoralePermille">Start morale added per star, in thousandths of the unit's start.</param>
+public sealed record VeteransDef(
+    [property: Description("Battles a squad must have fought for each star, the first star first; ascending.")] IReadOnlyList<int> Battles,
+    [property: Description("Enemies its members must have killed for each star; ascending, as many as battles.")] IReadOnlyList<int> Kills,
+    [property: Range(0, 1000)] [property: Description("Damage added per star, in thousandths of the blow's.")] int AttackPermille,
+    [property: Range(0, 1000)] [property: Description("Start morale added per star, in thousandths of the unit's start.")] int MoralePermille) : IContentSection
+{
+    /// <summary>The most stars a squad can earn.</summary>
+    public int MaxStars => Math.Min(Battles?.Count ?? 0, Kills?.Count ?? 0);
+
+    /// <summary>The stars earned by <paramref name="battles"/> battles and <paramref name="kills"/> kills (0 to <see cref="MaxStars"/>).</summary>
+    public int StarsFor(int battles, int kills)
+    {
+        int stars = 0;
+        while (stars < MaxStars && battles >= Battles[stars] && kills >= Kills[stars])
+        {
+            stars++;
+        }
+
+        return stars;
+    }
+
+    /// <summary>Checks the thresholds: 1 to 3 stars, both lists as long, ascending, none below 1.</summary>
+    /// <returns>(JSON path below the section, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        IReadOnlyList<int> battles = Battles ?? [];
+        IReadOnlyList<int> kills = Kills ?? [];
+        if (battles.Count is < 1 or > SquadRecordLimits.MaxStars || kills.Count != battles.Count)
+        {
+            yield return ("battles", $"1 to {SquadRecordLimits.MaxStars} stars, with as many kill thresholds as battle thresholds.");
+            yield break;
+        }
+
+        for (int i = 0; i < battles.Count; i++)
+        {
+            if (battles[i] < 1 || kills[i] < 0 || (i > 0 && (battles[i] < battles[i - 1] || kills[i] < kills[i - 1])))
+            {
+                yield return ($"battles[{i}]", "the thresholds start at 1 battle and do not fall from star to star.");
+            }
+        }
+    }
+}
+
+/// <summary>Limits of a squad's saved fields (step 4, wave 4.6).</summary>
+public static class SquadRecordLimits
+{
+    /// <summary>The most stars any data may give (A3-28: 0–3).</summary>
+    public const int MaxStars = 3;
+}
+
+/// <summary>
+/// The wings of a deployed army (concept rework step 4, wave 4.6, A3-25), section <c>squads.wings</c> of <c>data/balance/combat.json</c>: when a
+/// battle of the player begins, its squads fall into the left wing, the center, the right wing, the reserve and the engines by where their
+/// leaders stand against the axis from the army's camp (the city in a defence) to the target. Seen from the target, a squad within the angle
+/// whose cosine is <see cref="CenterCosPermille"/> of the axis is the center; one more than <see cref="ReserveTiles"/> behind the camp is the
+/// reserve; the others are the wings by their side. An army of at least <see cref="MinSquads"/> squads in one heap (no wing by position) is
+/// cut into thirds by its squads' side. Integers only (dot and cross products). All numbers are provisional ([предложение], P-334).
+/// </summary>
+/// <param name="CenterCosPermille">Cosine (thousandths) of the half-angle of the center, seen from the target.</param>
+/// <param name="ReserveTiles">A squad farther than this behind the camp, along the axis, is the reserve.</param>
+/// <param name="MinSquads">An army of at least this many squads of the line is cut into thirds when no squad stands on a wing.</param>
+public sealed record WingsDef(
+    [property: Range(0, 1000)] [property: Description("Cosine (thousandths) of the half-angle of the center, seen from the target.")] int CenterCosPermille,
+    [property: Range(0, 256)] [property: Description("A squad farther than this behind the camp, along the axis, is the reserve.")] int ReserveTiles,
+    [property: Range(2, 64)] [property: Description("An army of at least this many squads of the line is cut into thirds when no squad stands on a wing.")] int MinSquads) : IContentSection;
 
 /// <summary>
 /// The morale of a squad (iteration 2, Б8, 03_combat_design §3.4 and §16 п. 1, ADR 0034), section <c>morale</c> of
@@ -651,26 +842,13 @@ public sealed record CounterDef(
 /// The roles a resident is recruited for (<see cref="Sim.RecruitSoldierCommand"/>): the soldier's profession and the item an
 /// ordinary resident must be given for it (taken out of a storage, never given back): a sword for a guard, a bow for an archer.
 /// </param>
-/// <param name="DrillCycles">A barracks soldier drills this many training cycles of every <c>drillCycles + patrolCycles</c>...</param>
-/// <param name="PatrolCycles">...and patrols the rest of them (the soldiers of a garrison take turns, by their place in the crew).</param>
-/// <param name="PatrolStopTicks">Ticks a patrolling soldier stands at each waypoint.</param>
-/// <param name="PatrolStopsPerCycle">Waypoint stops that count as one training cycle towards the skill (patrol trains more slowly than drill).</param>
-/// <param name="PatrolInsetTiles">The patrol's points on the territory border lie this many tiles inside it.</param>
-/// <param name="PatrolBorderPoints">
-/// Points on the territory border the patrol visits (evenly around it), besides the gates, towers and outposts; with walls
-/// the patrol walks this many points along the wall tops instead (25.10.2026).
-/// </param>
+/// <remarks>Step 4, wave 4.6 (CUT-16): the drill cycles and the patrol are gone; a soldier serves at its place and grows in battles.</remarks>
 public sealed record SoldierRulesDef(
     [property: Description("The roles a resident is recruited for: the soldier's profession and the weapon an ordinary resident is given for it (taken out of a storage, never given back).")]
-    IReadOnlyList<RecruitDef> Recruits,
-    [property: Range(1, 1000)] [property: Description("A barracks soldier drills this many cycles of every drillCycles + patrolCycles...")] int DrillCycles,
-    [property: Range(0, 1000)] [property: Description("...and patrols the rest (0: no patrol).")] int PatrolCycles,
-    [property: Range(1, 100000)] [property: Description("Ticks a patrolling soldier stands at each waypoint.")] int PatrolStopTicks,
-    [property: Range(1, 100)] [property: Description("Waypoint stops that count as one training cycle towards the skill.")] int PatrolStopsPerCycle,
-    [property: Range(0, 64)] [property: Description("The patrol's border points lie this many tiles inside the territory.")] int PatrolInsetTiles,
-    [property: Range(0, 32)] [property: Description("Points on the territory border (or along the wall tops) the patrol visits, besides the gates, towers and outposts.")] int PatrolBorderPoints)
+    IReadOnlyList<RecruitDef> Recruits)
     : IContentSection
 {
+
     /// <summary>The weapon a resident recruited as <paramref name="profession"/> is given; null when no role has that profession.</summary>
     public string? WeaponFor(string profession)
     {
@@ -850,7 +1028,9 @@ public sealed record SiegeBalanceDef(
     [property: Description("Wave 4a (Б14): the mantlet's cover arc and the push slowdown; omitted: no mantlets.")]
     MantletDef? Mantlet = null,
     [property: Description("Wave 4a (Б15): the ballista a tower of the second level is fitted with; omitted: no fits.")]
-    BallistaFitDef? BallistaFit = null) : IContentDef
+    BallistaFitDef? BallistaFit = null,
+    [property: Description("Step 4, wave 4.12 (A3-09): the siege platform by the field camp of a campaign (trebuchet, siege tower) built from the train's stock; omitted: none.")]
+    PlatformDef? Platform = null) : IContentDef
 {
     /// <summary>True when fire is switched on by the data (never today).</summary>
     public bool FireEnabled => Fire is { Enabled: true };
@@ -899,8 +1079,75 @@ public sealed record SiegeBalanceDef(
                 }
             }
         }
+
+        if (Platform is { } platform)
+        {
+            if (platform.SiteTiles > platform.RadiusTiles)
+            {
+                yield return ("platform.siteTiles", "platform.siteTiles must not be above platform.radiusTiles.");
+            }
+
+            for (int i = 0; i < platform.Engines.Count; i++)
+            {
+                if (platform.Engines.Take(i).Any(e => string.Equals(e.Unit, platform.Engines[i].Unit, StringComparison.Ordinal)))
+                {
+                    yield return ($"platform.engines[{i}]", $"Platform engine '{platform.Engines[i].Unit}' is listed twice.");
+                }
+            }
+        }
     }
 }
+
+/// <summary>
+/// Step 4, wave 4.12 (A3-09): the siege platform. While the player's campaign stands in its field camp the player orders a big engine built on a ground
+/// tile within <paramref name="RadiusTiles"/> of the camp (<see cref="Sim.BuildEngineCommand"/> with a tile, <see cref="Raids.SiegePlatformRules"/>); its
+/// <see cref="PlatformEngineDef.Stock"/> units of the train's siege stock are paid at once, the items of <paramref name="Timber"/> first. The work goes on
+/// only while <paramref name="BuildersMin"/> melee fighters of the campaign stand by the site; an enemy within <paramref name="RuinRadiusTiles"/> of it
+/// ruins it (the stock is lost). A finished siege tower that reaches the foot of a wall lays a bridge of <paramref name="BridgeWidthTiles"/> ladders that
+/// the defenders cannot push off. The engines of the campaign by the field camp below half their health are mended there: <paramref name="RepairHpPerHour"/> health an hour for
+/// <paramref name="RepairStockPerHour"/> units of stock.
+/// </summary>
+/// <param name="RadiusTiles">Chebyshev distance from the field camp within which a site may stand.</param>
+/// <param name="SiteTiles">Where the camp's card puts a site: this many tiles behind the field camp (away from the target and its archers).</param>
+/// <param name="BuildersMin">Melee fighters of the campaign by the site (Chebyshev 1) the work needs to go on.</param>
+/// <param name="RuinRadiusTiles">Chebyshev distance from a site within which an enemy fighter ruins it.</param>
+/// <param name="BridgeWidthTiles">Ladders a siege tower lays side by side at the wall.</param>
+/// <param name="Timber">The items of the train's stock a platform's work is paid with first (the rest of the stock after them).</param>
+/// <param name="Engines">The engines the platform builds.</param>
+/// <param name="RepairHpPerHour">Health an engine by the field camp gets back an hour; 0: no repair.</param>
+/// <param name="RepairStockPerHour">Units of the train's stock an hour of repair takes.</param>
+/// <param name="ReserveStock">Units of the train's stock the platform's guns never shoot away (left for the storm's ladders); 0: they shoot it all.</param>
+public sealed record PlatformDef(
+    [property: Range(1, 32)] int RadiusTiles,
+    [property: Range(0, 32)] int SiteTiles,
+    [property: Range(1, 32)] int BuildersMin,
+    [property: Range(1, 8)] int RuinRadiusTiles,
+    [property: Range(1, 8)] int BridgeWidthTiles,
+    [property: Description("The items of the train's stock a work is paid with first (timber), the rest of the stock after them.")] IReadOnlyList<string> Timber,
+    [property: Description("The engines the platform builds.")] IReadOnlyList<PlatformEngineDef> Engines,
+    [property: Range(0, 100000)] [property: Description("Health an engine of the campaign by the field camp gets back an hour; 0: no repair.")] int RepairHpPerHour = 0,
+    [property: Range(0, 1000)] [property: Description("Units of the train's siege stock an hour of repair takes.")] int RepairStockPerHour = 0,
+    [property: Range(0, 10000)] [property: Description("Units of the train's siege stock the platform's guns never shoot away: left for the storm's ladders. 0: they shoot it all.")] int ReserveStock = 0) : IContentSection
+{
+    /// <summary>The entry of <paramref name="unitId"/>, or null.</summary>
+    public PlatformEngineDef? EngineOf(string? unitId) => Engines.FirstOrDefault(e => string.Equals(e.Unit, unitId, StringComparison.Ordinal));
+}
+
+/// <summary>An engine the siege platform builds (step 4, wave 4.12, A3-09).</summary>
+/// <param name="Unit">The engine's unit (one with <see cref="UnitDef.Engine"/>).</param>
+/// <param name="Stock">Units of the train's siege stock one costs.</param>
+/// <param name="BuildTicks">Ticks of work (with the builders by the site) one takes.</param>
+/// <param name="MaxPerCampaign">Most of the unit one campaign builds (ruined sites do not count).</param>
+/// <param name="ShotCost">What one shot of the finished engine takes out of the train's stock (the trebuchet: three stones); omitted: free.</param>
+/// <param name="AimFirst">The kind of defense the finished engine strikes first when one is in its reach (the trebuchet: towers); omitted: the nearest.</param>
+public sealed record PlatformEngineDef(
+    [property: RegularExpression(ContentId.Pattern)] string Unit,
+    [property: Range(1, 10000)] int Stock,
+    [property: Range(1, 1000000)] int BuildTicks,
+    [property: Range(1, 16)] int MaxPerCampaign,
+    [property: Description("What one shot of the finished engine takes out of the train's stock; omitted: free.")] IReadOnlyList<ItemAmountDef>? ShotCost = null,
+    [property: RegularExpression("^(wall|tower|gate)$")]
+    [property: Description("The kind of defense the finished engine strikes first when one is in its reach; omitted: the nearest.")] string? AimFirst = null) : IContentSection;
 
 /// <summary>
 /// Stones from the wall (wave 5b-1, 06_siege_research §2.2 «Камни со стены»): a melee defender standing on a wall or a tower
@@ -965,6 +1212,10 @@ public sealed record OilDef(
 /// <param name="Era">Wave 4a (Б14): the era the settlement must have reached to order the engine (the catapult: <c>fortress</c>, the town hall III); omitted: none beyond the building's own.</param>
 /// <param name="RequiresBlueprint">Wave 4a (Б14, 05_progression §9 п. 6): true when the engine can be ordered only once its blueprint is known (<see cref="EngineBlueprintDef"/>).</param>
 /// <param name="ShotCost">Wave 4a (Б14): what one shot of the finished engine takes out of the storages (the catapult: one stone); omitted or empty: free.</param>
+/// <param name="BlueprintDiscountPermille">
+/// Step 4, wave 4.4 (A3-06): the share of <paramref name="Cost"/> a known blueprint takes off, in thousandths (the catapult: 500, half the price;
+/// <see cref="Siege.Engines.EngineRules.CostOf"/>); 0: nothing.
+/// </param>
 public sealed record EngineDef(
     [property: RegularExpression(ContentId.Pattern)] string Unit,
     [property: RegularExpression(ContentId.Pattern)] string Building,
@@ -977,7 +1228,10 @@ public sealed record EngineDef(
     [property: Description("Wave 4a (Б14): true when the engine can be ordered only once its blueprint is known (loot.json engineBlueprints).")]
     bool RequiresBlueprint = false,
     [property: Description("Wave 4a (Б14): what one shot of the finished engine takes out of the storages (the catapult: one stone); omitted: free.")]
-    IReadOnlyList<ItemAmountDef>? ShotCost = null) : IContentSection;
+    IReadOnlyList<ItemAmountDef>? ShotCost = null,
+    [property: Range(0, 1000)]
+    [property: Description("Step 4 (A3-06): the share of the cost the known blueprint takes off, in thousandths (500: half the price; each amount rounded up); 0: the blueprint gives nothing off (provisional).")]
+    int BlueprintDiscountPermille = 0) : IContentSection;
 
 /// <summary>
 /// The mantlet (wave 4a, Б14, 03_combat_design §6.2 and §16 п. 7): a shield on wheels covers the tiles in an arc behind it; the squad

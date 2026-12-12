@@ -11,9 +11,9 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Gameplay;
 
 /// <summary>
-/// Wave 6 screenshots (<c>UI_SHOTS_SCENE=pacify</c>): the living world. The target card with the third aim «Подчинить» (its words
-/// and its tooltip), the camp that pays tribute under the banner of tribute, the letter «Лагерь покорён», the factions window with the
-/// subjugated camp and its «Отпустить лагерь», and with the captives of a beaten raid and their two buttons. The world is made by
+/// Wave 6 screenshots (<c>UI_SHOTS_SCENE=pacify</c>; step 4 wave 4.13: «Взять»): the living world. The target card with the two aims
+/// «Разорить» and «Взять» (their tooltips), the hold, the letter of the taken camp, the camp under the player's banner, the factions window
+/// with the taken camp and its «Отпустить лагерь», and with the captives of a beaten raid and their two buttons. The world is made by
 /// <see cref="PacifyScenario"/> through Core's rules. Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
@@ -43,23 +43,28 @@ public partial class UiShots
             view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(hero.TileX, hero.TileY);
             await Frames(8);
-            // Wave 3b: the target card of the world map with the aim «Подчинить» (the HUD panel before).
+            // Wave 3b: the target card of the world map; step 4 wave 4.13 (A3-21): two aims, «Разорить» and «Взять».
             if (_root.OpenTarget(camp.Id) is { } card)
             {
-                card.Choose(AssaultMode.Subjugate);
-                await Frames(6);
-                await Shot("w6_01_campaign_subjugate");
-
-                // The tooltip of the third aim: what it gives and costs.
-                Hover(card.GetNode<Control>("Column/TargetAim/Option2").GetGlobalRect().GetCenter());
+                await Frames(6); // the card lays itself out first; a hover before it shows no tooltip
+                Hover(new Vector2(40, 40));
+                await Frames(4);
+                Hover(card.GetNode<Control>("Column/TargetAim/Option0").GetGlobalRect().GetCenter());
                 await Seconds(1.6);
-                await Shot("w6_02_subjugate_tooltip");
+                await Shot("w4_13_01_card_plunder_tooltip");
+                card.Choose(AssaultMode.Take);
+                await Frames(6);
+
+                // The tooltip of «Взять»: what it gives and costs.
+                Hover(card.GetNode<Control>("Column/TargetAim/Option1").GetGlobalRect().GetCenter());
+                await Seconds(1.6);
+                await Shot("w4_13_02_card_take_tooltip");
                 Hover(new Vector2(40, 40));
                 card.Window?.Close();
             }
 
             // The campaign with the new aim, stepped in chunks so the director sees every moment.
-            _host.Send(new CampaignSetCommand(camp.Id, FactionNames.AssaultModes[(int)AssaultMode.Subjugate], new UnitSelection([])));
+            _host.Send(new CampaignSetCommand(camp.Id, FactionNames.AssaultModes[(int)AssaultMode.Take], new UnitSelection([])));
             sim.Step(2);
             if (!CampaignRules.TryGet(world, out _))
             {
@@ -77,7 +82,7 @@ public partial class UiShots
             view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(camp.X, camp.Y + 4);
             await Frames(6);
-            await Shot("w6_03_hold_panel");
+            await Shot("w4_13_03_hold");
 
             Step(sim, () => PacifyScenario.IsSubjugated(world, camp.Id), 15000);
             for (int i = 0; i < 300 && !director.Letter.Visible; i++)
@@ -86,7 +91,7 @@ public partial class UiShots
             }
 
             await Seconds(12);
-            await Shot("w6_04_letter_subjugated");
+            await Shot("w4_13_04_letter_taken");
             await Settle(director);
 
             view.Camera.SetZoom(4f);
@@ -98,7 +103,7 @@ public partial class UiShots
                 GD.Print($"UI_SHOTS pacify: banner at {banner.GlobalPosition} visible {banner.IsVisibleInTree()} region {banner.RegionRect} offset {banner.Offset} zoom {view.Camera.Zoom}");
             }
 
-            await Shot("w6_05_banner_of_tribute");
+            await Shot("w4_13_05_banner_taken");
 
             // The captives of a beaten test raid (the real raids stop once the only camp pays tribute).
             if (PacifyScenario.TakeCaptives(_host) is { } noCaptive)
@@ -116,7 +121,7 @@ public partial class UiShots
             FactionIds.TryOfRace(sim.Content, "orc", out byte orc);
             factions.Select(orc);
             await Frames(8);
-            await Shot("w6_06_factions_orcs");
+            await Shot("w4_13_06_factions_taken");
             GD.Print("UI_SHOTS pacify: events " + string.Join(" ", world.FactionEvents.Select(e => e.Kind.ToString())));
         }
         catch (Exception e)

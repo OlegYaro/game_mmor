@@ -252,6 +252,12 @@ public enum BuildResult : byte
     /// (nothing inside it) or longer than <see cref="Content.ConstructionBalanceDef.RingMaxSide"/>.
     /// </summary>
     RingSize = 57,
+
+    /// <summary>
+    /// Step 4, wave 4.5 (A3-22): <see cref="Sim.RecruitSoldierCommand"/> without a resident takes a recruit of the levy
+    /// (<see cref="Army.LevyRules"/>), and the levy's pool is empty (or the data has no levy). Wait for Monday's recruits, or hire a resident.
+    /// </summary>
+    NoLevy = 58,
 }
 
 /// <summary>

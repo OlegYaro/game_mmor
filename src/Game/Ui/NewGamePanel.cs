@@ -3,6 +3,7 @@ using Core.Sim;
 using Game.Menu;
 using Game.Sim;
 using Game.Ui.Kit;
+using Game.World;
 using Godot;
 
 namespace Game.Ui;
@@ -28,6 +29,8 @@ public partial class NewGamePanel : MenuWindow
     private readonly MenuItemButton _start;
     private readonly Segmented _scouting;
     private readonly Label _scoutingDesc;
+    private CrestView _armsView = null!;
+    private int _armsIndex;
     private Segmented? _mode;
     private string[] _modeIds = [];
     private Difficulty _difficulty = Difficulty.Normal;
@@ -102,7 +105,12 @@ public partial class NewGamePanel : MenuWindow
         var seedRow = new HBoxContainer { Name = "SeedRow", MouseFilter = MouseFilterEnum.Ignore };
         _seed = new LineEdit { Name = "Seed", SizeFlagsHorizontal = SizeFlags.ExpandFill, MaxLength = 40, CustomMinimumSize = new Vector2(0, Tok.FieldHeight) };
         _seed.TextSubmitted += _ => Start();
-        _seed.TextChanged += _ => ShowSummary();
+        _seed.TextChanged += _ =>
+        {
+            _armsIndex = 0;
+            ShowSummary();
+            ShowArms();
+        };
         seedRow.AddChild(_seed);
         var random = new MenuItemButton("NewGameRandom", ButtonKind.Secondary, "ui.newgame.random", "state_rise");
         random.Pressed += Randomize;
@@ -111,6 +119,26 @@ public partial class NewGamePanel : MenuWindow
         Label seedHint = UiTheme.Label("ui.newgame.seed_hint", UiTheme.Muted);
         seedHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         third.AddChild(seedHint);
+
+        // Step 4 wave 4.8 (VIS-15): the arms of the family — by the seed unless the player picks others.
+        third.AddChild(MenuKit.Gap(0, Tok.SpaceS));
+        third.AddChild(MenuKit.Section("ui.newgame.arms"));
+        var armsRow = new HBoxContainer { Name = "ArmsRow", MouseFilter = MouseFilterEnum.Ignore };
+        _armsView = new CrestView(Tok.IconL * 2) { Name = "ArmsView", SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        armsRow.AddChild(_armsView);
+        var armsWords = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        Label armsHint = UiTheme.Label("ui.newgame.arms_hint", UiTheme.Muted);
+        armsHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        armsWords.AddChild(armsHint);
+        var another = new MenuItemButton("NewGameArms", ButtonKind.Secondary, "ui.newgame.arms_other", "state_rise");
+        another.Pressed += () =>
+        {
+            _armsIndex++;
+            ShowArms();
+        };
+        armsWords.AddChild(another);
+        armsRow.AddChild(armsWords);
+        third.AddChild(armsRow);
         third.AddChild(MenuKit.Gap(0, Tok.SpaceS));
         third.AddChild(MenuKit.Section("ui.newgame.summary"));
         _summary = new VBoxContainer { Name = "Summary", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
@@ -166,8 +194,33 @@ public partial class NewGamePanel : MenuWindow
     public LineEdit SeedBox => _seed;
 
     /// <summary>Puts a fresh random seed into the box (the UI default only).</summary>
-    public void Randomize() =>
+    public void Randomize()
+    {
         _seed.Text = (((ulong)GD.Randi() << 32) | GD.Randi()).ToString(CultureInfo.InvariantCulture);
+        _armsIndex = 0;
+        ShowArms();
+    }
+
+    /// <summary>The arms of the family the start would make: the seed's (variant 0) or the one the player cycled to (VIS-15).</summary>
+    public FamilyArms ChosenArms => SeedText.TryParse(_seed.Text, out ulong seed) ? FamilyCrest.Variant(seed, _armsIndex) : FamilyCrest.Variant(0, _armsIndex);
+
+    /// <summary>The shield shown in the panel (smoke tests and review shots).</summary>
+    public CrestView ArmsView => _armsView;
+
+    /// <summary>Cycles to the next arms, as the button does (smoke tests).</summary>
+    public void NextArms()
+    {
+        _armsIndex++;
+        ShowArms();
+    }
+
+    private void ShowArms()
+    {
+        if (_armsView is not null)
+        {
+            _armsView.Family = ChosenArms;
+        }
+    }
 
     /// <summary>Nothing to focus on open: the seed box takes the keys only when clicked (N, Enter and Esc stay the menu's).</summary>
     public void FocusSeed() => _seed.ReleaseFocus();
@@ -181,6 +234,8 @@ public partial class NewGamePanel : MenuWindow
             SeedText.TryParse(_seed.Text, out seed);
         }
 
+        // Step 4 wave 4.8 (VIS-15): a chosen coat of arms is written next to the save when the host starts the game; the seed's needs no file.
+        FamilyArmsStore.Pending = _armsIndex > 0 ? FamilyCrest.Variant(seed, _armsIndex) : null;
         StartRequested?.Invoke(new NewGameOptions(seed, _size, _difficulty), new PartyChoice(ChosenMode, EasyScouting));
     }
 

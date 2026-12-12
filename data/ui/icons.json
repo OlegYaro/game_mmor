@@ -37,7 +37,8 @@
     "archer": "prof_archer",
     "craftsman": "prof_craftsman",
     "blacksmith": "prof_blacksmith",
-    "healer": "prof_healer"
+    "healer": "prof_healer",
+    "levy": "prof_guard"
   },
   "jobs": {
     "farm": "job_farm",
@@ -91,6 +92,7 @@
     "worker": "state_worker",
     "home": "state_home",
     "health": "state_health",
+    "wounded": "state_health",
     "enter": "state_enter",
     "exit": "state_exit",
     "rise": "state_rise",
@@ -137,6 +139,7 @@
     "outpost": "cat_mining",
     "tavern": "bld_tavern",
     "chapel": "bld_chapel",
+    "infirmary": "prof_healer",
     "orc_hall": "layer_camp",
     "orc_hut": "layer_camp",
     "human_hall": "layer_settlement",

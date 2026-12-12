@@ -129,29 +129,11 @@
             "minimum": 1,
             "maximum": 1024
           },
-          "trainCycleTicks": {
+          "serviceTicks": {
             "type": "integer",
             "minimum": 1,
             "maximum": 100000,
-            "description": "Ticks of one training cycle of a soldier at its garrison building (job train)."
-          },
-          "trainCyclesPerLevel": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 1000,
-            "description": "Training cycles of a melee soldier for one level of its skill."
-          },
-          "postCyclesPerLevel": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 1000,
-            "description": "Cycles a shooter stands at its post for one level of its skill."
-          },
-          "trainSkillCap": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 20,
-            "description": "Training raises the skill up to this level, no higher."
+            "description": "Step 4, wave 4.6 (CUT-16): ticks of one round of a soldier's service at its garrison building; the service teaches nothing."
           },
           "heroUnit": {
             "type": "string",
@@ -273,52 +255,10 @@
                   "additionalProperties": false
                 },
                 "description": "The roles a resident is recruited for: the soldier's profession and the weapon an ordinary resident is given for it (taken out of a storage, never given back)."
-              },
-              "drillCycles": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000,
-                "description": "A barracks soldier drills this many cycles of every drillCycles + patrolCycles..."
-              },
-              "patrolCycles": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000,
-                "description": "...and patrols the rest (0: no patrol)."
-              },
-              "patrolStopTicks": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 100000,
-                "description": "Ticks a patrolling soldier stands at each waypoint."
-              },
-              "patrolStopsPerCycle": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 100,
-                "description": "Waypoint stops that count as one training cycle towards the skill."
-              },
-              "patrolInsetTiles": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 64,
-                "description": "The patrol's border points lie this many tiles inside the territory."
-              },
-              "patrolBorderPoints": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 32,
-                "description": "Points on the territory border (or along the wall tops) the patrol visits, besides the gates, towers and outposts."
               }
             },
             "required": [
-              "recruits",
-              "drillCycles",
-              "patrolCycles",
-              "patrolStopTicks",
-              "patrolStopsPerCycle",
-              "patrolInsetTiles",
-              "patrolBorderPoints"
+              "recruits"
             ],
             "additionalProperties": false,
             "default": null,
@@ -609,6 +549,86 @@
                 "minimum": 0,
                 "maximum": 16,
                 "description": "Most orders queued behind a squad's order (Shift)."
+              },
+              "veterans": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "battles": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Battles a squad must have fought for each star, the first star first; ascending."
+                  },
+                  "kills": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Enemies its members must have killed for each star; ascending, as many as battles."
+                  },
+                  "attackPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Damage added per star, in thousandths of the blow's."
+                  },
+                  "moralePermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Start morale added per star, in thousandths of the unit's start."
+                  },
+                  "maxStars": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "battles",
+                  "kills",
+                  "attackPermille",
+                  "moralePermille"
+                ],
+                "additionalProperties": false,
+                "default": null,
+                "description": "Step 4, wave 4.6 (A3-28, CUT-16): the stars of a regiment of the player, earned in battles; omitted: no stars."
+              },
+              "wings": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "centerCosPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Cosine (thousandths) of the half-angle of the center, seen from the target."
+                  },
+                  "reserveTiles": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 256,
+                    "description": "A squad farther than this behind the camp, along the axis, is the reserve."
+                  },
+                  "minSquads": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 64,
+                    "description": "An army of at least this many squads of the line is cut into thirds when no squad stands on a wing."
+                  }
+                },
+                "required": [
+                  "centerCosPermille",
+                  "reserveTiles",
+                  "minSquads"
+                ],
+                "additionalProperties": false,
+                "default": null,
+                "description": "Step 4, wave 4.6 (A3-25): how a deployed army of the player falls into wings; omitted: no wings."
               }
             },
             "required": [
@@ -900,6 +920,123 @@
             "default": null,
             "description": "Iteration 2 (Б8, 03_combat_design §3.4, §16 п. 1): the morale of a squad, its states and what moves it."
           },
+          "levy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "weeklyByHall": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "Recruits a week by the level of the town hall: the first entry for hall I (a campfire sends none)."
+              },
+              "perTakenCamp": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Recruits a week for every camp the player holds."
+              },
+              "perAllyVillage": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Recruits a week for every village of the good side in alliance with the player."
+              },
+              "poolMaxWeeks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 52,
+                "description": "The pool holds at most this many weeks of recruits."
+              },
+              "trainDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 30,
+                "description": "Days a barracks trains a recruit of the pool before it serves."
+              },
+              "profession": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                "description": "The soldier's profession of a recruit without a weapon of the storage (the spearman)."
+              }
+            },
+            "required": [
+              "weeklyByHall",
+              "perTakenCamp",
+              "perAllyVillage",
+              "poolMaxWeeks",
+              "trainDays",
+              "profession"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 4, wave 4.5 (A3-22): the levy of the countryside — recruits who are no residents; omitted: no levy, the army comes only out of the residents."
+          },
+          "wounded": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "shareOfFallenPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Thousandths of the player's fallen fighters carried off wounded."
+              },
+              "minDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 30,
+                "description": "Fewest days of care in a bed or a wagon."
+              },
+              "maxDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 30,
+                "description": "Most days of care in a bed or a wagon."
+              },
+              "homeDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 60,
+                "description": "Days of care at home, without a bed."
+              },
+              "homeDeathPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Thousandths of the wounded at home who die of their wounds."
+              },
+              "healerSpeedPermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 10000,
+                "description": "Pace of the care in an infirmary while a healer is at work, in thousandths (2000: twice as fast)."
+              },
+              "placesPerWagon": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Wounded one wagon of a campaign's train carries home; 0: a campaign carries none."
+              }
+            },
+            "required": [
+              "shareOfFallenPermille",
+              "minDays",
+              "maxDays",
+              "homeDays",
+              "homeDeathPermille",
+              "healerSpeedPermille",
+              "placesPerWagon"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Step 4, wave 4.17 (A3-29): a share of the player's fallen fighters is carried off wounded and rises again; omitted: every fallen fighter dies."
+          },
           "soldierRules": {
             "type": [
               "object",
@@ -909,52 +1046,10 @@
               "recruits": {
                 "$ref": "#/properties/items/items/properties/soldiers/properties/recruits",
                 "description": "The roles a resident is recruited for: the soldier's profession and the weapon an ordinary resident is given for it (taken out of a storage, never given back)."
-              },
-              "drillCycles": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000,
-                "description": "A barracks soldier drills this many cycles of every drillCycles + patrolCycles..."
-              },
-              "patrolCycles": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000,
-                "description": "...and patrols the rest (0: no patrol)."
-              },
-              "patrolStopTicks": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 100000,
-                "description": "Ticks a patrolling soldier stands at each waypoint."
-              },
-              "patrolStopsPerCycle": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 100,
-                "description": "Waypoint stops that count as one training cycle towards the skill."
-              },
-              "patrolInsetTiles": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 64,
-                "description": "The patrol's border points lie this many tiles inside the territory."
-              },
-              "patrolBorderPoints": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 32,
-                "description": "Points on the territory border (or along the wall tops) the patrol visits, besides the gates, towers and outposts."
               }
             },
             "required": [
-              "recruits",
-              "drillCycles",
-              "patrolCycles",
-              "patrolStopTicks",
-              "patrolStopsPerCycle",
-              "patrolInsetTiles",
-              "patrolBorderPoints"
+              "recruits"
             ],
             "additionalProperties": false
           },
@@ -1067,6 +1162,16 @@
                 "minimum": 0,
                 "maximum": 16,
                 "description": "Most orders queued behind a squad's order (Shift)."
+              },
+              "veterans": {
+                "$ref": "#/properties/items/items/properties/squads/properties/veterans",
+                "default": null,
+                "description": "Step 4, wave 4.6 (A3-28, CUT-16): the stars of a regiment of the player, earned in battles; omitted: no stars."
+              },
+              "wings": {
+                "$ref": "#/properties/items/items/properties/squads/properties/wings",
+                "default": null,
+                "description": "Step 4, wave 4.6 (A3-25): how a deployed army of the player falls into wings; omitted: no wings."
               }
             },
             "required": [
@@ -1463,10 +1568,7 @@
           "approachRepathTicks",
           "alarmQuietTicks",
           "maxCommandUnits",
-          "trainCycleTicks",
-          "trainCyclesPerLevel",
-          "postCyclesPerLevel",
-          "trainSkillCap",
+          "serviceTicks",
           "heroUnit",
           "villagerUnit",
           "maxMeleePerTarget",

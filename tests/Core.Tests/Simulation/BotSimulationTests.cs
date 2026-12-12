@@ -166,7 +166,7 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
         foreach (BotRaid r in run.Raids!)
         {
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"raid: warned day {r.Warned / 9000.0:F2}, arrived {r.Arrived}, {r.Fighters} fighters, {r.Points} points, ended {r.Ended}, stacks {r.Stacks}, looted {r.Looted}, beaten {r.Beaten}, soldiers left {r.SoldiersAtEnd}"));
+                $"raid: warned day {r.Warned / 9000.0:F2}, arrived {r.Arrived}, {r.Fighters} fighters, {r.Points} points, ended {r.Ended}, stacks {r.Stacks}, looted {r.Looted}, beaten {r.Beaten}, soldiers {r.SoldiersAtWarning} at the warning, {r.SoldiersAtEnd} left, step {r.Tier}, turned back: {r.Why}"));
         }
 
         // 24.10.2026 (S8): the economy holds with a garrison that does not work: at least 10 residents on day 100, never a

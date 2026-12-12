@@ -48,12 +48,16 @@ public partial class GameRoot : Node
     private SelectionBar? _selectionBar;
     private CommandOverlay? _commandOverlay;
     private SquadStrip? _squadStrip;
-    private TravelScreen? _travelScreen;
+    private TravelToasts? _travelToasts;
     private ArmyPane? _army;
     private FactionsPane? _factions;
     private HubKeys? _hubKeys;
     private Ui.Assignments.AssignmentsPanel? _assignments;
     private ResidentPlates? _plates;
+    private TrailSign? _trailSign;
+    private SmokeSign? _smokeSign;
+    private RaidReviewCard? _reviewCard;
+    private World.RaidReviewOverlay? _reviewOverlay;
     private CampaignNews? _campaignNews;
     private MorningNews? _morningNews;
     private InputMode _modeBeforeMap = InputMode.Hero;
@@ -135,8 +139,8 @@ public partial class GameRoot : Node
     /// <summary>The minimap, or null when its scene is missing.</summary>
     public MinimapView? Minimap => _minimapView;
 
-    /// <summary>The screen "В пути" (M5 slice C5); null before <see cref="_Ready"/>.</summary>
-    public TravelScreen? TravelScreen => _travelScreen;
+    /// <summary>The toasts of the travel's events (step 4 wave 4.9: the screen «В пути» is gone); null before <see cref="_Ready"/>.</summary>
+    public TravelToasts? TravelToasts => _travelToasts;
 
     /// <summary>The army in the window «Мир» (iteration 2, Б9; key V opens the window); null before <see cref="_Ready"/>.</summary>
     public ArmyPane? Army => _army;
@@ -152,6 +156,18 @@ public partial class GameRoot : Node
 
     /// <summary>The plates of the residents on the map (UI v2 wave 4); null before <see cref="_Ready"/>.</summary>
     public ResidentPlates? Plates => _plates;
+
+    /// <summary>Step 3b wave 3б.3: the sign at the end of the raiders' trail in the town (a click sends the scout on it).</summary>
+    public TrailSign? TrailSign => _trailSign;
+
+    /// <summary>Step 3b wave 3б.15 (A2-39): the sign over a camp's smoke (smoke test and screenshots).</summary>
+    public SmokeSign? SmokeSign => _smokeSign;
+
+    /// <summary>Step 3b wave 3б.16 (A2-29): the review of a raid laid over the town (smoke test and screenshots); null before <see cref="_Ready"/>.</summary>
+    public World.RaidReviewOverlay? ReviewOverlay => _reviewOverlay;
+
+    /// <summary>Step 3b wave 3б.16 (A2-29): the card of the review (smoke test and screenshots); null before <see cref="_Ready"/>.</summary>
+    public RaidReviewCard? ReviewCard => _reviewCard;
 
     /// <summary>The toasts of the player's campaign (iteration 2, wave 3b: once the panel «Свой набег»'s); null before <see cref="_Ready"/>.</summary>
     public CampaignNews? CampaignNews => _campaignNews;
@@ -179,6 +195,28 @@ public partial class GameRoot : Node
 
         map.ShowSettlement(settlement);
         return map.Card;
+    }
+
+    /// <summary>
+    /// Opens the window «Мир» on the board of the clues of the search for the raiders' camp (step 3b wave 3б.5, A2-04: the letter's «Розыск», the
+    /// advisor), of investigation <paramref name="id"/> (0: the newest open one). Returns the board, or null when the map cannot open (the battle
+    /// mode, no minimap).
+    /// </summary>
+    public World.SearchCard? OpenSearch(int id = 0)
+    {
+        if (_minimapView is null || InputState.BattleActive)
+        {
+            return null;
+        }
+
+        _minimapView.OpenWorld();
+        if (_minimapView.Window is not { } map)
+        {
+            return null;
+        }
+
+        map.ShowSearch(id);
+        return map.Search;
     }
 
     /// <summary>Centres the camera on a tile.</summary>
@@ -228,6 +266,8 @@ public partial class GameRoot : Node
 
         if (_worldView is not null)
         {
+            // Step 4 wave 4.9 (UX-28): zooming out past the widest step opens the window «Мир» (the camera's farthest step).
+            _worldView.Camera.MapRequested += () => _minimapView?.OpenWorldByZoom();
             _entities = new EntityLayer { Name = "Entities" };
             _worldView.ObjectsRoot.AddChild(_entities);
             _playerInput = new PlayerInput { Name = "PlayerInput" };
@@ -330,9 +370,9 @@ public partial class GameRoot : Node
         ui.AddChild(_selectionBar);
         _squadStrip = new SquadStrip { Name = "SquadStrip" };
         ui.AddChild(_squadStrip);
-        _travelScreen = new TravelScreen { Name = "TravelScreen" };
-        ui.AddChild(_travelScreen);
-        _travelScreen.ShownChanged += OnTravelShown;
+        // Step 4 wave 4.9 (A3-17, UX-28): no screen «В пути»; the travel's events are toasts, its picture is the map's banner.
+        _travelToasts = new TravelToasts { Name = "TravelToasts" };
+        ui.AddChild(_travelToasts);
         // UI v2 wave 5: the army and the embassies are panes of the window «Мир»; they wait in a hidden parking while it is closed and the
         // window adopts them while it is open. The keys of the places without a window of their own (H, T, O, V).
         var parking = new Control { Name = "WorldHubParking", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -358,6 +398,22 @@ public partial class GameRoot : Node
         // UI v2 wave 4: the plates under the residents and over them on the map (the unscaled screen root, like the order markers).
         _plates = new ResidentPlates { Name = ResidentPlates.NodeName };
         screen.AddChild(_plates);
+
+        // Step 3b wave 3б.16 (A2-29): the review of a raid — the diagram over the town and its card at the left. Step 4 wave 4.1 (P-324):
+        // added before the signs, so the card never covers the trail's sign.
+        _reviewCard = new RaidReviewCard();
+        screen.AddChild(_reviewCard);
+        if (_worldView is not null)
+        {
+            _reviewOverlay = new RaidReviewOverlay().Attach(_worldView, _reviewCard);
+            _worldView.AddChild(_reviewOverlay);
+        }
+
+        _trailSign = new TrailSign();
+        screen.AddChild(_trailSign);
+        _smokeSign = new SmokeSign();
+        screen.AddChild(_smokeSign);
+
         _campaignNews = new CampaignNews { Name = CampaignNews.NodeName };
         AddChild(_campaignNews);
         _morningNews = new MorningNews { Name = MorningNews.NodeName };
@@ -384,7 +440,7 @@ public partial class GameRoot : Node
     {
         // A menu (pause, console) blocks the host's speed keys; the world input handlers follow the same flag.
         // The world map (M5 slice C5) and a travel block it too.
-        InputState.WorldInputBlocked = (_host?.InputBlocked ?? false) || InputState.WorldMapActive || (_host?.IsTravelling ?? false);
+        InputState.WorldInputBlocked = (_host?.InputBlocked ?? false) || InputState.WorldMapActive;
 
         // Iteration 2 (Б22): the battle mode follows the theatre of Core.
         UpdateBattleMode(delta);
@@ -531,33 +587,13 @@ public partial class GameRoot : Node
         }
     }
 
-    // The travel screen covers the world: the world view is hidden and stops processing (nothing is drawn); back on arrival.
-    private void OnTravelShown(bool shown)
-    {
-        if (shown && _minimapView is { IsExpanded: true } minimap)
-        {
-            minimap.ToggleExpanded();
-        }
-
-        if (_worldView is not null)
-        {
-            _worldView.Visible = !shown;
-            _worldView.ProcessMode = shown ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
-        }
-
-        if (!shown && _worldView is not null && _entities is { HasHero: true } && InputState.Mode == InputMode.Hero)
-        {
-            _worldView.Camera.Recenter();
-        }
-    }
-
     /// <summary>Connects every part to the running host and shows the current simulation.</summary>
     public void Bind(SimulationHost host)
     {
         _host = host;
-        if (_travelScreen is not null)
+        if (_travelToasts is not null)
         {
-            _travelScreen.Host = host;
+            _travelToasts.Host = host;
         }
 
         host.SimulationChanged += OnSimulationChanged;
@@ -572,6 +608,28 @@ public partial class GameRoot : Node
         LetterCard.TrackRefusal = () => _host is { IsRunning: true } h ? TrackText.Refusal(h.Simulation, key => Tr(key)) : null;
         LetterCard.Track = () => _host?.Send(new Core.Raids.TrackRaidCommand());
         LetterCard.TrackNote = () => _host is { IsRunning: true } h ? TrackText.Who(h.Simulation, key => Tr(key)) : string.Empty;
+
+        // Step 3b, wave 3б.14 (A2-07): the fork's letter answers the scout waiting at it.
+        LetterCard.ForkOpen = () => _host is { IsRunning: true, Simulation.World: { } w } && Core.Raids.TrackFork.Waiting(w) is not null;
+        LetterCard.AnswerFork = way =>
+        {
+            if (_host is { IsRunning: true, Simulation.World: { } w } h && Core.Raids.TrackFork.Waiting(w) is { } trip)
+            {
+                h.Send(new Core.Raids.ScoutOrderCommand(trip.Scout, Core.Raids.ScoutOrder.Branch, way));
+            }
+        };
+
+        // Step 3b wave 3б.5 (A2-04): «Розыск» in the letters opens the board of the clues in the window «Мир».
+        LetterCard.SearchAvailable = () => _host is { IsRunning: true } h && SearchText.HasAny(h.Simulation);
+        LetterCard.Search = () => OpenSearch();
+
+        // Step 3b wave 3б.17 (VIS-31): the letter of a camp found carries its sketch (the layout of its template) and «Собрать войско» (the camp's card).
+        LetterCard.SketchOf = camp => _host is { IsRunning: true, Simulation: { World: { } w } s }
+            && Core.Factions.StrategicSettlements.TryGet(w, camp, out Core.Factions.SettlementRecord record)
+            && Core.Factions.SettlementMaterializer.TemplateOf(s.Content, record) is { } template
+            ? Cinema.FoundSceneRules.SketchOf(template)
+            : null;
+        LetterCard.Muster = camp => OpenTarget(camp);
         if (_worldView is not null)
         {
             _playerInput?.Bind(host, _worldView, InputState);
@@ -616,6 +674,7 @@ public partial class GameRoot : Node
         {
             // UI v2 wave 3: «Взглянуть» on the urgent banner shows where the announced raid enters.
             _raidPanel.LookRequested += CenterCamera;
+            WireSmallRaid(_raidPanel); // step 4, wave 4.3 (CUT-20): «К бою» and «Подробнее» of a small raid
         }
 
         _outcome?.Bind(host);
@@ -694,6 +753,7 @@ public partial class GameRoot : Node
         {
             advisor.PlaceRequested += id => BuildMode.Begin(id);
             advisor.SelectRequested += Selection.Select;
+            advisor.SearchRequested += () => OpenSearch();
             advisor.HeroRequested += FocusHero;
         }
         BuildMode.Refused += key => _host?.ShowToast(key);
@@ -763,9 +823,38 @@ public partial class GameRoot : Node
         if (_plates is not null && _residents is not null && _worldView is not null)
         {
             _plates.Bind(host, _worldView, _residents, ResidentSelection);
-            _plates.HiddenWhen = () => InputState.BattleActive || InputState.WorldMapActive || (_host?.IsTravelling ?? false);
+            _plates.HiddenWhen = () => InputState.BattleActive || InputState.WorldMapActive;
             _plates.BuildingRequested += Selection.Select;
             _plates.AssignmentsRequested += () => assignments.Focus(Core.Entities.EntityId.None);
+        }
+
+        if (_trailSign is not null && _worldView is not null)
+        {
+            // Step 3b wave 3б.3 (A2-12): the sign at the end of the raiders' trail in the town sends the scout on it.
+            _trailSign.Bind(host, _worldView);
+            _trailSign.HiddenWhen = () => InputState.BattleActive || InputState.WorldMapActive;
+        }
+
+        if (_smokeSign is not null && _worldView is not null)
+        {
+            // Step 3b wave 3б.15 (A2-39): the sign over a camp's smoke shows it on the board of the clues.
+            _smokeSign.Bind(host, _worldView);
+            _smokeSign.HiddenWhen = () => InputState.BattleActive || InputState.WorldMapActive;
+            _smokeSign.OpenBoard = id => OpenSearch(id) is not null;
+        }
+
+        if (_reviewOverlay is not null)
+        {
+            // Step 3b wave 3б.16 (A2-29): «Построить здесь» shows the place and opens the build shelf on the building.
+            _reviewOverlay.HiddenWhen = () => InputState.BattleActive || InputState.WorldMapActive;
+            _reviewOverlay.DeferWhen = () => _trailSign?.StandsOnScreen() == true;
+            _reviewOverlay.BuildRequested += tip =>
+            {
+                CenterOn(tip.Tile % host.Simulation.World!.Size, tip.Tile / host.Simulation.World.Size);
+                GetNode<BuildMenu>("Ui/Root/BuildMenu").OpenOn(tip.BuildingId);
+            };
+            LetterCard.ReviewAvailable = () => _reviewOverlay is { HasLast: true };
+            LetterCard.Review = () => _reviewOverlay?.ShowLast();
         }
         if (_factions is { } factions)
         {
@@ -828,11 +917,13 @@ public partial class GameRoot : Node
 
         if (_entities is { HasHero: true } entities && _worldView is not null)
         {
-            // The camera starts on the chief and follows him until the player moves it; F returns to him. Step 2 wave 2.7 (P-257, ADR
-            // 0041): W, A, S and D always pan, like the arrows, the screen edge and the middle button; the wheel zooms.
+            // The camera starts on the chief and follows him until the player moves it; F returns to him. The owner's rule of 12.12.2026
+            // (P-348, ADR 0041): outside the battle W, A, S and D walk the chief while he is in the player's hands and pan the camera
+            // otherwise (PlayerInput decides every frame); the arrows, the screen edge and the middle button always pan; the wheel zooms.
             _worldView.Camera.FollowProvider = () => entities.HeroFollowPoint;
             _worldView.Camera.KeyPanEnabled = true;
             _worldView.Camera.WasdPanEnabled = true;
+            _playerInput?.RefreshWasd();
             _worldView.Camera.Recenter();
         }
     }

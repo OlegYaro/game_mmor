@@ -77,8 +77,8 @@ public sealed class CampaignTextTests
             CampaignRules.Disabled, CampaignRules.Unexplored, CampaignRules.HeroBusy, CampaignRules.Threat, CampaignRules.Unreachable, CampaignRules.NoCampaign,
             CampaignRules.NotNow, CampaignRules.UnknownOrder, CampaignRules.BadTile, CampaignRules.HeroDown, CampaignRules.NoAim, CampaignRules.Final,
             PlayerRaidRules.NoSettlement, PlayerRaidRules.NotAttackable, PlayerRaidRules.UnknownMode, PlayerRaidRules.NoHero, PlayerRaidRules.Busy,
-            PlayerRaidRules.AlreadyPlundered, PlayerRaidRules.NoFighters, Core.Combat.CommandOrders.TooManyUnits,
-            CampaignRules.NoArmy,
+            PlayerRaidRules.NoFighters, Core.Combat.CommandOrders.TooManyUnits,
+            CampaignRules.NoArmy, PlayerRaidRules.SubjugatedTarget, TakeRules.StandNotTaken, // step 4, wave 4.13 (A3-21)
         })
         {
             Assert.True(_strings.Value.ContainsKey("ui.campaign.refused." + refusal), refusal);
