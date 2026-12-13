@@ -1,0 +1,170 @@
+diff -ru -x bin -x obj -x TestResults -x .DS_Store -x .tools /Users/krip/Gemini/Games/1/src/Core/Residents/Arrivals.cs /private/tmp/claude-501/s/068423803425/scratchpad/cur/src/Core/Residents/Arrivals.cs
+--- /Users/krip/Gemini/Games/1/src/Core/Residents/Arrivals.cs	2026-12-11 14:38:36
++++ /private/tmp/claude-501/s/068423803425/scratchpad/cur/src/Core/Residents/Arrivals.cs	2026-12-12 23:35:49
+@@ -92,8 +92,28 @@
+     public static bool IsArrivalTick(Simulation sim)
+     {
+         ArgumentNullException.ThrowIfNull(sim);
+-        return sim.Tick == sim.Calendar.FirstTickOf(sim.Now.Day, sim.Content.Economy.ArrivalHour);
++        if (sim.Tick == sim.Calendar.FirstTickOf(sim.Now.Day, sim.Content.Economy.ArrivalHour))
++        {
++            return true;
++        }
++
++        // Audit probe (scratch copy only): a young settlement rolls four times a day (every six hours), not once.
++        if (ProbeFastBelow > 0 && sim.World is not null && Construction.SettlementPopulation(sim) < ProbeFastBelow)
++        {
++            for (int hour = 0; hour < 24; hour += 6)
++            {
++                if (sim.Tick == sim.Calendar.FirstTickOf(sim.Now.Day, hour))
++                {
++                    return true;
++                }
++            }
++        }
++
++        return false;
+     }
++
++    /// <summary>Audit probe (scratch copy only): below this many residents the arrival roll happens every six hours; 0 switches it off.</summary>
++    public const int ProbeFastBelow = 20;
+ 
+     /// <summary>
+     /// The tick of the next arrival roll (wave 1a, ONB-003: the top bar says "next wanderers tomorrow at 06:00"): the first tick of
+diff -ru -x bin -x obj -x TestResults -x .DS_Store -x .tools /Users/krip/Gemini/Games/1/src/Core/Residents/Wants.cs /private/tmp/claude-501/s/068423803425/scratchpad/cur/src/Core/Residents/Wants.cs
+--- /Users/krip/Gemini/Games/1/src/Core/Residents/Wants.cs	2026-12-07 06:34:52
++++ /private/tmp/claude-501/s/068423803425/scratchpad/cur/src/Core/Residents/Wants.cs	2026-12-12 23:31:42
+@@ -191,6 +191,12 @@
+ 
+             if (taker == EntityId.None)
+             {
++                // Audit probe (scratch copy only): a trade nobody works in, short of its stock, takes one resident of a trade whose stock is full.
++                if (ProbeShift && TryShift(sim, world, counts, shortTrades))
++                {
++                    continue;
++                }
++
+                 return;
+             }
+ 
+@@ -198,6 +204,56 @@
+             counts[trade]++;
+             JobRules.ChangeTrade(sim, world, taker, sim.Content.Get<ProfessionDef>(TradeId(sim.Content, trade)), ProfessionChange.Want);
+         }
++    }
++
++    /// <summary>Audit probe switch (scratch copy only).</summary>
++    public const bool ProbeShift = true;
++
++    private static bool TryShift(Simulation sim, GameWorld world, int[] counts, List<int> shortTrades)
++    {
++        IReadOnlyList<WantDef> wants = sim.Content.Labor.Wants;
++        foreach (int need in shortTrades)
++        {
++            int needLimit = sim.Content.Labor.LimitIndexOf(wants[need].Limit);
++            if (counts[need] > 0 || needLimit < 0 || StockLimits.FillPermille(sim, needLimit) >= ShortFillPermille)
++            {
++                continue;
++            }
++
++            for (int donor = 0; donor < counts.Length; donor++)
++            {
++                int donorLimit = sim.Content.Labor.LimitIndexOf(wants[donor].Limit);
++                if (donor == need || counts[donor] == 0 || donorLimit < 0 || StockLimits.FillPermille(sim, donorLimit) < 1000)
++                {
++                    continue;
++                }
++
++                DefId donorTrade = TradeId(sim.Content, donor);
++                ReadOnlySpan<EntityId> owners = world.Residents.Entities;
++                Span<Resident> residents = world.Residents.Values;
++                EntityId who = EntityId.None;
++                for (int i = 0; i < owners.Length && who == EntityId.None; i++)
++                {
++                    if (residents[i].Profession == donorTrade && residents[i].State is not (ResidentState.Leaving or ResidentState.Travelling)
++                        && WorkCrews.WorkplaceOf(world, owners[i]) == EntityId.None)
++                    {
++                        who = owners[i];
++                    }
++                }
++
++                if (who == EntityId.None)
++                {
++                    continue;
++                }
++
++                counts[donor]--;
++                counts[need]++;
++                JobRules.ChangeTrade(sim, world, who, sim.Content.Get<ProfessionDef>(TradeId(sim.Content, need)), ProfessionChange.Want);
++                return true;
++            }
++        }
++
++        return false;
+     }
+ 
+     // Residents of every trade, in data order.
+diff -ru /Users/krip/Gemini/Games/1/data/balance/economy.json /private/tmp/claude-501/s/068423803425/scratchpad/cur/data/balance/economy.json
+--- /Users/krip/Gemini/Games/1/data/balance/economy.json	2026-12-09 01:29:52
++++ /private/tmp/claude-501/s/068423803425/scratchpad/cur/data/balance/economy.json	2026-12-12 23:38:41
+@@ -13,7 +13,7 @@
+       "residentStepTicks": 3,
+       "arrivalHour": 6,
+       "arrivalChancePermille": 850,
+-      "arrivalFoodDays": 3,
++      "arrivalFoodDays": 1,
+       "arrivalQuietDays": 0,
+       "arrivalGroupSize": 2,
+       "arrivalGroupBelowResidents": 20,
+diff -ru /Users/krip/Gemini/Games/1/data/balance/labor.json /private/tmp/claude-501/s/068423803425/scratchpad/cur/data/balance/labor.json
+--- /Users/krip/Gemini/Games/1/data/balance/labor.json	2026-12-03 22:49:38
++++ /private/tmp/claude-501/s/068423803425/scratchpad/cur/data/balance/labor.json	2026-12-12 23:31:49
+@@ -6,8 +6,8 @@
+       "laborerProfession": "builder",
+       "wants": [
+         { "profession": "farmer", "limit": "food", "perResidents": 4 },
+-        { "profession": "lumberjack", "limit": "wood", "perResidents": 5, "minLaborers": 2 },
+-        { "profession": "stonemason", "limit": "stone", "perResidents": 8, "minLaborers": 2 }
++        { "profession": "lumberjack", "limit": "wood", "perResidents": 5, "minLaborers": 0 },
++        { "profession": "stonemason", "limit": "stone", "perResidents": 8, "minLaborers": 0 }
+       ],
+       "stockLimits": [
+         { "id": "wood", "items": [ "wood" ], "unit": "items", "hold": 200, "step": 50, "max": 5000 },
+diff -ru -x bin -x obj -x TestResults -x .DS_Store /Users/krip/Gemini/Games/1/tests/Core.Tests/Simulation/Strategies/StepTwoGauge.cs /private/tmp/claude-501/s/068423803425/scratchpad/cur/tests/Core.Tests/Simulation/Strategies/StepTwoGauge.cs
+--- /Users/krip/Gemini/Games/1/tests/Core.Tests/Simulation/Strategies/StepTwoGauge.cs	2026-12-07 04:04:48
++++ /private/tmp/claude-501/s/068423803425/scratchpad/cur/tests/Core.Tests/Simulation/Strategies/StepTwoGauge.cs	2026-12-12 23:17:55
+@@ -27,7 +27,9 @@
+     public static readonly string[] Companions = ["max_pop"];
+ 
+     /// <summary>Every bot the gauge plays: the measured ones and the companions.</summary>
+-    public static IEnumerable<string> Played => Strategies.Concat(Companions);
++    public static IEnumerable<string> Played => Environment.GetEnvironmentVariable("PROBE_ONLY") is { Length: > 0 } only
++        ? only.Split(',')
++        : Strategies.Concat(Companions);
+ 
+     /// <summary>
+     /// Metric 6 (wave 2.9, AO14): the worth of design (gold and stock at the goods' base value) over the worth of max_pop on the same seed,
+diff -ru -x bin -x obj -x TestResults -x .DS_Store /Users/krip/Gemini/Games/1/tests/Core.Tests/Simulation/Strategies/StrategyBase.cs /private/tmp/claude-501/s/068423803425/scratchpad/cur/tests/Core.Tests/Simulation/Strategies/StrategyBase.cs
+--- /Users/krip/Gemini/Games/1/tests/Core.Tests/Simulation/Strategies/StrategyBase.cs	2026-12-12 03:25:03
++++ /private/tmp/claude-501/s/068423803425/scratchpad/cur/tests/Core.Tests/Simulation/Strategies/StrategyBase.cs	2026-12-12 23:23:48
+@@ -389,8 +389,20 @@
+     }
+ 
+     /// <summary>The hero gathers <paramref name="amount"/> more <paramref name="item"/> when it has no task.</summary>
++    private static readonly int _probeLazyDay = int.TryParse(Environment.GetEnvironmentVariable("PROBE_LAZY_FROM_DAY"), out int pd) ? pd : -1;
++    private static readonly int _probeLazyPop = int.TryParse(Environment.GetEnvironmentVariable("PROBE_LAZY_FROM_POP"), out int pp) ? pp : -1;
++    private static readonly bool _probeLazyHouse = Environment.GetEnvironmentVariable("PROBE_LAZY_AFTER_HOUSE") == "1";
++
+     protected static void Grind(BotContext bot, string item, int amount)
+     {
++        // Audit probe (scratch copy only): the lazy chief stops felling and quarrying himself; berries stay.
++        if ((item is "wood" or "stone" || Environment.GetEnvironmentVariable("PROBE_LAZY_ALL") == "1")
++            && ((_probeLazyDay >= 0 && bot.Sim.Now.Day >= _probeLazyDay) || (_probeLazyPop >= 0 && bot.Population >= _probeLazyPop)
++                || (_probeLazyHouse && bot.Count("house") > 0)))
++        {
++            return;
++        }
++
+         if (bot.Task == HeroTaskKind.None && bot.HeroFree && item is "wood" or "stone" or "berries")
+         {
+             bot.GatherUntil(item, bot.Backpack(item) + amount);

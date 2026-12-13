@@ -9,7 +9,8 @@
 
 Предыдущий узкий аудит: `docs/audit/FABLE/AUDIT.md` и `EVIDENCE.md`.
 
-## Не запущено (запустить позже, модель fable, `general-purpose`)
+## Выполнено 12.12.2026 (ниже задания, по которым запускали)
+Готовы `00-SUMMARY.md`, `03-economy-settlement.md`, `05-world-art-tech-process.md`; всё вместе одной страницей: `audit.html`. Пробные правки экономики из отчёта 03: `probes.patch` (черновик без тестов, не для прямого применения).
 
 ### 03 Экономика, поселение, первый час
 Файл результата: `docs/audit/FABLE2/03-economy-settlement.md`.
