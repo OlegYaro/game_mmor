@@ -4,7 +4,7 @@
     {
       "name": "audit-page",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "docs/audit"],
+      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "archive/v1-kin-fire/docs/audit"],
       "port": 8765
     }
   ]

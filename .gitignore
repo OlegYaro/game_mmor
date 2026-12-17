@@ -24,12 +24,17 @@ coverage/
 .logs-unused
 # UI v2 design mockups (about 200 MB of PNG), kept outside git by decision of 03.12.2026
 docs/ui-redesign/mockups/
+archive/v1-kin-fire/docs/ui-redesign/mockups/
 docs/ui-redesign/v2/styles/
+archive/v1-kin-fire/docs/ui-redesign/v2/styles/
 docs/ui-redesign/v2/schemes/
+archive/v1-kin-fire/docs/ui-redesign/v2/schemes/
 # Coordination files of the two Claude sessions (rewritten constantly), kept outside git by decision of 03.12.2026
 docs/concept-rework/_coord/
+archive/v1-kin-fire/docs/concept-rework/_coord/
 # Run files of the step 2 gauge (tools/analysis/gauge.sh); the snapshots worth keeping go to docs/concept-rework/_baseline/
 docs/audit/gauge/
+archive/v1-kin-fire/docs/audit/gauge/
 
 # Godot
 .godot/
@@ -37,5 +42,7 @@ docs/audit/gauge/
 *.csproj.old*
 # Generated copy of the root data/ folder, synced before export (ADR 0002)
 src/Game/data/
+archive/v1-kin-fire/src/Game/data/
 # Generated copy of locale/, synced before export
 src/Game/locale/
+archive/v1-kin-fire/src/Game/locale/

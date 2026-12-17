@@ -4,7 +4,10 @@
 # Sets up the project toolchain first: without DOTNET_ROOT the .NET build of Godot shows a "failed to load .NET" error.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-T="$(cd "$here/../../.tools" && pwd)"
+T="$here/../../.tools"
+# after the move into archive/v1-kin-fire/ the toolchain sits four levels up
+[ -d "$T" ] || T="$here/../../../../.tools"
+T="$(cd "$T" && pwd)"
 export DOTNET_ROOT="$T/dotnet" DOTNET_CLI_HOME="$T/dotnet-home" NUGET_PACKAGES="$T/nuget"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 export PATH="$T/dotnet:$PATH"
