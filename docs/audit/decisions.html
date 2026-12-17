@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Летопись рода — аудиты, сравнения, решения, планы</title>
+<style>
+:root{--bg:#f6f1e7;--card:#fffdf8;--ink:#2b2520;--muted:#6f655b;--line:#e2d8c6;--accent:#8a4b20;--accent-bg:#f6e6d6;--good:#2f6b3a;--good-bg:#e3f0df;--bad:#a12d2d;--bad-bg:#f8e1df;--warn:#8a6100;--warn-bg:#f8eccc;--blue:#24507a;--blue-bg:#e1ebf5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
+header{background:#2f2721;color:#f6efe2;padding:28px 32px 20px}
+header h1{margin:0 0 6px;font-size:28px;font-weight:600}
+header p{margin:0;color:#d8cbb6}
+nav{position:sticky;top:0;z-index:5;background:#3b312a;padding:8px 32px;display:flex;flex-wrap:wrap;gap:6px}
+nav a{color:#f6efe2;text-decoration:none;font-size:14px;padding:4px 10px;border-radius:6px;background:#4b4037}
+nav a:hover{background:#8a4b20}
+main{max-width:1180px;margin:0 auto;padding:24px 24px 80px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:0 0 24px}
+h2{margin:0 0 6px;font-size:22px;color:var(--accent)}
+h3{margin:22px 0 8px;font-size:17px}
+.lead{color:var(--muted);margin:0 0 14px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 4px}
+th,td{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}
+th{background:#efe5d4;font-weight:600}
+tr:nth-child(even) td{background:#fbf7ef}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.t-block{background:var(--bad-bg);color:var(--bad)}.t-high{background:var(--warn-bg);color:var(--warn)}.t-mid{background:var(--blue-bg);color:var(--blue)}
+.t-yes{background:var(--good-bg);color:var(--good)}.t-no{background:#eee;color:#777}.t-new{background:var(--accent-bg);color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.shot{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.shot img{width:100%;display:block;cursor:zoom-in;aspect-ratio:16/9;object-fit:cover;background:#ddd}
+.shot p{margin:0;padding:8px 10px;font-size:13px;color:var(--muted)}
+.shot b{color:var(--ink)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0 22px}
+.cmp>div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.cmp .now{border-top:4px solid var(--bad)}.cmp .will{border-top:4px solid var(--good)}
+.cmp h4{margin:0 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
+.cmp .now h4{color:var(--bad)}.cmp .will h4{color:var(--good)}
+.tl{display:flex;flex-direction:column;gap:5px;font-size:13px}
+.tl div{display:flex;gap:8px;align-items:flex-start}
+.tl span.m{flex:0 0 74px;font-weight:600;color:var(--muted)}
+.tl .idle{color:#999;font-style:italic}
+.mock{background:#1e2a3a;color:#cdd6e2;border-radius:8px;padding:10px 12px;font:13px/1.5 Consolas,monospace}
+.mock.warm{background:#f3e6cc;color:#3a2c1c;border:2px solid #b08a55;font-family:Georgia,serif}
+.mock .row{display:flex;justify-content:space-between;border-bottom:1px dashed rgba(128,128,128,.35);padding:2px 0}
+.mock .btn{display:inline-block;margin-top:8px;background:#8a4b20;color:#fff;padding:3px 12px;border-radius:5px;font-family:"Segoe UI",sans-serif}
+.dir{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;position:relative}
+.dir.rec{border:2px solid var(--accent)}
+.dir .badge{position:absolute;top:-11px;left:14px;background:var(--accent);color:#fff;font-size:12px;padding:1px 10px;border-radius:10px}
+.dir h3{margin:4px 0 6px}
+.dir ul{margin:6px 0 0;padding-left:18px;font-size:14px}
+.q{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 12px;background:#fff}
+.q.done{border-left:5px solid var(--good)}
+.q h4{margin:0 0 4px;font-size:16px}
+.q .why{font-size:13px;color:var(--muted);margin:0 0 8px}
+.q label{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:14px}
+.q label:hover{background:#f7efe2}
+.q label small{display:block;color:var(--muted)}
+.q label .rec{font-size:11px;background:var(--accent-bg);color:var(--accent);padding:0 6px;border-radius:8px;margin-left:6px}
+.q textarea{width:100%;min-height:44px;margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:14px "Segoe UI",sans-serif;background:#fffcf6}
+.qgroup{margin:22px 0 8px;font-size:15px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+.bar{position:sticky;bottom:0;background:#2f2721;color:#f6efe2;padding:10px 16px;border-radius:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.bar button{background:#8a4b20;color:#fff;border:0;border-radius:6px;padding:7px 14px;font-size:14px;cursor:pointer}
+.bar button.sec{background:#5a4b3f}
+.bar .prog{flex:1;min-width:160px}
+.plan{border-left:4px solid var(--line);padding:6px 0 6px 14px;margin:0 0 10px}
+.plan.on{border-left-color:var(--accent);background:#fbf3e8}
+.plan.off{opacity:.45}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.stat div{background:#f3ebdd;border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-size:22px}
+.stat span{font-size:12px;color:var(--muted)}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:50;cursor:zoom-out}
+#lb img{max-width:95vw;max-height:92vh}
+.note{background:var(--warn-bg);border-radius:8px;padding:10px 14px;font-size:14px;margin:10px 0}
+@media(max-width:760px){.cmp{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>Летопись рода — всё на одной странице</h1>
+<p>13.12.2026 · Три аудита (FABLE, FABLE2, FABLE3), сравнения, кадры, «как будет работать», твои решения и планы. Код игры этой страницей не меняется.</p>
+</header>
+<nav>
+<a href="#now">1. Где мы</a><a href="#audits">2. Три аудита</a><a href="#problems">3. Проблемы</a><a href="#shots">4. Кадры</a><a href="#how">5. Как будет работать</a><a href="#dirs">6. Направления</a><a href="#concepts">7. Новые концепции</a><a href="#story">8. Сюжет</a><a href="#todo">9. Что доделать</a><a href="#decide">10. Твои решения</a><a href="#plans">11. Планы</a>
+</nav>
+<main>
+
+<section id="now">
+<h2>1. Где мы сейчас</h2>
+<p class="lead">Коротко: красивая картинка и крепкое ядро, но первый час не играется. Сегодняшняя партия это подтвердила.</p>
+<table>
+<tr><th>Шаг по концепции</th><th>Что это</th><th>Состояние</th></tr>
+<tr><td>0–2</td><td>Подготовка, быстрая починка, уборка</td><td><span class="tag t-yes">сделано</span></td></tr>
+<tr><td>3а</td><td>Живой город: улицы, площадь, дворы</td><td><span class="tag t-yes">сделано</span> вид города — лучшее в игре</td></tr>
+<tr><td>3б</td><td>Розыск лагеря по следу</td><td><span class="tag t-yes">сделано</span></td></tr>
+<tr><td>4</td><td>Большая армия: набор, поход, осада, обоз</td><td><span class="tag t-high">сделано ночным режимом, тобой не принято</span> критерий приёмки красный</td></tr>
+<tr><td>5</td><td>Глубина: кланы, главы, события, финалы</td><td><span class="tag t-no">не начат</span></td></tr>
+<tr><td>—</td><td>Исправления по аудитам</td><td><span class="tag t-new">ждут твоих решений</span> раздел 10</td></tr>
+</table>
+<h3>Твоя партия сегодня (по сохранениям, разобрал Fable)</h3>
+<div class="stat">
+<div><b>17 мин</b><span>реального времени, средняя скорость ×3</span></div>
+<div><b>3 мин</b><span>на все 5 первых целей, дальше ждал</span></div>
+<div><b>6</b><span>жителей в конце (3 дома по 2 места)</span></div>
+<div><b>0</b><span>лесорубов за всю партию</span></div>
+<div><b>152</b><span>дерева в рюкзаке вождя в конце</span></div>
+<div><b>2</b><span>огорода снесены и заменены несъедобной пшеницей</span></div>
+</div>
+<table>
+<tr><th>Fable доиграл от твоего сохранения</th><th>Что вышло</th></tr>
+<tr><td>Ничего не трогать 33 игровых дня</td><td>6 жителей, все стоят с 3-го дня; лесоруба ни разу; на 15-й день 3 орка унесли 150 пшеницы — и всё</td></tr>
+<tr><td>Достроить дома (9 штук), 14 дней</td><td>18 жителей к 7-му дню, с 3-го дня все стоят: склад упёрся в норму «держать»</td></tr>
+<tr><td>То же + староста «Строить»</td><td>То же самое: 18 жителей стоят</td></tr>
+</table>
+<p class="note">Вывод: лесоруба мало починить. Даже без тупика получается «деревня побольше, где все стоят». Нужно чинить пульс: что игрок делает каждую минуту и что город делает в ответ.</p>
+</section>
+
+<section id="audits">
+<h2>2. Три аудита рядом</h2>
+<table>
+<tr><th style="width:12%"></th><th>FABLE</th><th>FABLE2</th><th>FABLE3</th></tr>
+<tr><td><b>Когда</b></td><td>12.12</td><td>12.12</td><td>13.12 (сегодня)</td></tr>
+<tr><td><b>Охват</b></td><td>Узко: почему новичок бросает в первый час</td><td>Всё: концепция, интерфейс, экономика, война, арт, процесс (6 отчётов)</td><td>Взгляд критика + твоя живая партия + 33 свежих кадра</td></tr>
+<tr><td><b>Как проверял</b></td><td>Боты на трёх версиях игры</td><td>Боты, код, снимки, твоя партия 12.12</td><td>Твоё сохранение прогнано вперёд в ядре; кадры интерфейса; сверка текстов</td></tr>
+<tr><td><b>Главный диагноз</b></td><td>Тупик лесоруба: при 4–6 жителях дерево не добывается</td><td>Первый час сломан; рост по календарю; война огромная и без угрозы; процесс шёл без живых партий</td><td>Игра ждёт, а не играется; город сам себя останавливает нормой склада; война — 44 % кода, но до неё не доходят</td></tr>
+<tr><td><b>Главное лечение</b></td><td>Порог работников 2 → 0; спрятать позднюю игру</td><td>Уровень А (тупик, советник, приход чаще, спрятать лишнее), потом твоя партия, потом Б и В</td><td>Сначала «партия на вечер», потом растить в город; рост по действию игрока; у каждого жителя дело; всё в кадре — правда</td></tr>
+<tr><td><b>Шаг 4</b></td><td>Не откатывать, спрятать до поздней игры</td><td>Спрятать 2/3 флагами, потом доделать и принять</td><td>Выключить одним выключателем всё дальше обороны своих стен, не доделывать</td></tr>
+<tr><td><b>Файл</b></td><td><a href="FABLE/AUDIT.md">FABLE/AUDIT.md</a></td><td><a href="FABLE2/00-SUMMARY.md">FABLE2/00-SUMMARY.md</a> · <a href="FABLE2/audit.html">audit.html</a></td><td><a href="FABLE3/REVIEW.md">FABLE3/REVIEW.md</a></td></tr>
+</table>
+<h3>Где аудиторы расходятся</h3>
+<table>
+<tr><th>Вопрос</th><th>FABLE2 говорит</th><th>FABLE3 говорит</th><th>Почему важно</th></tr>
+<tr><td>Рост жителей</td><td>Проверять приход 4 раза в сутки</td><td>Отвязать от календаря: дом построил — семья пришла</td><td>Определяет, будет ли игрок ждать</td></tr>
+<tr><td>Нормы склада «держать»</td><td>Механизм разумный, спрятать до города</td><td>Это второй корень проблемы: убрать совсем, излишки куда-то тратить</td><td>Без этого после починки лесоруба все снова стоят</td></tr>
+<tr><td>Шаг 4</td><td>Спрятать часть и доделать</td><td>Заморозить целиком кроме обороны</td><td>Недели работы или ноль</td></tr>
+<tr><td>Жаргон и имена</td><td>Средняя важность</td><td>Высокая: половина ощущения «ничего не объясняет»</td><td>Дешёвая правка с большим эффектом</td></tr>
+<tr><td>Огороды → пшеница, склад на 9 %, пустой памятный кадр</td><td>Не заметил</td><td>Нашёл по твоей партии</td><td>Игра даёт себе навредить и молчит</td></tr>
+</table>
+</section>
+
+<section id="problems">
+<h2>3. Все проблемы в одной таблице</h2>
+<p class="lead"><span class="tag t-block">блокер</span> новичок бросает · <span class="tag t-high">высокая</span> · <span class="tag t-mid">средняя</span>. Галочка — какой аудит это нашёл.</p>
+<table>
+<tr><th>#</th><th>Что видит игрок</th><th>Почему (факт)</th><th>F1</th><th>F2</th><th>F3</th><th>Что сделать</th><th>Важность</th></tr>
+<tr><td>1</td><td>Поставил всё за 3 минуты, дальше крутит ×8 и смотрит на траву</td><td>Жители приходят раз в сутки (15 мин) по двое; налог раз в сутки</td><td>✓</td><td>✓</td><td>✓</td><td>Рост по действию игрока; старт с родом из 4–5</td><td><span class="tag t-block">блокер</span></td></tr>
+<tr><td>2</td><td>Дерево не прибывает, рубит вождём</td><td>Лесоруб только при 2 «лишних» руках; ручного назначения нет</td><td>✓</td><td>✓</td><td>✓</td><td>Первый лесоруб и каменщик всегда</td><td><span class="tag t-block">блокер</span></td></tr>
+<tr><td>3</td><td>Люди стоят, «лимит держать», замки</td><td>Добытчик работает, пока запас ниже нормы (дерево 200, камень 120)</td><td></td><td>✓</td><td>✓</td><td>Убрать «держать»; излишкам дать применение</td><td><span class="tag t-block">блокер</span></td></tr>
+<tr><td>4</td><td>Ничего не объясняют первые минуты</td><td>Подсказок 6, все про набег</td><td>✓</td><td>✓</td><td>✓</td><td>Пять строк обучения первого дня</td><td><span class="tag t-block">блокер</span></td></tr>
+<tr><td>5</td><td>Склад на первой минуте — пульт с 12 замками</td><td>Замки при старосте «Ровно» вообще ничего не делают</td><td>✓</td><td>✓</td><td>✓</td><td>До города склад — только «сколько лежит»</td><td><span class="tag t-block">блокер</span></td></tr>
+<tr><td>6</td><td>Беззащитной деревне ничего не грозит</td><td>Первый набег на 14-й день, 3 орка уносят мешок</td><td></td><td>✓</td><td>✓</td><td>Первый набег раньше и с понятной ценой</td><td><span class="tag t-block">блокер</span></td></tr>
+<tr><td>7</td><td>Вождь работает дровосеком</td><td>Советник прямо велит рубить вождём; через 3 дня он рубит в 5 раз медленнее</td><td>✓</td><td>✓</td><td>✓</td><td>Выбрать одну роль вождя</td><td><span class="tag t-high">высокая</span></td></tr>
+<tr><td>8</td><td>Можно снести всю еду — игра молчит</td><td>Пшеница несъедобна без мельницы и пекарни</td><td></td><td></td><td>✓</td><td>Прятать пшеницу до мельницы; спрашивать при сносе последней еды</td><td><span class="tag t-high">высокая</span></td></tr>
+<tr><td>9</td><td>Советник ведёт не туда</td><td>«Улучшите склад» при складе на 9 %; «орки замечают» за 11 дней до набега; казарма деревне из 6</td><td></td><td>✓</td><td>✓</td><td>Каждый совет отвечает на «что мешает расти сейчас»</td><td><span class="tag t-high">высокая</span></td></tr>
+<tr><td>10</td><td>Тачки и телеги едут, а люди стоят</td><td>Тачки, телеги, дети, собака — декорация, ничего не возят</td><td>✓</td><td>✓</td><td>✓</td><td>Всё в кадре — правда, или убрать</td><td><span class="tag t-high">высокая</span></td></tr>
+<tr><td>11</td><td>До войны не доходишь</td><td>Война — 44 % кода, первый орк через 3,5 часа</td><td>✓</td><td>✓</td><td>✓</td><td>Заморозить / спрятать (решение 3)</td><td><span class="tag t-high">высокая</span></td></tr>
+<tr><td>12</td><td>Переход в город — непонятная дверь</td><td>16 жителей + достаток 450 + 200 золота (набирается к 17-му дню)</td><td></td><td>✓</td><td>✓</td><td>Одно понятное условие</td><td><span class="tag t-high">высокая</span></td></tr>
+<tr><td>13</td><td>Новая игра задаёт 5 непонятных вопросов</td><td>Сложность, режим, разведка, размер карты 2048, зерно</td><td></td><td>✓</td><td>✓</td><td>Одна кнопка «Начать», остальное в «Дополнительно»</td><td><span class="tag t-high">высокая</span></td></tr>
+<tr><td>14</td><td>Блок «Что мешает?» говорит пять вещей сразу</td><td>Цель, основание, «дальше», летопись, достаток в одном месте</td><td></td><td>✓</td><td>✓</td><td>Одна строка и одна кнопка</td><td><span class="tag t-high">высокая</span></td></tr>
+<tr><td>15</td><td>Непонятные слова и английские имена</td><td>«держать», «достаток», «посад»; 66 имён латиницей; «вождь» = «герой»</td><td></td><td>✓</td><td>✓</td><td>Словарь из 15 слов, русские имена</td><td><span class="tag t-high">высокая</span></td></tr>
+<tr><td>16</td><td>Тексты врут: «лесорубы добывают сами», клавиши, которых нет</td><td>Строки отстали от игры</td><td>✓</td><td>✓</td><td>✓</td><td>Исправить + тест на тексты</td><td><span class="tag t-mid">средняя</span></td></tr>
+<tr><td>17</td><td>Интерфейс как из другой игры</td><td>Тёмно-синие плоские панели поверх тёплой пиксельной графики; пустые окна</td><td></td><td></td><td>✓</td><td>Тёплый стиль панелей, меньше пустоты</td><td><span class="tag t-mid">средняя</span></td></tr>
+<tr><td>18</td><td>Бой и осада нечитаемы</td><td>Куча флажков; панели во всех углах</td><td></td><td>✓</td><td>✓</td><td>После решения о войне</td><td><span class="tag t-mid">средняя</span></td></tr>
+<tr><td>19</td><td>Музыки нет</td><td>Все списки музыки пустые</td><td></td><td>✓</td><td>✓</td><td>2–3 свободные темы</td><td><span class="tag t-mid">средняя</span></td></tr>
+<tr><td>20</td><td>Игра делалась для проверок, а не для игрока</td><td>100 тыс. строк за 9 дней без живой партии; границы проверок подвигали</td><td>✓</td><td>✓</td><td>✓</td><td>Правка не принята без твоих 15–30 минут игры</td><td><span class="tag t-block">блокер</span></td></tr>
+</table>
+<h3>Мусор и устаревшее (дёшево убрать)</h3>
+<table>
+<tr><th>Что</th><th>Где</th></tr>
+<tr><td>Остатки игры про героя: 9 слотов снаряжения, таланты, сундуки</td><td>data/balance/hero.json, data/heroes/, loot.json</td></tr>
+<tr><td>Файлы-пустышки «удалить»</td><td>src/Core/ZzProbe.cs, TmpArrivalProbe.cs, M4Commands.cs</td></tr>
+<tr><td>Документы внутри папки игры</td><td>src/Game/docs/</td></tr>
+<tr><td>4 слоя «источников истины»</td><td>GDD → MVP → ROADMAP → CONCEPT</td></tr>
+<tr><td>7 семейств шрифтов, используется один</td><td>src/Game/art/fonts</td></tr>
+<tr><td>Выключенные «на потом» ночь, огонь, фланги</td><td>docs/zero-knobs.md</td></tr>
+<tr><td>Скрипты запуска не работали под Windows <span class="tag t-yes">починено сегодня</span></td><td>tools/env.ps1, tools/sync-data.ps1</td></tr>
+</table>
+</section>
+
+<section id="shots">
+<h2>4. Кадры: как это выглядит сейчас</h2>
+<p class="lead">Нажми на кадр, чтобы увеличить. Свежие кадры FABLE3 от 13.12.</p>
+<div class="grid">
+<div class="shot"><img src="FABLE3/shots/ui/00_start.png" alt=""><p><b>Старт.</b> Правый верх говорит 5 вещей сразу; чёрная миникарта.</p></div>
+<div class="shot"><img src="FABLE3/shots/ui/01_hud.png" alt=""><p><b>Верхняя полоса.</b> Значки без подписей, «550/4000 · 13 %».</p></div>
+<div class="shot"><img src="FABLE3/shots/ui/03_inspector_storage.png" alt=""><p><b>Склад на первой минуте.</b> 12 замков «держать», включая то, чего ещё нет.</p></div>
+<div class="shot"><img src="FABLE3/shots/ui/05_storage.png" alt=""><p><b>Окно «Город».</b> Шесть карточек «нет данных»; синие панели.</p></div>
+<div class="shot"><img src="FABLE3/shots/ui/04_residents.png" alt=""><p><b>Жители.</b> Большое окно на три четверти пустое.</p></div>
+<div class="shot"><img src="FABLE3/shots/ui/02_build_food.png" alt=""><p><b>Стройка, еда.</b> Обрезанный текст; на «Поле» нарисован кран.</p></div>
+<div class="shot"><img src="FABLE3/shots/ui/03_inspector_field.png" alt=""><p><b>Поле.</b> Кнопка «Сменить» меняет работников, а читается как «культуру».</p></div>
+<div class="shot"><img src="FABLE3/shots/ui/09_map_expanded.png" alt=""><p><b>Окно «Мир».</b> Всё сразу; весть поверх текста.</p></div>
+<div class="shot"><img src="FABLE3/shots/ref_new_game.png" alt=""><p><b>Новая игра.</b> Пять вопросов новичку, карта 2048.</p></div>
+<div class="shot"><img src="FABLE3/shots/owner_album_village.png" alt=""><p><b>Твой памятный кадр «Стали деревней».</b> Деревня в левом краю, остальное — луг.</p></div>
+<div class="shot"><img src="FABLE3/shots/ref_fight_wings.png" alt=""><p><b>Бой.</b> Флажки и таблички друг на друге.</p></div>
+<div class="shot"><img src="FABLE3/shots/ref_siege_stage.png" alt=""><p><b>Осада.</b> Солдаты линейкой, панели во всех углах.</p></div>
+<div class="shot"><img src="FABLE3/shots/ref_town_close.png" alt=""><p><b>Построенный город — лучшее в игре.</b> Фахверк, площадь, дворы. Беречь.</p></div>
+<div class="shot"><img src="FABLE3/shots/ui/08_alarm_raid.png" alt=""><p><b>Тревога набега.</b> Баннер — удачная находка, сохранить.</p></div>
+<div class="shot"><img src="FABLE3/shots/ui/11_end.png" alt=""><p><b>Конец партии.</b></p></div>
+</div>
+</section>
+
+<section id="how">
+<h2>5. Как будет работать: сейчас → после правок</h2>
+<p class="lead">Схемы для рекомендованного пути («партия на вечер»). Числа — цели, которые будем проверять ботом и твоей игрой.</p>
+
+<h3>Первый час игрока</h3>
+<div class="cmp">
+<div class="now"><h4>Сейчас</h4><div class="tl">
+<div><span class="m">0–3 мин</span>Срубил дерево, костёр, дом, склад, поле</div>
+<div><span class="m">3–19 мин</span><span class="idle">ждёшь утра… приходит 2-й и 3-й житель</span></div>
+<div><span class="m">19–49 мин</span><span class="idle">ждёшь… рубишь вождём… 6 жителей</span></div>
+<div><span class="m">49+ мин</span><span class="idle">лесоруба нет, все стоят, ×8</span></div>
+<div><span class="m">3,5 часа</span>первые 3 орка</div>
+</div></div>
+<div class="will"><h4>После</h4><div class="tl">
+<div><span class="m">0 мин</span>Вождь и род из 4–5 человек</div>
+<div><span class="m">0–5 мин</span>Костёр, дом → сразу лесоруб и сборщик</div>
+<div><span class="m">5–15 мин</span>Каждый дом → через 30 сек семья. 8–10 жителей</div>
+<div><span class="m">15–25 мин</span>Деревня; слух о набеге; ставишь частокол</div>
+<div><span class="m">20–30 мин</span>Первый набег, отбиваешь сам</div>
+<div><span class="m">30–60 мин</span>След → лагерь → сжечь. Летопись, конец</div>
+</div></div>
+</div>
+
+<h3>Как приходят жители</h3>
+<div class="cmp">
+<div class="now"><h4>Сейчас</h4><p style="font-size:14px;margin:0">Раз в игровые сутки (15 реальных минут) в 6 утра — двое, если есть места. Построил дом в 6:05 — жди 15 минут. После 20 жителей — по одному.</p></div>
+<div class="will"><h4>После</h4><p style="font-size:14px;margin:0">Построил дом → через 20–30 секунд семья идёт по дороге и заселяется. Есть еда и дом — есть люди. На экране: «Следующие жители: постройте дом».</p></div>
+</div>
+
+<h3>Склад</h3>
+<div class="cmp">
+<div class="now"><h4>Сейчас</h4><div class="mock">
+<div class="row"><span>Дерево 12</span><span>держать 200 🔒</span></div>
+<div class="row"><span>Камень 0</span><span>держать 120 🔒</span></div>
+<div class="row"><span>Руда —</span><span>держать 50 🔒</span></div>
+<div class="row"><span>Доски —</span><span>держать 60 🔒</span></div>
+<div class="row"><span>Мука —</span><span>держать 40 🔒</span></div>
+<div class="row"><span>…ещё 7 строк</span><span>🔒</span></div>
+<div style="margin-top:6px">Староста: ровно · запас · строить · война</div>
+</div></div>
+<div class="will"><h4>После</h4><div class="mock warm">
+<div class="row"><span>Дерево</span><span>84</span></div>
+<div class="row"><span>Камень</span><span>20</span></div>
+<div class="row"><span>Еда</span><span>45 (на 3 дня)</span></div>
+<div style="margin-top:6px;font-size:13px">Только то, что уже есть. Ни замков, ни норм, ни старосты.</div>
+</div></div>
+</div>
+
+<h3>Советник «Что мешает?»</h3>
+<div class="cmp">
+<div class="now"><h4>Сейчас</h4><div class="mock">Что мешает · Лагерь · 0 из 10<br>Цель: …<br>Основание: ещё 2 дн. 23 ч — вождь добывает ×5<br>Дальше: станьте деревней<br>Летопись · Акт I · Основание: станьте городом<br>Достаток 0<br><span class="btn">Исправить → рубить вождём</span></div></div>
+<div class="will"><h4>После</h4><div class="mock warm">Нужен дом: двум семьям негде жить.<br><span class="btn">Показать место</span></div></div>
+</div>
+
+<h3>Вождь</h3>
+<div class="cmp">
+<div class="now"><h4>Сейчас</h4><p style="font-size:14px;margin:0">Бегает от дерева к дереву с рюкзаком на 200 брёвен; советник велит рубить; через 3 дня рубит в 5 раз медленнее. По концепции — «знамя», по факту — дровосек.</p></div>
+<div class="will"><h4>После (зависит от решения 10)</h4><p style="font-size:14px;margin:0">Первые 2–3 минуты помогает руками (срубить первое дерево — обучение). Дальше жители добывают сами, вождь указывает и ведёт в бой.</p></div>
+</div>
+
+<h3>Экран новой игры</h3>
+<div class="cmp">
+<div class="now"><h4>Сейчас</h4><p style="font-size:14px;margin:0">Сложность · Мягкий/Железный · Разведка по следу/лёгкая · Карта 512/1024/2048 · Зерно · Герб</p></div>
+<div class="will"><h4>После</h4><div class="mock warm" style="text-align:center">Летопись рода<br><span class="btn">Начать</span><br><small>Дополнительно ›</small></div></div>
+</div>
+</section>
+
+<section id="dirs">
+<h2>6. Вчерашние три направления (FABLE3)</h2>
+<div class="grid">
+<div class="dir rec"><span class="badge">рекомендация Fable и моя</span><h3>В. Партия на вечер</h3><p style="margin:0;font-size:14px">За 60–90 минут: основал, вырос до деревни, отбил набег, сжёг лагерь. Летопись, «ещё раз».</p><ul><li>10–12 зданий, род из 5 на старте</li><li>Набег на 20–30-й минуте, частокол, один отряд</li><li>Выключено: город и крепость, шаг 4, фракции, торговля, таланты</li></ul></div>
+<div class="dir"><h3>А. Город под набегами</h3><p style="margin:0;font-size:14px">Растишь красивый город; набеги проверяют, как построил.</p><ul><li>Стройка, стены, оборона, летопись</li><li>Походы — одной кнопкой с исходом</li><li>Выключено: поход по карте, осада, набор, машины</li></ul></div>
+<div class="dir"><h3>Б. Вождь идёт на войну</h3><p style="margin:0;font-size:14px">Город — тыл на 15 минут; главное — войско и твердыня.</p><ul><li>Почти весь шаг 4: полки, поход, осада, штурм</li><li>Хозяйство растёт почти само</li><li>Бой и осаду придётся переделывать</li></ul></div>
+</div>
+<table style="margin-top:14px">
+<tr><th></th><th>В. Партия на вечер</th><th>А. Город под набегами</th><th>Б. Вождь на войне</th></tr>
+<tr><td><b>Длина партии</b></td><td>60–90 минут</td><td>несколько вечеров</td><td>10+ часов</td></tr>
+<tr><td><b>Первый враг</b></td><td>20–30 мин</td><td>45–60 мин</td><td>с первого часа</td></tr>
+<tr><td><b>Что с войной шага 4</b></td><td>выключить, кроме набега у стен и одного похода</td><td>оборона; поход кнопкой</td><td>доделать и переделать</td></tr>
+<tr><td><b>Работы</b></td><td>мало–средне: в основном числа и уборка интерфейса</td><td>средне: пульс хозяйства, поздняя игра</td><td>много: бой, осада, баланс армии</td></tr>
+<tr><td><b>Когда можно дать другу</b></td><td>скоро</td><td>позже</td><td>не скоро</td></tr>
+<tr><td><b>Риск</b></td><td>покажется маленькой</td><td>чем занять после 30-й минуты</td><td>высокий: ставка на то, что никто не играл</td></tr>
+<tr><td><b>Можно вырасти потом в</b></td><td>А, а затем Б</td><td>Б</td><td>—</td></tr>
+</table>
+<p class="note">В и А — не разные игры: В — это первый час А, доведённый до конца. Поэтому «сначала В, потом растить в А» ничего не выбрасывает.</p>
+</section>
+
+
+<section id="concepts">
+<h2>7. Новые концепции — смелые и безумные (FABLE4)</h2>
+<p class="lead">Fable придумал 20 вариантов, от починки до другой игры. Оценки 1–5, больше — лучше (в «цене» и «риске» 5 значит «дёшево» и «спокойно»). Полный текст: <a href="FABLE4/CONCEPTS.md">FABLE4/CONCEPTS.md</a>, макеты экранов: <a href="FABLE4/mockups.html" target="_blank">FABLE4/mockups.html</a>.</p>
+<div class="note"><b>Главная находка по коду:</b> назначать жителей вручную уже не нужно, они сами выбирают ремесло. Город останавливают нормы склада («держать») и приход «раз в утро». Поэтому «жители без назначения» — дешёвая починка, а не переделка. Оборона без армии наполовину уже есть: тревога, ополчение, стены, башни, бой «сам».</div>
+<h3>Твоя идея про жителей и армию — четыре ответа</h3>
+<table>
+<tr><th>Вариант</th><th>Как это выглядит</th><th>Цена</th><th>Плюс</th><th>Минус</th></tr>
+<tr><td><b>К1 Город сам</b> <span class="tag t-yes">рекомендация</span></td><td>Поставил дом лесоруба — через 30 сек пришла семья лесорубов. Никаких назначений, норм, окна «Жители»</td><td>малая–средняя</td><td>Люди остаются видны: тепло и название игры</td><td>Меньше тонкой настройки</td></tr>
+<tr><td><b>К2 Дворы</b></td><td>Людей нет, только «18 дворов» и числа</td><td>большая</td><td>Предельно просто</td><td>Холодно; люди вплетены в ополчение, плен, потери — вырезать дорого</td></tr>
+<tr><td><b>К3 Дружина</b></td><td>По именам знаешь только 7–12 воинов; остальные — фон</td><td>средняя</td><td>Каждая потеря — событие</td><td>Всё равно нужен бой</td></tr>
+<tr><td><b>К4 Мирная долина</b></td><td>Ни армии, ни врага: зима, беды, дань</td><td>малая</td><td>Уютно, понятно</td><td>Теряется половина готового и напряжение</td></tr>
+<tr><td><b>К5 Стены вместо солдат</b> <span class="tag t-yes">рекомендация</span></td><td>Армии нет. Игра показывает, откуда придут и где дыра; жители сами встают на стены. Ответ — кнопка «послать по следу»</td><td>малая</td><td>Обороняет то, как построен город</td><td>Надо проверить, что башни не решают всё</td></tr>
+</table>
+<h3>Все 20 концепций</h3>
+<table>
+<tr><th>№</th><th>Концепция</th><th>Суть</th><th>Веселье</th><th>Понятность</th><th>Цена</th><th>Риск</th><th>Сохр.</th><th>Сумма</th></tr>
+<tr><td>К1</td><td>Город сам</td><td>здание приводит семью с делом; назначений и норм нет</td><td>3</td><td>5</td><td>4</td><td>4</td><td>85 %</td><td>16</td></tr>
+<tr><td>К2</td><td>Дворы</td><td>людей нет, только семьи-дворы и числа</td><td>3</td><td>5</td><td>2</td><td>3</td><td>60 %</td><td>13</td></tr>
+<tr><td>К3</td><td>Дружина</td><td>по именам только 7–12 воинов</td><td>4</td><td>4</td><td>3</td><td>3</td><td>75 %</td><td>14</td></tr>
+<tr><td>К4</td><td>Мирная долина</td><td>армии и врага нет; зима, беды, дань</td><td>3</td><td>5</td><td>4</td><td>3</td><td>50 %</td><td>15</td></tr>
+<tr style="font-weight:600"><td>К5</td><td>Стены вместо солдат</td><td>оборона постройками, жители сами на стенах</td><td>4</td><td>5</td><td>5</td><td>4</td><td>75 %</td><td>18</td></tr>
+<tr><td>К6</td><td>Семь родичей</td><td>назначаешь только семерых главных</td><td>4</td><td>4</td><td>3</td><td>3</td><td>70 %</td><td>14</td></tr>
+<tr style="font-weight:600"><td>К7</td><td>Летопись по главам</td><td>сезон — один ход, ждать не нужно</td><td>4</td><td>5</td><td>3</td><td>3</td><td>70 %</td><td>15</td></tr>
+<tr><td>К8</td><td>Поколения</td><td>пять поколений одной долины</td><td>5</td><td>3</td><td>1</td><td>2</td><td>65 %</td><td>11</td></tr>
+<tr style="font-weight:600"><td>К9</td><td>Семь зим</td><td>партия 40 минут, каждую осень набег, счёт</td><td>5</td><td>4</td><td>4</td><td>4</td><td>80 %</td><td>17</td></tr>
+<tr><td>К10</td><td>Живая открытка</td><td>город растёт, пока тебя нет</td><td>3</td><td>5</td><td>4</td><td>3</td><td>65 %</td><td>15</td></tr>
+<tr style="font-weight:600"><td>К11</td><td>Вождь-странник</td><td>ходишь по миру, город растёт от находок</td><td>5</td><td>4</td><td>2</td><td>2</td><td>60 %</td><td>13</td></tr>
+<tr><td>К12</td><td>Указы</td><td>город строит себя сам, ты задаёшь курс</td><td>2</td><td>4</td><td>1</td><td>2</td><td>60 %</td><td>9</td></tr>
+<tr><td>К13</td><td>Вече</td><td>решаешь просьбы и споры жителей</td><td>4</td><td>5</td><td>2</td><td>3</td><td>65 %</td><td>14</td></tr>
+<tr><td>К14</td><td>Колода рода</td><td>здания и указы приходят картами</td><td>4</td><td>4</td><td>3</td><td>3</td><td>65 %</td><td>14</td></tr>
+<tr><td>К15</td><td>Соседство</td><td>город-головоломка без времени</td><td>3</td><td>5</td><td>3</td><td>3</td><td>45 %</td><td>14</td></tr>
+<tr><td>К16</td><td>Караванщик</td><td>водишь обоз, телеги становятся правдой</td><td>3</td><td>3</td><td>1</td><td>1</td><td>50 %</td><td>8</td></tr>
+<tr><td>К17</td><td>Осада одного вечера</td><td>город дан готовым, семь волн</td><td>4</td><td>4</td><td>3</td><td>3</td><td>60 %</td><td>14</td></tr>
+<tr><td>К18</td><td>Два берега</td><td>лагерь орков растёт на виду, гонка</td><td>4</td><td>4</td><td>3</td><td>3</td><td>70 %</td><td>14</td></tr>
+<tr><td>К19</td><td>За орков</td><td>ты налётчик, деревни растут сами</td><td>4</td><td>3</td><td>1</td><td>1</td><td>55 %</td><td>9</td></tr>
+<tr><td>К20</td><td>Летописец</td><td>выбираешь, что записать, — это становится обычаем</td><td>3</td><td>3</td><td>2</td><td>1</td><td>55 %</td><td>9</td></tr>
+</table>
+<h3>Пять лучших</h3>
+<div class="grid">
+<div class="dir rec"><span class="badge">рекомендация: К1 + К5 + К9</span><h3>«Семь зим»</h3><p style="margin:0;font-size:14px">Год за 6 минут. Строишь, жители сами работают и встают на стены. Каждую осень набег сильнее прежнего, зимой — страница летописи с одним решением. Пережил семь зим — победа; нет — счёт и новая партия с «даром рода». ~40 минут.</p><ul><li>Сохраняется ~80 % того, что видит игрок</li><li>Походы, осада, полки — выключены, не удалены</li><li>Риск: короткий год ломает нынешние числа еды и дров — пересчёт данных</li></ul></div>
+<div class="dir"><h3>К7 «Летопись по главам»</h3><p style="margin:0;font-size:14px">Время стоит, пока думаешь. Ставишь 2–3 здания, отвечаешь на событие, жмёшь «Прожить сезон» — 20 секунд ускоренной жизни и страница летописи. Лучший формат для сюжета.</p><ul><li>Цена средняя</li><li>Главная развилка с «Семью зимами»: время само или ходами</li></ul></div>
+<div class="dir"><h3>К11 «Вождь-странник»</h3><p style="margin:0;font-size:14px">Меню стройки нет. Ходишь вождём по миру: привёл семью или нашёл чертёж — здание в городе встаёт само.</p><ul><li>Самая весёлая по оценке, но дорогая</li><li>Мир сейчас пуст: нужно 20–30 видов встреч</li></ul></div>
+<div class="dir"><h3>К1 «Город сам» — основа всего</h3><p style="margin:0;font-size:14px">Не отдельная игра, а починка, без которой не работают К3, К5, К6, К7, К9, К13, К18. Делать при любом выборе.</p></div>
+</div>
+<h3>Как выглядит «Семь зим» минута за минутой</h3>
+<div class="cmp">
+<div class="will"><h4>Первый год (6 минут)</h4><div class="tl">
+<div><span class="m">0:00</span>Пролог: род с углями приходит в долину</div>
+<div><span class="m">0:30</span>Огнище, дом — через 30 сек семья, сразу рубит лес</div>
+<div><span class="m">2:00</span>Поле, второй дом; лето, город растёт сам</div>
+<div><span class="m">3:30</span>Осень: «Через день придут с востока, там дыра» — ставишь частокол</div>
+<div><span class="m">4:30</span>Набег 3 орков, жители на частоколе</div>
+<div><span class="m">5:30</span>Зима: страница летописи и одно решение</div>
+</div></div>
+<div class="will"><h4>Дальше</h4><div class="tl">
+<div><span class="m">2-й год</span>Новые здания, ворота; набег сильнее</div>
+<div><span class="m">3–4-й</span>Башни; кнопка «послать по следу» сжечь стоянку</div>
+<div><span class="m">5–6-й</span>Город; набег с другой стороны</div>
+<div><span class="m">7-я зима</span>Большой набег; выстоял — эпилог летописи</div>
+<div><span class="m">конец</span>Счёт зим, «дар рода» для новой партии</div>
+</div></div>
+</div>
+<h3>Что проверить за 1–3 дня, прежде чем делать</h3>
+<table>
+<tr><th>День</th><th>Проверка</th><th>Что узнаем</th></tr>
+<tr><td>1</td><td>Твоя деревня в ядре: снять нормы склада, достроить дома, 14 дней</td><td>Перестанут ли жители стоять</td></tr>
+<tr><td>1–2</td><td>«Семь зим» на копии данных: короткий год, набег каждую осень; бот играет 7 лет за секунды</td><td>Сходится ли год за 6 минут</td></tr>
+<tr><td>2</td><td>Деревня без казармы (частокол, ворота, 2 башни, ополчение) против первых набегов на 10 картах</td><td>Держит ли оборона без армии</td></tr>
+<tr><td>2–3</td><td>Кликабельная страница «сезон за ход», семь лет</td><td>Нравится ли тебе пошаговость</td></tr>
+<tr><td>3</td><td>Ты играешь 15 минут в сборку с К1 и коротким годом</td><td>«Лучше» или «хуже»</td></tr>
+</table>
+</section>
+
+<section id="story">
+<h2>8. Сюжет и мир (FABLE4)</h2>
+<p class="lead">Полный текст, описание мира, словарь и первая глава целиком: <a href="FABLE4/STORY.md">FABLE4/STORY.md</a>.</p>
+<h3>Три варианта</h3>
+<table>
+<tr><th></th><th>А. «Огонь рода» <span class="tag t-yes">рекомендация</span></th><th>Б. «Клятвопреступники»</th><th>В. «Как было и как записано»</th></tr>
+<tr><td><b>В одной фразе</b></td><td>Род бежит от засухи с углями родной печи и узнаёт, что долина должна хлеб оркам — таким же беглецам</td><td>Род изгнан за преступление, и орки идут не за добычей, а за одним человеком</td><td>Летописец привирает, игрок видит разницу между «было» и «записано»</td></tr>
+<tr><td><b>Тон</b></td><td>тёплая сага с горчинкой</td><td>мрачный</td><td>сказочный, смешной</td></tr>
+<tr><td><b>Враг и его правда</b></td><td>Полынь Долгая Память, Мать Орды: голод и старый долг</td><td>Кремень Верное Слово: кровная месть по закону</td><td>Гром Большая Ложка: обида соседа</td></tr>
+<tr><td><b>Финалы</b></td><td>«Наш край» / «Новый Уговор» (мир) / «Дальше по реке»</td><td>поединок-расплата / сломать Орду / вождя выдают свои</td><td>пир с орками / книга «как записано» / «как было»</td></tr>
+<tr><td><b>Ложится на готовое</b></td><td>почти целиком</td><td>наполовину</td><td>на две трети</td></tr>
+<tr><td><b>Цена</b></td><td>~300 строк, 15 рисунков, новых систем нет</td><td>400–500 строк, 15–20 рисунков</td><td>500+ двойных строк, 10–12 рисунков</td></tr>
+<tr><td><b>Риск</b></td><td>мирный финал надо сделать честно</td><td>спорит с яркой картинкой, навязывает вину</td><td>игра и так страдает от врущих текстов</td></tr>
+</table>
+<h3>«Огонь рода» коротко</h3>
+<div class="cmp">
+<div><h4 style="color:var(--accent)">Мир</h4><p style="font-size:14px;margin:0">Река Светлица течёт с Седых гор через зелёный Долгий Дол. На юго-востоке Гарь — бывшая степь орков, съеденная Сушью. Ниже по реке засохло Низовье, старый дом рода. В долине жили Прежние: у них с орками был Уговор — орки стерегут перевалы, долина в голодный год делится хлебом. Сорок лет назад Прежние закрыли ворота перед голодными, и орки их сожгли. Руины на карте — это они.</p></div>
+<div><h4 style="color:var(--accent)">Лица</h4><p style="font-size:14px;margin:0"><b>Ждан</b> — летописец, рассказчик · <b>Бабка Малуша</b> — хранительница огня · <b>Гордей</b> — воевода · <b>Забава</b> — ключница (вместо «старосты») · <b>Нежата</b> — охотница-следопыт · <b>Радим</b> — купец · <b>Буран Одноухий</b> — первый враг с лицом · <b>Зола</b> — пленный орк-подросток · <b>Полынь Долгая Память</b> — Мать Орды</p></div>
+</div>
+<h3>Главы — каждая учит одному действию</h3>
+<table>
+<tr><th>Глава</th><th>Что происходит</th><th>Чему учит</th></tr>
+<tr><td>Пролог «Угли»</td><td>Род уходит из засохшего Низовья с огнём старой печи</td><td>—</td></tr>
+<tr><td>1. Первый огонь</td><td>Огнище, первые дома</td><td>Рубить и строить</td></tr>
+<tr><td>2. Деревня</td><td>Род растёт</td><td>Дать жителю дело</td></tr>
+<tr><td>3. Счёт</td><td>Первые воры у поля, метка долга</td><td>Стража и колокол</td></tr>
+<tr><td>4. След</td><td>Нежата ведёт по следу</td><td>Идти по следу</td></tr>
+<tr><td>5. Стоянка</td><td>Первый поход, пленный Зола</td><td>Поход и пленные</td></tr>
+<tr><td>6. Город и долг</td><td>Правда о Прежних в четырёх старых местах</td><td>Торг и старые места</td></tr>
+<tr><td>7. Исход</td><td>Орда — это народ в пути</td><td>Оборона всерьёз</td></tr>
+<tr><td>8. Седой Камень</td><td>Твердыня: штурм, поединок или «выйти с хлебом»</td><td>Осада</td></tr>
+<tr><td>Эпилог</td><td>Собирается из записей твоей же партии</td><td>—</td></tr>
+</table>
+<h3>Как это звучит в игре</h3>
+<div class="cmp">
+<div><div class="mock warm"><b>Наруби дров для огня</b><br>Малуша: «Угли остывают, вождь. Сорок дней несла — не дай им погаснуть на сорок первый».<br><small>Как: правая кнопка мыши по дереву. Нужно 5 дерева.</small></div></div>
+<div><div class="mock warm"><b>Летопись. День первый.</b><br>«Малуша высыпала угли на новые дрова, и они взялись. Никто ничего не сказал. Потом заплакал ребёнок, и все засмеялись».</div></div>
+<div><div class="mock warm"><b>Чужой счёт. Ночью у поля кто-то был.</b><br>Гордей: «У крайней межи воткнута палка. На ней зарубки… Рядом камень, а на камне — красная ладонь. Ничего не взял. Мог — и не взял».</div></div>
+<div><div class="mock warm"><b>Забава:</b> «Поле стоит пустое. Само оно не вспашется».<br><small>Как: щёлкни по полю и нажми «+».</small></div></div>
+</div>
+<h3>Словарь: жаргон → слова мира</h3>
+<table>
+<tr><th>Было</th><th>Станет</th><th>Было</th><th>Станет</th></tr>
+<tr><td>вождь / герой / староста / господин</td><td>вождь (у орков — вожак)</td><td>достаток</td><td>уют</td></tr>
+<tr><td>лагерь (наш)</td><td>огнище (у орков — стойбище)</td><td>посад</td><td>околица</td></tr>
+<tr><td>держать N</td><td>запас: не меньше…</td><td>разнорабочий</td><td>работник</td></tr>
+<tr><td>полк</td><td>дружина</td><td>место силы</td><td>старое место</td></tr>
+<tr><td>Великая орда</td><td>Исход</td><td>Emmet, Cedric…</td><td>Ждан, Забава, Гордей…</td></tr>
+</table>
+<h3>Как сюжет переживёт любую концепцию</h3>
+<table>
+<tr><th>Концепция</th><th>Что с сюжетом</th></tr>
+<tr><td>Без армии</td><td>Орки берут по счёту; решают хлеб, стены и слово; главный финал — «Новый Уговор»</td></tr>
+<tr><td>Жители без назначения</td><td>История говорит о нуждах («хлеба на зиму»), меняется только строка «Как»</td></tr>
+<tr><td>Семь зим / партия на вечер</td><td>Пролог, главы 1–3 и короткий финал «Первая зима»; зима = глава</td></tr>
+<tr><td>Поколения</td><td>Глава — поколение, долг растёт с каждым коленом</td></tr>
+</table>
+<p class="note">Порядок: сначала имена, словарь, пролог и первая глава (~120 строк, 4 картинки, почти без кода) — и проверить на тебе. Остальные главы — когда будет ясна концепция.</p>
+</section>
+
+<section id="todo">
+<h2>9. Что надо доделать (всё, что висит)</h2>
+<table>
+<tr><th>Что</th><th>Откуда</th><th>Состояние</th><th>Зависит от решения</th></tr>
+<tr><td>Тупик лесоруба: первый лесоруб и каменщик всегда + переход из ремесла с полным складом</td><td>FABLE, FABLE2 (А2)</td><td><span class="tag t-no">не начато</span> черновик в probes.patch</td><td>нет — делать при любом выборе</td></tr>
+<tr><td>Боты «ленивый вождь» и «дом и ждать», которые сейчас падают</td><td>FABLE2 (А1)</td><td><span class="tag t-no">не начато</span></td><td>нет</td></tr>
+<tr><td>Рост жителей: чаще или по дому</td><td>FABLE2 (А5), FABLE3</td><td><span class="tag t-no">не начато</span></td><td>решение 2</td></tr>
+<tr><td>Нормы склада, замки, староста</td><td>все три</td><td><span class="tag t-no">не начато</span></td><td>решение 24</td></tr>
+<tr><td>Советник: правда, порядок советов, «Исправить» не про вождя</td><td>FABLE2 (А3–А4), FABLE3</td><td><span class="tag t-no">не начато</span></td><td>нет</td></tr>
+<tr><td>Неверные тексты + тест на тексты; словарь; русские имена</td><td>FABLE2 (А7), FABLE3</td><td><span class="tag t-no">не начато</span></td><td>нет</td></tr>
+<tr><td>Пшеница до мельницы; вопрос при сносе последней еды</td><td>FABLE3</td><td><span class="tag t-new">новое</span></td><td>решение 20</td></tr>
+<tr><td>Тачки, телеги, дети: правда или убрать</td><td>все три</td><td><span class="tag t-no">не начато</span></td><td>решение 23</td></tr>
+<tr><td>Спрятать / выключить системы шага 4</td><td>FABLE2, FABLE3</td><td><span class="tag t-no">не начато</span></td><td>решения 1, 9, 26</td></tr>
+<tr><td>Первый набег раньше, цена беззащитного города</td><td>FABLE2, FABLE3</td><td><span class="tag t-no">не начато</span></td><td>решения 25, 8</td></tr>
+<tr><td>Обучение первого дня (5 подсказок)</td><td>FABLE2 (Б1), FABLE3</td><td><span class="tag t-no">не начато</span></td><td>нет</td></tr>
+<tr><td>Экран новой игры: одна кнопка</td><td>FABLE2, FABLE3</td><td><span class="tag t-no">не начато</span></td><td>решение 27</td></tr>
+<tr><td>Стиль панелей под тёплую графику</td><td>FABLE3</td><td><span class="tag t-new">новое</span></td><td>нет</td></tr>
+<tr><td>Приёмка шага 4 (красные критерии)</td><td>CONCEPT</td><td><span class="tag t-high">висит</span></td><td>решение 9</td></tr>
+<tr><td>Шаг 5 «Глубина»</td><td>CONCEPT</td><td><span class="tag t-no">ждёт ворот «новичок прошёл час»</span></td><td>решения 1, 5, 7</td></tr>
+<tr><td>24 решения ночного режима «ждут подтверждения»</td><td>FABLE2</td><td><span class="tag t-high">висит</span></td><td>решение 29</td></tr>
+<tr><td>Падающий тест осады (281 при норме 350–550)</td><td>HANDOFF</td><td><span class="tag t-high">красный</span></td><td>решение 9</td></tr>
+<tr><td>Полный прогон тестов под Windows</td><td>HANDOFF</td><td><span class="tag t-no">не запускали</span></td><td>нет</td></tr>
+<tr><td>Скрипты запуска под Windows</td><td>сегодня</td><td><span class="tag t-yes">починено, не закоммичено</span></td><td>нет</td></tr>
+<tr><td>Настройки Claude Code с путями Mac</td><td>HANDOFF</td><td><span class="tag t-high">висит</span></td><td>нет</td></tr>
+<tr><td>Мусор: пустышки, документы в папке игры, шрифты</td><td>FABLE2, FABLE3</td><td><span class="tag t-no">не начато</span></td><td>нет</td></tr>
+<tr><td>Копия на GitHub</td><td>FABLE2</td><td><span class="tag t-yes">сделано</span> main = iteration-2</td><td>—</td></tr>
+<tr><td>Порядок работ записан в CONCEPT.md</td><td>сегодня</td><td><span class="tag t-yes">сделано, не закоммичено</span></td><td>поправим после решений</td></tr>
+</table>
+</section>
+
+<section id="decide">
+<h2>10. Твои решения</h2>
+<p class="lead">Выбирай вариант и, если хочешь, пиши комментарий. Всё сохраняется в браузере само. В конце нажми «Скопировать ответы» и вставь мне в чат. Первый вариант — рекомендация (помечен).</p>
+<div id="qs"></div>
+<div class="bar"><span class="prog" id="prog">Отвечено 0</span><button onclick="copyAnswers()">Скопировать ответы</button><button class="sec" onclick="dl()">Скачать .md</button><button class="sec" onclick="if(confirm('Стереть все ответы?')){if(LS)LS.removeItem(KEY);location.reload()}">Сбросить</button></div>
+</section>
+
+<section id="plans">
+<h2>11. Планы</h2>
+<p class="lead">План подсвечивается по твоему ответу на решение 1 (какую игру делаем). Каждая правка — отдельный коммит; после каждой ты играешь 15 минут (если выберешь так в решении 30).</p>
+<h3>Общее при любом выборе (неделя 1)</h3>
+<table>
+<tr><th>#</th><th>Что</th><th>Как поймём, что готово</th></tr>
+<tr><td>0</td><td>Закоммитить: страница решений, CONCEPT, скрипты Windows; полный прогон тестов на ПК</td><td>Тесты прогнаны, список красных известен</td></tr>
+<tr><td>1</td><td>Боты «ленивый вождь» и «дом и ждать» — сначала падают</td><td>Красные на текущей игре</td></tr>
+<tr><td>2</td><td>Лесоруб и каменщик с первых жителей; переход из полного ремесла</td><td>Боты зелёные: 10+ жителей к 25-й минуте без рубки вождём</td></tr>
+<tr><td>3</td><td>Рост по решению 4; склад без норм по решению 11</td><td>Ни один житель не стоит без дела дольше минуты</td></tr>
+<tr><td>4</td><td>Советник честный; тексты; пшеница до мельницы</td><td>Тест текстов зелёный</td></tr>
+<tr><td>5</td><td>Ты играешь 30 минут</td><td>Твоё «лучше» / «хуже» и что мешало</td></tr>
+</table>
+<div class="plan" data-dir="З"><h3>Если «Семь зим» (рекомендация FABLE4)</h3><ul><li>Дни 1–3: проверки из раздела 7 (нормы склада, короткий год, оборона без армии, макет «сезон за ход»)</li><li>Жители без назначения (К1): здание приводит семью; нормы и староста убраны</li><li>Год за 6 минут; набег каждую осень сильнее прежнего; зимой страница летописи с решением</li><li>Армия выключена: стены, башни, жители на стенах, кнопка «послать по следу»</li><li>Пролог и первая глава «Огня рода», русские имена и словарь</li><li>Экран итога: счёт зим и «дар рода»; ты играешь всю партию</li></ul></div>
+<div class="plan" data-dir="Г"><h3>Если «Летопись по главам» (ходами)</h3><ul><li>То же основание (К1, без норм, без армии)</li><li>Кнопка «Прожить сезон»: 20 секунд ускоренной жизни и страница летописи</li><li>На ход — 2–3 здания и одно событие с выбором</li><li>Сюжет «Огонь рода» по главам — главный двигатель</li><li>Сначала кликабельный макет в браузере, потом в игре</li></ul></div>
+<div class="plan" data-dir="С"><h3>Если «Вождь-странник»</h3><ul><li>Город строит себя сам (шаблоны поселений уже есть в данных)</li><li>Мир: 20–30 видов встреч, находок, семей и чертежей</li><li>Вождь ходит по карте и ведёт людей в город</li><li>Дорого: сначала макет и 15 минут проверки</li></ul></div>
+<div class="plan" data-dir="В"><h3>Если «Партия на вечер» (недели 2–3)</h3><ul><li>Выключатель «первая версия»: город/крепость, шаг 4, фракции, торговля, таланты — скрыты</li><li>Набег на 20–30-й минуте; частокол и ополчение</li><li>След → лагерь → сжечь одной кнопкой с исходом; конец партии и летопись</li><li>Новая игра одной кнопкой; карта 1024; 5 подсказок первого дня</li><li>Тёплый стиль панелей; музыка 2–3 темы</li><li>Ты играешь всю партию целиком → решаем, растить ли в «Город»</li></ul></div>
+<div class="plan" data-dir="А"><h3>Если «Город под набегами» (недели 2–5)</h3><ul><li>Всё из «Партии на вечер», но без конца партии после лагеря</li><li>Растущие набеги, стены и башни, цена беззащитного города</li><li>Переход в город — одно понятное условие; применение излишков</li><li>Поход — кнопкой с исходом; осада и набор выключены</li><li>Чем занять после 30-й минуты: ремёсла, кварталы, вехи летописи</li></ul></div>
+<div class="plan" data-dir="Б"><h3>Если «Вождь на войне» (недели 2–8+)</h3><ul><li>Хозяйство упростить до «растёт само»</li><li>Первый бой в первый час; читаемый бой (крупные отряды, меньше табличек)</li><li>Пересобрать осаду: меньше панелей, меньше этапов</li><li>Починить красные тесты осады; принять шаг 4 после твоей партии в войну</li><li>Шаг 5 — после</li></ul></div>
+<h3>Правила работы дальше (предлагаю)</h3>
+<ul>
+<li>Ни одной новой системы, пока ты не сыграл и не сказал «лучше».</li>
+<li>Ночной режим не принимает решений, которые видит игрок, и не двигает границы проверок.</li>
+<li>Красный тест не переименовывается в «известно-красный».</li>
+<li>Документы для тебя — одна страница вроде этой.</li>
+</ul>
+</section>
+</main>
+<div id="lb" onclick="this.style.display='none'"><img alt=""></div>
+<script>
+const KEY='letopis-decisions-v2';
+const Q=[
+{g:'Главный выбор'},
+{id:1,t:'Какую игру делаем?',w:'Сравнение — разделы 6 и 7. Остальные ответы во многом вытекают из этого.',o:[['«Семь зим»: город сам, стены вместо солдат, партия ~40 минут','рекомендация FABLE4 (К1+К5+К9)'],['«Летопись по главам»: то же, но ходами по сезону','время стоит, пока думаешь; лучший формат для сюжета'],['«Партия на вечер» (вчерашнее В)','60–90 минут, один набег, один поход'],['«Город под набегами»','долгая стройка и оборона на много вечеров'],['«Вождь-странник»','ходишь по миру, город растёт от находок; дороже'],['«Вождь на войне»','армия, походы, осада; дорого и рискованно'],['Другое — напишу ниже','']]},
+{id:2,t:'Нужно ли назначать жителей на работу?',w:'Сейчас они и так выбирают сами; мешают нормы склада и приход раз в утро.',o:[['Нет: здание приводит семью с делом','поставил дом лесоруба — пришли лесорубы; окна «Жители» нет'],['Нет, и людей не показывать — только дворы','«18 дворов» вместо «43 жителей»; проще, но холоднее и дороже'],['Только семерых главных родичей','семь именных людей во главе дел; остальные сами'],['Оставить как сейчас','']]},
+{id:3,t:'Нужна ли армия?',w:'',o:[['Нет: стены, башни и жители на стенах','обороняет то, как построен город'],['Маленькая именная дружина до 12','каждого знаешь по имени; потеря — событие'],['Вообще без врагов, только зима и беды','уютная стройка без боя'],['Большая армия и походы, как сейчас','самая дорогая и никем не сыгранная часть']]},
+{id:4,t:'Как должно идти время?',w:'Сейчас игровые сутки — 15 реальных минут.',o:[['Само, но быстро: год за 6 минут','каждую осень что-то случается'],['Ходами: один сезон — один ход','время стоит, пока думаешь'],['Как сейчас','без перемотки не обойтись']]},
+{id:5,t:'Сколько длится одна партия?',w:'',o:[['Около 40 минут, потом новая','семь зим, счёт, «ещё раз»'],['Час-полтора','один набег и один поход'],['Один город на много вечеров','долгая стройка; первая версия позже'],['Несколько поколений рода','пять коротких глав; нужно много текста']]},
+{id:6,t:'Что игрок делает чаще всего?',w:'',o:[['Ставит здания и стены','радость — строить и видеть результат'],['Отвечает на просьбы и споры жителей','радость — решать; нужно много историй'],['Ходит вождём по миру','радость — находить; город растёт сам']]},
+{id:7,t:'Чем кончается партия?',w:'',o:[['Страницей летописи и счётом зим','видно, как сыграл; хочется побить себя'],['Сожжён лагерь, откуда ходят набеги','нужен понятный удар по лагерю'],['Вся дуга с Ордой и твердыней','длинно; сейчас её никто не прошёл'],['Ничем, город просто живёт','нет причины начинать заново']]},
+{id:8,t:'Можно ли проиграть партию?',w:'Сейчас беззащитный город почти ничего не теряет.',o:[['Да, партия короткая — начнёшь новую','поражение — тоже страница летописи'],['Набег уносит запасы и людей, но партия идёт','у обороны есть смысл, начинать заново не надо'],['Нет, игра мирная','тогда оборону урезать']]},
+{id:9,t:'Что делать с уже написанной войной (походы, осада, полки)?',w:'Код не удаляется ни в одном варианте.',o:[['Выключить; оставить набег у стен и кнопку «послать по следу»','ответный удар есть, исход приходит строкой'],['Выключить целиком','вернёмся, когда короткая партия понравится'],['Позже отдельным режимом','две игры вместо одной'],['Доделать и принять как есть','недели на то, до чего игрок не доходит']]},
+{id:10,t:'Кто такой вождь?',w:'Роль менялась трижды за 9 дней.',o:[['Фигурка на площади, им не ходишь','управление мышью; он лицо рода в летописи'],['Им ходишь, но он не работает','гуляешь по городу, лес не рубит'],['Главный герой, игра про его путь','это «Вождь-странник»'],['Боец во главе войска','нужна армия']]},
+{g:'Сюжет (раздел 8)'},
+{id:11,t:'Какой тон истории?',w:'',o:[['Тёплая сага с горчинкой — «Огонь рода»','подходит к яркой картинке и названию'],['Мрачная история изгнанников','спорит с картинкой'],['Весёлая сказка с вруном-летописцем','рискованно: тексты и так местами врут']]},
+{id:12,t:'Сколько сюжета делать сейчас?',w:'',o:[['Только пролог и первую главу','проверить на тебе за полчаса'],['Сразу все восемь глав','зависит от концепции, может пропасть'],['Только имена и словарь','']]},
+{id:13,t:'Обязателен ли сюжет?',w:'',o:[['Идёт сам, всё можно пропустить',''],['Обязателен, пропускать нельзя',''],['Отдельный режим «с историей»','две игры вместо одной']]},
+{id:14,t:'Кто рассказывает?',w:'',o:[['Летописец Ждан, один голос','дешевле и запоминается; письма всё равно от разных людей'],['Несколько лиц без рассказчика',''],['Безымянный голос «от автора»','']]},
+{id:15,t:'Выборы с последствиями?',w:'',o:[['Да, 3–4 на игру','дают три финала на готовых механиках'],['Нет, история одна',''],['Много, почти в каждой главе','много текста']]},
+{id:16,t:'Возможен ли мир с орками?',w:'',o:[['Да, как один из финалов','враг живой; нужно для игры без армии'],['Нет, только победа или поражение',''],['Мир — главный финал','']]},
+{id:17,t:'Имена жителей?',w:'Сейчас 66 имён латиницей.',o:[['Старые русские: Ждан, Забава, Гордей','игре нужно различать «пришёл/пришла»'],['Обычные современные русские',''],['Оставить латинские','']]},
+{id:18,t:'Род и вождь — чьё имя?',w:'',o:[['Вводишь сам, есть запасное','летопись становится личной'],['Род всегда Жаровичи, имя вождя своё',''],['Всё задано, как в книге','']]},
+{g:'О твоей партии 13.12'},
+{id:19,t:'Почему ты остановился на шести жителях?',w:'Только ты знаешь.',o:[['Не понял, что нужен ещё дом','подсказку надо показывать крупно'],['Понял, но стало скучно ждать','беда в темпе'],['Не хватало дерева или камня','первым чинить добычу'],['Другое — напишу ниже','']]},
+{id:20,t:'Зачем огороды были заменены пшеницей?',w:'Пшеница без мельницы и пекарни несъедобна.',o:[['Думал, пшеница — поле получше','прятать пшеницу до мельницы'],['Так подсказала игра','найдём и исправим совет'],['Хотел хлеб, знал про мельницу','упростить цепочку хлеба'],['Не помню / случайно','']]},
+{id:21,t:'Что было приятно?',w:'Можно несколько — напиши в комментарии.',o:[['Вид: дома, луг, лес','бережём картинку'],['Момент, когда пришёл житель','больше таких моментов'],['Ставить здания','стройка — главная радость'],['Ничего','начинаем с «во что хочется играть»']]},
+{id:22,t:'Рубить дерево вождём — занятие или мучение?',w:'',o:[['Мучение','вождь перестаёт добывать после костра'],['Нормально в начале, потом надоело','только на старте'],['Нравилось','сделать удобным']]},
+{g:'Детали'},
+{id:23,t:'Дороги, тачки и телеги?',w:'Сейчас тачки — декорация, ничего не возят.',o:[['Убрать тачки и телеги; тропинки протаптываются сами',''],['Сделать настоящими перевозками','новая большая система'],['Оставить украшением','картинка продолжит обманывать']]},
+{id:24,t:'Нормы склада («держать N») и староста?',w:'Из-за норм жители встают и стоят.',o:[['Убрать совсем',''],['Спрятать до большого города',''],['Оставить и объяснить','']]},
+{id:25,t:'Когда приходит первый враг?',w:'Сейчас — через 3,5 часа.',o:[['В первые 5–10 минут, маленький (первая осень)',''],['На 20–30-й минуте',''],['Через час',''],['Как сейчас','']]},
+{id:26,t:'Что убрать из первой версии без сожаления?',w:'Отметь главное, остальное в комментарии.',o:[['Снаряжение и таланты вождя','остаток игры про героя'],['Торговлю, фракции, караваны','мир проще: мы и орки'],['Эпохи «город» и «крепость»',''],['Ничего, только прятать','']]},
+{id:27,t:'Экран новой игры?',w:'',o:[['Одна кнопка «Начать», остальное в «Дополнительно»',''],['Оставить выбор как есть','']]},
+{id:28,t:'Музыка?',w:'Сейчас её нет совсем.',o:[['2–3 спокойные свободные темы после починки первого часа',''],['Сразу',''],['Не нужна','']]},
+{id:29,t:'24 решения, принятые ночным режимом без тебя?',w:'',o:[['Считать неподтверждёнными, разобрать одной страницей',''],['Принять оптом','']]},
+{id:30,t:'Как принимать работу дальше?',w:'',o:[['После каждой правки играю 15 минут: «лучше» или «хуже»','медленнее, но игра не уезжает'],['Раз в несколько дней большая партия',''],['Пусть проверяют программы','так игра и стала неиграбельной']]},
+{id:31,t:'С чего начать?',w:'',o:[['Три дня проверок на числах и макете','сначала узнаём, работает ли идея'],['Сразу делать выбранную игру','быстрее, числа подбираем на ходу'],['Сначала ещё раз посмотреть макеты','<a href="FABLE4/mockups.html" target="_blank">макеты FABLE4</a>']]},
+{id:32,t:'Что ещё важно? (свободно)',w:'Всё, что не вошло в вопросы.',o:[]}
+];
+const LS=(()=>{try{localStorage.setItem('_t','1');return localStorage}catch(e){return null}})();
+let A=LS?JSON.parse(LS.getItem(KEY)||'{}'):{};
+const box=document.getElementById('qs');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let h='';
+for(const q of Q){
+ if(q.g){h+=`<div class="qgroup">${q.g}</div>`;continue}
+ h+=`<div class="q" id="q${q.id}"><h4>${q.id}. ${q.t}</h4>${q.w?`<p class="why">${q.w}</p>`:''}`;
+ q.o.forEach((o,i)=>{h+=`<label><input type="radio" name="r${q.id}" value="${i}"><span>${o[0]}${i===0&&q.o.length>1&&!/^(Другое|Не помню|Ничего|Оставить как сейчас)/.test(o[0])?'<span class="rec">рекомендация</span>':''}${o[1]?`<small>${o[1]}</small>`:''}</span></label>`});
+ h+=`<textarea data-c="${q.id}" placeholder="Комментарий (необязательно)"></textarea></div>`;
+}
+box.innerHTML=h;
+function save(){if(LS)LS.setItem(KEY,JSON.stringify(A));render()}
+function render(){let n=0,t=0;for(const q of Q){if(!q.id)continue;t++;const a=A[q.id]||{};const ok=a.o!==undefined||(a.c&&a.c.trim());if(ok)n++;document.getElementById('q'+q.id).classList.toggle('done',!!ok)}
+ document.getElementById('prog').textContent=`Отвечено ${n} из ${t}`;
+ const d=A[1]&&A[1].o!==undefined?['З','Г','В','А','С','Б',null][A[1].o]:null;
+ document.querySelectorAll('.plan').forEach(p=>{p.classList.toggle('on',d&&p.dataset.dir===d);p.classList.toggle('off',!!d&&p.dataset.dir!==d)})}
+document.querySelectorAll('input[type=radio]').forEach(r=>{const id=r.name.slice(1);if(A[id]&&A[id].o==r.value)r.checked=true;r.onchange=()=>{A[id]=A[id]||{};A[id].o=+r.value;save()}});
+document.querySelectorAll('textarea[data-c]').forEach(t=>{const id=t.dataset.c;t.value=(A[id]&&A[id].c)||'';t.oninput=()=>{A[id]=A[id]||{};A[id].c=t.value;save()}});
+render();
+function text(){let s='Мои решения ('+new Date().toLocaleDateString('ru-RU')+'):\n';for(const q of Q){if(!q.id)continue;const a=A[q.id]||{};const opt=a.o!==undefined?q.o[a.o][0]:'—';s+=`${q.id}. ${q.t}\n   → ${opt}${a.c&&a.c.trim()?'\n   комментарий: '+a.c.trim():''}\n`}return s}
+function copyAnswers(){const s=text();navigator.clipboard.writeText(s).then(()=>alert('Скопировано. Вставь в чат.'),()=>{prompt('Скопируй вручную:',s)})}
+function dl(){const b=new Blob([text()],{type:'text/markdown'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-decisions.md';a.click()}
+document.querySelectorAll('.shot img').forEach(i=>i.onclick=()=>{const lb=document.getElementById('lb');lb.querySelector('img').src=i.src;lb.style.display='flex'});
+</script>
+</body>
+</html>

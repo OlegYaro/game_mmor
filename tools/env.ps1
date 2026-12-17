@@ -34,6 +34,7 @@ New-Item -ItemType Directory -Force -Path $GodotHome, (Join-Path $T 'logs') | Ou
 function Invoke-Godot {
     $oldHome = $env:HOME; $oldAppData = $env:APPDATA; $oldUser = $env:USERPROFILE
     $env:HOME = $GodotHome; $env:APPDATA = $GodotHome; $env:USERPROFILE = $GodotHome
-    try { & $script:Godot @args; return $LASTEXITCODE }
+    # Godot is a GUI-subsystem exe: Windows PowerShell does not wait for it unless its output is piped.
+    try { & $script:Godot @args | Out-Host; return $LASTEXITCODE }
     finally { $env:HOME = $oldHome; $env:APPDATA = $oldAppData; $env:USERPROFILE = $oldUser }
 }

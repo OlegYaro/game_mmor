@@ -15,7 +15,7 @@ namespace Game.Gameplay;
 /// The interactive dev scenario <c>tools/run.sh -- --autostart --dev-siege</c>: after a new game starts it puts a developed, fortified
 /// town into the world (a closed ring of level-2 stone walls with a gate and corner towers, houses, storage, barracks, a siege workshop,
 /// fields, a campfire), fills the stores, spawns residents, guards and archers, and launches an orc test raid with catapults at the
-/// gate. Unlike <see cref="UiShots"/> the game keeps running and the UI stays: nothing is paused, hidden or quit. A dev shortcut: the
+/// gate, at once or after <c>--dev-siege-delay=N</c> seconds of real time. Unlike <see cref="UiShots"/> the game keeps running and the UI stays: nothing is paused, hidden or quit. A dev shortcut: the
 /// buildings are put in finished (no era, no cost, no builders), through the helpers of the review shots.
 /// </summary>
 public partial class DevSiegeScenario : Node
@@ -52,7 +52,19 @@ public partial class DevSiegeScenario : Node
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             }
 
-            Setup();
+            if (!Setup())
+            {
+                return;
+            }
+
+            int delay = GameSettings.DevSiegeDelaySeconds;
+            if (delay > 0)
+            {
+                GD.Print($"DEV_SIEGE: the raid starts in {delay} s");
+                await ToSignal(GetTree().CreateTimer(delay), SceneTreeTimer.SignalName.Timeout);
+            }
+
+            LaunchRaid();
         }
         catch (Exception e)
         {
@@ -60,12 +72,12 @@ public partial class DevSiegeScenario : Node
         }
     }
 
-    private void Setup()
+    private bool Setup()
     {
         if (_host.Simulation is not { World: { } world } sim)
         {
             GD.PushError("DEV_SIEGE: no running simulation");
-            return;
+            return false;
         }
 
         _host.Send(new RevealAllCommand());
@@ -91,7 +103,7 @@ public partial class DevSiegeScenario : Node
         if (pieces is null)
         {
             GD.PushError("DEV_SIEGE: no flat place for the town");
-            return;
+            return false;
         }
 
         foreach ((Piece piece, EntityId id) in ids)
@@ -177,10 +189,17 @@ public partial class DevSiegeScenario : Node
             view.Camera.CenterOnTile(g.X, g.Y);
         }
 
+        GD.Print($"DEV_SIEGE built {ids.Count} pieces in {area} (gate {g.X},{g.Y}, {towerCount} towers, {world.Residents.Count} residents, "
+            + $"{guards.Count} guards, {archers.Count} archers)");
+        return true;
+    }
+
+    // Sends the orc test raid at the gate.
+    private void LaunchRaid()
+    {
         Core.DevConsole.ConsoleResult console = _host.Console.Execute(RaidCommand);
         string result = (console.Success ? "ok: " : "failed: ") + string.Join(" | ", console.Lines);
-        GD.Print($"DEV_SIEGE built {ids.Count} pieces in {area} (gate {g.X},{g.Y}, {towerCount} towers, {world.Residents.Count} residents, "
-            + $"{guards.Count} guards, {archers.Count} archers); '{RaidCommand}' -> {result}");
+        GD.Print($"DEV_SIEGE '{RaidCommand}' -> {result}");
     }
 
     // The player's units of one combat unit definition (spawned as residents by the profession of the same name).

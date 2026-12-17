@@ -8,7 +8,7 @@ if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 $count = 0
 Get-ChildItem -Path $src -Recurse -File -Filter '*.json' | ForEach-Object {
-    $rel = [IO.Path]::GetRelativePath($src, $_.FullName)
+    $rel = $_.FullName.Substring((Resolve-Path $src).Path.TrimEnd('\/').Length + 1)
     $target = Join-Path $dst $rel
     New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
     Copy-Item $_.FullName $target
@@ -24,7 +24,7 @@ if (Test-Path $lsrc) {
     New-Item -ItemType Directory -Force -Path $ldst | Out-Null
     $lcount = 0
     Get-ChildItem -Path $lsrc -Recurse -File -Filter '*.csv' | ForEach-Object {
-        $rel = [IO.Path]::GetRelativePath($lsrc, $_.FullName)
+        $rel = $_.FullName.Substring((Resolve-Path $lsrc).Path.TrimEnd('\/').Length + 1)
         $target = Join-Path $ldst $rel
         New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
         Copy-Item $_.FullName $target

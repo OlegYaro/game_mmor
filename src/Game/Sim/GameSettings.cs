@@ -20,6 +20,7 @@ public static class GameSettings
     /// <summary>Dev flag (with <c>--autostart</c>): builds a fortified town and starts a test siege, the game stays playable.</summary>
     public const string DevSiegeArg = "--dev-siege";
 
+    private const string DevSiegeDelayArgPrefix = "--dev-siege-delay=";
     private const string SeedArgPrefix = "--seed=";
     private const string SizeArgPrefix = "--size=";
     private const string DifficultyArgPrefix = "--difficulty=";
@@ -40,6 +41,15 @@ public static class GameSettings
 
     /// <summary>True when launched with <c>-- --autostart --dev-siege</c>.</summary>
     public static bool DevSiege => OS.GetCmdlineUserArgs().Contains(DevSiegeArg);
+
+    /// <summary>
+    /// Seconds of real time between building the dev siege town and launching the raid, from <c>-- --dev-siege-delay=N</c>
+    /// (default 0: the raid starts at once), so a person can look round the town first.
+    /// </summary>
+    public static int DevSiegeDelaySeconds =>
+        ArgValue(DevSiegeDelayArgPrefix) is { } text && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int seconds)
+            ? seconds
+            : 0;
 
     /// <summary>Folder for the UI review screenshots from <c>-- --ui-shots=DIR</c> (with <c>--autostart</c>), or null.</summary>
     public static string? UiShotsDir => ArgValue(UiShotsArgPrefix) is { Length: > 0 } dir ? dir : null;
